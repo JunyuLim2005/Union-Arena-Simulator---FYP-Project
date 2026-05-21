@@ -1,0 +1,384 @@
+﻿using UnityEngine;
+using System.Collections.Generic;
+using TMPro;
+using System.Linq;
+using UnityEngine.UI;
+
+public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
+{
+    [Header("UA 专属筛选 UI")]
+    public TMP_Dropdown typeDropdown;
+    public TMP_Dropdown colorDropdown;
+    public TMP_Dropdown energyDropdown;
+    public TMP_Dropdown apDropdown;
+    public TMP_Dropdown triggerDropdown;
+    public TMP_Dropdown seriesDropdown;
+    public TMP_Dropdown traitsDropdown;
+
+    public UADeckManager deckManager;
+
+    [Header("存档UI")]
+    public TMP_InputField deckNameInput;   // 输入卡组名
+    public Button saveDeckButton;
+    public Button deleteDeckButton;
+    public TMP_Dropdown savedDecksDropdown;
+
+    private bool isDeckModified = false;
+    protected override void OnInit()
+    {
+        if (seriesDropdown != null)
+            seriesDropdown.onValueChanged.AddListener(delegate { UpdateTraitsDropdown(); });
+        InitDynamicDropdowns();
+
+        if (saveDeckButton != null) saveDeckButton.onClick.AddListener(OnSaveDeck);
+
+        // 删掉 loadDeckButton 的 listener，改成 dropdown 监听
+        if (savedDecksDropdown != null)
+            savedDecksDropdown.onValueChanged.AddListener(delegate { OnLoadDeck(); SyncDeckNameToInput(); });
+        if (deleteDeckButton != null) deleteDeckButton.onClick.AddListener(OnDeleteDeck);
+
+        RefreshSavedDecksList();
+    }
+
+    protected override IEnumerable<UACardTemplate> GetCardTemplates() => UACardDatabase.Instance.Templates.Values;
+
+    protected override Sprite GetCardSprite(string url) => UACardDatabase.Instance.GetCardSprite(url);
+
+    protected override string GetFormattedEffect(UACardTemplate data)
+    {
+        string fullEffect = "";
+        if (!string.IsNullOrEmpty(data.EffectText1)) fullEffect += data.EffectText1 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText2)) fullEffect += data.EffectText2 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText3)) fullEffect += data.EffectText3 + "\n";
+        if (!string.IsNullOrEmpty(data.TriggerEffect)) fullEffect += "\n[Trigger] " + data.TriggerEffect;
+        return fullEffect;
+    }
+
+    protected override void SetupCardUI(GameObject cardObj, UACardTemplate data)
+    {
+        UACardUI uiScript = cardObj.GetComponent<UACardUI>();
+        if (uiScript != null) uiScript.SetupCard(data, GetCardSprite(data.ImageUrl), this);
+    }
+
+    protected override bool IsCardMatchFilters(UACardTemplate cardData, string searchKeyword)
+    {
+        string selType = typeDropdown != null ? typeDropdown.options[typeDropdown.value].text.Trim() : "All";
+        string selColor = colorDropdown != null ? colorDropdown.options[colorDropdown.value].text.Trim() : "All";
+        string selEnergy = energyDropdown != null ? energyDropdown.options[energyDropdown.value].text.Trim() : "All";
+        string selAP = apDropdown != null ? apDropdown.options[apDropdown.value].text.Trim() : "All";
+        string selTrigger = triggerDropdown != null ? triggerDropdown.options[triggerDropdown.value].text.Trim() : "All";
+        string selSeries = seriesDropdown != null ? seriesDropdown.options[seriesDropdown.value].text.Trim() : "All";
+        string selTrait = traitsDropdown != null ? traitsDropdown.options[traitsDropdown.value].text.Trim() : "All";
+
+        string realTrigger = selTrigger.Contains("(") ? selTrigger.Split('(')[0].Trim() : selTrigger;
+        string realType = selType.Contains("(") ? selType.Split('(')[0].Trim() : selType;
+
+        bool matchSearch = string.IsNullOrEmpty(searchKeyword) || (cardData.Name != null && cardData.Name.ToLower().Contains(searchKeyword));
+        bool matchType = selType == "All" || (cardData.CardType != null && cardData.CardType.Contains(realType));
+        bool matchSeries = selSeries == "All" || (cardData.Series != null && cardData.Series == selSeries);
+        bool matchTrait = selTrait == "All" || (cardData.Traits != null && cardData.Traits.Contains(selTrait));
+
+        string reqStr = cardData.EnergyReq ?? "";
+        string cardColor = new string(reqStr.Where(c => !char.IsDigit(c)).ToArray());
+        string cardEnergyNum = new string(reqStr.Where(char.IsDigit).ToArray());
+        string cardTotalCost = new string(reqStr.TakeWhile(char.IsDigit).ToArray());
+        bool matchEnergy = selEnergy == "All" || cardTotalCost == selEnergy;
+        bool matchColor = selColor == "All" || cardColor.Contains(selColor);
+        bool matchAP = selAP == "All" || cardData.APConsumption.ToString() == selAP;
+
+        bool matchTrigger = true;
+        if (selTrigger != "All")
+        {
+            if (selTrigger == "无触发器" || selTrigger == "-") matchTrigger = string.IsNullOrEmpty(cardData.TriggerEffect) || cardData.TriggerEffect == "-";
+            else matchTrigger = !string.IsNullOrEmpty(cardData.TriggerEffect) && cardData.TriggerEffect.Contains(realTrigger);
+        }
+
+        return matchSearch && matchType && matchColor && matchEnergy && matchAP && matchTrigger && matchSeries && matchTrait;
+    }
+
+    private void InitDynamicDropdowns()
+    {
+        if (UACardDatabase.Instance == null || UACardDatabase.Instance.Templates == null) return;
+
+        HashSet<string> allSeries = new HashSet<string>();
+        HashSet<string> allTypes = new HashSet<string>();
+        HashSet<string> allEnergies = new HashSet<string>(); // 新增
+
+        foreach (var data in UACardDatabase.Instance.Templates.Values)
+        {
+            if (data != null && !string.IsNullOrEmpty(data.Series))
+                allSeries.Add(data.Series.Trim());
+
+            if (data != null && !string.IsNullOrEmpty(data.CardType) && data.CardType != "-")
+                allTypes.Add(data.CardType.Trim());
+
+            // 新增：只提取 EnergyReq 里的数字部分
+            if (data != null && !string.IsNullOrEmpty(data.EnergyReq) && data.EnergyReq != "0")
+            {
+                string numOnly = new string(data.EnergyReq.Where(char.IsDigit).FirstOrDefault().ToString().ToCharArray());
+                // 取第一个数字（总费用）
+                string totalCost = new string(data.EnergyReq.TakeWhile(char.IsDigit).ToArray());
+                if (!string.IsNullOrEmpty(totalCost) && totalCost != "0")
+                    allEnergies.Add(totalCost);
+            }
+        }
+
+        UpdateDropdownOptions(seriesDropdown, allSeries.ToList());
+        UpdateDropdownOptions(typeDropdown, allTypes.ToList());
+        UpdateDropdownOptions(energyDropdown, allEnergies.ToList()); // 新增
+        UpdateTraitsDropdown();
+    }
+
+    private void UpdateTraitsDropdown()
+    {
+        if (UACardDatabase.Instance == null || traitsDropdown == null) return;
+        string selSeries = seriesDropdown != null ? seriesDropdown.options[seriesDropdown.value].text.Trim() : "All";
+        string currentSelectedTrait = traitsDropdown.options.Count > 0 ? traitsDropdown.options[traitsDropdown.value].text : "All";
+        HashSet<string> validTraits = new HashSet<string>();
+
+        foreach (var data in UACardDatabase.Instance.Templates.Values)
+        {
+            if (selSeries == "All" || (data.Series != null && data.Series.Trim() == selSeries))
+            {
+                if (!string.IsNullOrEmpty(data.Traits) && data.Traits.Trim() != "-")
+                {
+                    string[] splitTraits = data.Traits.Split(new[] { '/' }, System.StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var t in splitTraits) validTraits.Add(t.Trim());
+                }
+            }
+        }
+        traitsDropdown.ClearOptions();
+        List<string> options = validTraits.ToList();
+        options.Sort();
+        List<string> finalOptions = new List<string> { "All" };
+        finalOptions.AddRange(options);
+        traitsDropdown.AddOptions(finalOptions);
+
+        int newIndex = finalOptions.IndexOf(currentSelectedTrait);
+        traitsDropdown.value = newIndex >= 0 ? newIndex : 0;
+        traitsDropdown.RefreshShownValue();
+    }
+
+    private void UpdateDropdownOptions(TMP_Dropdown dropdown, List<string> options)
+    {
+        if (dropdown == null) return;
+        dropdown.ClearOptions();
+        options.Sort((a, b) =>
+        {
+            int numA = int.TryParse(a, out int x) ? x : 999;
+            int numB = int.TryParse(b, out int y) ? y : 999;
+            return numA.CompareTo(numB);
+        });
+        List<string> finalOptions = new List<string> { "All" };
+        finalOptions.AddRange(options);
+        dropdown.AddOptions(finalOptions);
+    }
+
+    public override void ApplyFilters()
+    {
+        foreach (Transform child in libraryContentParent) Destroy(child.gameObject);
+
+        string keyword = searchInput != null ? searchInput.text.ToLower().Trim() : "";
+
+        // 判断是否选了具体系列
+        bool isAllSeries = seriesDropdown == null ||
+                           seriesDropdown.options[seriesDropdown.value].text.Trim() == "All";
+
+        int count = 0;
+
+        foreach (var data in GetCardTemplates())
+        {
+            if (IsCardMatchFilters(data, keyword))
+            {
+                // 只有在 All 状态下才限制150
+                if (isAllSeries && count >= 150) break;
+
+                GameObject newCard = Instantiate(cardPrefab, libraryContentParent);
+                SetupCardUI(newCard, data);
+                count++;
+            }
+        }
+    }
+
+    protected override void RefreshDeckUI()
+    {
+        if (deckContentParent == null || deckManager == null) return;
+
+        foreach (Transform child in deckContentParent)
+            Destroy(child.gameObject);
+
+        // 直接遍历 deckList，每张卡单独一个格子
+        foreach (string id in deckManager.deckList)
+        {
+            UACardTemplate data = UACardDatabase.Instance.GetCardData(id);
+            if (data == null) continue;
+
+            GameObject entry = Instantiate(deckCardPrefab, deckContentParent);
+            UADeckEntryUI entryUI = entry.GetComponent<UADeckEntryUI>();
+            if (entryUI != null)
+                entryUI.Setup(data, 0, GetCardSprite(data.ImageUrl), this);
+        }
+
+        if (deckCountText != null)
+            deckCountText.text = $"{deckManager.deckList.Count} / {deckManager.MaxDeckSize}";
+    }
+
+    // 双击加入时调用
+    public override void AddCardToDeck(string cardId)
+    {
+        if (deckManager == null) return;
+
+        // 系列冲突检查，提前给出明确提示
+        UACardTemplate newCard = UACardDatabase.Instance.GetCardData(cardId);
+        string lockedSeries = deckManager.GetLockedSeries();
+
+        if (newCard != null && lockedSeries != null && newCard.Series != lockedSeries)
+        {
+            Debug.Log($"卡组已锁定系列【{lockedSeries}】\n无法加入【{newCard.Series}】的卡牌！");
+            return;
+        }
+
+        bool result = deckManager.TryAddCard(cardId);
+        if (result) {
+            isDeckModified = true;  // 新增
+            RefreshDeckUI();
+        }
+        else Debug.Log("无法加入卡牌，已达上限或不符合规则");
+    }
+
+    // 右键移除时调用
+    public override void RemoveCardFromDeck(string cardId)
+    {
+        if (deckManager != null)
+        {
+            deckManager.RemoveCard(cardId);
+            isDeckModified = true;
+            RefreshDeckUI();
+        }
+    }
+
+    private void OnSaveDeck()
+    {
+        if (deckNameInput == null || deckManager == null) return;
+        string newName = deckNameInput.text.Trim();
+        if (string.IsNullOrEmpty(newName)) return;
+
+        string currentName = savedDecksDropdown != null && savedDecksDropdown.options.Count > 0
+            ? savedDecksDropdown.options[savedDecksDropdown.value].text
+            : "";
+
+        bool isRenamed = newName != currentName && currentName != "No Save Deck";
+        bool needToSave = isDeckModified || isRenamed || currentName == "No Save Deck";
+
+        if (!needToSave)
+        {
+            Debug.Log("[存档] 卡组未变更，无需保存");
+            return;
+        }
+
+        if (deckManager.SaveDeck(newName, out string error))
+        {
+            Debug.Log($"[存档] 保存成功: {newName}");
+            isDeckModified = false;
+            RefreshSavedDecksList();
+
+            // 保存后让 dropdown 定位到刚保存的卡组
+            int index = deckManager.GetAllDeckNames().IndexOf(newName);
+            if (index >= 0)
+            {
+                isInitializingDropdown = true;
+                savedDecksDropdown.value = index;
+                savedDecksDropdown.RefreshShownValue();
+                isInitializingDropdown = false;
+            }
+        }
+        else Debug.LogWarning($"[存档] 失败: {error}");
+    }
+
+    private bool isInitializingDropdown = false;
+
+    private void RefreshSavedDecksList()
+    {
+        if (savedDecksDropdown == null || deckManager == null) return;
+
+        isInitializingDropdown = true;
+
+        List<string> names = deckManager.GetAllDeckNames();
+
+        // 按文件修改时间排序，最新的排第一
+        names = SortDeckNamesByDate(names);
+
+        savedDecksDropdown.ClearOptions();
+        savedDecksDropdown.AddOptions(names.Count > 0 ? names : new List<string> { "No Save Deck" });
+
+        isInitializingDropdown = false;
+
+        // 自动加载第一个卡组
+        if (names.Count > 0)
+        {
+            savedDecksDropdown.value = 0;
+            savedDecksDropdown.RefreshShownValue();
+            SyncDeckNameToInput();  // 新增
+            if (deckManager.LoadDeck(names[0], out string error))
+            {
+                Debug.Log($"[读档] 自动加载最新卡组: {names[0]}");
+                RefreshDeckUI();
+            }
+            else Debug.LogWarning($"[读档] 自动加载失败: {error}");
+        }
+    }
+
+    private List<string> SortDeckNamesByDate(List<string> names)
+    {
+#if UNITY_EDITOR
+        string folder = System.IO.Path.Combine(Application.dataPath, "Decks", "UA");
+#else
+    string folder = System.IO.Path.Combine(Application.persistentDataPath, "Decks", "UA");
+#endif
+        return names.OrderByDescending(name =>
+        {
+            string path = System.IO.Path.Combine(folder, name + ".json");
+            return System.IO.File.Exists(path)
+                ? System.IO.File.GetLastWriteTime(path)
+                : System.DateTime.MinValue;
+        }).ToList();
+    }
+
+    private void OnLoadDeck()
+    {
+        if (isInitializingDropdown) return;  // 初始化中不触发
+        if (savedDecksDropdown == null || deckManager == null) return;
+
+        string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
+        if (name == "暂无存档") return;
+
+        if (deckManager.LoadDeck(name, out string error))
+        {
+            Debug.Log($"[读档] 成功加载卡组: {name}");
+            RefreshDeckUI();
+        }
+        else Debug.LogWarning($"读取失败：{error}");
+    }
+
+    private void OnDeleteDeck()
+    {
+        if (savedDecksDropdown == null || deckManager == null) return;
+        string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
+        if (name == "暂无存档") return;
+        
+        deckManager.DeleteDeck(name);
+        deckManager.deckList.Clear();
+
+        RefreshDeckUI();
+        RefreshSavedDecksList();
+    }
+
+    private void SyncDeckNameToInput()
+    {
+        if (deckNameInput == null || savedDecksDropdown == null) return;
+        string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
+        if (name == "暂无存档") return;
+        deckNameInput.text = name;
+        isDeckModified = false;  // 刚加载，未修改
+    }
+}

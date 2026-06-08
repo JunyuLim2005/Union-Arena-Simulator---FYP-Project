@@ -1,0 +1,167 @@
+using UnityEngine;
+using System.Collections.Generic;
+using System.IO;            // 【新增】引入文件读写命名空间
+using Newtonsoft.Json;    // 【新增】引入JSON解析命名空间
+
+public class UABattleManager : BaseBattleManager<UACardTemplate>
+{
+    [Header("UA 核心组件接入")]
+    public UADeckManager uaDeckManager;      // 拖入场景中的 UADeckManager 组件
+    public string deckNameToLoad = "我的主打卡组"; // 你在组卡界面保存的卡组 JSON 文件名（不需要加 .json 后缀）
+
+    [Header("战场运行时数据")]
+    [SerializeField] private List<string> runtimeDeck = new List<string>(); // 战场上实际用来抽牌的洗牌后卡组
+
+    protected override void Update()
+    {
+        // 【按回车键 Enter】：初始化对战
+        if (Input.GetKeyDown(KeyCode.Return))
+        {
+            InitializeMatch();
+        }
+
+        // 【按空格键 Space】：回合常规抽牌
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            DrawSingleCard();
+        }
+    }
+
+    /// <summary>
+    /// 初始化比赛：加载、洗牌、发开局手牌
+    /// </summary>
+    public void InitializeMatch()
+    {
+        if (uaDeckManager == null)
+        {
+            Debug.LogError("[战场] 未绑定 UADeckManager，无法加载真实卡组！");
+            return;
+        }
+
+        bool loadSuccess = false;
+        string errorMessage = "";
+
+        // 1. 【核心修复】：优先读取你在项目工程里手动存放的 Assets/Decks/UA/ 文件夹
+        string editorDeckPath = Path.Combine(Application.dataPath, "Decks", "UA", deckNameToLoad + ".json");
+
+        if (File.Exists(editorDeckPath))
+        {
+            try
+            {
+                string json = File.ReadAllText(editorDeckPath);
+                DeckSaveData saveData = JsonConvert.DeserializeObject<DeckSaveData>(json);
+
+                if (saveData != null && saveData.CardIds != null)
+                {
+                    // 将读取到的真实卡牌ID列表强行注入给 uaDeckManager
+                    uaDeckManager.deckList = new List<string>(saveData.CardIds);
+                    Debug.Log($"[战场] 成功从项目工程 [Assets] 路径成功加载真实卡组【{deckNameToLoad}】，共 {uaDeckManager.deckList.Count} 张牌！");
+                    loadSuccess = true;
+                }
+            }
+            catch (System.Exception e)
+            {
+                errorMessage = $"解析 Assets 卡组 JSON 失败: {e.Message}";
+            }
+        }
+
+        // 2. 如果在 Assets 文件夹里没找到（比如未来打包发布后），则走原本的系统存盘路径
+        if (!loadSuccess)
+        {
+            loadSuccess = uaDeckManager.LoadDeck(deckNameToLoad, out errorMessage);
+        }
+
+        // 3. 只有成功拿到卡牌数据，才允许洗牌发牌
+        if (loadSuccess && uaDeckManager.deckList.Count > 0)
+        {
+            // 克隆一份到运行时的卡组容器，防止破坏原卡组数据
+            runtimeDeck = new List<string>(uaDeckManager.deckList);
+
+            // 洗牌
+            ShuffleDeck(runtimeDeck);
+
+            // 发开局 5 张手牌
+            GenerateStartingHand();
+        }
+        else
+        {
+            Debug.LogError($"[战场] 加载卡组失败或卡组内牌数为0！错误原因: {errorMessage}。当前 uaDeckManager 牌数: {uaDeckManager.deckList.Count}");
+        }
+    }
+
+    /// <summary>
+    /// TCG 核心：Fisher-Yates 洗牌算法
+    /// </summary>
+    private void ShuffleDeck(List<string> deckListToShuffle)
+    {
+        for (int i = 0; i < deckListToShuffle.Count; i++)
+        {
+            string temp = deckListToShuffle[i];
+            int randomIndex = Random.Range(i, deckListToShuffle.Count);
+            deckListToShuffle[i] = deckListToShuffle[randomIndex];
+            deckListToShuffle[randomIndex] = temp;
+        }
+        Debug.Log("[战场] 运行时卡组洗牌成功！");
+    }
+
+    /// <summary>
+    /// 抽取初始 5 张手牌
+    /// </summary>
+    private void GenerateStartingHand()
+    {
+        // 清理上一次对战可能残留在手牌区的 UI 物体
+        foreach (Transform child in playerHandArea) Destroy(child.gameObject);
+
+        // 严格抽取 5 张
+        for (int i = 0; i < 7; i++)
+        {
+            DrawSingleCard();
+        }
+    }
+
+    /// <summary>
+    /// 从当前卡组顶部抽一张牌放入手牌
+    /// </summary>
+    public void DrawSingleCard()
+    {
+        if (runtimeDeck.Count == 0)
+        {
+            Debug.LogWarning("[战场] 牌库已经抽空了！");
+            return;
+        }
+
+        // 1. 取出牌库顶的第一张卡 ID，并从牌库中移除
+        string cardId = runtimeDeck[0];
+        runtimeDeck.RemoveAt(0);
+
+        // 2. 获取卡牌模板数据
+        UACardTemplate data = GetCardData(cardId);
+        if (data == null)
+        {
+            Debug.LogError($"[战场] 核心数据库中找不到 ID 为 {cardId} 的卡牌数据！");
+            return;
+        }
+
+        // 3. 实例化卡牌预制体到手牌区
+        GameObject newCardObj = Instantiate(battleCardPrefab, playerHandArea);
+
+        // 4. 初始化卡牌 UI（显示图片、绑定悬停事件）
+        UABattleCardUI cardUI = newCardObj.GetComponent<UABattleCardUI>();
+        if (cardUI != null)
+        {
+            Sprite cardSprite = GetCardSprite(data);
+            cardUI.Init(data, cardSprite);
+        }
+    }
+
+    // --- 实现基类要求的抽象接口 ---
+    protected override UACardTemplate GetCardData(string cardId)
+    {
+        return UACardDatabase.Instance.GetCardData(cardId);
+    }
+
+    protected override Sprite GetCardSprite(UACardTemplate data)
+    {
+        return UACardDatabase.Instance.GetCardSprite(data.ImageUrl);
+    }
+}

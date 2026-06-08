@@ -46,12 +46,34 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     protected override string GetFormattedEffect(UACardTemplate data)
     {
+        // 1. 先把 1 到 10 的效果文本和 Trigger 完整拼接起来
         string fullEffect = "";
+
         if (!string.IsNullOrEmpty(data.EffectText1)) fullEffect += data.EffectText1 + "\n";
         if (!string.IsNullOrEmpty(data.EffectText2)) fullEffect += data.EffectText2 + "\n";
         if (!string.IsNullOrEmpty(data.EffectText3)) fullEffect += data.EffectText3 + "\n";
-        if (!string.IsNullOrEmpty(data.TriggerEffect)) fullEffect += "\n[Trigger] " + data.TriggerEffect;
-        return fullEffect;
+        if (!string.IsNullOrEmpty(data.EffectText4)) fullEffect += data.EffectText4 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText5)) fullEffect += data.EffectText5 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText6)) fullEffect += data.EffectText6 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText7)) fullEffect += data.EffectText7 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText8)) fullEffect += data.EffectText8 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText9)) fullEffect += data.EffectText9 + "\n";
+        if (!string.IsNullOrEmpty(data.EffectText10)) fullEffect += data.EffectText10 + "\n";
+
+        if (!string.IsNullOrEmpty(data.TriggerEffect))
+        {
+            fullEffect += "\n[Trigger] " + data.TriggerEffect;
+        }
+
+        fullEffect = fullEffect.TrimEnd();
+
+        // 2. 【核心合并】：组合卡牌基础信息（名字、BP、能量需求、AP消耗）与上面拼好的效果
+        // 这样组卡界面的大图文本框就会和战斗面板长得一模一样了！
+        string finalDisplay = $"<b>【{data.Name}】</b>\n" +
+                              $"BP: {data.BP} | 能量需求: {data.EnergyReq} | 消耗: {data.APConsumption}\n\n" +
+                              $"[效果]\n{fullEffect}";
+
+        return finalDisplay;
     }
 
     protected override void SetupCardUI(GameObject cardObj, UACardTemplate data)

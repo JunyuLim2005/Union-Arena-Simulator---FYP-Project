@@ -38,23 +38,38 @@ public abstract class BaseDeckManager : MonoBehaviour
 
     private string GetSavePath(string deckName)
     {
-        string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
-        if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
+        // 在编辑器下存到 Assets/Decks，打包后自动切回系统的 persistentDataPath
+#if UNITY_EDITOR
+        string folder = Path.Combine(Application.dataPath, "Decks", GameType);
+#else
+    string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
+#endif
+
+        if (!Directory.Exists(folder))
+        {
+            Directory.CreateDirectory(folder);
+        }
         return Path.Combine(folder, deckName + ".json");
     }
 
-    // 获取所有已存卡组名称
+    // 获取所有已存卡组名称（必须和上面的路径完全同步！）
     public List<string> GetAllDeckNames()
     {
-        string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
+#if UNITY_EDITOR
+        string folder = Path.Combine(Application.dataPath, "Decks", GameType);
+#else
+    string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
+#endif
+
         if (!Directory.Exists(folder)) return new List<string>();
 
         List<string> names = new List<string>();
         foreach (string file in Directory.GetFiles(folder, "*.json"))
+        {
             names.Add(Path.GetFileNameWithoutExtension(file));
+        }
         return names;
     }
-
     public virtual bool SaveDeck(string deckName, out string errorMessage)
     {
         errorMessage = "";
@@ -70,6 +85,12 @@ public abstract class BaseDeckManager : MonoBehaviour
             string json = JsonConvert.SerializeObject(saveData, Formatting.Indented);
             File.WriteAllText(GetSavePath(deckName), json);
             Debug.Log($"[存档] 卡组 {deckName} 保存成功");
+
+            // 【加上这行】：让 Unity 编译器立刻感知到新文件的加入
+#if UNITY_EDITOR
+            UnityEditor.AssetDatabase.Refresh();
+#endif
+
             return true;
         }
         catch (Exception e)

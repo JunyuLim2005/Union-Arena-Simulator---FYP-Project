@@ -1,0 +1,38 @@
+[
+  {
+    "CardId": "UA44BT/EVA-1-084C",
+    "Rules": [
+      {
+        "RuleId": "on_play_draw_1_then_discard_1",
+        "SourceCardId": "UA44BT/EVA-1-084C",
+        "DisplayText": "[登場時]カードを1枚引く、自分の手札を1枚場外に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "OncePerTurn": false,
+        "Priority": 0,
+        "Conditions": [],
+        "Costs": [],
+        "Targets": [],
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1,
+            "Duration": "Instant",
+            "Optional": false
+          },
+          {
+            "Type": "SendToOutside",
+            "Owner": "Self",
+            "Amount": 1,
+            "ZoneFrom": "Hand",
+            "ZoneTo": "Outside",
+            "Duration": "Instant",
+            "Optional": false
+          }
+        ]
+      }
+    ]
+  }
+]

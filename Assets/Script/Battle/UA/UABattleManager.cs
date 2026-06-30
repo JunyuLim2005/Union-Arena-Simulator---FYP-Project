@@ -8,9 +8,11 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     [Header("UA 核心组件接入")]
     public UADeckManager uaDeckManager;      // 拖入场景中的 UADeckManager 组件
     public string deckNameToLoad = "我的主打卡组"; // 你在组卡界面保存的卡组 JSON 文件名（不需要加 .json 后缀）
+    public Transform playerLifeArea; // 【新绑定的血区/生命区】
 
     [Header("战场运行时数据")]
     [SerializeField] private List<string> runtimeDeck = new List<string>(); // 战场上实际用来抽牌的洗牌后卡组
+
 
     protected override void Update()
     {
@@ -80,8 +82,10 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             // 洗牌
             ShuffleDeck(runtimeDeck);
 
-            // 发开局 5 张手牌
+            // 发开局 7 张手牌
             GenerateStartingHand();
+            //抽取 7 张牌作为血区
+            GenerateLifeCards(7);
         }
         else
         {
@@ -89,9 +93,48 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         }
     }
 
-    /// <summary>
-    /// TCG 核心：Fisher-Yates 洗牌算法
-    /// </summary>
+    private void GenerateLifeCards(int amount)
+    {
+        // 清理原本的占位符
+        foreach (Transform child in playerLifeArea) Destroy(child.gameObject);
+
+        for (int i = 0; i < amount; i++)
+        {
+            if (runtimeDeck.Count == 0) break;
+
+            string cardId = runtimeDeck[0];
+            runtimeDeck.RemoveAt(0);
+
+            UACardTemplate data = GetCardData(cardId);
+            if (data == null) continue;
+
+            // 生成新卡牌
+            GameObject newCardObj = Instantiate(battleCardPrefab, playerLifeArea);
+
+            // 1. 确保缩放正确
+            newCardObj.transform.localScale = Vector3.one;
+
+            // ??【核心新增】：将卡牌沿 Z 轴旋转 -90 度实现横置（如果想反向横置可以改为 90）
+            newCardObj.transform.localRotation = Quaternion.Euler(0, 0, -90);
+
+            UABattleCardUI cardUI = newCardObj.GetComponent<UABattleCardUI>();
+            if (cardUI != null)
+            {
+                Sprite cardSprite = GetCardSprite(data);
+
+                // --- 修改在这里 ---
+                cardUI.Init(data, cardSprite);
+                cardUI.UAInit(data); // 【核心新增】：把真实数据喂给卡牌的截留变量
+                                     // ------------------
+
+                cardUI.SetFaceDown(true); // 开启卡背
+
+                // ??【核心新增】：告诉这张卡牌，你现在是隐藏资料，闭嘴别乱报信息！
+                cardUI.SetIsHiddenInfo(true);
+            }
+        }
+    }
+
     private void ShuffleDeck(List<string> deckListToShuffle)
     {
         for (int i = 0; i < deckListToShuffle.Count; i++)
@@ -104,15 +147,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         Debug.Log("[战场] 运行时卡组洗牌成功！");
     }
 
-    /// <summary>
-    /// 抽取初始 5 张手牌
-    /// </summary>
     private void GenerateStartingHand()
     {
         // 清理上一次对战可能残留在手牌区的 UI 物体
         foreach (Transform child in playerHandArea) Destroy(child.gameObject);
 
-        // 严格抽取 5 张
+        // 严格抽取 7 张 
         for (int i = 0; i < 7; i++)
         {
             DrawSingleCard();
@@ -150,7 +190,11 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         if (cardUI != null)
         {
             Sprite cardSprite = GetCardSprite(data);
+
+            // --- 修改在这里 ---
             cardUI.Init(data, cardSprite);
+            cardUI.UAInit(data); // 【核心新增】：把真实数据喂给卡牌的截留变量
+            // ------------------
         }
     }
 
@@ -163,5 +207,30 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     protected override Sprite GetCardSprite(UACardTemplate data)
     {
         return UACardDatabase.Instance.GetCardSprite(data.ImageUrl);
+    }
+
+    public List<UABattleCardUI> GetHandCards()
+    {
+        List<UABattleCardUI> handCards = new();
+
+        foreach (Transform child in playerHandArea)
+        {
+            UABattleCardUI card = child.GetComponent<UABattleCardUI>();
+
+            if (card != null)
+                handCards.Add(card);
+        }
+
+        return handCards;
+    }
+
+    public void DiscardHandCard(UABattleCardUI card)
+    {
+        if (card == null)
+            return;
+
+        Debug.Log($"[战场] 丢弃手牌: {card.CardData.CardId} / {card.CardData.Name}");
+
+        Destroy(card.gameObject);
     }
 }

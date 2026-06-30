@@ -53,9 +53,6 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
         if (string.IsNullOrEmpty(resourcePath) || resourcePath == "-") return null;
         string cleanPath = resourcePath.Replace(".png", "").Replace(".jpg", "");
 
-        // 加这行
-        Debug.Log($"[图片路径] UA-Cards/{cleanPath}");
-
         return Resources.Load<Sprite>("UA-Cards/" + cleanPath);
     }
 

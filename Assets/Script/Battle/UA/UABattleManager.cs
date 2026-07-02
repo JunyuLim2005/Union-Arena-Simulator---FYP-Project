@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
-using System.IO;            // 【新增】引入文件读写命名空间
-using Newtonsoft.Json;    // 【新增】引入JSON解析命名空间
+using System.IO;  
+using Newtonsoft.Json; 
 
 public class UABattleManager : BaseBattleManager<UACardTemplate>
 {
@@ -13,6 +13,15 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     [Header("战场运行时数据")]
     [SerializeField] private List<string> runtimeDeck = new List<string>(); // 战场上实际用来抽牌的洗牌后卡组
 
+    [Header("Runtime Zones")]
+    [SerializeField] private List<UACardTemplate> graveyardCards = new();
+    [SerializeField] private List<UACardTemplate> removeAreaCards = new();
+
+    public event System.Action OnZoneChanged;
+
+    public int DeckCount => runtimeDeck.Count;
+    public int GraveyardCount => graveyardCards.Count;
+    public int RemoveAreaCount => removeAreaCards.Count;
 
     protected override void Update()
     {
@@ -86,6 +95,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             GenerateStartingHand();
             //抽取 7 张牌作为血区
             GenerateLifeCards(7);
+            OnZoneChanged?.Invoke();
         }
         else
         {
@@ -194,6 +204,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             // --- 修改在这里 ---
             cardUI.Init(data, cardSprite);
             cardUI.UAInit(data); // 【核心新增】：把真实数据喂给卡牌的截留变量
+            OnZoneChanged?.Invoke();
             // ------------------
         }
     }
@@ -226,11 +237,46 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void DiscardHandCard(UABattleCardUI card)
     {
-        if (card == null)
+        MoveHandCardToGraveyard(card);
+    }
+
+    public IReadOnlyList<UACardTemplate> GetGraveyardCards()
+    {
+        return graveyardCards;
+    }
+
+    public IReadOnlyList<UACardTemplate> GetRemoveAreaCards()
+    {
+        return removeAreaCards;
+    }
+
+    public void MoveHandCardToGraveyard(UABattleCardUI card)
+    {
+        if (card == null || card.CardData == null)
             return;
 
-        Debug.Log($"[战场] 丢弃手牌: {card.CardData.CardId} / {card.CardData.Name}");
+        graveyardCards.Add(card.CardData);
+
+        Debug.Log($"[Battle] Sent to Graveyard: {card.CardData.CardId} / {card.CardData.Name}");
 
         Destroy(card.gameObject);
+        OnZoneChanged?.Invoke();
+    }
+
+    public void MoveCardToRemoveArea(UACardTemplate cardData)
+    {
+        if (cardData == null)
+            return;
+
+        removeAreaCards.Add(cardData);
+
+        Debug.Log($"[Battle] Sent to Remove Area: {cardData.CardId} / {cardData.Name}");
+
+        OnZoneChanged?.Invoke();
+    }
+
+    public void NotifyZoneChanged()
+    {
+        OnZoneChanged?.Invoke();
     }
 }

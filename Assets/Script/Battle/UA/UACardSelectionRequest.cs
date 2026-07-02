@@ -11,6 +11,8 @@ public class UACardSelectionRequest
     public int MinSelectCount = 1;
     public int MaxSelectCount = 1;
 
+    public bool AllowCancel = true;
+
     public List<UABattleCardUI> Cards = new();
 
     public Action<List<UABattleCardUI>> OnConfirm;

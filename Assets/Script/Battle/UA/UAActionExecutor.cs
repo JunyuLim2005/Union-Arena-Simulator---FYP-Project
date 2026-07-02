@@ -77,12 +77,13 @@ public class UAActionExecutor : MonoBehaviour
         UACardSelectionRequest request = new UACardSelectionRequest
         {
             Title = "Select card to discard",
-            Description = $"Select {amount} card from your hand and send it to Outside.",
+            Description = $"Select {amount} card from your hand and send it to Graveyard.",
             ConfirmText = "Discard",
             CancelText = "Cancel",
             MinSelectCount = amount,
             MaxSelectCount = amount,
             Cards = handCards,
+            AllowCancel = false,
             OnConfirm = selectedCards =>
             {
                 foreach (UABattleCardUI card in selectedCards)

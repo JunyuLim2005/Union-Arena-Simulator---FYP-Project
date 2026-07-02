@@ -17,6 +17,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     {
         sourceCard = card;
         owner = modal;
+        viewCardData = null;
 
         if (cardImage != null && card != null && card.cardImage != null)
         {
@@ -25,8 +26,12 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 
         SetSelected(false);
 
+        if (button == null)
+            button = GetComponent<Button>();
+
         if (button != null)
         {
+            button.interactable = true;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => owner.ToggleSelection(this));
         }
@@ -40,9 +45,38 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (sourceCard != null && sourceCard.CardData != null && UABattleDetailPanel.Instance != null)
+        UACardTemplate data = null;
+
+        if (sourceCard != null)
+            data = sourceCard.CardData;
+        else
+            data = viewCardData;
+
+        if (data != null && UABattleDetailPanel.Instance != null)
         {
-            UABattleDetailPanel.Instance.ShowDetail(sourceCard.CardData);
+            UABattleDetailPanel.Instance.ShowDetail(data);
+        }
+    }
+
+    private UACardTemplate viewCardData;
+
+    public void InitView(UACardTemplate cardData)
+    {
+        sourceCard = null;
+        owner = null;
+        viewCardData = cardData;
+
+        if (cardImage != null && cardData != null)
+        {
+            cardImage.sprite = UACardDatabase.Instance.GetCardSprite(cardData.ImageUrl);
+        }
+
+        SetSelected(false);
+
+        if (button != null)
+        {
+            button.onClick.RemoveAllListeners();
+            button.interactable = false;
         }
     }
 }

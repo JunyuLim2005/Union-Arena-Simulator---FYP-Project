@@ -45,6 +45,9 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     public void Open(UACardSelectionRequest request)
     {
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(true);
+
         gameObject.SetActive(true);
         currentRequest = request;
         selectedOptions.Clear();
@@ -60,9 +63,11 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (confirmButtonText != null)
             confirmButtonText.text = string.IsNullOrEmpty(request.ConfirmText) ? "Confirm" : request.ConfirmText;
 
-        if (cancelButtonText != null)
-            cancelButtonText.text = string.IsNullOrEmpty(request.CancelText) ? "Cancel" : request.CancelText;
-
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(request.AllowCancel);
+            cancelButton.interactable = request.AllowCancel;
+        }
         foreach (UABattleCardUI card in request.Cards)
         {
             UACardSelectionOptionUI option = Instantiate(optionPrefab, cardGridContent);
@@ -181,5 +186,54 @@ public class UACardSelectionModalUI : MonoBehaviour
         }
 
         gameObject.SetActive(false);
+    }
+
+    public void OpenViewer(string title, IReadOnlyList<UACardTemplate> cards)
+    {
+        gameObject.SetActive(true);
+
+        currentRequest = null;
+        selectedOptions.Clear();
+        ClearOptions();
+
+        int count = cards == null ? 0 : cards.Count;
+
+        if (titleText != null)
+            titleText.text = title;
+
+        if (descriptionText != null)
+            descriptionText.text = "";
+
+        if (selectedCountText != null)
+            selectedCountText.text = count.ToString();
+
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(false);
+
+        if (cancelButtonText != null)
+            cancelButtonText.text = "Close";
+
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(true);
+            cancelButton.interactable = true;
+        }
+
+        if (cards != null)
+        {
+            foreach (UACardTemplate card in cards)
+            {
+                UACardSelectionOptionUI option = Instantiate(optionPrefab, cardGridContent);
+                option.InitView(card);
+                optionUIs.Add(option);
+            }
+        }
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 1f;
+            canvasGroup.interactable = true;
+            canvasGroup.blocksRaycasts = true;
+        }
     }
 }

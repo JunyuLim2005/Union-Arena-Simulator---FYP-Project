@@ -100,10 +100,10 @@ GameObject:
   - component: {fileID: 7883473945003046069}
   - component: {fileID: 2094344062089420946}
   - component: {fileID: 5922428031814035333}
-  - component: {fileID: 2277453669914648511}
   - component: {fileID: 8849548256858648759}
   - component: {fileID: 1673720030657500060}
   - component: {fileID: 7366025193032987630}
+  - component: {fileID: 4444111376236762430}
   m_Layer: 5
   m_Name: CardPrefab Option
   m_TagString: Untagged
@@ -170,7 +170,55 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &2277453669914648511
+--- !u!114 &8849548256858648759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4593304408140867547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d767fcba81dda14686c3dad5bebb67c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UACardUI
+  CardArtImage: {fileID: 5922428031814035333}
+--- !u!114 &1673720030657500060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4593304408140867547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7003b1671f6bcc24a8de532d9600916a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UACardSelectionOptionUI
+  cardImage: {fileID: 5922428031814035333}
+  selectedFrame: {fileID: 6761935356348405616}
+  button: {fileID: 0}
+--- !u!114 &7366025193032987630
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4593304408140867547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
+  m_IgnoreLayout: 0
+  m_MinWidth: -1
+  m_MinHeight: -1
+  m_PreferredWidth: 100
+  m_PreferredHeight: 140
+  m_FlexibleWidth: -1
+  m_FlexibleHeight: -1
+  m_LayoutPriority: 1
+--- !u!114 &4444111376236762430
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -214,54 +262,6 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &8849548256858648759
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4593304408140867547}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5d767fcba81dda14686c3dad5bebb67c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UACardUI
-  CardArtImage: {fileID: 5922428031814035333}
---- !u!114 &1673720030657500060
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4593304408140867547}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7003b1671f6bcc24a8de532d9600916a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UACardSelectionOptionUI
-  cardImage: {fileID: 5922428031814035333}
-  selectedFrame: {fileID: 6761935356348405616}
-  button: {fileID: 2277453669914648511}
---- !u!114 &7366025193032987630
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4593304408140867547}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
-  m_IgnoreLayout: 0
-  m_MinWidth: -1
-  m_MinHeight: -1
-  m_PreferredWidth: 100
-  m_PreferredHeight: 140
-  m_FlexibleWidth: -1
-  m_FlexibleHeight: -1
-  m_LayoutPriority: 1
 --- !u!1 &6761935356348405616
 GameObject:
   m_ObjectHideFlags: 0

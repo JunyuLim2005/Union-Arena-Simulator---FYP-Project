@@ -1,5 +1,5 @@
 using UnityEngine;
-
+using System.Collections.Generic;
 public class UAActionExecutor : MonoBehaviour
 {
     public static UAActionExecutor Instance { get; private set; }
@@ -18,7 +18,7 @@ public class UAActionExecutor : MonoBehaviour
         Instance = this;
     }
 
-    public void ExecuteAction(UAEffectAction action)
+    private void ExecuteAction(UAEffectAction action, UAEffectExecutionContext context)
     {
         if (action == null)
             return;
@@ -32,7 +32,9 @@ public class UAActionExecutor : MonoBehaviour
             case UAEffectActionType.SendToOutside:
                 ExecuteSendToOutside(action);
                 break;
-
+            case UAEffectActionType.ModifyBP:
+                ExecuteModifyBP(action, context);
+                break;
             default:
                 Debug.LogWarning($"[UAActionExecutor] 尚未支持的 Action: {action.Type}");
                 break;
@@ -100,5 +102,100 @@ public class UAActionExecutor : MonoBehaviour
         };
 
         selectionModal.Open(request);
+    }
+
+    [SerializeField] private UATargetResolver targetResolver;
+    public void ExecuteRule(UAEffectRule rule, UABattleCardUI sourceCard)
+    {
+        if (rule == null)
+            return;
+
+        UAEffectExecutionContext context = new UAEffectExecutionContext
+        {
+            SourceCard = sourceCard
+        };
+
+        if (rule.Targets == null || rule.Targets.Count == 0)
+        {
+            ExecuteActions(rule.Actions, context);
+            return;
+        }
+
+        if (targetResolver == null)
+        {
+            Debug.LogError("[UAActionExecutor] Missing UATargetResolver.");
+            return;
+        }
+
+        if (selectionModal == null)
+        {
+            Debug.LogError("[UAActionExecutor] Missing UACardSelectionModalUI.");
+            return;
+        }
+
+        UATargetRule targetRule = rule.Targets[0];
+
+        List<UABattleCardUI> candidates = targetResolver.GetCandidates(targetRule, sourceCard);
+
+        if (targetRule.Selection == UATargetSelection.AllMatching)
+        {
+            context.Targets[targetRule.Id] = candidates;
+            ExecuteActions(rule.Actions, context);
+            return;
+        }
+
+        if (targetRule.Selection == UATargetSelection.PlayerChoice)
+        {
+            UACardSelectionRequest request = new UACardSelectionRequest
+            {
+                Title = "Select target",
+                Description = "Select a character.",
+                ConfirmText = "Confirm",
+                CancelText = "Cancel",
+                MinSelectCount = targetRule.Amount,
+                MaxSelectCount = targetRule.Amount,
+                AllowCancel = targetRule.Optional,
+                Cards = candidates,
+                OnConfirm = selectedCards =>
+                {
+                    context.Targets[targetRule.Id] = selectedCards;
+                    ExecuteActions(rule.Actions, context);
+                }
+            };
+
+            selectionModal.Open(request);
+        }
+    }
+
+    private void ExecuteActions(List<UAEffectAction> actions, UAEffectExecutionContext context)
+    {
+        foreach (UAEffectAction action in actions)
+        {
+            ExecuteAction(action, context);
+        }
+    }
+    private void ExecuteModifyBP(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        if (context == null || string.IsNullOrEmpty(action.TargetRef))
+            return;
+
+        if (!context.Targets.TryGetValue(action.TargetRef, out List<UABattleCardUI> targets))
+            return;
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            target.AddModifier(new UABattleCardModifier
+            {
+                Type = UABattleCardModifierType.ModifyBP,
+                Value = action.Value,
+                Duration = action.Duration,
+                SourceRuleId = action.TargetRef
+            });
+
+            Debug.Log($"[UAActionExecutor] ModifyBP {target.CardData.Name}: {action.Value}, CurrentBP={target.CurrentBP}");
+        }
     }
 }

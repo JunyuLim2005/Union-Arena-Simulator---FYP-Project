@@ -1,9 +1,18 @@
 ﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using System.Collections.Generic;
+using TMPro;
+
 
 public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
+    [Header("Battle BP UI")]
+    [SerializeField] private GameObject bpBadge;
+    [SerializeField] private TMP_Text currentBPText;
+
+    private bool isOnField = false;
+
     [Header("卡背/里侧表示")]
     public GameObject cardBackObj; // 拖入刚才建的 CardBack 物体
 
@@ -14,6 +23,7 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
     public void SetIsHiddenInfo(bool isHidden)
     {
         isHiddenInfo = isHidden; //
+        RefreshBPUI();
     }
 
     // 控制翻面的方法
@@ -56,11 +66,6 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
         canvasGroup = GetComponent<CanvasGroup>();
         if (canvasGroup == null) canvasGroup = gameObject.AddComponent<CanvasGroup>();
     }
-
-    // ==========================================
-    // 🔥 拖拽核心逻辑
-    // ==========================================
-
     public void OnBeginDrag(PointerEventData eventData)
     {
         // 1. 如果是血区等隐藏卡，不允许拖拽
@@ -75,7 +80,6 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
         // 4. 🔥【最重要】关闭射线检测！如果不关，鼠标永远只点在卡牌上，无法检测到底下的格子！
         canvasGroup.blocksRaycasts = false;
     }
-
     public void OnDrag(PointerEventData eventData)
     {
         if (isHiddenInfo) return;
@@ -83,7 +87,6 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
         // 5. 让卡牌跟着鼠标移动
         transform.position = eventData.position;
     }
-
     public void OnEndDrag(PointerEventData eventData)
     {
         if (isHiddenInfo) return;
@@ -98,19 +101,77 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
             // 这里可以稍微调一下位置，Layout Group 会自动重新排版
         }
     }
-
     //  1. 自己建一个变量，存数据
     private UACardTemplate myCardData;
-
     //  2. 对外公开这个属性，让格子 UAFieldSlot 可以读取
     public UACardTemplate CardData
     {
         get { return myCardData; }
     }
-
     //  3. 写一个 UA 专属的截留方法（不用 override，绝对不会报错！）
     public void UAInit(UACardTemplate data)
     {
         myCardData = data;
+        RefreshBPUI();
+    }
+    private readonly List<UABattleCardModifier> modifiers = new();
+    public int BaseBP
+    {
+        get
+        {
+            return CardData != null ? CardData.BP : 0;
+        }
+    }
+    public int CurrentBP
+    {
+        get
+        {
+            int bp = BaseBP;
+
+            foreach (UABattleCardModifier modifier in modifiers)
+            {
+                if (modifier.Type == UABattleCardModifierType.ModifyBP)
+                {
+                    bp += modifier.Value;
+                }
+            }
+
+            return bp;
+        }
+    }
+
+    public void AddModifier(UABattleCardModifier modifier)
+    {
+        if (modifier == null)
+            return;
+
+        modifiers.Add(modifier);
+        RefreshBPUI();
+        Debug.Log($"[BattleCard] Add modifier: {modifier.Type}, Value: {modifier.Value}, CurrentBP: {CurrentBP}");
+    }
+
+    public void RemoveModifiersByDuration(UAEffectDuration duration)
+    {
+        modifiers.RemoveAll(modifier => modifier.Duration == duration);
+        RefreshBPUI();
+        Debug.Log($"[BattleCard] Remove modifiers by duration: {duration}, CurrentBP: {CurrentBP}");
+    }
+
+    //场上显示BP
+    public void SetOnField(bool value)
+    {
+        isOnField = value;
+        RefreshBPUI();
+    }
+
+    private void RefreshBPUI()
+    {
+        bool shouldShow = isOnField && !isHiddenInfo;
+
+        if (bpBadge != null)
+            bpBadge.SetActive(shouldShow);
+
+        if (currentBPText != null)
+            currentBPText.text = CurrentBP.ToString();
     }
 }

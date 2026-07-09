@@ -279,4 +279,33 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     {
         OnZoneChanged?.Invoke();
     }
+
+    [SerializeField] private Transform playerFieldArea;
+    [SerializeField] private Transform opponentFieldArea;
+    public List<UABattleCardUI> GetFieldCards(UATargetOwner owner)
+    {
+        List<UABattleCardUI> cards = new();
+
+        if (owner == UATargetOwner.Self || owner == UATargetOwner.Any)
+            CollectFieldCards(playerFieldArea, cards);
+
+        if (owner == UATargetOwner.Opponent || owner == UATargetOwner.Any)
+            CollectFieldCards(opponentFieldArea, cards);
+
+        return cards;
+    }
+
+    private void CollectFieldCards(Transform root, List<UABattleCardUI> cards)
+    {
+        if (root == null)
+            return;
+
+        foreach (Transform child in root)
+        {
+            UABattleCardUI card = child.GetComponentInChildren<UABattleCardUI>();
+
+            if (card != null)
+                cards.Add(card);
+        }
+    }
 }

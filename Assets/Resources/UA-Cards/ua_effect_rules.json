@@ -34,5 +34,91 @@
         ]
       }
     ]
+  },
+  {
+    "Targets": [
+      {
+        "Id": "target1",
+        "Owner": "Self",
+        "Zone": "Field",
+        "CardType": "Character",
+        "Selection": "PlayerChoice",
+        "Amount": 1
+      }
+    ],
+    "Actions": [
+      {
+        "Type": "ModifyBP",
+        "TargetRef": "target1",
+        "Value": 1000,
+        "Duration": "UntilEndOfTurn"
+      }
+    ]
+  },
+  {
+    "Targets": [
+      {
+        "Id": "target1",
+        "Owner": "Opponent",
+        "Zone": "Field",
+        "CardType": "Character",
+        "Selection": "PlayerChoice",
+        "Amount": 1
+      }
+    ],
+    "Actions": [
+      {
+        "Type": "ModifyBP",
+        "TargetRef": "target1",
+        "Value": -2000,
+        "Duration": "UntilEndOfTurn"
+      }
+    ]
+  },
+  {
+    "Targets": [
+      {
+        "Id": "allOwnCharacters",
+        "Owner": "Self",
+        "Zone": "Field",
+        "CardType": "Character",
+        "Selection": "AllMatching"
+      }
+    ],
+    "Actions": [
+      {
+        "Type": "ModifyBP",
+        "TargetRef": "allOwnCharacters",
+        "Value": 1000,
+        "Duration": "UntilEndOfTurn"
+      }
+    ]
+  },
+  {
+    "RuleId": "on_play_choose_own_character_plus_1000",
+    "SourceCardId": "UA44BT/EVA-1-069C",
+    "DisplayText": "Choose 1 character. It gets +1000 BP until end of turn.",
+    "Trigger": "OnPlay",
+    "Timing": "Auto",
+    "Optional": false,
+    "Targets": [
+      {
+        "Id": "target1",
+        "Owner": "Self",
+        "Zone": "Field",
+        "CardType": "Character",
+        "Selection": "PlayerChoice",
+        "Amount": 1,
+        "Optional": false
+      }
+    ],
+    "Actions": [
+      {
+        "Type": "ModifyBP",
+        "TargetRef": "target1",
+        "Value": 1000,
+        "Duration": "UntilEndOfTurn"
+      }
+    ]
   }
 ]

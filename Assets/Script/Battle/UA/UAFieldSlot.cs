@@ -29,13 +29,14 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
                 draggedCard.transform.localPosition = Vector3.zero;
                 draggedCard.transform.localScale = Vector3.one;
                 draggedCard.transform.localRotation = Quaternion.identity;
-
+                draggedCard.SetOnField(true);
                 UARuleManager.Instance.AddEnergyFromCard(cardData);
             }
             else
             {
 
-                Debug.LogWarning("����У��δͨ�������Ƶ������ơ�");
+                Debug.LogWarning("Card cannot be played.");
+                return;
             }
 
             if (UAEffectRuleDatabase.Instance != null)
@@ -47,11 +48,8 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
             {
                 Debug.Log($"[规则测试] RuleId={rule.RuleId}, Action数量={rule.Actions.Count}");
 
-                foreach (var action in rule.Actions)
-                {
-                    UAActionExecutor.Instance.ExecuteAction(action);
+                    UAActionExecutor.Instance.ExecuteRule(rule, draggedCard);
                 }
-            }
             }
             else
             {

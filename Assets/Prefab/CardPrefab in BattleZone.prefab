@@ -369,8 +369,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UABattleCardUI
   cardImage: {fileID: 5922428031814035333}
-  bpBadge: {fileID: 0}
-  currentBPText: {fileID: 0}
+  bpBadge: {fileID: 5843799768636001686}
+  currentBPText: {fileID: 6581161353594783178}
   cardBackObj: {fileID: 1063982307152153577}
   originalParent: {fileID: 0}
 --- !u!1 &5843799768636001686
@@ -406,6 +406,6 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -36.7}
+  m_AnchoredPosition: {x: 0, y: -85.2}
   m_SizeDelta: {x: 100, y: 20.3147}
   m_Pivot: {x: 0.5, y: 0.5}

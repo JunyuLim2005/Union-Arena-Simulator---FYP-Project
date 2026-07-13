@@ -27,6 +27,9 @@ public class UAEffectRule
     public List<UAEffectCost> Costs = new();
     public List<UATargetRule> Targets = new();
     public List<UAEffectAction> Actions = new();
+
+    // 🔥 新增：用于支持多选项效果的子规则列表
+    public List<UAEffectRule> ChoiceOptions = new();
 }
 
 public enum UAEffectTrigger

@@ -20,6 +20,18 @@ public class UAActionExecutor : MonoBehaviour
 
     private void ExecuteAction(UAEffectAction action, UAEffectExecutionContext context)
     {
+        if (targetResolver == null)
+        {
+            Debug.LogError("[UAActionExecutor] Missing UATargetResolver.");
+            return;
+        }
+
+        if (selectionModal == null)
+        {
+            Debug.LogError("[UAActionExecutor] Missing UACardSelectionModalUI.");
+            return;
+        }
+        
         if (action == null)
             return;
 

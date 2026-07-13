@@ -166,12 +166,18 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
 
     private void RefreshBPUI()
     {
+        // 只有当卡牌在场上 (isOnField) 且不是隐藏状态 (!isHiddenInfo) 时，才显示 BP UI
         bool shouldShow = isOnField && !isHiddenInfo;
 
         if (bpBadge != null)
+        {
             bpBadge.SetActive(shouldShow);
+        }
 
         if (currentBPText != null)
+        {
+            // 实时获取 CurrentBP（它会自动计算 BaseBP + 所有 Modifier 的值）
             currentBPText.text = CurrentBP.ToString();
+        }
     }
 }

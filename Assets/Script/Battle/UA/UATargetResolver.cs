@@ -29,39 +29,51 @@ public class UATargetResolver : MonoBehaviour
             rule.Zone != UATargetZone.FrontLine &&
             rule.Zone != UATargetZone.EnergyLine)
         {
-            Debug.LogWarning($"[TargetResolver] Unsupported zone: {rule.Zone}");
             return result;
         }
 
+        // 获取场上所有卡牌
         List<UABattleCardUI> fieldCards = battleManager.GetFieldCards(rule.Owner);
+        Debug.Log($"[检索测试] UABattleManager 返回了 {fieldCards.Count} 张场上卡牌。"); // 🔥 新增监控
 
         foreach (UABattleCardUI card in fieldCards)
         {
             if (card == null || card.CardData == null)
                 continue;
 
+            Debug.Log($"[检索测试] 正在检查卡牌: {card.CardData.Name}, 其卡牌类型为: '{card.CardData.CardType}'"); // 🔥 新增监控
+
             if (rule.ExcludeSource && card == sourceCard)
+            {
+                Debug.Log($"[检索测试] 拦截: {card.CardData.Name} 是源卡牌(ExcludeSource=true)，被排除。"); // 🔥 新增监控
                 continue;
+            }
 
             if (!PassCardType(rule, card))
+            {
+                Debug.Log($"[检索测试] 拦截: {card.CardData.Name} 未通过卡牌类型检测！"); // 🔥 新增监控
                 continue;
+            }
 
             if (!PassBP(rule, card))
                 continue;
 
+            Debug.Log($"[检索测试] 成功！{card.CardData.Name} 已加入候选目标列表。"); // 🔥 新增监控
             result.Add(card);
         }
 
         return result;
     }
-
     private bool PassCardType(UATargetRule rule, UABattleCardUI card)
     {
         if (rule.CardType == UATargetCardType.Any)
             return true;
 
         if (rule.CardType == UATargetCardType.Character)
-            return card.CardData.CardType == "Character";
+        {
+            return card.CardData.CardType == "Character" ||
+                   card.CardData.CardType == "キャラクター";
+        }
 
         return true;
     }

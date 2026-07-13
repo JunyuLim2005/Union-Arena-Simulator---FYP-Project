@@ -19,9 +19,10 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         owner = modal;
         viewCardData = null;
 
-        if (cardImage != null && card != null && card.cardImage != null)
+        // 🔥 修复点：抛弃 card.cardImage.sprite，直接从万能的数据库中拿原图！
+        if (cardImage != null && card != null && card.CardData != null)
         {
-            cardImage.sprite = card.cardImage.sprite;
+            cardImage.sprite = UACardDatabase.Instance.GetCardSprite(card.CardData.ImageUrl);
         }
 
         SetSelected(false);
@@ -36,7 +37,6 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             button.onClick.AddListener(() => owner.ToggleSelection(this));
         }
     }
-
     public void SetSelected(bool selected)
     {
         if (selectedFrame != null)

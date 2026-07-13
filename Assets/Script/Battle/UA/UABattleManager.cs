@@ -300,12 +300,14 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         if (root == null)
             return;
 
-        foreach (Transform child in root)
-        {
-            UABattleCardUI card = child.GetComponentInChildren<UABattleCardUI>();
+        // ? 核心修复：改用 GetComponentsInChildren（复数，带 s）
+        // 它会强力搜索 root 节点下方所有的子孙物体，把所有的 UABattleCardUI 全部抓成一个数组
+        UABattleCardUI[] foundCards = root.GetComponentsInChildren<UABattleCardUI>();
 
-            if (card != null)
-                cards.Add(card);
+        if (foundCards != null)
+        {
+            // 一次性把数组里所有的卡牌全部加进你的总列表中
+            cards.AddRange(foundCards);
         }
     }
 }

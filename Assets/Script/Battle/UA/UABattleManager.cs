@@ -310,4 +310,102 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             cards.AddRange(foundCards);
         }
     }
+
+
+    [Header("Line Areas")]
+    [SerializeField] private Transform playerFrontLineArea;
+    [SerializeField] private Transform playerEnergyLineArea;
+    [SerializeField] private Transform opponentFrontLineArea;
+    [SerializeField] private Transform opponentEnergyLineArea;
+
+    public bool TryMoveCardToOtherLine(UABattleCardUI card)
+    {
+        if (card == null)
+            return false;
+
+        Transform currentLine = GetCurrentLine(card.transform);
+
+        if (currentLine == null)
+        {
+            Debug.LogWarning("[BattleManager] Card is not in a movable line.");
+            return false;
+        }
+
+        Transform targetLine = GetOppositeLine(currentLine);
+
+        if (targetLine == null)
+        {
+            Debug.LogWarning("[BattleManager] Opposite line not found.");
+            return false;
+        }
+
+        Transform emptySlot = FindEmptySlot(targetLine);
+
+        if (emptySlot == null)
+        {
+            Debug.LogWarning("[BattleManager] Target line is full.");
+            return false;
+        }
+
+        card.transform.SetParent(emptySlot);
+        card.transform.localPosition = Vector3.zero;
+        card.transform.localScale = Vector3.one;
+        card.transform.localRotation = Quaternion.identity;
+        card.SetOnField(true);
+
+        Debug.Log($"[BattleManager] Moved {card.CardData.Name} to {targetLine.name}.");
+
+        return true;
+    }
+
+    private Transform GetCurrentLine(Transform cardTransform)
+    {
+        if (cardTransform == null)
+            return null;
+
+        if (playerFrontLineArea != null && cardTransform.IsChildOf(playerFrontLineArea))
+            return playerFrontLineArea;
+
+        if (playerEnergyLineArea != null && cardTransform.IsChildOf(playerEnergyLineArea))
+            return playerEnergyLineArea;
+
+        if (opponentFrontLineArea != null && cardTransform.IsChildOf(opponentFrontLineArea))
+            return opponentFrontLineArea;
+
+        if (opponentEnergyLineArea != null && cardTransform.IsChildOf(opponentEnergyLineArea))
+            return opponentEnergyLineArea;
+
+        return null;
+    }
+
+    private Transform GetOppositeLine(Transform currentLine)
+    {
+        if (currentLine == playerFrontLineArea)
+            return playerEnergyLineArea;
+
+        if (currentLine == playerEnergyLineArea)
+            return playerFrontLineArea;
+
+        if (currentLine == opponentFrontLineArea)
+            return opponentEnergyLineArea;
+
+        if (currentLine == opponentEnergyLineArea)
+            return opponentFrontLineArea;
+
+        return null;
+    }
+
+    private Transform FindEmptySlot(Transform lineRoot)
+    {
+        if (lineRoot == null)
+            return null;
+
+        foreach (Transform slot in lineRoot)
+        {
+            if (slot.childCount == 0)
+                return slot;
+        }
+
+        return null;
+    }
 }

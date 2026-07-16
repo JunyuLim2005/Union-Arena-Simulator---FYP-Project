@@ -40,13 +40,16 @@ public class UAActionExecutor : MonoBehaviour
             case UAEffectActionType.DrawCard:
                 ExecuteDrawCard(action);
                 break;
-
             case UAEffectActionType.SendToOutside:
                 ExecuteSendToOutside(action);
                 break;
             case UAEffectActionType.ModifyBP:
                 ExecuteModifyBP(action, context);
                 break;
+            case UAEffectActionType.MoveCard:
+                ExecuteMoveCard(action, context);
+                break;
+
             default:
                 Debug.LogWarning($"[UAActionExecutor] 尚未支持的 Action: {action.Type}");
                 break;
@@ -116,8 +119,57 @@ public class UAActionExecutor : MonoBehaviour
         selectionModal.Open(request);
     }
 
+    private void ExecuteMoveCard(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        if (battleManager == null)
+        {
+            Debug.LogError("[UAActionExecutor] Missing UABattleManager.");
+            return;
+        }
+
+        if (context == null || string.IsNullOrEmpty(action.TargetRef))
+            return;
+
+        if (!context.Targets.TryGetValue(action.TargetRef, out List<UABattleCardUI> targets))
+            return;
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            battleManager.TryMoveCardToOtherLine(target);
+        }
+    }
     [SerializeField] private UATargetResolver targetResolver;
+    // 新的规则执行入口
     public void ExecuteRule(UAEffectRule rule, UABattleCardUI sourceCard)
+    {
+        if (rule == null) return;
+
+        // 🔥 核心拦截：如果该规则包含多选项 (ChoiceOptions)
+        if (rule.ChoiceOptions != null && rule.ChoiceOptions.Count > 0)
+        {
+            Debug.Log($"[UAActionExecutor] 触发多选项卡牌效果: {rule.RuleId}，准备打开选择面板。");
+
+            // 呼叫 UI，等待玩家选择。选好后，把选中的“子规则”传回给 ExecuteSingleRule 执行
+            UAOptionSelectionModalUI.Instance.Open(
+                rule.DisplayText,
+                rule.ChoiceOptions,
+                (chosenOptionRule) =>
+                {
+                    ExecuteSingleRule(chosenOptionRule, sourceCard);
+                }
+            );
+            return; // 拦截结束，直接 return 等待异步回调
+        }
+
+        // 如果没有子选项（普通效果），直接进入单一规则结算
+        ExecuteSingleRule(rule, sourceCard);
+    }
+
+    // 🔥 把你原本写在 ExecuteRule 里的全部逻辑，原封不动地搬进这个新方法里！
+    private void ExecuteSingleRule(UAEffectRule rule, UABattleCardUI sourceCard)
     {
         if (rule == null)
             return;
@@ -178,6 +230,7 @@ public class UAActionExecutor : MonoBehaviour
             selectionModal.Open(request);
         }
     }
+    
 
     private void ExecuteActions(List<UAEffectAction> actions, UAEffectExecutionContext context)
     {

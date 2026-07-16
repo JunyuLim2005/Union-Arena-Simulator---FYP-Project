@@ -79,7 +79,7 @@
         "ChoiceOptions": [
           {
             "RuleId": "misato_opt_bp_up",
-            "DisplayText": "自己的场上其他角色1枚本回合BP+1000",
+            "DisplayText": "自分の場の他のキャラを1枚まで選び、このターン中、BP+1000。",
             "Targets": [
               {
                 "Id": "misato_bp_target",
@@ -102,7 +102,7 @@
           },
           {
             "RuleId": "misato_opt_move_line",
-            "DisplayText": "自己的场上角色1枚移动到另一个线",
+            "DisplayText": "自分の場のキャラを1枚まで選び、別のラインに移動させる。",
             "Targets": [
               {
                 "Id": "misato_move_target",

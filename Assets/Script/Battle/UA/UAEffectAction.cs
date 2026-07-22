@@ -53,7 +53,8 @@ public enum UAEffectActionType
 
     AttachFaceDownUnderTarget,
     RevealCard,
-    ShuffleDeck
+    ShuffleDeck,
+    DiscardAndSpecialSummon
 }
 
 public enum UAEffectDuration

@@ -123,5 +123,69 @@
         ]
       }
     ]
+  },
+  {
+    "CardId": "UA44ST/EVA-1-105SR",
+    "Name": "エヴァンゲリオン零号機",
+    "Body": "綾波 レイ",
+    "RaidRequirements": {
+      "BaseCardName": "綾波 レイ",
+      "RequiredEnergy": 4,
+      "Color": "Red"
+    },
+    "Rules": [
+      {
+        "RuleId": "eva00_onraid",
+        "DisplayText": "[レイド]〈綾波 レイ〉アクティブにし、フロントLに移動できる",
+        "Trigger": "OnRaid",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          },
+          {
+            "Type": "MoveCard",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva00_double_block",
+        "DisplayText": "[2回ブロック] このキャラがこのターン初めてブロックした時、アクティブにする",
+        "Trigger": "OnBlock",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva00_on_retire",
+        "DisplayText": "[退場時] カードを2枚引く。その後、手札を1枚場外に置いてもよい。そうした場合、自分の場外から必要エナジーが1以下で赤の〈綾波 レイ〉を1枚レストで登場させる。",
+        "Trigger": "OnRetire",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Amount": 2
+          },
+          {
+            "Type": "DiscardAndSpecialSummon",
+            "Amount": 1,
+            "Optional": true,
+            "SummonCondition": {
+              "Zone": "Graveyard",
+              "Color": "Red",
+              "MaxEnergyReq": 1,
+              "BaseCardName": "綾波 レイ",
+              "SpawnPosition": "Rested"
+            }
+          }
+        ]
+      }
+    ]
   }
 ]

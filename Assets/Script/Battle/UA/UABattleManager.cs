@@ -1,7 +1,8 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System.IO;  
-using Newtonsoft.Json; 
+using Newtonsoft.Json;
+using UnityEngine.UI;
 
 public class UABattleManager : BaseBattleManager<UACardTemplate>
 {
@@ -312,11 +313,59 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     }
 
 
+    //移动卡牌
+
     [Header("Line Areas")]
     [SerializeField] private Transform playerFrontLineArea;
     [SerializeField] private Transform playerEnergyLineArea;
     [SerializeField] private Transform opponentFrontLineArea;
     [SerializeField] private Transform opponentEnergyLineArea;
+
+
+    private void SnapCardToSlot(UABattleCardUI card, Transform slot)
+    {
+        if (card == null || slot == null)
+            return;
+
+        card.transform.SetParent(slot, false);
+        card.transform.SetAsLastSibling();
+
+        LayoutElement layoutElement = card.GetComponent<LayoutElement>();
+        if (layoutElement != null)
+        {
+            layoutElement.ignoreLayout = true;
+        }
+
+        RectTransform cardRect = card.GetComponent<RectTransform>();
+
+        if (cardRect != null)
+        {
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRect.pivot = new Vector2(0.5f, 0.5f);
+
+            cardRect.anchoredPosition = Vector2.zero;
+            cardRect.localPosition = Vector3.zero;
+            cardRect.localScale = Vector3.one;
+            cardRect.localRotation = Quaternion.identity;
+
+            cardRect.sizeDelta = new Vector2(100f, 140f);
+        }
+        else
+        {
+            card.transform.localPosition = Vector3.zero;
+            card.transform.localScale = Vector3.one;
+            card.transform.localRotation = Quaternion.identity;
+        }
+        card.GetComponent<RectTransform>().anchoredPosition = Vector2.zero;
+        card.SetOnField(true);
+    }
+
+    public void PlaceCardInSlot(UABattleCardUI card, Transform slot)
+    {
+        SnapCardToSlot(card, slot);
+        RecalculatePlayerEnergy();
+    }
 
     public bool TryMoveCardToOtherLine(UABattleCardUI card)
     {
@@ -347,12 +396,8 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             return false;
         }
 
-        card.transform.SetParent(emptySlot);
-        card.transform.localPosition = Vector3.zero;
-        card.transform.localScale = Vector3.one;
-        card.transform.localRotation = Quaternion.identity;
-        card.SetOnField(true);
-
+        SnapCardToSlot(card, emptySlot);
+        RecalculatePlayerEnergy();
         Debug.Log($"[BattleManager] Moved {card.CardData.Name} to {targetLine.name}.");
 
         return true;
@@ -402,10 +447,109 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
         foreach (Transform slot in lineRoot)
         {
-            if (slot.childCount == 0)
+            UABattleCardUI cardInSlot = slot.GetComponentInChildren<UABattleCardUI>(true);
+
+            if (cardInSlot == null)
                 return slot;
         }
 
         return null;
     }
+
+    public void PerformGenericRaid(UABattleCardUI raidCard, UABattleCardUI baseCard, System.Action onRaidCompleted = null)
+    {
+        if (raidCard == null || baseCard == null) return;
+
+        // 1. 状态继承 (State Inheritance)
+        // 突袭卡必须继承基底卡的横竖置状态
+        raidCard.IsRest = baseCard.IsRest;
+        raidCard.SetRestedVisual(raidCard.IsRest);
+
+        // 2. 逻辑数据层面的堆叠 (Data Stacking)
+        raidCard.SetBaseCard(baseCard);
+
+        // 3. 物理与 UI 层面的槽位替换 (Slot Replacement)
+        Transform targetSlot = baseCard.transform.parent;
+
+        // 将突袭卡挂载到该槽位
+        SnapCardToSlot(raidCard, targetSlot);
+        RecalculatePlayerEnergy();
+
+        // 4. 处理基底卡的 UI (隐藏并作为子物体)
+        baseCard.gameObject.SetActive(false);
+        baseCard.transform.SetParent(raidCard.transform);
+
+        Debug.Log($"[BattleManager] 执行突袭登场: {raidCard.CardData.Name} 叠加在 {baseCard.CardData.Name} 之上。");
+
+        // 5. 调用完成回调，触发后续 JSON 效果
+        onRaidCompleted?.Invoke();
+    }
+
+
+    /// <summary>
+    /// 将场上的卡牌弹回手牌
+    /// </summary>
+    public void ReturnFieldCardToHand(UABattleCardUI card)
+    {
+        if (card == null) return;
+
+        LayoutElement layoutElement = card.GetComponent<LayoutElement>();
+        if (layoutElement != null)
+        {
+            layoutElement.ignoreLayout = false;
+        }
+
+        card.transform.SetParent(playerHandArea);
+        card.transform.localScale = Vector3.one;
+        card.transform.localRotation = Quaternion.identity;
+        card.SetOnField(false);
+        card.SetRestedVisual(false);
+        card.SetFaceDown(false);
+        card.SetIsHiddenInfo(false);
+        RecalculatePlayerEnergy();
+        OnZoneChanged?.Invoke();
+        Debug.Log($"[BattleManager] 卡牌 {card.CardData.Name} 已返回手牌");
+    }
+
+    /// <summary>
+    /// 将场上的卡牌送入墓地（退场）
+    /// </summary>
+    public void MoveFieldCardToGraveyard(UABattleCardUI card)
+    {
+        if (card == null || card.CardData == null) return;
+
+        graveyardCards.Add(card.CardData);
+        Debug.Log($"[BattleManager] 场上卡牌退场送墓: {card.CardData.CardId} / {card.CardData.Name}");
+
+        Destroy(card.gameObject);
+        RecalculatePlayerEnergy();
+        OnZoneChanged?.Invoke();
+    }
+
+    //Energy
+    public void RecalculatePlayerEnergy()
+    {
+        int totalEnergy = 0;
+
+        if (playerEnergyLineArea != null)
+        {
+            foreach (Transform slot in playerEnergyLineArea)
+            {
+                UABattleCardUI card = slot.GetComponentInChildren<UABattleCardUI>(false);
+
+                if (card != null && card.CardData != null)
+                {
+                    totalEnergy += card.CardData.GeneratedEnergyValue;
+                }
+            }
+        }
+
+        if (UARuleManager.Instance != null)
+        {
+            UARuleManager.Instance.SetCurrentEnergy(totalEnergy);
+        }
+
+        Debug.Log($"[Energy] Recalculated from Energy Line: {totalEnergy}");
+    }
+
 }

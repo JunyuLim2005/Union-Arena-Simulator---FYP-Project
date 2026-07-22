@@ -65,4 +65,55 @@ public class UARuleManager : MonoBehaviour
             Debug.LogWarning($"[规则拦截] 卡牌【{cardData.Name}】的发生力解析结果为 0，因此没有增加发生力！(请检查 JSON 数据格式)");
         }
     }
+
+    public System.Action<UAPhase> OnPhaseChanged;
+
+    [Header("Phase")]
+    [SerializeField] private UAPhase currentPhase = UAPhase.Draw;
+
+    public UAPhase CurrentPhase => currentPhase;
+
+    public bool IsMovePhase()
+    {
+        return currentPhase == UAPhase.Move;
+    }
+
+    public bool CanManualMoveFieldCard()
+    {
+        return currentPhase == UAPhase.Move;
+    }
+
+    public void NextPhase()
+    {
+        currentPhase = currentPhase switch
+        {
+            UAPhase.Draw => UAPhase.Move,
+            UAPhase.Move => UAPhase.Main,
+            UAPhase.Main => UAPhase.Battle,
+            UAPhase.Battle => UAPhase.End,
+            UAPhase.End => UAPhase.Draw,
+            _ => UAPhase.Draw
+        };
+
+        Debug.Log($"[Phase] Current phase: {currentPhase}");
+        OnPhaseChanged?.Invoke(currentPhase);
+    }
+
+    public string GetPhaseDisplayText()
+    {
+        return currentPhase switch
+        {
+            UAPhase.Draw => "DRAW PHASE",
+            UAPhase.Move => "MOVE PHASE",
+            UAPhase.Main => "MAIN PHASE",
+            UAPhase.Battle => "BATTLE PHASE",
+            UAPhase.End => "END PHASE",
+            _ => "DRAW PHASE"
+        };
+    }
+
+    public void SetCurrentEnergy(int value)
+    {
+        currentEnergy = Mathf.Max(0, value);
+    }
 }

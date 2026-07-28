@@ -491,6 +491,7 @@ GameObject:
   m_Component:
   - component: {fileID: 123982057}
   - component: {fileID: 123982058}
+  - component: {fileID: 123982059}
   m_Layer: 5
   m_Name: Phase Section
   m_TagString: Untagged
@@ -516,7 +517,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1350, y: -576.7}
+  m_AnchoredPosition: {x: 1355.8, y: -551.82}
   m_SizeDelta: {x: 196.356, y: 87.6467}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &123982058
@@ -536,15 +537,29 @@ MonoBehaviour:
     m_Right: 0
     m_Top: 0
     m_Bottom: 0
-  m_ChildAlignment: 0
+  m_ChildAlignment: 4
   m_Spacing: 6
-  m_ChildForceExpandWidth: 0
-  m_ChildForceExpandHeight: 0
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
   m_ChildControlWidth: 1
   m_ChildControlHeight: 1
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!114 &123982059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 123982056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c523272d504ca2744bb0acdfff805ce2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UAPhaseSectionUI
+  phaseText: {fileID: 1427418195}
+  nextPhaseButton: {fileID: 282150076}
 --- !u!224 &129500547 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7883473945003046069, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}
@@ -5421,6 +5436,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UARuleManager
   currentAP: 5
   currentEnergy: 0
+  currentPhase: 0
 --- !u!114 &1195515413
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7252,7 +7268,7 @@ GameObject:
   - component: {fileID: 1427418196}
   - component: {fileID: 1427418195}
   m_Layer: 5
-  m_Name: Text (TMP)
+  m_Name: CurrentPhaseText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

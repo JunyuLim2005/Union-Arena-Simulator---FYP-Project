@@ -165,15 +165,23 @@ public class UAActionExecutor : MonoBehaviour
             case UAEffectActionType.Retire:
                 ExecuteRetire(action, context);
                 break;
-
-            // 🔥 【修复1补全】：弹回手牌
             case UAEffectActionType.ReturnToHand:
                 ExecuteReturnToHand(action, context);
                 break;
-
-            // 🔥 【修复1补全】：移出游戏（除外）
             case UAEffectActionType.RemoveFromGame:
                 ExecuteRemoveFromGame(action, context);
+                break;
+            case UAEffectActionType.GainKeyword:
+                ExecuteGainKeyword(action, context);
+                break;
+            case UAEffectActionType.LoseKeyword:
+                ExecuteLoseKeyword(action, context);
+                break;
+            case UAEffectActionType.BlockRestriction:
+                ExecuteBlockRestriction(action, context);
+                break;
+            case UAEffectActionType.PreventNextActive:
+                ExecutePreventNextActive(action, context);
                 break;
 
             default:
@@ -282,24 +290,31 @@ public class UAActionExecutor : MonoBehaviour
 
     private void ExecuteSetActive(UAEffectAction action, UAEffectExecutionContext context)
     {
-        if (context != null && context.SourceCard != null)
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
         {
-            context.SourceCard.SetRestedVisual(false); // 恢复未行动(竖置)状态
-            Debug.Log($"[UAActionExecutor] {context.SourceCard.CardData.Name} 变为 Active");
+            if (target == null)
+                continue;
+
+            target.SetRestedVisual(false);
+            Debug.Log($"[UAActionExecutor] {target.CardData.Name} becomes Active.");
         }
     }
 
     private void ExecuteSetRest(UAEffectAction action, UAEffectExecutionContext context)
     {
-        if (context.Targets.TryGetValue(action.TargetRef, out List<UABattleCardUI> targets))
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
         {
-            foreach (var target in targets)
-            {
-                if (target != null) target.SetRestedVisual(true);
-            }
+            if (target == null)
+                continue;
+
+            target.SetRestedVisual(true);
+            Debug.Log($"[UAActionExecutor] {target.CardData.Name} becomes Rested.");
         }
     }
-
     private void ExecuteRetire(UAEffectAction action, UAEffectExecutionContext context)
     {
         if (context == null || string.IsNullOrEmpty(action.TargetRef)) return;
@@ -338,4 +353,111 @@ public class UAActionExecutor : MonoBehaviour
 
 
     }
+
+    private List<UABattleCardUI> GetActionTargets(UAEffectAction action, UAEffectExecutionContext context, bool defaultToSource = false)
+    {
+        List<UABattleCardUI> result = new();
+
+        if (context == null)
+            return result;
+
+        if (action.TargetRef == "Self")
+        {
+            if (context.SourceCard != null)
+                result.Add(context.SourceCard);
+
+            return result;
+        }
+
+        if (!string.IsNullOrEmpty(action.TargetRef) &&
+            context.Targets != null &&
+            context.Targets.TryGetValue(action.TargetRef, out List<UABattleCardUI> targets))
+        {
+            result.AddRange(targets);
+            return result;
+        }
+
+        if (defaultToSource && context.SourceCard != null)
+            result.Add(context.SourceCard);
+
+        return result;
+    }
+
+    private void ExecuteGainKeyword(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        if (string.IsNullOrWhiteSpace(action.Keyword))
+            return;
+
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            target.GainKeyword(action.Keyword, action.Duration, action.TargetRef);
+            Debug.Log($"[UAActionExecutor] {target.CardData.Name} gains keyword: {action.Keyword}");
+        }
+    }
+
+    private void ExecuteLoseKeyword(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        if (string.IsNullOrWhiteSpace(action.Keyword))
+            return;
+
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            target.LoseKeyword(action.Keyword, action.Duration, action.TargetRef);
+            Debug.Log($"[UAActionExecutor] {target.CardData.Name} loses keyword: {action.Keyword}");
+        }
+    }
+
+    private void ExecuteBlockRestriction(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            target.AddModifier(new UABattleCardModifier
+            {
+                Type = UABattleCardModifierType.BlockRestriction,
+                MinBP = action.MinBP,
+                MaxBP = action.MaxBP,
+                BlockRestrictionType = action.BlockRestrictionType,
+                Duration = action.Duration,
+                SourceRuleId = action.TargetRef
+            });
+
+            Debug.Log($"[UAActionExecutor] Added block restriction to {target.CardData.Name}");
+        }
+    }
+
+    private void ExecutePreventNextActive(UAEffectAction action, UAEffectExecutionContext context)
+    {
+        List<UABattleCardUI> targets = GetActionTargets(action, context, true);
+
+        foreach (UABattleCardUI target in targets)
+        {
+            if (target == null)
+                continue;
+
+            target.AddModifier(new UABattleCardModifier
+            {
+                Type = UABattleCardModifierType.PreventNextActive,
+                Duration = UAEffectDuration.NextActiveTiming,
+                SourceRuleId = action.TargetRef
+            });
+
+            Debug.Log($"[UAActionExecutor] {target.CardData.Name} cannot active at next active timing.");
+        }
+    }
+
 }

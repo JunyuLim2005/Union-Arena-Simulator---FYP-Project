@@ -24,6 +24,10 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
     [Header("状态标记")]
     private bool isHiddenInfo = false; // 默认不是隐藏资料（手牌、场上牌默认公开）
 
+    public bool MovedFromEnergyToFrontThisTurn { get; private set; }
+
+    public bool IsActive => !IsRest;
+
     public void SetIsHiddenInfo(bool isHidden)
     {
         isHiddenInfo = isHidden; //
@@ -189,6 +193,97 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
         Debug.Log($"[BattleCard] Remove modifiers by duration: {duration}, CurrentBP: {CurrentBP}");
     }
 
+    public bool HasKeyword(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+            return false;
+
+        bool hasKeyword = false;
+
+        foreach (UABattleCardModifier modifier in modifiers)
+        {
+            if (modifier == null)
+                continue;
+
+            if (!string.Equals(modifier.Keyword, keyword, System.StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (modifier.Type == UABattleCardModifierType.GainKeyword)
+                hasKeyword = true;
+
+            if (modifier.Type == UABattleCardModifierType.LoseKeyword)
+                hasKeyword = false;
+        }
+
+        return hasKeyword;
+    }
+
+    public void GainKeyword(string keyword, UAEffectDuration duration, string sourceRuleId)
+    {
+        AddModifier(new UABattleCardModifier
+        {
+            Type = UABattleCardModifierType.GainKeyword,
+            Keyword = keyword,
+            Duration = duration,
+            SourceRuleId = sourceRuleId
+        });
+    }
+
+    public void LoseKeyword(string keyword, UAEffectDuration duration, string sourceRuleId)
+    {
+        AddModifier(new UABattleCardModifier
+        {
+            Type = UABattleCardModifierType.LoseKeyword,
+            Keyword = keyword,
+            Duration = duration,
+            SourceRuleId = sourceRuleId
+        });
+    }
+
+    public bool CanBlock(UABattleCardUI attacker)
+    {
+        foreach (UABattleCardModifier modifier in modifiers)
+        {
+            if (modifier == null)
+                continue;
+
+            if (modifier.Type != UABattleCardModifierType.BlockRestriction)
+                continue;
+
+            if (modifier.BlockRestrictionType == UABlockRestrictionType.CannotBlockAlways)
+                return false;
+
+            int attackerBP = attacker != null ? attacker.CurrentBP : 0;
+
+            if (modifier.BlockRestrictionType == UABlockRestrictionType.CannotBlockIfAttackerBPAboveOrEqual &&
+                modifier.MinBP >= 0 &&
+                attackerBP >= modifier.MinBP)
+            {
+                return false;
+            }
+
+            if (modifier.BlockRestrictionType == UABlockRestrictionType.CannotBlockIfAttackerBPBelowOrEqual &&
+                modifier.MaxBP >= 0 &&
+                attackerBP <= modifier.MaxBP)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool ShouldPreventNextActive()
+    {
+        foreach (UABattleCardModifier modifier in modifiers)
+        {
+            if (modifier != null && modifier.Type == UABattleCardModifierType.PreventNextActive)
+                return true;
+        }
+
+        return false;
+    }
+
     //场上显示BP
     public void SetOnField(bool value)
     {
@@ -242,5 +337,23 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
 
         // 将当前的基底卡加入列表
         UnderneathCards.Add(baseCard);
+    }
+
+    public void MarkMovedFromEnergyToFront()
+    {
+        MovedFromEnergyToFrontThisTurn = true;
+    }
+
+    public void ClearTurnFlags()
+    {
+        MovedFromEnergyToFrontThisTurn = false;
+    }
+
+    public bool CanMoveFromFrontToEnergy()
+    {
+        if (!MovedFromEnergyToFrontThisTurn)
+            return true;
+
+        return HasKeyword("SlipStep");
     }
 }

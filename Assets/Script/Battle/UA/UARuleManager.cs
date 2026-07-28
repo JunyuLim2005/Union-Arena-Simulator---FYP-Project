@@ -19,6 +19,11 @@ public class UARuleManager : MonoBehaviour
     /// </summary>
     public bool CanPlayCard(UACardTemplate cardData)
     {
+        if (currentPhase != UAPhase.Main)
+        {
+            Debug.LogWarning("[Rule] Cards can only be played during MAIN PHASE.");
+            return false;
+        }
         if (cardData == null) return false;
 
         // 1. 校验 AP 消耗 (使用你定义的 APConsumption)
@@ -115,5 +120,20 @@ public class UARuleManager : MonoBehaviour
     public void SetCurrentEnergy(int value)
     {
         currentEnergy = Mathf.Max(0, value);
+    }
+
+    public bool CanDrawCard()
+    {
+        return currentPhase == UAPhase.Draw;
+    }
+
+    public bool CanAttack()
+    {
+        return currentPhase == UAPhase.Battle;
+    }
+
+    public bool CanUseMainAction()
+    {
+        return currentPhase == UAPhase.Main;
     }
 }

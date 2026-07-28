@@ -41,6 +41,20 @@ public class UAPhaseSectionUI : MonoBehaviour
             return;
 
         UARuleManager.Instance.NextPhase();
+
+        var battleManager = FindObjectOfType<UABattleManager>();
+        if (battleManager == null)
+            return;
+
+        if (UARuleManager.Instance.CurrentPhase == UAPhase.Draw)
+        {
+            battleManager.DrawSingleCard();
+        }
+
+        if (UARuleManager.Instance.CurrentPhase == UAPhase.End)
+        {
+            battleManager.RefreshAllFieldCardsAtEndPhase();
+        }
     }
 
     private void Refresh(UAPhase phase)

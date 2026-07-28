@@ -1,4 +1,3 @@
-// UAEffectAction.cs
 using System;
 
 [Serializable]
@@ -18,8 +17,24 @@ public class UAEffectAction
     public string ZoneFrom;
     public string ZoneTo;
 
+    public int MinBP = -1;
+    public int MaxBP = -1;
+    public UABlockRestrictionType BlockRestrictionType = UABlockRestrictionType.None;
+
+    public UASummonCondition SummonCondition;
+
     public UAEffectDuration Duration = UAEffectDuration.Instant;
     public bool Optional = false;
+}
+
+[Serializable]
+public class UASummonCondition
+{
+    public string Zone;
+    public string Color;
+    public int MaxEnergyReq = -1;
+    public string BaseCardName;
+    public string SpawnPosition = "Rested";
 }
 
 public enum UAEffectActionType
@@ -27,14 +42,16 @@ public enum UAEffectActionType
     None,
 
     DrawCard,
+    SendToOutside,
 
     MoveCard,
     ReturnToHand,
-    SendToOutside,
     RemoveFromGame,
     Retire,
+
     PlayCard,
     PlayCardRested,
+    DiscardAndSpecialSummon,
 
     Rest,
     Active,
@@ -46,15 +63,16 @@ public enum UAEffectActionType
     PutBottomDeck,
 
     ModifyBP,
+
     GainKeyword,
     LoseKeyword,
+    BlockRestriction,
 
     DealDamage,
 
     AttachFaceDownUnderTarget,
     RevealCard,
-    ShuffleDeck,
-    DiscardAndSpecialSummon
+    ShuffleDeck
 }
 
 public enum UAEffectDuration

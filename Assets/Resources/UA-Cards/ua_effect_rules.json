@@ -3,65 +3,38 @@
     "CardId": "UA44BT/EVA-1-084C",
     "Rules": [
       {
-        "RuleId": "on_play_draw_1_then_discard_1",
+        "RuleId": "eva_084c_on_play_draw_1_discard_1",
         "SourceCardId": "UA44BT/EVA-1-084C",
-        "DisplayText": "[登場時]カードを1枚引く、自分の手札を1枚場外に置く。",
+        "DisplayText": "[On Play] Draw 1 card, then discard 1 card from your hand.",
         "Trigger": "OnPlay",
         "Timing": "Auto",
         "Optional": false,
-        "OncePerTurn": false,
-        "Priority": 0,
-        "Conditions": [],
-        "Costs": [],
-        "Targets": [],
         "Actions": [
           {
             "Type": "DrawCard",
             "Owner": "Self",
-            "Amount": 1,
-            "Duration": "Instant",
-            "Optional": false
+            "Amount": 1
           },
           {
             "Type": "SendToOutside",
             "Owner": "Self",
             "Amount": 1,
             "ZoneFrom": "Hand",
-            "ZoneTo": "Outside",
-            "Duration": "Instant",
-            "Optional": false
+            "ZoneTo": "Outside"
           }
         ]
-      }
-    ]
-  },
-  {
-    "CardId": "UA44BT/EVA-1-069C",
-    "Rules": [
+      },
       {
-        "RuleId": "on_play_choose_own_character_plus_1000",
-        "SourceCardId": "UA44BT/EVA-1-069C",
-        "DisplayText": "Choose 1 character. It gets +1000 BP until end of turn.",
-        "Trigger": "OnPlay",
-        "Timing": "Auto",
-        "Optional": false,
-        "Targets": [
-          {
-            "Id": "target1",
-            "Owner": "Self",
-            "Zone": "Field",
-            "CardType": "Character",
-            "Selection": "PlayerChoice",
-            "Amount": 1,
-            "Optional": false
-          }
-        ],
+        "RuleId": "eva_084c_life_draw_1",
+        "SourceCardId": "UA44BT/EVA-1-084C",
+        "DisplayText": "[Draw Trigger] Draw 1 card.",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
         "Actions": [
           {
-            "Type": "ModifyBP",
-            "TargetRef": "target1",
-            "Value": 1000,
-            "Duration": "UntilEndOfTurn"
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
           }
         ]
       }
@@ -71,44 +44,46 @@
     "CardId": "UA44BT/EVA-1-085R",
     "Rules": [
       {
-        "RuleId": "misato_on_play_main",
+        "RuleId": "eva_085r_on_play_choose_1",
         "SourceCardId": "UA44BT/EVA-1-085R",
-        "DisplayText": "[登場時]以下から1つ選ぶ。",
+        "DisplayText": "[On Play] Choose 1 effect.",
         "Trigger": "OnPlay",
         "Timing": "Auto",
         "ChoiceOptions": [
           {
-            "RuleId": "misato_opt_bp_up",
-            "DisplayText": "自分の場の他のキャラを1枚まで選び、このターン中、BP+1000。",
+            "RuleId": "eva_085r_option_bp_1000",
+            "DisplayText": "Choose up to 1 other character you control. It gets BP+1000 this turn.",
             "Targets": [
               {
-                "Id": "misato_bp_target",
+                "Id": "target1",
                 "Owner": "Self",
                 "Zone": "Field",
                 "CardType": "Character",
-                "ExcludeSource": true,
+                "Selection": "PlayerChoice",
                 "Amount": 1,
-                "Optional": true
+                "Optional": true,
+                "ExcludeSource": true
               }
             ],
             "Actions": [
               {
                 "Type": "ModifyBP",
-                "TargetRef": "misato_bp_target",
+                "TargetRef": "target1",
                 "Value": 1000,
                 "Duration": "UntilEndOfTurn"
               }
             ]
           },
           {
-            "RuleId": "misato_opt_move_line",
-            "DisplayText": "自分の場のキャラを1枚まで選び、別のラインに移動させる。",
+            "RuleId": "eva_085r_option_move_line",
+            "DisplayText": "Choose up to 1 character you control. Move it to another line.",
             "Targets": [
               {
-                "Id": "misato_move_target",
+                "Id": "target1",
                 "Owner": "Self",
                 "Zone": "Field",
                 "CardType": "Character",
+                "Selection": "PlayerChoice",
                 "Amount": 1,
                 "Optional": true
               }
@@ -116,27 +91,35 @@
             "Actions": [
               {
                 "Type": "MoveCard",
-                "TargetRef": "misato_move_target"
+                "TargetRef": "target1"
               }
             ]
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_085r_life_draw_1",
+        "SourceCardId": "UA44BT/EVA-1-085R",
+        "DisplayText": "[Draw Trigger] Draw 1 card.",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
           }
         ]
       }
     ]
   },
   {
-    "CardId": "UA44ST/EVA-1-105SR",
-    "Name": "エヴァンゲリオン零号機",
-    "Body": "綾波 レイ",
-    "RaidRequirements": {
-      "BaseCardName": "綾波 レイ",
-      "RequiredEnergy": 4,
-      "Color": "Red"
-    },
+    "CardId": "UA44BT/EVA-1-080SR★",
     "Rules": [
       {
-        "RuleId": "eva00_onraid",
-        "DisplayText": "[レイド]〈綾波 レイ〉アクティブにし、フロントLに移動できる",
+        "RuleId": "eva_080sr_raid",
+        "SourceCardId": "UA44BT/EVA-1-080SR★",
+        "DisplayText": "[Raid] Active this character and move it to the Front Line.",
         "Trigger": "OnRaid",
         "Timing": "Auto",
         "Actions": [
@@ -151,10 +134,48 @@
         ]
       },
       {
-        "RuleId": "eva00_double_block",
-        "DisplayText": "[2回ブロック] このキャラがこのターン初めてブロックした時、アクティブにする",
+        "RuleId": "eva_080sr_on_retire_draw_2",
+        "SourceCardId": "UA44BT/EVA-1-080SR★",
+        "DisplayText": "[On Retire] Draw 2 cards.",
+        "Trigger": "OnRetire",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44ST/EVA-1-105SR",
+    "Rules": [
+      {
+        "RuleId": "eva_105sr_raid",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[Raid] Active this character and move it to the Front Line.",
+        "Trigger": "OnRaid",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          },
+          {
+            "Type": "MoveCard",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_105sr_double_block",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[Double Block] When this character blocks for the first time this turn, active it.",
         "Trigger": "OnBlock",
         "Timing": "Auto",
+        "OncePerTurn": true,
         "Actions": [
           {
             "Type": "Active",
@@ -163,26 +184,16 @@
         ]
       },
       {
-        "RuleId": "eva00_on_retire",
-        "DisplayText": "[退場時] カードを2枚引く。その後、手札を1枚場外に置いてもよい。そうした場合、自分の場外から必要エナジーが1以下で赤の〈綾波 レイ〉を1枚レストで登場させる。",
+        "RuleId": "eva_105sr_on_retire_draw_2",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[On Retire] Draw 2 cards.",
         "Trigger": "OnRetire",
         "Timing": "Auto",
         "Actions": [
           {
             "Type": "DrawCard",
+            "Owner": "Self",
             "Amount": 2
-          },
-          {
-            "Type": "DiscardAndSpecialSummon",
-            "Amount": 1,
-            "Optional": true,
-            "SummonCondition": {
-              "Zone": "Graveyard",
-              "Color": "Red",
-              "MaxEnergyReq": 1,
-              "BaseCardName": "綾波 レイ",
-              "SpawnPosition": "Rested"
-            }
           }
         ]
       }

@@ -552,4 +552,73 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         Debug.Log($"[Energy] Recalculated from Energy Line: {totalEnergy}");
     }
 
+    public bool TryManualMoveCardToSlot(UABattleCardUI card, Transform targetSlot)
+    {
+        if (card == null || targetSlot == null)
+            return false;
+
+        if (UARuleManager.Instance == null || !UARuleManager.Instance.CanManualMoveFieldCard())
+        {
+            Debug.LogWarning("[Move] Field cards can only be moved during MOVE PHASE.");
+            return false;
+        }
+
+        Transform sourceTransform = card.originalParent != null ? card.originalParent : card.transform;
+
+        Transform currentLine = GetCurrentLine(sourceTransform);
+        Transform targetLine = GetCurrentLine(targetSlot);
+
+        if (currentLine == null || targetLine == null)
+        {
+            Debug.LogWarning("[Move] Invalid line.");
+            return false;
+        }
+
+        if (currentLine == targetLine)
+        {
+            Debug.LogWarning("[Move] Card is already in this line.");
+            return false;
+        }
+
+        if (currentLine == playerEnergyLineArea && targetLine == playerFrontLineArea)
+        {
+            SnapCardToSlot(card, targetSlot);
+            card.MarkMovedFromEnergyToFront();
+            RecalculatePlayerEnergy();
+            return true;
+        }
+
+        if (currentLine == playerFrontLineArea && targetLine == playerEnergyLineArea)
+        {
+            if (!card.CanMoveFromFrontToEnergy())
+            {
+                Debug.LogWarning("[Move] This card cannot move back to Energy Line unless it has SlipStep.");
+                return false;
+            }
+
+            SnapCardToSlot(card, targetSlot);
+            RecalculatePlayerEnergy();
+            return true;
+        }
+
+        Debug.LogWarning("[Move] This move is not allowed.");
+        return false;
+    }
+
+    public void RefreshAllFieldCardsAtEndPhase()
+    {
+        List<UABattleCardUI> cards = GetFieldCards(UATargetOwner.Self);
+
+        foreach (UABattleCardUI card in cards)
+        {
+            if (card == null)
+                continue;
+
+            card.SetRestedVisual(false);
+            card.RemoveModifiersByDuration(UAEffectDuration.UntilEndOfTurn);
+            card.ClearTurnFlags();
+        }
+
+        Debug.Log("[EndPhase] All field cards are active. End of turn modifiers cleared.");
+    }
 }

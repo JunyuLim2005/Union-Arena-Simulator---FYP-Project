@@ -1,6 +1,5 @@
 using System;
 using System.Text.RegularExpressions;
-using UnityEngine;
 
 [Serializable]
 public class UACardTemplate : CardTemplate
@@ -12,6 +11,7 @@ public class UACardTemplate : CardTemplate
     public int APConsumption;
     public string EnergyReq;
     public string GeneratedEnergy;
+
     public string EffectText1;
     public string EffectText2;
     public string EffectText3;
@@ -25,57 +25,185 @@ public class UACardTemplate : CardTemplate
 
     public string TriggerEffect;
 
-    public string GetBaseCardId() => CardId.Replace("¡ï", "").Trim();
-
-    [NonSerialized] private bool _isParsed = false;
+    [NonSerialized] private bool _isParsed;
     [NonSerialized] private int _baseEnergyReq;
     [NonSerialized] private string _energyColor;
     [NonSerialized] private int _genEnergyValue;
     [NonSerialized] private string _genColor;
 
-    // Í³Ò»µÄ³õÊ¼»¯Èë¿Ú
+    public string GetBaseCardId()
+    {
+        return string.IsNullOrEmpty(CardId)
+            ? string.Empty
+            : CardId.Replace("â˜…", "").Trim();
+    }
+
     private void EnsureParsed()
     {
-        if (_isParsed) return;
+        if (_isParsed)
+            return;
 
-        // ½âÎö EnergyReq£ºÈç¹ûÃ»ÓĞÇ°×ºÊı×Ö£¬Ä¬ÈÏÖµÎª 0 (»òÕß°´ÄãÏîÄ¿Ô­±¾Âß¼­×ß)
-        var req = ParseString(EnergyReq, 0);
-        _baseEnergyReq = req.value;
-        _energyColor = req.text;
+        var required = ParseRequiredEnergy(EnergyReq);
+        _baseEnergyReq = required.value;
+        _energyColor = required.colorText;
 
-        // ½âÎö GeneratedEnergy£ºÈç¹ûÃ»ÓĞÇ°×ºÊı×Ö£¬Ä¬ÈÏÖµÎª 1
-        var gen = ParseString(GeneratedEnergy, 1);
-        _genEnergyValue = gen.value;
-        _genColor = gen.text;
+        var generated = ParseGeneratedEnergy(GeneratedEnergy);
+        _genEnergyValue = generated.value;
+        _genColor = generated.colorText;
 
         _isParsed = true;
     }
 
-    private (int value, string text) ParseString(string input, int defaultValue)
+    /// <summary>
+    /// Parses required-energy formats.
+    ///
+    /// "3é’1"     => total 3, colorText "é’1"
+    /// "4èµ¤1é’1"  => total 4, colorText "èµ¤1é’1"
+    /// "èµ¤1"      => total 1, colorText "èµ¤1" (legacy fallback)
+    /// "0"        => total 0
+    /// </summary>
+    private static (int value, string colorText) ParseRequiredEnergy(
+        string input)
     {
-        if (string.IsNullOrWhiteSpace(input)) return (0, string.Empty);
+        if (string.IsNullOrWhiteSpace(input))
+            return (0, string.Empty);
 
-        //  ¹Ø¼üĞŞ¸Ä£º°Ñ ^(\d+) ¸Ä³ÉÁË ^(\d*)
-        // \d* ±íÊ¾¿ªÍ·µÄÊı×ÖÊÇ¿ÉÑ¡µÄ¡£¼´Ê¹ÊÇ "³à1"£¬ËüÒ²ÄÜÆ¥Åä³É¹¦£¬ÇÒµÚÒ»×é²¶»ñÎª¿Õ¡£
-        Match match = Regex.Match(input, @"^(\d*)(.*)$");
+        string normalized = input.Trim();
 
-        if (match.Success)
+        if (normalized == "0")
+            return (0, string.Empty);
+
+        Match leadingNumber = Regex.Match(normalized, @"^(\d+)");
+
+        if (leadingNumber.Success)
         {
-            string numStr = match.Groups[1].Value;
+            int.TryParse(leadingNumber.Groups[1].Value, out int total);
 
-            // Èç¹ûÌáÈ¡µ½µÄÊı×Ö²¿·ÖÊÇ¿ÕµÄ£¨±ÈÈçÌîÁË "³à1"£©£¬¾ÍÊ¹ÓÃ defaultValue
-            int val = string.IsNullOrEmpty(numStr) ? defaultValue : int.Parse(numStr);
-            string txt = match.Groups[2].Value;
+            string colorText =
+                normalized.Substring(leadingNumber.Length);
 
-            return (val, txt);
+            return (total, colorText);
         }
 
-        return (0, string.Empty);
+        // Backward compatibility:
+        // old data may contain "èµ¤1" instead of "1èµ¤1".
+        int inferredTotal = SumGeneratedColorValues(normalized);
+
+        return (inferredTotal, normalized);
     }
 
-    // ÊôĞÔ±£³Ö²»±ä
-    public int BaseEnergyReq { get { EnsureParsed(); return _baseEnergyReq; } }
-    public string EnergyColor { get { EnsureParsed(); return _energyColor; } }
-    public int GeneratedEnergyValue { get { EnsureParsed(); return _genEnergyValue; } }
-    public string GeneratedEnergyColor { get { EnsureParsed(); return _genColor; } }
+    /// <summary>
+    /// Parses generated-energy formats.
+    ///
+    /// "é’"       => total 1
+    /// "é’1"      => total 1
+    /// "é’2"      => total 2
+    /// "é’é’é’"    => total 3
+    /// "èµ¤1é’1"   => total 2
+    /// "0"        => total 0
+    ///
+    /// Also supports legacy leading-total formats such as "2é’1".
+    /// </summary>
+    private static (int value, string colorText) ParseGeneratedEnergy(
+        string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return (0, string.Empty);
+
+        string normalized = input.Trim();
+
+        if (normalized == "0")
+            return (0, string.Empty);
+
+        // Backward compatibility for the previous C# format.
+        // "2é’1" means total generated energy is 2.
+        Match leadingNumber = Regex.Match(normalized, @"^(\d+)");
+
+        if (leadingNumber.Success)
+        {
+            int.TryParse(leadingNumber.Groups[1].Value, out int total);
+
+            string colorText =
+                normalized.Substring(leadingNumber.Length);
+
+            return (total, colorText);
+        }
+
+        int generatedTotal = SumGeneratedColorValues(normalized);
+
+        return (generatedTotal, normalized);
+    }
+
+    /// <summary>
+    /// Adds every color/count pair in an energy string.
+    ///
+    /// "é’"       => 1
+    /// "é’2"      => 2
+    /// "èµ¤1é’1"   => 2
+    /// "é’é’é’"    => 3
+    /// </summary>
+    private static int SumGeneratedColorValues(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return 0;
+
+        MatchCollection matches = Regex.Matches(
+            input,
+            @"([èµ¤é’ç·‘ç´«é»„ç„¡ç™½é»’])(\d*)"
+        );
+
+        int total = 0;
+
+        foreach (Match match in matches)
+        {
+            string amountText = match.Groups[2].Value;
+
+            if (string.IsNullOrEmpty(amountText))
+            {
+                total += 1;
+            }
+            else if (int.TryParse(amountText, out int amount))
+            {
+                total += amount;
+            }
+        }
+
+        return total;
+    }
+
+    public int BaseEnergyReq
+    {
+        get
+        {
+            EnsureParsed();
+            return _baseEnergyReq;
+        }
+    }
+
+    public string EnergyColor
+    {
+        get
+        {
+            EnsureParsed();
+            return _energyColor;
+        }
+    }
+
+    public int GeneratedEnergyValue
+    {
+        get
+        {
+            EnsureParsed();
+            return _genEnergyValue;
+        }
+    }
+
+    public string GeneratedEnergyColor
+    {
+        get
+        {
+            EnsureParsed();
+            return _genColor;
+        }
+    }
 }

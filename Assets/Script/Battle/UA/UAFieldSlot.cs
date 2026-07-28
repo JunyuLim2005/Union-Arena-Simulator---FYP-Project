@@ -17,16 +17,31 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
 
         if (draggedCard.IsOnField)
         {
+            if (UARuleManager.Instance == null || !UARuleManager.Instance.CanManualMoveFieldCard())
+            {
+                Debug.LogWarning("[Move] Field cards can only be moved during MOVE PHASE.");
+                return;
+            }
+
             if (existingCard != null)
             {
                 Debug.LogWarning("[Move] Target slot already has a card.");
                 return;
             }
 
-            battleManager.PlaceCardInSlot(draggedCard, this.transform);
+            if (battleManager == null)
+            {
+                Debug.LogError("[Move] BattleManager is not assigned on this field slot.");
+                return;
+            }
+
+            if (battleManager != null)
+            {
+                battleManager.TryManualMoveCardToSlot(draggedCard, this.transform);
+            }
+
             return;
         }
-
         if (existingCard != null)
         {
             if (UARuleManager.Instance == null || !UARuleManager.Instance.CanPlayCard(cardData))

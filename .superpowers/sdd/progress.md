@@ -8,3 +8,14 @@ Task 1: complete (offline contract tests RED; task review approved)
 Task 2: complete (implementation GREEN; task review approved)
 Task 3: complete (official live validation to system Temp: 173 EVA cards)
 Final review: approved; fresh verification 5/5 PASS; project JSON hashes unchanged
+
+Plan: docs/superpowers/plans/2026-07-28-ua-card-art-deduplication.md
+Mode: in-place on main, previously approved by user
+Git actions: none authorized
+Baseline:
+- download_images.py D22DC4BE4941D9CA3152A1329B59B64271CBF075189068526D4421A166B86C0B
+- ua_cards_cloud.json 14A4FF87592C50B7CF5716E24FE17B6CD432BEDC2EAD59E162D8E08BA7223F8F
+- ua_cards_unity.json FDB23D19D863ACB2EB81DBFCA1FB85DC7C31B8B0BEF6CD6003714802F18D2CB2
+Art dedup Task 1: complete (6/6 GREEN; task review approved)
+Art dedup Task 2: complete (14/14 GREEN; task review approved)
+Art dedup final review: approved; fresh verification 14/14 PASS; JSON hashes unchanged

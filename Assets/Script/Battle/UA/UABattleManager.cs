@@ -529,28 +529,31 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     //Energy
     public void RecalculatePlayerEnergy()
     {
-        int totalEnergy = 0;
+        List<UACardTemplate> energyCards = new();
 
         if (playerEnergyLineArea != null)
         {
             foreach (Transform slot in playerEnergyLineArea)
             {
-                UABattleCardUI card = slot.GetComponentInChildren<UABattleCardUI>(false);
+                UABattleCardUI card =
+                    slot.GetComponentInChildren<UABattleCardUI>(false);
 
                 if (card != null && card.CardData != null)
-                {
-                    totalEnergy += card.CardData.GeneratedEnergyValue;
-                }
+                    energyCards.Add(card.CardData);
             }
         }
 
         if (UARuleManager.Instance != null)
         {
-            UARuleManager.Instance.SetCurrentEnergy(totalEnergy);
-        }
+            UARuleManager.Instance.SetCurrentEnergyCards(energyCards);
 
-        Debug.Log($"[Energy] Recalculated from Energy Line: {totalEnergy}");
+            Debug.Log(
+                "[Energy] Recalculated from Energy Line: "
+                + UARuleManager.Instance.GetEnergySummary()
+            );
+        }
     }
+
 
     public bool TryManualMoveCardToSlot(UABattleCardUI card, Transform targetSlot)
     {

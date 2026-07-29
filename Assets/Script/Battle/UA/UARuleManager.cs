@@ -1,82 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
+
+public sealed class UAEnergyPool
+{
+    private const string SupportedColors = "赤青緑紫黄無白黒";
+    private readonly Dictionary<char, int> energyByColor = new();
+
+    public int Total { get; private set; }
+
+    public void Clear()
+    {
+        Total = 0;
+        energyByColor.Clear();
+    }
+
+    public void SetTotalOnly(int value)
+    {
+        Clear();
+        Total = Math.Max(0, value);
+    }
+
+    public void AddCard(UACardTemplate card)
+    {
+        if (card == null || card.GeneratedEnergyValue <= 0)
+            return;
+
+        int generatedValue = card.GeneratedEnergyValue;
+        Total += generatedValue;
+
+        List<char> colors = GetDistinctColors(
+            card.GeneratedEnergyColor
+        );
+
+        if (colors.Count == 1)
+        {
+            AddColorEnergy(colors[0], generatedValue);
+        }
+        else if (colors.Count > 1)
+        {
+            AddExplicitColorValues(card.GeneratedEnergyColor);
+        }
+    }
+
+    public int GetEnergy(char color)
+    {
+        return energyByColor.TryGetValue(color, out int value)
+            ? value
+            : 0;
+    }
+
+    public bool CanPay(UACardTemplate card)
+    {
+        if (card == null)
+            return false;
+
+        int requiredValue = card.BaseEnergyReq;
+
+        if (requiredValue <= 0)
+            return true;
+
+        List<char> colors = GetDistinctColors(card.EnergyColor);
+
+        if (colors.Count == 1)
+            return GetEnergy(colors[0]) >= requiredValue;
+
+        return Total >= requiredValue;
+    }
+
+    public string GetSummary()
+    {
+        return (
+            $"Total={Total}, "
+            + $"赤={GetEnergy('赤')}, 青={GetEnergy('青')}, "
+            + $"緑={GetEnergy('緑')}, 紫={GetEnergy('紫')}, "
+            + $"黄={GetEnergy('黄')}, 無={GetEnergy('無')}, "
+            + $"白={GetEnergy('白')}, 黒={GetEnergy('黒')}"
+        );
+    }
+
+    private void AddExplicitColorValues(string colorText)
+    {
+        MatchCollection matches = Regex.Matches(
+            colorText ?? string.Empty,
+            @"([赤青緑紫黄無白黒])(\d*)"
+        );
+
+        foreach (Match match in matches)
+        {
+            char color = match.Groups[1].Value[0];
+            string amountText = match.Groups[2].Value;
+            int amount = 1;
+
+            if (
+                !string.IsNullOrEmpty(amountText)
+                && int.TryParse(amountText, out int parsedAmount)
+            )
+            {
+                amount = parsedAmount;
+            }
+
+            AddColorEnergy(color, amount);
+        }
+    }
+
+    private void AddColorEnergy(char color, int amount)
+    {
+        if (amount > 0)
+            energyByColor[color] = GetEnergy(color) + amount;
+    }
+
+    private static List<char> GetDistinctColors(string colorText)
+    {
+        List<char> colors = new();
+
+        if (string.IsNullOrWhiteSpace(colorText))
+            return colors;
+
+        foreach (char character in colorText)
+        {
+            if (
+                SupportedColors.IndexOf(character) >= 0
+                && !colors.Contains(character)
+            )
+            {
+                colors.Add(character);
+            }
+        }
+
+        return colors;
+    }
+}
 
 public class UARuleManager : MonoBehaviour
 {
     public static UARuleManager Instance;
 
     [Header("玩家当前资源")]
-    public int currentAP = 3;        // 当前行动点数（AP）
-    public int currentEnergy = 0;    // 当前场上提供的总发生力（Energy）
+    public int currentAP = 3;
+    public int currentEnergy = 0;
+
+    private readonly UAEnergyPool energyPool = new();
+
+    public Action<UAPhase> OnPhaseChanged;
+
+    [Header("Phase")]
+    [SerializeField] private UAPhase currentPhase = UAPhase.Draw;
+
+    public UAPhase CurrentPhase => currentPhase;
 
     private void Awake()
     {
-        if (Instance == null) Instance = this;
-        else Destroy(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+            energyPool.SetTotalOnly(currentEnergy);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
 
-    /// <summary>
-    /// 核心裁决：这张卡当前能不能打出？
-    /// </summary>
     public bool CanPlayCard(UACardTemplate cardData)
     {
         if (currentPhase != UAPhase.Main)
         {
-            Debug.LogWarning("[Rule] Cards can only be played during MAIN PHASE.");
+            Debug.LogWarning(
+                "[Rule] Cards can only be played during MAIN PHASE."
+            );
             return false;
         }
-        if (cardData == null) return false;
 
-        // 1. 校验 AP 消耗 (使用你定义的 APConsumption)
+        if (cardData == null)
+            return false;
+
         if (currentAP < cardData.APConsumption)
         {
-            Debug.LogWarning($"[规则拦截] AP不足！需要 {cardData.APConsumption}，当前只有 {currentAP}");
+            Debug.LogWarning(
+                $"[规则拦截] AP不足！需要 {cardData.APConsumption}，"
+                + $"当前只有 {currentAP}"
+            );
             return false;
         }
 
-        // 2. 校验必要发生力 (使用你解析出来的 BaseEnergyReq)
-        if (currentEnergy < cardData.BaseEnergyReq)
+        if (!energyPool.CanPay(cardData))
         {
-            Debug.LogWarning($"[规则拦截] 发生力不足！需要 {cardData.BaseEnergyReq}，当前只有 {currentEnergy}");
+            Debug.LogWarning(
+                $"[规则拦截] 能源不满足！卡牌需求 "
+                + $"'{cardData.EnergyReq}'；当前 {energyPool.GetSummary()}"
+            );
             return false;
         }
 
         return true;
     }
 
-    /// <summary>
-    /// 执行出牌的 AP 扣除
-    /// </summary>
     public void PayCostForCard(UACardTemplate cardData)
     {
         currentAP -= cardData.APConsumption;
-        Debug.Log($"[规则执行] 支付了 {cardData.APConsumption} AP。剩余 AP: {currentAP}");
+        Debug.Log(
+            $"[规则执行] 支付了 {cardData.APConsumption} AP。"
+            + $"剩余 AP: {currentAP}"
+        );
     }
 
-    /// <summary>
-    /// 新增：卡牌登场后，增加场上的发生力
-    /// </summary>
     public void AddEnergyFromCard(UACardTemplate cardData)
     {
-        // 打印出这张卡原始的文本和解析后的数字，看看是不是正则解析失败了
-        Debug.Log($"[数据排查] 卡牌【{cardData.Name}】原始的 GeneratedEnergy 文本是: '{cardData.GeneratedEnergy}'，解析出的数值是: {cardData.GeneratedEnergyValue}");
-
-        if (cardData.GeneratedEnergyValue > 0)
-        {
-            currentEnergy += cardData.GeneratedEnergyValue;
-            Debug.Log($"[规则执行] 成功！卡牌提供了 {cardData.GeneratedEnergyValue} 点发生力。当前总发生力: {currentEnergy}");
-        }
-        else
-        {
-            Debug.LogWarning($"[规则拦截] 卡牌【{cardData.Name}】的发生力解析结果为 0，因此没有增加发生力！(请检查 JSON 数据格式)");
-        }
+        energyPool.AddCard(cardData);
+        currentEnergy = energyPool.Total;
+        Debug.Log($"[Energy] Added card. {energyPool.GetSummary()}");
     }
 
-    public System.Action<UAPhase> OnPhaseChanged;
+    public void SetCurrentEnergyCards(
+        IEnumerable<UACardTemplate> energyCards
+    )
+    {
+        energyPool.Clear();
 
-    [Header("Phase")]
-    [SerializeField] private UAPhase currentPhase = UAPhase.Draw;
+        if (energyCards != null)
+        {
+            foreach (UACardTemplate card in energyCards)
+                energyPool.AddCard(card);
+        }
 
-    public UAPhase CurrentPhase => currentPhase;
+        currentEnergy = energyPool.Total;
+    }
+
+    public int GetCurrentEnergy(char color)
+    {
+        return energyPool.GetEnergy(color);
+    }
+
+    public string GetEnergySummary()
+    {
+        return energyPool.GetSummary();
+    }
 
     public bool IsMovePhase()
     {
@@ -119,7 +279,8 @@ public class UARuleManager : MonoBehaviour
 
     public void SetCurrentEnergy(int value)
     {
-        currentEnergy = Mathf.Max(0, value);
+        energyPool.SetTotalOnly(value);
+        currentEnergy = energyPool.Total;
     }
 
     public bool CanDrawCard()

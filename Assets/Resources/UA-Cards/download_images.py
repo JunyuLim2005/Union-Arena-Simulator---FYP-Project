@@ -2,6 +2,7 @@ import json
 import os
 import re
 import time
+from urllib.parse import urlparse
 
 import requests
 
@@ -29,6 +30,49 @@ IMAGE_DIRECTORY = os.path.join(
 
 REQUEST_TIMEOUT = 20
 REQUEST_DELAY = 0.5
+
+
+def is_parallel_art_url(image_url):
+    path = urlparse(str(image_url or "")).path
+    filename = os.path.basename(path)
+    stem, _ = os.path.splitext(filename)
+    return stem.lower().endswith("_p1")
+
+
+def select_preferred_cards(cards):
+    selected = []
+    selected_index_by_id = {}
+
+    for card in cards:
+        raw_card_id = card.get("CardId")
+        card_id = (
+            ""
+            if raw_card_id is None
+            else str(raw_card_id).strip()
+        )
+
+        if not card_id:
+            selected.append(card)
+            continue
+
+        if card_id not in selected_index_by_id:
+            selected_index_by_id[card_id] = len(selected)
+            selected.append(card)
+            continue
+
+        selected_index = selected_index_by_id[card_id]
+        current = selected[selected_index]
+        current_is_parallel = is_parallel_art_url(
+            current.get("ImageUrl", "")
+        )
+        candidate_is_parallel = is_parallel_art_url(
+            card.get("ImageUrl", "")
+        )
+
+        if current_is_parallel and not candidate_is_parallel:
+            selected[selected_index] = card
+
+    return selected
 
 
 def load_cloud_cards():
@@ -145,7 +189,7 @@ def download_single_image(
 
 
 def download_images():
-    cards = load_cloud_cards()
+    cards = select_preferred_cards(load_cloud_cards())
 
     os.makedirs(
         IMAGE_DIRECTORY,
@@ -252,7 +296,7 @@ def download_images():
 
 
 def generate_unity_json():
-    cards = load_cloud_cards()
+    cards = select_preferred_cards(load_cloud_cards())
 
     for card in cards:
         card_id = str(

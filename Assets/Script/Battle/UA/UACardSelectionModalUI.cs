@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -24,8 +25,10 @@ public class UACardSelectionModalUI : MonoBehaviour
     [SerializeField] private TMP_Text cancelButtonText;
 
     private UACardSelectionRequest currentRequest;
+    private UATopDeckSelectionRequest currentTopDeckRequest;
     private readonly List<UACardSelectionOptionUI> optionUIs = new();
-    private readonly List<UACardSelectionOptionUI> selectedOptions = new();
+    private readonly UASelectionOrderState<UACardSelectionOptionUI>
+        selectedOptions = new();
 
     private void Awake()
     {
@@ -50,6 +53,7 @@ public class UACardSelectionModalUI : MonoBehaviour
 
         gameObject.SetActive(true);
         currentRequest = request;
+        currentTopDeckRequest = null;
         selectedOptions.Clear();
 
         ClearOptions();
@@ -62,6 +66,9 @@ public class UACardSelectionModalUI : MonoBehaviour
 
         if (confirmButtonText != null)
             confirmButtonText.text = string.IsNullOrEmpty(request.ConfirmText) ? "Confirm" : request.ConfirmText;
+
+        if (cancelButtonText != null)
+            cancelButtonText.text = string.IsNullOrEmpty(request.CancelText) ? "Cancel" : request.CancelText;
 
         if (cancelButton != null)
         {
@@ -87,70 +94,150 @@ public class UACardSelectionModalUI : MonoBehaviour
         RefreshState();
     }
 
+    public void Open(UATopDeckSelectionRequest request)
+    {
+        if (request == null)
+            throw new ArgumentNullException(nameof(request));
+
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(true);
+
+        gameObject.SetActive(true);
+        currentRequest = null;
+        currentTopDeckRequest = request;
+        selectedOptions.Clear();
+
+        ClearOptions();
+
+        if (titleText != null)
+            titleText.text = request.Title;
+
+        if (descriptionText != null)
+            descriptionText.text = request.Description;
+
+        if (confirmButtonText != null)
+        {
+            confirmButtonText.text =
+                string.IsNullOrEmpty(request.ConfirmText)
+                    ? "Confirm"
+                    : request.ConfirmText;
+        }
+
+        if (cancelButtonText != null)
+        {
+            cancelButtonText.text =
+                string.IsNullOrEmpty(request.CancelText)
+                    ? "Cancel"
+                    : request.CancelText;
+        }
+
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(request.AllowCancel);
+            cancelButton.interactable = request.AllowCancel;
+        }
+
+        foreach (UATopDeckSelectionItem item in request.Cards)
+        {
+            UACardSelectionOptionUI option =
+                Instantiate(optionPrefab, cardGridContent);
+            option.InitTopDeck(item, this);
+            optionUIs.Add(option);
+        }
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 1;
+            canvasGroup.interactable = true;
+            canvasGroup.blocksRaycasts = true;
+        }
+
+        RefreshState();
+    }
+
     public void ToggleSelection(UACardSelectionOptionUI option)
     {
         if (option == null)
             return;
 
-        if (selectedOptions.Contains(option))
-        {
-            selectedOptions.Remove(option);
-            option.SetSelected(false);
-        }
-        else
-        {
-            if (selectedOptions.Count >= currentRequest.MaxSelectCount)
-            {
-                UACardSelectionOptionUI oldOption = selectedOptions[0];
-                selectedOptions.RemoveAt(0);
-                oldOption.SetSelected(false);
-            }
-
-            selectedOptions.Add(option);
-            option.SetSelected(true);
-        }
+        selectedOptions.Toggle(option, CurrentMaxSelectCount);
 
         RefreshState();
     }
 
     private void Confirm()
     {
-        if (currentRequest == null)
+        if (currentRequest == null && currentTopDeckRequest == null)
             return;
 
-        if (selectedOptions.Count < currentRequest.MinSelectCount)
+        if (selectedOptions.Count < CurrentMinSelectCount)
         {
             Debug.LogWarning("[SelectionModal] Not enough cards selected.");
             return;
         }
 
-        List<UABattleCardUI> selectedCards = new();
-
-        foreach (UACardSelectionOptionUI option in selectedOptions)
+        if (currentRequest != null)
         {
-            selectedCards.Add(option.SourceCard);
+            List<UABattleCardUI> selectedCards = new();
+
+            foreach (UACardSelectionOptionUI option in selectedOptions.Items)
+                selectedCards.Add(option.SourceCard);
+
+            Action<List<UABattleCardUI>> callback = currentRequest.OnConfirm;
+            Close();
+            callback?.Invoke(selectedCards);
+            return;
         }
 
-        currentRequest.OnConfirm?.Invoke(selectedCards);
+        List<UATopDeckSelectionItem> selectedItems = new();
+
+        foreach (UACardSelectionOptionUI option in selectedOptions.Items)
+            selectedItems.Add(option.TopDeckItem);
+
+        Action<List<UATopDeckSelectionItem>> topDeckCallback =
+            currentTopDeckRequest.OnConfirm;
         Close();
+        topDeckCallback?.Invoke(selectedItems);
     }
 
     private void Cancel()
     {
-        currentRequest?.OnCancel?.Invoke();
+        Action callback =
+            currentRequest != null
+                ? currentRequest.OnCancel
+                : currentTopDeckRequest?.OnCancel;
+
         Close();
+        callback?.Invoke();
     }
 
     private void RefreshState()
     {
-        if (currentRequest == null)
+        if (currentRequest == null && currentTopDeckRequest == null)
             return;
 
+        RefreshOptionVisuals();
+
         if (selectedCountText != null)
-            selectedCountText.text = $"{selectedOptions.Count} / {currentRequest.MaxSelectCount}";
+            selectedCountText.text = $"{selectedOptions.Count} / {CurrentMaxSelectCount}";
 
         if (confirmButton != null)
-            confirmButton.interactable = selectedOptions.Count >= currentRequest.MinSelectCount;
+            confirmButton.interactable =
+                selectedOptions.Count >= CurrentMinSelectCount;
+    }
+
+    private void RefreshOptionVisuals()
+    {
+        bool showOrder =
+            currentTopDeckRequest != null &&
+            currentTopDeckRequest.ShowSelectionOrder;
+
+        foreach (UACardSelectionOptionUI option in optionUIs)
+        {
+            int order = selectedOptions.GetOrder(option);
+            option.SetSelected(order > 0);
+            option.SetSelectionOrder(showOrder ? order : 0);
+        }
     }
 
     private void ClearOptions()
@@ -177,6 +264,7 @@ public class UACardSelectionModalUI : MonoBehaviour
         ClearOptions();
         selectedOptions.Clear();
         currentRequest = null;
+        currentTopDeckRequest = null;
 
         if (canvasGroup != null)
         {
@@ -193,6 +281,7 @@ public class UACardSelectionModalUI : MonoBehaviour
         gameObject.SetActive(true);
 
         currentRequest = null;
+        currentTopDeckRequest = null;
         selectedOptions.Clear();
         ClearOptions();
 
@@ -236,4 +325,14 @@ public class UACardSelectionModalUI : MonoBehaviour
             canvasGroup.blocksRaycasts = true;
         }
     }
+
+    private int CurrentMinSelectCount =>
+        currentRequest != null
+            ? currentRequest.MinSelectCount
+            : currentTopDeckRequest.MinSelectCount;
+
+    private int CurrentMaxSelectCount =>
+        currentRequest != null
+            ? currentRequest.MaxSelectCount
+            : currentTopDeckRequest.MaxSelectCount;
 }

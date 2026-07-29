@@ -1,6 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
-using System.IO;  
+using System.IO;
 using Newtonsoft.Json;
 using UnityEngine.UI;
 
@@ -13,6 +13,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     [Header("战场运行时数据")]
     [SerializeField] private List<string> runtimeDeck = new List<string>(); // 战场上实际用来抽牌的洗牌后卡组
+    private UATopDeckTransaction topDeckTransaction;
 
     [Header("Runtime Zones")]
     [SerializeField] private List<UACardTemplate> graveyardCards = new();
@@ -91,6 +92,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
             // 洗牌
             ShuffleDeck(runtimeDeck);
+            topDeckTransaction = new UATopDeckTransaction(runtimeDeck);
 
             // 发开局 7 张手牌
             GenerateStartingHand();
@@ -175,6 +177,13 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     /// </summary>
     public void DrawSingleCard()
     {
+        if (topDeckTransaction != null &&
+            topDeckTransaction.HasActiveSession)
+        {
+            Debug.LogWarning("[战场] 正在处理牌库顶部效果，暂时不能抽牌。");
+            return;
+        }
+
         if (runtimeDeck.Count == 0)
         {
             Debug.LogWarning("[战场] 牌库已经抽空了！");
@@ -214,6 +223,74 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     protected override UACardTemplate GetCardData(string cardId)
     {
         return UACardDatabase.Instance.GetCardData(cardId);
+    }
+
+    public UACardTemplate GetRuntimeCardData(string cardId)
+    {
+        return GetCardData(cardId);
+    }
+
+    public bool IsTopDeckLookActive =>
+        topDeckTransaction != null &&
+        topDeckTransaction.HasActiveSession;
+
+    public UATopDeckLookSession BeginTopDeckLook(int amount)
+    {
+        EnsureTopDeckTransaction();
+        UATopDeckLookSession session = topDeckTransaction.Begin(amount);
+
+        foreach (UATopDeckCardRef cardRef in session.Cards)
+        {
+            if (GetCardData(cardRef.CardId) != null)
+                continue;
+
+            topDeckTransaction.Cancel(session);
+            throw new System.InvalidOperationException(
+                $"牌库中的卡牌数据不存在: {cardRef.CardId}");
+        }
+
+        return session;
+    }
+
+    public bool TryCommitTopDeckLook(
+        UATopDeckLookSession session,
+        IReadOnlyList<UATopDeckCardRef> outsideCards,
+        IReadOnlyList<UATopDeckCardRef> orderedTopCards,
+        out string error)
+    {
+        EnsureTopDeckTransaction();
+
+        if (!topDeckTransaction.TryCommit(
+                session,
+                outsideCards,
+                orderedTopCards,
+                out UATopDeckCommitResult result,
+                out error))
+        {
+            return false;
+        }
+
+        foreach (string cardId in result.OutsideCardIds)
+        {
+            UACardTemplate cardData = GetCardData(cardId);
+            if (cardData != null)
+                graveyardCards.Add(cardData);
+        }
+
+        OnZoneChanged?.Invoke();
+        return true;
+    }
+
+    public bool CancelTopDeckLook(UATopDeckLookSession session)
+    {
+        return topDeckTransaction != null &&
+               topDeckTransaction.Cancel(session);
+    }
+
+    private void EnsureTopDeckTransaction()
+    {
+        if (topDeckTransaction == null)
+            topDeckTransaction = new UATopDeckTransaction(runtimeDeck);
     }
 
     protected override Sprite GetCardSprite(UACardTemplate data)

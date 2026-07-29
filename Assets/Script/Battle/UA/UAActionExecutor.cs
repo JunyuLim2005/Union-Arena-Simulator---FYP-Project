@@ -1,4 +1,5 @@
 using UnityEngine;
+using System;
 using System.Collections.Generic;
 
 public class UAActionExecutor : MonoBehaviour
@@ -129,11 +130,41 @@ public class UAActionExecutor : MonoBehaviour
 
     private void ExecuteActions(List<UAEffectAction> actions, UAEffectExecutionContext context)
     {
-        if (actions == null) return;
-        foreach (UAEffectAction action in actions)
+        ExecuteActions(actions, context, 0);
+    }
+
+    private void ExecuteActions(
+        List<UAEffectAction> actions,
+        UAEffectExecutionContext context,
+        int actionIndex)
+    {
+        if (actions == null || actionIndex >= actions.Count)
+            return;
+
+        UAEffectAction action = actions[actionIndex];
+        if (action == null)
         {
-            ExecuteAction(action, context);
+            ExecuteActions(actions, context, actionIndex + 1);
+            return;
         }
+
+        Action continueWithNext =
+            () => ExecuteActions(actions, context, actionIndex + 1);
+
+        if (action.Type == UAEffectActionType.SendToOutside)
+        {
+            ExecuteSendToOutside(action, continueWithNext);
+            return;
+        }
+
+        if (action.Type == UAEffectActionType.LookTopDeck)
+        {
+            ExecuteLookTopDeck(action, continueWithNext);
+            return;
+        }
+
+        ExecuteAction(action, context);
+        continueWithNext();
     }
 
     private void ExecuteAction(UAEffectAction action, UAEffectExecutionContext context)
@@ -148,7 +179,7 @@ public class UAActionExecutor : MonoBehaviour
                 ExecuteDrawCard(action);
                 break;
             case UAEffectActionType.SendToOutside:
-                ExecuteSendToOutside(action);
+                ExecuteSendToOutside(action, null);
                 break;
             case UAEffectActionType.ModifyBP:
                 ExecuteModifyBP(action, context);
@@ -202,20 +233,28 @@ public class UAActionExecutor : MonoBehaviour
         Debug.Log($"[UAActionExecutor] 执行抽卡: {amount} 张");
     }
 
-    private void ExecuteSendToOutside(UAEffectAction action)
+    private void ExecuteSendToOutside(
+        UAEffectAction action,
+        Action onComplete)
     {
-        if (battleManager == null || selectionModal == null) return;
-
-        var handCards = battleManager.GetHandCards();
-
-        // 🔥 修复5: 如果玩家手里没牌，就不打开丢牌面板，防止软死锁
-        if (handCards.Count == 0)
+        if (battleManager == null || selectionModal == null)
         {
-            Debug.Log("[UAActionExecutor] 手牌为0，无法执行丢弃。");
+            onComplete?.Invoke();
             return;
         }
 
-        int amount = Mathf.Max(1, action.Amount);
+        var handCards = battleManager.GetHandCards();
+
+        if (handCards.Count == 0)
+        {
+            Debug.Log("[UAActionExecutor] 手牌为0，无法执行丢弃。");
+            onComplete?.Invoke();
+            return;
+        }
+
+        int amount = Mathf.Min(
+            Mathf.Max(1, action.Amount),
+            handCards.Count);
 
         UACardSelectionRequest request = new UACardSelectionRequest
         {
@@ -234,10 +273,204 @@ public class UAActionExecutor : MonoBehaviour
                     battleManager.DiscardHandCard(card);
                 }
                 Debug.Log($"[UAActionExecutor] 丢弃手牌完成: {selectedCards.Count} 张");
+                onComplete?.Invoke();
             }
         };
 
         selectionModal.Open(request);
+    }
+
+    private void ExecuteLookTopDeck(
+        UAEffectAction action,
+        Action onComplete)
+    {
+        if (battleManager == null || selectionModal == null)
+        {
+            Debug.LogError(
+                "[UAActionExecutor] LookTopDeck 缺少 BattleManager 或选择窗口绑定。");
+            onComplete?.Invoke();
+            return;
+        }
+
+        UATopDeckLookSession session;
+
+        try
+        {
+            session = battleManager.BeginTopDeckLook(
+                Mathf.Max(0, action.Amount));
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError(
+                $"[UAActionExecutor] 无法开始查看牌库顶部: {exception.Message}");
+            onComplete?.Invoke();
+            return;
+        }
+
+        List<UATopDeckSelectionItem> viewedCards = new();
+
+        foreach (UATopDeckCardRef cardRef in session.Cards)
+        {
+            UACardTemplate cardData =
+                battleManager.GetRuntimeCardData(cardRef.CardId);
+
+            if (cardData == null)
+            {
+                battleManager.CancelTopDeckLook(session);
+                Debug.LogError(
+                    $"[UAActionExecutor] 找不到牌库卡牌数据: {cardRef.CardId}");
+                onComplete?.Invoke();
+                return;
+            }
+
+            viewedCards.Add(
+                new UATopDeckSelectionItem(cardRef, cardData));
+        }
+
+        if (viewedCards.Count == 0)
+        {
+            CommitTopDeckLook(
+                session,
+                new List<UATopDeckCardRef>(),
+                new List<UATopDeckCardRef>(),
+                onComplete);
+            return;
+        }
+
+        int maxOutsideCount =
+            Mathf.Clamp(action.Value, 0, viewedCards.Count);
+
+        if (maxOutsideCount == 0)
+        {
+            ChooseTopDeckOrder(
+                session,
+                viewedCards,
+                new List<UATopDeckCardRef>(),
+                new List<UATopDeckCardRef>(),
+                onComplete);
+            return;
+        }
+
+        UATopDeckSelectionRequest request =
+            new UATopDeckSelectionRequest
+            {
+                Title = "山札の上を見る",
+                Description =
+                    $"場外に置くカードを0～{maxOutsideCount}枚選ぶ",
+                ConfirmText = "場外を決定",
+                CancelText = "キャンセル",
+                MinSelectCount = 0,
+                MaxSelectCount = maxOutsideCount,
+                AllowCancel = false,
+                ShowSelectionOrder = false,
+                Cards = new List<UATopDeckSelectionItem>(viewedCards),
+                OnConfirm = selectedItems =>
+                {
+                    List<UATopDeckCardRef> outsideCards = new();
+                    List<UATopDeckSelectionItem> remainingCards =
+                        new List<UATopDeckSelectionItem>(viewedCards);
+
+                    foreach (UATopDeckSelectionItem item in selectedItems)
+                    {
+                        outsideCards.Add(item.CardRef);
+                        remainingCards.Remove(item);
+                    }
+
+                    ChooseTopDeckOrder(
+                        session,
+                        remainingCards,
+                        outsideCards,
+                        new List<UATopDeckCardRef>(),
+                        onComplete);
+                }
+            };
+
+        selectionModal.Open(request);
+    }
+
+    private void ChooseTopDeckOrder(
+        UATopDeckLookSession session,
+        List<UATopDeckSelectionItem> remainingCards,
+        List<UATopDeckCardRef> outsideCards,
+        List<UATopDeckCardRef> orderedTopCards,
+        Action onComplete)
+    {
+        if (remainingCards.Count == 0)
+        {
+            CommitTopDeckLook(
+                session,
+                outsideCards,
+                orderedTopCards,
+                onComplete);
+            return;
+        }
+
+        if (remainingCards.Count == 1)
+        {
+            orderedTopCards.Add(remainingCards[0].CardRef);
+            CommitTopDeckLook(
+                session,
+                outsideCards,
+                orderedTopCards,
+                onComplete);
+            return;
+        }
+
+        UATopDeckSelectionRequest request =
+            new UATopDeckSelectionRequest
+            {
+                Title = "山札の上を並べ替える",
+                Description =
+                    "山札の上から順にカードを選ぶ。1が一番上。",
+                ConfirmText = "順番を決定",
+                CancelText = "キャンセル",
+                MinSelectCount = remainingCards.Count,
+                MaxSelectCount = remainingCards.Count,
+                AllowCancel = false,
+                ShowSelectionOrder = true,
+                Cards = new List<UATopDeckSelectionItem>(remainingCards),
+                OnConfirm = selectedItems =>
+                {
+                    orderedTopCards.Clear();
+
+                    foreach (UATopDeckSelectionItem selected in selectedItems)
+                        orderedTopCards.Add(selected.CardRef);
+
+                    CommitTopDeckLook(
+                        session,
+                        outsideCards,
+                        orderedTopCards,
+                        onComplete);
+                }
+            };
+
+        selectionModal.Open(request);
+    }
+
+    private void CommitTopDeckLook(
+        UATopDeckLookSession session,
+        List<UATopDeckCardRef> outsideCards,
+        List<UATopDeckCardRef> orderedTopCards,
+        Action onComplete)
+    {
+        if (!battleManager.TryCommitTopDeckLook(
+                session,
+                outsideCards,
+                orderedTopCards,
+                out string error))
+        {
+            battleManager.CancelTopDeckLook(session);
+            Debug.LogError(
+                $"[UAActionExecutor] 提交牌库顶部选择失败: {error}");
+        }
+        else
+        {
+            Debug.Log(
+                $"[UAActionExecutor] 牌库顶部处理完成，场外 {outsideCards.Count} 张，" +
+                $"牌库顶 {orderedTopCards.Count} 张。");
+        }
+
+        onComplete?.Invoke();
     }
 
     private void ExecuteModifyBP(UAEffectAction action, UAEffectExecutionContext context)
@@ -325,7 +558,7 @@ public class UAActionExecutor : MonoBehaviour
             if (target != null) battleManager.MoveFieldCardToGraveyard(target);
         }
     }
-    
+
     private void ExecuteReturnToHand(UAEffectAction action, UAEffectExecutionContext context)
     {
         if (context == null || string.IsNullOrEmpty(action.TargetRef)) return;
@@ -336,7 +569,7 @@ public class UAActionExecutor : MonoBehaviour
             if (target != null) battleManager.ReturnFieldCardToHand(target);
         }
     }
-    
+
     private void ExecuteRemoveFromGame(UAEffectAction action, UAEffectExecutionContext context)
     {
         if (context == null || string.IsNullOrEmpty(action.TargetRef)) return;

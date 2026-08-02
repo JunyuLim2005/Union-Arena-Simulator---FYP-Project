@@ -270,5 +270,33 @@
         ]
       }
     ]
+  },
+  {
+    "CardId": "UA44BT/EVA-1-093C",
+    "Rules": [
+      {
+        "RuleId": "eva_093c_on_play_search_top_5",
+        "SourceCardId": "UA44BT/EVA-1-093C",
+        "DisplayText": "[登場時]自分の山札の上から5枚見る。その中からカード名に「零号機」か「初号機」を含むキャラカードを1枚まで公開し手札に加える。残りを望む順で山札の下に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "Actions": [
+          {
+            "Type": "SearchFromTopDeck",
+            "Owner": "Self",
+            "Amount": 5,
+            "Value": 1,
+            "CardType": "キャラクター",
+            "NameContainsAny": [
+              "零号機",
+              "初号機"
+            ],
+            "ZoneTo": "Hand",
+            "Optional": true
+          }
+        ]
+      }
+    ]
   }
 ]

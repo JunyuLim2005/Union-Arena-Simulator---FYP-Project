@@ -14,6 +14,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     private UACardSelectionModalUI owner;
     private UATopDeckSelectionItem topDeckItem;
     private UACardTemplate viewCardData;
+    private CanvasGroup availabilityCanvasGroup;
 
     public UABattleCardUI SourceCard => sourceCard;
     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
@@ -43,6 +44,8 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => owner.ToggleSelection(this));
         }
+
+        SetTopDeckSelectable(true);
     }
 
     public void InitTopDeck(
@@ -72,6 +75,27 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => owner.ToggleSelection(this));
         }
+
+        SetTopDeckSelectable(item != null && item.IsSelectable);
+    }
+
+    private void SetTopDeckSelectable(bool selectable)
+    {
+        if (button == null)
+            button = GetComponent<Button>();
+
+        if (availabilityCanvasGroup == null)
+            availabilityCanvasGroup = GetComponent<CanvasGroup>();
+
+        if (availabilityCanvasGroup == null)
+            availabilityCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+
+        availabilityCanvasGroup.alpha = selectable ? 1f : 0.45f;
+        availabilityCanvasGroup.interactable = selectable;
+        availabilityCanvasGroup.blocksRaycasts = true;
+
+        if (button != null)
+            button.interactable = selectable;
     }
 
     public void SetSelected(bool selected)

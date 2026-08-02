@@ -99,6 +99,20 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (request == null)
             throw new ArgumentNullException(nameof(request));
 
+        try
+        {
+            OpenTopDeck(request);
+        }
+        catch
+        {
+            Close();
+            throw;
+        }
+    }
+
+    private void OpenTopDeck(UATopDeckSelectionRequest request)
+    {
+
         if (confirmButton != null)
             confirmButton.gameObject.SetActive(true);
 
@@ -160,6 +174,12 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (option == null)
             return;
 
+        if (option.TopDeckItem != null &&
+            !option.TopDeckItem.IsSelectable)
+        {
+            return;
+        }
+
         selectedOptions.Toggle(option, CurrentMaxSelectCount);
 
         RefreshState();
@@ -192,7 +212,17 @@ public class UACardSelectionModalUI : MonoBehaviour
         List<UATopDeckSelectionItem> selectedItems = new();
 
         foreach (UACardSelectionOptionUI option in selectedOptions.Items)
+        {
+            if (option.TopDeckItem == null ||
+                !option.TopDeckItem.IsSelectable)
+            {
+                Debug.LogError(
+                    "[SelectionModal] A non-selectable top-deck item entered the selection.");
+                return;
+            }
+
             selectedItems.Add(option.TopDeckItem);
+        }
 
         Action<List<UATopDeckSelectionItem>> topDeckCallback =
             currentTopDeckRequest.OnConfirm;

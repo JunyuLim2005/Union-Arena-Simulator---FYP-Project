@@ -190,11 +190,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             return;
         }
 
-        // 1. 取出牌库顶的第一张卡 ID，并从牌库中移除
         string cardId = runtimeDeck[0];
-        runtimeDeck.RemoveAt(0);
-
-        // 2. 获取卡牌模板数据
         UACardTemplate data = GetCardData(cardId);
         if (data == null)
         {
@@ -202,20 +198,67 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             return;
         }
 
-        // 3. 实例化卡牌预制体到手牌区
-        GameObject newCardObj = Instantiate(battleCardPrefab, playerHandArea);
-
-        // 4. 初始化卡牌 UI（显示图片、绑定悬停事件）
-        UABattleCardUI cardUI = newCardObj.GetComponent<UABattleCardUI>();
-        if (cardUI != null)
+        if (!TryCreateCardInPlayerHand(
+                data,
+                out _,
+                out string creationError))
         {
-            Sprite cardSprite = GetCardSprite(data);
+            Debug.LogError(
+                $"[战场] 无法将卡牌 {cardId} 加入手牌: {creationError}");
+            return;
+        }
 
-            // --- 修改在这里 ---
+        runtimeDeck.RemoveAt(0);
+        OnZoneChanged?.Invoke();
+    }
+
+    private bool TryCreateCardInPlayerHand(
+        UACardTemplate data,
+        out GameObject createdObject,
+        out string error)
+    {
+        createdObject = null;
+        error = null;
+
+        if (data == null)
+        {
+            error = "Cannot add a null card to hand.";
+            return false;
+        }
+
+        if (battleCardPrefab == null || playerHandArea == null)
+        {
+            error = "Battle card prefab or player hand area is not assigned.";
+            return false;
+        }
+
+        try
+        {
+            createdObject = Instantiate(battleCardPrefab, playerHandArea);
+            UABattleCardUI cardUI =
+                createdObject.GetComponent<UABattleCardUI>();
+
+            if (cardUI == null)
+            {
+                Destroy(createdObject);
+                createdObject = null;
+                error = "Battle card prefab has no UABattleCardUI.";
+                return false;
+            }
+
+            Sprite cardSprite = GetCardSprite(data);
             cardUI.Init(data, cardSprite);
-            cardUI.UAInit(data); // 【核心新增】：把真实数据喂给卡牌的截留变量
-            OnZoneChanged?.Invoke();
-            // ------------------
+            cardUI.UAInit(data);
+            return true;
+        }
+        catch (System.Exception exception)
+        {
+            if (createdObject != null)
+                Destroy(createdObject);
+
+            createdObject = null;
+            error = exception.Message;
+            return false;
         }
     }
 
@@ -239,14 +282,21 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         EnsureTopDeckTransaction();
         UATopDeckLookSession session = topDeckTransaction.Begin(amount);
 
-        foreach (UATopDeckCardRef cardRef in session.Cards)
+        try
         {
-            if (GetCardData(cardRef.CardId) != null)
-                continue;
+            foreach (UATopDeckCardRef cardRef in session.Cards)
+            {
+                if (GetCardData(cardRef.CardId) != null)
+                    continue;
 
+                throw new System.InvalidOperationException(
+                    $"牌库中的卡牌数据不存在: {cardRef.CardId}");
+            }
+        }
+        catch
+        {
             topDeckTransaction.Cancel(session);
-            throw new System.InvalidOperationException(
-                $"牌库中的卡牌数据不存在: {cardRef.CardId}");
+            throw;
         }
 
         return session;
@@ -279,6 +329,66 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
         OnZoneChanged?.Invoke();
         return true;
+    }
+
+    public bool TryCommitTopDeckSearch(
+        UATopDeckSearchCommitRequest request,
+        out string error)
+    {
+        EnsureTopDeckTransaction();
+        UATopDeckSearchCommitWorkflow workflow = new(
+            runtimeDeck,
+            topDeckTransaction,
+            GetCardData,
+            ValidateTopDeckSearchHandDependencies,
+            CreateTopDeckSearchHandObject,
+            DestroyTopDeckSearchHandObject);
+
+        if (!workflow.TryCommit(request, out error))
+            return false;
+
+        OnZoneChanged?.Invoke();
+        return true;
+    }
+
+    private string ValidateTopDeckSearchHandDependencies()
+    {
+        if (battleCardPrefab == null || playerHandArea == null)
+        {
+            return
+                "Battle card prefab or player hand area is not assigned.";
+        }
+
+        if (battleCardPrefab.GetComponent<UABattleCardUI>() == null)
+            return "Battle card prefab has no UABattleCardUI.";
+
+        return null;
+    }
+
+    private UATopDeckSearchHandObjectCreation
+        CreateTopDeckSearchHandObject(UACardTemplate data)
+    {
+        if (TryCreateCardInPlayerHand(
+                data,
+                out GameObject createdObject,
+                out string error))
+        {
+            return UATopDeckSearchHandObjectCreation.Succeeded(
+                createdObject);
+        }
+
+        return UATopDeckSearchHandObjectCreation.Failed(
+            error,
+            createdObject);
+    }
+
+    private void DestroyTopDeckSearchHandObject(object createdObject)
+    {
+        if (createdObject is GameObject gameObject)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
     }
 
     public bool CancelTopDeckLook(UATopDeckLookSession session)

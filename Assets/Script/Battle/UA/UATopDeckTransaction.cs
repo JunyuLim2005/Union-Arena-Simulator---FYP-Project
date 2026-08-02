@@ -34,18 +34,44 @@ public sealed class UATopDeckLookSession
     internal IReadOnlyList<string> OriginalTopCardIds { get; }
 }
 
+public sealed class UATopDeckCommitPlan
+{
+    public UATopDeckCommitPlan(
+        IReadOnlyList<UATopDeckCardRef> handCards,
+        IReadOnlyList<UATopDeckCardRef> outsideCards,
+        IReadOnlyList<UATopDeckCardRef> topCards,
+        IReadOnlyList<UATopDeckCardRef> bottomCards)
+    {
+        HandCards = handCards ?? Array.Empty<UATopDeckCardRef>();
+        OutsideCards = outsideCards ?? Array.Empty<UATopDeckCardRef>();
+        TopCards = topCards ?? Array.Empty<UATopDeckCardRef>();
+        BottomCards = bottomCards ?? Array.Empty<UATopDeckCardRef>();
+    }
+
+    public IReadOnlyList<UATopDeckCardRef> HandCards { get; }
+    public IReadOnlyList<UATopDeckCardRef> OutsideCards { get; }
+    public IReadOnlyList<UATopDeckCardRef> TopCards { get; }
+    public IReadOnlyList<UATopDeckCardRef> BottomCards { get; }
+}
+
 public sealed class UATopDeckCommitResult
 {
     internal UATopDeckCommitResult(
+        List<string> handCardIds,
         List<string> outsideCardIds,
-        List<string> orderedTopCardIds)
+        List<string> orderedTopCardIds,
+        List<string> orderedBottomCardIds)
     {
+        HandCardIds = new ReadOnlyCollection<string>(handCardIds);
         OutsideCardIds = new ReadOnlyCollection<string>(outsideCardIds);
         OrderedTopCardIds = new ReadOnlyCollection<string>(orderedTopCardIds);
+        OrderedBottomCardIds = new ReadOnlyCollection<string>(orderedBottomCardIds);
     }
 
+    public IReadOnlyList<string> HandCardIds { get; }
     public IReadOnlyList<string> OutsideCardIds { get; }
     public IReadOnlyList<string> OrderedTopCardIds { get; }
+    public IReadOnlyList<string> OrderedBottomCardIds { get; }
 }
 
 public sealed class UATopDeckTransaction
@@ -96,6 +122,23 @@ public sealed class UATopDeckTransaction
         out UATopDeckCommitResult result,
         out string error)
     {
+        return TryCommit(
+            session,
+            new UATopDeckCommitPlan(
+                Array.Empty<UATopDeckCardRef>(),
+                outsideCards,
+                orderedTopCards,
+                Array.Empty<UATopDeckCardRef>()),
+            out result,
+            out error);
+    }
+
+    public bool TryCommit(
+        UATopDeckLookSession session,
+        UATopDeckCommitPlan plan,
+        out UATopDeckCommitResult result,
+        out string error)
+    {
         result = null;
         error = null;
 
@@ -105,8 +148,11 @@ public sealed class UATopDeckTransaction
             return false;
         }
 
-        outsideCards ??= Array.Empty<UATopDeckCardRef>();
-        orderedTopCards ??= Array.Empty<UATopDeckCardRef>();
+        if (plan == null)
+        {
+            error = "The top-deck commit plan is null.";
+            return false;
+        }
 
         if (!TopOfDeckMatchesSnapshot(session))
         {
@@ -116,10 +162,13 @@ public sealed class UATopDeckTransaction
 
         HashSet<int> usedTokens = new();
 
-        if (!ValidateCardRefs(session, outsideCards, usedTokens, out error))
+        if (!ValidateCardRefs(session, plan.HandCards, usedTokens, out error))
             return false;
-
-        if (!ValidateCardRefs(session, orderedTopCards, usedTokens, out error))
+        if (!ValidateCardRefs(session, plan.OutsideCards, usedTokens, out error))
+            return false;
+        if (!ValidateCardRefs(session, plan.TopCards, usedTokens, out error))
+            return false;
+        if (!ValidateCardRefs(session, plan.BottomCards, usedTokens, out error))
             return false;
 
         if (usedTokens.Count != session.Cards.Count)
@@ -128,14 +177,25 @@ public sealed class UATopDeckTransaction
             return false;
         }
 
-        List<string> outsideCardIds = outsideCards.Select(card => card.CardId).ToList();
-        List<string> orderedTopCardIds = orderedTopCards.Select(card => card.CardId).ToList();
+        List<string> handCardIds =
+            plan.HandCards.Select(card => card.CardId).ToList();
+        List<string> outsideCardIds =
+            plan.OutsideCards.Select(card => card.CardId).ToList();
+        List<string> orderedTopCardIds =
+            plan.TopCards.Select(card => card.CardId).ToList();
+        List<string> orderedBottomCardIds =
+            plan.BottomCards.Select(card => card.CardId).ToList();
 
         deck.RemoveRange(0, session.Cards.Count);
         deck.InsertRange(0, orderedTopCardIds);
+        deck.AddRange(orderedBottomCardIds);
 
         activeSession = null;
-        result = new UATopDeckCommitResult(outsideCardIds, orderedTopCardIds);
+        result = new UATopDeckCommitResult(
+            handCardIds,
+            outsideCardIds,
+            orderedTopCardIds,
+            orderedBottomCardIds);
         return true;
     }
 

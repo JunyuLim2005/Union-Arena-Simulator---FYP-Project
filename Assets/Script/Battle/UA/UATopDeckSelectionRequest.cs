@@ -5,14 +5,17 @@ public sealed class UATopDeckSelectionItem
 {
     public UATopDeckSelectionItem(
         UATopDeckCardRef cardRef,
-        UACardTemplate cardData)
+        UACardTemplate cardData,
+        bool isSelectable = true)
     {
         CardRef = cardRef;
         CardData = cardData;
+        IsSelectable = isSelectable;
     }
 
     public UATopDeckCardRef CardRef { get; }
     public UACardTemplate CardData { get; }
+    public bool IsSelectable { get; }
 }
 
 public sealed class UATopDeckSelectionRequest

@@ -163,6 +163,12 @@ public class UAActionExecutor : MonoBehaviour
             return;
         }
 
+        if (action.Type == UAEffectActionType.SearchFromTopDeck)
+        {
+            ExecuteSearchFromTopDeck(action, continueWithNext);
+            return;
+        }
+
         ExecuteAction(action, context);
         continueWithNext();
     }
@@ -473,6 +479,422 @@ public class UAActionExecutor : MonoBehaviour
         onComplete?.Invoke();
     }
 
+    private void ExecuteSearchFromTopDeck(
+        UAEffectAction action,
+        Action onComplete)
+    {
+        bool hasCompleted = false;
+        Action completeOnce = () =>
+        {
+            if (hasCompleted)
+                return;
+
+            hasCompleted = true;
+            onComplete?.Invoke();
+        };
+
+        if (action == null ||
+            battleManager == null ||
+            selectionModal == null)
+        {
+            Debug.LogError(
+                "[UAActionExecutor] SearchFromTopDeck is missing required bindings.");
+            completeOnce();
+            return;
+        }
+
+        UATopDeckLookSession session;
+
+        try
+        {
+            session = battleManager.BeginTopDeckLook(
+                Mathf.Max(0, action.Amount));
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError(
+                $"[UAActionExecutor] Could not begin SearchFromTopDeck: {exception.Message}");
+            completeOnce();
+            return;
+        }
+
+        List<UATopDeckSelectionItem> viewedCards = new();
+
+        try
+        {
+            foreach (UATopDeckCardRef cardRef in session.Cards)
+            {
+                UACardTemplate cardData =
+                    battleManager.GetRuntimeCardData(cardRef.CardId);
+
+                if (cardData == null)
+                {
+                    FailTopDeckSearch(
+                        session,
+                        $"[UAActionExecutor] SearchFromTopDeck could not resolve card: {cardRef.CardId}",
+                        completeOnce);
+                    return;
+                }
+
+                bool selectable = UACardSearchFilter.Matches(
+                    cardData,
+                    action.CardType,
+                    action.NameContainsAny);
+
+                viewedCards.Add(
+                    new UATopDeckSelectionItem(
+                        cardRef,
+                        cardData,
+                        selectable));
+            }
+        }
+        catch (Exception exception)
+        {
+            FailTopDeckSearch(
+                session,
+                $"[UAActionExecutor] SearchFromTopDeck resolve failed: {exception.Message}",
+                completeOnce);
+            return;
+        }
+
+        if (viewedCards.Count == 0)
+        {
+            CommitTopDeckSearch(
+                action,
+                session,
+                new List<UATopDeckCardRef>(),
+                new List<UATopDeckCardRef>(),
+                completeOnce);
+            return;
+        }
+
+        UATopDeckSelectionRequest request =
+            new UATopDeckSelectionRequest
+            {
+                Title = $"山札を{action.Amount}枚見る",
+                Description =
+                    "「零号機」か「初号機」を含むキャラカードを1枚まで手札に加える。",
+                ConfirmText = "決定",
+                CancelText = "",
+                MinSelectCount = 0,
+                MaxSelectCount =
+                    Mathf.Clamp(action.Value, 0, viewedCards.Count),
+                AllowCancel = false,
+                ShowSelectionOrder = false,
+                Cards = new List<UATopDeckSelectionItem>(viewedCards),
+                OnConfirm = selectedItems =>
+                {
+                    try
+                    {
+                        if (selectedItems == null ||
+                            selectedItems.Count >
+                                Mathf.Max(0, action.Value))
+                        {
+                            FailTopDeckSearch(
+                                session,
+                                "[UAActionExecutor] SearchFromTopDeck returned an invalid selection count.",
+                                completeOnce);
+                            return;
+                        }
+
+                        foreach (UATopDeckSelectionItem selected in
+                                 selectedItems)
+                        {
+                            if (selected == null ||
+                                !selected.IsSelectable ||
+                                !UACardSearchFilter.Matches(
+                                    selected.CardData,
+                                    action.CardType,
+                                    action.NameContainsAny))
+                            {
+                                FailTopDeckSearch(
+                                    session,
+                                    "[UAActionExecutor] SearchFromTopDeck returned an ineligible card.",
+                                    completeOnce);
+                                return;
+                            }
+                        }
+
+                        List<UATopDeckCardRef> handCards = new();
+                        List<UATopDeckSelectionItem> remainingCards =
+                            new(viewedCards);
+
+                        foreach (UATopDeckSelectionItem selected in
+                                 selectedItems)
+                        {
+                            handCards.Add(selected.CardRef);
+                            remainingCards.Remove(selected);
+                        }
+
+                        ChooseBottomDeckOrder(
+                            action,
+                            session,
+                            remainingCards,
+                            handCards,
+                            completeOnce);
+                    }
+                    catch (Exception exception)
+                    {
+                        FailTopDeckSearch(
+                            session,
+                            $"[UAActionExecutor] SearchFromTopDeck confirmation failed: {exception.Message}",
+                            completeOnce);
+                    }
+                }
+            };
+
+        try
+        {
+            selectionModal.Open(request);
+        }
+        catch (Exception exception)
+        {
+            FailTopDeckSearch(
+                session,
+                $"[UAActionExecutor] Could not open SearchFromTopDeck selection: {exception.Message}",
+                completeOnce);
+        }
+    }
+
+    private void ChooseBottomDeckOrder(
+        UAEffectAction action,
+        UATopDeckLookSession session,
+        List<UATopDeckSelectionItem> remainingCards,
+        List<UATopDeckCardRef> handCards,
+        Action onComplete)
+    {
+        if (remainingCards == null || handCards == null)
+        {
+            FailTopDeckSearch(
+                session,
+                "[UAActionExecutor] SearchFromTopDeck has an invalid bottom-order state.",
+                onComplete);
+            return;
+        }
+
+        List<UATopDeckCardRef> bottomCards = new();
+
+        if (remainingCards.Count <= 1)
+        {
+            if (remainingCards.Count == 1)
+            {
+                UATopDeckSelectionItem remaining = remainingCards[0];
+
+                if (remaining == null || remaining.CardRef == null)
+                {
+                    FailTopDeckSearch(
+                        session,
+                        "[UAActionExecutor] SearchFromTopDeck has an invalid remaining card.",
+                        onComplete);
+                    return;
+                }
+
+                bottomCards.Add(remaining.CardRef);
+            }
+
+            CommitTopDeckSearch(
+                action,
+                session,
+                handCards,
+                bottomCards,
+                onComplete);
+            return;
+        }
+
+        List<UATopDeckSelectionItem> orderableCards = new();
+
+        foreach (UATopDeckSelectionItem remaining in remainingCards)
+        {
+            if (remaining == null ||
+                remaining.CardRef == null ||
+                remaining.CardData == null)
+            {
+                FailTopDeckSearch(
+                    session,
+                    "[UAActionExecutor] SearchFromTopDeck has an invalid remaining card.",
+                    onComplete);
+                return;
+            }
+
+            orderableCards.Add(
+                new UATopDeckSelectionItem(
+                    remaining.CardRef,
+                    remaining.CardData));
+        }
+
+        UATopDeckSelectionRequest request =
+            new UATopDeckSelectionRequest
+            {
+                Title = "山札の下に置く順番",
+                Description =
+                    "山札の上に近い順に選ぶ。1が最初に引くカード。",
+                ConfirmText = "決定",
+                CancelText = "",
+                MinSelectCount = orderableCards.Count,
+                MaxSelectCount = orderableCards.Count,
+                AllowCancel = false,
+                ShowSelectionOrder = true,
+                Cards =
+                    new List<UATopDeckSelectionItem>(orderableCards),
+                OnConfirm = selectedItems =>
+                {
+                    try
+                    {
+                        if (selectedItems == null ||
+                            selectedItems.Count != orderableCards.Count)
+                        {
+                            FailTopDeckSearch(
+                                session,
+                                "[UAActionExecutor] SearchFromTopDeck returned an invalid bottom order.",
+                                onComplete);
+                            return;
+                        }
+
+                        List<UATopDeckSelectionItem> unmatchedCards =
+                            new(orderableCards);
+                        bottomCards.Clear();
+
+                        foreach (UATopDeckSelectionItem selected in
+                                 selectedItems)
+                        {
+                            if (selected == null ||
+                                !unmatchedCards.Remove(selected))
+                            {
+                                FailTopDeckSearch(
+                                    session,
+                                    "[UAActionExecutor] SearchFromTopDeck returned an invalid bottom card.",
+                                    onComplete);
+                                return;
+                            }
+
+                            bottomCards.Add(selected.CardRef);
+                        }
+
+                        CommitTopDeckSearch(
+                            action,
+                            session,
+                            handCards,
+                            bottomCards,
+                            onComplete);
+                    }
+                    catch (Exception exception)
+                    {
+                        FailTopDeckSearch(
+                            session,
+                            $"[UAActionExecutor] SearchFromTopDeck bottom confirmation failed: {exception.Message}",
+                            onComplete);
+                    }
+                }
+            };
+
+        try
+        {
+            selectionModal.Open(request);
+        }
+        catch (Exception exception)
+        {
+            FailTopDeckSearch(
+                session,
+                $"[UAActionExecutor] Could not open bottom-order selection: {exception.Message}",
+                onComplete);
+        }
+    }
+
+    private void CommitTopDeckSearch(
+        UAEffectAction action,
+        UATopDeckLookSession session,
+        List<UATopDeckCardRef> handCards,
+        List<UATopDeckCardRef> bottomCards,
+        Action onComplete)
+    {
+        try
+        {
+            if (action == null ||
+                handCards == null ||
+                bottomCards == null ||
+                handCards.Count > Mathf.Max(0, action.Value))
+            {
+                FailTopDeckSearch(
+                    session,
+                    "[UAActionExecutor] SearchFromTopDeck has an invalid commit count.",
+                    onComplete);
+                return;
+            }
+
+            foreach (UATopDeckCardRef handCard in handCards)
+            {
+                UACardTemplate cardData =
+                    handCard == null
+                        ? null
+                        : battleManager.GetRuntimeCardData(handCard.CardId);
+
+                if (!UACardSearchFilter.Matches(
+                        cardData,
+                        action.CardType,
+                        action.NameContainsAny))
+                {
+                    FailTopDeckSearch(
+                        session,
+                        "[UAActionExecutor] SearchFromTopDeck has an ineligible commit card.",
+                        onComplete);
+                    return;
+                }
+            }
+
+            UATopDeckSearchCommitRequest request = new(
+                session,
+                handCards,
+                bottomCards,
+                Mathf.Max(0, action.Value),
+                action.CardType,
+                action.NameContainsAny);
+
+            if (!battleManager.TryCommitTopDeckSearch(
+                    request,
+                    out string error))
+            {
+                FailTopDeckSearch(
+                    session,
+                    $"[UAActionExecutor] SearchFromTopDeck commit failed: {error}",
+                    onComplete);
+                return;
+            }
+
+            Debug.Log(
+                $"[UAActionExecutor] SearchFromTopDeck completed: " +
+                $"hand {handCards.Count}, bottom {bottomCards.Count}.");
+            onComplete?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            FailTopDeckSearch(
+                session,
+                $"[UAActionExecutor] SearchFromTopDeck commit threw: {exception.Message}",
+                onComplete);
+        }
+    }
+
+    private void FailTopDeckSearch(
+        UATopDeckLookSession session,
+        string message,
+        Action onComplete)
+    {
+        try
+        {
+            if (battleManager != null &&
+                battleManager.IsTopDeckLookActive)
+            {
+                battleManager.CancelTopDeckLook(session);
+            }
+
+            Debug.LogError(message);
+        }
+        finally
+        {
+            onComplete?.Invoke();
+        }
+    }
+
     private void ExecuteModifyBP(UAEffectAction action, UAEffectExecutionContext context)
     {
         if (context == null || string.IsNullOrEmpty(action.TargetRef)) return;
@@ -694,3 +1116,4 @@ public class UAActionExecutor : MonoBehaviour
     }
 
 }
+

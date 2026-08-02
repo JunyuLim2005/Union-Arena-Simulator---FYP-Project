@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 [Serializable]
 public class UAEffectAction
@@ -14,6 +15,8 @@ public class UAEffectAction
     public string Keyword;
     public string Trait;
     public string CardName;
+    public string CardType;
+    public List<string> NameContainsAny = new();
     public string ZoneFrom;
     public string ZoneTo;
 

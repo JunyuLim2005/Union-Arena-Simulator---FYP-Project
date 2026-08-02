@@ -64,7 +64,12 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            string[] ordered = orderedTriggerIds.ToArray();
+            if (!session.TryResolveLegacyInputs(
+                    orderedTriggerIds,
+                    out string[] ordered))
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,
                 StringComparer.Ordinal);
@@ -117,12 +122,14 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.WrongPlayer);
             }
 
-            if (!session.CandidateInstanceIds.Contains(
-                    targetInstanceId,
-                    StringComparer.Ordinal))
+            if (!session.TryResolveLegacyInputs(
+                    new[] { targetInstanceId },
+                    out string[] targets))
             {
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
+
+            targetInstanceId = targets[0];
 
             CardState target;
             switch (session.Kind)

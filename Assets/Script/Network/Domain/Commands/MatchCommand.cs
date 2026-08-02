@@ -22,7 +22,11 @@ namespace FYP.UA.MatchCore
         SelectLifeCards,
         OrderLifeTriggers,
         ResolveTriggerTarget,
-        ResolveRaidTrigger
+        ResolveRaidTrigger,
+        ChooseOption,
+        ChooseCards,
+        OrderCards,
+        CancelOptionalChoice
     }
 
     public abstract class MatchCommand
@@ -419,6 +423,94 @@ namespace FYP.UA.MatchCore
         public string TargetInstanceId { get; }
 
         public string ReplacementInstanceId { get; }
+    }
+
+    public abstract class EffectChoiceCommand : MatchCommand
+    {
+        protected EffectChoiceCommand(
+            MatchCommandType commandType,
+            string effectSessionId)
+            : base(commandType)
+        {
+            if (string.IsNullOrWhiteSpace(effectSessionId))
+            {
+                throw new ArgumentException(
+                    "An effect session id is required.",
+                    nameof(effectSessionId));
+            }
+
+            EffectSessionId = effectSessionId;
+        }
+
+        public override string EffectSessionId { get; }
+    }
+
+    public sealed class ChooseOptionCommand : EffectChoiceCommand
+    {
+        public ChooseOptionCommand(
+            string effectSessionId,
+            string optionToken)
+            : base(MatchCommandType.ChooseOption, effectSessionId)
+        {
+            if (string.IsNullOrWhiteSpace(optionToken))
+            {
+                throw new ArgumentException(
+                    "An option token is required.",
+                    nameof(optionToken));
+            }
+
+            OptionToken = optionToken;
+        }
+
+        public string OptionToken { get; }
+    }
+
+    public sealed class ChooseCardsCommand : EffectChoiceCommand
+    {
+        public ChooseCardsCommand(
+            string effectSessionId,
+            IEnumerable<string> candidateTokens)
+            : base(MatchCommandType.ChooseCards, effectSessionId)
+        {
+            if (candidateTokens == null)
+            {
+                throw new ArgumentNullException(nameof(candidateTokens));
+            }
+
+            CandidateTokens = new ReadOnlyCollection<string>(
+                candidateTokens.ToArray());
+        }
+
+        public IReadOnlyList<string> CandidateTokens { get; }
+    }
+
+    public sealed class OrderCardsCommand : EffectChoiceCommand
+    {
+        public OrderCardsCommand(
+            string effectSessionId,
+            IEnumerable<string> candidateTokens)
+            : base(MatchCommandType.OrderCards, effectSessionId)
+        {
+            if (candidateTokens == null)
+            {
+                throw new ArgumentNullException(nameof(candidateTokens));
+            }
+
+            CandidateTokens = new ReadOnlyCollection<string>(
+                candidateTokens.ToArray());
+        }
+
+        public IReadOnlyList<string> CandidateTokens { get; }
+    }
+
+    public sealed class CancelOptionalChoiceCommand : EffectChoiceCommand
+    {
+        public CancelOptionalChoiceCommand(string effectSessionId)
+            : base(
+                MatchCommandType.CancelOptionalChoice,
+                effectSessionId)
+        {
+        }
     }
 
     public sealed class MatchCommandEnvelope

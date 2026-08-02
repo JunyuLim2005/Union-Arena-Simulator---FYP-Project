@@ -10,6 +10,8 @@ namespace FYP.UA.MatchCore
         private static readonly UAPlayEngine PlayEngine = new UAPlayEngine();
         private static readonly UAAttackEngine AttackEngine =
             new UAAttackEngine();
+        private static readonly EffectSessionEngine EffectEngine =
+            new EffectSessionEngine();
 
         public CommandResult Process(
             MatchState state,
@@ -311,6 +313,45 @@ namespace FYP.UA.MatchCore
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
+            if (command is ChooseOptionCommand chooseOption)
+            {
+                RuleResult result = EffectEngine.ChooseOption(
+                    state,
+                    actor,
+                    chooseOption.EffectSessionId,
+                    chooseOption.OptionToken);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is ChooseCardsCommand chooseCards)
+            {
+                RuleResult result = EffectEngine.ChooseCards(
+                    state,
+                    actor,
+                    chooseCards.EffectSessionId,
+                    chooseCards.CandidateTokens);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is OrderCardsCommand orderCards)
+            {
+                RuleResult result = EffectEngine.OrderCards(
+                    state,
+                    actor,
+                    orderCards.EffectSessionId,
+                    orderCards.CandidateTokens);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is CancelOptionalChoiceCommand cancelChoice)
+            {
+                RuleResult result = EffectEngine.CancelOptionalChoice(
+                    state,
+                    actor,
+                    cancelChoice.EffectSessionId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
             return DispatchResult.Reject(RejectReason.InvalidCommand);
         }
 
@@ -416,6 +457,26 @@ namespace FYP.UA.MatchCore
                     (raidTrigger.TargetInstanceId ?? string.Empty) + ">" +
                     (raidTrigger.ReplacementInstanceId ?? string.Empty);
             }
+            else if (command is ChooseOptionCommand chooseOption)
+            {
+                eventType = MatchEventType.EffectChoiceResolved;
+                payload = chooseOption.EffectSessionId;
+            }
+            else if (command is ChooseCardsCommand chooseCards)
+            {
+                eventType = MatchEventType.EffectChoiceResolved;
+                payload = chooseCards.EffectSessionId;
+            }
+            else if (command is OrderCardsCommand orderCards)
+            {
+                eventType = MatchEventType.EffectChoiceResolved;
+                payload = orderCards.EffectSessionId;
+            }
+            else if (command is CancelOptionalChoiceCommand cancelChoice)
+            {
+                eventType = MatchEventType.EffectChoiceResolved;
+                payload = cancelChoice.EffectSessionId;
+            }
             else
             {
                 throw new InvalidOperationException(
@@ -500,6 +561,9 @@ namespace FYP.UA.MatchCore
                 (!Enum.IsDefined(
                     typeof(EffectSessionKind),
                     state.PendingEffectSession.Kind) ||
+                 !Enum.IsDefined(
+                    typeof(EffectChoiceKind),
+                    state.PendingEffectSession.ChoiceKind) ||
                  state.SessionSequence <= 0 ||
                  !state.PendingEffectSession.Id.EndsWith(
                      ":s" + state.SessionSequence.ToString(
@@ -509,10 +573,49 @@ namespace FYP.UA.MatchCore
                      string.IsNullOrWhiteSpace) ||
                  state.PendingEffectSession.CandidateInstanceIds
                      .Distinct(StringComparer.Ordinal).Count() !=
-                 state.PendingEffectSession.CandidateInstanceIds.Count))
+                 state.PendingEffectSession.CandidateInstanceIds.Count ||
+                 state.PendingEffectSession.CandidateTokens.Any(
+                     string.IsNullOrWhiteSpace) ||
+                 state.PendingEffectSession.CandidateTokens
+                     .Distinct(StringComparer.Ordinal).Count() !=
+                 state.PendingEffectSession.CandidateTokens.Count ||
+                 state.PendingEffectSession.MinimumSelections < 0 ||
+                 state.PendingEffectSession.MaximumSelections <
+                    state.PendingEffectSession.MinimumSelections ||
+                 string.IsNullOrWhiteSpace(
+                    state.PendingEffectSession.RuleId) ||
+                 state.PendingEffectSession.Step < 0 ||
+                 string.IsNullOrWhiteSpace(
+                    state.PendingEffectSession.StepId) ||
+                 (state.PendingEffectSession.DeadlineUtcTicks.HasValue &&
+                    state.PendingEffectSession.DeadlineUtcTicks.Value <= 0) ||
+                 (state.PendingEffectSession.ChoiceKind !=
+                    EffectChoiceKind.Option &&
+                    state.PendingEffectSession.CandidateTokens.Count !=
+                    state.PendingEffectSession.CandidateInstanceIds.Count) ||
+                 (state.PendingEffectSession.ChoiceKind ==
+                    EffectChoiceKind.Option &&
+                    state.PendingEffectSession.CandidateInstanceIds.Count !=
+                    0)))
             {
                 throw new InvalidOperationException(
                     "Effect sessions must be canonical.");
+            }
+
+            if (state.CompletedEffectSession != null &&
+                (string.IsNullOrWhiteSpace(
+                    state.CompletedEffectSession.SessionId) ||
+                 string.IsNullOrWhiteSpace(
+                    state.CompletedEffectSession.RuleId) ||
+                 state.CompletedEffectSession.Selections.Any(pair =>
+                    string.IsNullOrWhiteSpace(pair.Key) ||
+                    pair.Value == null ||
+                    pair.Value.Any(string.IsNullOrWhiteSpace) ||
+                    pair.Value.Distinct(StringComparer.Ordinal).Count() !=
+                        pair.Value.Count)))
+            {
+                throw new InvalidOperationException(
+                    "Completed effect sessions must be canonical.");
             }
 
             if (state.DoubleBlockUsedInstanceIds.Any(

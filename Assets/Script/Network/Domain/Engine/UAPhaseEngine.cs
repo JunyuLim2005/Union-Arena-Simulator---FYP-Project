@@ -150,7 +150,13 @@ namespace FYP.UA.MatchCore
                     RejectReason.InvalidSelection);
             }
 
-            string[] selected = selectedInstanceIds.ToArray();
+            if (!session.TryResolveLegacyInputs(
+                    selectedInstanceIds,
+                    out string[] selected))
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.InvalidSelection);
+            }
             var unique = new HashSet<string>(selected, StringComparer.Ordinal);
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,

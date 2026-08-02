@@ -648,8 +648,42 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer, state.PendingEffectSession.Id);
                 Add(writer, state.PendingEffectSession.Owner.Value);
                 Add(writer, (int)state.PendingEffectSession.Kind);
+                Add(writer, state.PendingEffectSession.RuleId);
+                Add(writer, state.PendingEffectSession.SourceInstanceId);
+                Add(writer, state.PendingEffectSession.Step);
+                Add(writer, state.PendingEffectSession.StepId);
+                Add(writer, (int)state.PendingEffectSession.ChoiceKind);
+                Add(writer, state.PendingEffectSession.MinimumSelections);
+                Add(writer, state.PendingEffectSession.MaximumSelections);
                 Add(writer, state.PendingEffectSession.RequiredSelectionCount);
+                Add(writer, state.PendingEffectSession.IsOptional ? 1 : 0);
+                Add(writer, state.PendingEffectSession.DeadlineUtcTicks.HasValue
+                    ? state.PendingEffectSession.DeadlineUtcTicks.Value
+                    : -1);
+                Add(writer, state.PendingEffectSession.CandidateTokens);
                 Add(writer, state.PendingEffectSession.CandidateInstanceIds);
+            }
+
+            if (state.CompletedEffectSession == null)
+            {
+                Add(writer, "no-completed-session");
+            }
+            else
+            {
+                Add(writer, state.CompletedEffectSession.SessionId);
+                Add(writer, state.CompletedEffectSession.RuleId);
+                Add(writer, state.CompletedEffectSession.SourceInstanceId);
+                Add(writer, state.CompletedEffectSession.Owner.Value);
+                Add(writer, state.CompletedEffectSession.Cancelled ? 1 : 0);
+                Add(writer, state.CompletedEffectSession.Selections.Count);
+                foreach (KeyValuePair<string, IReadOnlyList<string>> pair in
+                    state.CompletedEffectSession.Selections.OrderBy(
+                        item => item.Key,
+                        StringComparer.Ordinal))
+                {
+                    Add(writer, pair.Key);
+                    Add(writer, pair.Value);
+                }
             }
 
             if (state.PendingAttack == null)

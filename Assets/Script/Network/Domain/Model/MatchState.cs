@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 
@@ -107,6 +106,7 @@ namespace FYP.UA.MatchCore
         DecisionMismatch,
         EffectSessionMismatch,
         InvalidSelection,
+        IncompleteOrdering,
         InsufficientActionPoints,
         InsufficientEnergy,
         EmptyDeck,
@@ -143,59 +143,6 @@ namespace FYP.UA.MatchCore
         public DecisionKind Kind { get; }
 
         public PlayerId Player { get; }
-    }
-
-    public sealed class EffectSessionState
-    {
-        public EffectSessionState(
-            string id,
-            PlayerId owner,
-            int requiredSelectionCount,
-            IEnumerable<string> candidateInstanceIds,
-            EffectSessionKind kind = EffectSessionKind.Generic)
-        {
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                throw new ArgumentException(
-                    "An effect session id is required.",
-                    nameof(id));
-            }
-
-            if (requiredSelectionCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(requiredSelectionCount));
-            }
-
-            if (candidateInstanceIds == null)
-            {
-                throw new ArgumentNullException(nameof(candidateInstanceIds));
-            }
-
-            string[] candidates = candidateInstanceIds.ToArray();
-            if (requiredSelectionCount > candidates.Length)
-            {
-                throw new ArgumentException(
-                    "The required selection exceeds the candidates.",
-                    nameof(requiredSelectionCount));
-            }
-
-            Id = id;
-            Owner = owner;
-            Kind = kind;
-            RequiredSelectionCount = requiredSelectionCount;
-            CandidateInstanceIds = new ReadOnlyCollection<string>(candidates);
-        }
-
-        public string Id { get; }
-
-        public PlayerId Owner { get; }
-
-        public EffectSessionKind Kind { get; }
-
-        public int RequiredSelectionCount { get; }
-
-        public IReadOnlyList<string> CandidateInstanceIds { get; }
     }
 
     public sealed class PendingAttackState
@@ -432,6 +379,12 @@ namespace FYP.UA.MatchCore
 
         public EffectSessionState PendingEffectSession { get; internal set; }
 
+        public EffectSessionResolutionState CompletedEffectSession
+        {
+            get;
+            internal set;
+        }
+
         public PendingAttackState PendingAttack { get; internal set; }
 
         public TriggerCheckState PendingTriggerCheck { get; internal set; }
@@ -504,6 +457,8 @@ namespace FYP.UA.MatchCore
                 WinnerPlayer = WinnerPlayer,
                 PendingDecision = CloneDecision(PendingDecision),
                 PendingEffectSession = CloneSession(PendingEffectSession),
+                CompletedEffectSession =
+                    CompletedEffectSession?.DeepClone(),
                 PendingAttack = PendingAttack?.DeepClone(),
                 PendingTriggerCheck = PendingTriggerCheck?.DeepClone()
             };
@@ -547,6 +502,8 @@ namespace FYP.UA.MatchCore
             WinnerPlayer = source.WinnerPlayer;
             PendingDecision = CloneDecision(source.PendingDecision);
             PendingEffectSession = CloneSession(source.PendingEffectSession);
+            CompletedEffectSession =
+                source.CompletedEffectSession?.DeepClone();
             PendingAttack = source.PendingAttack?.DeepClone();
             PendingTriggerCheck = source.PendingTriggerCheck?.DeepClone();
 
@@ -618,14 +575,7 @@ namespace FYP.UA.MatchCore
         private static EffectSessionState CloneSession(
             EffectSessionState source)
         {
-            return source == null
-                ? null
-                : new EffectSessionState(
-                    source.Id,
-                    source.Owner,
-                    source.RequiredSelectionCount,
-                    source.CandidateInstanceIds,
-                    source.Kind);
+            return source?.DeepClone();
         }
 
         private static PlayerMatchState ClonePlayer(PlayerMatchState source)

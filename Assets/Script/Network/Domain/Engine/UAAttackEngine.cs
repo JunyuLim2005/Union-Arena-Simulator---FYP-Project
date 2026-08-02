@@ -136,7 +136,12 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            string[] selected = selectedInstanceIds.ToArray();
+            if (!session.TryResolveLegacyInputs(
+                    selectedInstanceIds,
+                    out string[] selected))
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,
                 StringComparer.Ordinal);

@@ -21,6 +21,7 @@ namespace FYP.UA.MatchCore
         LifeCardsSelected,
         LifeTriggersOrdered,
         TriggerChoiceResolved,
+        EffectChoiceResolved,
         MatchEnded
     }
 

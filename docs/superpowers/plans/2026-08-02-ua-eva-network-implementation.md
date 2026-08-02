@@ -160,7 +160,7 @@ $editor = Get-Process Unity -ErrorAction SilentlyContinue |
   Where-Object { $_.Path -like '*6000.3.9f1*' } |
   Select-Object -First 1 -ExpandProperty Path
 if (-not $editor) {
-  $roots = @("$env:ProgramFiles\Unity\Hub\Editor", 'C:\Unity\Hub\Editor', 'D:\Unity\Hub\Editor')
+  $roots = @("$env:ProgramFiles\Unity\Hub\Editor", 'C:\Unity\Hub\Editor', 'D:\Unity', 'D:\Unity\Hub\Editor')
   $editor = Get-ChildItem $roots -Filter Unity.exe -Recurse -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -like '*6000.3.9f1*' } |
     Select-Object -First 1 -ExpandProperty FullName
@@ -185,7 +185,7 @@ $editor = Get-Process Unity -ErrorAction SilentlyContinue |
   Where-Object { $_.Path -like '*6000.3.9f1*' } |
   Select-Object -First 1 -ExpandProperty Path
 if (-not $editor) {
-  $roots = @("$env:ProgramFiles\Unity\Hub\Editor", 'C:\Unity\Hub\Editor', 'D:\Unity\Hub\Editor')
+  $roots = @("$env:ProgramFiles\Unity\Hub\Editor", 'C:\Unity\Hub\Editor', 'D:\Unity', 'D:\Unity\Hub\Editor')
   $editor = Get-ChildItem $roots -Filter Unity.exe -Recurse -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -like '*6000.3.9f1*' } |
     Select-Object -First 1 -ExpandProperty FullName

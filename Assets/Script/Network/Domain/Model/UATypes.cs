@@ -42,7 +42,39 @@ namespace FYP.UA.MatchCore
         Impact,
         NullifyImpact,
         OncePerTurn,
-        Raid
+        Raid,
+        Step
+    }
+
+    public enum RaidRequirementKind
+    {
+        Name,
+        Trait
+    }
+
+    public sealed class RaidRequirement
+    {
+        public RaidRequirement(RaidRequirementKind kind, string value)
+        {
+            if (!Enum.IsDefined(typeof(RaidRequirementKind), kind))
+            {
+                throw new ArgumentOutOfRangeException(nameof(kind));
+            }
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException(
+                    "A Raid requirement value is required.",
+                    nameof(value));
+            }
+
+            Kind = kind;
+            Value = value.Trim();
+        }
+
+        public RaidRequirementKind Kind { get; }
+
+        public string Value { get; }
     }
 
     /// <summary>

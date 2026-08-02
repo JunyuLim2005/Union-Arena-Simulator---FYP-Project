@@ -149,5 +149,44 @@ namespace FYP.UA.MatchCore.Tests
             Assert.Throws<ArgumentException>(
                 () => new EnergyRequirement(int.MaxValue, colors));
         }
+
+        [Test]
+        public void AbilityParserProducesNamedRaidRequirementAndKeywords()
+        {
+            string[] effects =
+            {
+                "[レイド]〈綾波 レイ〉アクティブにし、フロントLに移動できる",
+                "[起動メイン][ターン1]効果"
+            };
+
+            RaidRequirement requirement =
+                UACardAbilityParser.ParseRaidRequirement(effects);
+            IReadOnlyList<Keyword> keywords =
+                UACardAbilityParser.ParseKeywords(effects);
+
+            Assert.That(requirement.Kind,
+                Is.EqualTo(RaidRequirementKind.Name));
+            Assert.That(requirement.Value, Is.EqualTo("綾波 レイ"));
+            Assert.That(keywords, Does.Contain(Keyword.Raid));
+            Assert.That(keywords, Does.Contain(Keyword.ActivateMain));
+            Assert.That(keywords, Does.Contain(Keyword.OncePerTurn));
+        }
+
+        [Test]
+        public void AbilityParserProducesTraitRaidAndStepKeyword()
+        {
+            string[] effects = { "[レイド]【NERV】 [ステップ]" };
+
+            RaidRequirement requirement =
+                UACardAbilityParser.ParseRaidRequirement(effects);
+            IReadOnlyList<Keyword> keywords =
+                UACardAbilityParser.ParseKeywords(effects);
+
+            Assert.That(requirement.Kind,
+                Is.EqualTo(RaidRequirementKind.Trait));
+            Assert.That(requirement.Value, Is.EqualTo("NERV"));
+            Assert.That(keywords, Does.Contain(Keyword.Raid));
+            Assert.That(keywords, Does.Contain(Keyword.Step));
+        }
     }
 }

@@ -1,0 +1,468 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FYP.UA.MatchCore.Tests.Fixtures;
+using NUnit.Framework;
+
+namespace FYP.UA.MatchCore.Tests
+{
+    public sealed class PlayAndMovementTests
+    {
+        [Test]
+        public void CharacterPlayUsesPersistentEnergyAndRestsOneAp()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddEnergy(player, "energy", "UA44BT/EVA-1-085R");
+            CardState character = PlayRuleFixture.AddHand(
+                player,
+                "character",
+                "UA44BT/EVA-1-071R");
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "play-character",
+                new PlayCharacterCommand(
+                    character.InstanceId,
+                    CardZone.FrontLine));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
+            Assert.That(player.EnergyLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Active));
+            Assert.That(player.FrontLine.Single().TopInstanceId,
+                Is.EqualTo(character.InstanceId));
+            Assert.That(player.FrontLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+        }
+
+        [Test]
+        public void WrongColoredEnergyRejectsWithoutRestingApOrMovingCard()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddEnergy(
+                player,
+                "blue-energy",
+                PlayRuleFixture.Definition(
+                    "TEST/BLUE",
+                    CardType.Character,
+                    generatedEnergy: new EnergyRequirement(
+                        2,
+                        new Dictionary<UAColor, int> { [UAColor.Blue] = 2 })));
+            CardState character = PlayRuleFixture.AddHand(
+                player,
+                "red-character",
+                "UA44BT/EVA-1-071R");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "wrong-color",
+                new PlayCharacterCommand(
+                    character.InstanceId,
+                    CardZone.FrontLine));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason,
+                Is.EqualTo(RejectReason.InsufficientEnergy));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void PrintedZeroTotalDoesNotRequireColoredEnergy()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            CardState character = PlayRuleFixture.AddHand(
+                player,
+                "zero-total-character",
+                "UA44BT/EVA-1-084C");
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "play-zero-total",
+                new PlayCharacterCommand(
+                    character.InstanceId,
+                    CardZone.FrontLine));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.AvailableActionPoints, Is.Zero);
+            Assert.That(player.FrontLine.Single().TopInstanceId,
+                Is.EqualTo(character.InstanceId));
+        }
+
+        [Test]
+        public void FieldCanOnlyBePlayedRestedToEnergyLine()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddEnergy(player, "energy-a", "UA44BT/EVA-1-085R");
+            PlayRuleFixture.AddEnergy(player, "energy-b", "UA44BT/EVA-1-085R");
+            CardState field = PlayRuleFixture.AddHand(
+                player,
+                "field",
+                "UA44BT/EVA-1-093C");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult wrongLine = PlayRuleFixture.Process(
+                state,
+                "field-front",
+                new PlayFieldCommand(
+                    field.InstanceId,
+                    CardZone.FrontLine));
+
+            Assert.That(wrongLine.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult accepted = PlayRuleFixture.Process(
+                state,
+                "field-energy",
+                new PlayFieldCommand(
+                    field.InstanceId,
+                    CardZone.EnergyLine));
+
+            Assert.That(accepted.Accepted, Is.True);
+            Assert.That(player.EnergyLine.Single(card =>
+                    card.TopInstanceId == field.InstanceId).Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+        }
+
+        [Test]
+        public void EventResolvesToOutsideInsteadOfRemovalArea()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddEnergy(player, "energy-a", "UA44BT/EVA-1-085R");
+            PlayRuleFixture.AddEnergy(player, "energy-b", "UA44BT/EVA-1-069C");
+            CardState card = PlayRuleFixture.AddHand(
+                player,
+                "event",
+                "UA44BT/EVA-1-100U");
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "play-event",
+                new PlayEventCommand(card.InstanceId));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.Outside.Select(item => item.TopInstanceId),
+                Does.Contain(card.InstanceId));
+            Assert.That(player.Removed, Is.Empty);
+        }
+
+        [Test]
+        public void FullLinePlayMovesChosenOccupantToRemovalBeforeEntry()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < 4; index++)
+            {
+                PlayRuleFixture.AddEnergy(
+                    player,
+                    $"occupied-{index}",
+                    "UA44BT/EVA-1-085R");
+            }
+
+            CardState card = PlayRuleFixture.AddHand(
+                player,
+                "replacement-entry",
+                "UA44BT/EVA-1-071R");
+            string removedId = player.EnergyLine[2].TopInstanceId;
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "replace-full-line",
+                new PlayCharacterCommand(
+                    card.InstanceId,
+                    CardZone.EnergyLine,
+                    removedId));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.EnergyLine, Has.Count.EqualTo(4));
+            Assert.That(player.EnergyLine.Select(item => item.TopInstanceId),
+                Does.Contain(card.InstanceId));
+            Assert.That(player.Removed.Select(item => item.TopInstanceId),
+                Does.Contain(removedId));
+            Assert.That(player.Outside.Select(item => item.TopInstanceId),
+                Does.Not.Contain(removedId));
+        }
+
+        [Test]
+        public void FailedFullLinePlayDoesNotRemoveOccupantOrRestAp()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(0);
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < 4; index++)
+            {
+                PlayRuleFixture.AddEnergy(
+                    player,
+                    $"occupied-{index}",
+                    "UA44BT/EVA-1-085R");
+            }
+
+            CardState card = PlayRuleFixture.AddHand(
+                player,
+                "unaffordable",
+                "UA44BT/EVA-1-071R");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "failed-replacement",
+                new PlayCharacterCommand(
+                    card.InstanceId,
+                    CardZone.EnergyLine,
+                    player.EnergyLine[0].TopInstanceId));
+
+            Assert.That(result.Reason,
+                Is.EqualTo(RejectReason.InsufficientActionPoints));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns()
+        {
+            MatchState state = PlayRuleFixture.CreateMovePhaseState();
+            PlayerMatchState player = state.Player(0);
+            CardDefinition normal = PlayRuleFixture.Definition(
+                "TEST/NORMAL",
+                CardType.Character);
+            CardDefinition step = PlayRuleFixture.Definition(
+                "TEST/STEP",
+                CardType.Character,
+                keywords: new[] { Keyword.Step });
+
+            for (int index = 0; index < 4; index++)
+            {
+                PlayRuleFixture.AddEnergy(
+                    player,
+                    $"energy-{index}",
+                    normal);
+                PlayRuleFixture.AddFront(
+                    player,
+                    $"front-{index}",
+                    index == 0 ? step : normal);
+            }
+
+            string movingForward = player.EnergyLine[0].TopInstanceId;
+            string steppingBack = player.FrontLine[0].TopInstanceId;
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "simultaneous-swap",
+                new MoveCardsCommand(new[]
+                {
+                    new MoveSelection(movingForward, CardZone.FrontLine),
+                    new MoveSelection(steppingBack, CardZone.EnergyLine)
+                }));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.FrontLine.Select(item => item.TopInstanceId),
+                Does.Contain(movingForward));
+            Assert.That(player.EnergyLine.Select(item => item.TopInstanceId),
+                Does.Contain(steppingBack));
+            Assert.That(player.FrontLine, Has.Count.EqualTo(4));
+            Assert.That(player.EnergyLine, Has.Count.EqualTo(4));
+        }
+
+        [Test]
+        public void NonStepFrontToEnergyMoveRejectsAtomically()
+        {
+            MatchState state = PlayRuleFixture.CreateMovePhaseState();
+            PlayerMatchState player = state.Player(0);
+            CardState card = PlayRuleFixture.AddFront(
+                player,
+                "not-step",
+                PlayRuleFixture.Definition("TEST/NOT-STEP", CardType.Character));
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "illegal-return",
+                new MoveCardsCommand(new[]
+                {
+                    new MoveSelection(card.TopInstanceId, CardZone.EnergyLine)
+                }));
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+    }
+
+    internal static class PlayRuleFixture
+    {
+        private static readonly MatchCommandProcessor Processor =
+            new MatchCommandProcessor();
+
+        public static MatchState CreateMainPhaseState(int actionPoints)
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            ClearPlayer(state.Player(0));
+            SetActionPoints(state.Player(0), actionPoints);
+            return state;
+        }
+
+        public static MatchState CreateMovePhaseState()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            ClearPlayer(state.Player(0));
+            return state;
+        }
+
+        public static CommandResult Process(
+            MatchState state,
+            string actionId,
+            MatchCommand command)
+        {
+            return Processor.Process(
+                state,
+                state.ActivePlayer,
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    actionId,
+                    state.Revision,
+                    command));
+        }
+
+        public static CardState AddHand(
+            PlayerMatchState player,
+            string instanceId,
+            string definitionId)
+        {
+            return AddHand(
+                player,
+                instanceId,
+                EvaRedFixture.CreateDeck().Catalog[definitionId]);
+        }
+
+        public static CardState AddHand(
+            PlayerMatchState player,
+            string instanceId,
+            CardDefinition definition)
+        {
+            var card = new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.Hand);
+            player.Hand.Add(card);
+            return card;
+        }
+
+        public static CardState AddEnergy(
+            PlayerMatchState player,
+            string instanceId,
+            string definitionId)
+        {
+            return AddEnergy(
+                player,
+                instanceId,
+                EvaRedFixture.CreateDeck().Catalog[definitionId]);
+        }
+
+        public static CardState AddEnergy(
+            PlayerMatchState player,
+            string instanceId,
+            CardDefinition definition)
+        {
+            return AddLineCard(
+                player,
+                player.EnergyLine,
+                instanceId,
+                definition,
+                CardZone.EnergyLine);
+        }
+
+        public static CardState AddFront(
+            PlayerMatchState player,
+            string instanceId,
+            CardDefinition definition)
+        {
+            return AddLineCard(
+                player,
+                player.FrontLine,
+                instanceId,
+                definition,
+                CardZone.FrontLine);
+        }
+
+        public static CardDefinition Definition(
+            string cardId,
+            CardType type,
+            EnergyRequirement requiredEnergy = null,
+            EnergyRequirement generatedEnergy = null,
+            IEnumerable<Keyword> keywords = null,
+            string name = "Test Card",
+            string traits = "-")
+        {
+            return new CardDefinition(
+                cardId,
+                type,
+                1000,
+                1,
+                requiredEnergy ?? EnergyRequirement.None,
+                generatedEnergy ?? EnergyRequirement.None,
+                traits,
+                "-",
+                TriggerKind.None,
+                string.Empty,
+                keywords,
+                name);
+        }
+
+        public static void SetActionPoints(
+            PlayerMatchState player,
+            int available)
+        {
+            SetProperty(player, nameof(PlayerMatchState.MaximumActionPoints),
+                Math.Max(available, 3));
+            SetProperty(player, nameof(PlayerMatchState.AvailableActionPoints),
+                available);
+        }
+
+        private static CardState AddLineCard(
+            PlayerMatchState player,
+            IList<CardState> line,
+            string instanceId,
+            CardDefinition definition,
+            CardZone zone)
+        {
+            var card = new CardState(instanceId, definition, player.Id, zone)
+            {
+                Slot = line.Count,
+                Orientation = CardOrientation.Active
+            };
+            line.Add(card);
+            return card;
+        }
+
+        private static void ClearPlayer(PlayerMatchState player)
+        {
+            player.Deck.Clear();
+            player.Hand.Clear();
+            player.Life.Clear();
+            player.FrontLine.Clear();
+            player.EnergyLine.Clear();
+            player.Outside.Clear();
+            player.Removed.Clear();
+        }
+
+        private static void SetProperty(
+            PlayerMatchState player,
+            string name,
+            int value)
+        {
+            typeof(PlayerMatchState).GetProperty(
+                    name,
+                    BindingFlags.Instance | BindingFlags.Public)
+                ?.SetValue(player, value);
+        }
+    }
+}

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace FYP.UA.MatchCore
 {
@@ -19,8 +22,85 @@ namespace FYP.UA.MatchCore
         Rested
     }
 
+    public sealed class CardLayerState
+    {
+        internal CardLayerState(
+            string instanceId,
+            CardDefinition definition,
+            PlayerId owner,
+            PlayerId controller)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId))
+            {
+                throw new ArgumentException(
+                    "A card layer instance id is required.",
+                    nameof(instanceId));
+            }
+
+            InstanceId = instanceId;
+            Definition = definition ??
+                throw new ArgumentNullException(nameof(definition));
+            Owner = owner;
+            Controller = controller;
+        }
+
+        public string InstanceId { get; }
+
+        public CardDefinition Definition { get; }
+
+        public PlayerId Owner { get; }
+
+        public PlayerId Controller { get; internal set; }
+    }
+
+    public sealed class CardModifierState
+    {
+        public CardModifierState(
+            string id,
+            int bpDelta,
+            EnergyRequirement generatedEnergyBonus,
+            IEnumerable<Keyword> grantedKeywords,
+            EffectExpiry expiry)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new ArgumentException(
+                    "A card modifier id is required.",
+                    nameof(id));
+            }
+
+            if (!Enum.IsDefined(typeof(EffectExpiry), expiry))
+            {
+                throw new ArgumentOutOfRangeException(nameof(expiry));
+            }
+
+            Id = id;
+            BPDelta = bpDelta;
+            GeneratedEnergyBonus = generatedEnergyBonus ??
+                throw new ArgumentNullException(nameof(generatedEnergyBonus));
+            GrantedKeywords = new ReadOnlyCollection<Keyword>(
+                (grantedKeywords ?? Enumerable.Empty<Keyword>())
+                    .Distinct()
+                    .ToArray());
+            Expiry = expiry;
+        }
+
+        public string Id { get; }
+
+        public int BPDelta { get; }
+
+        public EnergyRequirement GeneratedEnergyBonus { get; }
+
+        public IReadOnlyList<Keyword> GrantedKeywords { get; }
+
+        public EffectExpiry Expiry { get; }
+    }
+
     public sealed class CardState
     {
+        private readonly List<CardLayerState> raidStack =
+            new List<CardLayerState>();
+
         public CardState(
             string instanceId,
             CardDefinition definition,
@@ -34,16 +114,20 @@ namespace FYP.UA.MatchCore
                     nameof(instanceId));
             }
 
-            InstanceId = instanceId;
             Definition = definition ??
                 throw new ArgumentNullException(nameof(definition));
             Owner = owner;
             Controller = owner;
             Zone = zone;
             Orientation = CardOrientation.Active;
+            raidStack.Add(new CardLayerState(
+                instanceId,
+                definition,
+                owner,
+                owner));
         }
 
-        public string InstanceId { get; }
+        public string InstanceId => raidStack[0].InstanceId;
 
         public CardDefinition Definition { get; }
 
@@ -51,12 +135,119 @@ namespace FYP.UA.MatchCore
 
         public PlayerId Owner { get; }
 
-        public PlayerId Controller { get; set; }
+        public PlayerId Controller
+        {
+            get => raidStack[raidStack.Count - 1].Controller;
+            set
+            {
+                foreach (CardLayerState layer in raidStack)
+                {
+                    layer.Controller = value;
+                }
+            }
+        }
 
         public CardZone Zone { get; set; }
 
         public int Slot { get; set; } = -1;
 
         public CardOrientation Orientation { get; set; }
+
+        public IReadOnlyList<CardLayerState> RaidStack => raidStack;
+
+        public string TopInstanceId => raidStack[raidStack.Count - 1].InstanceId;
+
+        public CardDefinition TopDefinition =>
+            raidStack[raidStack.Count - 1].Definition;
+
+        public bool RaidAbilitiesEnabled { get; internal set; }
+
+        public List<CardModifierState> Modifiers { get; } =
+            new List<CardModifierState>();
+
+        internal void AddRaidLayer(CardState card)
+        {
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            if (card.raidStack.Count != 1)
+            {
+                throw new InvalidOperationException(
+                    "Only a single card can be added as a Raid layer.");
+            }
+
+            CardLayerState layer = card.raidStack[0];
+            raidStack.Add(new CardLayerState(
+                layer.InstanceId,
+                layer.Definition,
+                layer.Owner,
+                layer.Controller));
+            RaidAbilitiesEnabled = true;
+        }
+
+        internal CardState DeepClone()
+        {
+            CardLayerState first = raidStack[0];
+            var clone = new CardState(
+                first.InstanceId,
+                first.Definition,
+                first.Owner,
+                Zone)
+            {
+                Slot = Slot,
+                Orientation = Orientation,
+                RaidAbilitiesEnabled = RaidAbilitiesEnabled
+            };
+
+            clone.raidStack.Clear();
+            foreach (CardLayerState layer in raidStack)
+            {
+                clone.raidStack.Add(new CardLayerState(
+                    layer.InstanceId,
+                    layer.Definition,
+                    layer.Owner,
+                    layer.Controller));
+            }
+
+            foreach (CardModifierState modifier in Modifiers)
+            {
+                clone.Modifiers.Add(new CardModifierState(
+                    modifier.Id,
+                    modifier.BPDelta,
+                    new EnergyRequirement(
+                        modifier.GeneratedEnergyBonus.Total,
+                        modifier.GeneratedEnergyBonus.Colors),
+                    modifier.GrantedKeywords,
+                    modifier.Expiry));
+            }
+
+            return clone;
+        }
+
+        internal IReadOnlyList<CardState> SplitRaidStack(CardZone topZone)
+        {
+            var cards = new List<CardState>();
+            for (int index = 0; index < raidStack.Count; index++)
+            {
+                CardLayerState layer = raidStack[index];
+                CardZone destination = index == raidStack.Count - 1
+                    ? topZone
+                    : CardZone.Outside;
+                cards.Add(new CardState(
+                    layer.InstanceId,
+                    layer.Definition,
+                    layer.Owner,
+                    destination)
+                {
+                    Controller = layer.Controller,
+                    Orientation = CardOrientation.Active,
+                    Slot = -1
+                });
+            }
+
+            return cards;
+        }
     }
 }

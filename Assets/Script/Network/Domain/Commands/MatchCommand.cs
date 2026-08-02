@@ -10,7 +10,12 @@ namespace FYP.UA.MatchCore
         AdvancePhase,
         DecideMulligan,
         DecideExtraDraw,
-        ResolveHandLimit
+        ResolveHandLimit,
+        PlayCharacter,
+        PlayField,
+        PlayEvent,
+        Raid,
+        MoveCards
     }
 
     public abstract class MatchCommand
@@ -90,6 +95,159 @@ namespace FYP.UA.MatchCore
         public override string EffectSessionId { get; }
 
         public IReadOnlyList<string> SelectedInstanceIds { get; }
+    }
+
+    public abstract class PlayFromHandCommand : MatchCommand
+    {
+        protected PlayFromHandCommand(
+            MatchCommandType commandType,
+            string handInstanceId,
+            CardZone targetZone,
+            string replacementInstanceId)
+            : base(commandType)
+        {
+            if (string.IsNullOrWhiteSpace(handInstanceId))
+            {
+                throw new ArgumentException(
+                    "A hand card instance id is required.",
+                    nameof(handInstanceId));
+            }
+
+            HandInstanceId = handInstanceId;
+            TargetZone = targetZone;
+            ReplacementInstanceId = replacementInstanceId;
+        }
+
+        public string HandInstanceId { get; }
+
+        public CardZone TargetZone { get; }
+
+        public string ReplacementInstanceId { get; }
+    }
+
+    public sealed class PlayCharacterCommand : PlayFromHandCommand
+    {
+        public PlayCharacterCommand(
+            string handInstanceId,
+            CardZone targetZone,
+            string replacementInstanceId = null)
+            : base(
+                MatchCommandType.PlayCharacter,
+                handInstanceId,
+                targetZone,
+                replacementInstanceId)
+        {
+        }
+    }
+
+    public sealed class PlayFieldCommand : PlayFromHandCommand
+    {
+        public PlayFieldCommand(
+            string handInstanceId,
+            CardZone targetZone,
+            string replacementInstanceId = null)
+            : base(
+                MatchCommandType.PlayField,
+                handInstanceId,
+                targetZone,
+                replacementInstanceId)
+        {
+        }
+    }
+
+    public sealed class PlayEventCommand : MatchCommand
+    {
+        public PlayEventCommand(string handInstanceId)
+            : base(MatchCommandType.PlayEvent)
+        {
+            if (string.IsNullOrWhiteSpace(handInstanceId))
+            {
+                throw new ArgumentException(
+                    "A hand card instance id is required.",
+                    nameof(handInstanceId));
+            }
+
+            HandInstanceId = handInstanceId;
+        }
+
+        public string HandInstanceId { get; }
+    }
+
+    public sealed class RaidCommand : MatchCommand
+    {
+        public RaidCommand(
+            string handInstanceId,
+            string targetTopInstanceId,
+            string replacementFrontInstanceId = null)
+            : base(MatchCommandType.Raid)
+        {
+            if (string.IsNullOrWhiteSpace(handInstanceId))
+            {
+                throw new ArgumentException(
+                    "A Raid card instance id is required.",
+                    nameof(handInstanceId));
+            }
+
+            if (string.IsNullOrWhiteSpace(targetTopInstanceId))
+            {
+                throw new ArgumentException(
+                    "A Raid target instance id is required.",
+                    nameof(targetTopInstanceId));
+            }
+
+            HandInstanceId = handInstanceId;
+            TargetTopInstanceId = targetTopInstanceId;
+            ReplacementFrontInstanceId = replacementFrontInstanceId;
+        }
+
+        public string HandInstanceId { get; }
+
+        public string TargetTopInstanceId { get; }
+
+        public string ReplacementFrontInstanceId { get; }
+    }
+
+    public sealed class MoveSelection
+    {
+        public MoveSelection(string topInstanceId, CardZone targetZone)
+        {
+            if (string.IsNullOrWhiteSpace(topInstanceId))
+            {
+                throw new ArgumentException(
+                    "A moving card instance id is required.",
+                    nameof(topInstanceId));
+            }
+
+            TopInstanceId = topInstanceId;
+            TargetZone = targetZone;
+        }
+
+        public string TopInstanceId { get; }
+
+        public CardZone TargetZone { get; }
+    }
+
+    public sealed class MoveCardsCommand : MatchCommand
+    {
+        public MoveCardsCommand(
+            IEnumerable<MoveSelection> moves,
+            IEnumerable<string> replacementInstanceIds = null)
+            : base(MatchCommandType.MoveCards)
+        {
+            if (moves == null)
+            {
+                throw new ArgumentNullException(nameof(moves));
+            }
+
+            Moves = new ReadOnlyCollection<MoveSelection>(moves.ToArray());
+            ReplacementInstanceIds = new ReadOnlyCollection<string>(
+                (replacementInstanceIds ?? Enumerable.Empty<string>())
+                    .ToArray());
+        }
+
+        public IReadOnlyList<MoveSelection> Moves { get; }
+
+        public IReadOnlyList<string> ReplacementInstanceIds { get; }
     }
 
     public sealed class MatchCommandEnvelope

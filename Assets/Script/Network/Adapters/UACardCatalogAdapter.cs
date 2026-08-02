@@ -42,6 +42,20 @@ namespace FYP.UA.Network.Adapters
                 throw new ArgumentNullException(nameof(template));
             }
 
+            string[] effects =
+            {
+                template.EffectText1,
+                template.EffectText2,
+                template.EffectText3,
+                template.EffectText4,
+                template.EffectText5,
+                template.EffectText6,
+                template.EffectText7,
+                template.EffectText8,
+                template.EffectText9,
+                template.EffectText10
+            };
+
             return new CardDefinition(
                 template.CardId,
                 ParseCardType(template.CardType),
@@ -53,7 +67,10 @@ namespace FYP.UA.Network.Adapters
                 template.Traits,
                 template.Body,
                 UACardDataParser.ParseTrigger(template.TriggerEffect),
-                template.TriggerEffect);
+                template.TriggerEffect,
+                UACardAbilityParser.ParseKeywords(effects),
+                template.Name,
+                UACardAbilityParser.ParseRaidRequirement(effects));
         }
 
         private static UACardTemplate FindTemplate(

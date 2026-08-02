@@ -6,6 +6,8 @@ namespace FYP.UA.MatchCore
 {
     public sealed class MatchCommandProcessor
     {
+        private static readonly UAPlayEngine PlayEngine = new UAPlayEngine();
+
         public CommandResult Process(
             MatchState state,
             PlayerId authenticatedPlayer,
@@ -182,6 +184,58 @@ namespace FYP.UA.MatchCore
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
+            if (command is PlayCharacterCommand character)
+            {
+                RuleResult result = PlayEngine.TryPlayCharacter(
+                    state,
+                    actor,
+                    character.HandInstanceId,
+                    character.TargetZone,
+                    character.ReplacementInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is PlayFieldCommand field)
+            {
+                RuleResult result = PlayEngine.TryPlayField(
+                    state,
+                    actor,
+                    field.HandInstanceId,
+                    field.TargetZone,
+                    field.ReplacementInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is PlayEventCommand playEvent)
+            {
+                RuleResult result = PlayEngine.TryPlayEvent(
+                    state,
+                    actor,
+                    playEvent.HandInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is RaidCommand raid)
+            {
+                RuleResult result = PlayEngine.TryRaid(
+                    state,
+                    actor,
+                    raid.HandInstanceId,
+                    raid.TargetTopInstanceId,
+                    raid.ReplacementFrontInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is MoveCardsCommand move)
+            {
+                RuleResult result = PlayEngine.TryMove(
+                    state,
+                    actor,
+                    move.Moves,
+                    move.ReplacementInstanceIds);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
             return DispatchResult.Reject(RejectReason.InvalidCommand);
         }
 
@@ -220,6 +274,34 @@ namespace FYP.UA.MatchCore
             {
                 eventType = MatchEventType.HandLimitResolved;
                 payload = handLimit.EffectSessionId;
+            }
+            else if (command is PlayCharacterCommand character)
+            {
+                eventType = MatchEventType.CardPlayed;
+                payload = character.HandInstanceId;
+            }
+            else if (command is PlayFieldCommand field)
+            {
+                eventType = MatchEventType.CardPlayed;
+                payload = field.HandInstanceId;
+            }
+            else if (command is PlayEventCommand playEvent)
+            {
+                eventType = MatchEventType.CardPlayed;
+                payload = playEvent.HandInstanceId;
+            }
+            else if (command is RaidCommand raid)
+            {
+                eventType = MatchEventType.RaidPerformed;
+                payload = raid.HandInstanceId + ">" + raid.TargetTopInstanceId;
+            }
+            else if (command is MoveCardsCommand move)
+            {
+                eventType = MatchEventType.CardsMoved;
+                payload = string.Join(
+                    ",",
+                    move.Moves.Select(item =>
+                        item.TopInstanceId + ">" + item.TargetZone));
             }
             else
             {
@@ -336,6 +418,9 @@ namespace FYP.UA.MatchCore
             AssertZone(player.EnergyLine, CardZone.EnergyLine, instanceIds);
             AssertZone(player.Outside, CardZone.Outside, instanceIds);
             AssertZone(player.Removed, CardZone.Removed, instanceIds);
+
+            AssertLine(player.FrontLine, CardZone.FrontLine);
+            AssertLine(player.EnergyLine, CardZone.EnergyLine);
         }
 
         private static void AssertZone(
@@ -346,10 +431,69 @@ namespace FYP.UA.MatchCore
             foreach (CardState card in cards)
             {
                 if (card == null || card.Zone != expectedZone ||
-                    !instanceIds.Add(card.InstanceId))
+                    card.RaidStack.Count < 1)
                 {
                     throw new InvalidOperationException(
                         "Card zones must agree with unique instances.");
+                }
+
+                foreach (CardLayerState layer in card.RaidStack)
+                {
+                    if (!instanceIds.Add(layer.InstanceId))
+                    {
+                        throw new InvalidOperationException(
+                            "Card zones must agree with unique instances.");
+                    }
+                }
+
+                if (card.RaidAbilitiesEnabled !=
+                    (card.RaidStack.Count > 1) ||
+                    !Enum.IsDefined(typeof(CardOrientation), card.Orientation) ||
+                    (expectedZone != CardZone.FrontLine &&
+                     expectedZone != CardZone.EnergyLine &&
+                        (card.Slot != -1 ||
+                         card.RaidStack.Count != 1 ||
+                         card.Modifiers.Count != 0)) ||
+                    !ReferenceEquals(card.Definition,
+                        card.RaidStack[0].Definition) ||
+                    card.Owner != card.RaidStack[0].Owner ||
+                    card.RaidStack.Any(layer =>
+                        layer.Controller != card.Controller) ||
+                    (card.RaidStack.Count > 1 &&
+                        (card.TopDefinition.RaidRequirement == null ||
+                         !card.TopDefinition.HasKeyword(Keyword.Raid))) ||
+                    card.Modifiers.Any(modifier =>
+                        string.IsNullOrWhiteSpace(modifier.Id) ||
+                        !Enum.IsDefined(typeof(EffectExpiry), modifier.Expiry) ||
+                        modifier.GrantedKeywords.Any(keyword =>
+                            !Enum.IsDefined(typeof(Keyword), keyword))) ||
+                    card.Modifiers.Select(modifier => modifier.Id)
+                        .Distinct(StringComparer.Ordinal).Count() !=
+                    card.Modifiers.Count)
+                {
+                    throw new InvalidOperationException(
+                        "Raid stacks and modifiers must be canonical.");
+                }
+            }
+        }
+
+        private static void AssertLine(
+            IReadOnlyList<CardState> line,
+            CardZone expectedZone)
+        {
+            if (line.Count > 4)
+            {
+                throw new InvalidOperationException(
+                    "A UA line cannot contain more than four cards.");
+            }
+
+            for (int index = 0; index < line.Count; index++)
+            {
+                if (line[index].Zone != expectedZone ||
+                    line[index].Slot != index)
+                {
+                    throw new InvalidOperationException(
+                        "Line slots must be contiguous and match their zone.");
                 }
             }
         }

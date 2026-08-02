@@ -11,7 +11,10 @@ namespace FYP.UA.MatchCore
         PhaseAdvanced,
         MulliganDecided,
         ExtraDrawDecided,
-        HandLimitResolved
+        HandLimitResolved,
+        CardPlayed,
+        RaidPerformed,
+        CardsMoved
     }
 
     public sealed class MatchEvent

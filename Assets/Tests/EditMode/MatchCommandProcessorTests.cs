@@ -655,6 +655,33 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer, (int)card.Zone);
                 Add(writer, card.Slot);
                 Add(writer, (int)card.Orientation);
+                Add(writer, card.RaidAbilitiesEnabled ? 1 : 0);
+                Add(writer, card.RaidStack.Count);
+                foreach (CardLayerState layer in card.RaidStack)
+                {
+                    Add(writer, layer.InstanceId);
+                    Add(writer, layer.Definition.CardId);
+                    Add(writer, layer.Owner.Value);
+                    Add(writer, layer.Controller.Value);
+                }
+
+                Add(writer, card.Modifiers.Count);
+                foreach (CardModifierState modifier in card.Modifiers)
+                {
+                    Add(writer, modifier.Id);
+                    Add(writer, modifier.BPDelta);
+                    Add(writer, modifier.GeneratedEnergyBonus.Total);
+                    Add(writer, modifier.GeneratedEnergyBonus.Colors.Count);
+                    foreach (KeyValuePair<UAColor, int> color in
+                        modifier.GeneratedEnergyBonus.Colors.OrderBy(item => item.Key))
+                    {
+                        Add(writer, (int)color.Key);
+                        Add(writer, color.Value);
+                    }
+
+                    Add(writer, modifier.GrantedKeywords.Select(item => (int)item));
+                    Add(writer, (int)modifier.Expiry);
+                }
             }
         }
 

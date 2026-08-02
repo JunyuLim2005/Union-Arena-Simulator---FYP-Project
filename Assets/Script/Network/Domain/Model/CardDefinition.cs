@@ -18,7 +18,9 @@ namespace FYP.UA.MatchCore
             string body,
             TriggerKind trigger,
             string triggerEffect,
-            IEnumerable<Keyword> keywords = null)
+            IEnumerable<Keyword> keywords = null,
+            string name = "",
+            RaidRequirement raidRequirement = null)
         {
             CardId = cardId ?? throw new ArgumentNullException(nameof(cardId));
             CardType = cardType;
@@ -34,6 +36,8 @@ namespace FYP.UA.MatchCore
             TriggerEffect = triggerEffect ?? string.Empty;
             Keywords = new ReadOnlyCollection<Keyword>(
                 (keywords ?? Enumerable.Empty<Keyword>()).Distinct().ToArray());
+            Name = name ?? string.Empty;
+            RaidRequirement = raidRequirement;
         }
 
         public string CardId { get; }
@@ -57,5 +61,14 @@ namespace FYP.UA.MatchCore
         public string TriggerEffect { get; }
 
         public IReadOnlyList<Keyword> Keywords { get; }
+
+        public string Name { get; }
+
+        public RaidRequirement RaidRequirement { get; }
+
+        public bool HasKeyword(Keyword keyword)
+        {
+            return Keywords.Contains(keyword);
+        }
     }
 }

@@ -95,7 +95,11 @@ namespace FYP.UA.MatchCore
         EffectSessionMismatch,
         InvalidSelection,
         InsufficientActionPoints,
+        InsufficientEnergy,
         EmptyDeck,
+        InvalidZone,
+        InvalidTarget,
+        LineCapacityExceeded,
         InvalidCommand,
         InvalidState,
         RuleError
@@ -479,16 +483,7 @@ namespace FYP.UA.MatchCore
             destination.Clear();
             foreach (CardState card in source)
             {
-                destination.Add(new CardState(
-                    card.InstanceId,
-                    card.Definition,
-                    card.Owner,
-                    card.Zone)
-                {
-                    Controller = card.Controller,
-                    Slot = card.Slot,
-                    Orientation = card.Orientation
-                });
+                destination.Add(card.DeepClone());
             }
         }
     }

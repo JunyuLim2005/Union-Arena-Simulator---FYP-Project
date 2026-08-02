@@ -4,6 +4,26 @@ namespace FYP.UA.MatchCore.Tests.Fixtures
 {
     public static class EvaRedFixture
     {
+        public static MatchState CreateUnstartedMatch(int seed = 4401)
+        {
+            EvaRedDeckDefinition deck = CreateDeck();
+            return MatchSetupEngine.Create("eva-red-test", deck, deck, seed);
+        }
+
+        public static MatchState CreateStartedMatch(int seed = 4401)
+        {
+            MatchState state = CreateUnstartedMatch(seed);
+            MatchSetupEngine.DecideMulligan(
+                state,
+                new PlayerId(0),
+                false);
+            MatchSetupEngine.DecideMulligan(
+                state,
+                new PlayerId(1),
+                false);
+            return state;
+        }
+
         public static EvaRedDeckDefinition CreateDeck()
         {
             var cardIds = new[]

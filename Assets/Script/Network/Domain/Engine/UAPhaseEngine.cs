@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FYP.UA.MatchCore
+{
+    public static class UAPhaseEngine
+    {
+        private const int HandLimit = 8;
+
+        public static PhaseAdvanceResult Advance(
+            MatchState state,
+            PlayerId actor)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            if (actor != state.ActivePlayer)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (state.PendingDecision != null)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
+            }
+
+            if (state.PendingEffectSession != null)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.PendingEffectSession);
+            }
+
+            switch (state.Phase)
+            {
+                case UAPhase.Start:
+                    RunStartPhase(state);
+                    break;
+                case UAPhase.Move:
+                    state.Phase = UAPhase.Main;
+                    break;
+                case UAPhase.Main:
+                    state.Phase = UAPhase.Attack;
+                    state.AttackStep = AttackStep.None;
+                    break;
+                case UAPhase.Attack:
+                    state.Phase = UAPhase.End;
+                    state.AttackStep = AttackStep.None;
+                    break;
+                case UAPhase.End:
+                    RunEndPhase(state);
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        $"Unknown UA phase: {state.Phase}.");
+            }
+
+            return PhaseAdvanceResult.Accept();
+        }
+
+        public static PhaseAdvanceResult DecideExtraDraw(
+            MatchState state,
+            PlayerId player,
+            bool draw)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            PendingDecisionState pending = state.PendingDecision;
+            if (pending == null || pending.Kind != DecisionKind.ExtraDraw)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.NoPendingDecision);
+            }
+
+            if (pending.Player != player || state.ActivePlayer != player)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            PlayerMatchState playerState = state.Player(player);
+            if (draw)
+            {
+                if (playerState.AvailableActionPoints < 1)
+                {
+                    return PhaseAdvanceResult.Reject(
+                        RejectReason.InsufficientActionPoints);
+                }
+
+                if (playerState.Deck.Count == 0)
+                {
+                    return PhaseAdvanceResult.Reject(RejectReason.EmptyDeck);
+                }
+
+                playerState.AvailableActionPoints--;
+                MatchSetupEngine.DrawTop(playerState);
+            }
+
+            state.PendingDecision = null;
+            state.Phase = UAPhase.Move;
+            return PhaseAdvanceResult.Accept();
+        }
+
+        public static PhaseAdvanceResult ResolveHandLimit(
+            MatchState state,
+            PlayerId player,
+            string sessionId,
+            IEnumerable<string> selectedInstanceIds)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            EffectSessionState session = state.PendingEffectSession;
+            if (session == null || !string.Equals(
+                    session.Id,
+                    sessionId,
+                    StringComparison.Ordinal))
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.EffectSessionMismatch);
+            }
+
+            if (session.Owner != player || state.ActivePlayer != player)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (selectedInstanceIds == null)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.InvalidSelection);
+            }
+
+            string[] selected = selectedInstanceIds.ToArray();
+            var unique = new HashSet<string>(selected, StringComparer.Ordinal);
+            var candidates = new HashSet<string>(
+                session.CandidateInstanceIds,
+                StringComparer.Ordinal);
+            PlayerMatchState playerState = state.Player(player);
+            if (selected.Length != session.RequiredSelectionCount ||
+                unique.Count != selected.Length ||
+                selected.Any(id => !candidates.Contains(id)) ||
+                selected.Any(id => playerState.Hand.All(
+                    card => card.InstanceId != id)))
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.InvalidSelection);
+            }
+
+            foreach (string instanceId in selected)
+            {
+                CardState card = playerState.Hand.Single(
+                    candidate => candidate.InstanceId == instanceId);
+                playerState.Hand.Remove(card);
+                card.Zone = CardZone.Outside;
+                card.Slot = -1;
+                playerState.Outside.Add(card);
+            }
+
+            state.PendingEffectSession = null;
+            FinishEndPhase(state);
+            return PhaseAdvanceResult.Accept();
+        }
+
+        private static void RunStartPhase(MatchState state)
+        {
+            PlayerId activePlayer = state.ActivePlayer;
+            PlayerMatchState player = state.Player(activePlayer);
+            state.TimedEffects.RemoveAll(effect =>
+                effect.Owner == activePlayer &&
+                effect.Expiry == EffectExpiry.NextTurnStart);
+            ActivateCharactersAndFields(player);
+            player.MaximumActionPoints = MatchSetupEngine.RequiredAp(
+                activePlayer,
+                player.TurnsStarted);
+            player.AvailableActionPoints = player.MaximumActionPoints;
+
+            bool isFirstPlayerFirstTurn =
+                activePlayer.Value == 0 && player.TurnsStarted == 1;
+            if (!isFirstPlayerFirstTurn)
+            {
+                MatchSetupEngine.DrawTop(player);
+            }
+
+            if (player.Deck.Count > 0)
+            {
+                state.PendingDecision = new PendingDecisionState(
+                    DecisionKind.ExtraDraw,
+                    activePlayer);
+                return;
+            }
+
+            state.Phase = UAPhase.Move;
+        }
+
+        private static void RunEndPhase(MatchState state)
+        {
+            PlayerMatchState player = state.Player(state.ActivePlayer);
+
+            // Card-specific start-of-end effects register explicit state and are
+            // resolved before this automatic activation step by the rule layer.
+            ActivateCharactersAndFields(player);
+
+            int excessCards = player.Hand.Count - HandLimit;
+            if (excessCards > 0)
+            {
+                state.PendingEffectSession = new EffectSessionState(
+                    $"{state.MatchId}:hand-limit:{state.TurnNumber}",
+                    state.ActivePlayer,
+                    excessCards,
+                    player.Hand.Select(card => card.InstanceId));
+                return;
+            }
+
+            FinishEndPhase(state);
+        }
+
+        private static void ActivateCharactersAndFields(
+            PlayerMatchState player)
+        {
+            foreach (CardState card in player.FrontLine.Concat(player.EnergyLine))
+            {
+                if (card.Definition.CardType == CardType.Character ||
+                    card.Definition.CardType == CardType.Field)
+                {
+                    card.Orientation = CardOrientation.Active;
+                }
+            }
+        }
+
+        private static void FinishEndPhase(MatchState state)
+        {
+            PlayerId endingPlayer = state.ActivePlayer;
+            state.TimedEffects.RemoveAll(effect =>
+                effect.Owner == endingPlayer &&
+                effect.Expiry == EffectExpiry.EndOfTurn);
+            PlayerId nextPlayer = state.OpponentOf(endingPlayer);
+            state.ActivePlayer = nextPlayer;
+            state.Player(nextPlayer).TurnsStarted++;
+            state.TurnNumber++;
+            state.Phase = UAPhase.Start;
+            state.AttackStep = AttackStep.None;
+        }
+    }
+}

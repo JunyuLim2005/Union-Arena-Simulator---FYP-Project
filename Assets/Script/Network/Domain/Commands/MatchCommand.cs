@@ -8,6 +8,8 @@ namespace FYP.UA.MatchCore
     public enum MatchCommandType
     {
         AdvancePhase,
+        DecideMulligan,
+        DecideExtraDraw,
         ResolveHandLimit
     }
 
@@ -21,6 +23,8 @@ namespace FYP.UA.MatchCore
         public MatchCommandType CommandType { get; }
 
         public virtual string EffectSessionId => null;
+
+        public virtual DecisionKind? PendingDecisionKind => null;
     }
 
     public sealed class AdvancePhaseCommand : MatchCommand
@@ -29,6 +33,34 @@ namespace FYP.UA.MatchCore
             : base(MatchCommandType.AdvancePhase)
         {
         }
+    }
+
+    public sealed class DecideMulliganCommand : MatchCommand
+    {
+        public DecideMulliganCommand(bool redraw)
+            : base(MatchCommandType.DecideMulligan)
+        {
+            Redraw = redraw;
+        }
+
+        public bool Redraw { get; }
+
+        public override DecisionKind? PendingDecisionKind =>
+            DecisionKind.Mulligan;
+    }
+
+    public sealed class DecideExtraDrawCommand : MatchCommand
+    {
+        public DecideExtraDrawCommand(bool draw)
+            : base(MatchCommandType.DecideExtraDraw)
+        {
+            Draw = draw;
+        }
+
+        public bool Draw { get; }
+
+        public override DecisionKind? PendingDecisionKind =>
+            DecisionKind.ExtraDraw;
     }
 
     public sealed class ResolveHandLimitCommand : MatchCommand

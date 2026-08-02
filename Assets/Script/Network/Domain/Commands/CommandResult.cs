@@ -9,6 +9,8 @@ namespace FYP.UA.MatchCore
     {
         CommandApplied,
         PhaseAdvanced,
+        MulliganDecided,
+        ExtraDrawDecided,
         HandLimitResolved
     }
 

@@ -88,6 +88,216 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void OrderedMulligansUseAuthenticatedPlayersAndCommitOnceEach()
+        {
+            MatchState state = EvaRedFixture.CreateUnstartedMatch();
+            var firstCommand = new MatchCommandEnvelope(
+                state.MatchId,
+                "mulligan-p0",
+                0,
+                new DecideMulliganCommand(true));
+            string beforeWrongPlayer = CanonicalStateWriter.Write(state);
+
+            CommandResult wrongPlayer = processor.Process(
+                state,
+                new PlayerId(1),
+                firstCommand);
+
+            AssertRejectedWithoutMutation(
+                state,
+                beforeWrongPlayer,
+                wrongPlayer,
+                RejectReason.WrongPlayer);
+
+            CommandResult first = processor.Process(
+                state,
+                new PlayerId(0),
+                firstCommand);
+            string afterFirst = CanonicalStateWriter.Write(state);
+            CommandResult duplicate = processor.Process(
+                state,
+                new PlayerId(0),
+                firstCommand);
+
+            Assert.That(first.Accepted, Is.True);
+            Assert.That(first.Events.Select(item => item.EventType),
+                Is.EqualTo(new[]
+                {
+                    MatchEventType.CommandApplied,
+                    MatchEventType.MulliganDecided
+                }));
+            Assert.That(first.Events.Select(item => item.EventIndex),
+                Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(first.Events.Select(item => item.Revision),
+                Is.EqualTo(new long[] { 1, 1 }));
+            Assert.That(first.Events.Select(item => item.Payload),
+                Is.EqualTo(new[] { "DecideMulligan", "redraw=1" }));
+            Assert.That(state.Revision, Is.EqualTo(1));
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.Mulligan));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(duplicate.Reason,
+                Is.EqualTo(RejectReason.DuplicateAction));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(afterFirst));
+
+            var secondCommand = new MatchCommandEnvelope(
+                state.MatchId,
+                "mulligan-p1",
+                1,
+                new DecideMulliganCommand(false));
+            CommandResult second = processor.Process(
+                state,
+                new PlayerId(1),
+                secondCommand);
+
+            Assert.That(second.Accepted, Is.True);
+            Assert.That(second.Events.Select(item => item.EventIndex),
+                Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(state.Revision, Is.EqualTo(2));
+            Assert.That(state.ProcessedActionIds,
+                Is.EqualTo(new[] { "mulligan-p0", "mulligan-p1" }));
+            Assert.That(state.PendingDecision, Is.Null);
+            Assert.That(state.Player(0).Life, Has.Count.EqualTo(7));
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(7));
+        }
+
+        [Test]
+        public void AcceptedExtraDrawCommitsPaymentAndDrawOnlyOnce()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(
+                processor.Process(
+                    state,
+                    state.ActivePlayer,
+                    Advance(state, "open-extra-draw", 0)).Accepted,
+                Is.True);
+            int handBefore = state.Player(0).Hand.Count;
+            var command = new MatchCommandEnvelope(
+                state.MatchId,
+                "take-extra-draw",
+                1,
+                new DecideExtraDrawCommand(true));
+
+            CommandResult accepted = processor.Process(
+                state,
+                new PlayerId(0),
+                command);
+            string afterAccepted = CanonicalStateWriter.Write(state);
+            CommandResult duplicate = processor.Process(
+                state,
+                new PlayerId(0),
+                command);
+
+            Assert.That(accepted.Accepted, Is.True);
+            Assert.That(accepted.Events.Select(item => item.EventType),
+                Is.EqualTo(new[]
+                {
+                    MatchEventType.CommandApplied,
+                    MatchEventType.ExtraDrawDecided
+                }));
+            Assert.That(accepted.Events.Select(item => item.EventIndex),
+                Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(accepted.Events.Select(item => item.Revision),
+                Is.EqualTo(new long[] { 2, 2 }));
+            Assert.That(accepted.Events.Select(item => item.Payload),
+                Is.EqualTo(new[] { "DecideExtraDraw", "draw=1" }));
+            Assert.That(state.Revision, Is.EqualTo(2));
+            Assert.That(state.Player(0).Hand, Has.Count.EqualTo(handBefore + 1));
+            Assert.That(state.Player(0).AvailableActionPoints, Is.Zero);
+            Assert.That(state.PendingDecision, Is.Null);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Move));
+            Assert.That(duplicate.Reason,
+                Is.EqualTo(RejectReason.DuplicateAction));
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(afterAccepted));
+        }
+
+        [Test]
+        public void WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(
+                processor.Process(
+                    state,
+                    state.ActivePlayer,
+                    Advance(state, "open-extra-draw", 0)).Accepted,
+                Is.True);
+            string before = CanonicalStateWriter.Write(state);
+            var command = new MatchCommandEnvelope(
+                state.MatchId,
+                "wrong-extra-draw-player",
+                1,
+                new DecideExtraDrawCommand(true));
+
+            CommandResult result = processor.Process(
+                state,
+                new PlayerId(1),
+                command);
+
+            AssertRejectedWithoutMutation(
+                state,
+                before,
+                result,
+                RejectReason.WrongPlayer);
+        }
+
+        [Test]
+        public void RejectedExtraDrawLeavesCanonicalStateByteEquivalent()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(
+                processor.Process(
+                    state,
+                    state.ActivePlayer,
+                    Advance(state, "open-extra-draw", 0)).Accepted,
+                Is.True);
+            PropertyInfo availableApProperty = typeof(PlayerMatchState)
+                .GetProperty(nameof(PlayerMatchState.AvailableActionPoints));
+            availableApProperty.SetValue(state.Player(0), 0);
+            string before = CanonicalStateWriter.Write(state);
+            var command = new MatchCommandEnvelope(
+                state.MatchId,
+                "unaffordable-extra-draw",
+                1,
+                new DecideExtraDrawCommand(true));
+
+            CommandResult result = processor.Process(
+                state,
+                new PlayerId(0),
+                command);
+
+            AssertRejectedWithoutMutation(
+                state,
+                before,
+                result,
+                RejectReason.InsufficientActionPoints);
+        }
+
+        [Test]
+        public void DecisionCommandForDifferentPendingKindIsRejectedAtomically()
+        {
+            MatchState state = EvaRedFixture.CreateUnstartedMatch();
+            string before = CanonicalStateWriter.Write(state);
+            var command = new MatchCommandEnvelope(
+                state.MatchId,
+                "wrong-decision-kind",
+                0,
+                new DecideExtraDrawCommand(false));
+
+            CommandResult result = processor.Process(
+                state,
+                new PlayerId(0),
+                command);
+
+            AssertRejectedWithoutMutation(
+                state,
+                before,
+                result,
+                RejectReason.DecisionMismatch);
+        }
+
+        [Test]
         public void WrongPlayerLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = CreateMainPhaseMatch();
@@ -247,24 +457,44 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void ThrownRuleErrorLeavesCanonicalStateByteEquivalent()
+        public void MutateThenThrowRuleErrorLeavesCanonicalStateByteEquivalent()
         {
-            MatchState state = CreateMainPhaseMatch();
-            PropertyInfo phaseProperty = typeof(MatchState).GetProperty(
-                nameof(MatchState.Phase));
-            phaseProperty.SetValue(state, (UAPhase)999);
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            PlayerMatchState player = state.Player(0);
+            CardState character = player.Hand
+                .Concat(player.Deck)
+                .First(card => card.Definition.CardType == CardType.Character);
+            player.Hand.Remove(character);
+            player.Deck.Remove(character);
+            character.Zone = CardZone.FrontLine;
+            character.Orientation = CardOrientation.Rested;
+            player.FrontLine.Add(character);
+            state.TimedEffects.Add(new TimedEffectState(
+                "must-survive-rule-error",
+                new PlayerId(0),
+                EffectExpiry.NextTurnStart));
+            PropertyInfo turnsProperty = typeof(PlayerMatchState).GetProperty(
+                nameof(PlayerMatchState.TurnsStarted));
+            turnsProperty.SetValue(player, 0);
             string before = CanonicalStateWriter.Write(state);
 
             CommandResult result = processor.Process(
                 state,
                 state.ActivePlayer,
-                Advance(state, "throwing-rule", state.Revision));
+                Advance(state, "mutate-then-throw", state.Revision));
 
             AssertRejectedWithoutMutation(
                 state,
                 before,
                 result,
                 RejectReason.RuleError);
+            Assert.That(character.Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+            Assert.That(state.TimedEffects.Select(effect => effect.Id),
+                Does.Contain("must-survive-rule-error"));
+            Assert.That(player.TurnsStarted, Is.Zero);
+            Assert.That(state.Revision, Is.Zero);
+            Assert.That(state.ProcessedActionIds, Is.Empty);
         }
 
         private static MatchCommandEnvelope Advance(

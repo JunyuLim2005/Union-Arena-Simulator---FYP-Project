@@ -57,6 +57,11 @@ namespace FYP.UA.MatchCore
                     RejectReason.EffectSessionMismatch);
             }
 
+            if (!DecisionMatches(state, command.Command))
+            {
+                return CommandResult.Reject(RejectReason.DecisionMismatch);
+            }
+
             MatchState working = state.DeepClone();
             DispatchResult dispatch;
             try
@@ -122,6 +127,20 @@ namespace FYP.UA.MatchCore
                 StringComparison.Ordinal);
         }
 
+        private static bool DecisionMatches(
+            MatchState state,
+            MatchCommand command)
+        {
+            DecisionKind? expected = command.PendingDecisionKind;
+            if (!expected.HasValue)
+            {
+                return true;
+            }
+
+            return state.PendingDecision != null &&
+                state.PendingDecision.Kind == expected.Value;
+        }
+
         private static DispatchResult Dispatch(
             MatchState state,
             PlayerId actor,
@@ -132,6 +151,24 @@ namespace FYP.UA.MatchCore
                 PhaseAdvanceResult result = UAPhaseEngine.Advance(
                     state,
                     actor);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is DecideMulliganCommand mulligan)
+            {
+                SetupResult result = MatchSetupEngine.DecideMulligan(
+                    state,
+                    actor,
+                    mulligan.Redraw);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is DecideExtraDrawCommand extraDraw)
+            {
+                PhaseAdvanceResult result = UAPhaseEngine.DecideExtraDraw(
+                    state,
+                    actor,
+                    extraDraw.Draw);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -168,6 +205,16 @@ namespace FYP.UA.MatchCore
             {
                 eventType = MatchEventType.PhaseAdvanced;
                 payload = $"{before.Phase}>{after.Phase}";
+            }
+            else if (command is DecideMulliganCommand mulligan)
+            {
+                eventType = MatchEventType.MulliganDecided;
+                payload = mulligan.Redraw ? "redraw=1" : "redraw=0";
+            }
+            else if (command is DecideExtraDrawCommand extraDraw)
+            {
+                eventType = MatchEventType.ExtraDrawDecided;
+                payload = extraDraw.Draw ? "draw=1" : "draw=0";
             }
             else if (command is ResolveHandLimitCommand handLimit)
             {

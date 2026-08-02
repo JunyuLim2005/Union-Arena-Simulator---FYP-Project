@@ -47,6 +47,10 @@ namespace FYP.UA.EditorTests
                 deck.Catalog["UA44ST/EVA-1-105SR"];
             Assert.That(eva105.Keywords,
                 Does.Contain(Keyword.DoubleBlock));
+            CardDefinition eva079 =
+                deck.Catalog["UAPR/EVA-1-079UR"];
+            Assert.That(eva079.Keywords, Does.Contain(Keyword.Impact));
+            Assert.That(eva079.ImpactDamage, Is.EqualTo(3));
             Assert.That(deck.Catalog.Values.SelectMany(card => card.Keywords),
                 Has.None.EqualTo(Keyword.Step),
                 "The fixed Eva deck currently has no printed Step card; " +

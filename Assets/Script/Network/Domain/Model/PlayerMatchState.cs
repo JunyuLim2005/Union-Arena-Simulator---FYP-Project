@@ -17,6 +17,8 @@ namespace FYP.UA.MatchCore
 
         public List<CardState> Life { get; } = new List<CardState>();
 
+        public List<CardState> RevealedLife { get; } = new List<CardState>();
+
         public List<CardState> FrontLine { get; } = new List<CardState>();
 
         public List<CardState> EnergyLine { get; } = new List<CardState>();

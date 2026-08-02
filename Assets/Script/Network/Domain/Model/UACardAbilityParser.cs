@@ -15,12 +15,24 @@ namespace FYP.UA.MatchCore
             @"\[レイド\]【(?<value>[^】]+)】",
             RegexOptions.CultureInvariant);
 
+        private static readonly Regex ImpactPattern = new Regex(
+            @"\[インパクト(?:（(?<value>\d+)）|\((?<value>\d+)\))\]",
+            RegexOptions.CultureInvariant);
+
+        private static readonly Regex DamagePattern = new Regex(
+            @"\[(?:ダメージ|Damage)(?:（(?<value>\d+)）|\((?<value>\d+)\))\]",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
         public static IReadOnlyList<Keyword> ParseKeywords(
             IEnumerable<string> effectTexts)
         {
             string text = JoinEffects(effectTexts);
             var keywords = new List<Keyword>();
             AddWhenPresent(text, "[起動メイン]", Keyword.ActivateMain, keywords);
+            if (DamagePattern.IsMatch(text))
+            {
+                keywords.Add(Keyword.Damage);
+            }
             AddWhenPresent(text, "[2回ブロック]", Keyword.DoubleBlock, keywords);
             AddWhenPresent(text, "[ダブルブロック]", Keyword.DoubleBlock, keywords);
             AddWhenPresent(text, "[インパクト（", Keyword.Impact, keywords);
@@ -30,6 +42,22 @@ namespace FYP.UA.MatchCore
             AddWhenPresent(text, "[レイド]", Keyword.Raid, keywords);
             AddWhenPresent(text, "[ステップ]", Keyword.Step, keywords);
             return keywords;
+        }
+
+        public static int ParseImpactDamage(IEnumerable<string> effectTexts)
+        {
+            return ParsePositiveAbilityValue(
+                JoinEffects(effectTexts),
+                ImpactPattern,
+                "Impact");
+        }
+
+        public static int ParseDirectDamage(IEnumerable<string> effectTexts)
+        {
+            return ParsePositiveAbilityValue(
+                JoinEffects(effectTexts),
+                DamagePattern,
+                "Damage");
         }
 
         public static RaidRequirement ParseRaidRequirement(
@@ -74,6 +102,26 @@ namespace FYP.UA.MatchCore
             {
                 keywords.Add(keyword);
             }
+        }
+
+        private static int ParsePositiveAbilityValue(
+            string text,
+            Regex pattern,
+            string name)
+        {
+            Match match = pattern.Match(text);
+            if (!match.Success)
+            {
+                return 0;
+            }
+
+            if (!int.TryParse(match.Groups["value"].Value, out int value) ||
+                value <= 0)
+            {
+                throw new FormatException($"Invalid {name} value.");
+            }
+
+            return value;
         }
     }
 }

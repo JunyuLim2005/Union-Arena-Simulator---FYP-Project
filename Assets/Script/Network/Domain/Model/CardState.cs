@@ -10,6 +10,7 @@ namespace FYP.UA.MatchCore
         Deck,
         Hand,
         Life,
+        RevealedLife,
         FrontLine,
         EnergyLine,
         Outside,

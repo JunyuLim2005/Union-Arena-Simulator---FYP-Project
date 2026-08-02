@@ -15,7 +15,14 @@ namespace FYP.UA.MatchCore
         PlayField,
         PlayEvent,
         Raid,
-        MoveCards
+        MoveCards,
+        DeclareAttack,
+        DeclareBlock,
+        PassBlock,
+        SelectLifeCards,
+        OrderLifeTriggers,
+        ResolveTriggerTarget,
+        ResolveRaidTrigger
     }
 
     public abstract class MatchCommand
@@ -248,6 +255,165 @@ namespace FYP.UA.MatchCore
         public IReadOnlyList<MoveSelection> Moves { get; }
 
         public IReadOnlyList<string> ReplacementInstanceIds { get; }
+    }
+
+    public sealed class DeclareAttackCommand : MatchCommand
+    {
+        public DeclareAttackCommand(string attackerInstanceId)
+            : base(MatchCommandType.DeclareAttack)
+        {
+            if (string.IsNullOrWhiteSpace(attackerInstanceId))
+            {
+                throw new ArgumentException(
+                    "An attacker instance id is required.",
+                    nameof(attackerInstanceId));
+            }
+
+            AttackerInstanceId = attackerInstanceId;
+        }
+
+        public string AttackerInstanceId { get; }
+    }
+
+    public sealed class DeclareBlockCommand : MatchCommand
+    {
+        public DeclareBlockCommand(string blockerInstanceId)
+            : base(MatchCommandType.DeclareBlock)
+        {
+            if (string.IsNullOrWhiteSpace(blockerInstanceId))
+            {
+                throw new ArgumentException(
+                    "A blocker instance id is required.",
+                    nameof(blockerInstanceId));
+            }
+
+            BlockerInstanceId = blockerInstanceId;
+        }
+
+        public string BlockerInstanceId { get; }
+    }
+
+    public sealed class PassBlockCommand : MatchCommand
+    {
+        public PassBlockCommand()
+            : base(MatchCommandType.PassBlock)
+        {
+        }
+    }
+
+    public sealed class SelectLifeCardsCommand : MatchCommand
+    {
+        public SelectLifeCardsCommand(
+            string effectSessionId,
+            IEnumerable<string> selectedInstanceIds)
+            : base(MatchCommandType.SelectLifeCards)
+        {
+            if (string.IsNullOrWhiteSpace(effectSessionId))
+            {
+                throw new ArgumentException(
+                    "An effect session id is required.",
+                    nameof(effectSessionId));
+            }
+
+            if (selectedInstanceIds == null)
+            {
+                throw new ArgumentNullException(nameof(selectedInstanceIds));
+            }
+
+            EffectSessionId = effectSessionId;
+            SelectedInstanceIds = new ReadOnlyCollection<string>(
+                selectedInstanceIds.ToArray());
+        }
+
+        public override string EffectSessionId { get; }
+
+        public IReadOnlyList<string> SelectedInstanceIds { get; }
+    }
+
+    public sealed class OrderLifeTriggersCommand : MatchCommand
+    {
+        public OrderLifeTriggersCommand(
+            string effectSessionId,
+            IEnumerable<string> orderedTriggerInstanceIds)
+            : base(MatchCommandType.OrderLifeTriggers)
+        {
+            if (string.IsNullOrWhiteSpace(effectSessionId))
+            {
+                throw new ArgumentException(
+                    "An effect session id is required.",
+                    nameof(effectSessionId));
+            }
+
+            if (orderedTriggerInstanceIds == null)
+            {
+                throw new ArgumentNullException(
+                    nameof(orderedTriggerInstanceIds));
+            }
+
+            EffectSessionId = effectSessionId;
+            OrderedTriggerInstanceIds = new ReadOnlyCollection<string>(
+                orderedTriggerInstanceIds.ToArray());
+        }
+
+        public override string EffectSessionId { get; }
+
+        public IReadOnlyList<string> OrderedTriggerInstanceIds { get; }
+    }
+
+    public sealed class ResolveTriggerTargetCommand : MatchCommand
+    {
+        public ResolveTriggerTargetCommand(
+            string effectSessionId,
+            string targetInstanceId)
+            : base(MatchCommandType.ResolveTriggerTarget)
+        {
+            if (string.IsNullOrWhiteSpace(effectSessionId) ||
+                string.IsNullOrWhiteSpace(targetInstanceId))
+            {
+                throw new ArgumentException(
+                    "A session and trigger target are required.");
+            }
+
+            EffectSessionId = effectSessionId;
+            TargetInstanceId = targetInstanceId;
+        }
+
+        public override string EffectSessionId { get; }
+
+        public string TargetInstanceId { get; }
+    }
+
+    public enum RaidTriggerChoice
+    {
+        AddToHand,
+        PerformRaid
+    }
+
+    public sealed class ResolveRaidTriggerCommand : MatchCommand
+    {
+        public ResolveRaidTriggerCommand(
+            string effectSessionId,
+            RaidTriggerChoice choice,
+            string targetInstanceId = null)
+            : base(MatchCommandType.ResolveRaidTrigger)
+        {
+            if (string.IsNullOrWhiteSpace(effectSessionId))
+            {
+                throw new ArgumentException(
+                    "An effect session id is required.",
+                    nameof(effectSessionId));
+            }
+
+            EffectSessionId = effectSessionId;
+            Choice = choice;
+            TargetInstanceId = targetInstanceId;
+        }
+
+        public override string EffectSessionId { get; }
+
+        public RaidTriggerChoice Choice { get; }
+
+        public string TargetInstanceId { get; }
     }
 
     public sealed class MatchCommandEnvelope

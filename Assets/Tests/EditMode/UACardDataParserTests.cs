@@ -198,5 +198,22 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(keywords, Does.Contain(Keyword.DoubleBlock));
         }
+
+        [Test]
+        public void AbilityParserProducesTypedImpactAndDamageValues()
+        {
+            string[] effects =
+            {
+                "[インパクト（3）]（このキャラがバトルに勝利した時）",
+                "[ダメージ（2）]（プレイヤーへのダメージを2にする）"
+            };
+
+            Assert.That(UACardAbilityParser.ParseImpactDamage(effects),
+                Is.EqualTo(3));
+            Assert.That(UACardAbilityParser.ParseDirectDamage(effects),
+                Is.EqualTo(2));
+            Assert.That(UACardAbilityParser.ParseKeywords(effects),
+                Does.Contain(Keyword.Damage));
+        }
     }
 }

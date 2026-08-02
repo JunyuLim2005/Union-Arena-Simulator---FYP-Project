@@ -1,0 +1,545 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FYP.UA.MatchCore
+{
+    public static class UATriggerEngine
+    {
+        public static void BeginTriggerCheck(MatchState state)
+        {
+            TriggerCheckState check = state?.PendingTriggerCheck ??
+                throw new InvalidOperationException(
+                    "A Trigger Check must exist before it begins.");
+            PlayerMatchState defender = state.Player(check.DamagedPlayer);
+            string[] triggerIds = defender.RevealedLife
+                .Where(card => card.TopDefinition.Trigger != TriggerKind.None)
+                .Select(card => card.TopInstanceId)
+                .ToArray();
+            if (triggerIds.Length == 0)
+            {
+                CompleteTriggerCheck(state);
+                return;
+            }
+
+            state.PendingEffectSession = new EffectSessionState(
+                $"{state.MatchId}:trigger-order:{state.TurnNumber}:" +
+                    string.Join("-", check.RevealedInstanceIds),
+                check.DamagedPlayer,
+                0,
+                triggerIds,
+                EffectSessionKind.LifeTriggerOrder);
+        }
+
+        public static RuleResult OrderLifeTriggers(
+            MatchState state,
+            PlayerId actor,
+            string sessionId,
+            IReadOnlyList<string> orderedTriggerIds)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            EffectSessionState session = state.PendingEffectSession;
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (session == null ||
+                session.Kind != EffectSessionKind.LifeTriggerOrder ||
+                !string.Equals(session.Id, sessionId, StringComparison.Ordinal) ||
+                check == null)
+            {
+                return RuleResult.Reject(RejectReason.EffectSessionMismatch);
+            }
+
+            if (actor != session.Owner || actor != check.DamagedPlayer)
+            {
+                return RuleResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (orderedTriggerIds == null)
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            string[] ordered = orderedTriggerIds.ToArray();
+            var candidates = new HashSet<string>(
+                session.CandidateInstanceIds,
+                StringComparer.Ordinal);
+            if (ordered.Distinct(StringComparer.Ordinal).Count() !=
+                    ordered.Length ||
+                ordered.Any(id => !candidates.Contains(id)))
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            check.SetOrder(ordered);
+            state.PendingEffectSession = null;
+
+            // Cards omitted by the defender are explicit trigger declines.
+            PlayerMatchState defender = state.Player(check.DamagedPlayer);
+            foreach (CardState card in defender.RevealedLife.ToArray())
+            {
+                if (!ordered.Contains(card.TopInstanceId,
+                        StringComparer.Ordinal))
+                {
+                    MoveRevealedOutside(defender, card);
+                }
+            }
+
+            ResolveUntilInput(state);
+            return RuleResult.Accept();
+        }
+
+        public static RuleResult ResolveTriggerTarget(
+            MatchState state,
+            PlayerId actor,
+            string sessionId,
+            string targetInstanceId)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            EffectSessionState session = state.PendingEffectSession;
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (session == null || check == null ||
+                !string.Equals(session.Id, sessionId, StringComparison.Ordinal))
+            {
+                return RuleResult.Reject(RejectReason.EffectSessionMismatch);
+            }
+
+            if (actor != session.Owner || actor != check.DamagedPlayer)
+            {
+                return RuleResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (!session.CandidateInstanceIds.Contains(
+                    targetInstanceId,
+                    StringComparer.Ordinal))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            CardState target;
+            switch (session.Kind)
+            {
+                case EffectSessionKind.ActiveTriggerTarget:
+                    target = FindFieldCard(
+                        state.Player(check.DamagedPlayer),
+                        targetInstanceId);
+                    if (target == null)
+                    {
+                        return RuleResult.Reject(RejectReason.InvalidTarget);
+                    }
+
+                    target.Orientation = CardOrientation.Active;
+                    target.Modifiers.Add(new CardModifierState(
+                        session.Id + ":bp",
+                        3000,
+                        EnergyRequirement.None,
+                        Array.Empty<Keyword>(),
+                        EffectExpiry.EndOfTurn));
+                    break;
+                case EffectSessionKind.ColorTriggerTarget:
+                case EffectSessionKind.SpecialTriggerTarget:
+                    target = state.Player(check.DamageSourcePlayer).FrontLine
+                        .FirstOrDefault(card => string.Equals(
+                            card.TopInstanceId,
+                            targetInstanceId,
+                            StringComparison.Ordinal));
+                    if (target == null)
+                    {
+                        return RuleResult.Reject(RejectReason.InvalidTarget);
+                    }
+
+                    UAAttackEngine.Sideline(state, target);
+                    break;
+                default:
+                    return RuleResult.Reject(RejectReason.InvalidCommand);
+            }
+
+            FinishCurrentTriggerCard(state);
+            ResolveUntilInput(state);
+            return RuleResult.Accept();
+        }
+
+        public static RuleResult ResolveRaidTrigger(
+            MatchState state,
+            PlayerId actor,
+            string sessionId,
+            RaidTriggerChoice choice,
+            string targetInstanceId)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            EffectSessionState session = state.PendingEffectSession;
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (session == null || check == null ||
+                session.Kind != EffectSessionKind.RaidTriggerChoice ||
+                !string.Equals(session.Id, sessionId, StringComparison.Ordinal))
+            {
+                return RuleResult.Reject(RejectReason.EffectSessionMismatch);
+            }
+
+            if (actor != session.Owner || actor != check.DamagedPlayer)
+            {
+                return RuleResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            CardState triggerCard = CurrentTriggerCard(state);
+            if (triggerCard == null)
+            {
+                return RuleResult.Reject(RejectReason.InvalidState);
+            }
+
+            if (choice == RaidTriggerChoice.AddToHand)
+            {
+                player.RevealedLife.Remove(triggerCard);
+                MoveStandalone(triggerCard, CardZone.Hand);
+                player.Hand.Add(triggerCard);
+            }
+            else if (choice == RaidTriggerChoice.PerformRaid)
+            {
+                CardState target = FindFieldCard(player, targetInstanceId);
+                if (!CanTriggerRaid(player, triggerCard, target))
+                {
+                    return RuleResult.Reject(RejectReason.InvalidTarget);
+                }
+
+                player.RevealedLife.Remove(triggerCard);
+                target.Modifiers.Clear();
+                target.AddRaidLayer(triggerCard);
+                target.Orientation = CardOrientation.Active;
+                if (target.Zone == CardZone.EnergyLine)
+                {
+                    player.EnergyLine.Remove(target);
+                    target.Zone = CardZone.FrontLine;
+                    player.FrontLine.Add(target);
+                    NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
+                    NormalizeLine(player.FrontLine, CardZone.FrontLine);
+                }
+            }
+            else
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            state.PendingEffectSession = null;
+            check.CurrentTriggerInstanceId = null;
+            check.NextTriggerIndex++;
+            ResolveUntilInput(state);
+            return RuleResult.Accept();
+        }
+
+        public static void ResolveChosenTrigger(
+            MatchState state,
+            string triggerInstanceId)
+        {
+            TriggerCheckState check = state?.PendingTriggerCheck ??
+                throw new InvalidOperationException("No Trigger Check exists.");
+            check.SetOrder(new[] { triggerInstanceId });
+            state.PendingEffectSession = null;
+            ResolveUntilInput(state);
+        }
+
+        private static void ResolveUntilInput(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            while (check != null &&
+                check.NextTriggerIndex < check.OrderedTriggerInstanceIds.Count)
+            {
+                string id = check.OrderedTriggerInstanceIds[
+                    check.NextTriggerIndex];
+                CardState card = state.Player(check.DamagedPlayer)
+                    .RevealedLife.FirstOrDefault(candidate => string.Equals(
+                        candidate.TopInstanceId,
+                        id,
+                        StringComparison.Ordinal));
+                if (card == null)
+                {
+                    throw new InvalidOperationException(
+                        "An ordered trigger card is no longer revealed.");
+                }
+
+                check.CurrentTriggerInstanceId = id;
+                switch (card.TopDefinition.Trigger)
+                {
+                    case TriggerKind.Get:
+                        MoveCurrentTriggerToHand(state);
+                        break;
+                    case TriggerKind.Draw:
+                        MatchSetupEngine.DrawTop(
+                            state.Player(check.DamagedPlayer));
+                        FinishCurrentTriggerCard(state);
+                        break;
+                    case TriggerKind.Final:
+                        ResolveFinal(state);
+                        FinishCurrentTriggerCard(state);
+                        break;
+                    case TriggerKind.Active:
+                        if (OpenTargetSession(
+                                state,
+                                EffectSessionKind.ActiveTriggerTarget,
+                                FriendlyCharacters(state)))
+                        {
+                            return;
+                        }
+
+                        FinishCurrentTriggerCard(state);
+                        break;
+                    case TriggerKind.Color:
+                        if (OpenTargetSession(
+                                state,
+                                EffectSessionKind.ColorTriggerTarget,
+                                EnemyFront(state).Where(cardState =>
+                                    CurrentBp(cardState) <= 2500)))
+                        {
+                            return;
+                        }
+
+                        FinishCurrentTriggerCard(state);
+                        break;
+                    case TriggerKind.Special:
+                        if (OpenTargetSession(
+                                state,
+                                EffectSessionKind.SpecialTriggerTarget,
+                                EnemyFront(state)))
+                        {
+                            return;
+                        }
+
+                        FinishCurrentTriggerCard(state);
+                        break;
+                    case TriggerKind.Raid:
+                        OpenRaidSession(state);
+                        return;
+                    default:
+                        FinishCurrentTriggerCard(state);
+                        break;
+                }
+
+                check = state.PendingTriggerCheck;
+            }
+
+            if (check != null)
+            {
+                CompleteTriggerCheck(state);
+            }
+        }
+
+        private static bool OpenTargetSession(
+            MatchState state,
+            EffectSessionKind kind,
+            IEnumerable<CardState> candidates)
+        {
+            CardState[] cards = candidates.ToArray();
+            if (cards.Length == 0)
+            {
+                return false;
+            }
+
+            TriggerCheckState check = state.PendingTriggerCheck;
+            state.PendingEffectSession = new EffectSessionState(
+                $"{state.MatchId}:trigger-target:{check.CurrentTriggerInstanceId}",
+                check.DamagedPlayer,
+                1,
+                cards.Select(card => card.TopInstanceId),
+                kind);
+            return true;
+        }
+
+        private static void OpenRaidSession(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            CardState triggerCard = CurrentTriggerCard(state);
+            var candidates = new List<string> { triggerCard.TopInstanceId };
+            candidates.AddRange(player.FrontLine
+                .Concat(player.EnergyLine)
+                .Where(target => CanTriggerRaid(player, triggerCard, target))
+                .Select(target => target.TopInstanceId));
+            state.PendingEffectSession = new EffectSessionState(
+                $"{state.MatchId}:raid-trigger:{triggerCard.TopInstanceId}",
+                check.DamagedPlayer,
+                1,
+                candidates,
+                EffectSessionKind.RaidTriggerChoice);
+        }
+
+        private static void ResolveFinal(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            if (player.Life.Count != 0 || player.Deck.Count == 0)
+            {
+                return;
+            }
+
+            CardState card = player.Deck[0];
+            player.Deck.RemoveAt(0);
+            MoveStandalone(card, CardZone.Life);
+            player.Life.Add(card);
+        }
+
+        private static void MoveCurrentTriggerToHand(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            CardState card = CurrentTriggerCard(state);
+            player.RevealedLife.Remove(card);
+            MoveStandalone(card, CardZone.Hand);
+            player.Hand.Add(card);
+            check.CurrentTriggerInstanceId = null;
+            check.NextTriggerIndex++;
+        }
+
+        private static void FinishCurrentTriggerCard(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            CardState card = CurrentTriggerCard(state);
+            if (card != null)
+            {
+                MoveRevealedOutside(player, card);
+            }
+
+            state.PendingEffectSession = null;
+            check.CurrentTriggerInstanceId = null;
+            check.NextTriggerIndex++;
+        }
+
+        private static void CompleteTriggerCheck(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            foreach (CardState card in player.RevealedLife.ToArray())
+            {
+                MoveRevealedOutside(player, card);
+            }
+
+            if (player.Life.Count == 0)
+            {
+                UAAttackEngine.SetWinner(state, check.DamageSourcePlayer);
+            }
+
+            UAAttackEngine.FinishAttack(state);
+        }
+
+        private static CardState CurrentTriggerCard(MatchState state)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            return check == null ||
+                string.IsNullOrEmpty(check.CurrentTriggerInstanceId)
+                ? null
+                : state.Player(check.DamagedPlayer).RevealedLife
+                    .FirstOrDefault(card => string.Equals(
+                        card.TopInstanceId,
+                        check.CurrentTriggerInstanceId,
+                        StringComparison.Ordinal));
+        }
+
+        private static IEnumerable<CardState> FriendlyCharacters(
+            MatchState state)
+        {
+            PlayerMatchState player = state.Player(
+                state.PendingTriggerCheck.DamagedPlayer);
+            return player.FrontLine.Concat(player.EnergyLine)
+                .Where(card =>
+                    card.TopDefinition.CardType == CardType.Character);
+        }
+
+        private static IEnumerable<CardState> EnemyFront(MatchState state)
+        {
+            return state.Player(state.PendingTriggerCheck.DamageSourcePlayer)
+                .FrontLine;
+        }
+
+        private static int CurrentBp(CardState card)
+        {
+            return card.TopDefinition.BP +
+                card.Modifiers.Sum(modifier => modifier.BPDelta);
+        }
+
+        private static CardState FindFieldCard(
+            PlayerMatchState player,
+            string instanceId)
+        {
+            return player.FrontLine.Concat(player.EnergyLine)
+                .FirstOrDefault(card => string.Equals(
+                    card.TopInstanceId,
+                    instanceId,
+                    StringComparison.Ordinal));
+        }
+
+        private static bool CanTriggerRaid(
+            PlayerMatchState player,
+            CardState raidCard,
+            CardState target)
+        {
+            if (raidCard == null || target == null ||
+                raidCard.TopDefinition.CardType != CardType.Character ||
+                target.TopDefinition.CardType != CardType.Character ||
+                target.RaidStack.Count != 1 ||
+                !raidCard.TopDefinition.HasKeyword(Keyword.Raid) ||
+                raidCard.TopDefinition.RaidRequirement == null ||
+                !UAEnergyCalculator.CanMeetEnergy(
+                    player,
+                    raidCard.TopDefinition.EnergyRequirement) ||
+                (target.Zone == CardZone.EnergyLine &&
+                    player.FrontLine.Count >= 4))
+            {
+                return false;
+            }
+
+            RaidRequirement requirement =
+                raidCard.TopDefinition.RaidRequirement;
+            if (requirement.Kind == RaidRequirementKind.Name)
+            {
+                return string.Equals(
+                    target.TopDefinition.Name,
+                    requirement.Value,
+                    StringComparison.Ordinal);
+            }
+
+            return target.TopDefinition.Traits
+                .Split(new[] { '/', ',', '・', ';', '|' },
+                    StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .Contains(requirement.Value, StringComparer.Ordinal);
+        }
+
+        private static void MoveRevealedOutside(
+            PlayerMatchState player,
+            CardState card)
+        {
+            player.RevealedLife.Remove(card);
+            MoveStandalone(card, CardZone.Outside);
+            player.Outside.Add(card);
+        }
+
+        private static void MoveStandalone(CardState card, CardZone zone)
+        {
+            card.Zone = zone;
+            card.Slot = -1;
+            card.Orientation = CardOrientation.Active;
+            card.Modifiers.Clear();
+        }
+
+        private static void NormalizeLine(
+            IList<CardState> line,
+            CardZone zone)
+        {
+            for (int index = 0; index < line.Count; index++)
+            {
+                line[index].Zone = zone;
+                line[index].Slot = index;
+            }
+        }
+    }
+}

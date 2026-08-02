@@ -38,6 +38,7 @@ namespace FYP.UA.MatchCore
     {
         ActivateMain,
         Blocker,
+        Damage,
         DoubleBlock,
         Impact,
         NullifyImpact,

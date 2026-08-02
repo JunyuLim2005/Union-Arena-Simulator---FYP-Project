@@ -20,8 +20,20 @@ namespace FYP.UA.MatchCore
             string triggerEffect,
             IEnumerable<Keyword> keywords = null,
             string name = "",
-            RaidRequirement raidRequirement = null)
+            RaidRequirement raidRequirement = null,
+            int impactDamage = 0,
+            int directDamage = 0)
         {
+            if (impactDamage < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(impactDamage));
+            }
+
+            if (directDamage < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(directDamage));
+            }
+
             CardId = cardId ?? throw new ArgumentNullException(nameof(cardId));
             CardType = cardType;
             BP = bp;
@@ -38,6 +50,8 @@ namespace FYP.UA.MatchCore
                 (keywords ?? Enumerable.Empty<Keyword>()).Distinct().ToArray());
             Name = name ?? string.Empty;
             RaidRequirement = raidRequirement;
+            ImpactDamage = impactDamage;
+            DirectDamage = directDamage;
         }
 
         public string CardId { get; }
@@ -65,6 +79,10 @@ namespace FYP.UA.MatchCore
         public string Name { get; }
 
         public RaidRequirement RaidRequirement { get; }
+
+        public int ImpactDamage { get; }
+
+        public int DirectDamage { get; }
 
         public bool HasKeyword(Keyword keyword)
         {

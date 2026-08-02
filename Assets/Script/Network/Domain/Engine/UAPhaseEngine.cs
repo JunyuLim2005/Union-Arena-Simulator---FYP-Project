@@ -22,6 +22,11 @@ namespace FYP.UA.MatchCore
                 return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
             }
 
+            if (state.Outcome != MatchOutcome.InProgress)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
+            }
+
             if (state.PendingDecision != null)
             {
                 return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
@@ -46,8 +51,16 @@ namespace FYP.UA.MatchCore
                     state.AttackStep = AttackStep.None;
                     break;
                 case UAPhase.Attack:
+                    if (state.PendingAttack != null &&
+                        state.AttackStep != AttackStep.AttackEnd)
+                    {
+                        return PhaseAdvanceResult.Reject(
+                            RejectReason.PendingDecision);
+                    }
+
                     state.Phase = UAPhase.End;
                     state.AttackStep = AttackStep.None;
+                    state.PendingAttack = null;
                     break;
                 case UAPhase.End:
                     RunEndPhase(state);
@@ -185,7 +198,13 @@ namespace FYP.UA.MatchCore
                 activePlayer.Value == 0 && player.TurnsStarted == 1;
             if (!isFirstPlayerFirstTurn)
             {
-                MatchSetupEngine.DrawTop(player);
+                if (!MatchSetupEngine.DrawTop(player))
+                {
+                    UAAttackEngine.SetWinner(
+                        state,
+                        state.OpponentOf(activePlayer));
+                    return;
+                }
             }
 
             if (player.Deck.Count > 0)
@@ -214,7 +233,8 @@ namespace FYP.UA.MatchCore
                     $"{state.MatchId}:hand-limit:{state.TurnNumber}",
                     state.ActivePlayer,
                     excessCards,
-                    player.Hand.Select(card => card.InstanceId));
+                    player.Hand.Select(card => card.InstanceId),
+                    EffectSessionKind.HandLimit);
                 return;
             }
 
@@ -240,12 +260,29 @@ namespace FYP.UA.MatchCore
             state.TimedEffects.RemoveAll(effect =>
                 effect.Owner == endingPlayer &&
                 effect.Expiry == EffectExpiry.EndOfTurn);
+            foreach (PlayerMatchState player in state.Players)
+            {
+                RemoveCardModifiers(player, EffectExpiry.EndOfTurn);
+            }
+            state.ClearDoubleBlockUsage();
             PlayerId nextPlayer = state.OpponentOf(endingPlayer);
             state.ActivePlayer = nextPlayer;
             state.Player(nextPlayer).TurnsStarted++;
             state.TurnNumber++;
             state.Phase = UAPhase.Start;
             state.AttackStep = AttackStep.None;
+        }
+
+        private static void RemoveCardModifiers(
+            PlayerMatchState player,
+            EffectExpiry expiry)
+        {
+            foreach (CardState card in player.FrontLine.Concat(
+                player.EnergyLine))
+            {
+                card.Modifiers.RemoveAll(modifier =>
+                    modifier.Expiry == expiry);
+            }
         }
     }
 }

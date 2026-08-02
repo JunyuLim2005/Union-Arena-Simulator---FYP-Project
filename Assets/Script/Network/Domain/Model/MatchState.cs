@@ -79,6 +79,18 @@ namespace FYP.UA.MatchCore
         ExtraDraw
     }
 
+    public enum EffectSessionKind
+    {
+        Generic,
+        HandLimit,
+        LifeDamageSelection,
+        LifeTriggerOrder,
+        ActiveTriggerTarget,
+        ColorTriggerTarget,
+        SpecialTriggerTarget,
+        RaidTriggerChoice
+    }
+
     public enum RejectReason
     {
         None,
@@ -138,7 +150,8 @@ namespace FYP.UA.MatchCore
             string id,
             PlayerId owner,
             int requiredSelectionCount,
-            IEnumerable<string> candidateInstanceIds)
+            IEnumerable<string> candidateInstanceIds,
+            EffectSessionKind kind = EffectSessionKind.Generic)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -147,7 +160,7 @@ namespace FYP.UA.MatchCore
                     nameof(id));
             }
 
-            if (requiredSelectionCount < 1)
+            if (requiredSelectionCount < 0)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(requiredSelectionCount));
@@ -168,6 +181,7 @@ namespace FYP.UA.MatchCore
 
             Id = id;
             Owner = owner;
+            Kind = kind;
             RequiredSelectionCount = requiredSelectionCount;
             CandidateInstanceIds = new ReadOnlyCollection<string>(candidates);
         }
@@ -176,9 +190,120 @@ namespace FYP.UA.MatchCore
 
         public PlayerId Owner { get; }
 
+        public EffectSessionKind Kind { get; }
+
         public int RequiredSelectionCount { get; }
 
         public IReadOnlyList<string> CandidateInstanceIds { get; }
+    }
+
+    public sealed class PendingAttackState
+    {
+        public PendingAttackState(
+            PlayerId attackingPlayer,
+            PlayerId defendingPlayer,
+            string attackerInstanceId)
+        {
+            if (string.IsNullOrWhiteSpace(attackerInstanceId))
+            {
+                throw new ArgumentException(
+                    "An attacker instance id is required.",
+                    nameof(attackerInstanceId));
+            }
+
+            AttackingPlayer = attackingPlayer;
+            DefendingPlayer = defendingPlayer;
+            AttackerInstanceId = attackerInstanceId;
+        }
+
+        public PlayerId AttackingPlayer { get; }
+
+        public PlayerId DefendingPlayer { get; }
+
+        public string AttackerInstanceId { get; }
+
+        public string BlockerInstanceId { get; internal set; }
+
+        public int DamageAmount { get; internal set; }
+
+        internal PendingAttackState DeepClone()
+        {
+            return new PendingAttackState(
+                AttackingPlayer,
+                DefendingPlayer,
+                AttackerInstanceId)
+            {
+                BlockerInstanceId = BlockerInstanceId,
+                DamageAmount = DamageAmount
+            };
+        }
+    }
+
+    public sealed class TriggerCheckState
+    {
+        private readonly List<string> revealedInstanceIds;
+        private readonly List<string> orderedTriggerInstanceIds;
+
+        public TriggerCheckState(
+            PlayerId damageSourcePlayer,
+            PlayerId damagedPlayer,
+            IEnumerable<string> revealedIds)
+        {
+            if (revealedIds == null)
+            {
+                throw new ArgumentNullException(nameof(revealedIds));
+            }
+
+            string[] ids = revealedIds.ToArray();
+            if (ids.Length == 0 ||
+                ids.Any(string.IsNullOrWhiteSpace) ||
+                ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+            {
+                throw new ArgumentException(
+                    "A Trigger Check requires unique revealed card ids.",
+                    nameof(revealedIds));
+            }
+
+            DamageSourcePlayer = damageSourcePlayer;
+            DamagedPlayer = damagedPlayer;
+            revealedInstanceIds = new List<string>(ids);
+            orderedTriggerInstanceIds = new List<string>();
+        }
+
+        public PlayerId DamageSourcePlayer { get; }
+
+        public PlayerId DamagedPlayer { get; }
+
+        public IReadOnlyList<string> RevealedInstanceIds =>
+            revealedInstanceIds;
+
+        public IReadOnlyList<string> OrderedTriggerInstanceIds =>
+            orderedTriggerInstanceIds;
+
+        public int NextTriggerIndex { get; internal set; }
+
+        public string CurrentTriggerInstanceId { get; internal set; }
+
+        internal void SetOrder(IEnumerable<string> orderedIds)
+        {
+            orderedTriggerInstanceIds.Clear();
+            orderedTriggerInstanceIds.AddRange(orderedIds);
+            NextTriggerIndex = 0;
+            CurrentTriggerInstanceId = null;
+        }
+
+        internal TriggerCheckState DeepClone()
+        {
+            var clone = new TriggerCheckState(
+                DamageSourcePlayer,
+                DamagedPlayer,
+                revealedInstanceIds);
+            clone.orderedTriggerInstanceIds.AddRange(
+                orderedTriggerInstanceIds);
+            clone.NextTriggerIndex = NextTriggerIndex;
+            clone.CurrentTriggerInstanceId = CurrentTriggerInstanceId;
+            return clone;
+        }
     }
 
     public sealed class TimedEffectState
@@ -259,6 +384,8 @@ namespace FYP.UA.MatchCore
         private readonly List<int> randomBounds = new List<int>();
         private readonly List<string> processedActionIds =
             new List<string>();
+        private readonly List<string> doubleBlockUsedInstanceIds =
+            new List<string>();
 
         internal MatchState(
             string matchId,
@@ -302,12 +429,19 @@ namespace FYP.UA.MatchCore
 
         public EffectSessionState PendingEffectSession { get; internal set; }
 
+        public PendingAttackState PendingAttack { get; internal set; }
+
+        public TriggerCheckState PendingTriggerCheck { get; internal set; }
+
         public List<TimedEffectState> TimedEffects { get; } =
             new List<TimedEffectState>();
 
         public IReadOnlyList<int> RandomDrawBounds => randomBounds;
 
         public IReadOnlyList<string> ProcessedActionIds => processedActionIds;
+
+        public IReadOnlyList<string> DoubleBlockUsedInstanceIds =>
+            doubleBlockUsedInstanceIds;
 
         public IReadOnlyList<PlayerMatchState> Players => players;
 
@@ -365,11 +499,15 @@ namespace FYP.UA.MatchCore
                 Outcome = Outcome,
                 WinnerPlayer = WinnerPlayer,
                 PendingDecision = CloneDecision(PendingDecision),
-                PendingEffectSession = CloneSession(PendingEffectSession)
+                PendingEffectSession = CloneSession(PendingEffectSession),
+                PendingAttack = PendingAttack?.DeepClone(),
+                PendingTriggerCheck = PendingTriggerCheck?.DeepClone()
             };
 
             clone.randomBounds.AddRange(randomBounds);
             clone.processedActionIds.AddRange(processedActionIds);
+            clone.doubleBlockUsedInstanceIds.AddRange(
+                doubleBlockUsedInstanceIds);
             foreach (TimedEffectState effect in TimedEffects)
             {
                 clone.TimedEffects.Add(new TimedEffectState(
@@ -404,6 +542,8 @@ namespace FYP.UA.MatchCore
             WinnerPlayer = source.WinnerPlayer;
             PendingDecision = CloneDecision(source.PendingDecision);
             PendingEffectSession = CloneSession(source.PendingEffectSession);
+            PendingAttack = source.PendingAttack?.DeepClone();
+            PendingTriggerCheck = source.PendingTriggerCheck?.DeepClone();
 
             CopyPlayer(players[0], source.players[0]);
             CopyPlayer(players[1], source.players[1]);
@@ -412,6 +552,9 @@ namespace FYP.UA.MatchCore
             randomBounds.AddRange(source.randomBounds);
             processedActionIds.Clear();
             processedActionIds.AddRange(source.processedActionIds);
+            doubleBlockUsedInstanceIds.Clear();
+            doubleBlockUsedInstanceIds.AddRange(
+                source.doubleBlockUsedInstanceIds);
             TimedEffects.Clear();
             foreach (TimedEffectState effect in source.TimedEffects)
             {
@@ -425,6 +568,24 @@ namespace FYP.UA.MatchCore
         internal void RecordProcessedAction(string actionId)
         {
             processedActionIds.Add(actionId);
+        }
+
+        internal bool RecordFirstDoubleBlock(string instanceId)
+        {
+            if (doubleBlockUsedInstanceIds.Contains(
+                    instanceId,
+                    StringComparer.Ordinal))
+            {
+                return false;
+            }
+
+            doubleBlockUsedInstanceIds.Add(instanceId);
+            return true;
+        }
+
+        internal void ClearDoubleBlockUsage()
+        {
+            doubleBlockUsedInstanceIds.Clear();
         }
 
         private static PendingDecisionState CloneDecision(
@@ -444,7 +605,8 @@ namespace FYP.UA.MatchCore
                     source.Id,
                     source.Owner,
                     source.RequiredSelectionCount,
-                    source.CandidateInstanceIds);
+                    source.CandidateInstanceIds,
+                    source.Kind);
         }
 
         private static PlayerMatchState ClonePlayer(PlayerMatchState source)
@@ -470,6 +632,7 @@ namespace FYP.UA.MatchCore
             CopyCards(destination.Deck, source.Deck);
             CopyCards(destination.Hand, source.Hand);
             CopyCards(destination.Life, source.Life);
+            CopyCards(destination.RevealedLife, source.RevealedLife);
             CopyCards(destination.FrontLine, source.FrontLine);
             CopyCards(destination.EnergyLine, source.EnergyLine);
             CopyCards(destination.Outside, source.Outside);

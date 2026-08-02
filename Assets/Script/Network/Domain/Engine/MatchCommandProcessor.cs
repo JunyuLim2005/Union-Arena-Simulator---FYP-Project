@@ -7,6 +7,8 @@ namespace FYP.UA.MatchCore
     public sealed class MatchCommandProcessor
     {
         private static readonly UAPlayEngine PlayEngine = new UAPlayEngine();
+        private static readonly UAAttackEngine AttackEngine =
+            new UAAttackEngine();
 
         public CommandResult Process(
             MatchState state,
@@ -113,6 +115,12 @@ namespace FYP.UA.MatchCore
             if (state.PendingDecision != null)
             {
                 return state.PendingDecision.Player;
+            }
+
+            if (state.PendingAttack != null &&
+                state.AttackStep == AttackStep.AwaitingBlock)
+            {
+                return state.PendingAttack.DefendingPlayer;
             }
 
             return state.ActivePlayer;
@@ -236,6 +244,71 @@ namespace FYP.UA.MatchCore
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
+            if (command is DeclareAttackCommand attack)
+            {
+                RuleResult result = AttackEngine.DeclareAttack(
+                    state,
+                    actor,
+                    attack.AttackerInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is DeclareBlockCommand block)
+            {
+                RuleResult result = AttackEngine.DeclareBlock(
+                    state,
+                    actor,
+                    block.BlockerInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is PassBlockCommand)
+            {
+                RuleResult result = AttackEngine.PassBlock(state, actor);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is SelectLifeCardsCommand selectLife)
+            {
+                RuleResult result = AttackEngine.SelectLifeCards(
+                    state,
+                    actor,
+                    selectLife.EffectSessionId,
+                    selectLife.SelectedInstanceIds);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is OrderLifeTriggersCommand orderTriggers)
+            {
+                RuleResult result = UATriggerEngine.OrderLifeTriggers(
+                    state,
+                    actor,
+                    orderTriggers.EffectSessionId,
+                    orderTriggers.OrderedTriggerInstanceIds);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is ResolveTriggerTargetCommand triggerTarget)
+            {
+                RuleResult result = UATriggerEngine.ResolveTriggerTarget(
+                    state,
+                    actor,
+                    triggerTarget.EffectSessionId,
+                    triggerTarget.TargetInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is ResolveRaidTriggerCommand raidTrigger)
+            {
+                RuleResult result = UATriggerEngine.ResolveRaidTrigger(
+                    state,
+                    actor,
+                    raidTrigger.EffectSessionId,
+                    raidTrigger.Choice,
+                    raidTrigger.TargetInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
             return DispatchResult.Reject(RejectReason.InvalidCommand);
         }
 
@@ -303,6 +376,43 @@ namespace FYP.UA.MatchCore
                     move.Moves.Select(item =>
                         item.TopInstanceId + ">" + item.TargetZone));
             }
+            else if (command is DeclareAttackCommand attack)
+            {
+                eventType = MatchEventType.AttackDeclared;
+                payload = attack.AttackerInstanceId;
+            }
+            else if (command is DeclareBlockCommand block)
+            {
+                eventType = MatchEventType.BlockDeclared;
+                payload = block.BlockerInstanceId;
+            }
+            else if (command is PassBlockCommand)
+            {
+                eventType = MatchEventType.BlockPassed;
+                payload = string.Empty;
+            }
+            else if (command is SelectLifeCardsCommand selectLife)
+            {
+                eventType = MatchEventType.LifeCardsSelected;
+                payload = string.Join(",", selectLife.SelectedInstanceIds);
+            }
+            else if (command is OrderLifeTriggersCommand orderTriggers)
+            {
+                eventType = MatchEventType.LifeTriggersOrdered;
+                payload = string.Join(",",
+                    orderTriggers.OrderedTriggerInstanceIds);
+            }
+            else if (command is ResolveTriggerTargetCommand triggerTarget)
+            {
+                eventType = MatchEventType.TriggerChoiceResolved;
+                payload = triggerTarget.TargetInstanceId;
+            }
+            else if (command is ResolveRaidTriggerCommand raidTrigger)
+            {
+                eventType = MatchEventType.TriggerChoiceResolved;
+                payload = raidTrigger.Choice + ">" +
+                    (raidTrigger.TargetInstanceId ?? string.Empty);
+            }
             else
             {
                 throw new InvalidOperationException(
@@ -314,6 +424,18 @@ namespace FYP.UA.MatchCore
                 1,
                 eventType,
                 payload));
+            if (before.Outcome == MatchOutcome.InProgress &&
+                after.Outcome != MatchOutcome.InProgress)
+            {
+                events.Add(new MatchEvent(
+                    after.Revision,
+                    2,
+                    MatchEventType.MatchEnded,
+                    after.WinnerPlayer.HasValue
+                        ? $"winner={after.WinnerPlayer.Value.Value}"
+                        : "winner=draw"));
+            }
+
             return events;
         }
 
@@ -370,6 +492,30 @@ namespace FYP.UA.MatchCore
                     "Only one player input gate may be pending.");
             }
 
+            if (state.PendingEffectSession != null &&
+                (!Enum.IsDefined(
+                    typeof(EffectSessionKind),
+                    state.PendingEffectSession.Kind) ||
+                 state.PendingEffectSession.CandidateInstanceIds.Any(
+                     string.IsNullOrWhiteSpace) ||
+                 state.PendingEffectSession.CandidateInstanceIds
+                     .Distinct(StringComparer.Ordinal).Count() !=
+                 state.PendingEffectSession.CandidateInstanceIds.Count))
+            {
+                throw new InvalidOperationException(
+                    "Effect sessions must be canonical.");
+            }
+
+            if (state.DoubleBlockUsedInstanceIds.Any(
+                    string.IsNullOrWhiteSpace) ||
+                state.DoubleBlockUsedInstanceIds
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                state.DoubleBlockUsedInstanceIds.Count)
+            {
+                throw new InvalidOperationException(
+                    "Double Block usage ids must be unique.");
+            }
+
             if (state.RandomDrawBounds.Any(bound => bound <= 0))
             {
                 throw new InvalidOperationException(
@@ -396,6 +542,7 @@ namespace FYP.UA.MatchCore
             var instanceIds = new HashSet<string>(StringComparer.Ordinal);
             AssertPlayer(state.Player(0), instanceIds);
             AssertPlayer(state.Player(1), instanceIds);
+            AssertCombat(state);
         }
 
         private static void AssertPlayer(
@@ -414,6 +561,10 @@ namespace FYP.UA.MatchCore
             AssertZone(player.Deck, CardZone.Deck, instanceIds);
             AssertZone(player.Hand, CardZone.Hand, instanceIds);
             AssertZone(player.Life, CardZone.Life, instanceIds);
+            AssertZone(
+                player.RevealedLife,
+                CardZone.RevealedLife,
+                instanceIds);
             AssertZone(player.FrontLine, CardZone.FrontLine, instanceIds);
             AssertZone(player.EnergyLine, CardZone.EnergyLine, instanceIds);
             AssertZone(player.Outside, CardZone.Outside, instanceIds);
@@ -421,6 +572,63 @@ namespace FYP.UA.MatchCore
 
             AssertLine(player.FrontLine, CardZone.FrontLine);
             AssertLine(player.EnergyLine, CardZone.EnergyLine);
+        }
+
+        private static void AssertCombat(MatchState state)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            TriggerCheckState trigger = state.PendingTriggerCheck;
+            if (attack == null)
+            {
+                if (state.AttackStep != AttackStep.None || trigger != null)
+                {
+                    throw new InvalidOperationException(
+                        "Attack substeps require pending attack state.");
+                }
+
+                return;
+            }
+
+            if (state.Phase != UAPhase.Attack ||
+                attack.AttackingPlayer == attack.DefendingPlayer ||
+                state.OpponentOf(attack.AttackingPlayer) !=
+                    attack.DefendingPlayer ||
+                string.IsNullOrWhiteSpace(attack.AttackerInstanceId) ||
+                attack.DamageAmount < 0 ||
+                state.AttackStep == AttackStep.None)
+            {
+                throw new InvalidOperationException(
+                    "Pending attack state is not canonical.");
+            }
+
+            if (trigger == null)
+            {
+                return;
+            }
+
+            PlayerMatchState damaged = state.Player(trigger.DamagedPlayer);
+            if (trigger.DamageSourcePlayer != attack.AttackingPlayer ||
+                trigger.DamagedPlayer != attack.DefendingPlayer ||
+                trigger.RevealedInstanceIds.Count == 0 ||
+                trigger.RevealedInstanceIds.Any(string.IsNullOrWhiteSpace) ||
+                trigger.RevealedInstanceIds
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                    trigger.RevealedInstanceIds.Count ||
+                trigger.OrderedTriggerInstanceIds.Any(id =>
+                    !trigger.RevealedInstanceIds.Contains(
+                        id,
+                        StringComparer.Ordinal)) ||
+                (!string.IsNullOrEmpty(trigger.CurrentTriggerInstanceId) &&
+                    damaged.RevealedLife.All(card =>
+                        card.TopInstanceId !=
+                            trigger.CurrentTriggerInstanceId)) ||
+                trigger.NextTriggerIndex < 0 ||
+                trigger.NextTriggerIndex >
+                    trigger.OrderedTriggerInstanceIds.Count)
+            {
+                throw new InvalidOperationException(
+                    "Trigger Check state is not canonical.");
+            }
         }
 
         private static void AssertZone(

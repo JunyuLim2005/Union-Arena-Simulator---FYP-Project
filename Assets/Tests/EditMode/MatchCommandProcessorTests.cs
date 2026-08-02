@@ -214,6 +214,39 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void DeclinedExtraDrawCommitsThroughProcessorWithoutPayment()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(processor.Process(
+                state,
+                state.ActivePlayer,
+                Advance(state, "open-decline", 0)).Accepted, Is.True);
+            int handBefore = state.Player(0).Hand.Count;
+            int apBefore = state.Player(0).AvailableActionPoints;
+
+            CommandResult result = processor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "decline-extra-draw",
+                    state.Revision,
+                    new DecideExtraDrawCommand(false)));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Events.Select(item => item.EventType),
+                Is.EqualTo(new[]
+                {
+                    MatchEventType.CommandApplied,
+                    MatchEventType.ExtraDrawDecided
+                }));
+            Assert.That(state.Player(0).Hand, Has.Count.EqualTo(handBefore));
+            Assert.That(state.Player(0).AvailableActionPoints,
+                Is.EqualTo(apBefore));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Move));
+        }
+
+        [Test]
         public void WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
@@ -593,6 +626,7 @@ namespace FYP.UA.MatchCore.Tests
                 : -1);
             Add(writer, state.RandomDrawBounds);
             Add(writer, state.ProcessedActionIds);
+            Add(writer, state.DoubleBlockUsedInstanceIds);
 
             if (state.PendingDecision == null)
             {
@@ -612,8 +646,37 @@ namespace FYP.UA.MatchCore.Tests
             {
                 Add(writer, state.PendingEffectSession.Id);
                 Add(writer, state.PendingEffectSession.Owner.Value);
+                Add(writer, (int)state.PendingEffectSession.Kind);
                 Add(writer, state.PendingEffectSession.RequiredSelectionCount);
                 Add(writer, state.PendingEffectSession.CandidateInstanceIds);
+            }
+
+            if (state.PendingAttack == null)
+            {
+                Add(writer, "no-attack");
+            }
+            else
+            {
+                Add(writer, state.PendingAttack.AttackingPlayer.Value);
+                Add(writer, state.PendingAttack.DefendingPlayer.Value);
+                Add(writer, state.PendingAttack.AttackerInstanceId);
+                Add(writer, state.PendingAttack.BlockerInstanceId);
+                Add(writer, state.PendingAttack.DamageAmount);
+            }
+
+            if (state.PendingTriggerCheck == null)
+            {
+                Add(writer, "no-trigger-check");
+            }
+            else
+            {
+                Add(writer, state.PendingTriggerCheck.DamageSourcePlayer.Value);
+                Add(writer, state.PendingTriggerCheck.DamagedPlayer.Value);
+                Add(writer, state.PendingTriggerCheck.RevealedInstanceIds);
+                Add(writer,
+                    state.PendingTriggerCheck.OrderedTriggerInstanceIds);
+                Add(writer, state.PendingTriggerCheck.NextTriggerIndex);
+                Add(writer, state.PendingTriggerCheck.CurrentTriggerInstanceId);
             }
 
             foreach (TimedEffectState effect in state.TimedEffects)
@@ -632,6 +695,7 @@ namespace FYP.UA.MatchCore.Tests
                 AddZone(writer, player.Deck);
                 AddZone(writer, player.Hand);
                 AddZone(writer, player.Life);
+                AddZone(writer, player.RevealedLife);
                 AddZone(writer, player.FrontLine);
                 AddZone(writer, player.EnergyLine);
                 AddZone(writer, player.Outside);

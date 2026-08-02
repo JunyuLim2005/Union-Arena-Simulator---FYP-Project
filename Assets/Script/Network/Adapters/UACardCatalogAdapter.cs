@@ -70,7 +70,9 @@ namespace FYP.UA.Network.Adapters
                 template.TriggerEffect,
                 UACardAbilityParser.ParseKeywords(effects),
                 template.Name,
-                UACardAbilityParser.ParseRaidRequirement(effects));
+                UACardAbilityParser.ParseRaidRequirement(effects),
+                UACardAbilityParser.ParseImpactDamage(effects),
+                UACardAbilityParser.ParseDirectDamage(effects));
         }
 
         private static UACardTemplate FindTemplate(

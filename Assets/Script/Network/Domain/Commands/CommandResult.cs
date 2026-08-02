@@ -14,7 +14,14 @@ namespace FYP.UA.MatchCore
         HandLimitResolved,
         CardPlayed,
         RaidPerformed,
-        CardsMoved
+        CardsMoved,
+        AttackDeclared,
+        BlockDeclared,
+        BlockPassed,
+        LifeCardsSelected,
+        LifeTriggersOrdered,
+        TriggerChoiceResolved,
+        MatchEnded
     }
 
     public sealed class MatchEvent

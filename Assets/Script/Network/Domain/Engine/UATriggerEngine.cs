@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace FYP.UA.MatchCore
@@ -23,8 +24,9 @@ namespace FYP.UA.MatchCore
             }
 
             state.PendingEffectSession = new EffectSessionState(
-                $"{state.MatchId}:trigger-order:{state.TurnNumber}:" +
-                    string.Join("-", check.RevealedInstanceIds),
+                state.NextSessionId(
+                    $"trigger-order:{state.TurnNumber}:" +
+                    string.Join("-", check.RevealedInstanceIds)),
                 check.DamagedPlayer,
                 0,
                 triggerIds,
@@ -170,7 +172,8 @@ namespace FYP.UA.MatchCore
             PlayerId actor,
             string sessionId,
             RaidTriggerChoice choice,
-            string targetInstanceId)
+            string targetInstanceId,
+            string replacementInstanceId)
         {
             if (state == null)
             {
@@ -198,13 +201,25 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidState);
             }
 
+            string choiceToken = RaidChoiceToken(
+                choice,
+                targetInstanceId,
+                replacementInstanceId);
+            if (!session.CandidateInstanceIds.Contains(
+                    choiceToken,
+                    StringComparer.Ordinal))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
             if (choice == RaidTriggerChoice.AddToHand)
             {
                 player.RevealedLife.Remove(triggerCard);
                 MoveStandalone(triggerCard, CardZone.Hand);
                 player.Hand.Add(triggerCard);
             }
-            else if (choice == RaidTriggerChoice.PerformRaid)
+            else if (choice == RaidTriggerChoice.PerformRaidStay ||
+                choice == RaidTriggerChoice.PerformRaidMoveToFront)
             {
                 CardState target = FindFieldCard(player, targetInstanceId);
                 if (!CanTriggerRaid(player, triggerCard, target))
@@ -212,11 +227,49 @@ namespace FYP.UA.MatchCore
                     return RuleResult.Reject(RejectReason.InvalidTarget);
                 }
 
+                bool moveToFront =
+                    choice == RaidTriggerChoice.PerformRaidMoveToFront;
+                CardState replacement = null;
+                if (moveToFront)
+                {
+                    if (target.Zone != CardZone.EnergyLine)
+                    {
+                        return RuleResult.Reject(RejectReason.InvalidTarget);
+                    }
+
+                    if (player.FrontLine.Count >= 4)
+                    {
+                        replacement = player.FrontLine.FirstOrDefault(card =>
+                            string.Equals(
+                                card.TopInstanceId,
+                                replacementInstanceId,
+                                StringComparison.Ordinal));
+                        if (replacement == null)
+                        {
+                            return RuleResult.Reject(
+                                RejectReason.InvalidTarget);
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(replacementInstanceId))
+                    {
+                        return RuleResult.Reject(RejectReason.InvalidTarget);
+                    }
+                }
+                else if (!string.IsNullOrEmpty(replacementInstanceId))
+                {
+                    return RuleResult.Reject(RejectReason.InvalidTarget);
+                }
+
+                if (replacement != null)
+                {
+                    RemoveLineCardToRemoval(state, player, replacement);
+                }
+
                 player.RevealedLife.Remove(triggerCard);
                 target.Modifiers.Clear();
                 target.AddRaidLayer(triggerCard);
                 target.Orientation = CardOrientation.Active;
-                if (target.Zone == CardZone.EnergyLine)
+                if (moveToFront)
                 {
                     player.EnergyLine.Remove(target);
                     target.Zone = CardZone.FrontLine;
@@ -235,17 +288,6 @@ namespace FYP.UA.MatchCore
             check.NextTriggerIndex++;
             ResolveUntilInput(state);
             return RuleResult.Accept();
-        }
-
-        public static void ResolveChosenTrigger(
-            MatchState state,
-            string triggerInstanceId)
-        {
-            TriggerCheckState check = state?.PendingTriggerCheck ??
-                throw new InvalidOperationException("No Trigger Check exists.");
-            check.SetOrder(new[] { triggerInstanceId });
-            state.PendingEffectSession = null;
-            ResolveUntilInput(state);
         }
 
         private static void ResolveUntilInput(MatchState state)
@@ -346,7 +388,8 @@ namespace FYP.UA.MatchCore
 
             TriggerCheckState check = state.PendingTriggerCheck;
             state.PendingEffectSession = new EffectSessionState(
-                $"{state.MatchId}:trigger-target:{check.CurrentTriggerInstanceId}",
+                state.NextSessionId(
+                    $"trigger-target:{check.CurrentTriggerInstanceId}"),
                 check.DamagedPlayer,
                 1,
                 cards.Select(card => card.TopInstanceId),
@@ -359,13 +402,46 @@ namespace FYP.UA.MatchCore
             TriggerCheckState check = state.PendingTriggerCheck;
             PlayerMatchState player = state.Player(check.DamagedPlayer);
             CardState triggerCard = CurrentTriggerCard(state);
-            var candidates = new List<string> { triggerCard.TopInstanceId };
-            candidates.AddRange(player.FrontLine
+            var candidates = new List<string>
+            {
+                RaidChoiceToken(
+                    RaidTriggerChoice.AddToHand,
+                    null,
+                    null)
+            };
+            CardState[] eligibleTargets = player.FrontLine
                 .Concat(player.EnergyLine)
                 .Where(target => CanTriggerRaid(player, triggerCard, target))
-                .Select(target => target.TopInstanceId));
+                .ToArray();
+            foreach (CardState target in eligibleTargets)
+            {
+                candidates.Add(RaidChoiceToken(
+                    RaidTriggerChoice.PerformRaidStay,
+                    target.TopInstanceId,
+                    null));
+                if (target.Zone != CardZone.EnergyLine)
+                {
+                    continue;
+                }
+
+                if (player.FrontLine.Count < 4)
+                {
+                    candidates.Add(RaidChoiceToken(
+                        RaidTriggerChoice.PerformRaidMoveToFront,
+                        target.TopInstanceId,
+                        null));
+                    continue;
+                }
+
+                candidates.AddRange(player.FrontLine.Select(replacement =>
+                    RaidChoiceToken(
+                        RaidTriggerChoice.PerformRaidMoveToFront,
+                        target.TopInstanceId,
+                        replacement.TopInstanceId)));
+            }
             state.PendingEffectSession = new EffectSessionState(
-                $"{state.MatchId}:raid-trigger:{triggerCard.TopInstanceId}",
+                state.NextSessionId(
+                    $"raid-trigger:{triggerCard.TopInstanceId}"),
                 check.DamagedPlayer,
                 1,
                 candidates,
@@ -482,36 +558,58 @@ namespace FYP.UA.MatchCore
             CardState raidCard,
             CardState target)
         {
-            if (raidCard == null || target == null ||
-                raidCard.TopDefinition.CardType != CardType.Character ||
-                target.TopDefinition.CardType != CardType.Character ||
-                target.RaidStack.Count != 1 ||
-                !raidCard.TopDefinition.HasKeyword(Keyword.Raid) ||
-                raidCard.TopDefinition.RaidRequirement == null ||
+            if (!UARaidEligibility.IsEligibleBase(raidCard, target) ||
                 !UAEnergyCalculator.CanMeetEnergy(
                     player,
-                    raidCard.TopDefinition.EnergyRequirement) ||
-                (target.Zone == CardZone.EnergyLine &&
-                    player.FrontLine.Count >= 4))
+                    raidCard.TopDefinition.EnergyRequirement))
             {
                 return false;
             }
 
-            RaidRequirement requirement =
-                raidCard.TopDefinition.RaidRequirement;
-            if (requirement.Kind == RaidRequirementKind.Name)
+            return true;
+        }
+
+        private static string RaidChoiceToken(
+            RaidTriggerChoice choice,
+            string targetInstanceId,
+            string replacementInstanceId)
+        {
+            return string.Join(
+                "|",
+                ((int)choice).ToString(CultureInfo.InvariantCulture),
+                EncodeNullableToken(targetInstanceId),
+                EncodeNullableToken(replacementInstanceId));
+        }
+
+        private static string EncodeNullableToken(string value)
+        {
+            return value == null
+                ? "-1:"
+                : value.Length.ToString(CultureInfo.InvariantCulture) +
+                    ":" + value;
+        }
+
+        private static void RemoveLineCardToRemoval(
+            MatchState state,
+            PlayerMatchState controller,
+            CardState card)
+        {
+            controller.FrontLine.Remove(card);
+            foreach (CardState physical in card.SplitRaidStack(
+                CardZone.Removed))
             {
-                return string.Equals(
-                    target.TopDefinition.Name,
-                    requirement.Value,
-                    StringComparison.Ordinal);
+                PlayerMatchState owner = state.Player(physical.Owner);
+                if (physical.Zone == CardZone.Removed)
+                {
+                    owner.Removed.Add(physical);
+                }
+                else
+                {
+                    owner.Outside.Add(physical);
+                }
             }
 
-            return target.TopDefinition.Traits
-                .Split(new[] { '/', ',', '・', ';', '|' },
-                    StringSplitOptions.RemoveEmptyEntries)
-                .Select(item => item.Trim())
-                .Contains(requirement.Value, StringComparer.Ordinal);
+            NormalizeLine(controller.FrontLine, CardZone.FrontLine);
         }
 
         private static void MoveRevealedOutside(

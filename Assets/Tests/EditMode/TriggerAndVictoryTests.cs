@@ -316,6 +316,293 @@ namespace FYP.UA.MatchCore.Tests
             }
         }
 
+        [Test]
+        public void TriggerSessionsUseOneMonotonicSequenceAndRejectOldModal()
+        {
+            MatchState state = CreateDirectDamageMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Active);
+            AddRemainingLife(state, 1);
+            AddFrontCharacter(state, 1, "sequence-target", 1000);
+            OpenLifeSelection(state);
+            EffectSessionState lifeSelection = state.PendingEffectSession;
+            string draw = state.Player(1).Life.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
+            string active = state.Player(1).Life.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
+            Process(state, new PlayerId(0), "sequence-reveal",
+                new SelectLifeCardsCommand(
+                    lifeSelection.Id,
+                    new[] { draw, active }));
+            EffectSessionState order = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "sequence-order",
+                new OrderLifeTriggersCommand(order.Id, new[] { draw, active }));
+            EffectSessionState target = state.PendingEffectSession;
+
+            Assert.That(lifeSelection.Id, Does.EndWith(":s1"));
+            Assert.That(order.Id, Does.EndWith(":s2"));
+            Assert.That(target.Id, Does.EndWith(":s3"));
+            Assert.That(state.SessionSequence, Is.EqualTo(3));
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult stale = Process(
+                state,
+                new PlayerId(1),
+                "stale-modal",
+                new ResolveTriggerTargetCommand(
+                    order.Id,
+                    "sequence-target"));
+
+            Assert.That(stale.Accepted, Is.False);
+            Assert.That(stale.Reason,
+                Is.EqualTo(RejectReason.EffectSessionMismatch));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void SameTriggerInstanceReopenedLaterGetsFreshSessionId()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithTriggers(state, TriggerKind.Active);
+            AddRemainingLife(state, 1);
+            AddRemainingLifeCard(state, 1, "second-remaining-life");
+            AddFrontCharacter(state, 1, "reused-trigger-target", 1000);
+            OpenLifeSelection(state);
+            EffectSessionState firstSelection = state.PendingEffectSession;
+            string triggerId = state.Player(1).Life.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
+            Process(state, new PlayerId(0), "first-reused-reveal",
+                new SelectLifeCardsCommand(
+                    firstSelection.Id,
+                    new[] { triggerId }));
+            EffectSessionState firstOrder = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "first-reused-order",
+                new OrderLifeTriggersCommand(
+                    firstOrder.Id,
+                    new[] { triggerId }));
+            EffectSessionState firstTarget = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "first-reused-target",
+                new ResolveTriggerTargetCommand(
+                    firstTarget.Id,
+                    "reused-trigger-target"));
+
+            CardState recycled = state.Player(1).Outside.Single(card =>
+                card.TopInstanceId == triggerId);
+            state.Player(1).Outside.Remove(recycled);
+            recycled.Zone = CardZone.Life;
+            state.Player(1).Life.Add(recycled);
+            state.Player(0).FrontLine.Single(card =>
+                    card.TopInstanceId == "damage-attacker").Orientation =
+                CardOrientation.Active;
+            OpenLifeSelection(state, "-reused-2");
+            EffectSessionState secondSelection = state.PendingEffectSession;
+            Process(state, new PlayerId(0), "second-reused-reveal",
+                new SelectLifeCardsCommand(
+                    secondSelection.Id,
+                    new[] { triggerId }));
+            EffectSessionState secondOrder = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "second-reused-order",
+                new OrderLifeTriggersCommand(
+                    secondOrder.Id,
+                    new[] { triggerId }));
+            EffectSessionState secondTarget = state.PendingEffectSession;
+
+            Assert.That(secondTarget.Id, Is.Not.EqualTo(firstTarget.Id));
+            string before = CanonicalStateWriter.Write(state);
+            CommandResult stale = Process(
+                state,
+                new PlayerId(1),
+                "old-reused-target-modal",
+                new ResolveTriggerTargetCommand(
+                    firstTarget.Id,
+                    "reused-trigger-target"));
+            Assert.That(stale.Reason,
+                Is.EqualTo(RejectReason.EffectSessionMismatch));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void RaidTriggerNeverOffersPrintedRaidCharacterAsBase()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidTriggerId = ReplaceLifeWithRaidTrigger(state);
+            AddRemainingLife(state, 1);
+            AddNamedFrontCharacter(state, 1, "legal-rei", "綾波 レイ");
+            AddNamedFrontCharacter(
+                state,
+                1,
+                "printed-raid-rei",
+                "綾波 レイ",
+                raidPrinted: true);
+            AddNamedFrontCharacter(state, 1, "wrong-name", "碇 シンジ");
+            OpenLifeSelection(state);
+            EffectSessionState selection = state.PendingEffectSession;
+            Process(state, new PlayerId(0), "reveal-raid-base-check",
+                new SelectLifeCardsCommand(selection.Id, new[] { raidTriggerId }));
+            EffectSessionState order = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "order-raid-base-check",
+                new OrderLifeTriggersCommand(order.Id, new[] { raidTriggerId }));
+            EffectSessionState raid = state.PendingEffectSession;
+
+            Assert.That(raid.CandidateInstanceIds.Any(token =>
+                token.Contains("legal-rei")), Is.True);
+            Assert.That(raid.CandidateInstanceIds.Any(token =>
+                token.Contains("printed-raid-rei")), Is.False);
+            Assert.That(raid.CandidateInstanceIds.Any(token =>
+                token.Contains("wrong-name")), Is.False);
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult forged = Process(
+                state,
+                new PlayerId(1),
+                "forged-printed-raid-base",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidStay,
+                    "printed-raid-rei"));
+
+            Assert.That(forged.Accepted, Is.False);
+            Assert.That(forged.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void EnergyLineRaidCanStayWhenFrontLineIsFull()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(state);
+            AddRemainingLife(state, 1);
+            AddNamedEnergyCharacter(state, 1, "energy-rei", "綾波 レイ");
+            for (int index = 0; index < 4; index++)
+            {
+                AddNamedFrontCharacter(
+                    state, 1, "front-" + index, "front filler " + index);
+            }
+
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+            Assert.That(raid.CandidateInstanceIds.Any(token =>
+                token.Contains("energy-rei")), Is.True);
+            int apBefore = state.Player(1).AvailableActionPoints;
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "raid-stay-energy",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidStay,
+                    "energy-rei"));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Player(1).EnergyLine.Single().RaidStack.Count,
+                Is.EqualTo(2));
+            Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(4));
+            Assert.That(state.Player(1).AvailableActionPoints,
+                Is.EqualTo(apBefore), "Trigger Raid does not pay AP");
+        }
+
+        [Test]
+        public void EnergyLineRaidCanChooseToMoveIntoOpenFrontLine()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(state);
+            AddRemainingLife(state, 1);
+            AddNamedEnergyCharacter(state, 1, "moving-rei", "綾波 レイ");
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "raid-move-open-front",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidMoveToFront,
+                    "moving-rei"));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Player(1).EnergyLine, Is.Empty);
+            Assert.That(state.Player(1).FrontLine.Single().TopInstanceId,
+                Is.EqualTo(raidId));
+            Assert.That(state.Player(1).FrontLine.Single().RaidStack.Count,
+                Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FullFrontRaidMoveRequiresValidReplacementAtomically()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(state);
+            AddRemainingLife(state, 1);
+            AddNamedEnergyCharacter(state, 1, "full-rei", "綾波 レイ");
+            for (int index = 0; index < 4; index++)
+            {
+                AddNamedFrontCharacter(
+                    state, 1, "replace-" + index, "filler " + index);
+            }
+
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+            string before = CanonicalStateWriter.Write(state);
+            CommandResult invalid = Process(
+                state,
+                new PlayerId(1),
+                "raid-invalid-replacement",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidMoveToFront,
+                    "full-rei",
+                    "not-a-front-card"));
+
+            Assert.That(invalid.Accepted, Is.False);
+            Assert.That(invalid.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult valid = Process(
+                state,
+                new PlayerId(1),
+                "raid-valid-replacement",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidMoveToFront,
+                    "full-rei",
+                    "replace-2"));
+
+            Assert.That(valid.Accepted, Is.True);
+            Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(4));
+            Assert.That(state.Player(1).FrontLine.Select(card =>
+                    card.TopInstanceId),
+                Does.Contain(raidId));
+            Assert.That(state.Player(1).Removed.Select(card =>
+                    card.TopInstanceId),
+                Does.Contain("replace-2"));
+        }
+
+        [Test]
+        public void TriggerRaidStillChecksRequiredEnergyWithoutPayingAp()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(
+                state,
+                UACardDataParser.ParseRequiredEnergy("3赤1"));
+            AddRemainingLife(state, 1);
+            AddNamedEnergyCharacter(state, 1, "unfunded-rei", "綾波 レイ");
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+
+            Assert.That(raid.CandidateInstanceIds.Any(token =>
+                token.Contains("unfunded-rei")), Is.False);
+            string before = CanonicalStateWriter.Write(state);
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "unfunded-trigger-raid",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    RaidTriggerChoice.PerformRaidStay,
+                    "unfunded-rei"));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
         private void AssertTriggerChoiceSession(
             TriggerKind trigger,
             EffectSessionKind expectedKind)
@@ -376,16 +663,22 @@ namespace FYP.UA.MatchCore.Tests
             return state;
         }
 
-        private void OpenLifeSelection(MatchState state)
+        private void OpenLifeSelection(MatchState state, string actionSuffix = "")
         {
             CardState attacker = state.Player(0).FrontLine.Single(card =>
                 card.TopInstanceId == "damage-attacker");
-            Assert.That(Process(state, new PlayerId(0), "attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
-            Assert.That(Process(state, new PlayerId(1), "pass",
-                new PassBlockCommand()).Accepted,
-                Is.True);
+            CommandResult attack = Process(
+                state,
+                new PlayerId(0),
+                "attack" + actionSuffix,
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            Assert.That(attack.Accepted, Is.True, attack.Reason.ToString());
+            CommandResult pass = Process(
+                state,
+                new PlayerId(1),
+                "pass" + actionSuffix,
+                new PassBlockCommand());
+            Assert.That(pass.Accepted, Is.True, pass.Reason.ToString());
         }
 
         private static void ReplaceLifeWithTriggers(
@@ -417,6 +710,14 @@ namespace FYP.UA.MatchCore.Tests
 
         private static void AddRemainingLife(MatchState state, int playerIndex)
         {
+            AddRemainingLifeCard(state, playerIndex, "remaining-life");
+        }
+
+        private static void AddRemainingLifeCard(
+            MatchState state,
+            int playerIndex,
+            string instanceId)
+        {
             PlayerMatchState player = state.Player(playerIndex);
             var definition = new CardDefinition(
                 "TEST/REMAINING-LIFE",
@@ -430,10 +731,129 @@ namespace FYP.UA.MatchCore.Tests
                 TriggerKind.None,
                 string.Empty);
             player.Life.Add(new CardState(
-                "remaining-life",
+                instanceId,
                 definition,
                 player.Id,
                 CardZone.Life));
+        }
+
+        private static string ReplaceLifeWithRaidTrigger(
+            MatchState state,
+            EnergyRequirement requiredEnergy = null)
+        {
+            PlayerMatchState player = state.Player(1);
+            player.Life.Clear();
+            var definition = new CardDefinition(
+                "TEST/RAID-TRIGGER",
+                CardType.Character,
+                4000,
+                1,
+                requiredEnergy ?? EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.Raid,
+                "[レイド]",
+                new[] { Keyword.Raid },
+                "テスト零号機",
+                new RaidRequirement(
+                    RaidRequirementKind.Name,
+                    "綾波 レイ"));
+            const string instanceId = "raid-life-trigger";
+            player.Life.Add(new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.Life));
+            return instanceId;
+        }
+
+        private EffectSessionState OpenRaidTriggerSession(
+            MatchState state,
+            string raidTriggerId)
+        {
+            OpenLifeSelection(state);
+            EffectSessionState selection = state.PendingEffectSession;
+            Process(state, new PlayerId(0), "reveal-" + raidTriggerId,
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { raidTriggerId }));
+            EffectSessionState order = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "order-" + raidTriggerId,
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { raidTriggerId }));
+            return state.PendingEffectSession;
+        }
+
+        private static CardState AddNamedFrontCharacter(
+            MatchState state,
+            int playerIndex,
+            string instanceId,
+            string name,
+            bool raidPrinted = false)
+        {
+            PlayerMatchState player = state.Player(playerIndex);
+            var definition = new CardDefinition(
+                "TEST/NAMED/" + instanceId,
+                CardType.Character,
+                1000,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty,
+                raidPrinted ? new[] { Keyword.Raid } : null,
+                name,
+                raidPrinted
+                    ? new RaidRequirement(RaidRequirementKind.Name, name)
+                    : null);
+            var card = new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.FrontLine)
+            {
+                Slot = player.FrontLine.Count,
+                Orientation = CardOrientation.Active
+            };
+            player.FrontLine.Add(card);
+            return card;
+        }
+
+        private static CardState AddNamedEnergyCharacter(
+            MatchState state,
+            int playerIndex,
+            string instanceId,
+            string name)
+        {
+            PlayerMatchState player = state.Player(playerIndex);
+            var definition = new CardDefinition(
+                "TEST/NAMED/" + instanceId,
+                CardType.Character,
+                1000,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty,
+                null,
+                name);
+            var card = new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.EnergyLine)
+            {
+                Slot = player.EnergyLine.Count,
+                Orientation = CardOrientation.Active
+            };
+            player.EnergyLine.Add(card);
+            return card;
         }
 
         private static CardState AddFrontCharacter(

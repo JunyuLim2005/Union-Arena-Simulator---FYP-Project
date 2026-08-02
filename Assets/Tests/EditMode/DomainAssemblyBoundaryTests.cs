@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 
 namespace FYP.UA.MatchCore.Tests
@@ -12,6 +13,16 @@ namespace FYP.UA.MatchCore.Tests
                 .GetReferencedAssemblies().Select(x => x.Name).ToArray();
             Assert.That(names, Has.None.EqualTo("UnityEngine"));
             Assert.That(names, Has.None.EqualTo("Unity.Netcode.Runtime"));
+        }
+
+        [Test]
+        public void TriggerChoicesHaveNoPublicStateMutatingBypass()
+        {
+            MethodInfo bypass = typeof(UATriggerEngine).GetMethod(
+                "ResolveChosenTrigger",
+                BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(bypass, Is.Null);
         }
     }
 }

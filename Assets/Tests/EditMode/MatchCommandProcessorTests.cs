@@ -615,6 +615,7 @@ namespace FYP.UA.MatchCore.Tests
             var writer = new StringBuilder();
             Add(writer, state.MatchId);
             Add(writer, state.Revision);
+            Add(writer, state.SessionSequence);
             Add(writer, state.Seed);
             Add(writer, state.TurnNumber);
             Add(writer, state.ActivePlayer.Value);
@@ -660,7 +661,7 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer, state.PendingAttack.AttackingPlayer.Value);
                 Add(writer, state.PendingAttack.DefendingPlayer.Value);
                 Add(writer, state.PendingAttack.AttackerInstanceId);
-                Add(writer, state.PendingAttack.BlockerInstanceId);
+                Add(writer, (object)state.PendingAttack.BlockerInstanceId);
                 Add(writer, state.PendingAttack.DamageAmount);
             }
 
@@ -676,7 +677,8 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer,
                     state.PendingTriggerCheck.OrderedTriggerInstanceIds);
                 Add(writer, state.PendingTriggerCheck.NextTriggerIndex);
-                Add(writer, state.PendingTriggerCheck.CurrentTriggerInstanceId);
+                Add(writer,
+                    (object)state.PendingTriggerCheck.CurrentTriggerInstanceId);
             }
 
             foreach (TimedEffectState effect in state.TimedEffects)

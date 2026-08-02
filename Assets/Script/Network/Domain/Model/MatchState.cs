@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 
 namespace FYP.UA.MatchCore
@@ -411,6 +412,8 @@ namespace FYP.UA.MatchCore
 
         public long Revision { get; internal set; }
 
+        public long SessionSequence { get; internal set; }
+
         public int Seed { get; }
 
         public int TurnNumber { get; internal set; }
@@ -492,6 +495,7 @@ namespace FYP.UA.MatchCore
                 ClonePlayer(players[1]))
             {
                 Revision = Revision,
+                SessionSequence = SessionSequence,
                 TurnNumber = TurnNumber,
                 ActivePlayer = ActivePlayer,
                 Phase = Phase,
@@ -534,6 +538,7 @@ namespace FYP.UA.MatchCore
             }
 
             Revision = source.Revision;
+            SessionSequence = source.SessionSequence;
             TurnNumber = source.TurnNumber;
             ActivePlayer = source.ActivePlayer;
             Phase = source.Phase;
@@ -568,6 +573,20 @@ namespace FYP.UA.MatchCore
         internal void RecordProcessedAction(string actionId)
         {
             processedActionIds.Add(actionId);
+        }
+
+        internal string NextSessionId(string purpose)
+        {
+            if (string.IsNullOrWhiteSpace(purpose))
+            {
+                throw new ArgumentException(
+                    "A session purpose is required.",
+                    nameof(purpose));
+            }
+
+            SessionSequence = checked(SessionSequence + 1);
+            return $"{MatchId}:{purpose}:s" +
+                SessionSequence.ToString(CultureInfo.InvariantCulture);
         }
 
         internal bool RecordFirstDoubleBlock(string instanceId)

@@ -293,9 +293,9 @@ namespace FYP.UA.MatchCore
             }
 
             state.PendingEffectSession = new EffectSessionState(
-                $"{state.MatchId}:life-select:{state.TurnNumber}:" +
-                    $"r{state.Revision}:" +
-                    attack.AttackerInstanceId,
+                state.NextSessionId(
+                    $"life-select:{state.TurnNumber}:" +
+                    attack.AttackerInstanceId),
                 attack.AttackingPlayer,
                 revealCount,
                 defender.Life.Select(card => card.TopInstanceId),

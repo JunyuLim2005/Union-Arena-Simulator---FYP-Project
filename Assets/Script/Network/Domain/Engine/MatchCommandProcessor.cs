@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace FYP.UA.MatchCore
@@ -305,7 +306,8 @@ namespace FYP.UA.MatchCore
                     actor,
                     raidTrigger.EffectSessionId,
                     raidTrigger.Choice,
-                    raidTrigger.TargetInstanceId);
+                    raidTrigger.TargetInstanceId,
+                    raidTrigger.ReplacementInstanceId);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -411,7 +413,8 @@ namespace FYP.UA.MatchCore
             {
                 eventType = MatchEventType.TriggerChoiceResolved;
                 payload = raidTrigger.Choice + ">" +
-                    (raidTrigger.TargetInstanceId ?? string.Empty);
+                    (raidTrigger.TargetInstanceId ?? string.Empty) + ">" +
+                    (raidTrigger.ReplacementInstanceId ?? string.Empty);
             }
             else
             {
@@ -471,7 +474,8 @@ namespace FYP.UA.MatchCore
     {
         public static void AssertValid(MatchState state)
         {
-            if (state.Revision < 0 || state.TurnNumber < 1)
+            if (state.Revision < 0 || state.SessionSequence < 0 ||
+                state.TurnNumber < 1)
             {
                 throw new InvalidOperationException(
                     "Match counters cannot be negative or zero.");
@@ -496,6 +500,11 @@ namespace FYP.UA.MatchCore
                 (!Enum.IsDefined(
                     typeof(EffectSessionKind),
                     state.PendingEffectSession.Kind) ||
+                 state.SessionSequence <= 0 ||
+                 !state.PendingEffectSession.Id.EndsWith(
+                     ":s" + state.SessionSequence.ToString(
+                         CultureInfo.InvariantCulture),
+                     StringComparison.Ordinal) ||
                  state.PendingEffectSession.CandidateInstanceIds.Any(
                      string.IsNullOrWhiteSpace) ||
                  state.PendingEffectSession.CandidateInstanceIds

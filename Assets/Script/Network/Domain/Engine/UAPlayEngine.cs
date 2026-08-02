@@ -175,7 +175,7 @@ namespace FYP.UA.MatchCore
             CardState raidCard = FindByTopId(player.Hand, handInstanceId);
             CardState target = FindByTopId(player.FrontLine, targetTopInstanceId)
                 ?? FindByTopId(player.EnergyLine, targetTopInstanceId);
-            if (!IsEligibleRaid(raidCard, target))
+            if (!UARaidEligibility.IsEligibleBase(raidCard, target))
             {
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
@@ -410,41 +410,6 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "AP payment was not validated before mutation.");
             }
-        }
-
-        private static bool IsEligibleRaid(CardState raidCard, CardState target)
-        {
-            if (raidCard == null || target == null ||
-                raidCard.TopDefinition.CardType != CardType.Character ||
-                target.TopDefinition.CardType != CardType.Character ||
-                target.RaidStack.Count != 1)
-            {
-                return false;
-            }
-
-            CardDefinition raidDefinition = raidCard.TopDefinition;
-            RaidRequirement requirement = raidDefinition.RaidRequirement;
-            if (requirement == null ||
-                !raidDefinition.HasKeyword(Keyword.Raid) ||
-                target.TopDefinition.RaidRequirement != null ||
-                target.TopDefinition.HasKeyword(Keyword.Raid))
-            {
-                return false;
-            }
-
-            if (requirement.Kind == RaidRequirementKind.Name)
-            {
-                return string.Equals(
-                    target.TopDefinition.Name,
-                    requirement.Value,
-                    StringComparison.Ordinal);
-            }
-
-            return target.TopDefinition.Traits
-                .Split(new[] { '/', ',', '・', ';', '|' },
-                    StringSplitOptions.RemoveEmptyEntries)
-                .Select(item => item.Trim())
-                .Contains(requirement.Value, StringComparer.Ordinal);
         }
 
         private static bool IsLegalMove(

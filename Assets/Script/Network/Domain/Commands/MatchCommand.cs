@@ -386,7 +386,8 @@ namespace FYP.UA.MatchCore
     public enum RaidTriggerChoice
     {
         AddToHand,
-        PerformRaid
+        PerformRaidStay,
+        PerformRaidMoveToFront
     }
 
     public sealed class ResolveRaidTriggerCommand : MatchCommand
@@ -394,7 +395,8 @@ namespace FYP.UA.MatchCore
         public ResolveRaidTriggerCommand(
             string effectSessionId,
             RaidTriggerChoice choice,
-            string targetInstanceId = null)
+            string targetInstanceId = null,
+            string replacementInstanceId = null)
             : base(MatchCommandType.ResolveRaidTrigger)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId))
@@ -407,6 +409,7 @@ namespace FYP.UA.MatchCore
             EffectSessionId = effectSessionId;
             Choice = choice;
             TargetInstanceId = targetInstanceId;
+            ReplacementInstanceId = replacementInstanceId;
         }
 
         public override string EffectSessionId { get; }
@@ -414,6 +417,8 @@ namespace FYP.UA.MatchCore
         public RaidTriggerChoice Choice { get; }
 
         public string TargetInstanceId { get; }
+
+        public string ReplacementInstanceId { get; }
     }
 
     public sealed class MatchCommandEnvelope

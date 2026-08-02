@@ -230,7 +230,8 @@ namespace FYP.UA.MatchCore
             if (excessCards > 0)
             {
                 state.PendingEffectSession = new EffectSessionState(
-                    $"{state.MatchId}:hand-limit:{state.TurnNumber}",
+                    state.NextSessionId(
+                        $"hand-limit:{state.TurnNumber}"),
                     state.ActivePlayer,
                     excessCards,
                     player.Hand.Select(card => card.InstanceId),

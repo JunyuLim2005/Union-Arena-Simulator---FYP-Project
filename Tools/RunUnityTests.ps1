@@ -1,5 +1,13 @@
 param([ValidateSet('EditMode','PlayMode')][string]$Platform = 'EditMode', [string]$AssemblyNames = '')
 $ErrorActionPreference = 'Stop'
+
+function ConvertTo-WindowsCommandLineArgument([string]$Value)
+{
+  $escapedValue = [regex]::Replace($Value, '(\\*)"', '$1$1\\"')
+  $escapedValue = [regex]::Replace($escapedValue, '(\\+)$', '$1$1')
+  return '"' + $escapedValue + '"'
+}
+
 $projectPath = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $resultPath = Join-Path $projectPath "TestResults-$Platform.xml"
 $logDirectory = Join-Path $projectPath 'Logs'
@@ -18,7 +26,8 @@ $null = New-Item -ItemType Directory -Path $logDirectory -Force
 if (Test-Path -LiteralPath $resultPath) { Remove-Item -LiteralPath $resultPath -Force }
 $arguments = @('-batchmode','-nographics','-projectPath',$projectPath,'-runTests','-testPlatform',$Platform,'-testResults',$resultPath,'-logFile',$logPath)
 if ($AssemblyNames) { $arguments += @('-assemblyNames', $AssemblyNames) }
-$process = Start-Process -FilePath $editor -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+$commandLine = ($arguments | ForEach-Object { ConvertTo-WindowsCommandLineArgument $_ }) -join ' '
+$process = Start-Process -FilePath $editor -ArgumentList $commandLine -Wait -PassThru -WindowStyle Hidden
 if ($process.ExitCode -ne 0) { exit $process.ExitCode }
 if (-not (Test-Path -LiteralPath $resultPath)) { throw "Unity did not produce test results. See $logPath" }
 [xml]$results = Get-Content -Raw $resultPath

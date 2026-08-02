@@ -158,9 +158,9 @@ namespace FYP.UA.MatchCore
                 CardState card = playerState.Hand.Single(
                     candidate => candidate.InstanceId == instanceId);
                 playerState.Hand.Remove(card);
-                card.Zone = CardZone.Outside;
+                card.Zone = CardZone.Removed;
                 card.Slot = -1;
-                playerState.Outside.Add(card);
+                playerState.Removed.Add(card);
             }
 
             state.PendingEffectSession = null;

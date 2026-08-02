@@ -106,7 +106,8 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = EvaRedFixture.CreateStartedMatch();
             PlayerMatchState player = state.Player(0);
             UAPhaseEngine.Advance(state, new PlayerId(0));
-            UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), false);
+            UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), true);
+            Assert.That(player.AvailableActionPoints, Is.Zero);
             UAPhaseEngine.Advance(state, new PlayerId(0));
             UAPhaseEngine.Advance(state, new PlayerId(0));
             UAPhaseEngine.Advance(state, new PlayerId(0));
@@ -136,6 +137,7 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
             Assert.That(character.Orientation, Is.EqualTo(CardOrientation.Active));
             Assert.That(field.Orientation, Is.EqualTo(CardOrientation.Active));
+            Assert.That(player.AvailableActionPoints, Is.Zero);
             Assert.That(state.TimedEffects, Has.Count.EqualTo(1));
             Assert.That(state.PendingEffectSession, Is.Not.Null);
             Assert.That(state.PendingEffectSession.Owner, Is.EqualTo(new PlayerId(0)));
@@ -166,8 +168,14 @@ namespace FYP.UA.MatchCore.Tests
                 Is.True);
 
             Assert.That(player.Hand, Has.Count.EqualTo(8));
-            Assert.That(player.Outside.Select(card => card.InstanceId),
+            Assert.That(player.Removed.Select(card => card.InstanceId),
                 Does.Contain(discardId));
+            Assert.That(
+                player.Removed.Single(card => card.InstanceId == discardId).Zone,
+                Is.EqualTo(CardZone.Removed));
+            Assert.That(player.Outside.Select(card => card.InstanceId),
+                Does.Not.Contain(discardId));
+            Assert.That(player.AvailableActionPoints, Is.Zero);
             Assert.That(state.TimedEffects, Is.Empty);
             Assert.That(state.PendingEffectSession, Is.Null);
             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));

@@ -172,10 +172,28 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(card));
             }
 
-            if (card.raidStack.Count != 1)
+            if (raidStack.Count != 1 || RaidAbilitiesEnabled)
             {
                 throw new InvalidOperationException(
-                    "Only a single card can be added as a Raid layer.");
+                    "A Raid stack can contain exactly one base and one top card.");
+            }
+
+            CardDefinition baseDefinition = raidStack[0].Definition;
+            if (baseDefinition.CardType != CardType.Character ||
+                baseDefinition.HasKeyword(Keyword.Raid) ||
+                baseDefinition.RaidRequirement != null)
+            {
+                throw new InvalidOperationException(
+                    "A Raid base must be a non-Raid character.");
+            }
+
+            if (card.raidStack.Count != 1 ||
+                card.TopDefinition.CardType != CardType.Character ||
+                !card.TopDefinition.HasKeyword(Keyword.Raid) ||
+                card.TopDefinition.RaidRequirement == null)
+            {
+                throw new InvalidOperationException(
+                    "A Raid top must be one typed Raid character.");
             }
 
             CardLayerState layer = card.raidStack[0];

@@ -1,5 +1,8 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using FYP.UA.MatchCore.Tests.Fixtures;
 using NUnit.Framework;
 
@@ -327,6 +330,175 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(player.FrontLine.Single().Modifiers, Is.Empty);
+        }
+
+        [Test]
+        public void AddRaidLayerRejectsSecondRaidBeforeMutation()
+        {
+            CardDefinition baseDefinition =
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-069C"];
+            CardDefinition raidDefinition =
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"];
+            var stack = new CardState(
+                "raid-base",
+                baseDefinition,
+                new PlayerId(0),
+                CardZone.FrontLine);
+            var firstRaid = new CardState(
+                "first-raid",
+                raidDefinition,
+                new PlayerId(0),
+                CardZone.Hand);
+            var secondRaid = new CardState(
+                "second-raid",
+                raidDefinition,
+                new PlayerId(0),
+                CardZone.Hand);
+            MethodInfo addRaidLayer = RaidLayerMethod();
+            addRaidLayer.Invoke(stack, new object[] { firstRaid });
+
+            TargetInvocationException exception =
+                Assert.Throws<TargetInvocationException>(() =>
+                    addRaidLayer.Invoke(stack, new object[] { secondRaid }));
+
+            Assert.That(exception.InnerException,
+                Is.TypeOf<InvalidOperationException>());
+            Assert.That(stack.RaidStack, Has.Count.EqualTo(2));
+            Assert.That(stack.TopInstanceId, Is.EqualTo("first-raid"));
+        }
+
+        [Test]
+        public void AddRaidLayerRejectsRaidCapableBaseBeforeMutation()
+        {
+            CardDefinition raidDefinition =
+                EvaRedFixture.CreateDeck().Catalog["UA44ST/EVA-1-105SR"];
+            CardDefinition topDefinition =
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"];
+            var invalidBase = new CardState(
+                "raid-capable-base",
+                raidDefinition,
+                new PlayerId(0),
+                CardZone.FrontLine);
+            var raidTop = new CardState(
+                "raid-top",
+                topDefinition,
+                new PlayerId(0),
+                CardZone.Hand);
+
+            TargetInvocationException exception =
+                Assert.Throws<TargetInvocationException>(() =>
+                    RaidLayerMethod().Invoke(
+                        invalidBase,
+                        new object[] { raidTop }));
+
+            Assert.That(exception.InnerException,
+                Is.TypeOf<InvalidOperationException>());
+            Assert.That(invalidBase.RaidStack, Has.Count.EqualTo(1));
+            Assert.That(invalidBase.RaidAbilitiesEnabled, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ProcessorInvariantRejectsMalformedRaidWithoutCommit(
+            bool tripleStack)
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            CardDefinition baseDefinition = tripleStack
+                ? EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-069C"]
+                : EvaRedFixture.CreateDeck().Catalog["UA44ST/EVA-1-105SR"];
+            CardDefinition raidDefinition =
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"];
+            CardState malformed = PlayRuleFixture.AddFront(
+                player,
+                "malformed-base",
+                baseDefinition);
+            AppendLayerWithoutRules(malformed, "malformed-top", raidDefinition);
+            if (tripleStack)
+            {
+                AppendLayerWithoutRules(
+                    malformed,
+                    "malformed-third",
+                    raidDefinition);
+            }
+
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                tripleStack ? "reject-triple-raid" : "reject-raid-base",
+                new AdvancePhaseCommand());
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void SecondRaidCommandRejectsWithoutCanonicalMutation()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(3);
+            PlayerMatchState player = state.Player(0);
+            AddSixRedEnergy(player);
+            CardState baseCard = PlayRuleFixture.AddEnergy(
+                player,
+                "command-raid-base",
+                "UA44BT/EVA-1-069C");
+            CardState firstRaid = PlayRuleFixture.AddHand(
+                player,
+                "command-first-raid",
+                "UA44BT/EVA-1-080SR★");
+            Assert.That(PlayRuleFixture.Process(
+                state,
+                "first-command-raid",
+                new RaidCommand(
+                    firstRaid.InstanceId,
+                    baseCard.TopInstanceId)).Accepted, Is.True);
+            CardState secondRaid = PlayRuleFixture.AddHand(
+                player,
+                "command-second-raid",
+                "UA44BT/EVA-1-080SR★");
+            CardState target = player.FrontLine.Single();
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "second-command-raid",
+                new RaidCommand(
+                    secondRaid.InstanceId,
+                    target.TopInstanceId));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        private static MethodInfo RaidLayerMethod()
+        {
+            return typeof(CardState).GetMethod(
+                "AddRaidLayer",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+        }
+
+        private static void AppendLayerWithoutRules(
+            CardState stack,
+            string instanceId,
+            CardDefinition definition)
+        {
+            var source = new CardState(
+                instanceId,
+                definition,
+                new PlayerId(0),
+                CardZone.Hand);
+            FieldInfo field = typeof(CardState).GetField(
+                "raidStack",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            var layers = (IList)field.GetValue(stack);
+            layers.Add(source.RaidStack[0]);
+            typeof(CardState).GetProperty(
+                    nameof(CardState.RaidAbilitiesEnabled),
+                    BindingFlags.Instance | BindingFlags.Public)
+                .SetValue(stack, true);
         }
 
         private static void AddSixRedEnergy(PlayerMatchState player)

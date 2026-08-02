@@ -448,6 +448,7 @@ namespace FYP.UA.MatchCore
 
                 if (card.RaidAbilitiesEnabled !=
                     (card.RaidStack.Count > 1) ||
+                    card.RaidStack.Count > 2 ||
                     !Enum.IsDefined(typeof(CardOrientation), card.Orientation) ||
                     (expectedZone != CardZone.FrontLine &&
                      expectedZone != CardZone.EnergyLine &&
@@ -460,7 +461,12 @@ namespace FYP.UA.MatchCore
                     card.RaidStack.Any(layer =>
                         layer.Controller != card.Controller) ||
                     (card.RaidStack.Count > 1 &&
-                        (card.TopDefinition.RaidRequirement == null ||
+                        (card.RaidStack[0].Definition.CardType !=
+                            CardType.Character ||
+                         card.RaidStack[0].Definition.HasKeyword(Keyword.Raid) ||
+                         card.RaidStack[0].Definition.RaidRequirement != null ||
+                         card.TopDefinition.CardType != CardType.Character ||
+                         card.TopDefinition.RaidRequirement == null ||
                          !card.TopDefinition.HasKeyword(Keyword.Raid))) ||
                     card.Modifiers.Any(modifier =>
                         string.IsNullOrWhiteSpace(modifier.Id) ||

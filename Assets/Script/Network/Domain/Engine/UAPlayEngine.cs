@@ -95,7 +95,7 @@ namespace FYP.UA.MatchCore
 
             if (targetZone != CardZone.EnergyLine)
             {
-                return RuleResult.Reject(RejectReason.InvalidTarget);
+                return RuleResult.Reject(RejectReason.InvalidZone);
             }
 
             PlayerMatchState player = state.Player(actor);

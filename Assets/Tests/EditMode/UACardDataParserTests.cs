@@ -188,5 +188,15 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(keywords, Does.Contain(Keyword.Raid));
             Assert.That(keywords, Does.Contain(Keyword.Step));
         }
+
+        [TestCase("[2回ブロック]（このキャラが初めてブロックした時、アクティブにする）")]
+        [TestCase("[ダブルブロック]互換表記")]
+        public void AbilityParserRecognizesDoubleBlockPrintings(string effect)
+        {
+            IReadOnlyList<Keyword> keywords =
+                UACardAbilityParser.ParseKeywords(new[] { effect });
+
+            Assert.That(keywords, Does.Contain(Keyword.DoubleBlock));
+        }
     }
 }

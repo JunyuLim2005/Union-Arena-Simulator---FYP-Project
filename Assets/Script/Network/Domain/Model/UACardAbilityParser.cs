@@ -21,6 +21,7 @@ namespace FYP.UA.MatchCore
             string text = JoinEffects(effectTexts);
             var keywords = new List<Keyword>();
             AddWhenPresent(text, "[起動メイン]", Keyword.ActivateMain, keywords);
+            AddWhenPresent(text, "[2回ブロック]", Keyword.DoubleBlock, keywords);
             AddWhenPresent(text, "[ダブルブロック]", Keyword.DoubleBlock, keywords);
             AddWhenPresent(text, "[インパクト（", Keyword.Impact, keywords);
             AddWhenPresent(text, "[インパクト無効]", Keyword.NullifyImpact,

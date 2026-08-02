@@ -113,7 +113,7 @@ namespace FYP.UA.MatchCore.Tests
                     field.InstanceId,
                     CardZone.FrontLine));
 
-            Assert.That(wrongLine.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(wrongLine.Reason, Is.EqualTo(RejectReason.InvalidZone));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
 
             CommandResult accepted = PlayRuleFixture.Process(

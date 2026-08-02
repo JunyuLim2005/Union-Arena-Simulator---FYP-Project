@@ -68,9 +68,41 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(colors));
             }
 
+            var copy = new Dictionary<UAColor, int>();
+            int coloredMinimum = 0;
+            foreach (KeyValuePair<UAColor, int> pair in colors)
+            {
+                if (pair.Value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(colors),
+                        "Color minimums cannot be negative.");
+                }
+
+                try
+                {
+                    coloredMinimum = checked(coloredMinimum + pair.Value);
+                }
+                catch (OverflowException exception)
+                {
+                    throw new ArgumentException(
+                        "Color minimums exceed the supported range.",
+                        nameof(colors),
+                        exception);
+                }
+
+                copy[pair.Key] = pair.Value;
+            }
+
+            if (coloredMinimum > total)
+            {
+                throw new ArgumentException(
+                    "Color minimums cannot exceed total energy.",
+                    nameof(colors));
+            }
+
             Total = total;
-            Colors = new ReadOnlyDictionary<UAColor, int>(
-                new Dictionary<UAColor, int>(colors));
+            Colors = new ReadOnlyDictionary<UAColor, int>(copy);
         }
 
         public int Total { get; }

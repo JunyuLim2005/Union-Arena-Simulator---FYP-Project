@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using FYP.UA.MatchCore;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -33,24 +31,7 @@ namespace FYP.UA.Network.Adapters
 
             IReadOnlyDictionary<string, CardDefinition> catalog =
                 UACardCatalogAdapter.Adapt(database, data.CardIds);
-            string sha256 = ComputeSha256(string.Join("\n", data.CardIds));
-
-            return new EvaRedDeckDefinition(data.CardIds, catalog, sha256);
-        }
-
-        private static string ComputeSha256(string canonicalCardIds)
-        {
-            byte[] bytes = Encoding.UTF8.GetBytes(canonicalCardIds);
-            using (SHA256 sha256 = SHA256.Create())
-            {
-                var result = new StringBuilder(64);
-                foreach (byte value in sha256.ComputeHash(bytes))
-                {
-                    result.Append(value.ToString("x2"));
-                }
-
-                return result.ToString();
-            }
+            return EvaRedDeckCanonicalizer.Create(data.CardIds, catalog);
         }
 
         private sealed class DeckJsonData

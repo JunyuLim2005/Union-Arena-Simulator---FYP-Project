@@ -82,6 +82,10 @@ namespace FYP.UA.MatchCore
     public enum RejectReason
     {
         None,
+        MatchMismatch,
+        DuplicateAction,
+        StaleRevision,
+        FutureRevision,
         WrongPlayer,
         WrongPhase,
         PendingDecision,
@@ -91,7 +95,10 @@ namespace FYP.UA.MatchCore
         EffectSessionMismatch,
         InvalidSelection,
         InsufficientActionPoints,
-        EmptyDeck
+        EmptyDeck,
+        InvalidCommand,
+        InvalidState,
+        RuleError
     }
 
     public enum MatchOutcome
@@ -246,6 +253,8 @@ namespace FYP.UA.MatchCore
     {
         private readonly PlayerMatchState[] players;
         private readonly List<int> randomBounds = new List<int>();
+        private readonly List<string> processedActionIds =
+            new List<string>();
 
         internal MatchState(
             string matchId,
@@ -292,6 +301,10 @@ namespace FYP.UA.MatchCore
         public List<TimedEffectState> TimedEffects { get; } =
             new List<TimedEffectState>();
 
+        public IReadOnlyList<int> RandomDrawBounds => randomBounds;
+
+        public IReadOnlyList<string> ProcessedActionIds => processedActionIds;
+
         public IReadOnlyList<PlayerMatchState> Players => players;
 
         public PlayerMatchState Player(int index)
@@ -330,6 +343,153 @@ namespace FYP.UA.MatchCore
             int value = random.Next(maximumExclusive);
             randomBounds.Add(maximumExclusive);
             return value;
+        }
+
+        internal MatchState DeepClone()
+        {
+            var clone = new MatchState(
+                MatchId,
+                Seed,
+                ClonePlayer(players[0]),
+                ClonePlayer(players[1]))
+            {
+                Revision = Revision,
+                TurnNumber = TurnNumber,
+                ActivePlayer = ActivePlayer,
+                Phase = Phase,
+                AttackStep = AttackStep,
+                Outcome = Outcome,
+                WinnerPlayer = WinnerPlayer,
+                PendingDecision = CloneDecision(PendingDecision),
+                PendingEffectSession = CloneSession(PendingEffectSession)
+            };
+
+            clone.randomBounds.AddRange(randomBounds);
+            clone.processedActionIds.AddRange(processedActionIds);
+            foreach (TimedEffectState effect in TimedEffects)
+            {
+                clone.TimedEffects.Add(new TimedEffectState(
+                    effect.Id,
+                    effect.Owner,
+                    effect.Expiry));
+            }
+
+            return clone;
+        }
+
+        internal void CommitFrom(MatchState source)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            if (!string.Equals(MatchId, source.MatchId, StringComparison.Ordinal) ||
+                Seed != source.Seed)
+            {
+                throw new InvalidOperationException(
+                    "Cannot commit a different match into this state.");
+            }
+
+            Revision = source.Revision;
+            TurnNumber = source.TurnNumber;
+            ActivePlayer = source.ActivePlayer;
+            Phase = source.Phase;
+            AttackStep = source.AttackStep;
+            Outcome = source.Outcome;
+            WinnerPlayer = source.WinnerPlayer;
+            PendingDecision = CloneDecision(source.PendingDecision);
+            PendingEffectSession = CloneSession(source.PendingEffectSession);
+
+            CopyPlayer(players[0], source.players[0]);
+            CopyPlayer(players[1], source.players[1]);
+
+            randomBounds.Clear();
+            randomBounds.AddRange(source.randomBounds);
+            processedActionIds.Clear();
+            processedActionIds.AddRange(source.processedActionIds);
+            TimedEffects.Clear();
+            foreach (TimedEffectState effect in source.TimedEffects)
+            {
+                TimedEffects.Add(new TimedEffectState(
+                    effect.Id,
+                    effect.Owner,
+                    effect.Expiry));
+            }
+        }
+
+        internal void RecordProcessedAction(string actionId)
+        {
+            processedActionIds.Add(actionId);
+        }
+
+        private static PendingDecisionState CloneDecision(
+            PendingDecisionState source)
+        {
+            return source == null
+                ? null
+                : new PendingDecisionState(source.Kind, source.Player);
+        }
+
+        private static EffectSessionState CloneSession(
+            EffectSessionState source)
+        {
+            return source == null
+                ? null
+                : new EffectSessionState(
+                    source.Id,
+                    source.Owner,
+                    source.RequiredSelectionCount,
+                    source.CandidateInstanceIds);
+        }
+
+        private static PlayerMatchState ClonePlayer(PlayerMatchState source)
+        {
+            var clone = new PlayerMatchState(source.Id);
+            CopyPlayer(clone, source);
+            return clone;
+        }
+
+        private static void CopyPlayer(
+            PlayerMatchState destination,
+            PlayerMatchState source)
+        {
+            if (destination.Id != source.Id)
+            {
+                throw new InvalidOperationException(
+                    "Cannot commit a different player into this seat.");
+            }
+
+            destination.MaximumActionPoints = source.MaximumActionPoints;
+            destination.AvailableActionPoints = source.AvailableActionPoints;
+            destination.TurnsStarted = source.TurnsStarted;
+            CopyCards(destination.Deck, source.Deck);
+            CopyCards(destination.Hand, source.Hand);
+            CopyCards(destination.Life, source.Life);
+            CopyCards(destination.FrontLine, source.FrontLine);
+            CopyCards(destination.EnergyLine, source.EnergyLine);
+            CopyCards(destination.Outside, source.Outside);
+            CopyCards(destination.Removed, source.Removed);
+        }
+
+        private static void CopyCards(
+            List<CardState> destination,
+            IEnumerable<CardState> source)
+        {
+            destination.Clear();
+            foreach (CardState card in source)
+            {
+                destination.Add(new CardState(
+                    card.InstanceId,
+                    card.Definition,
+                    card.Owner,
+                    card.Zone)
+                {
+                    Controller = card.Controller,
+                    Slot = card.Slot,
+                    Orientation = card.Orientation
+                });
+            }
         }
     }
 }

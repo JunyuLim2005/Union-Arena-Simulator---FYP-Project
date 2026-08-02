@@ -30,24 +30,36 @@ namespace FYP.UA.MatchCore.Tests
                 () => UACardDataParser.ParseTrigger("[未知]効果"));
         }
 
-        [Test]
-        public void RequiredEnergyUsesAConsistentTotalForZeroBaseCost()
+        [TestCase("UA44BT/EVA-1-069C")]
+        [TestCase("UA44BT/EVA-1-084C")]
+        public void FixedDeckZeroCostCardsPreservePrintedRequiredTotal(
+            string cardId)
         {
             EnergyRequirement energy =
                 UACardDataParser.ParseRequiredEnergy("0赤1");
+
+            Assert.That(energy.Total, Is.EqualTo(0), cardId);
+            Assert.That(energy.Colors[UAColor.Red], Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GeneratedEnergyWithoutLeadingTotalDerivesColorSum()
+        {
+            EnergyRequirement energy =
+                UACardDataParser.ParseGeneratedEnergy("赤1");
 
             Assert.That(energy.Total, Is.EqualTo(1));
             Assert.That(energy.Colors[UAColor.Red], Is.EqualTo(1));
         }
 
         [Test]
-        public void GeneratedEnergyParsesExactColorGrammar()
+        public void GeneratedEnergyLegacyLeadingTotalIsAuthoritative()
         {
             EnergyRequirement energy =
-                UACardDataParser.ParseGeneratedEnergy("赤2");
+                UACardDataParser.ParseGeneratedEnergy("2赤1");
 
             Assert.That(energy.Total, Is.EqualTo(2));
-            Assert.That(energy.Colors[UAColor.Red], Is.EqualTo(2));
+            Assert.That(energy.Colors[UAColor.Red], Is.EqualTo(1));
         }
 
         [TestCase("4赤1junk")]
@@ -68,12 +80,30 @@ namespace FYP.UA.MatchCore.Tests
                 () => UACardDataParser.ParseGeneratedEnergy(value));
         }
 
-        [Test]
-        public void EnergyRequirementRejectsNegativeColorMinimum()
+        [TestCase("0赤0")]
+        [TestCase("4赤0")]
+        [TestCase("4赤1青0")]
+        public void RequiredEnergyRejectsZeroColorComponents(string value)
+        {
+            Assert.Throws<FormatException>(
+                () => UACardDataParser.ParseRequiredEnergy(value));
+        }
+
+        [TestCase("赤0")]
+        [TestCase("赤1青0")]
+        public void GeneratedEnergyRejectsZeroColorComponents(string value)
+        {
+            Assert.Throws<FormatException>(
+                () => UACardDataParser.ParseGeneratedEnergy(value));
+        }
+
+        [TestCase(-1)]
+        [TestCase(0)]
+        public void EnergyRequirementRejectsNonPositiveColorMetadata(int count)
         {
             var colors = new Dictionary<UAColor, int>
             {
-                [UAColor.Red] = -1
+                [UAColor.Red] = count
             };
 
             Assert.Throws<ArgumentOutOfRangeException>(
@@ -81,7 +111,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void EnergyRequirementRejectsColorMinimumAboveTotal()
+        public void EnergyRequirementAllowsPositiveColorMetadataAboveTotal()
         {
             var colors = new Dictionary<UAColor, int>
             {
@@ -89,8 +119,35 @@ namespace FYP.UA.MatchCore.Tests
                 [UAColor.Blue] = 1
             };
 
-            Assert.Throws<ArgumentException>(
+            var energy = new EnergyRequirement(0, colors);
+
+            Assert.That(energy.Total, Is.EqualTo(0));
+            Assert.That(energy.Colors, Is.EqualTo(colors));
+        }
+
+        [Test]
+        public void EnergyRequirementRejectsUndefinedColor()
+        {
+            var colors = new Dictionary<UAColor, int>
+            {
+                [(UAColor)999] = 1
+            };
+
+            Assert.Throws<ArgumentOutOfRangeException>(
                 () => new EnergyRequirement(1, colors));
+        }
+
+        [Test]
+        public void EnergyRequirementRejectsColorMetadataOverflow()
+        {
+            var colors = new Dictionary<UAColor, int>
+            {
+                [UAColor.Red] = int.MaxValue,
+                [UAColor.Blue] = 1
+            };
+
+            Assert.Throws<ArgumentException>(
+                () => new EnergyRequirement(int.MaxValue, colors));
         }
     }
 }

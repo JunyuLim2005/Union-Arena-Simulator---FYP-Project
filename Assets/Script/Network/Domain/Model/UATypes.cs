@@ -45,6 +45,11 @@ namespace FYP.UA.MatchCore
         Raid
     }
 
+    /// <summary>
+    /// A printed energy value. Total is the authoritative printed total when
+    /// present. Colors are positive color metadata and are not additive
+    /// minimums; a zero-total card may therefore carry color metadata.
+    /// </summary>
     public sealed class EnergyRequirement
     {
         private static readonly IReadOnlyDictionary<UAColor, int> NoColors =
@@ -69,36 +74,37 @@ namespace FYP.UA.MatchCore
             }
 
             var copy = new Dictionary<UAColor, int>();
-            int coloredMinimum = 0;
+            int colorMetadataTotal = 0;
             foreach (KeyValuePair<UAColor, int> pair in colors)
             {
-                if (pair.Value < 0)
+                if (!Enum.IsDefined(typeof(UAColor), pair.Key))
                 {
                     throw new ArgumentOutOfRangeException(
                         nameof(colors),
-                        "Color minimums cannot be negative.");
+                        $"Undefined energy color: {pair.Key}.");
+                }
+
+                if (pair.Value <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(colors),
+                        "Color metadata counts must be positive.");
                 }
 
                 try
                 {
-                    coloredMinimum = checked(coloredMinimum + pair.Value);
+                    colorMetadataTotal = checked(
+                        colorMetadataTotal + pair.Value);
                 }
                 catch (OverflowException exception)
                 {
                     throw new ArgumentException(
-                        "Color minimums exceed the supported range.",
+                        "Color metadata exceeds the supported range.",
                         nameof(colors),
                         exception);
                 }
 
                 copy[pair.Key] = pair.Value;
-            }
-
-            if (coloredMinimum > total)
-            {
-                throw new ArgumentException(
-                    "Color minimums cannot exceed total energy.",
-                    nameof(colors));
             }
 
             Total = total;

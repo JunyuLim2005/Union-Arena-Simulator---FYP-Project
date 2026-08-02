@@ -94,6 +94,12 @@ namespace FYP.UA.MatchCore
                     int amount = string.IsNullOrEmpty(part.Groups[2].Value)
                         ? 1
                         : ParseInteger(part.Groups[2].Value, fieldName);
+                    if (amount <= 0)
+                    {
+                        throw new FormatException(
+                            $"Energy color counts must be positive: {value}");
+                    }
+
                     colors[color] = colors.TryGetValue(
                         color,
                         out int current)
@@ -101,20 +107,13 @@ namespace FYP.UA.MatchCore
                         : amount;
                 }
 
-                int leading = match.Groups["leading"].Success
+                int total = match.Groups["leading"].Success
                     ? ParseInteger(match.Groups["leading"].Value, fieldName)
                     : match.Groups["only"].Success
                         ? ParseInteger(match.Groups["only"].Value, fieldName)
-                        : 0;
-                int coloredMinimum = 0;
-                foreach (int amount in colors.Values)
-                {
-                    coloredMinimum = checked(coloredMinimum + amount);
-                }
+                        : SumColors(colors);
 
-                return new EnergyRequirement(
-                    Math.Max(leading, coloredMinimum),
-                    colors);
+                return new EnergyRequirement(total, colors);
             }
             catch (OverflowException exception)
             {
@@ -122,6 +121,17 @@ namespace FYP.UA.MatchCore
                     $"Invalid {fieldName} value: {value}",
                     exception);
             }
+        }
+
+        private static int SumColors(IReadOnlyDictionary<UAColor, int> colors)
+        {
+            int total = 0;
+            foreach (int amount in colors.Values)
+            {
+                total = checked(total + amount);
+            }
+
+            return total;
         }
 
         private static int ParseInteger(string value, string fieldName)

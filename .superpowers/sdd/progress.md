@@ -28,3 +28,4 @@ Task 1: complete (commits d83ffbb1..6a779b42, focused/full 1/1 GREEN, spaced-pat
 Task 2: complete (commits fbb08879..97df8e36, 40/40 GREEN, whole-project compile clean, three review rounds clean)
 Task 3: complete (commits 46197ecd..da4d62f8, deterministic setup/mulligan/AP/phases, 58/58 GREEN, review fix applied and approved)
 Task 4: complete (commits d7b4588e..4c21690b, atomic/idempotent revisioned commands, 73/73 GREEN, review approved; minor decline-path processor test deferred)
+Task 5: complete (commits fbb872ab..c8f2f354, play/energy/AP/movement/Raid, MatchCore 100/100 + production adapter 5/5 GREEN, review fixes applied and approved)

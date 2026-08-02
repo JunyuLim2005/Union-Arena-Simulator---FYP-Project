@@ -307,18 +307,23 @@ git commit -m "feat: validate fixed Eva Red deck"
 
 ```csharp
 [Test]
-public void SetupUsesSevenHandSevenLifeAndOrderedMulligan()
+public void SetupDealsLifeOnlyAfterOrderedMulligans()
 {
     var state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
     Assert.That(state.Player(0).Hand, Has.Count.EqualTo(7));
-    Assert.That(state.Player(0).Life, Has.Count.EqualTo(7));
+    Assert.That(state.Player(0).Life, Is.Empty);
     Assert.That(state.PendingDecision.Player, Is.EqualTo(new PlayerId(0)));
     Assert.That(MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false).Reason, Is.EqualTo(RejectReason.WrongPlayer));
+    Assert.That(MatchSetupEngine.DecideMulligan(state, new PlayerId(0), false).Accepted, Is.True);
+    Assert.That(MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false).Accepted, Is.True);
+    Assert.That(state.Player(0).Life, Has.Count.EqualTo(7));
+    Assert.That(state.Player(1).Life, Has.Count.EqualTo(7));
 }
 
 [TestCase(0, 1, 1)]
 [TestCase(0, 2, 2)]
 [TestCase(1, 1, 2)]
+[TestCase(1, 2, 2)]
 [TestCase(1, 3, 3)]
 public void StartPhaseGrowsApByOfficialCurve(int player, int turn, int expected)
 {

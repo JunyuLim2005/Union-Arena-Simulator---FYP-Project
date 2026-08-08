@@ -187,11 +187,20 @@ namespace FYP.UA.MatchCore
 
             if (command is ResolveHandLimitCommand handLimit)
             {
+                if (!TryResolveCandidateTokens(
+                        state,
+                        handLimit.CandidateTokens,
+                        out string[] selectedInstanceIds))
+                {
+                    return DispatchResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
+
                 PhaseAdvanceResult result = UAPhaseEngine.ResolveHandLimit(
                     state,
                     actor,
                     handLimit.EffectSessionId,
-                    handLimit.SelectedInstanceIds);
+                    selectedInstanceIds);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -273,43 +282,77 @@ namespace FYP.UA.MatchCore
 
             if (command is SelectLifeCardsCommand selectLife)
             {
+                if (!TryResolveCandidateTokens(
+                        state,
+                        selectLife.CandidateTokens,
+                        out string[] selectedInstanceIds))
+                {
+                    return DispatchResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
+
                 RuleResult result = AttackEngine.SelectLifeCards(
                     state,
                     actor,
                     selectLife.EffectSessionId,
-                    selectLife.SelectedInstanceIds);
+                    selectedInstanceIds);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
             if (command is OrderLifeTriggersCommand orderTriggers)
             {
+                if (!TryResolveCandidateTokens(
+                        state,
+                        orderTriggers.OrderedCandidateTokens,
+                        out string[] orderedInstanceIds))
+                {
+                    return DispatchResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
+
                 RuleResult result = UATriggerEngine.OrderLifeTriggers(
                     state,
                     actor,
                     orderTriggers.EffectSessionId,
-                    orderTriggers.OrderedTriggerInstanceIds);
+                    orderedInstanceIds);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
             if (command is ResolveTriggerTargetCommand triggerTarget)
             {
+                if (!TryResolveCandidateTokens(
+                        state,
+                        new[] { triggerTarget.TargetToken },
+                        out string[] targetInstanceIds))
+                {
+                    return DispatchResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
+
                 RuleResult result = UATriggerEngine.ResolveTriggerTarget(
                     state,
                     actor,
                     triggerTarget.EffectSessionId,
-                    triggerTarget.TargetInstanceId);
+                    targetInstanceIds[0]);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
             if (command is ResolveRaidTriggerCommand raidTrigger)
             {
+                if (!TryResolveCandidateTokens(
+                        state,
+                        new[] { raidTrigger.CandidateToken },
+                        out string[] choiceTokens))
+                {
+                    return DispatchResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
+
                 RuleResult result = UATriggerEngine.ResolveRaidTrigger(
                     state,
                     actor,
                     raidTrigger.EffectSessionId,
-                    raidTrigger.Choice,
-                    raidTrigger.TargetInstanceId,
-                    raidTrigger.ReplacementInstanceId);
+                    choiceTokens[0]);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -355,6 +398,17 @@ namespace FYP.UA.MatchCore
             return DispatchResult.Reject(RejectReason.InvalidCommand);
         }
 
+        private static bool TryResolveCandidateTokens(
+            MatchState state,
+            IEnumerable<string> candidateTokens,
+            out string[] candidateValues)
+        {
+            candidateValues = Array.Empty<string>();
+            EffectSessionState session = state.PendingEffectSession;
+            return session != null && candidateTokens != null &&
+                session.TryResolveTokens(candidateTokens, out candidateValues);
+        }
+
         private static IReadOnlyList<MatchEvent> CreateEvents(
             MatchState before,
             MatchState after,
@@ -389,45 +443,45 @@ namespace FYP.UA.MatchCore
             else if (command is ResolveHandLimitCommand handLimit)
             {
                 eventType = MatchEventType.HandLimitResolved;
-                payload = handLimit.EffectSessionId;
+                payload = handLimit.EffectSessionId + ":count=" +
+                    handLimit.CandidateTokens.Count.ToString(
+                        CultureInfo.InvariantCulture);
             }
-            else if (command is PlayCharacterCommand character)
+            else if (command is PlayCharacterCommand)
             {
                 eventType = MatchEventType.CardPlayed;
-                payload = character.HandInstanceId;
+                payload = "character";
             }
-            else if (command is PlayFieldCommand field)
+            else if (command is PlayFieldCommand)
             {
                 eventType = MatchEventType.CardPlayed;
-                payload = field.HandInstanceId;
+                payload = "field";
             }
-            else if (command is PlayEventCommand playEvent)
+            else if (command is PlayEventCommand)
             {
                 eventType = MatchEventType.CardPlayed;
-                payload = playEvent.HandInstanceId;
+                payload = "event";
             }
-            else if (command is RaidCommand raid)
+            else if (command is RaidCommand)
             {
                 eventType = MatchEventType.RaidPerformed;
-                payload = raid.HandInstanceId + ">" + raid.TargetTopInstanceId;
+                payload = "raid";
             }
             else if (command is MoveCardsCommand move)
             {
                 eventType = MatchEventType.CardsMoved;
-                payload = string.Join(
-                    ",",
-                    move.Moves.Select(item =>
-                        item.TopInstanceId + ">" + item.TargetZone));
+                payload = "count=" + move.Moves.Count.ToString(
+                    CultureInfo.InvariantCulture);
             }
-            else if (command is DeclareAttackCommand attack)
+            else if (command is DeclareAttackCommand)
             {
                 eventType = MatchEventType.AttackDeclared;
-                payload = attack.AttackerInstanceId;
+                payload = "attack";
             }
-            else if (command is DeclareBlockCommand block)
+            else if (command is DeclareBlockCommand)
             {
                 eventType = MatchEventType.BlockDeclared;
-                payload = block.BlockerInstanceId;
+                payload = "block";
             }
             else if (command is PassBlockCommand)
             {
@@ -437,25 +491,26 @@ namespace FYP.UA.MatchCore
             else if (command is SelectLifeCardsCommand selectLife)
             {
                 eventType = MatchEventType.LifeCardsSelected;
-                payload = string.Join(",", selectLife.SelectedInstanceIds);
+                payload = selectLife.EffectSessionId + ":count=" +
+                    selectLife.CandidateTokens.Count.ToString(
+                        CultureInfo.InvariantCulture);
             }
             else if (command is OrderLifeTriggersCommand orderTriggers)
             {
                 eventType = MatchEventType.LifeTriggersOrdered;
-                payload = string.Join(",",
-                    orderTriggers.OrderedTriggerInstanceIds);
+                payload = orderTriggers.EffectSessionId + ":count=" +
+                    orderTriggers.OrderedCandidateTokens.Count.ToString(
+                        CultureInfo.InvariantCulture);
             }
             else if (command is ResolveTriggerTargetCommand triggerTarget)
             {
                 eventType = MatchEventType.TriggerChoiceResolved;
-                payload = triggerTarget.TargetInstanceId;
+                payload = triggerTarget.EffectSessionId;
             }
             else if (command is ResolveRaidTriggerCommand raidTrigger)
             {
                 eventType = MatchEventType.TriggerChoiceResolved;
-                payload = raidTrigger.Choice + ">" +
-                    (raidTrigger.TargetInstanceId ?? string.Empty) + ">" +
-                    (raidTrigger.ReplacementInstanceId ?? string.Empty);
+                payload = raidTrigger.EffectSessionId;
             }
             else if (command is ChooseOptionCommand chooseOption)
             {

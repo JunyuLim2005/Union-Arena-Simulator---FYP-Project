@@ -446,7 +446,7 @@ namespace FYP.UA.MatchCore.Tests
                 state.Revision,
                 new ResolveHandLimitCommand(
                     "not-" + session.Id,
-                    new[] { session.CandidateInstanceIds[0] }));
+                    new[] { session.CandidateTokens[0] }));
 
             CommandResult result = processor.Process(
                 state,
@@ -466,13 +466,14 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateHandLimitMatch();
             EffectSessionState session = state.PendingEffectSession;
             string selectedId = session.CandidateInstanceIds[0];
+            string selectedToken = session.CandidateTokens[0];
             var command = new MatchCommandEnvelope(
                 state.MatchId,
                 "resolve-hand-limit",
                 state.Revision,
                 new ResolveHandLimitCommand(
                     session.Id,
-                    new[] { selectedId }));
+                    new[] { selectedToken }));
 
             CommandResult result = processor.Process(
                 state,

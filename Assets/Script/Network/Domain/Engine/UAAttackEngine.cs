@@ -105,7 +105,7 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        public RuleResult SelectLifeCards(
+        internal RuleResult SelectLifeCards(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -136,12 +136,7 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            if (!session.TryResolveLegacyInputs(
-                    selectedInstanceIds,
-                    out string[] selected))
-            {
-                return RuleResult.Reject(RejectReason.InvalidSelection);
-            }
+            string[] selected = selectedInstanceIds.ToArray();
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,
                 StringComparer.Ordinal);
@@ -298,9 +293,7 @@ namespace FYP.UA.MatchCore
             }
 
             state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId(
-                    $"life-select:{state.TurnNumber}:" +
-                    attack.AttackerInstanceId),
+                state.NextSessionId("life-select"),
                 attack.AttackingPlayer,
                 revealCount,
                 defender.Life.Select(card => card.TopInstanceId),

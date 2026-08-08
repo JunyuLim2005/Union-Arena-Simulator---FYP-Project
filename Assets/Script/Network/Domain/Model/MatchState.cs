@@ -379,10 +379,10 @@ namespace FYP.UA.MatchCore
 
         public EffectSessionState PendingEffectSession { get; internal set; }
 
-        public EffectSessionResolutionState CompletedEffectSession
+        internal EffectSessionResolutionState CompletedEffectSession
         {
             get;
-            internal set;
+            set;
         }
 
         public PendingAttackState PendingAttack { get; internal set; }

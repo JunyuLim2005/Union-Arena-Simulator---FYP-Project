@@ -390,7 +390,7 @@ namespace FYP.UA.MatchCore
         public IReadOnlyList<EffectSessionCandidateView> Candidates { get; }
     }
 
-    public sealed class EffectSessionResolutionState
+    internal sealed class EffectSessionResolutionState
     {
         private readonly IReadOnlyDictionary<string, IReadOnlyList<string>>
             selections;
@@ -596,7 +596,7 @@ namespace FYP.UA.MatchCore
 
         // Host-only compatibility surface for Task 3/6 engines. Snapshot code
         // must use EffectSessionView, which never contains instance ids.
-        public IReadOnlyList<string> CandidateInstanceIds =>
+        internal IReadOnlyList<string> CandidateInstanceIds =>
             candidateInstanceIds;
 
         internal bool IsDeclarative => steps.Count > 0;
@@ -674,32 +674,6 @@ namespace FYP.UA.MatchCore
             }
 
             values = tokenArray.Select(token => tokenValues[token]).ToArray();
-            return true;
-        }
-
-        internal bool TryResolveLegacyInputs(
-            IEnumerable<string> inputs,
-            out string[] values)
-        {
-            string[] inputArray = inputs.ToArray();
-            if (TryResolveTokens(inputArray, out values))
-            {
-                return true;
-            }
-
-            var candidates = new HashSet<string>(
-                tokenValues.Values,
-                StringComparer.Ordinal);
-            if (inputArray.Any(string.IsNullOrWhiteSpace) ||
-                inputArray.Distinct(StringComparer.Ordinal).Count() !=
-                    inputArray.Length ||
-                inputArray.Any(value => !candidates.Contains(value)))
-            {
-                values = Array.Empty<string>();
-                return false;
-            }
-
-            values = inputArray;
             return true;
         }
 

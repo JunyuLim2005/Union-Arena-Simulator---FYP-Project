@@ -118,7 +118,7 @@ namespace FYP.UA.MatchCore
             return PhaseAdvanceResult.Accept();
         }
 
-        public static PhaseAdvanceResult ResolveHandLimit(
+        internal static PhaseAdvanceResult ResolveHandLimit(
             MatchState state,
             PlayerId player,
             string sessionId,
@@ -150,13 +150,7 @@ namespace FYP.UA.MatchCore
                     RejectReason.InvalidSelection);
             }
 
-            if (!session.TryResolveLegacyInputs(
-                    selectedInstanceIds,
-                    out string[] selected))
-            {
-                return PhaseAdvanceResult.Reject(
-                    RejectReason.InvalidSelection);
-            }
+            string[] selected = selectedInstanceIds.ToArray();
             var unique = new HashSet<string>(selected, StringComparer.Ordinal);
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,

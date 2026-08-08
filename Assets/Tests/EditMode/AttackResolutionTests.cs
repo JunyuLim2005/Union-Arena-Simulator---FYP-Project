@@ -126,7 +126,7 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState session = state.PendingEffectSession;
             Assert.That(session.Owner, Is.EqualTo(new PlayerId(0)));
             Assert.That(session.RequiredSelectionCount, Is.EqualTo(2));
-            string[] selected = session.CandidateInstanceIds.Take(2).ToArray();
+            string[] selected = session.CandidateTokens.Take(2).ToArray();
 
             CommandResult selectedResult = Process(
                 state,
@@ -140,6 +140,111 @@ namespace FYP.UA.MatchCore.Tests
                 "non-trigger life cards finish their check immediately");
             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+        }
+
+        [Test]
+        public void LifeDamageOwnerViewRedactsEveryHiddenLifeIdentity()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "private-life-attacker", 3000, directDamage: 2);
+            ReplaceLifeWithNoTriggers(state, 1, 2);
+            Process(state, new PlayerId(0), "private-life-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            Process(state, new PlayerId(1), "private-life-pass",
+                new PassBlockCommand());
+
+            EffectSessionState session = state.PendingEffectSession;
+            var engine = new EffectSessionEngine();
+            EffectSessionView ownerView = engine.CreateView(
+                state,
+                new PlayerId(0));
+
+            Assert.That(ownerView, Is.Not.Null);
+            Assert.That(ownerView.Candidates, Has.Count.EqualTo(2));
+            Assert.That(ownerView.Candidates.Select(item => item.DefinitionId),
+                Is.All.Empty);
+            Assert.That(ownerView.Candidates.Select(item => item.DisplayText),
+                Is.All.Empty);
+            Assert.That(session.Id, Does.Not.Contain(attacker.TopInstanceId));
+            Assert.That(session.CandidateInstanceIds.All(id =>
+                !session.Id.Contains(id)), Is.True);
+            Assert.That(ownerView.Candidates.Select(item => item.Token),
+                Has.None.EqualTo(session.CandidateInstanceIds[0]));
+            Assert.That(engine.CreateView(state, new PlayerId(1)), Is.Null);
+        }
+
+        [Test]
+        public void LifeDamageRejectsRawIdentityThenOpaqueTokensRevealNormally()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "opaque-life-attacker", 3000, directDamage: 2);
+            ReplaceLifeWithNoTriggers(state, 1, 2);
+            Process(state, new PlayerId(0), "opaque-life-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            Process(state, new PlayerId(1), "opaque-life-pass",
+                new PassBlockCommand());
+            EffectSessionState session = state.PendingEffectSession;
+            EffectSessionView view = new EffectSessionEngine().CreateView(
+                state,
+                new PlayerId(0));
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult raw = Process(
+                state,
+                new PlayerId(0),
+                "raw-life-identity",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    session.CandidateInstanceIds.Take(2)));
+
+            Assert.That(raw.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult opaque = Process(
+                state,
+                new PlayerId(0),
+                "opaque-life-tokens",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    view.Candidates.Select(item => item.Token)));
+
+            Assert.That(opaque.Accepted, Is.True);
+            Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+        }
+
+        [Test]
+        public void LifeSelectionEventsDoNotEchoTokensOrHiddenMappings()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "safe-event-attacker", 3000, directDamage: 2);
+            ReplaceLifeWithNoTriggers(state, 1, 2);
+            Process(state, new PlayerId(0), "safe-event-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            Process(state, new PlayerId(1), "safe-event-pass",
+                new PassBlockCommand());
+            EffectSessionState session = state.PendingEffectSession;
+            string[] tokens = session.CandidateTokens.Take(2).ToArray();
+            string[] hiddenIds = session.CandidateInstanceIds.ToArray();
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(0),
+                "safe-event-select",
+                new SelectLifeCardsCommand(session.Id, tokens));
+
+            Assert.That(result.Accepted, Is.True);
+            foreach (MatchEvent item in result.Events)
+            {
+                Assert.That(tokens.All(token =>
+                    !item.Payload.Contains(token)), Is.True);
+                Assert.That(hiddenIds.All(id =>
+                    !item.Payload.Contains(id)), Is.True);
+            }
         }
 
         [Test]
@@ -205,7 +310,7 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "first-life",
                 new SelectLifeCardsCommand(
                     first.Id,
-                    first.CandidateInstanceIds.Take(2)));
+                    first.CandidateTokens.Take(2)));
             state.Player(0).FrontLine.Single().Orientation =
                 CardOrientation.Active;
 

@@ -24,16 +24,14 @@ namespace FYP.UA.MatchCore
             }
 
             state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId(
-                    $"trigger-order:{state.TurnNumber}:" +
-                    string.Join("-", check.RevealedInstanceIds)),
+                state.NextSessionId("trigger-order"),
                 check.DamagedPlayer,
                 0,
                 triggerIds,
                 EffectSessionKind.LifeTriggerOrder);
         }
 
-        public static RuleResult OrderLifeTriggers(
+        internal static RuleResult OrderLifeTriggers(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -64,12 +62,7 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            if (!session.TryResolveLegacyInputs(
-                    orderedTriggerIds,
-                    out string[] ordered))
-            {
-                return RuleResult.Reject(RejectReason.InvalidSelection);
-            }
+            string[] ordered = orderedTriggerIds.ToArray();
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,
                 StringComparer.Ordinal);
@@ -98,7 +91,7 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        public static RuleResult ResolveTriggerTarget(
+        internal static RuleResult ResolveTriggerTarget(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -122,14 +115,12 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.WrongPlayer);
             }
 
-            if (!session.TryResolveLegacyInputs(
-                    new[] { targetInstanceId },
-                    out string[] targets))
+            if (!session.CandidateInstanceIds.Contains(
+                    targetInstanceId,
+                    StringComparer.Ordinal))
             {
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
-
-            targetInstanceId = targets[0];
 
             CardState target;
             switch (session.Kind)
@@ -174,13 +165,11 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        public static RuleResult ResolveRaidTrigger(
+        internal static RuleResult ResolveRaidTrigger(
             MatchState state,
             PlayerId actor,
             string sessionId,
-            RaidTriggerChoice choice,
-            string targetInstanceId,
-            string replacementInstanceId)
+            string choiceToken)
         {
             if (state == null)
             {
@@ -201,6 +190,15 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.WrongPlayer);
             }
 
+            if (!TryParseRaidChoiceToken(
+                    choiceToken,
+                    out RaidTriggerChoice choice,
+                    out string targetInstanceId,
+                    out string replacementInstanceId))
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
             PlayerMatchState player = state.Player(check.DamagedPlayer);
             CardState triggerCard = CurrentTriggerCard(state);
             if (triggerCard == null)
@@ -208,10 +206,6 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidState);
             }
 
-            string choiceToken = RaidChoiceToken(
-                choice,
-                targetInstanceId,
-                replacementInstanceId);
             if (!session.CandidateInstanceIds.Contains(
                     choiceToken,
                     StringComparer.Ordinal))
@@ -395,8 +389,7 @@ namespace FYP.UA.MatchCore
 
             TriggerCheckState check = state.PendingTriggerCheck;
             state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId(
-                    $"trigger-target:{check.CurrentTriggerInstanceId}"),
+                state.NextSessionId("trigger-target"),
                 check.DamagedPlayer,
                 1,
                 cards.Select(card => card.TopInstanceId),
@@ -447,8 +440,7 @@ namespace FYP.UA.MatchCore
                         replacement.TopInstanceId)));
             }
             state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId(
-                    $"raid-trigger:{triggerCard.TopInstanceId}"),
+                state.NextSessionId("raid-trigger"),
                 check.DamagedPlayer,
                 1,
                 candidates,
@@ -594,6 +586,90 @@ namespace FYP.UA.MatchCore
                 ? "-1:"
                 : value.Length.ToString(CultureInfo.InvariantCulture) +
                     ":" + value;
+        }
+
+        private static bool TryParseRaidChoiceToken(
+            string token,
+            out RaidTriggerChoice choice,
+            out string targetInstanceId,
+            out string replacementInstanceId)
+        {
+            choice = default;
+            targetInstanceId = null;
+            replacementInstanceId = null;
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return false;
+            }
+
+            int choiceEnd = token.IndexOf('|');
+            if (choiceEnd <= 0 ||
+                !int.TryParse(
+                    token.Substring(0, choiceEnd),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int choiceValue) ||
+                !Enum.IsDefined(typeof(RaidTriggerChoice), choiceValue))
+            {
+                return false;
+            }
+
+            int offset = choiceEnd + 1;
+            if (!TryReadNullableToken(
+                    token,
+                    ref offset,
+                    out targetInstanceId) ||
+                offset >= token.Length || token[offset] != '|')
+            {
+                return false;
+            }
+
+            offset++;
+            if (!TryReadNullableToken(
+                    token,
+                    ref offset,
+                    out replacementInstanceId) ||
+                offset != token.Length)
+            {
+                return false;
+            }
+
+            choice = (RaidTriggerChoice)choiceValue;
+            return true;
+        }
+
+        private static bool TryReadNullableToken(
+            string token,
+            ref int offset,
+            out string value)
+        {
+            value = null;
+            int colon = token.IndexOf(':', offset);
+            if (colon < offset ||
+                !int.TryParse(
+                    token.Substring(offset, colon - offset),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int length) ||
+                length < -1)
+            {
+                return false;
+            }
+
+            offset = colon + 1;
+            if (length == -1)
+            {
+                return true;
+            }
+
+            if (offset + length > token.Length)
+            {
+                return false;
+            }
+
+            value = token.Substring(offset, length);
+            offset += length;
+            return true;
         }
 
         private static void RemoveLineCardToRemoval(

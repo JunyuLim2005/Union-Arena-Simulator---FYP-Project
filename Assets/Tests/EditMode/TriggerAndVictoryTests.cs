@@ -24,7 +24,7 @@ namespace FYP.UA.MatchCore.Tests
                 "reveal",
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
 
             Assert.That(reveal.Accepted, Is.True);
             Assert.That(state.Player(1).Life, Is.Empty);
@@ -33,6 +33,8 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
             Assert.That(state.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds.All(
+                id => !state.PendingEffectSession.Id.Contains(id)), Is.True);
         }
 
         [Test]
@@ -45,7 +47,7 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "reveal",
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
             EffectSessionState order = state.PendingEffectSession;
             string finalId = state.Player(1).RevealedLife.Single().TopInstanceId;
 
@@ -53,7 +55,9 @@ namespace FYP.UA.MatchCore.Tests
                 state,
                 new PlayerId(1),
                 "order-final",
-                new OrderLifeTriggersCommand(order.Id, new[] { finalId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(finalId) }));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
@@ -73,7 +77,7 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "reveal",
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
             EffectSessionState order = state.PendingEffectSession;
 
             CommandResult result = Process(
@@ -131,11 +135,13 @@ namespace FYP.UA.MatchCore.Tests
             Process(trigger, new PlayerId(0), "reveal",
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
             EffectSessionState order = trigger.PendingEffectSession;
             string drawId = trigger.Player(1).RevealedLife.Single().TopInstanceId;
             Process(trigger, new PlayerId(1), "draw-trigger",
-                new OrderLifeTriggersCommand(order.Id, new[] { drawId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(drawId) }));
 
             Assert.That(trigger.Outcome,
                 Is.EqualTo(MatchOutcome.PlayerZeroWon),
@@ -153,7 +159,7 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "reveal-sequence",
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
             EffectSessionState order = state.PendingEffectSession;
             string draw = state.Player(1).RevealedLife.Single(card =>
                 card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
@@ -164,7 +170,9 @@ namespace FYP.UA.MatchCore.Tests
                 state,
                 new PlayerId(1),
                 "ordered-sequence",
-                new OrderLifeTriggersCommand(order.Id, new[] { draw, active }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    order.TokensFor(new[] { draw, active })));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.PendingEffectSession.Kind,
@@ -190,10 +198,14 @@ namespace FYP.UA.MatchCore.Tests
             string triggerId = state.Player(1).Life.Single(card =>
                 card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
             Process(state, new PlayerId(0), "reveal-active",
-                new SelectLifeCardsCommand(selection.Id, new[] { triggerId }));
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { selection.TokenFor(triggerId) }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-active",
-                new OrderLifeTriggersCommand(order.Id, new[] { triggerId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(triggerId) }));
             EffectSessionState targetSession = state.PendingEffectSession;
 
             CommandResult resolved = Process(
@@ -202,7 +214,7 @@ namespace FYP.UA.MatchCore.Tests
                 "target-active",
                 new ResolveTriggerTargetCommand(
                     targetSession.Id,
-                    "rested-friendly"));
+                    targetSession.TokenFor("rested-friendly")));
 
             Assert.That(resolved.Accepted, Is.True);
             CardState committed = state.Player(1).FrontLine.Single();
@@ -229,17 +241,23 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState selection = state.PendingEffectSession;
             string triggerId = state.Player(1).Life.Single().TopInstanceId;
             Process(state, new PlayerId(0), "reveal-removal-" + trigger,
-                new SelectLifeCardsCommand(selection.Id, new[] { triggerId }));
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { selection.TokenFor(triggerId) }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-removal-" + trigger,
-                new OrderLifeTriggersCommand(order.Id, new[] { triggerId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(triggerId) }));
             EffectSessionState target = state.PendingEffectSession;
 
             CommandResult result = Process(
                 state,
                 new PlayerId(1),
                 "target-removal-" + trigger,
-                new ResolveTriggerTargetCommand(target.Id, "removal-target"));
+                new ResolveTriggerTargetCommand(
+                    target.Id,
+                    target.TokenFor("removal-target")));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(0).FrontLine.Select(card =>
@@ -259,10 +277,14 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState selection = state.PendingEffectSession;
             string raidId = state.Player(1).Life.Single().TopInstanceId;
             Process(state, new PlayerId(0), "reveal-raid",
-                new SelectLifeCardsCommand(selection.Id, new[] { raidId }));
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { selection.TokenFor(raidId) }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-raid",
-                new OrderLifeTriggersCommand(order.Id, new[] { raidId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(raidId) }));
             EffectSessionState raid = state.PendingEffectSession;
 
             CommandResult result = Process(
@@ -271,7 +293,7 @@ namespace FYP.UA.MatchCore.Tests
                 "choose-raid-get",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.AddToHand));
+                    raid.TokenMatching(value => value.StartsWith("0|"))));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(1).Hand.Select(card => card.TopInstanceId),
@@ -292,14 +314,18 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState selection = state.PendingEffectSession;
             string id = state.Player(1).Life.Single().TopInstanceId;
             Process(state, new PlayerId(0), "reveal-immediate-" + trigger,
-                new SelectLifeCardsCommand(selection.Id, new[] { id }));
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { selection.TokenFor(id) }));
             EffectSessionState order = state.PendingEffectSession;
 
             CommandResult result = Process(
                 state,
                 new PlayerId(1),
                 "order-immediate-" + trigger,
-                new OrderLifeTriggersCommand(order.Id, new[] { id }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(id) }));
 
             Assert.That(result.Accepted, Is.True);
             if (trigger == TriggerKind.Get)
@@ -332,10 +358,12 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "sequence-reveal",
                 new SelectLifeCardsCommand(
                     lifeSelection.Id,
-                    new[] { draw, active }));
+                    lifeSelection.TokensFor(new[] { draw, active })));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "sequence-order",
-                new OrderLifeTriggersCommand(order.Id, new[] { draw, active }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    order.TokensFor(new[] { draw, active })));
             EffectSessionState target = state.PendingEffectSession;
 
             Assert.That(lifeSelection.Id, Does.EndWith(":s1"));
@@ -350,7 +378,7 @@ namespace FYP.UA.MatchCore.Tests
                 "stale-modal",
                 new ResolveTriggerTargetCommand(
                     order.Id,
-                    "sequence-target"));
+                    target.TokenFor("sequence-target")));
 
             Assert.That(stale.Accepted, Is.False);
             Assert.That(stale.Reason,
@@ -373,17 +401,17 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "first-reused-reveal",
                 new SelectLifeCardsCommand(
                     firstSelection.Id,
-                    new[] { triggerId }));
+                    new[] { firstSelection.TokenFor(triggerId) }));
             EffectSessionState firstOrder = state.PendingEffectSession;
             Process(state, new PlayerId(1), "first-reused-order",
                 new OrderLifeTriggersCommand(
                     firstOrder.Id,
-                    new[] { triggerId }));
+                    new[] { firstOrder.TokenFor(triggerId) }));
             EffectSessionState firstTarget = state.PendingEffectSession;
             Process(state, new PlayerId(1), "first-reused-target",
                 new ResolveTriggerTargetCommand(
                     firstTarget.Id,
-                    "reused-trigger-target"));
+                    firstTarget.TokenFor("reused-trigger-target")));
 
             CardState recycled = state.Player(1).Outside.Single(card =>
                 card.TopInstanceId == triggerId);
@@ -398,12 +426,12 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "second-reused-reveal",
                 new SelectLifeCardsCommand(
                     secondSelection.Id,
-                    new[] { triggerId }));
+                    new[] { secondSelection.TokenFor(triggerId) }));
             EffectSessionState secondOrder = state.PendingEffectSession;
             Process(state, new PlayerId(1), "second-reused-order",
                 new OrderLifeTriggersCommand(
                     secondOrder.Id,
-                    new[] { triggerId }));
+                    new[] { secondOrder.TokenFor(triggerId) }));
             EffectSessionState secondTarget = state.PendingEffectSession;
 
             Assert.That(secondTarget.Id, Is.Not.EqualTo(firstTarget.Id));
@@ -414,7 +442,7 @@ namespace FYP.UA.MatchCore.Tests
                 "old-reused-target-modal",
                 new ResolveTriggerTargetCommand(
                     firstTarget.Id,
-                    "reused-trigger-target"));
+                    firstTarget.TokenFor("reused-trigger-target")));
             Assert.That(stale.Reason,
                 Is.EqualTo(RejectReason.EffectSessionMismatch));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
@@ -437,10 +465,14 @@ namespace FYP.UA.MatchCore.Tests
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
             Process(state, new PlayerId(0), "reveal-raid-base-check",
-                new SelectLifeCardsCommand(selection.Id, new[] { raidTriggerId }));
+                new SelectLifeCardsCommand(
+                    selection.Id,
+                    new[] { selection.TokenFor(raidTriggerId) }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-raid-base-check",
-                new OrderLifeTriggersCommand(order.Id, new[] { raidTriggerId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(raidTriggerId) }));
             EffectSessionState raid = state.PendingEffectSession;
 
             Assert.That(raid.CandidateInstanceIds.Any(token =>
@@ -457,11 +489,11 @@ namespace FYP.UA.MatchCore.Tests
                 "forged-printed-raid-base",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidStay,
                     "printed-raid-rei"));
 
             Assert.That(forged.Accepted, Is.False);
-            Assert.That(forged.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(forged.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
@@ -489,10 +521,13 @@ namespace FYP.UA.MatchCore.Tests
                 "raid-stay-energy",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidStay,
-                    "energy-rei"));
+                    raid.TokenMatching(value =>
+                        value.StartsWith("1|") &&
+                        value.Contains("energy-rei"))));
 
             Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Events.All(item =>
+                !item.Payload.Contains("energy-rei")), Is.True);
             Assert.That(state.Player(1).EnergyLine.Single().RaidStack.Count,
                 Is.EqualTo(2));
             Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(4));
@@ -515,8 +550,9 @@ namespace FYP.UA.MatchCore.Tests
                 "raid-move-open-front",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidMoveToFront,
-                    "moving-rei"));
+                    raid.TokenMatching(value =>
+                        value.StartsWith("2|") &&
+                        value.Contains("moving-rei"))));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(1).EnergyLine, Is.Empty);
@@ -547,12 +583,11 @@ namespace FYP.UA.MatchCore.Tests
                 "raid-invalid-replacement",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidMoveToFront,
-                    "full-rei",
                     "not-a-front-card"));
 
             Assert.That(invalid.Accepted, Is.False);
-            Assert.That(invalid.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(invalid.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
 
             CommandResult valid = Process(
@@ -561,9 +596,10 @@ namespace FYP.UA.MatchCore.Tests
                 "raid-valid-replacement",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidMoveToFront,
-                    "full-rei",
-                    "replace-2"));
+                    raid.TokenMatching(value =>
+                        value.StartsWith("2|") &&
+                        value.Contains("full-rei") &&
+                        value.Contains("replace-2"))));
 
             Assert.That(valid.Accepted, Is.True);
             Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(4));
@@ -595,11 +631,11 @@ namespace FYP.UA.MatchCore.Tests
                 "unfunded-trigger-raid",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    RaidTriggerChoice.PerformRaidStay,
                     "unfunded-rei"));
 
             Assert.That(result.Accepted, Is.False);
-            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(result.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
@@ -628,7 +664,7 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "reveal-" + trigger,
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    selection.CandidateInstanceIds));
+                    selection.CandidateTokens));
             EffectSessionState order = state.PendingEffectSession;
             string triggerId = state.Player(1).RevealedLife.Single().TopInstanceId;
 
@@ -636,12 +672,16 @@ namespace FYP.UA.MatchCore.Tests
                 state,
                 new PlayerId(1),
                 "order-" + trigger,
-                new OrderLifeTriggersCommand(order.Id, new[] { triggerId }));
+                new OrderLifeTriggersCommand(
+                    order.Id,
+                    new[] { order.TokenFor(triggerId) }));
 
             Assert.That(result.Accepted, Is.True, trigger.ToString());
             Assert.That(state.PendingEffectSession, Is.Not.Null, trigger.ToString());
             Assert.That(state.PendingEffectSession.Kind,
                 Is.EqualTo(expectedKind), trigger.ToString());
+            Assert.That(state.PendingEffectSession.Id,
+                Does.Not.Contain(triggerId), trigger.ToString());
             Assert.That(state.PendingTriggerCheck, Is.Not.Null, trigger.ToString());
         }
 
@@ -777,12 +817,12 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(0), "reveal-" + raidTriggerId,
                 new SelectLifeCardsCommand(
                     selection.Id,
-                    new[] { raidTriggerId }));
+                    new[] { selection.TokenFor(raidTriggerId) }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-" + raidTriggerId,
                 new OrderLifeTriggersCommand(
                     order.Id,
-                    new[] { raidTriggerId }));
+                    new[] { order.TokenFor(raidTriggerId) }));
             return state.PendingEffectSession;
         }
 

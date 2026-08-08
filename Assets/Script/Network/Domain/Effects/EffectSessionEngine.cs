@@ -4,9 +4,9 @@ using System.Linq;
 
 namespace FYP.UA.MatchCore
 {
-    public sealed class EffectSessionEngine
+    internal sealed class EffectSessionEngine
     {
-        public RuleResult OpenChoice(
+        internal RuleResult OpenChoice(
             MatchState state,
             EffectChoiceRequest request)
         {
@@ -45,7 +45,7 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        public RuleResult ChooseOption(
+        internal RuleResult ChooseOption(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -72,7 +72,7 @@ namespace FYP.UA.MatchCore
             return CompleteCurrentStep(state, values);
         }
 
-        public RuleResult ChooseCards(
+        internal RuleResult ChooseCards(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -105,7 +105,7 @@ namespace FYP.UA.MatchCore
             return CompleteCurrentStep(state, values);
         }
 
-        public RuleResult OrderCards(
+        internal RuleResult OrderCards(
             MatchState state,
             PlayerId actor,
             string sessionId,
@@ -147,7 +147,7 @@ namespace FYP.UA.MatchCore
             return CompleteCurrentStep(state, values);
         }
 
-        public RuleResult CancelOptionalChoice(
+        internal RuleResult CancelOptionalChoice(
             MatchState state,
             PlayerId actor,
             string sessionId)
@@ -180,7 +180,7 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        public EffectSessionView CreateView(
+        internal EffectSessionView CreateView(
             MatchState state,
             PlayerId viewer)
         {
@@ -197,6 +197,17 @@ namespace FYP.UA.MatchCore
 
             if (!session.IsDeclarative)
             {
+                if (session.Kind == EffectSessionKind.LifeDamageSelection)
+                {
+                    return new EffectSessionView(
+                        session,
+                        session.CandidateTokens.Select(token =>
+                            new EffectSessionCandidateView(
+                                token,
+                                string.Empty,
+                                string.Empty)));
+                }
+
                 return new EffectSessionView(
                     session,
                     session.CandidateTokens.Select((token, index) =>
@@ -270,7 +281,8 @@ namespace FYP.UA.MatchCore
             MatchState state,
             IEnumerable<string> values)
         {
-            EffectSessionState session = state.PendingEffectSession;
+            EffectSessionState session =
+                state.PendingEffectSession.DeepClone();
             bool completed = session.CompleteStep(values);
             if (completed)
             {
@@ -286,6 +298,7 @@ namespace FYP.UA.MatchCore
                 return populated;
             }
 
+            state.PendingEffectSession = session;
             return RuleResult.Accept();
         }
 

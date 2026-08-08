@@ -83,7 +83,7 @@ namespace FYP.UA.MatchCore
     {
         public ResolveHandLimitCommand(
             string effectSessionId,
-            IEnumerable<string> selectedInstanceIds)
+            IEnumerable<string> candidateTokens)
             : base(MatchCommandType.ResolveHandLimit)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId))
@@ -93,19 +93,19 @@ namespace FYP.UA.MatchCore
                     nameof(effectSessionId));
             }
 
-            if (selectedInstanceIds == null)
+            if (candidateTokens == null)
             {
-                throw new ArgumentNullException(nameof(selectedInstanceIds));
+                throw new ArgumentNullException(nameof(candidateTokens));
             }
 
             EffectSessionId = effectSessionId;
-            SelectedInstanceIds = new ReadOnlyCollection<string>(
-                selectedInstanceIds.ToArray());
+            CandidateTokens = new ReadOnlyCollection<string>(
+                candidateTokens.ToArray());
         }
 
         public override string EffectSessionId { get; }
 
-        public IReadOnlyList<string> SelectedInstanceIds { get; }
+        public IReadOnlyList<string> CandidateTokens { get; }
     }
 
     public abstract class PlayFromHandCommand : MatchCommand
@@ -309,7 +309,7 @@ namespace FYP.UA.MatchCore
     {
         public SelectLifeCardsCommand(
             string effectSessionId,
-            IEnumerable<string> selectedInstanceIds)
+            IEnumerable<string> candidateTokens)
             : base(MatchCommandType.SelectLifeCards)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId))
@@ -319,26 +319,26 @@ namespace FYP.UA.MatchCore
                     nameof(effectSessionId));
             }
 
-            if (selectedInstanceIds == null)
+            if (candidateTokens == null)
             {
-                throw new ArgumentNullException(nameof(selectedInstanceIds));
+                throw new ArgumentNullException(nameof(candidateTokens));
             }
 
             EffectSessionId = effectSessionId;
-            SelectedInstanceIds = new ReadOnlyCollection<string>(
-                selectedInstanceIds.ToArray());
+            CandidateTokens = new ReadOnlyCollection<string>(
+                candidateTokens.ToArray());
         }
 
         public override string EffectSessionId { get; }
 
-        public IReadOnlyList<string> SelectedInstanceIds { get; }
+        public IReadOnlyList<string> CandidateTokens { get; }
     }
 
     public sealed class OrderLifeTriggersCommand : MatchCommand
     {
         public OrderLifeTriggersCommand(
             string effectSessionId,
-            IEnumerable<string> orderedTriggerInstanceIds)
+            IEnumerable<string> orderedCandidateTokens)
             : base(MatchCommandType.OrderLifeTriggers)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId))
@@ -348,43 +348,43 @@ namespace FYP.UA.MatchCore
                     nameof(effectSessionId));
             }
 
-            if (orderedTriggerInstanceIds == null)
+            if (orderedCandidateTokens == null)
             {
                 throw new ArgumentNullException(
-                    nameof(orderedTriggerInstanceIds));
+                    nameof(orderedCandidateTokens));
             }
 
             EffectSessionId = effectSessionId;
-            OrderedTriggerInstanceIds = new ReadOnlyCollection<string>(
-                orderedTriggerInstanceIds.ToArray());
+            OrderedCandidateTokens = new ReadOnlyCollection<string>(
+                orderedCandidateTokens.ToArray());
         }
 
         public override string EffectSessionId { get; }
 
-        public IReadOnlyList<string> OrderedTriggerInstanceIds { get; }
+        public IReadOnlyList<string> OrderedCandidateTokens { get; }
     }
 
     public sealed class ResolveTriggerTargetCommand : MatchCommand
     {
         public ResolveTriggerTargetCommand(
             string effectSessionId,
-            string targetInstanceId)
+            string targetToken)
             : base(MatchCommandType.ResolveTriggerTarget)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId) ||
-                string.IsNullOrWhiteSpace(targetInstanceId))
+                string.IsNullOrWhiteSpace(targetToken))
             {
                 throw new ArgumentException(
                     "A session and trigger target are required.");
             }
 
             EffectSessionId = effectSessionId;
-            TargetInstanceId = targetInstanceId;
+            TargetToken = targetToken;
         }
 
         public override string EffectSessionId { get; }
 
-        public string TargetInstanceId { get; }
+        public string TargetToken { get; }
     }
 
     public enum RaidTriggerChoice
@@ -398,9 +398,7 @@ namespace FYP.UA.MatchCore
     {
         public ResolveRaidTriggerCommand(
             string effectSessionId,
-            RaidTriggerChoice choice,
-            string targetInstanceId = null,
-            string replacementInstanceId = null)
+            string candidateToken)
             : base(MatchCommandType.ResolveRaidTrigger)
         {
             if (string.IsNullOrWhiteSpace(effectSessionId))
@@ -410,19 +408,20 @@ namespace FYP.UA.MatchCore
                     nameof(effectSessionId));
             }
 
+            if (string.IsNullOrWhiteSpace(candidateToken))
+            {
+                throw new ArgumentException(
+                    "A Raid Trigger candidate token is required.",
+                    nameof(candidateToken));
+            }
+
             EffectSessionId = effectSessionId;
-            Choice = choice;
-            TargetInstanceId = targetInstanceId;
-            ReplacementInstanceId = replacementInstanceId;
+            CandidateToken = candidateToken;
         }
 
         public override string EffectSessionId { get; }
 
-        public RaidTriggerChoice Choice { get; }
-
-        public string TargetInstanceId { get; }
-
-        public string ReplacementInstanceId { get; }
+        public string CandidateToken { get; }
     }
 
     public abstract class EffectChoiceCommand : MatchCommand

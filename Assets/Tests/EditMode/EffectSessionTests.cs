@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using FYP.UA.MatchCore.Tests.Fixtures;
 using NUnit.Framework;
 
@@ -269,6 +270,126 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void EffectSessionMutationSurfaceIsInternalToMatchCore()
+        {
+            Assert.That(typeof(EffectSessionEngine).IsPublic, Is.False);
+            Assert.That(typeof(EffectSessionResolutionState).IsPublic,
+                Is.False);
+            Assert.That(typeof(EffectSessionState).GetProperty(
+                    nameof(EffectSessionState.CandidateInstanceIds),
+                    BindingFlags.Instance |
+                    BindingFlags.Public |
+                    BindingFlags.NonPublic)
+                .GetMethod.IsAssembly, Is.True);
+            Assert.That(typeof(MatchState).GetProperty(
+                    "CompletedEffectSession",
+                    BindingFlags.Instance |
+                    BindingFlags.Public |
+                    BindingFlags.NonPublic)
+                .GetMethod.IsAssembly, Is.True);
+            foreach (Type commandType in new[]
+            {
+                typeof(ResolveHandLimitCommand),
+                typeof(SelectLifeCardsCommand),
+                typeof(OrderLifeTriggersCommand),
+                typeof(ResolveTriggerTargetCommand),
+                typeof(ResolveRaidTriggerCommand)
+            })
+            {
+                Assert.That(commandType.GetProperties(
+                        BindingFlags.Instance | BindingFlags.Public)
+                    .Select(property => property.Name)
+                    .Any(name => name.Contains("InstanceId")),
+                    Is.False,
+                    commandType.Name);
+            }
+
+            foreach (string methodName in new[]
+            {
+                "OpenChoice",
+                "ChooseOption",
+                "ChooseCards",
+                "OrderCards",
+                "CancelOptionalChoice",
+                "CreateView"
+            })
+            {
+                MethodInfo[] methods = typeof(EffectSessionEngine)
+                    .GetMethods(BindingFlags.Instance |
+                        BindingFlags.Public |
+                        BindingFlags.NonPublic)
+                    .Where(method => method.Name == methodName)
+                    .ToArray();
+                Assert.That(methods, Is.Not.Empty, methodName);
+                Assert.That(methods, Has.All.Matches<MethodInfo>(method =>
+                    method.IsAssembly), methodName);
+            }
+
+            Assert.That(typeof(UAPhaseEngine).GetMethod(
+                    "ResolveHandLimit",
+                    BindingFlags.Static | BindingFlags.NonPublic)
+                .IsAssembly, Is.True);
+            Assert.That(typeof(UAAttackEngine).GetMethod(
+                    "SelectLifeCards",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                .IsAssembly, Is.True);
+            foreach (string methodName in new[]
+            {
+                "OrderLifeTriggers",
+                "ResolveTriggerTarget",
+                "ResolveRaidTrigger"
+            })
+            {
+                Assert.That(typeof(UATriggerEngine).GetMethod(
+                        methodName,
+                        BindingFlags.Static | BindingFlags.NonPublic)
+                    .IsAssembly, Is.True, methodName);
+            }
+        }
+
+        [Test]
+        public void FailedNextStepPopulationLeavesDirectStateUnchanged()
+        {
+            MatchState state = CreateReadyState();
+            string disappearingId = state.Player(0).Deck[0].TopInstanceId;
+            var request = new EffectChoiceRequest(
+                "test.atomic-next-step",
+                "source-card",
+                new PlayerId(0),
+                new[]
+                {
+                    EffectChoiceStepDefinition.ChooseCards(
+                        "first",
+                        1,
+                        1,
+                        false,
+                        EffectCandidateQuery.OwnerZone(CardZone.Hand)),
+                    EffectChoiceStepDefinition.ChooseCards(
+                        "missing",
+                        1,
+                        1,
+                        false,
+                        EffectCandidateQuery.FixedInstances(
+                            new[] { disappearingId }))
+                });
+            Assert.That(engine.OpenChoice(state, request).Accepted, Is.True);
+            string firstToken = state.PendingEffectSession.CandidateTokens[0];
+            CardState disappearing = state.Player(0).Deck[0];
+            state.Player(0).Deck.RemoveAt(0);
+            string before = CanonicalStateWriter.Write(state);
+
+            RuleResult result = engine.ChooseCards(
+                state,
+                new PlayerId(0),
+                state.PendingEffectSession.Id,
+                new[] { firstToken });
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            state.Player(0).Deck.Insert(0, disappearing);
+        }
+
+        [Test]
         public void LegacyHandLimitSessionAcceptsItsOwnerOnlyOpaqueToken()
         {
             MatchState state = CreateReadyState();
@@ -297,6 +418,17 @@ namespace FYP.UA.MatchCore.Tests
                 state,
                 new PlayerId(0));
             string token = view.Candidates[0].Token;
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult raw = Process(
+                state,
+                "discard-raw-instance",
+                new ResolveHandLimitCommand(
+                    session.Id,
+                    new[] { session.CandidateInstanceIds[0] }));
+
+            Assert.That(raw.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
 
             Assert.That(token, Is.Not.EqualTo(
                 session.CandidateInstanceIds[0]));

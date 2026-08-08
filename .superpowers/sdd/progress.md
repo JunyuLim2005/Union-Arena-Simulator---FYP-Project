@@ -30,3 +30,4 @@ Task 3: complete (commits 46197ecd..da4d62f8, deterministic setup/mulligan/AP/ph
 Task 4: complete (commits d7b4588e..4c21690b, atomic/idempotent revisioned commands, 73/73 GREEN, review approved; minor decline-path processor test deferred)
 Task 5: complete (commits fbb872ab..c8f2f354, play/energy/AP/movement/Raid, MatchCore 100/100 + production adapter 5/5 GREEN, review fixes applied and approved)
 Task 6: complete (commits 2c80971d..5856e067, combat/triggers/victory and replay-safe sessions, MatchCore 130/130 + full EditMode 135/135 GREEN, review fixes applied and approved; nonblocking dispatch duplication deferred)
+Task 7: complete (commits 028799be..45731412, authoritative opaque EffectSession choices and secured hidden-information boundaries, MatchCore 143/143 + full EditMode 148/148 GREEN, review fixes applied and approved)

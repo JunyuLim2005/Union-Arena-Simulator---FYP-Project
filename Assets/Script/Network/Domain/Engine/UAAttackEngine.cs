@@ -316,9 +316,7 @@ namespace FYP.UA.MatchCore
 
         private static bool HasKeyword(CardState card, Keyword keyword)
         {
-            return card.TopDefinition.HasKeyword(keyword) ||
-                card.Modifiers.Any(modifier =>
-                    modifier.GrantedKeywords.Contains(keyword));
+            return EvaRedRuleRegistry.Shared.HasKeyword(card, keyword);
         }
 
         private static CardState FindAttacker(MatchState state)
@@ -343,16 +341,35 @@ namespace FYP.UA.MatchCore
 
         internal static void Sideline(MatchState state, CardState card)
         {
+            EvaRedRuleRegistry.Shared.OnSidelined(state, card);
             PlayerMatchState controller = state.Player(card.Controller);
-            controller.FrontLine.Remove(card);
-            for (int index = 0; index < controller.FrontLine.Count; index++)
+            if (card.Zone == CardZone.FrontLine)
             {
-                controller.FrontLine[index].Slot = index;
+                controller.FrontLine.Remove(card);
+            }
+            else if (card.Zone == CardZone.EnergyLine)
+            {
+                controller.EnergyLine.Remove(card);
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "Only a field card can be sidelined.");
             }
 
             foreach (CardState physical in card.SplitRaidStack(CardZone.Outside))
             {
                 state.Player(physical.Owner).Outside.Add(physical);
+            }
+
+            for (int index = 0; index < controller.FrontLine.Count; index++)
+            {
+                controller.FrontLine[index].Slot = index;
+            }
+
+            for (int index = 0; index < controller.EnergyLine.Count; index++)
+            {
+                controller.EnergyLine[index].Slot = index;
             }
         }
     }

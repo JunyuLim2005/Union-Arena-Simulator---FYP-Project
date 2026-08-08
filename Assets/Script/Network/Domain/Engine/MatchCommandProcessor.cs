@@ -12,6 +12,8 @@ namespace FYP.UA.MatchCore
             new UAAttackEngine();
         private static readonly EffectSessionEngine EffectEngine =
             new EffectSessionEngine();
+        private static readonly EvaRedRuleRegistry Rules =
+            EvaRedRuleRegistry.Shared;
 
         public CommandResult Process(
             MatchState state,
@@ -356,6 +358,13 @@ namespace FYP.UA.MatchCore
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
+            if (command is ActivateMainCommand activateMain)
+            {
+                RuleResult result = Rules.ActivateMain(
+                    state, actor, activateMain.SourceInstanceId);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
             if (command is ChooseOptionCommand chooseOption)
             {
                 RuleResult result = EffectEngine.ChooseOption(
@@ -363,6 +372,10 @@ namespace FYP.UA.MatchCore
                     actor,
                     chooseOption.EffectSessionId,
                     chooseOption.OptionToken);
+                if (result.Accepted)
+                {
+                    result = Rules.ResolveCompletedEffect(state);
+                }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -373,6 +386,10 @@ namespace FYP.UA.MatchCore
                     actor,
                     chooseCards.EffectSessionId,
                     chooseCards.CandidateTokens);
+                if (result.Accepted)
+                {
+                    result = Rules.ResolveCompletedEffect(state);
+                }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -383,6 +400,10 @@ namespace FYP.UA.MatchCore
                     actor,
                     orderCards.EffectSessionId,
                     orderCards.CandidateTokens);
+                if (result.Accepted)
+                {
+                    result = Rules.ResolveCompletedEffect(state);
+                }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -392,6 +413,10 @@ namespace FYP.UA.MatchCore
                     state,
                     actor,
                     cancelChoice.EffectSessionId);
+                if (result.Accepted)
+                {
+                    result = Rules.ResolveCompletedEffect(state);
+                }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -511,6 +536,11 @@ namespace FYP.UA.MatchCore
             {
                 eventType = MatchEventType.TriggerChoiceResolved;
                 payload = raidTrigger.EffectSessionId;
+            }
+            else if (command is ActivateMainCommand)
+            {
+                eventType = MatchEventType.AbilityActivated;
+                payload = "activate-main";
             }
             else if (command is ChooseOptionCommand chooseOption)
             {
@@ -681,6 +711,18 @@ namespace FYP.UA.MatchCore
             {
                 throw new InvalidOperationException(
                     "Double Block usage ids must be unique.");
+            }
+
+            if (state.TimedEffects.Any(effect =>
+                    effect == null ||
+                    string.IsNullOrWhiteSpace(effect.Id) ||
+                    !Enum.IsDefined(typeof(EffectExpiry), effect.Expiry)) ||
+                state.TimedEffects.Select(effect => effect.Id)
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                state.TimedEffects.Count)
+            {
+                throw new InvalidOperationException(
+                    "Timed rule effects must be defined and uniquely identified.");
             }
 
             if (state.RandomDrawBounds.Any(bound => bound <= 0))

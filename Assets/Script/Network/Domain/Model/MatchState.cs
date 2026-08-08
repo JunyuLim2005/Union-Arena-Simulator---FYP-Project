@@ -115,7 +115,8 @@ namespace FYP.UA.MatchCore
         LineCapacityExceeded,
         InvalidCommand,
         InvalidState,
-        RuleError
+        RuleError,
+        OncePerTurnUsed
     }
 
     public enum MatchOutcome
@@ -128,6 +129,7 @@ namespace FYP.UA.MatchCore
 
     public enum EffectExpiry
     {
+        EndOfMain,
         EndOfTurn,
         NextTurnStart
     }

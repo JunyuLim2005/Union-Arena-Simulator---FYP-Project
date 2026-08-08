@@ -58,6 +58,53 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void ProductionTaskEightCardsMapEveryExactRuleAndPrintedType()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+            string[] ids =
+            {
+                "UA44BT/EVA-1-069C",
+                "UA44BT/EVA-1-071R",
+                "UA44BT/EVA-1-074U",
+                "UA44BT/EVA-1-075R",
+                "UA44BT/EVA-1-080SR★",
+                "UA44BT/EVA-1-084C",
+                "UA44BT/EVA-1-085R"
+            };
+
+            Assert.That(rules.CardIds, Is.EquivalentTo(ids));
+            foreach (string id in ids)
+            {
+                Assert.That(deck.Catalog.ContainsKey(id), Is.True, id);
+                Assert.That(deck.Catalog[id].CardType,
+                    Is.EqualTo(CardType.Character), id);
+                Assert.That(rules.TryGetRule(id, out EvaRedCardRule rule),
+                    Is.True, id);
+                Assert.That(rule, Is.Not.Null, id);
+            }
+
+            Assert.That(deck.Catalog[ids[0]].Keywords,
+                Does.Contain(Keyword.ActivateMain));
+            Assert.That(deck.Catalog[ids[0]].Keywords,
+                Does.Contain(Keyword.OncePerTurn));
+            Assert.That(deck.Catalog[ids[1]].Keywords,
+                Does.Contain(Keyword.NullifyImpact));
+            Assert.That(deck.Catalog[ids[4]].Keywords,
+                Does.Contain(Keyword.Raid));
+            Assert.That(deck.Catalog[ids[2]].Trigger,
+                Is.EqualTo(TriggerKind.Active));
+            Assert.That(deck.Catalog[ids[3]].Trigger,
+                Is.EqualTo(TriggerKind.Color));
+            Assert.That(deck.Catalog[ids[4]].Trigger,
+                Is.EqualTo(TriggerKind.Raid));
+            Assert.That(deck.Catalog[ids[5]].Trigger,
+                Is.EqualTo(TriggerKind.Draw));
+            Assert.That(deck.Catalog[ids[6]].Trigger,
+                Is.EqualTo(TriggerKind.Draw));
+        }
+
+        [Test]
         public void ProductionZeroTotalCharacterPlaysWithoutEnergy()
         {
             EvaRedDeckDefinition deck = LoadProductionDeck();

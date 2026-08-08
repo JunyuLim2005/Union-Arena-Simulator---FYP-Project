@@ -23,6 +23,7 @@ namespace FYP.UA.MatchCore
         OrderLifeTriggers,
         ResolveTriggerTarget,
         ResolveRaidTrigger,
+        ActivateMain,
         ChooseOption,
         ChooseCards,
         OrderCards,
@@ -422,6 +423,24 @@ namespace FYP.UA.MatchCore
         public override string EffectSessionId { get; }
 
         public string CandidateToken { get; }
+    }
+
+    public sealed class ActivateMainCommand : MatchCommand
+    {
+        public ActivateMainCommand(string sourceInstanceId)
+            : base(MatchCommandType.ActivateMain)
+        {
+            if (string.IsNullOrWhiteSpace(sourceInstanceId))
+            {
+                throw new ArgumentException(
+                    "An activated ability source is required.",
+                    nameof(sourceInstanceId));
+            }
+
+            SourceInstanceId = sourceInstanceId;
+        }
+
+        public string SourceInstanceId { get; }
     }
 
     public abstract class EffectChoiceCommand : MatchCommand

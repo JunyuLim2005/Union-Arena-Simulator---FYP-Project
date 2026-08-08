@@ -30,6 +30,17 @@ namespace FYP.UA.MatchCore
     public sealed class UAPlayEngine
     {
         private const int LineCapacity = 4;
+        private readonly EvaRedRuleRegistry rules;
+
+        public UAPlayEngine()
+            : this(EvaRedRuleRegistry.Shared)
+        {
+        }
+
+        internal UAPlayEngine(EvaRedRuleRegistry rules)
+        {
+            this.rules = rules ?? throw new ArgumentNullException(nameof(rules));
+        }
 
         public RuleResult TryPlayCharacter(
             MatchState state,
@@ -58,7 +69,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            RuleResult payment = ValidatePayment(player, card.TopDefinition);
+            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
                 return payment;
@@ -73,11 +85,12 @@ namespace FYP.UA.MatchCore
                 return capacity.Result;
             }
 
-            PayValidatedAp(player, card.TopDefinition.APConsumption);
+            PayValidatedAp(player, cost.ActionPoints);
             ApplyReplacement(player, capacity);
             player.Hand.Remove(card);
             AddToLine(player, card, targetZone, CardOrientation.Rested);
-            return RuleResult.Accept();
+            rules.ConsumePlayDiscount(state, actor, card.TopDefinition);
+            return rules.OnPlayed(state, actor, card);
         }
 
         public RuleResult TryPlayField(
@@ -105,7 +118,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            RuleResult payment = ValidatePayment(player, card.TopDefinition);
+            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
                 return payment;
@@ -120,7 +134,7 @@ namespace FYP.UA.MatchCore
                 return capacity.Result;
             }
 
-            PayValidatedAp(player, card.TopDefinition.APConsumption);
+            PayValidatedAp(player, cost.ActionPoints);
             ApplyReplacement(player, capacity);
             player.Hand.Remove(card);
             AddToLine(player, card, CardZone.EnergyLine, CardOrientation.Rested);
@@ -145,13 +159,14 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            RuleResult payment = ValidatePayment(player, card.TopDefinition);
+            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
                 return payment;
             }
 
-            PayValidatedAp(player, card.TopDefinition.APConsumption);
+            PayValidatedAp(player, cost.ActionPoints);
             player.Hand.Remove(card);
             MoveStandaloneCard(card, CardZone.Outside);
             player.Outside.Add(card);
@@ -180,9 +195,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            RuleResult payment = ValidatePayment(
-                player,
-                raidCard.TopDefinition);
+            EvaPlayCost cost = rules.GetPlayCost(state, player, raidCard);
+            RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
                 return payment;
@@ -209,7 +223,7 @@ namespace FYP.UA.MatchCore
                 return capacity.Result;
             }
 
-            PayValidatedAp(player, raidCard.TopDefinition.APConsumption);
+            PayValidatedAp(player, cost.ActionPoints);
             ApplyReplacement(player, capacity);
             player.Hand.Remove(raidCard);
             target.Modifiers.Clear();
@@ -224,7 +238,8 @@ namespace FYP.UA.MatchCore
 
             NormalizeLine(player.FrontLine, CardZone.FrontLine);
             NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
-            return RuleResult.Accept();
+            rules.ConsumePlayDiscount(state, actor, raidCard.TopDefinition);
+            return rules.OnPlayed(state, actor, target);
         }
 
         public RuleResult TryMove(
@@ -385,18 +400,18 @@ namespace FYP.UA.MatchCore
 
         private static RuleResult ValidatePayment(
             PlayerMatchState player,
-            CardDefinition definition)
+            EvaPlayCost cost)
         {
             if (!UAEnergyCalculator.CanMeetEnergy(
                     player,
-                    definition.EnergyRequirement))
+                    cost.Energy))
             {
                 return RuleResult.Reject(RejectReason.InsufficientEnergy);
             }
 
             return UAPaymentValidator.CanPayAp(
                     player,
-                    definition.APConsumption)
+                    cost.ActionPoints)
                 ? RuleResult.Accept()
                 : RuleResult.Reject(RejectReason.InsufficientActionPoints);
         }

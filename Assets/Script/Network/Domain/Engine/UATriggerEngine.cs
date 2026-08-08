@@ -123,6 +123,34 @@ namespace FYP.UA.MatchCore
             }
 
             CardState target;
+            if (EvaRedRuleRegistry.Shared.TryGetCurrentTriggerRule(
+                    state, out EvaRedCardRule evaRule) &&
+                (evaRule.TriggerMode ==
+                    EvaRedTriggerMode.ActiveFriendlyCharacter ||
+                 evaRule.TriggerMode == EvaRedTriggerMode.ColorEnemyFront))
+            {
+                target = evaRule.TriggerCandidates(state)
+                    .FirstOrDefault(card => string.Equals(
+                        card.TopInstanceId,
+                        targetInstanceId,
+                        StringComparison.Ordinal));
+                if (target == null)
+                {
+                    return RuleResult.Reject(RejectReason.InvalidTarget);
+                }
+
+                RuleResult evaResult = evaRule.ResolveTriggerTarget(
+                    state, target, session.Id + ":eva");
+                if (!evaResult.Accepted)
+                {
+                    return evaResult;
+                }
+
+                FinishCurrentTriggerCard(state);
+                ResolveUntilInput(state);
+                return RuleResult.Accept();
+            }
+
             switch (session.Kind)
             {
                 case EffectSessionKind.ActiveTriggerTarget:
@@ -311,6 +339,52 @@ namespace FYP.UA.MatchCore
                 }
 
                 check.CurrentTriggerInstanceId = id;
+                if (EvaRedRuleRegistry.Shared.TryGetRule(
+                        card.TopDefinition.CardId,
+                        out EvaRedCardRule evaRule) &&
+                    evaRule.TriggerMode != EvaRedTriggerMode.None)
+                {
+                    switch (evaRule.TriggerMode)
+                    {
+                        case EvaRedTriggerMode.Draw:
+                            MatchSetupEngine.DrawTop(
+                                state.Player(check.DamagedPlayer));
+                            FinishCurrentTriggerCard(state);
+                            break;
+                        case EvaRedTriggerMode.ActiveFriendlyCharacter:
+                            if (OpenTargetSession(
+                                    state,
+                                    EffectSessionKind.ActiveTriggerTarget,
+                                    evaRule.TriggerCandidates(state)))
+                            {
+                                return;
+                            }
+
+                            FinishCurrentTriggerCard(state);
+                            break;
+                        case EvaRedTriggerMode.ColorEnemyFront:
+                            if (OpenTargetSession(
+                                    state,
+                                    EffectSessionKind.ColorTriggerTarget,
+                                    evaRule.TriggerCandidates(state)))
+                            {
+                                return;
+                            }
+
+                            FinishCurrentTriggerCard(state);
+                            break;
+                        case EvaRedTriggerMode.Raid:
+                            OpenRaidSession(state);
+                            return;
+                        default:
+                            FinishCurrentTriggerCard(state);
+                            break;
+                    }
+
+                    check = state.PendingTriggerCheck;
+                    continue;
+                }
+
                 switch (card.TopDefinition.Trigger)
                 {
                     case TriggerKind.Get:

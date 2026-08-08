@@ -47,6 +47,7 @@ namespace FYP.UA.MatchCore
                     state.Phase = UAPhase.Main;
                     break;
                 case UAPhase.Main:
+                    EvaRedRuleRegistry.Shared.BeforeMainEnds(state);
                     state.Phase = UAPhase.Attack;
                     state.AttackStep = AttackStep.None;
                     break;
@@ -188,6 +189,7 @@ namespace FYP.UA.MatchCore
             state.TimedEffects.RemoveAll(effect =>
                 effect.Owner == activePlayer &&
                 effect.Expiry == EffectExpiry.NextTurnStart);
+            RemoveCardModifiers(player, EffectExpiry.NextTurnStart);
             ActivateCharactersAndFields(player);
             player.MaximumActionPoints = MatchSetupEngine.RequiredAp(
                 activePlayer,

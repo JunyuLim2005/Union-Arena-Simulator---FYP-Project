@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+
+namespace FYP.UA.MatchCore
+{
+    public enum EvaRedTriggerMode
+    {
+        None,
+        ActiveFriendlyCharacter,
+        ColorEnemyFront,
+        Draw,
+        Raid
+    }
+
+    public abstract class EvaRedCardRule
+    {
+        protected EvaRedCardRule(string cardId)
+        {
+            if (string.IsNullOrWhiteSpace(cardId))
+            {
+                throw new ArgumentException(
+                    "A card rule requires an exact CardId.", nameof(cardId));
+            }
+
+            CardId = cardId;
+        }
+
+        public string CardId { get; }
+
+        public virtual EvaRedTriggerMode TriggerMode =>
+            EvaRedTriggerMode.None;
+
+        internal virtual bool GrantsKeyword(Keyword keyword)
+        {
+            return false;
+        }
+
+        internal virtual EnergyRequirement AdjustRequiredEnergy(
+            MatchState state,
+            PlayerMatchState player,
+            CardState card,
+            EnergyRequirement printed)
+        {
+            return printed;
+        }
+
+        internal virtual RuleResult ActivateMain(
+            MatchState state,
+            PlayerId actor,
+            CardState source)
+        {
+            return RuleResult.Reject(RejectReason.InvalidCommand);
+        }
+
+        internal virtual RuleResult OnPlayed(
+            MatchState state,
+            PlayerId actor,
+            CardState source)
+        {
+            return RuleResult.Accept();
+        }
+
+        internal virtual RuleResult ResolveCompletedEffect(
+            MatchState state,
+            EffectSessionResolutionState resolution,
+            out bool handled)
+        {
+            handled = false;
+            return RuleResult.Accept();
+        }
+
+        internal virtual void BeforeMainEnds(
+            MatchState state,
+            CardState source)
+        {
+        }
+
+        internal virtual void OnSidelined(
+            MatchState state,
+            CardState source)
+        {
+        }
+
+        internal virtual IEnumerable<CardState> TriggerCandidates(
+            MatchState state)
+        {
+            return Enumerable.Empty<CardState>();
+        }
+
+        internal virtual RuleResult ResolveTriggerTarget(
+            MatchState state,
+            CardState target,
+            string modifierId)
+        {
+            return RuleResult.Reject(RejectReason.InvalidCommand);
+        }
+    }
+
+    internal sealed class EvaPlayCost
+    {
+        internal EvaPlayCost(EnergyRequirement energy, int actionPoints)
+        {
+            Energy = energy ?? throw new ArgumentNullException(nameof(energy));
+            ActionPoints = actionPoints;
+        }
+
+        internal EnergyRequirement Energy { get; }
+
+        internal int ActionPoints { get; }
+    }
+
+    public sealed class EvaRedRuleRegistry
+    {
+        private readonly IReadOnlyDictionary<string, EvaRedCardRule> rules;
+
+        private EvaRedRuleRegistry(IEnumerable<EvaRedCardRule> cardRules)
+        {
+            EvaRedCardRule[] copy = cardRules.ToArray();
+            rules = new ReadOnlyDictionary<string, EvaRedCardRule>(
+                copy.ToDictionary(rule => rule.CardId,
+                    StringComparer.Ordinal));
+        }
+
+        internal static EvaRedRuleRegistry Shared { get; } = Create();
+
+        public IReadOnlyCollection<string> CardIds =>
+            new ReadOnlyCollection<string>(rules.Keys.ToArray());
+
+        public static EvaRedRuleRegistry Create()
+        {
+            return new EvaRedRuleRegistry(new EvaRedCardRule[]
+            {
+                new Eva069Rule(),
+                new Eva071Rule(),
+                new Eva074Rule(),
+                new Eva075Rule(),
+                new Eva080Rule(),
+                new Eva084Rule(),
+                new Eva085Rule()
+            });
+        }
+
+        public bool TryGetRule(string exactCardId, out EvaRedCardRule rule)
+        {
+            return rules.TryGetValue(exactCardId ?? string.Empty, out rule);
+        }
+
+        internal RuleResult ActivateMain(
+            MatchState state,
+            PlayerId actor,
+            string sourceInstanceId)
+        {
+            if (state.ActivePlayer != actor)
+            {
+                return RuleResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (state.Phase != UAPhase.Main)
+            {
+                return RuleResult.Reject(RejectReason.WrongPhase);
+            }
+
+            if (state.PendingDecision != null)
+            {
+                return RuleResult.Reject(RejectReason.PendingDecision);
+            }
+
+            if (state.PendingEffectSession != null)
+            {
+                return RuleResult.Reject(RejectReason.PendingEffectSession);
+            }
+
+            CardState source = EvaRuleCards.FindControlled(
+                state.Player(actor), sourceInstanceId);
+            if (source == null ||
+                !TryGetRule(source.TopDefinition.CardId, out EvaRedCardRule rule))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            return rule.ActivateMain(state, actor, source);
+        }
+
+        internal EvaPlayCost GetPlayCost(
+            MatchState state,
+            PlayerMatchState player,
+            CardState card)
+        {
+            EnergyRequirement energy = card.TopDefinition.EnergyRequirement;
+            if (TryGetRule(card.TopDefinition.CardId, out EvaRedCardRule rule))
+            {
+                energy = rule.AdjustRequiredEnergy(
+                    state, player, card, energy);
+            }
+
+            int ap = card.TopDefinition.APConsumption;
+            int discountCount = Eva080Rule.MatchesDiscount(
+                    card.TopDefinition)
+                ? Eva080DiscountCount(state, player.Id)
+                : 0;
+            if (discountCount > 0)
+            {
+                energy = ReduceRequiredEnergy(energy, discountCount);
+                ap = Math.Max(0, ap - discountCount);
+            }
+
+            return new EvaPlayCost(energy, ap);
+        }
+
+        internal void ConsumePlayDiscount(
+            MatchState state,
+            PlayerId player,
+            CardDefinition definition)
+        {
+            if (!Eva080Rule.MatchesDiscount(definition))
+            {
+                return;
+            }
+
+            state.TimedEffects.RemoveAll(item =>
+                item.Owner == player &&
+                item.Id.StartsWith(Eva080Rule.DiscountPrefix,
+                    StringComparison.Ordinal));
+        }
+
+        internal RuleResult OnPlayed(
+            MatchState state,
+            PlayerId actor,
+            CardState card)
+        {
+            return TryGetRule(card.TopDefinition.CardId,
+                    out EvaRedCardRule rule)
+                ? rule.OnPlayed(state, actor, card)
+                : RuleResult.Accept();
+        }
+
+        internal RuleResult ResolveCompletedEffect(MatchState state)
+        {
+            EffectSessionResolutionState resolution =
+                state.CompletedEffectSession;
+            if (resolution == null)
+            {
+                return RuleResult.Accept();
+            }
+
+            foreach (EvaRedCardRule rule in rules.Values)
+            {
+                RuleResult result = rule.ResolveCompletedEffect(
+                    state, resolution, out bool handled);
+                if (!handled)
+                {
+                    continue;
+                }
+
+                return result;
+            }
+
+            return RuleResult.Accept();
+        }
+
+        internal void BeforeMainEnds(MatchState state)
+        {
+            CardState[] cards = state.Players.SelectMany(player =>
+                    player.FrontLine.Concat(player.EnergyLine))
+                .ToArray();
+            foreach (CardState card in cards)
+            {
+                if (TryGetRule(card.TopDefinition.CardId,
+                        out EvaRedCardRule rule))
+                {
+                    rule.BeforeMainEnds(state, card);
+                }
+            }
+
+            foreach (PlayerMatchState player in state.Players)
+            {
+                foreach (CardState card in player.FrontLine.Concat(
+                    player.EnergyLine))
+                {
+                    card.Modifiers.RemoveAll(modifier =>
+                        modifier.Expiry == EffectExpiry.EndOfMain);
+                }
+            }
+        }
+
+        internal void OnSidelined(MatchState state, CardState source)
+        {
+            if (TryGetRule(source.TopDefinition.CardId,
+                    out EvaRedCardRule rule))
+            {
+                rule.OnSidelined(state, source);
+            }
+        }
+
+        internal bool HasKeyword(CardState card, Keyword keyword)
+        {
+            return card.TopDefinition.HasKeyword(keyword) ||
+                card.Modifiers.Any(modifier =>
+                    modifier.GrantedKeywords.Contains(keyword)) ||
+                (TryGetRule(card.TopDefinition.CardId,
+                    out EvaRedCardRule rule) && rule.GrantsKeyword(keyword));
+        }
+
+        internal bool TryGetCurrentTriggerRule(
+            MatchState state,
+            out EvaRedCardRule rule)
+        {
+            rule = null;
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (check == null ||
+                string.IsNullOrEmpty(check.CurrentTriggerInstanceId))
+            {
+                return false;
+            }
+
+            CardState card = state.Player(check.DamagedPlayer).RevealedLife
+                .FirstOrDefault(candidate => candidate.TopInstanceId ==
+                    check.CurrentTriggerInstanceId);
+            return card != null && TryGetRule(
+                card.TopDefinition.CardId, out rule);
+        }
+
+        private static int Eva080DiscountCount(
+            MatchState state,
+            PlayerId player)
+        {
+            return state.TimedEffects.Count(effect =>
+                effect.Owner == player &&
+                effect.Id.StartsWith(Eva080Rule.DiscountPrefix,
+                    StringComparison.Ordinal));
+        }
+
+        private static EnergyRequirement ReduceRequiredEnergy(
+            EnergyRequirement printed,
+            int amount)
+        {
+            return new EnergyRequirement(
+                Math.Max(0, printed.Total - amount),
+                printed.Colors);
+        }
+    }
+}

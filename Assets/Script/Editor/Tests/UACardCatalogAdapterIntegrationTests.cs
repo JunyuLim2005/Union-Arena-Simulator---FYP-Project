@@ -73,7 +73,7 @@ namespace FYP.UA.EditorTests
                 "UA44BT/EVA-1-085R"
             };
 
-            Assert.That(rules.CardIds, Is.EquivalentTo(ids));
+            Assert.That(rules.CardIds, Is.SupersetOf(ids));
             foreach (string id in ids)
             {
                 Assert.That(deck.Catalog.ContainsKey(id), Is.True, id);
@@ -102,6 +102,144 @@ namespace FYP.UA.EditorTests
                 Is.EqualTo(TriggerKind.Draw));
             Assert.That(deck.Catalog[ids[6]].Trigger,
                 Is.EqualTo(TriggerKind.Draw));
+        }
+
+        [Test]
+        public void ProductionTaskNineCardsMapExactRulesAndPrintedMetadata()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+            string[] ids =
+            {
+                "UA44BT/EVA-1-093C",
+                "UA44BT/EVA-1-094C",
+                "UA44BT/EVA-1-100U"
+            };
+
+            Assert.That(rules.CardIds, Has.Count.EqualTo(10));
+            foreach (string id in ids)
+            {
+                Assert.That(deck.CardIds, Does.Contain(id), id);
+                Assert.That(rules.TryGetRule(id, out EvaRedCardRule rule),
+                    Is.True, id);
+                Assert.That(rule, Is.Not.Null, id);
+            }
+
+            Assert.That(deck.Catalog[ids[0]].CardType,
+                Is.EqualTo(CardType.Field));
+            Assert.That(deck.Catalog[ids[0]].Trigger,
+                Is.EqualTo(TriggerKind.Get));
+            Assert.That(deck.Catalog[ids[0]].Keywords,
+                Does.Contain(Keyword.ActivateMain));
+            Assert.That(deck.Catalog[ids[0]].Keywords,
+                Does.Contain(Keyword.OncePerTurn));
+            Assert.That(deck.Catalog[ids[1]].CardType,
+                Is.EqualTo(CardType.Event));
+            Assert.That(deck.Catalog[ids[1]].Trigger,
+                Is.EqualTo(TriggerKind.Special));
+            Assert.That(deck.Catalog[ids[2]].CardType,
+                Is.EqualTo(CardType.Event));
+            Assert.That(deck.Catalog[ids[2]].Trigger,
+                Is.EqualTo(TriggerKind.Final));
+        }
+
+        [Test]
+        public void ProductionEva093FieldPlayInvokesItsSearchHandler()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState state = CreateMainPhaseMatch(deck);
+            PlayerMatchState player = state.Player(0);
+            ClearZones(player);
+            SetAvailableActionPoints(player, 1);
+            AddProductionLineCard(player, deck, "UA44BT/EVA-1-085R",
+                CardZone.EnergyLine);
+            AddProductionLineCard(player, deck, "UA44BT/EVA-1-085R",
+                CardZone.EnergyLine);
+            var field = new CardState(
+                "production-093",
+                deck.Catalog["UA44BT/EVA-1-093C"],
+                player.Id,
+                CardZone.Hand);
+            player.Hand.Add(field);
+            player.Deck.Add(new CardState(
+                "production-093-unit00",
+                deck.Catalog["UA44BT/EVA-1-080SR★"],
+                player.Id,
+                CardZone.Deck));
+
+            CommandResult result = Process(state, "production-093-play",
+                new PlayFieldCommand(
+                    field.TopInstanceId, CardZone.EnergyLine));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.093.on-play.search"));
+            Assert.That(state.PendingEffectSession.CandidateTokens,
+                Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void ProductionEva094And100EventsInvokeTheirTypedHandlers()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState eva094State = CreateMainPhaseMatch(deck);
+            PlayerMatchState eva094Player = eva094State.Player(0);
+            ClearZones(eva094Player);
+            ClearZones(eva094State.Player(1));
+            SetAvailableActionPoints(eva094Player, 1);
+            for (int index = 0; index < 3; index++)
+            {
+                AddProductionLineCard(eva094Player, deck,
+                    "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            }
+            AddProductionLineCard(eva094Player, deck,
+                "UA44BT/EVA-1-074U", CardZone.FrontLine);
+            AddProductionLineCard(eva094State.Player(1), deck,
+                "UA44BT/EVA-1-069C", CardZone.FrontLine);
+            var eva094 = new CardState(
+                "production-094",
+                deck.Catalog["UA44BT/EVA-1-094C"],
+                eva094Player.Id,
+                CardZone.Hand);
+            eva094Player.Hand.Add(eva094);
+
+            Assert.That(eva094Player.FrontLine.Single().TopDefinition.Name,
+                Is.EqualTo("\u7887 \u30B7\u30F3\u30B8"));
+            Assert.That(eva094.TopDefinition.CardType,
+                Is.EqualTo(CardType.Event));
+            Assert.That(UAEnergyCalculator.CanMeetEnergy(
+                eva094Player, eva094.TopDefinition.EnergyRequirement),
+                Is.True);
+
+            CommandResult eva094Result = Process(
+                eva094State,
+                "production-094-play",
+                new PlayEventCommand(eva094.TopInstanceId));
+            Assert.That(eva094Result.Accepted, Is.True,
+                eva094Result.Reason.ToString());
+            Assert.That(eva094State.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.094.retire"));
+
+            MatchState eva100State = CreateMainPhaseMatch(deck);
+            PlayerMatchState eva100Player = eva100State.Player(0);
+            ClearZones(eva100Player);
+            SetActionPoints(eva100Player, 3, 2);
+            AddProductionLineCard(eva100Player, deck,
+                "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            AddProductionLineCard(eva100Player, deck,
+                "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            var eva100 = new CardState(
+                "production-100",
+                deck.Catalog["UA44BT/EVA-1-100U"],
+                eva100Player.Id,
+                CardZone.Hand);
+            eva100Player.Hand.Add(eva100);
+
+            Assert.That(Process(eva100State, "production-100-play",
+                new PlayEventCommand(eva100.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(eva100State.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.100.activate-ap"));
         }
 
         [Test]
@@ -258,6 +396,38 @@ namespace FYP.UA.EditorTests
             typeof(PlayerMatchState).GetProperty(
                     nameof(PlayerMatchState.AvailableActionPoints))
                 .SetValue(player, amount);
+        }
+
+        private static void SetActionPoints(
+            PlayerMatchState player,
+            int maximum,
+            int available)
+        {
+            typeof(PlayerMatchState).GetProperty(
+                    nameof(PlayerMatchState.MaximumActionPoints))
+                .SetValue(player, maximum);
+            typeof(PlayerMatchState).GetProperty(
+                    nameof(PlayerMatchState.AvailableActionPoints))
+                .SetValue(player, available);
+        }
+
+        private static void AddProductionLineCard(
+            PlayerMatchState player,
+            EvaRedDeckDefinition deck,
+            string cardId,
+            CardZone zone)
+        {
+            var card = new CardState(
+                "production-line-" + player.Id.Value + "-" + cardId + "-" +
+                    (player.FrontLine.Count + player.EnergyLine.Count),
+                deck.Catalog[cardId],
+                player.Id,
+                zone);
+            var line = zone == CardZone.FrontLine
+                ? player.FrontLine
+                : player.EnergyLine;
+            card.Slot = line.Count;
+            line.Add(card);
         }
 
         private static void AssertNamedRaid(

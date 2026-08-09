@@ -19,7 +19,9 @@ namespace FYP.UA.MatchCore
         FixedInstances,
         OwnerZone,
         OwnerDeckTop,
-        RemainingFromStep
+        RemainingFromStep,
+        FixedInstancesRemainingFromStep,
+        FixedInstancesWhenStepSelected
     }
 
     public sealed class EffectCandidateQuery
@@ -112,6 +114,52 @@ namespace FYP.UA.MatchCore
                 CardZone.Deck,
                 0,
                 null,
+                sourceStepId);
+        }
+
+        public static EffectCandidateQuery FixedInstancesRemainingFromStep(
+            IEnumerable<string> instanceIds,
+            string sourceStepId)
+        {
+            return FixedInstancesForPriorSelection(
+                EffectCandidateQueryKind.FixedInstancesRemainingFromStep,
+                instanceIds,
+                sourceStepId);
+        }
+
+        public static EffectCandidateQuery FixedInstancesWhenStepSelected(
+            IEnumerable<string> instanceIds,
+            string sourceStepId)
+        {
+            return FixedInstancesForPriorSelection(
+                EffectCandidateQueryKind.FixedInstancesWhenStepSelected,
+                instanceIds,
+                sourceStepId);
+        }
+
+        private static EffectCandidateQuery FixedInstancesForPriorSelection(
+            EffectCandidateQueryKind kind,
+            IEnumerable<string> instanceIds,
+            string sourceStepId)
+        {
+            if (instanceIds == null)
+            {
+                throw new ArgumentNullException(nameof(instanceIds));
+            }
+
+            if (string.IsNullOrWhiteSpace(sourceStepId))
+            {
+                throw new ArgumentException(
+                    "A source step id is required.", nameof(sourceStepId));
+            }
+
+            string[] copy = instanceIds.ToArray();
+            ValidateUniqueIds(copy, nameof(instanceIds));
+            return new EffectCandidateQuery(
+                kind,
+                CardZone.Deck,
+                0,
+                copy,
                 sourceStepId);
         }
 

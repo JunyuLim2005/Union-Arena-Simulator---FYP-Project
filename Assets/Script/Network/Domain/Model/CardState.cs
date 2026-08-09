@@ -101,6 +101,8 @@ namespace FYP.UA.MatchCore
     {
         private readonly List<CardLayerState> raidStack =
             new List<CardLayerState>();
+        private readonly List<CardLayerState> faceDownCards =
+            new List<CardLayerState>();
 
         public CardState(
             string instanceId,
@@ -145,6 +147,11 @@ namespace FYP.UA.MatchCore
                 {
                     layer.Controller = value;
                 }
+
+                foreach (CardLayerState layer in faceDownCards)
+                {
+                    layer.Controller = value;
+                }
             }
         }
 
@@ -155,6 +162,8 @@ namespace FYP.UA.MatchCore
         public CardOrientation Orientation { get; set; }
 
         public IReadOnlyList<CardLayerState> RaidStack => raidStack;
+
+        public IReadOnlyList<CardLayerState> FaceDownCards => faceDownCards;
 
         public string TopInstanceId => raidStack[raidStack.Count - 1].InstanceId;
 
@@ -206,6 +215,30 @@ namespace FYP.UA.MatchCore
             RaidAbilitiesEnabled = true;
         }
 
+        internal void AttachFaceDown(CardState card)
+        {
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            if ((Zone != CardZone.FrontLine &&
+                 Zone != CardZone.EnergyLine) ||
+                card.raidStack.Count != 1 ||
+                card.faceDownCards.Count != 0)
+            {
+                throw new InvalidOperationException(
+                    "Only a standalone card can be attached under a field card.");
+            }
+
+            CardLayerState layer = card.raidStack[0];
+            faceDownCards.Add(new CardLayerState(
+                layer.InstanceId,
+                layer.Definition,
+                layer.Owner,
+                Controller));
+        }
+
         internal CardState DeepClone()
         {
             CardLayerState first = raidStack[0];
@@ -224,6 +257,15 @@ namespace FYP.UA.MatchCore
             foreach (CardLayerState layer in raidStack)
             {
                 clone.raidStack.Add(new CardLayerState(
+                    layer.InstanceId,
+                    layer.Definition,
+                    layer.Owner,
+                    layer.Controller));
+            }
+
+            foreach (CardLayerState layer in faceDownCards)
+            {
+                clone.faceDownCards.Add(new CardLayerState(
                     layer.InstanceId,
                     layer.Definition,
                     layer.Owner,
@@ -261,6 +303,20 @@ namespace FYP.UA.MatchCore
                     destination)
                 {
                     Controller = layer.Controller,
+                    Orientation = CardOrientation.Active,
+                    Slot = -1
+                });
+            }
+
+            foreach (CardLayerState layer in faceDownCards)
+            {
+                cards.Add(new CardState(
+                    layer.InstanceId,
+                    layer.Definition,
+                    layer.Owner,
+                    CardZone.Outside)
+                {
+                    Controller = layer.Owner,
                     Orientation = CardOrientation.Active,
                     Slot = -1
                 });

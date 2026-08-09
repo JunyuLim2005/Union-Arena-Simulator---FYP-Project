@@ -17,11 +17,11 @@ namespace FYP.UA.MatchCore.Tests
         private const string Eva085 = "UA44BT/EVA-1-085R";
 
         [Test]
-        public void RegistryMapsOnlyTheSevenExactTaskEightCardIds()
+        public void RegistryStillMapsAllSevenExactTaskEightCardIds()
         {
             EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
 
-            Assert.That(registry.CardIds, Is.EquivalentTo(new[]
+            Assert.That(registry.CardIds, Is.SupersetOf(new[]
             {
                 Eva069, Eva071, Eva074, Eva075, Eva080, Eva084, Eva085
             }));

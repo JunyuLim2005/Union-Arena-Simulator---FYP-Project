@@ -292,14 +292,29 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Accept();
             }
 
-            RuleResult populated = PopulateCurrentStep(state, session);
-            if (!populated.Accepted)
+            while (true)
             {
-                return populated;
-            }
+                RuleResult populated = PopulateCurrentStep(state, session);
+                if (!populated.Accepted)
+                {
+                    return populated;
+                }
 
-            state.PendingEffectSession = session;
-            return RuleResult.Accept();
+                if (session.MinimumSelections != 0 ||
+                    session.CandidateTokens.Count != 0)
+                {
+                    state.PendingEffectSession = session;
+                    return RuleResult.Accept();
+                }
+
+                if (session.CompleteStep(Array.Empty<string>()))
+                {
+                    state.CompletedEffectSession =
+                        session.CreateResolution(false);
+                    state.PendingEffectSession = null;
+                    return RuleResult.Accept();
+                }
+            }
         }
 
         private static RuleResult PopulateCurrentStep(
@@ -358,6 +373,25 @@ namespace FYP.UA.MatchCore
                         StringComparer.Ordinal);
                     return original
                         .Where(id => !selected.Contains(id))
+                        .Select(id => FindCard(state, id))
+                        .Where(card => card != null)
+                        .ToArray();
+                case EffectCandidateQueryKind.FixedInstancesRemainingFromStep:
+                    var priorSelections = new HashSet<string>(
+                        session.SelectionsForStep(query.SourceStepId),
+                        StringComparer.Ordinal);
+                    return query.InstanceIds
+                        .Where(id => !priorSelections.Contains(id))
+                        .Select(id => FindCard(state, id))
+                        .Where(card => card != null)
+                        .ToArray();
+                case EffectCandidateQueryKind.FixedInstancesWhenStepSelected:
+                    if (session.SelectionsForStep(query.SourceStepId).Count == 0)
+                    {
+                        return Array.Empty<CardState>();
+                    }
+
+                    return query.InstanceIds
                         .Select(id => FindCard(state, id))
                         .Where(card => card != null)
                         .ToArray();

@@ -138,7 +138,7 @@ namespace FYP.UA.MatchCore
             ApplyReplacement(player, capacity);
             player.Hand.Remove(card);
             AddToLine(player, card, CardZone.EnergyLine, CardOrientation.Rested);
-            return RuleResult.Accept();
+            return rules.OnPlayed(state, actor, card);
         }
 
         public RuleResult TryPlayEvent(
@@ -170,7 +170,7 @@ namespace FYP.UA.MatchCore
             player.Hand.Remove(card);
             MoveStandaloneCard(card, CardZone.Outside);
             player.Outside.Add(card);
-            return RuleResult.Accept();
+            return rules.OnPlayed(state, actor, card);
         }
 
         public RuleResult TryRaid(

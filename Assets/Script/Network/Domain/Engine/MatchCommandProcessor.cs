@@ -863,9 +863,23 @@ namespace FYP.UA.MatchCore
                     }
                 }
 
+                foreach (CardLayerState layer in card.FaceDownCards)
+                {
+                    if (layer == null || layer.Definition == null ||
+                        layer.Controller != card.Controller ||
+                        !instanceIds.Add(layer.InstanceId))
+                    {
+                        throw new InvalidOperationException(
+                            "Face-down attachments must be canonical and unique.");
+                    }
+                }
+
                 if (card.RaidAbilitiesEnabled !=
                     (card.RaidStack.Count > 1) ||
                     card.RaidStack.Count > 2 ||
+                    (card.FaceDownCards.Count > 0 &&
+                     expectedZone != CardZone.FrontLine &&
+                     expectedZone != CardZone.EnergyLine) ||
                     !Enum.IsDefined(typeof(CardOrientation), card.Orientation) ||
                     (expectedZone != CardZone.FrontLine &&
                      expectedZone != CardZone.EnergyLine &&

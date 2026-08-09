@@ -138,7 +138,10 @@ namespace FYP.UA.MatchCore
                 new Eva075Rule(),
                 new Eva080Rule(),
                 new Eva084Rule(),
-                new Eva085Rule()
+                new Eva085Rule(),
+                new Eva093Rule(),
+                new Eva094Rule(),
+                new Eva100Rule()
             });
         }
 

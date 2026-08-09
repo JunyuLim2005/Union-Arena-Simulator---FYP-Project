@@ -766,6 +766,15 @@ namespace FYP.UA.MatchCore.Tests
                     Add(writer, layer.Controller.Value);
                 }
 
+                Add(writer, card.FaceDownCards.Count);
+                foreach (CardLayerState layer in card.FaceDownCards)
+                {
+                    Add(writer, layer.InstanceId);
+                    Add(writer, layer.Definition.CardId);
+                    Add(writer, layer.Owner.Value);
+                    Add(writer, layer.Controller.Value);
+                }
+
                 Add(writer, card.Modifiers.Count);
                 foreach (CardModifierState modifier in card.Modifiers)
                 {

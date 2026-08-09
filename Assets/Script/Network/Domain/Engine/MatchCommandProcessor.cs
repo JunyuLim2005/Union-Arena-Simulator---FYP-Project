@@ -95,6 +95,9 @@ namespace FYP.UA.MatchCore
             {
                 working.RecordProcessedAction(command.ActionId);
                 working.Revision = checked(state.Revision + 1);
+                working.StampPublicRevealsFrom(
+                    state.PublicCardReveals.Count,
+                    working.Revision);
                 MatchStateInvariantValidator.AssertValid(working);
                 events = CreateEvents(
                     state,
@@ -581,7 +584,9 @@ namespace FYP.UA.MatchCore
                     events.Count,
                     MatchEventType.CardsRevealed,
                     "owner=" + reveal.Owner.Value.ToString(
-                        CultureInfo.InvariantCulture) + ";cards=" +
+                        CultureInfo.InvariantCulture) + ";audience=" +
+                    reveal.Audience + ";lifetime=" + reveal.Lifetime +
+                    ";cards=" +
                     string.Join(",", reveal.DefinitionIds)));
             }
 
@@ -754,11 +759,34 @@ namespace FYP.UA.MatchCore
 
             if (state.PublicCardReveals.Any(reveal =>
                     reveal == null ||
+                    reveal.InstanceIds.Count == 0 ||
+                    reveal.InstanceIds.Count != reveal.DefinitionIds.Count ||
+                    reveal.IdentityTokens.Count != reveal.DefinitionIds.Count ||
+                    reveal.InstanceIds.Any(string.IsNullOrWhiteSpace) ||
+                    reveal.IdentityTokens.Any(string.IsNullOrWhiteSpace) ||
+                    reveal.InstanceIds.Distinct(StringComparer.Ordinal).Count() !=
+                        reveal.InstanceIds.Count ||
+                    reveal.IdentityTokens.Distinct(StringComparer.Ordinal).Count() !=
+                        reveal.IdentityTokens.Count ||
                     reveal.DefinitionIds.Count == 0 ||
-                    reveal.DefinitionIds.Any(string.IsNullOrWhiteSpace)))
+                    reveal.DefinitionIds.Any(string.IsNullOrWhiteSpace) ||
+                    !Enum.IsDefined(typeof(RevealAudience), reveal.Audience) ||
+                    !Enum.IsDefined(typeof(RevealLifetime), reveal.Lifetime) ||
+                    reveal.Revision < 0 ||
+                    reveal.Revision > state.Revision ||
+                    reveal.IdentityTokens.Select((token, index) => new
+                    {
+                        Token = token,
+                        InstanceId = reveal.InstanceIds[index],
+                        DefinitionId = reveal.DefinitionIds[index]
+                    }).Any(item =>
+                        ContainsRawIdentity(
+                            item.Token, item.InstanceId) ||
+                        ContainsRawIdentity(
+                            item.Token, item.DefinitionId))))
             {
                 throw new InvalidOperationException(
-                    "Public card reveals must contain printed card ids.");
+                    "Public card reveals must be scoped and opaque.");
             }
 
             if (state.TimedEffects.Any(effect =>
@@ -925,11 +953,17 @@ namespace FYP.UA.MatchCore
             {
                 bool fieldZone = expectedZone == CardZone.FrontLine ||
                     expectedZone == CardZone.EnergyLine;
+                bool hiddenZone = expectedZone == CardZone.Deck ||
+                    expectedZone == CardZone.Hand ||
+                    expectedZone == CardZone.Life;
                 if (card == null || card.Zone != expectedZone ||
                     (fieldZone
                         ? card.Controller != containerPlayer
                         : card.Owner != containerPlayer) ||
-                    card.RaidStack.Count < 1)
+                    card.RaidStack.Count < 1 ||
+                    (hiddenZone
+                        ? string.IsNullOrWhiteSpace(card.HiddenZoneToken)
+                        : card.HiddenZoneToken != null))
                 {
                     throw new InvalidOperationException(
                         "Card zones must agree with unique instances.");
@@ -948,6 +982,7 @@ namespace FYP.UA.MatchCore
                 {
                     if (layer == null || layer.Definition == null ||
                         layer.Controller != card.Controller ||
+                        string.IsNullOrWhiteSpace(layer.HiddenZoneToken) ||
                         !instanceIds.Add(layer.InstanceId))
                     {
                         throw new InvalidOperationException(
@@ -993,6 +1028,13 @@ namespace FYP.UA.MatchCore
                         "Raid stacks and modifiers must be canonical.");
                 }
             }
+        }
+
+        private static bool ContainsRawIdentity(string token, string rawValue)
+        {
+            return string.Equals(token, rawValue, StringComparison.Ordinal) ||
+                (rawValue.Length >= 8 &&
+                 token.Contains(rawValue));
         }
 
         private static void AssertLine(

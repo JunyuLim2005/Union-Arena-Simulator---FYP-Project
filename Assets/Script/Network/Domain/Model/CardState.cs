@@ -29,7 +29,8 @@ namespace FYP.UA.MatchCore
             string instanceId,
             CardDefinition definition,
             PlayerId owner,
-            PlayerId controller)
+            PlayerId controller,
+            string hiddenZoneToken = null)
         {
             if (string.IsNullOrWhiteSpace(instanceId))
             {
@@ -43,6 +44,7 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(definition));
             Owner = owner;
             Controller = controller;
+            HiddenZoneToken = hiddenZoneToken;
         }
 
         public string InstanceId { get; }
@@ -52,6 +54,8 @@ namespace FYP.UA.MatchCore
         public PlayerId Owner { get; }
 
         public PlayerId Controller { get; internal set; }
+
+        internal string HiddenZoneToken { get; }
     }
 
     public sealed class CardModifierState
@@ -103,6 +107,8 @@ namespace FYP.UA.MatchCore
             new List<CardLayerState>();
         private readonly List<CardLayerState> faceDownCards =
             new List<CardLayerState>();
+        private CardZone zone;
+        private string hiddenZoneToken;
 
         public CardState(
             string instanceId,
@@ -121,7 +127,10 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(definition));
             Owner = owner;
             Controller = owner;
-            Zone = zone;
+            this.zone = zone;
+            hiddenZoneToken = IsHiddenZone(zone)
+                ? CreateOpaqueBackToken()
+                : null;
             Orientation = CardOrientation.Active;
             raidStack.Add(new CardLayerState(
                 instanceId,
@@ -155,7 +164,22 @@ namespace FYP.UA.MatchCore
             }
         }
 
-        public CardZone Zone { get; set; }
+        public CardZone Zone
+        {
+            get => zone;
+            set
+            {
+                if (zone == value)
+                {
+                    return;
+                }
+
+                zone = value;
+                hiddenZoneToken = IsHiddenZone(value)
+                    ? CreateOpaqueBackToken()
+                    : null;
+            }
+        }
 
         public int Slot { get; set; } = -1;
 
@@ -174,6 +198,8 @@ namespace FYP.UA.MatchCore
 
         public List<CardModifierState> Modifiers { get; } =
             new List<CardModifierState>();
+
+        internal string HiddenZoneToken => hiddenZoneToken;
 
         internal void AddRaidLayer(CardState card)
         {
@@ -236,7 +262,8 @@ namespace FYP.UA.MatchCore
                 layer.InstanceId,
                 layer.Definition,
                 layer.Owner,
-                Controller));
+                Controller,
+                CreateOpaqueBackToken()));
         }
 
         internal CardState DeepClone()
@@ -254,13 +281,15 @@ namespace FYP.UA.MatchCore
             };
 
             clone.raidStack.Clear();
+            clone.hiddenZoneToken = hiddenZoneToken;
             foreach (CardLayerState layer in raidStack)
             {
                 clone.raidStack.Add(new CardLayerState(
                     layer.InstanceId,
                     layer.Definition,
                     layer.Owner,
-                    layer.Controller));
+                    layer.Controller,
+                    layer.HiddenZoneToken));
             }
 
             foreach (CardLayerState layer in faceDownCards)
@@ -269,7 +298,8 @@ namespace FYP.UA.MatchCore
                     layer.InstanceId,
                     layer.Definition,
                     layer.Owner,
-                    layer.Controller));
+                    layer.Controller,
+                    layer.HiddenZoneToken));
             }
 
             foreach (CardModifierState modifier in Modifiers)
@@ -385,6 +415,18 @@ namespace FYP.UA.MatchCore
             }
 
             return cards;
+        }
+
+        private static bool IsHiddenZone(CardZone value)
+        {
+            return value == CardZone.Deck ||
+                value == CardZone.Hand ||
+                value == CardZone.Life;
+        }
+
+        private static string CreateOpaqueBackToken()
+        {
+            return "back-" + Guid.NewGuid().ToString("N");
         }
     }
 }

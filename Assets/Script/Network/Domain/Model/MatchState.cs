@@ -134,6 +134,17 @@ namespace FYP.UA.MatchCore
         NextTurnStart
     }
 
+    public enum RevealAudience
+    {
+        AllPlayers,
+        OwnerOnly
+    }
+
+    public enum RevealLifetime
+    {
+        CurrentRevision
+    }
+
     public sealed class PendingDecisionState
     {
         public PendingDecisionState(DecisionKind kind, PlayerId player)
@@ -284,19 +295,40 @@ namespace FYP.UA.MatchCore
 
     public sealed class PublicCardRevealState
     {
+        private readonly IReadOnlyList<string> instanceIds;
         private readonly IReadOnlyList<string> definitionIds;
+        private readonly IReadOnlyList<string> identityTokens;
 
-        public PublicCardRevealState(
+        internal PublicCardRevealState(
             PlayerId owner,
-            IEnumerable<string> revealedDefinitionIds)
+            IEnumerable<string> revealedInstanceIds,
+            IEnumerable<string> revealedDefinitionIds,
+            IEnumerable<string> revealedIdentityTokens,
+            RevealAudience audience,
+            RevealLifetime lifetime,
+            long revision)
         {
+            if (revealedInstanceIds == null)
+            {
+                throw new ArgumentNullException(
+                    nameof(revealedInstanceIds));
+            }
+
             if (revealedDefinitionIds == null)
             {
                 throw new ArgumentNullException(
                     nameof(revealedDefinitionIds));
             }
 
+            if (revealedIdentityTokens == null)
+            {
+                throw new ArgumentNullException(
+                    nameof(revealedIdentityTokens));
+            }
+
             string[] ids = revealedDefinitionIds.ToArray();
+            string[] physicalIds = revealedInstanceIds.ToArray();
+            string[] tokens = revealedIdentityTokens.ToArray();
             if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
             {
                 throw new ArgumentException(
@@ -304,13 +336,56 @@ namespace FYP.UA.MatchCore
                     nameof(revealedDefinitionIds));
             }
 
+            if ((physicalIds.Length != 0 &&
+                 (physicalIds.Length != ids.Length ||
+                  tokens.Length != ids.Length)) ||
+                (physicalIds.Length == 0 && tokens.Length != 0) ||
+                physicalIds.Any(string.IsNullOrWhiteSpace) ||
+                tokens.Any(string.IsNullOrWhiteSpace) ||
+                tokens.Distinct(StringComparer.Ordinal).Count() !=
+                    tokens.Length ||
+                physicalIds.Distinct(StringComparer.Ordinal).Count() !=
+                    physicalIds.Length ||
+                !Enum.IsDefined(typeof(RevealAudience), audience) ||
+                !Enum.IsDefined(typeof(RevealLifetime), lifetime) ||
+                revision < 0)
+            {
+                throw new ArgumentException(
+                    "A public reveal requires valid scope and physical links.");
+            }
+
             Owner = owner;
+            instanceIds = Array.AsReadOnly(physicalIds);
             definitionIds = Array.AsReadOnly(ids);
+            identityTokens = Array.AsReadOnly(tokens);
+            Audience = audience;
+            Lifetime = lifetime;
+            Revision = revision;
         }
 
         public PlayerId Owner { get; }
 
         public IReadOnlyList<string> DefinitionIds => definitionIds;
+
+        public RevealAudience Audience { get; }
+
+        public RevealLifetime Lifetime { get; }
+
+        public long Revision { get; private set; }
+
+        internal IReadOnlyList<string> InstanceIds => instanceIds;
+
+        internal IReadOnlyList<string> IdentityTokens => identityTokens;
+
+        internal void StampRevision(long revision)
+        {
+            if (revision < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(revision));
+            }
+
+            Revision = revision;
+        }
     }
 
     public sealed class SetupResult
@@ -523,7 +598,13 @@ namespace FYP.UA.MatchCore
             foreach (PublicCardRevealState reveal in publicCardReveals)
             {
                 clone.publicCardReveals.Add(new PublicCardRevealState(
-                    reveal.Owner, reveal.DefinitionIds));
+                    reveal.Owner,
+                    reveal.InstanceIds,
+                    reveal.DefinitionIds,
+                    reveal.IdentityTokens,
+                    reveal.Audience,
+                    reveal.Lifetime,
+                    reveal.Revision));
             }
             foreach (TimedEffectState effect in TimedEffects)
             {
@@ -584,7 +665,13 @@ namespace FYP.UA.MatchCore
             foreach (PublicCardRevealState reveal in source.publicCardReveals)
             {
                 publicCardReveals.Add(new PublicCardRevealState(
-                    reveal.Owner, reveal.DefinitionIds));
+                    reveal.Owner,
+                    reveal.InstanceIds,
+                    reveal.DefinitionIds,
+                    reveal.IdentityTokens,
+                    reveal.Audience,
+                    reveal.Lifetime,
+                    reveal.Revision));
             }
             TimedEffects.Clear();
             foreach (TimedEffectState effect in source.TimedEffects)
@@ -661,10 +748,43 @@ namespace FYP.UA.MatchCore
 
         internal void RecordPublicCardReveal(
             PlayerId owner,
-            IEnumerable<string> definitionIds)
+            IEnumerable<CardState> cards,
+            RevealAudience audience,
+            RevealLifetime lifetime)
         {
+            if (cards == null)
+            {
+                throw new ArgumentNullException(nameof(cards));
+            }
+
+            CardState[] revealed = cards.ToArray();
             publicCardReveals.Add(new PublicCardRevealState(
-                owner, definitionIds));
+                owner,
+                revealed.Select(card => card?.TopInstanceId),
+                revealed.Select(card => card?.DefinitionId),
+                revealed.Select(card => card?.HiddenZoneToken),
+                audience,
+                lifetime,
+                Revision));
+        }
+
+        internal void StampPublicRevealsFrom(
+            int firstRevealIndex,
+            long revision)
+        {
+            if (firstRevealIndex < 0 ||
+                firstRevealIndex > publicCardReveals.Count)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(firstRevealIndex));
+            }
+
+            for (int index = firstRevealIndex;
+                index < publicCardReveals.Count;
+                index++)
+            {
+                publicCardReveals[index].StampRevision(revision);
+            }
         }
 
         private static PendingDecisionState CloneDecision(

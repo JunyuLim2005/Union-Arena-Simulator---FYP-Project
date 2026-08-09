@@ -566,7 +566,9 @@ namespace FYP.UA.MatchCore
             {
                 state.RecordPublicCardReveal(
                     resolution.Owner,
-                    detachedCards.Select(card => card.DefinitionId));
+                    detachedCards,
+                    RevealAudience.AllPlayers,
+                    RevealLifetime.CurrentRevision);
             }
 
             if (selected.Length == 2)

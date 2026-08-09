@@ -704,6 +704,10 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Not.Contain(hidden.TopInstanceId));
             Assert.That(reveal.Payload,
                 Does.Not.Contain(returned.TopInstanceId));
+            Assert.That(reveal.Payload,
+                Does.Contain("audience=AllPlayers"));
+            Assert.That(reveal.Payload,
+                Does.Contain("lifetime=CurrentRevision"));
 
             System.Reflection.PropertyInfo property = typeof(MatchState)
                 .GetProperty("PublicCardReveals");

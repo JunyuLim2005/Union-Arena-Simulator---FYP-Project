@@ -698,6 +698,82 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PrivacyScannerReturnsViolationWhenOnlyDtoHasSession()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            MatchState donor = state.DeepClone();
+            CardState candidate = donor.Player(0).Hand[0];
+            donor.PendingEffectSession = new EffectSessionState(
+                "polluted-dto-only-session",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+            EffectSessionSnapshot pollutedSession = PlayerSnapshotBuilder
+                .Build(donor, new PlayerId(0)).PendingEffectSession;
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(snapshot, "PendingEffectSession", pollutedSession);
+            SetBackingField(pollutedSession.Candidates.Single(), "Token",
+                state.Player(0).Hand[0].TopInstanceId);
+
+            IReadOnlyList<PrivacyViolation> violations = null;
+            Assert.DoesNotThrow(() => violations =
+                SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0)));
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.PrivateSessionExposed));
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.HiddenInstanceExposed));
+        }
+
+        [Test]
+        public void PrivacyScannerReturnsViolationWhenOnlyStateHasSession()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Hand[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "authority-only-session",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(snapshot, "PendingEffectSession", null);
+
+            IReadOnlyList<PrivacyViolation> violations = null;
+            Assert.DoesNotThrow(() => violations =
+                SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0)));
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.PrivateSessionExposed));
+        }
+
+        [Test]
+        public void PrivacyScannerReturnsViolationForSessionOwnerMismatch()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Hand[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "wrong-viewer-session",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+            EffectSessionSnapshot ownerSession = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).PendingEffectSession;
+            PlayerSnapshot opponentSnapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            SetBackingField(
+                opponentSnapshot, "PendingEffectSession", ownerSession);
+
+            IReadOnlyList<PrivacyViolation> violations = null;
+            Assert.DoesNotThrow(() => violations =
+                SnapshotPrivacyScanner.Scan(
+                    opponentSnapshot, state, new PlayerId(1)));
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.PrivateSessionExposed));
+        }
+
+        [Test]
         public void PrivacyScannerValidatesSessionCandidateCountAndMetadata()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();

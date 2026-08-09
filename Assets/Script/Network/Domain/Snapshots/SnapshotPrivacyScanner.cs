@@ -414,9 +414,12 @@ namespace FYP.UA.MatchCore
             PlayerId viewer,
             ICollection<PrivacyViolation> violations)
         {
-            bool shouldExist = state.PendingEffectSession != null &&
-                state.PendingEffectSession.Owner == viewer;
-            if ((snapshot.PendingEffectSession != null) != shouldExist)
+            EffectSessionState authoritativeSession =
+                state.PendingEffectSession;
+            EffectSessionSnapshot actual = snapshot.PendingEffectSession;
+            bool shouldExist = authoritativeSession != null &&
+                authoritativeSession.Owner == viewer;
+            if ((actual != null) != shouldExist)
             {
                 violations.Add(new PrivacyViolation(
                     PrivacyViolationCode.PrivateSessionExposed,
@@ -424,14 +427,20 @@ namespace FYP.UA.MatchCore
                     "The private effect session has the wrong audience."));
             }
 
-            if (snapshot.PendingEffectSession == null)
+            if (actual == null)
             {
+                return;
+            }
+
+            if (!shouldExist)
+            {
+                ValidateUnexpectedSession(
+                    actual, state, violations);
                 return;
             }
 
             EffectSessionView expected = new EffectSessionEngine()
                 .CreateView(state, viewer);
-            EffectSessionSnapshot actual = snapshot.PendingEffectSession;
             if (expected == null ||
                 !string.Equals(actual.Id, expected.Id,
                     StringComparison.Ordinal) ||
@@ -452,9 +461,9 @@ namespace FYP.UA.MatchCore
             }
 
             var rawIds = new HashSet<string>(
-                state.PendingEffectSession.CandidateInstanceIds,
+                authoritativeSession.CandidateInstanceIds,
                 StringComparer.Ordinal);
-            if (snapshot.PendingEffectSession.Candidates.Any(candidate =>
+            if (actual.Candidates.Any(candidate =>
                 rawIds.Contains(candidate.Token)))
             {
                 violations.Add(new PrivacyViolation(
@@ -485,12 +494,12 @@ namespace FYP.UA.MatchCore
                 EffectSessionCandidateView authoritative =
                     expected.Candidates[index];
                 bool displayAuthorized =
-                    state.PendingEffectSession.IsDeclarative ||
-                    state.PendingEffectSession.ChoiceKind ==
+                    authoritativeSession.IsDeclarative ||
+                    authoritativeSession.ChoiceKind ==
                         EffectChoiceKind.Option ||
-                    (index < state.PendingEffectSession
+                    (index < authoritativeSession
                         .CandidateInstanceIds.Count &&
-                     visibleIds.Contains(state.PendingEffectSession
+                     visibleIds.Contains(authoritativeSession
                         .CandidateInstanceIds[index]));
                 string candidatePath = "PendingEffectSession.Candidates[" +
                     index + "]";
@@ -530,12 +539,12 @@ namespace FYP.UA.MatchCore
                 }
             }
 
-            string source = state.PendingEffectSession.SourceInstanceId;
+            string source = authoritativeSession.SourceInstanceId;
             bool sourceVisible = !string.IsNullOrWhiteSpace(source) &&
                 SnapshotVisibility.VisiblePhysicalIds(
                     state, viewer).Contains(source);
             if (sourceVisible && !string.Equals(
-                    snapshot.PendingEffectSession.SourceInstanceId,
+                    actual.SourceInstanceId,
                     source,
                     StringComparison.Ordinal))
             {
@@ -544,12 +553,48 @@ namespace FYP.UA.MatchCore
                     "A visible session source differs.");
             }
             else if (!sourceVisible &&
-                snapshot.PendingEffectSession.SourceInstanceId != null)
+                actual.SourceInstanceId != null)
             {
                 violations.Add(new PrivacyViolation(
                     PrivacyViolationCode.HiddenInstanceExposed,
                     "PendingEffectSession.SourceInstanceId",
                     "A private session source exposed a hidden instance id."));
+            }
+        }
+
+        private static void ValidateUnexpectedSession(
+            EffectSessionSnapshot session,
+            MatchState state,
+            ICollection<PrivacyViolation> violations)
+        {
+            var physicalIds = new HashSet<string>(
+                state.Players.SelectMany(player => player.Deck
+                    .Concat(player.Hand)
+                    .Concat(player.Life)
+                    .Concat(player.RevealedLife)
+                    .Concat(player.FrontLine)
+                    .Concat(player.EnergyLine)
+                    .Concat(player.Outside)
+                    .Concat(player.Removed))
+                    .SelectMany(card => card.RaidStack
+                        .Concat(card.FaceDownCards))
+                    .Select(layer => layer.InstanceId),
+                StringComparer.Ordinal);
+            if (physicalIds.Contains(session.SourceInstanceId))
+            {
+                violations.Add(new PrivacyViolation(
+                    PrivacyViolationCode.HiddenInstanceExposed,
+                    "PendingEffectSession.SourceInstanceId",
+                    "An unexpected private session exposed a raw source id."));
+            }
+
+            if (session.Candidates.Any(candidate =>
+                physicalIds.Contains(candidate.Token)))
+            {
+                violations.Add(new PrivacyViolation(
+                    PrivacyViolationCode.HiddenInstanceExposed,
+                    "PendingEffectSession.Candidates",
+                    "An unexpected private session exposed a raw candidate id."));
             }
         }
 

@@ -659,6 +659,14 @@ namespace FYP.UA.MatchCore
                  state.PendingEffectSession.CandidateInstanceIds
                      .Distinct(StringComparer.Ordinal).Count() !=
                  state.PendingEffectSession.CandidateInstanceIds.Count ||
+                 state.PendingEffectSession.DisplayInstanceIds.Any(
+                     string.IsNullOrWhiteSpace) ||
+                 state.PendingEffectSession.DisplayInstanceIds
+                     .Distinct(StringComparer.Ordinal).Count() !=
+                    state.PendingEffectSession.DisplayInstanceIds.Count ||
+                 state.PendingEffectSession.CandidateInstanceIds.Any(id =>
+                     !state.PendingEffectSession.DisplayInstanceIds.Contains(
+                         id, StringComparer.Ordinal)) ||
                  state.PendingEffectSession.CandidateTokens.Any(
                      string.IsNullOrWhiteSpace) ||
                  state.PendingEffectSession.CandidateTokens
@@ -680,8 +688,10 @@ namespace FYP.UA.MatchCore
                     state.PendingEffectSession.CandidateInstanceIds.Count) ||
                  (state.PendingEffectSession.ChoiceKind ==
                     EffectChoiceKind.Option &&
-                    state.PendingEffectSession.CandidateInstanceIds.Count !=
-                    0)))
+                    (state.PendingEffectSession.CandidateInstanceIds.Count !=
+                        0 ||
+                     state.PendingEffectSession.DisplayInstanceIds.Count !=
+                        0))))
             {
                 throw new InvalidOperationException(
                     "Effect sessions must be canonical.");
@@ -767,17 +777,22 @@ namespace FYP.UA.MatchCore
                     "Player counters are outside their valid range.");
             }
 
-            AssertZone(player.Deck, CardZone.Deck, instanceIds);
-            AssertZone(player.Hand, CardZone.Hand, instanceIds);
-            AssertZone(player.Life, CardZone.Life, instanceIds);
+            AssertZone(player.Deck, CardZone.Deck, player.Id, instanceIds);
+            AssertZone(player.Hand, CardZone.Hand, player.Id, instanceIds);
+            AssertZone(player.Life, CardZone.Life, player.Id, instanceIds);
             AssertZone(
                 player.RevealedLife,
                 CardZone.RevealedLife,
+                player.Id,
                 instanceIds);
-            AssertZone(player.FrontLine, CardZone.FrontLine, instanceIds);
-            AssertZone(player.EnergyLine, CardZone.EnergyLine, instanceIds);
-            AssertZone(player.Outside, CardZone.Outside, instanceIds);
-            AssertZone(player.Removed, CardZone.Removed, instanceIds);
+            AssertZone(player.FrontLine, CardZone.FrontLine,
+                player.Id, instanceIds);
+            AssertZone(player.EnergyLine, CardZone.EnergyLine,
+                player.Id, instanceIds);
+            AssertZone(player.Outside, CardZone.Outside,
+                player.Id, instanceIds);
+            AssertZone(player.Removed, CardZone.Removed,
+                player.Id, instanceIds);
 
             AssertLine(player.FrontLine, CardZone.FrontLine);
             AssertLine(player.EnergyLine, CardZone.EnergyLine);
@@ -843,11 +858,17 @@ namespace FYP.UA.MatchCore
         private static void AssertZone(
             IEnumerable<CardState> cards,
             CardZone expectedZone,
+            PlayerId containerPlayer,
             ISet<string> instanceIds)
         {
             foreach (CardState card in cards)
             {
+                bool fieldZone = expectedZone == CardZone.FrontLine ||
+                    expectedZone == CardZone.EnergyLine;
                 if (card == null || card.Zone != expectedZone ||
+                    (fieldZone
+                        ? card.Controller != containerPlayer
+                        : card.Owner != containerPlayer) ||
                     card.RaidStack.Count < 1)
                 {
                     throw new InvalidOperationException(

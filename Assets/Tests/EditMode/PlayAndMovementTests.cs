@@ -190,6 +190,85 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ReplacementReturnsEveryPhysicalCardToItsOwnOwner()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState actor = state.Player(0);
+            PlayerMatchState other = state.Player(1);
+            for (int index = 0; index < 3; index++)
+            {
+                PlayRuleFixture.AddEnergy(actor, "owner-energy-" + index,
+                    "UA44BT/EVA-1-085R");
+            }
+
+            CardDefinition baseDefinition = PlayRuleFixture.Definition(
+                "TEST/foreign-base", CardType.Character,
+                name: "foreign base");
+            var host = new CardState(
+                "foreign-base", baseDefinition, other.Id,
+                CardZone.FrontLine)
+            {
+                Controller = actor.Id,
+                Slot = 0
+            };
+            var raidDefinition = new CardDefinition(
+                "TEST/owned-raid", CardType.Character, 4000, 1,
+                EnergyRequirement.None, EnergyRequirement.None,
+                "-", "-", TriggerKind.None, string.Empty,
+                new[] { Keyword.Raid }, "owned raid",
+                new RaidRequirement(
+                    RaidRequirementKind.Name, "foreign base"));
+            var raidTop = new CardState(
+                "owned-raid-top", raidDefinition, actor.Id, CardZone.Hand);
+            host.AddRaidLayer(raidTop);
+            host.Controller = actor.Id;
+            var hidden = new CardState(
+                "foreign-hidden",
+                PlayRuleFixture.Definition(
+                    "TEST/foreign-hidden", CardType.Character),
+                other.Id,
+                CardZone.Outside);
+            host.AttachFaceDown(hidden);
+            actor.FrontLine.Add(host);
+            for (int index = 1; index < 4; index++)
+            {
+                CardState filler = PlayRuleFixture.AddFront(
+                    actor,
+                    "owner-filler-" + index,
+                    PlayRuleFixture.Definition(
+                        "TEST/owner-filler-" + index,
+                        CardType.Character));
+                Assert.That(filler.Slot, Is.EqualTo(index));
+            }
+
+            CardState incoming = PlayRuleFixture.AddHand(
+                actor,
+                "owner-replacement",
+                "UA44BT/EVA-1-071R");
+
+            CommandResult result = PlayRuleFixture.Process(
+                state,
+                "replacement-owner-dispatch",
+                new PlayCharacterCommand(
+                    incoming.TopInstanceId,
+                    CardZone.FrontLine,
+                    host.TopInstanceId));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(actor.Removed.Select(card => card.TopInstanceId),
+                Does.Contain(raidTop.TopInstanceId));
+            Assert.That(other.Outside.Select(card => card.TopInstanceId),
+                Does.Contain(host.InstanceId));
+            Assert.That(other.Outside.Select(card => card.TopInstanceId),
+                Does.Contain(hidden.TopInstanceId));
+            Assert.That(actor.Outside.Select(card => card.TopInstanceId),
+                Does.Not.Contain(host.InstanceId));
+            Assert.That(actor.Outside.Select(card => card.TopInstanceId),
+                Does.Not.Contain(hidden.TopInstanceId));
+            MatchStateInvariantValidator.AssertValid(state);
+        }
+
+        [Test]
         public void FailedFullLinePlayDoesNotRemoveOccupantOrRestAp()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(0);

@@ -663,6 +663,7 @@ namespace FYP.UA.MatchCore.Tests
                     : -1);
                 Add(writer, state.PendingEffectSession.CandidateTokens);
                 Add(writer, state.PendingEffectSession.CandidateInstanceIds);
+                Add(writer, state.PendingEffectSession.DisplayInstanceIds);
             }
 
             if (state.CompletedEffectSession == null)

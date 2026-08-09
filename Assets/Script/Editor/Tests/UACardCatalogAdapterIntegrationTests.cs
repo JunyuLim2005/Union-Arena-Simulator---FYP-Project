@@ -161,11 +161,16 @@ namespace FYP.UA.EditorTests
                 player.Id,
                 CardZone.Hand);
             player.Hand.Add(field);
-            player.Deck.Add(new CardState(
-                "production-093-unit00",
-                deck.Catalog["UA44BT/EVA-1-080SR★"],
-                player.Id,
-                CardZone.Deck));
+            AddProductionDeckCard(player, deck,
+                "production-093-unit00", "UA44BT/EVA-1-080SR★");
+            AddProductionDeckCard(player, deck,
+                "production-093-shinji", "UA44BT/EVA-1-075R");
+            AddProductionDeckCard(player, deck,
+                "production-093-unit01", "UAPR/EVA-1-079UR");
+            AddProductionDeckCard(player, deck,
+                "production-093-event", "UA44BT/EVA-1-094C");
+            AddProductionDeckCard(player, deck,
+                "production-093-rei", "UA44BT/EVA-1-069C");
 
             CommandResult result = Process(state, "production-093-play",
                 new PlayFieldCommand(
@@ -175,7 +180,12 @@ namespace FYP.UA.EditorTests
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.093.on-play.search"));
             Assert.That(state.PendingEffectSession.CandidateTokens,
-                Has.Count.EqualTo(1));
+                Has.Count.EqualTo(2));
+            EffectSessionView owner = CreateEffectView(state, player.Id);
+            Assert.That(owner.Candidates, Has.Count.EqualTo(5));
+            Assert.That(owner.Candidates.Count(candidate =>
+                !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(2));
+            Assert.That(CreateEffectView(state, state.Player(1).Id), Is.Null);
         }
 
         [Test]
@@ -428,6 +438,32 @@ namespace FYP.UA.EditorTests
                 : player.EnergyLine;
             card.Slot = line.Count;
             line.Add(card);
+        }
+
+        private static void AddProductionDeckCard(
+            PlayerMatchState player,
+            EvaRedDeckDefinition deck,
+            string instanceId,
+            string cardId)
+        {
+            player.Deck.Add(new CardState(
+                instanceId,
+                deck.Catalog[cardId],
+                player.Id,
+                CardZone.Deck));
+        }
+
+        private static EffectSessionView CreateEffectView(
+            MatchState state,
+            PlayerId viewer)
+        {
+            System.Type engineType = typeof(EvaRedRuleRegistry).Assembly.GetType(
+                "FYP.UA.MatchCore.EffectSessionEngine");
+            object engine = System.Activator.CreateInstance(engineType, true);
+            return (EffectSessionView)engineType.GetMethod(
+                    "CreateView",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(engine, new object[] { state, viewer });
         }
 
         private static void AssertNamedRaid(

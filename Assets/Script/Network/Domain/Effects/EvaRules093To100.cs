@@ -40,7 +40,8 @@ namespace FYP.UA.MatchCore
                 {
                     EffectChoiceStepDefinition.ChooseCards(
                         "add", 0, 1, true,
-                        EffectCandidateQuery.FixedInstances(eligible)),
+                        EffectCandidateQuery.FixedInstances(eligible),
+                        EffectCandidateQuery.FixedInstances(all)),
                     EffectChoiceStepDefinition.OrderCards(
                         "bottom",
                         EffectCandidateQuery.FixedInstancesRemainingFromStep(
@@ -291,7 +292,7 @@ namespace FYP.UA.MatchCore
                         "rei", 0, 1, true,
                         EffectCandidateQuery.FixedInstances(reiIds)),
                     EffectChoiceStepDefinition.ChooseCards(
-                        "shinji", 0, 1, true,
+                        "shinji", 1, 1, false,
                         EffectCandidateQuery.FixedInstancesWhenStepSelected(
                             shinjiIds, "rei"))
                 }));

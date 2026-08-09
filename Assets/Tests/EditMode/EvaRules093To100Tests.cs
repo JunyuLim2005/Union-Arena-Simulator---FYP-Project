@@ -72,8 +72,13 @@ namespace FYP.UA.MatchCore.Tests
                 }));
             EffectSessionView ownerView = new EffectSessionEngine()
                 .CreateView(state, new PlayerId(0));
-            Assert.That(ownerView.Candidates.Select(item => item.DefinitionId),
-                Is.EquivalentTo(new[]
+            Assert.That(ownerView.Candidates, Has.Count.EqualTo(5),
+                "the owner must see every looked card before choosing");
+            Assert.That(ownerView.Candidates.Count(item =>
+                !string.IsNullOrEmpty(item.Token)), Is.EqualTo(2));
+            Assert.That(ownerView.Candidates.Where(item =>
+                    !string.IsNullOrEmpty(item.Token))
+                .Select(item => item.DefinitionId), Is.EquivalentTo(new[]
                 {
                     unit00.DefinitionId, unit01.DefinitionId
                 }));
@@ -174,13 +179,41 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(Process(state, 0, "093-zero-play",
                 new PlayFieldCommand(field.TopInstanceId,
                     CardZone.EnergyLine)).Accepted, Is.True);
-            EffectSessionState choose = state.PendingEffectSession;
-            Assert.That(choose.CandidateTokens, Is.Empty);
-            Assert.That(Process(state, 0, "093-zero-choose",
-                new ChooseCardsCommand(choose.Id, Array.Empty<string>()))
-                .Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.StepId,
+                Is.EqualTo("bottom"));
+            Assert.That(state.PendingEffectSession.ChoiceKind,
+                Is.EqualTo(EffectChoiceKind.OrderCards));
             Assert.That(state.PendingEffectSession.CandidateTokens,
                 Has.Count.EqualTo(5));
+        }
+
+        [Test]
+        public void Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 6);
+            CardState field = AddHandCard(player, Eva093);
+            for (int index = 0; index < 5; index++)
+            {
+                AddDeckTop(player, Synthetic("cancel-" + index,
+                    CardType.Character,
+                    index == 2 ? Unit00 : "ordinary-" + index));
+            }
+
+            Assert.That(Process(state, 0, "093-cancel-play",
+                new PlayFieldCommand(field.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState add = state.PendingEffectSession;
+
+            Assert.That(Process(state, 0, "093-cancel-add",
+                new CancelOptionalChoiceCommand(add.Id)).Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.StepId,
+                Is.EqualTo("bottom"));
+            Assert.That(state.PendingEffectSession.CandidateTokens,
+                Has.Count.EqualTo(5));
+            Assert.That(state.CompletedEffectSession, Is.Null);
         }
 
         [Test]
@@ -242,7 +275,7 @@ namespace FYP.UA.MatchCore.Tests
                 qualifyingName.Length, new PlayEventCommand(
                     eventCard.TopInstanceId));
 
-            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.094.retire"));
         }
@@ -326,6 +359,20 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState chooseShinji = state.PendingEffectSession;
             Assert.That(chooseShinji.RuleId, Is.EqualTo("eva.094.attach"));
             Assert.That(chooseShinji.StepId, Is.EqualTo("shinji"));
+            Assert.That(chooseShinji.MinimumSelections, Is.EqualTo(1));
+            Assert.That(chooseShinji.MaximumSelections, Is.EqualTo(1));
+            Assert.That(chooseShinji.IsOptional, Is.False);
+            string beforeEmptyShinji = CanonicalStateWriter.Write(state);
+            long revisionBeforeEmptyShinji = state.Revision;
+            CommandResult emptyShinji = Process(state, 0,
+                "094-empty-shinji", new ChooseCardsCommand(
+                    chooseShinji.Id, Array.Empty<string>()));
+            Assert.That(emptyShinji.Accepted, Is.False);
+            Assert.That(emptyShinji.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(state.Revision, Is.EqualTo(revisionBeforeEmptyShinji));
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(beforeEmptyShinji));
             Assert.That(chooseShinji.CandidateInstanceIds,
                 Is.EqualTo(new[] { shinji.TopInstanceId }));
             Assert.That(Process(state, 0, "094-shinji",
@@ -370,7 +417,7 @@ namespace FYP.UA.MatchCore.Tests
             CommandResult result = Process(state, 0, "094-none-rei",
                 new ChooseCardsCommand(rei.Id, Array.Empty<string>()));
 
-            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
             Assert.That(state.PendingEffectSession, Is.Null);
             Assert.That(player.Outside.Select(card => card.Definition.Name),
                 Does.Contain(Rei));

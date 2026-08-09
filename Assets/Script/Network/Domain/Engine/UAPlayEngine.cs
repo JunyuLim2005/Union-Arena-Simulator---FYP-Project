@@ -86,7 +86,7 @@ namespace FYP.UA.MatchCore
             }
 
             PayValidatedAp(player, cost.ActionPoints);
-            ApplyReplacement(player, capacity);
+            ApplyReplacement(state, player, capacity);
             player.Hand.Remove(card);
             AddToLine(player, card, targetZone, CardOrientation.Rested);
             rules.ConsumePlayDiscount(state, actor, card.TopDefinition);
@@ -135,7 +135,7 @@ namespace FYP.UA.MatchCore
             }
 
             PayValidatedAp(player, cost.ActionPoints);
-            ApplyReplacement(player, capacity);
+            ApplyReplacement(state, player, capacity);
             player.Hand.Remove(card);
             AddToLine(player, card, CardZone.EnergyLine, CardOrientation.Rested);
             return rules.OnPlayed(state, actor, card);
@@ -224,7 +224,7 @@ namespace FYP.UA.MatchCore
             }
 
             PayValidatedAp(player, cost.ActionPoints);
-            ApplyReplacement(player, capacity);
+            ApplyReplacement(state, player, capacity);
             player.Hand.Remove(raidCard);
             target.Modifiers.Clear();
             target.AddRaidLayer(raidCard);
@@ -350,7 +350,7 @@ namespace FYP.UA.MatchCore
 
             foreach (CardState replacement in replacementCards)
             {
-                RemoveLineCardToRemoval(player, replacement);
+                RemoveLineCardToRemoval(state, player, replacement);
             }
 
             foreach (ResolvedMove move in moves)
@@ -484,16 +484,18 @@ namespace FYP.UA.MatchCore
         }
 
         private static void ApplyReplacement(
+            MatchState state,
             PlayerMatchState player,
             CapacityPlan plan)
         {
             if (plan.Replacement != null)
             {
-                RemoveLineCardToRemoval(player, plan.Replacement);
+                RemoveLineCardToRemoval(state, player, plan.Replacement);
             }
         }
 
         private static void RemoveLineCardToRemoval(
+            MatchState state,
             PlayerMatchState player,
             CardState card)
         {
@@ -503,11 +505,11 @@ namespace FYP.UA.MatchCore
             {
                 if (physicalCard.Zone == CardZone.Removed)
                 {
-                    player.Removed.Add(physicalCard);
+                    state.Player(physicalCard.Owner).Removed.Add(physicalCard);
                 }
                 else
                 {
-                    player.Outside.Add(physicalCard);
+                    state.Player(physicalCard.Owner).Outside.Add(physicalCard);
                 }
             }
         }

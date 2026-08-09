@@ -186,6 +186,7 @@ namespace FYP.UA.MatchCore
             int maximumSelections,
             bool optional,
             EffectCandidateQuery query,
+            EffectCandidateQuery displayQuery,
             IEnumerable<string> optionKeys)
         {
             if (string.IsNullOrWhiteSpace(stepId))
@@ -219,6 +220,7 @@ namespace FYP.UA.MatchCore
             MaximumSelections = maximumSelections;
             IsOptional = optional;
             Query = query;
+            DisplayQuery = displayQuery;
             OptionKeys = new ReadOnlyCollection<string>(options);
         }
 
@@ -234,6 +236,8 @@ namespace FYP.UA.MatchCore
 
         public EffectCandidateQuery Query { get; }
 
+        public EffectCandidateQuery DisplayQuery { get; }
+
         public IReadOnlyList<string> OptionKeys { get; }
 
         public static EffectChoiceStepDefinition ChooseCards(
@@ -241,7 +245,8 @@ namespace FYP.UA.MatchCore
             int minimumSelections,
             int maximumSelections,
             bool optional,
-            EffectCandidateQuery query)
+            EffectCandidateQuery query,
+            EffectCandidateQuery displayQuery = null)
         {
             return new EffectChoiceStepDefinition(
                 stepId,
@@ -250,6 +255,7 @@ namespace FYP.UA.MatchCore
                 maximumSelections,
                 optional,
                 query ?? throw new ArgumentNullException(nameof(query)),
+                displayQuery,
                 null);
         }
 
@@ -264,6 +270,7 @@ namespace FYP.UA.MatchCore
                 int.MaxValue,
                 false,
                 query ?? throw new ArgumentNullException(nameof(query)),
+                null,
                 null);
         }
 
@@ -291,6 +298,7 @@ namespace FYP.UA.MatchCore
                 optional ? 0 : 1,
                 1,
                 optional,
+                null,
                 null,
                 options);
         }
@@ -505,6 +513,8 @@ namespace FYP.UA.MatchCore
         private readonly Dictionary<string, List<string>> stepSelections;
         private IReadOnlyList<string> candidateTokens;
         private IReadOnlyList<string> candidateInstanceIds;
+        private IReadOnlyList<string> displayInstanceIds;
+        private IReadOnlyList<string> displayDefinitionIds;
 
         public EffectSessionState(
             string id,
@@ -575,6 +585,8 @@ namespace FYP.UA.MatchCore
             stepSelections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             candidateTokens = Array.Empty<string>();
             candidateInstanceIds = Array.Empty<string>();
+            displayInstanceIds = Array.Empty<string>();
+            displayDefinitionIds = Array.Empty<string>();
             ApplyCurrentStepMetadata();
         }
 
@@ -612,6 +624,10 @@ namespace FYP.UA.MatchCore
                 source.candidateTokens.ToArray());
             candidateInstanceIds = new ReadOnlyCollection<string>(
                 source.candidateInstanceIds.ToArray());
+            displayInstanceIds = new ReadOnlyCollection<string>(
+                source.displayInstanceIds.ToArray());
+            displayDefinitionIds = new ReadOnlyCollection<string>(
+                source.displayDefinitionIds.ToArray());
         }
 
         public string Id { get; }
@@ -647,6 +663,11 @@ namespace FYP.UA.MatchCore
         internal IReadOnlyList<string> CandidateInstanceIds =>
             candidateInstanceIds;
 
+        internal IReadOnlyList<string> DisplayInstanceIds =>
+            displayInstanceIds;
+
+        internal bool HasNextStep => IsDeclarative && Step + 1 < steps.Count;
+
         internal bool IsDeclarative => steps.Count > 0;
 
         internal EffectChoiceStepDefinition CurrentStep =>
@@ -661,7 +682,9 @@ namespace FYP.UA.MatchCore
 
         internal void SetCandidates(
             IEnumerable<string> values,
-            IEnumerable<string> definitionIds)
+            IEnumerable<string> definitionIds,
+            IEnumerable<string> displayValues = null,
+            IEnumerable<string> displayDefinitions = null)
         {
             string[] valueArray = values.ToArray();
             string[] definitionArray = definitionIds.ToArray();
@@ -671,6 +694,19 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentException(
                     "Candidate display data must match candidate values.",
                     nameof(definitionIds));
+            }
+
+            string[] displayValueArray = (displayValues ?? valueArray).ToArray();
+            string[] displayDefinitionArray =
+                (displayDefinitions ?? definitionArray).ToArray();
+            ValidateCandidateValues(displayValueArray);
+            if (displayDefinitionArray.Length != displayValueArray.Length ||
+                valueArray.Any(value => !displayValueArray.Contains(
+                    value, StringComparer.Ordinal)))
+            {
+                throw new ArgumentException(
+                    "Display candidates must include every selectable candidate.",
+                    nameof(displayValues));
             }
 
             tokenValues.Clear();
@@ -688,6 +724,12 @@ namespace FYP.UA.MatchCore
             candidateInstanceIds = ChoiceKind == EffectChoiceKind.Option
                 ? (IReadOnlyList<string>)Array.Empty<string>()
                 : new ReadOnlyCollection<string>(valueArray);
+            displayInstanceIds = ChoiceKind == EffectChoiceKind.Option
+                ? (IReadOnlyList<string>)Array.Empty<string>()
+                : new ReadOnlyCollection<string>(displayValueArray);
+            displayDefinitionIds = ChoiceKind == EffectChoiceKind.Option
+                ? (IReadOnlyList<string>)Array.Empty<string>()
+                : new ReadOnlyCollection<string>(displayDefinitionArray);
             if (ChoiceKind == EffectChoiceKind.OrderCards)
             {
                 MinimumSelections = valueArray.Length;
@@ -754,14 +796,25 @@ namespace FYP.UA.MatchCore
 
         internal IReadOnlyList<EffectSessionCandidateView> CreateCandidatesView()
         {
-            return candidateTokens.Select(token =>
-                new EffectSessionCandidateView(
-                    token,
-                    tokenDefinitions[token],
-                    ChoiceKind == EffectChoiceKind.Option
-                        ? tokenValues[token]
-                        : tokenDefinitions[token]))
-                .ToArray();
+            if (ChoiceKind == EffectChoiceKind.Option)
+            {
+                return candidateTokens.Select(token =>
+                    new EffectSessionCandidateView(
+                        token,
+                        tokenDefinitions[token],
+                        tokenValues[token]))
+                    .ToArray();
+            }
+
+            return displayInstanceIds.Select((value, index) =>
+            {
+                string token = tokenValues.FirstOrDefault(pair =>
+                    string.Equals(pair.Value, value,
+                        StringComparison.Ordinal)).Key ?? string.Empty;
+                string definition = displayDefinitionIds[index];
+                return new EffectSessionCandidateView(
+                    token, definition, definition);
+            }).ToArray();
         }
 
         internal EffectSessionState DeepClone()
@@ -799,6 +852,15 @@ namespace FYP.UA.MatchCore
             MaximumSelections = current.MaximumSelections;
             RequiredSelectionCount = current.MinimumSelections;
             IsOptional = current.IsOptional;
+            if (current.Query?.Kind ==
+                    EffectCandidateQueryKind.FixedInstancesWhenStepSelected &&
+                SelectionsForStep(current.Query.SourceStepId).Count == 0)
+            {
+                MinimumSelections = 0;
+                MaximumSelections = 0;
+                RequiredSelectionCount = 0;
+                IsOptional = false;
+            }
         }
 
         private static void ValidateCandidateValues(

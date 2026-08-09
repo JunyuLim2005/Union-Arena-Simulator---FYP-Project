@@ -40,6 +40,18 @@ namespace FYP.UA.MatchCore
                 return populated;
             }
 
+            while (session.HasNextStep &&
+                session.MinimumSelections == 0 &&
+                session.CandidateTokens.Count == 0)
+            {
+                session.CompleteStep(Array.Empty<string>());
+                populated = PopulateCurrentStep(state, session);
+                if (!populated.Accepted)
+                {
+                    return populated;
+                }
+            }
+
             state.CompletedEffectSession = null;
             state.PendingEffectSession = session;
             return RuleResult.Accept();
@@ -175,6 +187,11 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
+            if (session.HasNextStep)
+            {
+                return CompleteCurrentStep(state, Array.Empty<string>());
+            }
+
             state.CompletedEffectSession = session.CreateResolution(true);
             state.PendingEffectSession = null;
             return RuleResult.Accept();
@@ -272,6 +289,19 @@ namespace FYP.UA.MatchCore
                     return RuleResult.Reject(
                         RejectReason.InvalidSelection);
                 }
+
+                EffectCandidateQuery displayQuery =
+                    session.CurrentStep.DisplayQuery;
+                IReadOnlyList<CardState> displayed = displayQuery == null
+                    ? eligible
+                    : ResolveCards(state, session, displayQuery);
+                if (!displayed.Select(card => card.TopInstanceId)
+                    .SequenceEqual(session.DisplayInstanceIds,
+                        StringComparer.Ordinal))
+                {
+                    return RuleResult.Reject(
+                        RejectReason.InvalidSelection);
+                }
             }
 
             return RuleResult.Accept();
@@ -334,15 +364,20 @@ namespace FYP.UA.MatchCore
                 state,
                 session,
                 step.Query);
+            IReadOnlyList<CardState> displayed = step.DisplayQuery == null
+                ? cards
+                : ResolveCards(state, session, step.DisplayQuery);
             if (step.Kind == EffectChoiceKind.Cards &&
-                cards.Count < step.MinimumSelections)
+                cards.Count < session.MinimumSelections)
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
             session.SetCandidates(
                 cards.Select(card => card.TopInstanceId),
-                cards.Select(card => card.TopDefinition.CardId));
+                cards.Select(card => card.TopDefinition.CardId),
+                displayed.Select(card => card.TopInstanceId),
+                displayed.Select(card => card.TopDefinition.CardId));
             return RuleResult.Accept();
         }
 

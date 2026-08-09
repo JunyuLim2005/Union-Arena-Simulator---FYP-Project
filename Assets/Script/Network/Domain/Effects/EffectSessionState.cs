@@ -20,8 +20,10 @@ namespace FYP.UA.MatchCore
         OwnerZone,
         OwnerDeckTop,
         RemainingFromStep,
+        SelectedFromStep,
         FixedInstancesRemainingFromStep,
-        FixedInstancesWhenStepSelected
+        FixedInstancesWhenStepSelected,
+        OwnerFaceDownUnderSource
     }
 
     public sealed class EffectCandidateQuery
@@ -115,6 +117,34 @@ namespace FYP.UA.MatchCore
                 0,
                 null,
                 sourceStepId);
+        }
+
+        public static EffectCandidateQuery SelectedFromStep(
+            string sourceStepId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceStepId))
+            {
+                throw new ArgumentException(
+                    "A source step id is required.",
+                    nameof(sourceStepId));
+            }
+
+            return new EffectCandidateQuery(
+                EffectCandidateQueryKind.SelectedFromStep,
+                CardZone.Deck,
+                0,
+                null,
+                sourceStepId);
+        }
+
+        public static EffectCandidateQuery OwnerFaceDownUnderSource()
+        {
+            return new EffectCandidateQuery(
+                EffectCandidateQueryKind.OwnerFaceDownUnderSource,
+                CardZone.Outside,
+                0,
+                null,
+                null);
         }
 
         public static EffectCandidateQuery FixedInstancesRemainingFromStep(

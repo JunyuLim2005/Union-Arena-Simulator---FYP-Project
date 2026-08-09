@@ -116,7 +116,6 @@ namespace FYP.UA.EditorTests
                 "UA44BT/EVA-1-100U"
             };
 
-            Assert.That(rules.CardIds, Has.Count.EqualTo(10));
             foreach (string id in ids)
             {
                 Assert.That(deck.CardIds, Does.Contain(id), id);
@@ -141,6 +140,41 @@ namespace FYP.UA.EditorTests
                 Is.EqualTo(CardType.Event));
             Assert.That(deck.Catalog[ids[2]].Trigger,
                 Is.EqualTo(TriggerKind.Final));
+        }
+
+        [Test]
+        public void ProductionTaskTenCardsCompleteExactDeckRuleCoverage()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+            string[] ids =
+            {
+                "UA44ST/EVA-1-102R",
+                "UA44ST/EVA-1-105SR",
+                "UAPR/EVA-1-070U",
+                "UAPR/EVA-1-079UR"
+            };
+
+            Assert.That(deck.CardIds.Distinct().Where(id =>
+                !rules.HasCoverage(id)), Is.Empty);
+            Assert.That(rules.CardIds, Has.Count.EqualTo(14));
+            foreach (string id in ids)
+            {
+                Assert.That(deck.Catalog.ContainsKey(id), Is.True, id);
+                Assert.That(rules.HasCoverage(id), Is.True, id);
+            }
+
+            Assert.That(deck.Catalog[ids[0]].Trigger,
+                Is.EqualTo(TriggerKind.Active));
+            Assert.That(deck.Catalog[ids[1]].Trigger,
+                Is.EqualTo(TriggerKind.Raid));
+            Assert.That(deck.Catalog[ids[1]].Keywords,
+                Does.Contain(Keyword.DoubleBlock));
+            Assert.That(deck.Catalog[ids[2]].Trigger,
+                Is.EqualTo(TriggerKind.Draw));
+            Assert.That(deck.Catalog[ids[3]].Trigger,
+                Is.EqualTo(TriggerKind.Raid));
+            Assert.That(deck.Catalog[ids[3]].ImpactDamage, Is.EqualTo(3));
         }
 
         [Test]

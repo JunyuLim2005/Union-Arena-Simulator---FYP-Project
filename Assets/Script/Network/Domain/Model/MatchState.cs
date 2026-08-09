@@ -336,6 +336,8 @@ namespace FYP.UA.MatchCore
             new List<string>();
         private readonly List<string> doubleBlockUsedInstanceIds =
             new List<string>();
+        private readonly List<string> pendingSidelinedEffectInstanceIds =
+            new List<string>();
 
         internal MatchState(
             string matchId,
@@ -389,6 +391,12 @@ namespace FYP.UA.MatchCore
 
         public PendingAttackState PendingAttack { get; internal set; }
 
+        public string PendingAttackEndEffectInstanceId
+        {
+            get;
+            internal set;
+        }
+
         public TriggerCheckState PendingTriggerCheck { get; internal set; }
 
         public List<TimedEffectState> TimedEffects { get; } =
@@ -400,6 +408,9 @@ namespace FYP.UA.MatchCore
 
         public IReadOnlyList<string> DoubleBlockUsedInstanceIds =>
             doubleBlockUsedInstanceIds;
+
+        public IReadOnlyList<string> PendingSidelinedEffectInstanceIds =>
+            pendingSidelinedEffectInstanceIds;
 
         public IReadOnlyList<PlayerMatchState> Players => players;
 
@@ -462,6 +473,8 @@ namespace FYP.UA.MatchCore
                 CompletedEffectSession =
                     CompletedEffectSession?.DeepClone(),
                 PendingAttack = PendingAttack?.DeepClone(),
+                PendingAttackEndEffectInstanceId =
+                    PendingAttackEndEffectInstanceId,
                 PendingTriggerCheck = PendingTriggerCheck?.DeepClone()
             };
 
@@ -469,6 +482,8 @@ namespace FYP.UA.MatchCore
             clone.processedActionIds.AddRange(processedActionIds);
             clone.doubleBlockUsedInstanceIds.AddRange(
                 doubleBlockUsedInstanceIds);
+            clone.pendingSidelinedEffectInstanceIds.AddRange(
+                pendingSidelinedEffectInstanceIds);
             foreach (TimedEffectState effect in TimedEffects)
             {
                 clone.TimedEffects.Add(new TimedEffectState(
@@ -507,6 +522,8 @@ namespace FYP.UA.MatchCore
             CompletedEffectSession =
                 source.CompletedEffectSession?.DeepClone();
             PendingAttack = source.PendingAttack?.DeepClone();
+            PendingAttackEndEffectInstanceId =
+                source.PendingAttackEndEffectInstanceId;
             PendingTriggerCheck = source.PendingTriggerCheck?.DeepClone();
 
             CopyPlayer(players[0], source.players[0]);
@@ -519,6 +536,9 @@ namespace FYP.UA.MatchCore
             doubleBlockUsedInstanceIds.Clear();
             doubleBlockUsedInstanceIds.AddRange(
                 source.doubleBlockUsedInstanceIds);
+            pendingSidelinedEffectInstanceIds.Clear();
+            pendingSidelinedEffectInstanceIds.AddRange(
+                source.pendingSidelinedEffectInstanceIds);
             TimedEffects.Clear();
             foreach (TimedEffectState effect in source.TimedEffects)
             {
@@ -564,6 +584,32 @@ namespace FYP.UA.MatchCore
         internal void ClearDoubleBlockUsage()
         {
             doubleBlockUsedInstanceIds.Clear();
+        }
+
+        internal void QueueSidelinedEffect(string instanceId)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId) ||
+                pendingSidelinedEffectInstanceIds.Contains(
+                    instanceId, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "A queued sidelined effect requires a unique instance.");
+            }
+
+            pendingSidelinedEffectInstanceIds.Add(instanceId);
+        }
+
+        internal bool TryDequeueSidelinedEffect(out string instanceId)
+        {
+            if (pendingSidelinedEffectInstanceIds.Count == 0)
+            {
+                instanceId = null;
+                return false;
+            }
+
+            instanceId = pendingSidelinedEffectInstanceIds[0];
+            pendingSidelinedEffectInstanceIds.RemoveAt(0);
+            return true;
         }
 
         private static PendingDecisionState CloneDecision(

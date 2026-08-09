@@ -198,12 +198,13 @@ namespace FYP.UA.MatchCore
                 attack.BlockerInstanceId) ??
                 throw new InvalidOperationException("The blocker is absent.");
 
-            if (CurrentBp(attacker) >= CurrentBp(blocker))
+            if (CurrentBp(state, attacker) >= CurrentBp(state, blocker))
             {
                 Sideline(state, blocker);
                 int impact = HasKeyword(attacker, Keyword.Impact) &&
                     !HasKeyword(blocker, Keyword.NullifyImpact)
-                    ? attacker.TopDefinition.ImpactDamage
+                    ? EvaRedRuleRegistry.Shared.CurrentImpactDamage(
+                        state, attacker)
                     : 0;
                 if (impact > 0)
                 {
@@ -217,9 +218,25 @@ namespace FYP.UA.MatchCore
 
         internal static void FinishAttack(MatchState state)
         {
+            EffectSessionState deferred = state.PendingEffectSession != null &&
+                state.PendingEffectSession.IsDeclarative
+                ? state.PendingEffectSession
+                : null;
             state.PendingEffectSession = null;
             state.PendingTriggerCheck = null;
             state.AttackStep = AttackStep.AttackEnd;
+            state.PendingAttackEndEffectInstanceId =
+                state.Outcome == MatchOutcome.InProgress
+                    ? state.PendingAttack?.AttackerInstanceId
+                    : null;
+            if (deferred != null)
+            {
+                state.PendingEffectSession = deferred;
+            }
+            else
+            {
+                EvaRedRuleRegistry.Shared.ResolvePostAttackEffects(state);
+            }
         }
 
         private static RuleResult ValidateAttackAction(
@@ -308,10 +325,9 @@ namespace FYP.UA.MatchCore
                 : MatchOutcome.PlayerOneWon;
         }
 
-        private static int CurrentBp(CardState card)
+        private static int CurrentBp(MatchState state, CardState card)
         {
-            return card.TopDefinition.BP +
-                card.Modifiers.Sum(modifier => modifier.BPDelta);
+            return EvaRedRuleRegistry.Shared.CurrentBp(state, card);
         }
 
         private static bool HasKeyword(CardState card, Keyword keyword)
@@ -341,7 +357,6 @@ namespace FYP.UA.MatchCore
 
         internal static void Sideline(MatchState state, CardState card)
         {
-            EvaRedRuleRegistry.Shared.OnSidelined(state, card);
             PlayerMatchState controller = state.Player(card.Controller);
             if (card.Zone == CardZone.FrontLine)
             {
@@ -371,6 +386,8 @@ namespace FYP.UA.MatchCore
             {
                 controller.EnergyLine[index].Slot = index;
             }
+
+            EvaRedRuleRegistry.Shared.OnSidelined(state, card);
         }
     }
 }

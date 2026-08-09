@@ -187,7 +187,7 @@ namespace FYP.UA.MatchCore
             }
 
             string[] targets = state.Player(state.OpponentOf(actor)).FrontLine
-                .Where(card => EvaRuleCards.CurrentBp(card) <= 5000)
+                .Where(card => EvaRuleCards.CurrentBp(state, card) <= 5000)
                 .Select(card => card.TopInstanceId)
                 .ToArray();
             if (targets.Length == 0)
@@ -224,7 +224,7 @@ namespace FYP.UA.MatchCore
                         state.OpponentOf(resolution.Owner)).FrontLine
                     .FirstOrDefault(card =>
                         card.TopInstanceId == targetId &&
-                        EvaRuleCards.CurrentBp(card) <= 5000);
+                        EvaRuleCards.CurrentBp(state, card) <= 5000);
                 if (target == null)
                 {
                     return RuleResult.Reject(RejectReason.InvalidTarget);

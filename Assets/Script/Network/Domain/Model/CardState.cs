@@ -287,6 +287,43 @@ namespace FYP.UA.MatchCore
             return clone;
         }
 
+        internal IReadOnlyList<CardState> DetachFaceDown(
+            IEnumerable<string> instanceIds,
+            CardZone destination)
+        {
+            if (instanceIds == null)
+            {
+                throw new ArgumentNullException(nameof(instanceIds));
+            }
+
+            string[] ids = instanceIds.ToArray();
+            if (ids.Any(string.IsNullOrWhiteSpace) ||
+                ids.Distinct(StringComparer.Ordinal).Count() != ids.Length ||
+                ids.Any(id => faceDownCards.All(layer =>
+                    !string.Equals(layer.InstanceId, id,
+                        StringComparison.Ordinal))))
+            {
+                throw new InvalidOperationException(
+                    "Every detached card must currently be under this host.");
+            }
+
+            var detached = new List<CardState>();
+            foreach (string id in ids)
+            {
+                CardLayerState layer = faceDownCards.First(item =>
+                    string.Equals(item.InstanceId, id,
+                        StringComparison.Ordinal));
+                faceDownCards.Remove(layer);
+                detached.Add(new CardState(
+                    layer.InstanceId,
+                    layer.Definition,
+                    layer.Owner,
+                    destination));
+            }
+
+            return detached;
+        }
+
         internal IReadOnlyList<CardState> SplitRaidStack(CardZone topZone)
         {
             var cards = new List<CardState>();

@@ -1,0 +1,885 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FYP.UA.MatchCore.Tests.Fixtures;
+using NUnit.Framework;
+
+namespace FYP.UA.MatchCore.Tests
+{
+    public sealed class EvaRulesStarterAndPromoTests
+    {
+        private const string Eva069 = "UA44BT/EVA-1-069C";
+        private const string Eva102 = "UA44ST/EVA-1-102R";
+        private const string Eva105 = "UA44ST/EVA-1-105SR";
+        private const string Eva070Promo = "UAPR/EVA-1-070U";
+        private const string Eva079Promo = "UAPR/EVA-1-079UR";
+        private const string Rei = "\u7DBE\u6CE2 \u30EC\u30A4";
+        private const string Shinji = "\u7887 \u30B7\u30F3\u30B8";
+
+        [Test]
+        public void RegistryCoversEveryExactEvaRedDeckCardId()
+        {
+            EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
+            string[] distinct = EvaRedFixture.CreateDeck().CardIds
+                .Distinct(StringComparer.Ordinal).ToArray();
+
+            Assert.That(distinct.Where(id => !registry.HasCoverage(id)),
+                Is.Empty);
+            Assert.That(registry.CardIds, Has.Count.EqualTo(14));
+            Assert.That(registry.TryGetRule("UA44ST/EVA-1-105", out _),
+                Is.False);
+            Assert.That(registry.TryGetRule("UAPR/EVA-1-079SR", out _),
+                Is.False);
+        }
+
+        [Test]
+        public void Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 3);
+            CardState source = AddHand(player, Eva102);
+            CardState below = AddDeckTop(player, Synthetic(
+                "below", "below", 1000));
+            CardState second = AddDeckTop(player, Synthetic(
+                "second", "second", 1000));
+            CardState first = AddDeckTop(player, Synthetic(
+                "first", "first", 1000));
+
+            Assert.That(Process(state, 0, "102-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(choose.RuleId, Is.EqualTo("eva.102.on-play.top-two"));
+            Assert.That(choose.MaximumSelections, Is.EqualTo(2));
+            Assert.That(new EffectSessionEngine().CreateView(
+                state, new PlayerId(1)), Is.Null);
+
+            Assert.That(Process(state, 0, "102-keep",
+                new ChooseCardsCommand(choose.Id, new[]
+                {
+                    choose.TokenFor(first.TopInstanceId),
+                    choose.TokenFor(second.TopInstanceId)
+                })).Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(order.ChoiceKind, Is.EqualTo(
+                EffectChoiceKind.OrderCards));
+            Assert.That(Process(state, 0, "102-order",
+                new OrderCardsCommand(order.Id, new[]
+                {
+                    order.TokenFor(second.TopInstanceId),
+                    order.TokenFor(first.TopInstanceId)
+                })).Accepted, Is.True);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                second.TopInstanceId, first.TopInstanceId,
+                below.TopInstanceId
+            }, player.Deck.Select(card => card.TopInstanceId));
+            Assert.That(player.Outside, Is.Empty);
+        }
+
+        [Test]
+        public void Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 3);
+            CardState source = AddHand(player, Eva102);
+            CardState second = AddDeckTop(player,
+                Synthetic("102-none-second", "second", 1000));
+            CardState first = AddDeckTop(player,
+                Synthetic("102-none-first", "first", 1000));
+
+            Assert.That(Process(state, 0, "102-none-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "102-none",
+                new ChooseCardsCommand(choose.Id, Array.Empty<string>()))
+                .Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(player.Deck, Is.Empty);
+            Assert.That(player.Outside.Select(card => card.TopInstanceId),
+                Is.EquivalentTo(new[]
+                {
+                    first.TopInstanceId, second.TopInstanceId
+                }));
+
+            Assert.That(EvaRedRuleRegistry.Create().TryGetRule(
+                Eva102, out EvaRedCardRule rule), Is.True);
+            Assert.That(rule.TriggerMode,
+                Is.EqualTo(EvaRedTriggerMode.ActiveFriendlyCharacter));
+        }
+
+        [Test]
+        public void Eva070PromoOutsidesAtMostOneThenOrdersAllRemainingTopCards()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 1);
+            CardState source = AddHand(player, Eva070Promo);
+            CardState third = AddDeckTop(player,
+                Synthetic("070-third", "third", 1000));
+            CardState second = AddDeckTop(player,
+                Synthetic("070-second", "second", 1000));
+            CardState first = AddDeckTop(player,
+                Synthetic("070-first", "first", 1000));
+
+            Assert.That(Process(state, 0, "070-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(choose.MaximumSelections, Is.EqualTo(1));
+            Assert.That(Process(state, 0, "070-outside",
+                new ChooseCardsCommand(choose.Id, new[]
+                {
+                    choose.TokenFor(second.TopInstanceId)
+                })).Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "070-order",
+                new OrderCardsCommand(order.Id, new[]
+                {
+                    order.TokenFor(third.TopInstanceId),
+                    order.TokenFor(first.TopInstanceId)
+                })).Accepted, Is.True);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                third.TopInstanceId, first.TopInstanceId
+            }, player.Deck.Select(card => card.TopInstanceId));
+            Assert.That(player.Outside.Select(card => card.TopInstanceId),
+                Does.Contain(second.TopInstanceId));
+            Assert.That(EvaRedRuleRegistry.Create().TryGetRule(
+                Eva070Promo, out EvaRedCardRule rule), Is.True);
+            Assert.That(rule.TriggerMode, Is.EqualTo(EvaRedTriggerMode.Draw));
+        }
+
+        [Test]
+        public void Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn()
+        {
+            MatchState state = CreateAttackState();
+            CardState first = AddFront(state.Player(0),
+                Synthetic("105-attacker-one", "attacker", 1000));
+            CardState second = AddFront(state.Player(0),
+                Synthetic("105-attacker-two", "attacker", 1000));
+            CardState blocker = AddFront(state.Player(1), NewCard(
+                "105-blocker", Eva105, new PlayerId(1),
+                CardZone.FrontLine));
+
+            Assert.That(Process(state, 0, "105-attack-one",
+                new DeclareAttackCommand(first.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "105-block-one",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).FrontLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Active));
+
+            Assert.That(Process(state, 0, "105-attack-two",
+                new DeclareAttackCommand(second.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "105-block-two",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).FrontLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+
+            Assert.That(EvaRedRuleRegistry.Create().TryGetRule(
+                Eva105, out EvaRedCardRule rule), Is.True);
+            Assert.That(rule.TriggerMode, Is.EqualTo(EvaRedTriggerMode.Raid));
+        }
+
+        [Test]
+        public void Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState defender = state.Player(1);
+            CardState drawnOne = AddDeckTop(defender,
+                SyntheticOwned("105-draw-one", "draw one", defender.Id));
+            CardState drawnTwo = AddDeckTop(defender,
+                SyntheticOwned("105-draw-two", "draw two", defender.Id));
+            CardState eligible = AddOutside(defender, NewCard(
+                "105-rei", Eva069, defender.Id, CardZone.Outside));
+            CardState blocker = AddFront(defender, NewCard(
+                "105-retired", Eva105, defender.Id, CardZone.FrontLine));
+            CardState attacker = AddFront(state.Player(0),
+                Synthetic("105-big", "big", 6000));
+
+            Assert.That(Process(state, 0, "105-death-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "105-death-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(defender.Hand.Select(card => card.TopInstanceId),
+                Is.EquivalentTo(new[]
+                {
+                    drawnOne.TopInstanceId, drawnTwo.TopInstanceId
+                }));
+            EffectSessionState discard = state.PendingEffectSession;
+            Assert.That(discard.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(Process(state, 1, "105-discard",
+                new ChooseCardsCommand(discard.Id, new[]
+                {
+                    discard.TokenFor(drawnOne.TopInstanceId)
+                })).Accepted, Is.True);
+
+            EffectSessionState deploy = state.PendingEffectSession;
+            Assert.That(deploy.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.deploy"));
+            Assert.That(deploy.CandidateInstanceIds,
+                Does.Contain(eligible.TopInstanceId));
+            Assert.That(Process(state, 1, "105-deploy",
+                new ChooseCardsCommand(deploy.Id, new[]
+                {
+                    deploy.TokenFor(eligible.TopInstanceId)
+                })).Accepted, Is.True);
+            EffectSessionState line = state.PendingEffectSession;
+            Assert.That(ResolveOption(state, 1, "105-line", "front")
+                .Accepted, Is.True);
+
+            CardState played = defender.FrontLine.Single(card =>
+                card.TopInstanceId == eligible.TopInstanceId);
+            Assert.That(played.Orientation, Is.EqualTo(CardOrientation.Rested));
+            Assert.That(defender.Outside.Select(card => card.TopInstanceId),
+                Does.Contain(drawnOne.TopInstanceId));
+            Assert.That(state.PendingEffectSession, Is.Null);
+            MatchStateInvariantValidator.AssertValid(state);
+        }
+
+        [Test]
+        public void Eva105DecliningDiscardDoesNotOfferOutsideDeployment()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddDeckTop(player, Synthetic("105-decline-one", "one", 1000));
+            AddDeckTop(player, Synthetic("105-decline-two", "two", 1000));
+            CardState source = AddFront(player, NewCard(
+                "105-decline", Eva105, player.Id, CardZone.FrontLine));
+
+            UAAttackEngine.Sideline(state, source);
+            EffectSessionState discard = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "105-decline-command",
+                new ChooseCardsCommand(discard.Id, Array.Empty<string>()))
+                .Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Null);
+        }
+
+        [Test]
+        public void Eva105DeploymentInvokesThePlayedReisPrintedOnPlayAbility()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < 5; index++)
+            {
+                AddDeckTop(player, Synthetic(
+                    "105-on-play-deck-" + index, "deck", 1000));
+            }
+            CardState promo = AddOutside(player, NewCard(
+                "105-on-play-promo", Eva070Promo,
+                player.Id, CardZone.Outside));
+            CardState source = AddFront(player, NewCard(
+                "105-on-play-source", Eva105,
+                player.Id, CardZone.FrontLine));
+
+            UAAttackEngine.Sideline(state, source);
+            EffectSessionState discard = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "105-on-play-discard",
+                new ChooseCardsCommand(discard.Id, new[]
+                {
+                    discard.CandidateTokens[0]
+                })).Accepted, Is.True);
+            EffectSessionState deploy = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "105-on-play-deploy",
+                new ChooseCardsCommand(deploy.Id, new[]
+                {
+                    deploy.TokenFor(promo.TopInstanceId)
+                })).Accepted, Is.True);
+            Assert.That(ResolveOption(state, 0,
+                "105-on-play-line", "front").Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.070promo.on-play.top-three"));
+            Assert.That(player.FrontLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+        }
+
+        [Test]
+        public void Eva105SidelinedDuringAnotherEffectWaitsUntilThatEffectCompletes()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            PlayerMatchState opponent = state.Player(1);
+            AddEnergy(player, 6);
+            AddFront(player, Synthetic("105-chain-shinji", Shinji, 1000));
+            AddOutside(player, NewCard(
+                "105-chain-rei", Eva069, player.Id, CardZone.Outside));
+            CardState eventCard = AddHand(player, "UA44BT/EVA-1-094C");
+            CardState target = AddFront(opponent, NewCard(
+                "105-chain-target", Eva105, opponent.Id,
+                CardZone.FrontLine));
+            AddDeckTop(opponent, SyntheticOwned(
+                "105-chain-draw-one", "draw one", opponent.Id));
+            AddDeckTop(opponent, SyntheticOwned(
+                "105-chain-draw-two", "draw two", opponent.Id));
+
+            Assert.That(Process(state, 0, "105-chain-play",
+                new PlayEventCommand(eventCard.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState retire = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "105-chain-retire",
+                new ChooseCardsCommand(retire.Id, new[]
+                {
+                    retire.TokenFor(target.TopInstanceId)
+                })).Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.094.attach"),
+                "the resolving event finishes before the sidelined ability");
+
+            MatchState clone = state.DeepClone();
+            EffectSessionState attach = clone.PendingEffectSession;
+            Assert.That(Process(clone, 0, "105-chain-finish-094",
+                new CancelOptionalChoiceCommand(attach.Id)).Accepted,
+                Is.True);
+            Assert.That(clone.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(clone.Player(1).Hand, Has.Count.EqualTo(2));
+            MatchStateInvariantValidator.AssertValid(clone);
+        }
+
+        [Test]
+        public void Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState defender = state.Player(1);
+            AddDeckTop(defender, SyntheticOwned(
+                "105-impact-draw-one", "one", defender.Id));
+            AddDeckTop(defender, SyntheticOwned(
+                "105-impact-draw-two", "two", defender.Id));
+            AddLife(defender, 2);
+            CardState blocker = AddFront(defender, NewCard(
+                "105-impact-blocker", Eva105, defender.Id,
+                CardZone.FrontLine));
+            CardState attacker = AddFront(state.Player(0),
+                ImpactCharacter("105-impact-attacker", new PlayerId(0),
+                    6000, 1));
+
+            Assert.That(Process(state, 0, "105-impact-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "105-impact-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "105-impact-life",
+                new SelectLifeCardsCommand(life.Id,
+                    new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(defender.Hand, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void SidelinedEffectCompletesBeforeEva079AttackEndEffect()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState attacking = state.Player(0);
+            PlayerMatchState defending = state.Player(1);
+            CardState attacker = AddFront(attacking, NewCard(
+                "079-sequence", Eva079Promo, attacking.Id,
+                CardZone.FrontLine));
+            Attach(attacker, NewCard("079-sequence-hidden", Eva069,
+                attacking.Id, CardZone.Outside));
+            CardState blocker = AddFront(defending, NewCard(
+                "105-sequence", Eva105, defending.Id,
+                CardZone.FrontLine));
+            AddDeckTop(defending, SyntheticOwned(
+                "105-sequence-draw-one", "one", defending.Id));
+            AddDeckTop(defending, SyntheticOwned(
+                "105-sequence-draw-two", "two", defending.Id));
+
+            Assert.That(Process(state, 0, "sequence-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "sequence-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+            EffectSessionState discard = state.PendingEffectSession;
+            Assert.That(Process(state, 1, "sequence-decline",
+                new ChooseCardsCommand(discard.Id, Array.Empty<string>()))
+                .Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.079.attack-end.return"));
+        }
+
+        [Test]
+        public void Eva079RaidAttachesAtMostOneRedReiPerRequiredEnergy()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 7);
+            CardState baseCard = AddFront(player,
+                Synthetic("079-base", Shinji, 1000));
+            CardState raid = AddHand(player, Eva079Promo);
+            CardState zero = AddOutside(player, NewCard(
+                "079-rei-zero", Eva069, player.Id, CardZone.Outside));
+            CardState one = AddOutside(player, NewCard(
+                "079-rei-one", Eva070Promo, player.Id, CardZone.Outside));
+            CardState duplicateOne = AddOutside(player, NewCard(
+                "079-rei-one-duplicate", Eva070Promo, player.Id,
+                CardZone.Outside));
+
+            Assert.That(Process(state, 0, "079-raid",
+                new RaidCommand(raid.TopInstanceId,
+                    baseCard.TopInstanceId)).Accepted, Is.True);
+            EffectSessionState attach = state.PendingEffectSession;
+            Assert.That(attach.RuleId, Is.EqualTo("eva.079.on-play.attach"));
+            Assert.That(new EffectSessionEngine().CreateView(
+                state, new PlayerId(1)), Is.Null);
+
+            string before = CanonicalStateWriter.Write(state);
+            CommandResult duplicate = Process(state, 0, "079-duplicate",
+                new ChooseCardsCommand(attach.Id, new[]
+                {
+                    attach.TokenFor(one.TopInstanceId),
+                    attach.TokenFor(duplicateOne.TopInstanceId)
+                }));
+            Assert.That(duplicate.Accepted, Is.False);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            Assert.That(Process(state, 0, "079-distinct",
+                new ChooseCardsCommand(attach.Id, new[]
+                {
+                    attach.TokenFor(zero.TopInstanceId),
+                    attach.TokenFor(one.TopInstanceId)
+                })).Accepted, Is.True);
+            CardState host = player.FrontLine.Single(card =>
+                card.TopInstanceId == raid.TopInstanceId);
+            Assert.That(host.FaceDownCards.Select(layer => layer.InstanceId),
+                Is.EquivalentTo(new[]
+                {
+                    zero.TopInstanceId, one.TopInstanceId
+                }));
+            Assert.That(player.Outside.Select(card => card.TopInstanceId),
+                Does.Contain(duplicateOne.TopInstanceId));
+        }
+
+        [Test]
+        public void Eva079WithNoUnderCardsGetsOwnTurnBpAndImpactThreeOnly()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState attackerPlayer = state.Player(0);
+            CardState attacker = AddFront(attackerPlayer, NewCard(
+                "079-dynamic", Eva079Promo, attackerPlayer.Id,
+                CardZone.FrontLine));
+            AddLife(state.Player(1), 4);
+            CardState blocker = AddFront(state.Player(1),
+                SyntheticOwned("079-9000", "blocker", new PlayerId(1),
+                    9000));
+
+            Assert.That(Process(state, 0, "079-dynamic-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "079-dynamic-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).FrontLine, Is.Empty,
+                "zero under-cards gives 10000 BP during its owner's turn");
+            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(3), "winning battle applies Impact (3)");
+        }
+
+        [Test]
+        public void Eva079OneUnderCardRemovesZeroCardBpAndImpactBonuses()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState attackerPlayer = state.Player(0);
+            CardState attacker = AddFront(attackerPlayer, NewCard(
+                "079-no-bonus", Eva079Promo, attackerPlayer.Id,
+                CardZone.FrontLine));
+            Attach(attacker, NewCard("079-hidden", Eva069,
+                attackerPlayer.Id, CardZone.Outside));
+            CardState blocker = AddFront(state.Player(1),
+                SyntheticOwned("079-6000", "blocker", new PlayerId(1),
+                    6000));
+
+            Assert.That(Process(state, 0, "079-no-bonus-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "079-no-bonus-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(1));
+            Assert.That(state.PendingEffectSession, Is.Not.Null,
+                "attack-end attachment recovery is the only pending input");
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.079.attack-end.return"));
+        }
+
+        [TestCase(3, true)]
+        [TestCase(4, false)]
+        public void Eva079TriggerTargetProtectionStartsAtFourUnderCards(
+            int attachmentCount,
+            bool expectedCandidate)
+        {
+            MatchState state = CreateTriggerState();
+            PlayerMatchState attacker = state.Player(0);
+            CardState target = AddFront(attacker, NewCard(
+                "079-protected-" + attachmentCount,
+                Eva079Promo, attacker.Id, CardZone.FrontLine));
+            for (int index = 0; index < attachmentCount; index++)
+            {
+                Attach(target, NewCard("079-protection-hidden-" + index,
+                    Eva069, attacker.Id, CardZone.Outside));
+            }
+            AddFront(attacker, Synthetic(
+                "079-other-" + attachmentCount, "other", 1000));
+
+            CardState trigger = state.Player(1).RevealedLife.Single();
+            ResolveTriggerOrder(state, trigger);
+            EffectSessionState targetSession = state.PendingEffectSession;
+            Assert.That(targetSession, Is.Not.Null);
+            Assert.That(targetSession.CandidateInstanceIds.Contains(
+                target.TopInstanceId), Is.EqualTo(expectedCandidate));
+        }
+
+        [Test]
+        public void Eva079AttackEndReturnsUpToTwoOwnerVisibleCardsAndReactivatesOnlyForTwo()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState attackerPlayer = state.Player(0);
+            CardState attacker = AddFront(attackerPlayer, NewCard(
+                "079-return", Eva079Promo, attackerPlayer.Id,
+                CardZone.FrontLine));
+            CardState first = NewCard("079-return-one", Eva069,
+                attackerPlayer.Id, CardZone.Outside);
+            CardState second = NewCard("079-return-two", Eva070Promo,
+                attackerPlayer.Id, CardZone.Outside);
+            Attach(attacker, first);
+            Attach(attacker, second);
+            AddLife(state.Player(1), 2);
+
+            Assert.That(Process(state, 0, "079-return-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "079-return-pass",
+                new PassBlockCommand()).Accepted, Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "079-return-life",
+                new SelectLifeCardsCommand(life.Id,
+                    new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+
+            EffectSessionState recover = state.PendingEffectSession;
+            Assert.That(recover.RuleId,
+                Is.EqualTo("eva.079.attack-end.return"));
+            EffectSessionView ownerView = new EffectSessionEngine()
+                .CreateView(state, attackerPlayer.Id);
+            Assert.That(ownerView.Candidates.Select(item => item.DefinitionId),
+                Is.EquivalentTo(new[] { Eva069, Eva070Promo }));
+            Assert.That(new EffectSessionEngine().CreateView(
+                state, new PlayerId(1)), Is.Null);
+            Assert.That(Process(state, 0, "079-return-two",
+                new ChooseCardsCommand(recover.Id,
+                    recover.CandidateTokens)).Accepted, Is.True);
+
+            CardState current = attackerPlayer.FrontLine.Single();
+            Assert.That(current.FaceDownCards, Is.Empty);
+            Assert.That(attackerPlayer.Hand.Select(card =>
+                card.TopInstanceId), Is.EquivalentTo(new[]
+                {
+                    first.TopInstanceId, second.TopInstanceId
+                }));
+            Assert.That(current.Orientation,
+                Is.EqualTo(CardOrientation.Active));
+            MatchStateInvariantValidator.AssertValid(state);
+        }
+
+        [Test]
+        public void Eva079RaidStackAndAttachmentsLeaveToOwnerOutsideTogether()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            CardState host = AddFront(player, Synthetic(
+                "079-leave-base", Shinji, 1000));
+            CardState raid = NewCard("079-leave-raid", Eva079Promo,
+                player.Id, CardZone.Hand);
+            host.AddRaidLayer(raid);
+            CardState hidden = NewCard("079-leave-hidden", Eva069,
+                player.Id, CardZone.Outside);
+            Attach(host, hidden);
+
+            UAAttackEngine.Sideline(state, host);
+
+            Assert.That(player.Outside.Select(card => card.TopInstanceId),
+                Is.EquivalentTo(new[]
+                {
+                    host.InstanceId, raid.TopInstanceId,
+                    hidden.TopInstanceId
+                }));
+            MatchStateInvariantValidator.AssertValid(state);
+        }
+
+        [Test]
+        public void QueuedSidelinedEffectMustReferenceARealPhysicalCard()
+        {
+            MatchState state = CreateMainState();
+            state.QueueSidelinedEffect("missing-sidelined-source");
+
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(state));
+        }
+
+        private static MatchState CreateMainState()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Clear(state.Player(0));
+            Clear(state.Player(1));
+            state.ActivePlayer = new PlayerId(0);
+            state.Phase = UAPhase.Main;
+            state.AttackStep = AttackStep.None;
+            state.PendingDecision = null;
+            state.PendingEffectSession = null;
+            SetAp(state.Player(0), 3, 3);
+            SetAp(state.Player(1), 3, 3);
+            return state;
+        }
+
+        private static MatchState CreateAttackState()
+        {
+            MatchState state = CreateMainState();
+            state.Phase = UAPhase.Attack;
+            return state;
+        }
+
+        private static MatchState CreateTriggerState()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState defender = state.Player(1);
+            CardState trigger = NewCard("079-special-trigger",
+                "UA44BT/EVA-1-094C", defender.Id,
+                CardZone.RevealedLife);
+            defender.RevealedLife.Add(trigger);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), "trigger-source");
+            state.AttackStep = AttackStep.TriggerCheck;
+            state.PendingTriggerCheck = new TriggerCheckState(
+                new PlayerId(0), new PlayerId(1),
+                new[] { trigger.TopInstanceId });
+            UATriggerEngine.BeginTriggerCheck(state);
+            return state;
+        }
+
+        private static void ResolveTriggerOrder(
+            MatchState state,
+            CardState trigger)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(Process(state, 1, "079-trigger-order",
+                new OrderLifeTriggersCommand(session.Id, new[]
+                {
+                    session.TokenFor(trigger.TopInstanceId)
+                })).Accepted, Is.True);
+        }
+
+        private static CommandResult ResolveOption(
+            MatchState state,
+            int player,
+            string actionId,
+            string option)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            string token = session.CandidateTokens.Single(candidate =>
+            {
+                return session.TryResolveTokens(new[] { candidate },
+                    out string[] values) && values.Single() == option;
+            });
+            return Process(state, player, actionId,
+                new ChooseOptionCommand(session.Id, token));
+        }
+
+        private static CommandResult Process(
+            MatchState state,
+            int player,
+            string actionId,
+            MatchCommand command)
+        {
+            return new MatchCommandProcessor().Process(
+                state,
+                new PlayerId(player),
+                new MatchCommandEnvelope(state.MatchId, actionId,
+                    state.Revision, command));
+        }
+
+        private static CardState NewCard(
+            string id,
+            string cardId,
+            PlayerId owner,
+            CardZone zone)
+        {
+            return new CardState(id,
+                EvaRedFixture.CreateDeck().Catalog[cardId], owner, zone);
+        }
+
+        private static CardState Synthetic(
+            string id,
+            string name,
+            int bp)
+        {
+            return SyntheticOwned(id, name, new PlayerId(0), bp);
+        }
+
+        private static CardState SyntheticOwned(
+            string id,
+            string name,
+            PlayerId owner,
+            int bp = 1000)
+        {
+            return new CardState(id, new CardDefinition(
+                "TEST/" + id,
+                CardType.Character,
+                bp,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                "-",
+                "-",
+                TriggerKind.None,
+                string.Empty,
+                Array.Empty<Keyword>(),
+                name), owner, CardZone.Hand);
+        }
+
+        private static CardState ImpactCharacter(
+            string id,
+            PlayerId owner,
+            int bp,
+            int impact)
+        {
+            return new CardState(id, new CardDefinition(
+                "TEST/" + id,
+                CardType.Character,
+                bp,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                "-", "-", TriggerKind.None, string.Empty,
+                new[] { Keyword.Impact }, "impact",
+                null, impact), owner, CardZone.Hand);
+        }
+
+        private static CardState AddHand(
+            PlayerMatchState player,
+            string cardId)
+        {
+            CardState card = NewCard("hand-" + cardId,
+                cardId, player.Id, CardZone.Hand);
+            player.Hand.Add(card);
+            return card;
+        }
+
+        private static CardState AddDeckTop(
+            PlayerMatchState player,
+            CardState card)
+        {
+            card.Zone = CardZone.Deck;
+            card.Slot = -1;
+            player.Deck.Insert(0, card);
+            return card;
+        }
+
+        private static CardState AddOutside(
+            PlayerMatchState player,
+            CardState card)
+        {
+            card.Zone = CardZone.Outside;
+            card.Slot = -1;
+            player.Outside.Add(card);
+            return card;
+        }
+
+        private static CardState AddFront(
+            PlayerMatchState player,
+            CardState card)
+        {
+            if (card.Owner != player.Id)
+            {
+                card = new CardState(card.TopInstanceId,
+                    card.TopDefinition, player.Id, CardZone.FrontLine);
+            }
+            card.Zone = CardZone.FrontLine;
+            card.Slot = player.FrontLine.Count;
+            card.Orientation = CardOrientation.Active;
+            player.FrontLine.Add(card);
+            return card;
+        }
+
+        private static void AddEnergy(PlayerMatchState player, int amount)
+        {
+            CardState energy = new CardState("energy-" +
+                player.EnergyLine.Count, new CardDefinition(
+                    "TEST/energy-" + amount,
+                    CardType.Character,
+                    1000,
+                    0,
+                    EnergyRequirement.None,
+                    new EnergyRequirement(amount,
+                        new Dictionary<UAColor, int>
+                        {
+                            [UAColor.Red] = amount
+                        }),
+                    "-", "-", TriggerKind.None, string.Empty,
+                    Array.Empty<Keyword>(), "energy"),
+                player.Id, CardZone.EnergyLine)
+            {
+                Slot = player.EnergyLine.Count
+            };
+            player.EnergyLine.Add(energy);
+        }
+
+        private static void AddLife(PlayerMatchState player, int count)
+        {
+            for (int index = 0; index < count; index++)
+            {
+                CardState life = NewCard("life-" + player.Id.Value + "-" +
+                    index, Eva069, player.Id, CardZone.Life);
+                player.Life.Add(life);
+            }
+        }
+
+        private static void Attach(CardState host, CardState card)
+        {
+            card.Controller = host.Controller;
+            host.AttachFaceDown(card);
+        }
+
+        private static void SetAp(
+            PlayerMatchState player,
+            int maximum,
+            int available)
+        {
+            player.MaximumActionPoints = maximum;
+            player.AvailableActionPoints = available;
+        }
+
+        private static void Clear(PlayerMatchState player)
+        {
+            player.Deck.Clear();
+            player.Hand.Clear();
+            player.Life.Clear();
+            player.RevealedLife.Clear();
+            player.FrontLine.Clear();
+            player.EnergyLine.Clear();
+            player.Outside.Clear();
+            player.Removed.Clear();
+        }
+    }
+}

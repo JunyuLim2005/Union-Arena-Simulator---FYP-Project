@@ -130,6 +130,9 @@ namespace FYP.UA.MatchCore
                  evaRule.TriggerMode == EvaRedTriggerMode.ColorEnemyFront))
             {
                 target = evaRule.TriggerCandidates(state)
+                    .Where(card => EvaRedRuleRegistry.Shared
+                        .CanBeSelectedByOpponentTrigger(
+                            state, card, check.DamagedPlayer))
                     .FirstOrDefault(card => string.Equals(
                         card.TopInstanceId,
                         targetInstanceId,
@@ -176,7 +179,10 @@ namespace FYP.UA.MatchCore
                         .FirstOrDefault(card => string.Equals(
                             card.TopInstanceId,
                             targetInstanceId,
-                            StringComparison.Ordinal));
+                            StringComparison.Ordinal) &&
+                            EvaRedRuleRegistry.Shared
+                                .CanBeSelectedByOpponentTrigger(
+                                    state, card, check.DamagedPlayer));
                     if (target == null)
                     {
                         return RuleResult.Reject(RejectReason.InvalidTarget);
@@ -415,7 +421,7 @@ namespace FYP.UA.MatchCore
                                 state,
                                 EffectSessionKind.ColorTriggerTarget,
                                 EnemyFront(state).Where(cardState =>
-                                    CurrentBp(cardState) <= 2500)))
+                                    CurrentBp(state, cardState) <= 2500)))
                         {
                             return;
                         }
@@ -455,13 +461,17 @@ namespace FYP.UA.MatchCore
             EffectSessionKind kind,
             IEnumerable<CardState> candidates)
         {
-            CardState[] cards = candidates.ToArray();
+            TriggerCheckState check = state.PendingTriggerCheck;
+            CardState[] cards = candidates.Where(card =>
+                    EvaRedRuleRegistry.Shared
+                        .CanBeSelectedByOpponentTrigger(
+                            state, card, check.DamagedPlayer))
+                .ToArray();
             if (cards.Length == 0)
             {
                 return false;
             }
 
-            TriggerCheckState check = state.PendingTriggerCheck;
             state.PendingEffectSession = new EffectSessionState(
                 state.NextSessionId("trigger-target"),
                 check.DamagedPlayer,
@@ -609,10 +619,9 @@ namespace FYP.UA.MatchCore
                 .FrontLine;
         }
 
-        private static int CurrentBp(CardState card)
+        private static int CurrentBp(MatchState state, CardState card)
         {
-            return card.TopDefinition.BP +
-                card.Modifiers.Sum(modifier => modifier.BPDelta);
+            return EvaRedRuleRegistry.Shared.CurrentBp(state, card);
         }
 
         private static CardState FindFieldCard(

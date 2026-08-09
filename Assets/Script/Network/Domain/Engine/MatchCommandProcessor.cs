@@ -723,6 +723,24 @@ namespace FYP.UA.MatchCore
                     "Double Block usage ids must be unique.");
             }
 
+            if (state.PendingSidelinedEffectInstanceIds.Any(
+                    string.IsNullOrWhiteSpace) ||
+                state.PendingSidelinedEffectInstanceIds
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                state.PendingSidelinedEffectInstanceIds.Count)
+            {
+                throw new InvalidOperationException(
+                    "Queued sidelined effect ids must be unique.");
+            }
+
+            if (state.PendingAttackEndEffectInstanceId != null &&
+                string.IsNullOrWhiteSpace(
+                    state.PendingAttackEndEffectInstanceId))
+            {
+                throw new InvalidOperationException(
+                    "A queued attack-end effect id cannot be blank.");
+            }
+
             if (state.TimedEffects.Any(effect =>
                     effect == null ||
                     string.IsNullOrWhiteSpace(effect.Id) ||
@@ -761,6 +779,15 @@ namespace FYP.UA.MatchCore
             var instanceIds = new HashSet<string>(StringComparer.Ordinal);
             AssertPlayer(state.Player(0), instanceIds);
             AssertPlayer(state.Player(1), instanceIds);
+            if (state.PendingSidelinedEffectInstanceIds.Any(id =>
+                    !instanceIds.Contains(id)) ||
+                (state.PendingAttackEndEffectInstanceId != null &&
+                 !instanceIds.Contains(
+                    state.PendingAttackEndEffectInstanceId)))
+            {
+                throw new InvalidOperationException(
+                    "Queued card effects must reference physical cards.");
+            }
             AssertCombat(state);
         }
 

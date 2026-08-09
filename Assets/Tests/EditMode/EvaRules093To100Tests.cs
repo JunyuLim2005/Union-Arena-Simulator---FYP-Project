@@ -20,14 +20,13 @@ namespace FYP.UA.MatchCore.Tests
         private const string Unit01 = "\u521D\u53F7\u6A5F";
 
         [Test]
-        public void RegistryAddsOnlyTheThreeExactTaskNineCardIds()
+        public void RegistryRetainsTheThreeExactTaskNineCardIds()
         {
             EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
 
             Assert.That(registry.CardIds, Does.Contain(Eva093));
             Assert.That(registry.CardIds, Does.Contain(Eva094));
             Assert.That(registry.CardIds, Does.Contain(Eva100));
-            Assert.That(registry.CardIds, Has.Count.EqualTo(10));
             Assert.That(registry.TryGetRule("UA44BT/EVA-1-093", out _),
                 Is.False);
             Assert.That(registry.TryGetRule("UA44BT/EVA-1-094R", out _),

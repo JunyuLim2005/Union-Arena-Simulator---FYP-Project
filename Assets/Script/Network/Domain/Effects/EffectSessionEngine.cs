@@ -411,6 +411,11 @@ namespace FYP.UA.MatchCore
                         .Select(id => FindCard(state, id))
                         .Where(card => card != null)
                         .ToArray();
+                case EffectCandidateQueryKind.SelectedFromStep:
+                    return session.SelectionsForStep(query.SourceStepId)
+                        .Select(id => FindCard(state, id))
+                        .Where(card => card != null)
+                        .ToArray();
                 case EffectCandidateQueryKind.FixedInstancesRemainingFromStep:
                     var priorSelections = new HashSet<string>(
                         session.SelectionsForStep(query.SourceStepId),
@@ -430,6 +435,21 @@ namespace FYP.UA.MatchCore
                         .Select(id => FindCard(state, id))
                         .Where(card => card != null)
                         .ToArray();
+                case EffectCandidateQueryKind.OwnerFaceDownUnderSource:
+                    CardState source = EvaRuleCards.FindField(
+                        state.Player(session.Owner),
+                        session.SourceInstanceId);
+                    return source == null
+                        ? Array.Empty<CardState>()
+                        : source.FaceDownCards.Select(layer =>
+                            new CardState(
+                                layer.InstanceId,
+                                layer.Definition,
+                                layer.Owner,
+                                CardZone.Outside)
+                            {
+                                Controller = layer.Controller
+                            }).ToArray();
                 default:
                     throw new InvalidOperationException(
                         "Unknown effect candidate query.");

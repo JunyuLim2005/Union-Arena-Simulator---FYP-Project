@@ -629,6 +629,9 @@ namespace FYP.UA.MatchCore.Tests
             Add(writer, state.RandomDrawBounds);
             Add(writer, state.ProcessedActionIds);
             Add(writer, state.DoubleBlockUsedInstanceIds);
+            Add(writer, state.PendingSidelinedEffectInstanceIds);
+            Add(writer, state.PendingAttackEndEffectInstanceId ??
+                "no-attack-end-effect");
 
             if (state.PendingDecision == null)
             {

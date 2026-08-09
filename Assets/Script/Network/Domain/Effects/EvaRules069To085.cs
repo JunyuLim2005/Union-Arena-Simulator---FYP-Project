@@ -163,10 +163,9 @@ namespace FYP.UA.MatchCore
             NormalizeLines(controller);
         }
 
-        internal static int CurrentBp(CardState card)
+        internal static int CurrentBp(MatchState state, CardState card)
         {
-            return card.TopDefinition.BP +
-                card.Modifiers.Sum(modifier => modifier.BPDelta);
+            return EvaRedRuleRegistry.Shared.CurrentBp(state, card);
         }
 
         internal static IReadOnlyList<string> Selection(
@@ -557,7 +556,7 @@ namespace FYP.UA.MatchCore
         {
             return state.Player(state.PendingTriggerCheck.DamageSourcePlayer)
                 .FrontLine.Where(card =>
-                    EvaRuleCards.CurrentBp(card) <= 2500);
+                    EvaRuleCards.CurrentBp(state, card) <= 2500);
         }
 
         internal override RuleResult ResolveTriggerTarget(

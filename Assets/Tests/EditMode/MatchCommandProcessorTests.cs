@@ -736,6 +736,11 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer, reveal.InstanceIds);
                 Add(writer, reveal.DefinitionIds);
                 Add(writer, reveal.IdentityTokens);
+                Add(writer, reveal.RevocationRevisions.Select(value =>
+                    value.HasValue
+                        ? value.Value.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture)
+                        : "none").ToArray());
             }
 
             foreach (PlayerMatchState player in state.Players)

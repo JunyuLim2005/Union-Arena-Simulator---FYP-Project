@@ -94,10 +94,11 @@ namespace FYP.UA.MatchCore
             try
             {
                 working.RecordProcessedAction(command.ActionId);
-                working.Revision = checked(state.Revision + 1);
+                long nextRevision = checked(state.Revision + 1);
                 working.StampPublicRevealsFrom(
                     state.PublicCardReveals.Count,
-                    working.Revision);
+                    nextRevision);
+                working.Revision = nextRevision;
                 MatchStateInvariantValidator.AssertValid(working);
                 events = CreateEvents(
                     state,
@@ -762,6 +763,8 @@ namespace FYP.UA.MatchCore
                     reveal.InstanceIds.Count == 0 ||
                     reveal.InstanceIds.Count != reveal.DefinitionIds.Count ||
                     reveal.IdentityTokens.Count != reveal.DefinitionIds.Count ||
+                    reveal.RevocationRevisions.Count !=
+                        reveal.DefinitionIds.Count ||
                     reveal.InstanceIds.Any(string.IsNullOrWhiteSpace) ||
                     reveal.IdentityTokens.Any(string.IsNullOrWhiteSpace) ||
                     reveal.InstanceIds.Distinct(StringComparer.Ordinal).Count() !=
@@ -774,6 +777,10 @@ namespace FYP.UA.MatchCore
                     !Enum.IsDefined(typeof(RevealLifetime), reveal.Lifetime) ||
                     reveal.Revision < 0 ||
                     reveal.Revision > state.Revision ||
+                    reveal.RevocationRevisions.Any(value =>
+                        value.HasValue &&
+                        (value.Value <= reveal.Revision ||
+                         value.Value > state.Revision)) ||
                     reveal.IdentityTokens.Select((token, index) => new
                     {
                         Token = token,

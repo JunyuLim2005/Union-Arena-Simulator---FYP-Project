@@ -67,6 +67,8 @@ namespace FYP.UA.MatchCore.Tests
                         card.DefinitionId == null &&
                         !string.IsNullOrWhiteSpace(card.BackToken)), Is.True);
                 }
+                Assert.That(SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(viewer)), Is.Empty);
             }
         }
 
@@ -147,6 +149,75 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(ownerView.PendingEffectSession.Candidates.Single()
                 .Token, Is.Not.EqualTo(candidate.TopInstanceId));
             Assert.That(opponentView.PendingEffectSession, Is.Null);
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                ownerView, state, new PlayerId(0)), Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                opponentView, state, new PlayerId(1)), Is.Empty);
+        }
+
+        [Test]
+        public void GenericLifeCandidateIsRedactedEvenForSessionOwner()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Life[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "owner-hidden-life-candidate",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+
+            var view = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).PendingEffectSession
+                .Candidates.Single();
+
+            Assert.That(view.Token, Is.Not.Empty);
+            Assert.That(view.Token, Is.Not.EqualTo(candidate.TopInstanceId));
+            Assert.That(view.DefinitionId, Is.Null);
+            Assert.That(view.DisplayText, Is.Null);
+        }
+
+        [Test]
+        public void GenericDeckCandidateIsRedactedEvenForSessionOwner()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Deck[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "owner-hidden-deck-candidate",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+
+            var view = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).PendingEffectSession
+                .Candidates.Single();
+
+            Assert.That(view.Token, Is.Not.Empty);
+            Assert.That(view.Token, Is.Not.EqualTo(candidate.TopInstanceId));
+            Assert.That(view.DefinitionId, Is.Null);
+            Assert.That(view.DisplayText, Is.Null);
+        }
+
+        [Test]
+        public void GenericPublicCandidateKeepsPresenterIdentity()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            CardState candidate = PlayRuleFixture.AddFront(
+                state.Player(0),
+                "public-session-candidate",
+                PlayRuleFixture.Definition(
+                    "TEST/PUBLIC-SESSION-CANDIDATE", CardType.Character));
+            state.PendingEffectSession = new EffectSessionState(
+                "owner-public-candidate",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+
+            var view = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).PendingEffectSession
+                .Candidates.Single();
+
+            Assert.That(view.DefinitionId, Is.EqualTo(candidate.DefinitionId));
+            Assert.That(view.DisplayText, Is.EqualTo(candidate.DefinitionId));
         }
 
         [Test]
@@ -312,6 +383,185 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void HistoricalForgetEventIndexDoesNotChangeWhenPeerIsPublic()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            PlayerMatchState owner = state.Player(1);
+            CardState first = owner.Hand[0];
+            CardState second = owner.Hand[1];
+            state.RecordPublicCardReveal(
+                owner.Id,
+                new[] { first, second },
+                RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision);
+            state.Revision++;
+            PlayerSnapshot hidden = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            PlayerSnapshotEvent secondForget = hidden.Events.Single(item =>
+                item.IdentityToken == state.PublicCardReveals.Single()
+                    .IdentityTokens[1]);
+            Assert.That(secondForget.EventIndex, Is.EqualTo(1));
+
+            owner.Hand.Remove(first);
+            first.Zone = CardZone.Outside;
+            owner.Outside.Add(first);
+            state.Revision++;
+            PlayerSnapshot later = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(later.Events.Single().IdentityToken,
+                Is.EqualTo(secondForget.IdentityToken));
+            Assert.That(later.Events.Single().Revision,
+                Is.EqualTo(secondForget.Revision));
+            Assert.That(later.Events.Single().EventIndex,
+                Is.EqualTo(secondForget.EventIndex));
+        }
+
+        [Test]
+        public void PublicCardAtNextRevisionWaitsToForgetUntilItReturnsHidden()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            PlayerMatchState owner = state.Player(1);
+            CardState card = owner.Hand[0];
+            state.RecordPublicCardReveal(
+                owner.Id,
+                new[] { card },
+                RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision);
+            string revealedToken = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).RevealedIdentities.Single()
+                .IdentityToken;
+            owner.Hand.Remove(card);
+            card.Zone = CardZone.Outside;
+            owner.Outside.Add(card);
+            state.Revision++;
+
+            PlayerSnapshot publicSnapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(publicSnapshot.Events, Is.Empty);
+            Assert.That(publicSnapshot.Players[1].Outside.Cards.Single()
+                .DefinitionId, Is.EqualTo(card.DefinitionId));
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                publicSnapshot, state, new PlayerId(0)), Is.Empty);
+
+            owner.Outside.Remove(card);
+            card.Zone = CardZone.Hand;
+            owner.Hand.Add(card);
+            state.Revision++;
+            PlayerSnapshot hiddenSnapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(hiddenSnapshot.Events.Single().IdentityToken,
+                Is.EqualTo(revealedToken));
+            Assert.That(hiddenSnapshot.Events.Single().Revision,
+                Is.EqualTo(state.Revision));
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                hiddenSnapshot, state, new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
+        public void OwnerOnlyRevealForgetsOnlyForOwnerViewer()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState card = state.Player(1).Hand[0];
+            state.RecordPublicCardReveal(
+                card.Owner,
+                new[] { card },
+                RevealAudience.OwnerOnly,
+                RevealLifetime.CurrentRevision);
+
+            PlayerSnapshot nonOwnerReveal = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            PlayerSnapshot ownerReveal = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            Assert.That(nonOwnerReveal.RevealedIdentities, Is.Empty);
+            Assert.That(ownerReveal.RevealedIdentities, Has.Count.EqualTo(1));
+            string token = ownerReveal.RevealedIdentities.Single()
+                .IdentityToken;
+            state.Revision++;
+
+            Assert.That(PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).Events, Is.Empty);
+            Assert.That(PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1)).Events.Single().IdentityToken,
+                Is.EqualTo(token));
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                PlayerSnapshotBuilder.Build(state, new PlayerId(0)),
+                state, new PlayerId(0)), Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                PlayerSnapshotBuilder.Build(state, new PlayerId(1)),
+                state, new PlayerId(1)), Is.Empty);
+        }
+
+        [Test]
+        public void SnapshotBuildOrderDoesNotMutateCanonicalMatchState()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState card = state.Player(1).Hand[0];
+            state.RecordPublicCardReveal(
+                card.Owner,
+                new[] { card },
+                RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision);
+            string before = CanonicalStateWriter.Write(state);
+
+            PlayerSnapshot playerOneFirst = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            PlayerSnapshot playerZeroSecond = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(playerOneFirst.RevealedIdentities.Single()
+                .IdentityToken, Is.EqualTo(playerZeroSecond
+                    .RevealedIdentities.Single().IdentityToken));
+
+            state.Revision++;
+            string afterRevision = CanonicalStateWriter.Write(state);
+
+            PlayerSnapshot playerZeroFirst = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            PlayerSnapshot playerOneSecond = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(afterRevision));
+            Assert.That(playerZeroFirst.Events.Select(item =>
+                    $"{item.Revision}:{item.EventIndex}:{item.Type}:" +
+                    item.IdentityToken),
+                Is.EqualTo(playerOneSecond.Events.Select(item =>
+                    $"{item.Revision}:{item.EventIndex}:{item.Type}:" +
+                    item.IdentityToken)));
+        }
+
+        [Test]
+        public void ReconnectSnapshotForgetsAfterMultipleMissedRevisions()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState card = state.Player(1).Hand[0];
+            state.RecordPublicCardReveal(
+                card.Owner,
+                new[] { card },
+                RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision);
+            string token = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).RevealedIdentities.Single()
+                .IdentityToken;
+            MatchState reconnectState = state.DeepClone();
+            reconnectState.Revision += 3;
+
+            PlayerSnapshot reconnect = PlayerSnapshotBuilder.Build(
+                reconnectState, new PlayerId(0));
+
+            Assert.That(reconnect.Events.Single().IdentityToken,
+                Is.EqualTo(token));
+            Assert.That(reconnect.Events.Single().Revision,
+                Is.EqualTo(reconnectState.Revision));
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                reconnect, reconnectState, new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
         public void SnapshotCarriesCanonicalPresenterState()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
@@ -371,6 +621,18 @@ namespace FYP.UA.MatchCore.Tests
                 "uniquely-hidden-instance",
                 PlayRuleFixture.Definition(
                     "TEST/UNIQUELY-HIDDEN-DEFINITION", CardType.Character));
+            var candidate = new CardState(
+                "dto-private-candidate",
+                PlayRuleFixture.Definition(
+                    "TEST/DTO-PRIVATE-CANDIDATE", CardType.Character),
+                new PlayerId(0),
+                CardZone.Life);
+            state.Player(0).Life.Add(candidate);
+            state.PendingEffectSession = new EffectSessionState(
+                "dto-hidden-candidate",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
             PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
                 state, new PlayerId(0));
 
@@ -382,9 +644,11 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Not.Contain(hidden.TopInstanceId));
             Assert.That(serializedStrings,
                 Does.Not.Contain(hidden.DefinitionId));
-            Assert.That(serializedStrings.Any(value =>
-                value == state.PendingEffectSession?.CandidateInstanceIds
-                    .FirstOrDefault()), Is.False);
+            Assert.That(snapshot.PendingEffectSession.Candidates, Is.Not.Empty);
+            Assert.That(serializedStrings,
+                Does.Not.Contain(candidate.TopInstanceId));
+            Assert.That(snapshot.PendingEffectSession.Candidates.Single()
+                .Token, Is.Not.EqualTo(candidate.TopInstanceId));
         }
 
         [Test]
@@ -407,11 +671,167 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Contain(PrivacyViolationCode.HiddenDefinitionExposed));
         }
 
+        [Test]
+        public void PrivacyScannerRejectsArtificialHiddenCandidateTextLeak()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Life[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "scanner-hidden-candidate",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            EffectSessionCandidateSnapshot polluted = snapshot
+                .PendingEffectSession.Candidates.Single();
+            SetBackingField(polluted, "DefinitionId", candidate.DefinitionId);
+            SetBackingField(polluted, "DisplayText", candidate.DefinitionId);
+
+            IReadOnlyList<PrivacyViolation> violations =
+                SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0));
+
+            Assert.That(violations.Count(item => item.Code ==
+                PrivacyViolationCode.HiddenDefinitionExposed),
+                Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void PrivacyScannerValidatesSessionCandidateCountAndMetadata()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState candidate = state.Player(0).Hand[0];
+            state.PendingEffectSession = new EffectSessionState(
+                "scanner-session-metadata",
+                new PlayerId(0),
+                1,
+                new[] { candidate.TopInstanceId });
+
+            PlayerSnapshot wrongCount = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(wrongCount.PendingEffectSession, "Candidates",
+                Array.Empty<EffectSessionCandidateSnapshot>());
+            PlayerSnapshot wrongMetadata = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(wrongMetadata.PendingEffectSession, "StepId",
+                "polluted-step");
+
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                wrongCount, state, new PlayerId(0)), Is.Not.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                wrongMetadata, state, new PlayerId(0)), Is.Not.Empty);
+        }
+
+        [TestCase(CardZone.Hand)]
+        [TestCase(CardZone.Life)]
+        public void PrivacyScannerRejectsNestedIdentityInHiddenZone(
+            CardZone zone)
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            ZoneSnapshot hiddenZone = zone == CardZone.Hand
+                ? snapshot.Players[1].Hand
+                : snapshot.Players[1].Life;
+            CardSnapshot hidden = hiddenZone.Cards[0];
+            CardState authoritative = zone == CardZone.Hand
+                ? state.Player(1).Hand[0]
+                : state.Player(1).Life[0];
+            SetBackingField(hidden, "RaidLayers", new[]
+            {
+                new CardLayerSnapshot(
+                    authoritative.TopInstanceId,
+                    authoritative.DefinitionId,
+                    null,
+                    authoritative.Owner,
+                    authoritative.Controller)
+            });
+            SetBackingField(hidden, "FaceDownAttachments", new[]
+            {
+                new CardLayerSnapshot(
+                    authoritative.TopInstanceId,
+                    authoritative.DefinitionId,
+                    null,
+                    authoritative.Owner,
+                    authoritative.Controller)
+            });
+            SetBackingField(hidden, "Modifiers", new[]
+            {
+                new CardModifierSnapshot(
+                    "hidden-modifier", 1000, 0,
+                    Array.Empty<EnergyColorSnapshot>(),
+                    Array.Empty<Keyword>(), EffectExpiry.EndOfTurn)
+            });
+
+            IReadOnlyList<PrivacyViolation> violations =
+                SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0));
+
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.HiddenInstanceExposed));
+            Assert.That(violations.Count, Is.GreaterThanOrEqualTo(3));
+        }
+
+        [Test]
+        public void PrivacyScannerRejectsBackTokenThatDiffersFromAuthority()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(snapshot.Players[1].Hand.Cards[0], "BackToken",
+                "back-plausible-but-wrong");
+
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0))
+                .Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.OpaqueTokenInvalid));
+        }
+
+        [Test]
+        public void PrivacyScannerValidatesEveryForgetEventField()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState card = state.Player(1).Hand[0];
+            state.RecordPublicCardReveal(
+                card.Owner,
+                new[] { card },
+                RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision);
+            state.Revision++;
+
+            var corruptions = new Action<PlayerSnapshotEvent>[]
+            {
+                item => SetBackingField(item, "IdentityToken", "wrong-token"),
+                item => SetBackingField(item, "Revision", item.Revision + 1),
+                item => SetBackingField(item, "EventIndex", item.EventIndex + 2),
+                item => SetBackingField(item, "Type", (PlayerSnapshotEventType)99),
+                item => SetBackingField(item, "Audience", RevealAudience.OwnerOnly)
+            };
+            foreach (Action<PlayerSnapshotEvent> corrupt in corruptions)
+            {
+                PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                    state, new PlayerId(0));
+                corrupt(snapshot.Events.Single());
+                Assert.That(SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0)), Is.Not.Empty);
+            }
+        }
+
+        [Test]
+        public void PublicDtoSurfaceRejectsSystemObject()
+        {
+            Assert.Throws<AssertionException>(() =>
+                AssertPublicDtoTypesAreExplicit(
+                    typeof(UnsafeObjectDto), new HashSet<Type>()));
+        }
+
         private static void AssertPublicDtoTypesAreExplicit(
             Type type,
             ISet<Type> visited)
         {
             type = Nullable.GetUnderlyingType(type) ?? type;
+            Assert.That(type, Is.Not.EqualTo(typeof(object)), type.FullName);
             if (!visited.Add(type) || type == typeof(string) ||
                 type.IsPrimitive || type.IsEnum)
             {
@@ -516,6 +936,23 @@ namespace FYP.UA.MatchCore.Tests
                 return System.Runtime.CompilerServices.RuntimeHelpers
                     .GetHashCode(value);
             }
+        }
+
+        private sealed class UnsafeObjectDto
+        {
+            public object Payload { get; }
+        }
+
+        private static void SetBackingField(
+            object target,
+            string propertyName,
+            object value)
+        {
+            FieldInfo field = target.GetType().GetField(
+                "<" + propertyName + ">k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, propertyName);
+            field.SetValue(target, value);
         }
     }
 }

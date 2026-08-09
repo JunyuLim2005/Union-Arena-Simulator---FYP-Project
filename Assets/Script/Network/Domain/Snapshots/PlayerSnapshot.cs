@@ -319,7 +319,8 @@ namespace FYP.UA.MatchCore
     {
         internal EffectSessionSnapshot(
             EffectSessionView view,
-            string visibleSourceInstanceId)
+            string visibleSourceInstanceId,
+            IEnumerable<EffectSessionCandidateSnapshot> candidates)
         {
             if (view == null)
             {
@@ -337,8 +338,8 @@ namespace FYP.UA.MatchCore
             MaximumSelections = view.MaximumSelections;
             IsOptional = view.IsOptional;
             DeadlineUtcTicks = view.DeadlineUtcTicks;
-            Candidates = new ReadOnlyCollection<EffectSessionCandidateView>(
-                view.Candidates.ToArray());
+            Candidates = new ReadOnlyCollection<EffectSessionCandidateSnapshot>(
+                candidates.ToArray());
         }
 
         public string Id { get; }
@@ -363,7 +364,29 @@ namespace FYP.UA.MatchCore
 
         public long? DeadlineUtcTicks { get; }
 
-        public IReadOnlyList<EffectSessionCandidateView> Candidates { get; }
+        public IReadOnlyList<EffectSessionCandidateSnapshot> Candidates
+        {
+            get;
+        }
+    }
+
+    public sealed class EffectSessionCandidateSnapshot
+    {
+        internal EffectSessionCandidateSnapshot(
+            string token,
+            string definitionId,
+            string displayText)
+        {
+            Token = token ?? string.Empty;
+            DefinitionId = definitionId;
+            DisplayText = displayText;
+        }
+
+        public string Token { get; }
+
+        public string DefinitionId { get; }
+
+        public string DisplayText { get; }
     }
 
     public sealed class PendingAttackSnapshot
@@ -482,12 +505,14 @@ namespace FYP.UA.MatchCore
             long revision,
             int eventIndex,
             PlayerSnapshotEventType type,
-            string identityToken)
+            string identityToken,
+            RevealAudience audience)
         {
             Revision = revision;
             EventIndex = eventIndex;
             Type = type;
             IdentityToken = identityToken;
+            Audience = audience;
         }
 
         public long Revision { get; }
@@ -497,5 +522,7 @@ namespace FYP.UA.MatchCore
         public PlayerSnapshotEventType Type { get; }
 
         public string IdentityToken { get; }
+
+        public RevealAudience Audience { get; }
     }
 }

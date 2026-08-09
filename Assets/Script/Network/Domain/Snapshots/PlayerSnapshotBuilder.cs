@@ -200,7 +200,34 @@ namespace FYP.UA.MatchCore
                 sourceId = null;
             }
 
-            return new EffectSessionSnapshot(view, sourceId);
+            return new EffectSessionSnapshot(
+                view,
+                sourceId,
+                BuildEffectCandidates(state, viewer, view));
+        }
+
+        private static IEnumerable<EffectSessionCandidateSnapshot>
+            BuildEffectCandidates(
+                MatchState state,
+                PlayerId viewer,
+                EffectSessionView view)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            ISet<string> visibleIds =
+                SnapshotVisibility.VisiblePhysicalIds(state, viewer);
+            for (int index = 0; index < view.Candidates.Count; index++)
+            {
+                EffectSessionCandidateView candidate = view.Candidates[index];
+                bool displayAuthorized = session.IsDeclarative ||
+                    session.ChoiceKind == EffectChoiceKind.Option ||
+                    (index < session.CandidateInstanceIds.Count &&
+                     visibleIds.Contains(
+                        session.CandidateInstanceIds[index]));
+                yield return new EffectSessionCandidateSnapshot(
+                    candidate.Token,
+                    displayAuthorized ? candidate.DefinitionId : null,
+                    displayAuthorized ? candidate.DisplayText : null);
+            }
         }
 
         private static IEnumerable<RevealedIdentitySnapshot> BuildReveals(
@@ -236,24 +263,43 @@ namespace FYP.UA.MatchCore
             MatchState state,
             PlayerId viewer)
         {
-            int eventIndex = 0;
+            var eventIndices = new Dictionary<long, int>();
             foreach (PublicCardRevealState reveal in state.PublicCardReveals)
             {
                 if (reveal.Lifetime != RevealLifetime.CurrentRevision ||
-                    reveal.Revision + 1 != state.Revision ||
                     (reveal.Audience == RevealAudience.OwnerOnly &&
                      reveal.Owner != viewer))
                 {
                     continue;
                 }
 
-                foreach (string token in reveal.IdentityTokens)
+                for (int index = 0;
+                    index < reveal.IdentityTokens.Count;
+                    index++)
                 {
+                    long? revocation = reveal.RevocationRevisions[index];
+                    if (!revocation.HasValue ||
+                        revocation.Value > state.Revision)
+                    {
+                        continue;
+                    }
+
+                    int eventIndex;
+                    eventIndices.TryGetValue(
+                        revocation.Value, out eventIndex);
+                    eventIndices[revocation.Value] = eventIndex + 1;
+                    if (!state.IsIdentityCurrentlyHidden(
+                        reveal.InstanceIds[index]))
+                    {
+                        continue;
+                    }
+
                     yield return new PlayerSnapshotEvent(
-                        state.Revision,
-                        eventIndex++,
+                        revocation.Value,
+                        eventIndex,
                         PlayerSnapshotEventType.ForgetRevealedIdentity,
-                        token);
+                        reveal.IdentityTokens[index],
+                        reveal.Audience);
                 }
             }
         }

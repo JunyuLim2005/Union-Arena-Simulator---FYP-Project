@@ -186,11 +186,14 @@ namespace FYP.UA.MatchCore
                         card.InstanceId,
                         card.DefinitionId,
                         card.BackToken,
+                        authoritative.HiddenZoneToken,
                         authoritative.TopInstanceId,
                         authoritative.DefinitionId,
                         cardPath,
                         tokens,
                         violations);
+                    ValidateNoHiddenNestedState(
+                        card, cardPath, violations);
                 }
 
                 if (includeAttachments)
@@ -288,6 +291,7 @@ namespace FYP.UA.MatchCore
                         layer.InstanceId,
                         layer.DefinitionId,
                         layer.BackToken,
+                        expected.HiddenZoneToken,
                         expected.InstanceId,
                         expected.Definition.CardId,
                         layerPath,
@@ -301,6 +305,7 @@ namespace FYP.UA.MatchCore
             string exposedInstanceId,
             string exposedDefinitionId,
             string token,
+            string expectedToken,
             string hiddenInstanceId,
             string hiddenDefinitionId,
             string path,
@@ -332,7 +337,9 @@ namespace FYP.UA.MatchCore
                 return;
             }
 
-            if (ContainsRawIdentity(token, hiddenInstanceId) ||
+            if (!string.Equals(token, expectedToken,
+                    StringComparison.Ordinal) ||
+                ContainsRawIdentity(token, hiddenInstanceId) ||
                 ContainsRawIdentity(token, hiddenDefinitionId) ||
                 !tokens.Add(token))
             {
@@ -340,6 +347,64 @@ namespace FYP.UA.MatchCore
                     PrivacyViolationCode.OpaqueTokenInvalid,
                     path,
                     "A back token is reversible or reused."));
+            }
+        }
+
+        private static void ValidateNoHiddenNestedState(
+            CardSnapshot card,
+            string path,
+            ICollection<PrivacyViolation> violations)
+        {
+            foreach (CardLayerSnapshot layer in card.RaidLayers)
+            {
+                if (layer.InstanceId != null)
+                {
+                    violations.Add(new PrivacyViolation(
+                        PrivacyViolationCode.HiddenInstanceExposed,
+                        path + ".RaidLayers",
+                        "A hidden Raid layer instance was exposed."));
+                }
+                if (layer.DefinitionId != null)
+                {
+                    violations.Add(new PrivacyViolation(
+                        PrivacyViolationCode.HiddenDefinitionExposed,
+                        path + ".RaidLayers",
+                        "A hidden Raid layer definition was exposed."));
+                }
+            }
+            if (card.RaidLayers.Count != 0)
+            {
+                AddMismatch(violations, path + ".RaidLayers",
+                    "Hidden cards must not serialize Raid layers.");
+            }
+
+            foreach (CardLayerSnapshot layer in card.FaceDownAttachments)
+            {
+                if (layer.InstanceId != null)
+                {
+                    violations.Add(new PrivacyViolation(
+                        PrivacyViolationCode.HiddenInstanceExposed,
+                        path + ".FaceDownAttachments",
+                        "A nested hidden attachment instance was exposed."));
+                }
+                if (layer.DefinitionId != null)
+                {
+                    violations.Add(new PrivacyViolation(
+                        PrivacyViolationCode.HiddenDefinitionExposed,
+                        path + ".FaceDownAttachments",
+                        "A nested hidden attachment definition was exposed."));
+                }
+            }
+            if (card.FaceDownAttachments.Count != 0)
+            {
+                AddMismatch(violations, path + ".FaceDownAttachments",
+                    "Hidden cards must not serialize attachments.");
+            }
+
+            if (card.Modifiers.Count != 0)
+            {
+                AddMismatch(violations, path + ".Modifiers",
+                    "Hidden cards must not serialize modifiers.");
             }
         }
 
@@ -364,6 +429,28 @@ namespace FYP.UA.MatchCore
                 return;
             }
 
+            EffectSessionView expected = new EffectSessionEngine()
+                .CreateView(state, viewer);
+            EffectSessionSnapshot actual = snapshot.PendingEffectSession;
+            if (expected == null ||
+                !string.Equals(actual.Id, expected.Id,
+                    StringComparison.Ordinal) ||
+                !string.Equals(actual.RuleId, expected.RuleId,
+                    StringComparison.Ordinal) ||
+                actual.Owner != expected.Owner ||
+                actual.Step != expected.Step ||
+                !string.Equals(actual.StepId, expected.StepId,
+                    StringComparison.Ordinal) ||
+                actual.ChoiceKind != expected.ChoiceKind ||
+                actual.MinimumSelections != expected.MinimumSelections ||
+                actual.MaximumSelections != expected.MaximumSelections ||
+                actual.IsOptional != expected.IsOptional ||
+                actual.DeadlineUtcTicks != expected.DeadlineUtcTicks)
+            {
+                AddMismatch(violations, "PendingEffectSession",
+                    "Effect session metadata differs.");
+            }
+
             var rawIds = new HashSet<string>(
                 state.PendingEffectSession.CandidateInstanceIds,
                 StringComparer.Ordinal);
@@ -374,6 +461,73 @@ namespace FYP.UA.MatchCore
                     PrivacyViolationCode.HiddenInstanceExposed,
                     "PendingEffectSession.Candidates",
                     "A session candidate token exposed a raw instance id."));
+            }
+
+            if (expected == null)
+            {
+                return;
+            }
+
+            if (actual.Candidates.Count != expected.Candidates.Count)
+            {
+                AddMismatch(violations, "PendingEffectSession.Candidates",
+                    "Effect session candidate count differs.");
+            }
+
+            ISet<string> visibleIds =
+                SnapshotVisibility.VisiblePhysicalIds(state, viewer);
+            int candidateCount = Math.Min(
+                actual.Candidates.Count, expected.Candidates.Count);
+            for (int index = 0; index < candidateCount; index++)
+            {
+                EffectSessionCandidateSnapshot candidate =
+                    actual.Candidates[index];
+                EffectSessionCandidateView authoritative =
+                    expected.Candidates[index];
+                bool displayAuthorized =
+                    state.PendingEffectSession.IsDeclarative ||
+                    state.PendingEffectSession.ChoiceKind ==
+                        EffectChoiceKind.Option ||
+                    (index < state.PendingEffectSession
+                        .CandidateInstanceIds.Count &&
+                     visibleIds.Contains(state.PendingEffectSession
+                        .CandidateInstanceIds[index]));
+                string candidatePath = "PendingEffectSession.Candidates[" +
+                    index + "]";
+                if (!string.Equals(candidate.Token, authoritative.Token,
+                        StringComparison.Ordinal))
+                {
+                    AddMismatch(violations, candidatePath,
+                        "Effect candidate token differs.");
+                }
+
+                if (!displayAuthorized)
+                {
+                    if (candidate.DefinitionId != null)
+                    {
+                        violations.Add(new PrivacyViolation(
+                            PrivacyViolationCode.HiddenDefinitionExposed,
+                            candidatePath + ".DefinitionId",
+                            "A private candidate definition was exposed."));
+                    }
+                    if (candidate.DisplayText != null)
+                    {
+                        violations.Add(new PrivacyViolation(
+                            PrivacyViolationCode.HiddenDefinitionExposed,
+                            candidatePath + ".DisplayText",
+                            "A private candidate display was exposed."));
+                    }
+                }
+                else if (!string.Equals(candidate.DefinitionId,
+                            authoritative.DefinitionId,
+                            StringComparison.Ordinal) ||
+                         !string.Equals(candidate.DisplayText,
+                            authoritative.DisplayText,
+                            StringComparison.Ordinal))
+                {
+                    AddMismatch(violations, candidatePath,
+                        "Authorized candidate display differs.");
+                }
             }
 
             string source = state.PendingEffectSession.SourceInstanceId;
@@ -530,16 +684,68 @@ namespace FYP.UA.MatchCore
                 }
             }
 
-            int expectedForgetCount = state.PublicCardReveals
-                .Where(reveal => reveal.Revision + 1 == state.Revision &&
-                    reveal.Lifetime == RevealLifetime.CurrentRevision &&
-                    (reveal.Audience == RevealAudience.AllPlayers ||
-                     reveal.Owner == viewer))
-                .Sum(reveal => reveal.IdentityTokens.Count);
-            if (snapshot.Events.Count != expectedForgetCount)
+            var expectedEvents = new List<ExpectedForgetEvent>();
+            var eventIndices = new Dictionary<long, int>();
+            foreach (PublicCardRevealState reveal in state.PublicCardReveals)
+            {
+                if (reveal.Lifetime != RevealLifetime.CurrentRevision ||
+                    (reveal.Audience == RevealAudience.OwnerOnly &&
+                     reveal.Owner != viewer))
+                {
+                    continue;
+                }
+
+                for (int index = 0;
+                    index < reveal.IdentityTokens.Count;
+                    index++)
+                {
+                    long? revoked = reveal.RevocationRevisions[index];
+                    if (!revoked.HasValue ||
+                        revoked.Value > state.Revision)
+                    {
+                        continue;
+                    }
+
+                    int eventIndex;
+                    eventIndices.TryGetValue(revoked.Value, out eventIndex);
+                    eventIndices[revoked.Value] = eventIndex + 1;
+                    if (!IsIdentityCurrentlyHidden(
+                        state, reveal.InstanceIds[index]))
+                    {
+                        continue;
+                    }
+
+                    expectedEvents.Add(new ExpectedForgetEvent(
+                        revoked.Value,
+                        eventIndex,
+                        reveal.IdentityTokens[index],
+                        reveal.Audience));
+                }
+            }
+
+            if (snapshot.Events.Count != expectedEvents.Count)
             {
                 AddMismatch(violations, "Events",
                     "Reveal revocation count differs.");
+            }
+
+            int comparableEventCount = Math.Min(
+                snapshot.Events.Count, expectedEvents.Count);
+            for (int index = 0; index < comparableEventCount; index++)
+            {
+                PlayerSnapshotEvent actual = snapshot.Events[index];
+                ExpectedForgetEvent expected = expectedEvents[index];
+                if (actual.Revision != expected.Revision ||
+                    actual.EventIndex != expected.EventIndex ||
+                    actual.Type != PlayerSnapshotEventType
+                        .ForgetRevealedIdentity ||
+                    !string.Equals(actual.IdentityToken,
+                        expected.IdentityToken, StringComparison.Ordinal) ||
+                    actual.Audience != expected.Audience)
+                {
+                    AddMismatch(violations, "Events[" + index + "]",
+                        "Reveal revocation event differs.");
+                }
             }
 
             var hiddenIds = new HashSet<string>(
@@ -576,6 +782,63 @@ namespace FYP.UA.MatchCore
             }
         }
 
+        private static bool IsIdentityCurrentlyHidden(
+            MatchState state,
+            string instanceId)
+        {
+            foreach (PlayerMatchState player in state.Players)
+            {
+                foreach (CardState card in player.Deck
+                    .Concat(player.Hand)
+                    .Concat(player.Life))
+                {
+                    if (card.RaidStack.Concat(card.FaceDownCards).Any(layer =>
+                        string.Equals(layer.InstanceId, instanceId,
+                            StringComparison.Ordinal)))
+                    {
+                        return true;
+                    }
+                }
+
+                if (player.RevealedLife
+                    .Concat(player.FrontLine)
+                    .Concat(player.EnergyLine)
+                    .Concat(player.Outside)
+                    .Concat(player.Removed)
+                    .SelectMany(card => card.FaceDownCards)
+                    .Any(layer => string.Equals(layer.InstanceId, instanceId,
+                        StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private sealed class ExpectedForgetEvent
+        {
+            internal ExpectedForgetEvent(
+                long revision,
+                int eventIndex,
+                string identityToken,
+                RevealAudience audience)
+            {
+                Revision = revision;
+                EventIndex = eventIndex;
+                IdentityToken = identityToken;
+                Audience = audience;
+            }
+
+            internal long Revision { get; }
+
+            internal int EventIndex { get; }
+
+            internal string IdentityToken { get; }
+
+            internal RevealAudience Audience { get; }
+        }
+
 
         private static void AddMismatch(
             ICollection<PrivacyViolation> violations,
@@ -591,7 +854,8 @@ namespace FYP.UA.MatchCore
         private static bool ContainsRawIdentity(string token, string rawValue)
         {
             return string.Equals(token, rawValue, StringComparison.Ordinal) ||
-                (rawValue.Length >= 8 && token.Contains(rawValue));
+                (!string.IsNullOrEmpty(rawValue) && rawValue.Length >= 8 &&
+                 token.Contains(rawValue));
         }
     }
 }

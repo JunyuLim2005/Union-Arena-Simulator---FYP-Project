@@ -298,6 +298,7 @@ namespace FYP.UA.MatchCore
         private readonly IReadOnlyList<string> instanceIds;
         private readonly IReadOnlyList<string> definitionIds;
         private readonly IReadOnlyList<string> identityTokens;
+        private readonly long?[] revocationRevisions;
 
         internal PublicCardRevealState(
             PlayerId owner,
@@ -306,7 +307,8 @@ namespace FYP.UA.MatchCore
             IEnumerable<string> revealedIdentityTokens,
             RevealAudience audience,
             RevealLifetime lifetime,
-            long revision)
+            long revision,
+            IEnumerable<long?> revealedRevocationRevisions = null)
         {
             if (revealedInstanceIds == null)
             {
@@ -329,6 +331,9 @@ namespace FYP.UA.MatchCore
             string[] ids = revealedDefinitionIds.ToArray();
             string[] physicalIds = revealedInstanceIds.ToArray();
             string[] tokens = revealedIdentityTokens.ToArray();
+            long?[] revocations = revealedRevocationRevisions == null
+                ? new long?[ids.Length]
+                : revealedRevocationRevisions.ToArray();
             if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
             {
                 throw new ArgumentException(
@@ -340,6 +345,9 @@ namespace FYP.UA.MatchCore
                  (physicalIds.Length != ids.Length ||
                   tokens.Length != ids.Length)) ||
                 (physicalIds.Length == 0 && tokens.Length != 0) ||
+                revocations.Length != ids.Length ||
+                revocations.Any(value => value.HasValue &&
+                    value.Value <= revision) ||
                 physicalIds.Any(string.IsNullOrWhiteSpace) ||
                 tokens.Any(string.IsNullOrWhiteSpace) ||
                 tokens.Distinct(StringComparer.Ordinal).Count() !=
@@ -358,6 +366,7 @@ namespace FYP.UA.MatchCore
             instanceIds = Array.AsReadOnly(physicalIds);
             definitionIds = Array.AsReadOnly(ids);
             identityTokens = Array.AsReadOnly(tokens);
+            revocationRevisions = revocations;
             Audience = audience;
             Lifetime = lifetime;
             Revision = revision;
@@ -376,6 +385,27 @@ namespace FYP.UA.MatchCore
         internal IReadOnlyList<string> InstanceIds => instanceIds;
 
         internal IReadOnlyList<string> IdentityTokens => identityTokens;
+
+        internal IReadOnlyList<long?> RevocationRevisions =>
+            Array.AsReadOnly(revocationRevisions);
+
+        internal void RevokeIdentity(int index, long revision)
+        {
+            if (index < 0 || index >= revocationRevisions.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            if (revision <= Revision)
+            {
+                throw new ArgumentOutOfRangeException(nameof(revision));
+            }
+
+            if (!revocationRevisions[index].HasValue)
+            {
+                revocationRevisions[index] = revision;
+            }
+        }
 
         internal void StampRevision(long revision)
         {
@@ -469,7 +499,22 @@ namespace FYP.UA.MatchCore
 
         public string MatchId { get; }
 
-        public long Revision { get; internal set; }
+        private long revision;
+
+        public long Revision
+        {
+            get => revision;
+            internal set
+            {
+                if (value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                }
+
+                revision = value;
+                RevokeExpiredRevealsForHiddenCards();
+            }
+        }
 
         public long SessionSequence { get; internal set; }
 
@@ -604,7 +649,8 @@ namespace FYP.UA.MatchCore
                     reveal.IdentityTokens,
                     reveal.Audience,
                     reveal.Lifetime,
-                    reveal.Revision));
+                    reveal.Revision,
+                    reveal.RevocationRevisions));
             }
             foreach (TimedEffectState effect in TimedEffects)
             {
@@ -671,7 +717,8 @@ namespace FYP.UA.MatchCore
                     reveal.IdentityTokens,
                     reveal.Audience,
                     reveal.Lifetime,
-                    reveal.Revision));
+                    reveal.Revision,
+                    reveal.RevocationRevisions));
             }
             TimedEffects.Clear();
             foreach (TimedEffectState effect in source.TimedEffects)
@@ -785,6 +832,79 @@ namespace FYP.UA.MatchCore
             {
                 publicCardReveals[index].StampRevision(revision);
             }
+        }
+
+        private void RevokeExpiredRevealsForHiddenCards()
+        {
+            foreach (PublicCardRevealState reveal in publicCardReveals)
+            {
+                if (reveal.Lifetime != RevealLifetime.CurrentRevision ||
+                    reveal.Revision >= revision)
+                {
+                    continue;
+                }
+
+                for (int index = 0;
+                    index < reveal.InstanceIds.Count;
+                    index++)
+                {
+                    if (!reveal.RevocationRevisions[index].HasValue &&
+                        IsIdentityCurrentlyHidden(
+                            reveal.InstanceIds[index]))
+                    {
+                        reveal.RevokeIdentity(index, revision);
+                    }
+                }
+            }
+        }
+
+        internal bool IsIdentityCurrentlyHidden(string instanceId)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId))
+            {
+                return false;
+            }
+
+            foreach (PlayerMatchState player in players)
+            {
+                foreach (CardState card in player.Deck
+                    .Concat(player.Hand)
+                    .Concat(player.Life))
+                {
+                    if (ContainsIdentity(card, instanceId))
+                    {
+                        return true;
+                    }
+                }
+
+                foreach (CardState card in player.RevealedLife
+                    .Concat(player.FrontLine)
+                    .Concat(player.EnergyLine)
+                    .Concat(player.Outside)
+                    .Concat(player.Removed))
+                {
+                    if (card.FaceDownCards.Any(layer => string.Equals(
+                            layer.InstanceId,
+                            instanceId,
+                            StringComparison.Ordinal)))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsIdentity(
+            CardState card,
+            string instanceId)
+        {
+            return card.RaidStack.Concat(card.FaceDownCards).Any(layer =>
+                string.Equals(
+                    layer.InstanceId,
+                    instanceId,
+                    StringComparison.Ordinal));
         }
 
         private static PendingDecisionState CloneDecision(

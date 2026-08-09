@@ -324,6 +324,31 @@ namespace FYP.UA.MatchCore
             return detached;
         }
 
+        internal void ReorderFaceDown(IEnumerable<string> orderedInstanceIds)
+        {
+            if (orderedInstanceIds == null)
+            {
+                throw new ArgumentNullException(nameof(orderedInstanceIds));
+            }
+
+            string[] ordered = orderedInstanceIds.ToArray();
+            if (ordered.Length != faceDownCards.Count ||
+                ordered.Distinct(StringComparer.Ordinal).Count() !=
+                    ordered.Length ||
+                !new HashSet<string>(ordered, StringComparer.Ordinal)
+                    .SetEquals(faceDownCards.Select(layer =>
+                        layer.InstanceId)))
+            {
+                throw new InvalidOperationException(
+                    "A face-down reorder must be an exact permutation.");
+            }
+
+            var byId = faceDownCards.ToDictionary(
+                layer => layer.InstanceId, StringComparer.Ordinal);
+            faceDownCards.Clear();
+            faceDownCards.AddRange(ordered.Select(id => byId[id]));
+        }
+
         internal IReadOnlyList<CardState> SplitRaidStack(CardZone topZone)
         {
             var cards = new List<CardState>();

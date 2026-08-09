@@ -727,6 +727,12 @@ namespace FYP.UA.MatchCore.Tests
                 Add(writer, (int)effect.Expiry);
             }
 
+            foreach (PublicCardRevealState reveal in state.PublicCardReveals)
+            {
+                Add(writer, reveal.Owner.Value);
+                Add(writer, reveal.DefinitionIds);
+            }
+
             foreach (PlayerMatchState player in state.Players)
             {
                 Add(writer, player.Id.Value);

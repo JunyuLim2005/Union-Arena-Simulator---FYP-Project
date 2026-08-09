@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using FYP.UA.MatchCore.Tests.Fixtures;
@@ -604,6 +605,118 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void Eva079OwnerCanReorderOnlyTheUnreturnedFaceDownCards()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState owner = state.Player(0);
+            CardState attacker = AddFront(owner, NewCard(
+                "079-reorder", Eva079Promo, owner.Id,
+                CardZone.FrontLine));
+            CardState first = NewCard("079-reorder-first", Eva069,
+                owner.Id, CardZone.Outside);
+            CardState returned = NewCard("079-reorder-returned", Eva070Promo,
+                owner.Id, CardZone.Outside);
+            CardState third = NewCard("079-reorder-third", Eva102,
+                owner.Id, CardZone.Outside);
+            Attach(attacker, first);
+            Attach(attacker, returned);
+            Attach(attacker, third);
+            AddLife(state.Player(1), 2);
+            OpenAttackEndReturn(state, attacker);
+
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "079-reorder-choose",
+                new ChooseCardsCommand(choose.Id, new[]
+                {
+                    choose.TokenFor(returned.TopInstanceId)
+                })).Accepted, Is.True);
+
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(order, Is.Not.Null);
+            Assert.That(order.ChoiceKind,
+                Is.EqualTo(EffectChoiceKind.OrderCards));
+            Assert.That(order.CandidateInstanceIds, Is.EquivalentTo(new[]
+            {
+                first.TopInstanceId, third.TopInstanceId
+            }));
+            EffectSessionView ownerView = new EffectSessionEngine()
+                .CreateView(state, owner.Id);
+            Assert.That(ownerView.Candidates.Select(item =>
+                item.DefinitionId), Is.EquivalentTo(new[]
+                {
+                    Eva069, Eva102
+                }));
+            Assert.That(new EffectSessionEngine().CreateView(
+                state, new PlayerId(1)), Is.Null);
+
+            Assert.That(Process(state, 0, "079-reorder-submit",
+                new OrderCardsCommand(order.Id, new[]
+                {
+                    order.TokenFor(third.TopInstanceId),
+                    order.TokenFor(first.TopInstanceId)
+                })).Accepted, Is.True);
+            Assert.That(owner.FrontLine.Single().FaceDownCards.Select(
+                layer => layer.InstanceId), Is.EqualTo(new[]
+                {
+                    third.TopInstanceId, first.TopInstanceId
+                }));
+            Assert.That(owner.Hand.Select(card => card.TopInstanceId),
+                Does.Contain(returned.TopInstanceId));
+            Assert.That(owner.FrontLine.Single().Orientation,
+                Is.EqualTo(CardOrientation.Rested),
+                "returning only one card does not reactivate 079");
+        }
+
+        [Test]
+        public void Eva079PublicRevealContainsOnlyTheReturnedCards()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState owner = state.Player(0);
+            CardState attacker = AddFront(owner, NewCard(
+                "079-public", Eva079Promo, owner.Id,
+                CardZone.FrontLine));
+            CardState hidden = NewCard("079-public-hidden", Eva069,
+                owner.Id, CardZone.Outside);
+            CardState returned = NewCard("079-public-returned", Eva070Promo,
+                owner.Id, CardZone.Outside);
+            Attach(attacker, hidden);
+            Attach(attacker, returned);
+            AddLife(state.Player(1), 2);
+            OpenAttackEndReturn(state, attacker);
+
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "079-public-choose",
+                new ChooseCardsCommand(choose.Id, new[]
+                {
+                    choose.TokenFor(returned.TopInstanceId)
+                })).Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            CommandResult result = Process(state, 0, "079-public-order",
+                new OrderCardsCommand(order.Id, order.CandidateTokens));
+
+            Assert.That(result.Accepted, Is.True);
+            MatchEvent reveal = result.Events.Single(item =>
+                item.Payload.Contains(Eva070Promo));
+            Assert.That(reveal.EventType,
+                Is.EqualTo(MatchEventType.CardsRevealed));
+            Assert.That(reveal.Payload, Does.Not.Contain(Eva069));
+            Assert.That(reveal.Payload,
+                Does.Not.Contain(hidden.TopInstanceId));
+            Assert.That(reveal.Payload,
+                Does.Not.Contain(returned.TopInstanceId));
+
+            System.Reflection.PropertyInfo property = typeof(MatchState)
+                .GetProperty("PublicCardReveals");
+            Assert.That(property, Is.Not.Null,
+                "the public reveal must be authoritative match state");
+            object last = ((IEnumerable)property.GetValue(state))
+                .Cast<object>().Single();
+            var definitions = (IReadOnlyList<string>)last.GetType()
+                .GetProperty("DefinitionIds").GetValue(last);
+            Assert.That(definitions, Is.EqualTo(new[] { Eva070Promo }));
+        }
+
+        [Test]
         public void Eva079RaidStackAndAttachmentsLeaveToOwnerOutsideTogether()
         {
             MatchState state = CreateMainState();
@@ -636,6 +749,58 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.Throws<InvalidOperationException>(() =>
                 MatchStateInvariantValidator.AssertValid(state));
+        }
+
+        [Test]
+        public void PendingAttackEndEffectMustMatchTheEndedPendingAttack()
+        {
+            MatchState noAttack = CreateAttackState();
+            CardState real = AddFront(noAttack.Player(0),
+                Synthetic("attack-end-real", "real", 1000));
+            noAttack.PendingAttackEndEffectInstanceId = real.TopInstanceId;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(noAttack));
+
+            MatchState wrongStep = CreateAttackState();
+            CardState attacker = AddFront(wrongStep.Player(0),
+                Synthetic("attack-end-attacker", "attacker", 1000));
+            wrongStep.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            wrongStep.AttackStep = AttackStep.AwaitingBlock;
+            wrongStep.PendingAttackEndEffectInstanceId =
+                attacker.TopInstanceId;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(wrongStep));
+
+            MatchState mismatch = CreateAttackState();
+            CardState expected = AddFront(mismatch.Player(0),
+                Synthetic("attack-end-expected", "expected", 1000));
+            CardState other = AddFront(mismatch.Player(0),
+                Synthetic("attack-end-other", "other", 1000));
+            mismatch.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), expected.TopInstanceId);
+            mismatch.AttackStep = AttackStep.AttackEnd;
+            mismatch.PendingAttackEndEffectInstanceId = other.TopInstanceId;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(mismatch));
+        }
+
+        [Test]
+        public void InvalidAttackEndResidueRejectsWithoutStatePollution()
+        {
+            MatchState state = CreateAttackState();
+            CardState attacker = AddFront(state.Player(0),
+                Synthetic("attack-end-atomic", "attacker", 1000));
+            state.PendingAttackEndEffectInstanceId = attacker.TopInstanceId;
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(state, 0,
+                "attack-end-invalid-command",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
         private static MatchState CreateMainState()
@@ -676,6 +841,26 @@ namespace FYP.UA.MatchCore.Tests
                 new[] { trigger.TopInstanceId });
             UATriggerEngine.BeginTriggerCheck(state);
             return state;
+        }
+
+        private static void OpenAttackEndReturn(
+            MatchState state,
+            CardState attacker)
+        {
+            Assert.That(Process(state, 0, "079-open-attack-" +
+                attacker.TopInstanceId,
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(Process(state, 1, "079-open-pass-" +
+                attacker.TopInstanceId, new PassBlockCommand()).Accepted,
+                Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "079-open-life-" +
+                attacker.TopInstanceId,
+                new SelectLifeCardsCommand(life.Id,
+                    new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.079.attack-end.return"));
         }
 
         private static void ResolveTriggerOrder(

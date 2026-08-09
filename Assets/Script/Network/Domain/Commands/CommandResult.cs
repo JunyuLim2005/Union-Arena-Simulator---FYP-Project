@@ -23,6 +23,7 @@ namespace FYP.UA.MatchCore
         TriggerChoiceResolved,
         AbilityActivated,
         EffectChoiceResolved,
+        CardsRevealed,
         MatchEnded
     }
 

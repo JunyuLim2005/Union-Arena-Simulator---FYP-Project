@@ -573,12 +573,24 @@ namespace FYP.UA.MatchCore
                 1,
                 eventType,
                 payload));
+            foreach (PublicCardRevealState reveal in after.PublicCardReveals
+                .Skip(before.PublicCardReveals.Count))
+            {
+                events.Add(new MatchEvent(
+                    after.Revision,
+                    events.Count,
+                    MatchEventType.CardsRevealed,
+                    "owner=" + reveal.Owner.Value.ToString(
+                        CultureInfo.InvariantCulture) + ";cards=" +
+                    string.Join(",", reveal.DefinitionIds)));
+            }
+
             if (before.Outcome == MatchOutcome.InProgress &&
                 after.Outcome != MatchOutcome.InProgress)
             {
                 events.Add(new MatchEvent(
                     after.Revision,
-                    2,
+                    events.Count,
                     MatchEventType.MatchEnded,
                     after.WinnerPlayer.HasValue
                         ? $"winner={after.WinnerPlayer.Value.Value}"
@@ -732,13 +744,21 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "Queued sidelined effect ids must be unique.");
             }
-
             if (state.PendingAttackEndEffectInstanceId != null &&
                 string.IsNullOrWhiteSpace(
                     state.PendingAttackEndEffectInstanceId))
             {
                 throw new InvalidOperationException(
                     "A queued attack-end effect id cannot be blank.");
+            }
+
+            if (state.PublicCardReveals.Any(reveal =>
+                    reveal == null ||
+                    reveal.DefinitionIds.Count == 0 ||
+                    reveal.DefinitionIds.Any(string.IsNullOrWhiteSpace)))
+            {
+                throw new InvalidOperationException(
+                    "Public card reveals must contain printed card ids.");
             }
 
             if (state.TimedEffects.Any(effect =>
@@ -831,7 +851,8 @@ namespace FYP.UA.MatchCore
             TriggerCheckState trigger = state.PendingTriggerCheck;
             if (attack == null)
             {
-                if (state.AttackStep != AttackStep.None || trigger != null)
+                if (state.AttackStep != AttackStep.None || trigger != null ||
+                    state.PendingAttackEndEffectInstanceId != null)
                 {
                     throw new InvalidOperationException(
                         "Attack substeps require pending attack state.");
@@ -850,6 +871,18 @@ namespace FYP.UA.MatchCore
             {
                 throw new InvalidOperationException(
                     "Pending attack state is not canonical.");
+            }
+
+
+            if (state.PendingAttackEndEffectInstanceId != null &&
+                (state.AttackStep != AttackStep.AttackEnd ||
+                 !string.Equals(
+                    state.PendingAttackEndEffectInstanceId,
+                    attack.AttackerInstanceId,
+                    StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException(
+                    "An attack-end effect must bind to the ended attack.");
             }
 
             if (trigger == null)

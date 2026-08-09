@@ -371,6 +371,253 @@ namespace FYP.UA.EditorTests
                 Is.True);
         }
 
+        [Test]
+        public void ProductionEva102UsesItsRealDefinitionForTopTwoOrdering()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState state = CreateMainPhaseMatch(deck);
+            PlayerMatchState player = state.Player(0);
+            ClearZones(player);
+            ClearZones(state.Player(1));
+            SetAvailableActionPoints(player, 1);
+            for (int index = 0; index < 3; index++)
+            {
+                AddProductionLineCard(player, deck,
+                    "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            }
+
+            var source = new CardState("production-102",
+                deck.Catalog["UA44ST/EVA-1-102R"], player.Id,
+                CardZone.Hand);
+            player.Hand.Add(source);
+            AddProductionDeckCard(player, deck, "production-102-first",
+                "UA44BT/EVA-1-069C");
+            AddProductionDeckCard(player, deck, "production-102-second",
+                "UA44BT/EVA-1-071R");
+            AddProductionDeckCard(player, deck, "production-102-below",
+                "UA44BT/EVA-1-074U");
+
+            Assert.That(Process(state, "production-102-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, "production-102-choose",
+                new ChooseCardsCommand(choose.Id, choose.CandidateTokens))
+                .Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Process(state, "production-102-order",
+                new OrderCardsCommand(order.Id,
+                    order.CandidateTokens.Reverse())).Accepted, Is.True);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "production-102-second", "production-102-first",
+                "production-102-below"
+            }, player.Deck.Select(card => card.TopInstanceId));
+            Assert.That(player.Outside, Is.Empty);
+        }
+
+        [Test]
+        public void ProductionEva070UsesItsRealDefinitionForOutsideAndOrdering()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState state = CreateMainPhaseMatch(deck);
+            PlayerMatchState player = state.Player(0);
+            ClearZones(player);
+            ClearZones(state.Player(1));
+            SetAvailableActionPoints(player, 1);
+            AddProductionLineCard(player, deck,
+                "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            var source = new CardState("production-070",
+                deck.Catalog["UAPR/EVA-1-070U"], player.Id, CardZone.Hand);
+            player.Hand.Add(source);
+            AddProductionDeckCard(player, deck, "production-070-first",
+                "UA44BT/EVA-1-069C");
+            AddProductionDeckCard(player, deck, "production-070-second",
+                "UA44BT/EVA-1-071R");
+            AddProductionDeckCard(player, deck, "production-070-third",
+                "UA44BT/EVA-1-074U");
+
+            Assert.That(Process(state, "production-070-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            EffectSessionView chooseView = CreateEffectView(state, player.Id);
+            Assert.That(Process(state, "production-070-outside",
+                new ChooseCardsCommand(choose.Id, new[]
+                {
+                    chooseView.Candidates.Single(candidate =>
+                        candidate.DefinitionId == "UA44BT/EVA-1-071R").Token
+                })).Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Process(state, "production-070-order",
+                new OrderCardsCommand(order.Id,
+                    order.CandidateTokens.Reverse())).Accepted, Is.True);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "production-070-third", "production-070-first"
+            }, player.Deck.Select(card => card.TopInstanceId));
+            Assert.That(player.Outside.Select(card => card.TopInstanceId),
+                Does.Contain("production-070-second"));
+        }
+
+        [Test]
+        public void ProductionEva105RunsItsRealWhenSidelinedChainThroughCommands()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState state = CreateMainPhaseMatch(deck);
+            ClearZones(state.Player(0));
+            ClearZones(state.Player(1));
+            SetMatchProperty(state, nameof(MatchState.Phase),
+                FYP.UA.MatchCore.UAPhase.Attack);
+            AddProductionLineCard(state.Player(0), deck,
+                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
+            AddProductionLineCard(state.Player(1), deck,
+                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
+            AddProductionDeckCard(state.Player(1), deck,
+                "production-105-draw-one", "UA44BT/EVA-1-071R");
+            AddProductionDeckCard(state.Player(1), deck,
+                "production-105-draw-two", "UA44BT/EVA-1-075R");
+            var rei = new CardState("production-105-rei",
+                deck.Catalog["UA44BT/EVA-1-069C"], new PlayerId(1),
+                CardZone.Outside);
+            state.Player(1).Outside.Add(rei);
+            CardState attacker = state.Player(0).FrontLine.Single();
+            CardState blocker = state.Player(1).FrontLine.Single();
+
+            Assert.That(ProcessAs(state, new PlayerId(0),
+                "production-105-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(ProcessAs(state, new PlayerId(1),
+                "production-105-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).Hand, Has.Count.EqualTo(2));
+            EffectSessionState discard = state.PendingEffectSession;
+            Assert.That(discard.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(ProcessAs(state, new PlayerId(1),
+                "production-105-discard", new ChooseCardsCommand(discard.Id,
+                    new[] { discard.CandidateTokens[0] })).Accepted, Is.True);
+            EffectSessionState deploy = state.PendingEffectSession;
+            EffectSessionView deployView = CreateEffectView(
+                state, new PlayerId(1));
+            Assert.That(ProcessAs(state, new PlayerId(1),
+                "production-105-deploy", new ChooseCardsCommand(deploy.Id,
+                    new[] { deployView.Candidates.Single(candidate =>
+                        candidate.DefinitionId == "UA44BT/EVA-1-069C")
+                        .Token })).Accepted,
+                Is.True);
+            EffectSessionState line = state.PendingEffectSession;
+            EffectSessionView view = CreateEffectView(state, new PlayerId(1));
+            string frontToken = view.Candidates.Single(option =>
+                option.DisplayText == "front").Token;
+            Assert.That(ProcessAs(state, new PlayerId(1),
+                "production-105-line",
+                new ChooseOptionCommand(line.Id, frontToken)).Accepted,
+                Is.True);
+
+            CardState deployed = state.Player(1).FrontLine.Single();
+            Assert.That(deployed.TopDefinition.CardId,
+                Is.EqualTo("UA44BT/EVA-1-069C"));
+            Assert.That(deployed.Orientation, Is.EqualTo(CardOrientation.Rested));
+        }
+
+        [Test]
+        public void ProductionEva079UsesDynamicImpactAndGroupsRealAttachments()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState impact = CreateMainPhaseMatch(deck);
+            ClearZones(impact.Player(0));
+            ClearZones(impact.Player(1));
+            SetMatchProperty(impact, nameof(MatchState.Phase),
+                FYP.UA.MatchCore.UAPhase.Attack);
+            AddProductionLineCard(impact.Player(0), deck,
+                "UAPR/EVA-1-079UR", CardZone.FrontLine);
+            AddProductionLineCard(impact.Player(1), deck,
+                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
+            for (int index = 0; index < 4; index++)
+            {
+                impact.Player(1).Life.Add(new CardState(
+                    "production-079-life-" + index,
+                    deck.Catalog["UA44BT/EVA-1-084C"], new PlayerId(1),
+                    CardZone.Life));
+            }
+            CardState impactAttacker = impact.Player(0).FrontLine.Single();
+            CardState impactBlocker = impact.Player(1).FrontLine.Single();
+
+            Assert.That(ProcessAs(impact, new PlayerId(0),
+                "production-079-attack",
+                new DeclareAttackCommand(impactAttacker.TopInstanceId))
+                .Accepted, Is.True);
+            Assert.That(ProcessAs(impact, new PlayerId(1),
+                "production-079-block",
+                new DeclareBlockCommand(impactBlocker.TopInstanceId))
+                .Accepted, Is.True);
+            Assert.That(impact.Player(1).FrontLine, Is.Empty,
+                "zero attached cards grants the production 079 its BP bonus");
+            Assert.That(impact.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(3));
+
+            MatchState grouping = CreateMainPhaseMatch(deck);
+            PlayerMatchState owner = grouping.Player(0);
+            ClearZones(owner);
+            ClearZones(grouping.Player(1));
+            SetAvailableActionPoints(owner, 1);
+            for (int index = 0; index < 4; index++)
+            {
+                AddProductionLineCard(owner, deck,
+                    "UA44BT/EVA-1-085R", CardZone.EnergyLine);
+            }
+            AddProductionLineCard(owner, deck,
+                "UA44BT/EVA-1-074U", CardZone.FrontLine);
+            var raid = new CardState("production-079-raid",
+                deck.Catalog["UAPR/EVA-1-079UR"], owner.Id, CardZone.Hand);
+            owner.Hand.Add(raid);
+            var zero = new CardState("production-079-zero",
+                deck.Catalog["UA44BT/EVA-1-069C"], owner.Id,
+                CardZone.Outside);
+            var one = new CardState("production-079-one",
+                deck.Catalog["UAPR/EVA-1-070U"], owner.Id,
+                CardZone.Outside);
+            var duplicateOne = new CardState("production-079-one-copy",
+                deck.Catalog["UAPR/EVA-1-070U"], owner.Id,
+                CardZone.Outside);
+            owner.Outside.Add(zero);
+            owner.Outside.Add(one);
+            owner.Outside.Add(duplicateOne);
+
+            Assert.That(Process(grouping, "production-079-raid-command",
+                new RaidCommand(raid.TopInstanceId,
+                    owner.FrontLine.Single().TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState attach = grouping.PendingEffectSession;
+            EffectSessionView attachView = CreateEffectView(grouping, owner.Id);
+            string[] oneTokens = attachView.Candidates.Where(candidate =>
+                    candidate.DefinitionId == "UAPR/EVA-1-070U")
+                .Select(candidate => candidate.Token).ToArray();
+            string zeroToken = attachView.Candidates.Single(candidate =>
+                candidate.DefinitionId == "UA44BT/EVA-1-069C").Token;
+            long beforeRevision = grouping.Revision;
+            int beforeOutsideCount = owner.Outside.Count;
+            Assert.That(Process(grouping, "production-079-duplicate",
+                new ChooseCardsCommand(attach.Id, oneTokens)).Accepted,
+                Is.False);
+            Assert.That(grouping.Revision, Is.EqualTo(beforeRevision));
+            Assert.That(owner.Outside, Has.Count.EqualTo(beforeOutsideCount));
+            Assert.That(grouping.PendingEffectSession.Id, Is.EqualTo(attach.Id));
+            Assert.That(Process(grouping, "production-079-distinct",
+                new ChooseCardsCommand(attach.Id, new[]
+                {
+                    zeroToken,
+                    oneTokens[0]
+                })).Accepted, Is.True);
+            Assert.That(owner.FrontLine.Single().FaceDownCards,
+                Has.Count.EqualTo(2));
+        }
+
         private EvaRedDeckDefinition LoadProductionDeck()
         {
             TextAsset deckJson = AssetDatabase.LoadAssetAtPath<TextAsset>(
@@ -409,14 +656,31 @@ namespace FYP.UA.EditorTests
             string actionId,
             MatchCommand command)
         {
+            return ProcessAs(state, state.ActivePlayer, actionId, command);
+        }
+
+        private static CommandResult ProcessAs(
+            MatchState state,
+            PlayerId actor,
+            string actionId,
+            MatchCommand command)
+        {
             return new MatchCommandProcessor().Process(
                 state,
-                state.ActivePlayer,
+                actor,
                 new MatchCommandEnvelope(
                     state.MatchId,
                     actionId,
                     state.Revision,
                     command));
+        }
+
+        private static void SetMatchProperty(
+            MatchState state,
+            string propertyName,
+            object value)
+        {
+            typeof(MatchState).GetProperty(propertyName).SetValue(state, value);
         }
 
         private static void ClearZones(PlayerMatchState player)

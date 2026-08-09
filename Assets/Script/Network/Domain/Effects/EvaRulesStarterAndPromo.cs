@@ -468,10 +468,17 @@ namespace FYP.UA.MatchCore
                 ReturnRule,
                 attacker.TopInstanceId,
                 attacker.Controller,
-                EffectChoiceStepDefinition.ChooseCards(
-                    "cards", 0,
-                    Math.Min(2, attacker.FaceDownCards.Count), true,
-                    EffectCandidateQuery.OwnerFaceDownUnderSource())));
+                new[]
+                {
+                    EffectChoiceStepDefinition.ChooseCards(
+                        "cards", 0,
+                        Math.Min(2, attacker.FaceDownCards.Count), true,
+                        EffectCandidateQuery.OwnerFaceDownUnderSource()),
+                    EffectChoiceStepDefinition.OrderCards(
+                        "remaining",
+                        EffectCandidateQuery
+                            .OwnerFaceDownRemainingFromStep("cards"))
+                }));
         }
 
         internal override RuleResult ResolveCompletedEffect(
@@ -531,17 +538,35 @@ namespace FYP.UA.MatchCore
                 player, resolution.SourceInstanceId);
             string[] selected = EvaRuleCards.Selection(resolution, "cards")
                 .ToArray();
+            string[] ordered = EvaRuleCards.Selection(
+                resolution, "remaining").ToArray();
+            var allSubmitted = new HashSet<string>(
+                selected.Concat(ordered), StringComparer.Ordinal);
             if (source == null || selected.Length > 2 ||
-                selected.Any(id => source.FaceDownCards.All(layer =>
-                    layer.InstanceId != id)))
+                selected.Distinct(StringComparer.Ordinal).Count() !=
+                    selected.Length ||
+                ordered.Distinct(StringComparer.Ordinal).Count() !=
+                    ordered.Length ||
+                !allSubmitted.SetEquals(source.FaceDownCards.Select(
+                    layer => layer.InstanceId)) ||
+                allSubmitted.Count != selected.Length + ordered.Length)
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            foreach (CardState detached in source.DetachFaceDown(
-                selected, CardZone.Hand))
+            CardState[] detachedCards = source.DetachFaceDown(
+                selected, CardZone.Hand).ToArray();
+            source.ReorderFaceDown(ordered);
+            foreach (CardState detached in detachedCards)
             {
                 state.Player(detached.Owner).Hand.Add(detached);
+            }
+
+            if (detachedCards.Length > 0)
+            {
+                state.RecordPublicCardReveal(
+                    resolution.Owner,
+                    detachedCards.Select(card => card.DefinitionId));
             }
 
             if (selected.Length == 2)

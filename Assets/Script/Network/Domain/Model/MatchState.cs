@@ -282,6 +282,37 @@ namespace FYP.UA.MatchCore
         public EffectExpiry Expiry { get; }
     }
 
+    public sealed class PublicCardRevealState
+    {
+        private readonly IReadOnlyList<string> definitionIds;
+
+        public PublicCardRevealState(
+            PlayerId owner,
+            IEnumerable<string> revealedDefinitionIds)
+        {
+            if (revealedDefinitionIds == null)
+            {
+                throw new ArgumentNullException(
+                    nameof(revealedDefinitionIds));
+            }
+
+            string[] ids = revealedDefinitionIds.ToArray();
+            if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
+            {
+                throw new ArgumentException(
+                    "A public reveal requires printed card ids.",
+                    nameof(revealedDefinitionIds));
+            }
+
+            Owner = owner;
+            definitionIds = Array.AsReadOnly(ids);
+        }
+
+        public PlayerId Owner { get; }
+
+        public IReadOnlyList<string> DefinitionIds => definitionIds;
+    }
+
     public sealed class SetupResult
     {
         private SetupResult(bool accepted, RejectReason reason)
@@ -338,6 +369,8 @@ namespace FYP.UA.MatchCore
             new List<string>();
         private readonly List<string> pendingSidelinedEffectInstanceIds =
             new List<string>();
+        private readonly List<PublicCardRevealState> publicCardReveals =
+            new List<PublicCardRevealState>();
 
         internal MatchState(
             string matchId,
@@ -412,6 +445,9 @@ namespace FYP.UA.MatchCore
         public IReadOnlyList<string> PendingSidelinedEffectInstanceIds =>
             pendingSidelinedEffectInstanceIds;
 
+        public IReadOnlyList<PublicCardRevealState> PublicCardReveals =>
+            publicCardReveals;
+
         public IReadOnlyList<PlayerMatchState> Players => players;
 
         public PlayerMatchState Player(int index)
@@ -484,6 +520,11 @@ namespace FYP.UA.MatchCore
                 doubleBlockUsedInstanceIds);
             clone.pendingSidelinedEffectInstanceIds.AddRange(
                 pendingSidelinedEffectInstanceIds);
+            foreach (PublicCardRevealState reveal in publicCardReveals)
+            {
+                clone.publicCardReveals.Add(new PublicCardRevealState(
+                    reveal.Owner, reveal.DefinitionIds));
+            }
             foreach (TimedEffectState effect in TimedEffects)
             {
                 clone.TimedEffects.Add(new TimedEffectState(
@@ -539,6 +580,12 @@ namespace FYP.UA.MatchCore
             pendingSidelinedEffectInstanceIds.Clear();
             pendingSidelinedEffectInstanceIds.AddRange(
                 source.pendingSidelinedEffectInstanceIds);
+            publicCardReveals.Clear();
+            foreach (PublicCardRevealState reveal in source.publicCardReveals)
+            {
+                publicCardReveals.Add(new PublicCardRevealState(
+                    reveal.Owner, reveal.DefinitionIds));
+            }
             TimedEffects.Clear();
             foreach (TimedEffectState effect in source.TimedEffects)
             {
@@ -610,6 +657,14 @@ namespace FYP.UA.MatchCore
             instanceId = pendingSidelinedEffectInstanceIds[0];
             pendingSidelinedEffectInstanceIds.RemoveAt(0);
             return true;
+        }
+
+        internal void RecordPublicCardReveal(
+            PlayerId owner,
+            IEnumerable<string> definitionIds)
+        {
+            publicCardReveals.Add(new PublicCardRevealState(
+                owner, definitionIds));
         }
 
         private static PendingDecisionState CloneDecision(

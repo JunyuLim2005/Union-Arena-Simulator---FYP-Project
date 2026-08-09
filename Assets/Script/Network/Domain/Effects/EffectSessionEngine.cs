@@ -436,24 +436,39 @@ namespace FYP.UA.MatchCore
                         .Where(card => card != null)
                         .ToArray();
                 case EffectCandidateQueryKind.OwnerFaceDownUnderSource:
-                    CardState source = EvaRuleCards.FindField(
-                        state.Player(session.Owner),
-                        session.SourceInstanceId);
-                    return source == null
-                        ? Array.Empty<CardState>()
-                        : source.FaceDownCards.Select(layer =>
-                            new CardState(
-                                layer.InstanceId,
-                                layer.Definition,
-                                layer.Owner,
-                                CardZone.Outside)
-                            {
-                                Controller = layer.Controller
-                            }).ToArray();
+                    return ResolveFaceDownUnderSource(state, session);
+                case EffectCandidateQueryKind.OwnerFaceDownRemainingFromStep:
+                    var returned = new HashSet<string>(
+                        session.SelectionsForStep(query.SourceStepId),
+                        StringComparer.Ordinal);
+                    return ResolveFaceDownUnderSource(state, session)
+                        .Where(card => !returned.Contains(
+                            card.TopInstanceId))
+                        .ToArray();
                 default:
                     throw new InvalidOperationException(
                         "Unknown effect candidate query.");
             }
+        }
+
+        private static IReadOnlyList<CardState> ResolveFaceDownUnderSource(
+            MatchState state,
+            EffectSessionState session)
+        {
+            CardState source = EvaRuleCards.FindField(
+                        state.Player(session.Owner),
+                        session.SourceInstanceId);
+            return source == null
+                ? Array.Empty<CardState>()
+                : source.FaceDownCards.Select(layer =>
+                    new CardState(
+                        layer.InstanceId,
+                        layer.Definition,
+                        layer.Owner,
+                        CardZone.Outside)
+                    {
+                        Controller = layer.Controller
+                    }).ToArray();
         }
 
         private static IEnumerable<CardState> Zone(

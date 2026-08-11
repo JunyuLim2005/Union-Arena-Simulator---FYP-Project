@@ -181,6 +181,8 @@ namespace FYP.UA.Networking
                     });
                 if (reader.Read())
                     return false;
+                if (!ValidWireShape(wireObject))
+                    return false;
                 message = wireObject.ToObject<UARoomMessage>(
                     JsonSerializer.Create(Settings));
                 if (!Valid(message))
@@ -198,6 +200,56 @@ namespace FYP.UA.Networking
                 message = null;
                 return false;
             }
+        }
+
+        private static bool ValidWireShape(JObject wireObject)
+        {
+            if (!MemberHasType(wireObject, "version", JTokenType.Integer) ||
+                !MemberHasType(wireObject, "kind", JTokenType.Integer) ||
+                !MemberHasType(wireObject, "seat", JTokenType.Integer))
+                return false;
+            int kind = wireObject["kind"].Value<int>();
+            switch ((UARoomMessageKind)kind)
+            {
+                case UARoomMessageKind.Deck:
+                    return HasExactMembers(wireObject, "version", "kind",
+                            "seat", "deckVersion", "sha256") &&
+                        MemberHasType(wireObject, "deckVersion",
+                            JTokenType.Integer) &&
+                        MemberHasType(wireObject, "sha256",
+                            JTokenType.String);
+                case UARoomMessageKind.Ready:
+                case UARoomMessageKind.Start:
+                    return HasExactMembers(wireObject, "version", "kind",
+                        "seat");
+                case UARoomMessageKind.Validation:
+                    return HasExactMembers(wireObject, "version", "kind",
+                            "seat", "accepted") &&
+                        MemberHasType(wireObject, "accepted",
+                            JTokenType.Boolean);
+                case UARoomMessageKind.Error:
+                    return HasExactMembers(wireObject, "version", "kind",
+                            "seat", "status") &&
+                        MemberHasType(wireObject, "status",
+                            JTokenType.String);
+                default:
+                    return false;
+            }
+        }
+
+        private static bool HasExactMembers(JObject wireObject,
+            params string[] names)
+        {
+            return wireObject.Properties().Count() == names.Length &&
+                names.All(name => wireObject.TryGetValue(name,
+                    StringComparison.Ordinal, out _));
+        }
+
+        private static bool MemberHasType(JObject wireObject, string name,
+            JTokenType type)
+        {
+            return wireObject.TryGetValue(name, StringComparison.Ordinal,
+                    out JToken token) && token.Type == type;
         }
 
         private static bool HasStandardJsonLexicalForm(string json)

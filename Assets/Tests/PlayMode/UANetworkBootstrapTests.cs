@@ -366,6 +366,52 @@ namespace FYP.UA.Networking.Tests
                 "\"kind\":2,\"seat\":1}");
         }
 
+        [TestCaseSource(nameof(ExactRoomWireShapes))]
+        public void RoomCodecAcceptsExactShapeForEveryKind(string json,
+            int expectedKind)
+        {
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes(json),
+                out UARoomMessage decoded), Is.True, json);
+            Assert.That((int)decoded.Kind, Is.EqualTo(expectedKind));
+        }
+
+        [TestCaseSource(nameof(MissingRequiredRoomWireShapes))]
+        public void RoomCodecRejectsEveryMissingRequiredMember(string json)
+        {
+            AssertRejected(json);
+        }
+
+        [TestCaseSource(nameof(ExplicitNullRoomWireShapes))]
+        public void RoomCodecRejectsExplicitNullRequiredOrForbiddenMembers(
+            string json)
+        {
+            AssertRejected(json);
+        }
+
+        [TestCaseSource(nameof(WrongTokenTypeRoomWireShapes))]
+        public void RoomCodecRejectsWrongJTokenTypes(string json)
+        {
+            AssertRejected(json);
+        }
+
+        [TestCase("{\"kind\":2,\"seat\":1}")]
+        [TestCase("{\"version\":1,\"kind\":2,\"seat\":1," +
+            "\"accepted\":null}")]
+        [TestCase("{\"version\":1,\"kind\":4}")]
+        [TestCase("{\"version\":1,\"kind\":4," +
+            "\"seat\":{\"nested\":0}}")]
+        [TestCase("{\"version\":1,\"kind\":4,\"seat\":[0]}")]
+        [TestCase("{\"version\":1,\"kind\":3,\"seat\":1," +
+            "\"accepted\":true,\"status\":\"extra\"}")]
+        [TestCase("{\"version\":1,\"kind\":5,\"seat\":1," +
+            "\"status\":\"error\",\"accepted\":false}")]
+        public void RoomCodecRejectsReviewAndAckMessageBoundaryShapes(
+            string json)
+        {
+            AssertRejected(json);
+        }
+
         [Test]
         public void RoomTransportReportsDeliveryAndOwnsHostSceneTransitionSeam()
         {
@@ -552,6 +598,149 @@ namespace FYP.UA.Networking.Tests
             Assert.That(UARoomMessageCodec.TryDeserialize(
                 System.Text.Encoding.UTF8.GetBytes(json), out _), Is.False,
                 json);
+        }
+
+        private static IEnumerable<TestCaseData> ExactRoomWireShapes()
+        {
+            foreach (RoomWireShape shape in RoomWireShapes())
+            {
+                yield return new TestCaseData(BuildWire(shape.Fields),
+                    (int)shape.Kind).SetName(
+                        "RoomCodec_Accepts_" + shape.Name);
+            }
+        }
+
+        private static IEnumerable<TestCaseData> MissingRequiredRoomWireShapes()
+        {
+            foreach (RoomWireShape shape in RoomWireShapes())
+            {
+                foreach (string required in shape.Required)
+                {
+                    var fields = new Dictionary<string, string>(shape.Fields);
+                    fields.Remove(required);
+                    yield return new TestCaseData(BuildWire(fields)).SetName(
+                        $"RoomCodec_Rejects_{shape.Name}_Missing_{required}");
+                }
+            }
+        }
+
+        private static IEnumerable<TestCaseData> ExplicitNullRoomWireShapes()
+        {
+            string[] allFields =
+            {
+                "version", "kind", "seat", "deckVersion", "sha256",
+                "accepted", "status"
+            };
+            foreach (RoomWireShape shape in RoomWireShapes())
+            {
+                foreach (string field in allFields)
+                {
+                    var fields = new Dictionary<string, string>(shape.Fields)
+                    {
+                        [field] = "null"
+                    };
+                    yield return new TestCaseData(BuildWire(fields)).SetName(
+                        $"RoomCodec_Rejects_{shape.Name}_Null_{field}");
+                }
+            }
+        }
+
+        private static IEnumerable<TestCaseData> WrongTokenTypeRoomWireShapes()
+        {
+            foreach (string field in new[] { "version", "kind", "seat" })
+            {
+                foreach (string value in new[] { "\"1\"", "true", "1.0" })
+                {
+                    yield return WrongTypeCase("Ready", field, value,
+                        RoomWireShapes().Single(item => item.Name == "Ready"));
+                }
+            }
+            RoomWireShape deck = RoomWireShapes().Single(item =>
+                item.Name == "Deck");
+            foreach (string value in new[] { "\"1\"", "true", "1.0" })
+                yield return WrongTypeCase("Deck", "deckVersion", value, deck);
+            foreach (string field in new[] { "sha256", "status" })
+            {
+                RoomWireShape shape = RoomWireShapes().Single(item =>
+                    item.Name == (field == "sha256" ? "Deck" : "Error"));
+                foreach (string value in new[] { "1", "true" })
+                    yield return WrongTypeCase(shape.Name, field, value, shape);
+            }
+            RoomWireShape validation = RoomWireShapes().Single(item =>
+                item.Name == "Validation");
+            foreach (string value in new[] { "\"true\"", "1" })
+                yield return WrongTypeCase("Validation", "accepted", value,
+                    validation);
+        }
+
+        private static TestCaseData WrongTypeCase(string shapeName,
+            string field, string value, RoomWireShape shape)
+        {
+            var fields = new Dictionary<string, string>(shape.Fields)
+            {
+                [field] = value
+            };
+            return new TestCaseData(BuildWire(fields)).SetName(
+                $"RoomCodec_Rejects_{shapeName}_{field}_{value}");
+        }
+
+        private static RoomWireShape[] RoomWireShapes()
+        {
+            return new[]
+            {
+                new RoomWireShape("Deck", UARoomMessageKind.Deck,
+                    new Dictionary<string, string>
+                    {
+                        ["version"] = "1", ["kind"] = "1", ["seat"] = "1",
+                        ["deckVersion"] = "1", ["sha256"] = "\"" +
+                            DeckHash + "\""
+                    }, "version", "kind", "seat", "deckVersion", "sha256"),
+                new RoomWireShape("Ready", UARoomMessageKind.Ready,
+                    new Dictionary<string, string>
+                    {
+                        ["version"] = "1", ["kind"] = "2", ["seat"] = "1"
+                    }, "version", "kind", "seat"),
+                new RoomWireShape("Validation", UARoomMessageKind.Validation,
+                    new Dictionary<string, string>
+                    {
+                        ["version"] = "1", ["kind"] = "3", ["seat"] = "1",
+                        ["accepted"] = "true"
+                    }, "version", "kind", "seat", "accepted"),
+                new RoomWireShape("Start", UARoomMessageKind.Start,
+                    new Dictionary<string, string>
+                    {
+                        ["version"] = "1", ["kind"] = "4", ["seat"] = "0"
+                    }, "version", "kind", "seat"),
+                new RoomWireShape("Error", UARoomMessageKind.Error,
+                    new Dictionary<string, string>
+                    {
+                        ["version"] = "1", ["kind"] = "5", ["seat"] = "1",
+                        ["status"] = "\"error\""
+                    }, "version", "kind", "seat", "status")
+            };
+        }
+
+        private static string BuildWire(Dictionary<string, string> fields)
+        {
+            return "{" + string.Join(",", fields.Select(item =>
+                "\"" + item.Key + "\":" + item.Value)) + "}";
+        }
+
+        private sealed class RoomWireShape
+        {
+            public RoomWireShape(string name, UARoomMessageKind kind,
+                Dictionary<string, string> fields, params string[] required)
+            {
+                Name = name;
+                Kind = kind;
+                Fields = fields;
+                Required = required;
+            }
+
+            public string Name { get; }
+            public UARoomMessageKind Kind { get; }
+            public Dictionary<string, string> Fields { get; }
+            public string[] Required { get; }
         }
 
         private sealed class FakeBootstrapSession : IUANetworkBootstrapSession

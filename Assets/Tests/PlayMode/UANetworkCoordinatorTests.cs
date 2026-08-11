@@ -294,7 +294,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(channel.RegisteredNames, Is.EquivalentTo(new[]
             {
                 "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
-                "fyp.ua.rejection.v1"
+                "fyp.ua.rejection.v1", "fyp.ua.room.v1"
             }));
 
             service.Dispose();
@@ -302,7 +302,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(channel.UnregisteredNames, Is.EquivalentTo(new[]
             {
                 "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
-                "fyp.ua.rejection.v1"
+                "fyp.ua.rejection.v1", "fyp.ua.room.v1"
             }));
         }
 

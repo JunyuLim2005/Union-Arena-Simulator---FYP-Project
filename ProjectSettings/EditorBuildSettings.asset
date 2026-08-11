@@ -6,8 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/UA/UA Network Bootstrap.unity
+    guid: 31f39c21312bde74caca859915fc3778
+  - enabled: 1
+    path: Assets/Scenes/UA/UA Battle Zone.unity
+    guid: 40dca1ec9b8d124479ba583c50c2ddc4
+  - enabled: 1
+    path: Assets/Scenes/UA/UA Deck Builder Scene.unity
+    guid: d1d0540bc15276144baecf83c079ecbe
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

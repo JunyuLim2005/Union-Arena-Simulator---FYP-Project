@@ -1,0 +1,488 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+#endif
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UANetworkBootstrapTests
+    {
+        private const string DeckHash =
+            "f513f00ea3d31eabcabfdc97ff857b70dc80ab85832a5032c263b1980f206cb1";
+        private readonly List<GameObject> cleanup = new List<GameObject>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (GameObject item in cleanup)
+            {
+                if (item != null)
+                    UnityEngine.Object.DestroyImmediate(item);
+            }
+            cleanup.Clear();
+        }
+
+        [Test]
+        public void BootstrapUiDefaultsTo7777AndRejectsInvalidJoinValuesInChinese()
+        {
+            UiFixture fixture = CreateUi();
+
+            Assert.That(fixture.Port.text, Is.EqualTo("7777"));
+            Assert.That(fixture.Ready.interactable, Is.False);
+
+            fixture.Address.text = " ";
+            fixture.Join.onClick.Invoke();
+            Assert.That(fixture.Session.ClientStarts, Is.Empty);
+            Assert.That(fixture.Status.text, Does.Contain("主机"));
+
+            fixture.Address.text = "bad host";
+            fixture.Join.onClick.Invoke();
+            Assert.That(fixture.Session.ClientStarts, Is.Empty);
+            Assert.That(fixture.Status.text, Does.Contain("有效"));
+
+            fixture.Address.text = "192.168.1.20";
+            fixture.Port.text = "0";
+            fixture.Join.onClick.Invoke();
+            Assert.That(fixture.Session.ClientStarts, Is.Empty);
+            Assert.That(fixture.Status.text, Does.Contain("端口"));
+
+            fixture.Port.text = "65536";
+            fixture.Join.onClick.Invoke();
+            Assert.That(fixture.Session.ClientStarts, Is.Empty);
+            Assert.That(fixture.Status.text, Does.Contain("端口"));
+        }
+
+        [Test]
+        public void BootstrapUiCallsTypedHostJoinAndReadySeam()
+        {
+            UiFixture fixture = CreateUi();
+            fixture.Host.onClick.Invoke();
+            Assert.That(fixture.Session.HostStarts, Is.EqualTo(new ushort[]
+            {
+                UANetworkBootstrapUI.DefaultPort
+            }));
+
+            fixture.Address.text = "localhost";
+            fixture.Join.onClick.Invoke();
+            Assert.That(fixture.Session.ClientStarts.Single(),
+                Is.EqualTo(("localhost", (ushort)7777)));
+
+            fixture.Session.SetState(true, true, "牌组校验通过");
+            Assert.That(fixture.Ready.interactable, Is.True);
+            fixture.Ready.onClick.Invoke();
+            Assert.That(fixture.Session.ReadyCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WrongDeckOneSidedReadyAndClientForgedStartCannotStart()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport();
+            using var room = CreateHostRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            Assert.That(room.StartHost(7777), Is.True);
+            transport.Connect(1);
+
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, new string('0', 64))));
+            room.SetReady();
+            transport.ReceiveRoom(1, UARoomMessage.Start(0));
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+
+            Assert.That(starts, Is.Zero);
+            Assert.That(transport.RoomToClients.Any(item =>
+                item.Message.Kind == UARoomMessageKind.Error), Is.True);
+        }
+
+        [Test]
+        public void CorrectDecksAndBothReadyStartExactlyOnce()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport();
+            using var room = CreateHostRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            room.StartHost(7777);
+            transport.Connect(1);
+
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            room.SetReady();
+            Assert.That(starts, Is.Zero);
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            room.SetReady();
+
+            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(transport.RoomToClients.Count(item =>
+                item.Message.Kind == UARoomMessageKind.Start), Is.EqualTo(1));
+            Assert.That(room.Coordinator, Is.Not.Null,
+                "The room must retain the sole gameplay coordinator.");
+        }
+
+        [Test]
+        public void InvalidSenderSeatMalformedAndOutOfRangeMessagesDoNotPolluteState()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport();
+            using var room = CreateHostRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            room.StartHost(7777);
+            transport.Connect(1);
+
+            transport.ReceiveRoom(99, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                0, new UADeckIdentity(1, DeckHash)));
+            transport.ReceiveRoom(1, null);
+            transport.ReceiveRoom(1, UARoomMessage.Ready(2));
+            room.SetReady();
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            Assert.That(starts, Is.Zero);
+
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            Assert.That(starts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ClientOnlyAcceptsValidatedHostStartDirection()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport();
+            using var room = CreateClientRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            Assert.That(room.StartClient("127.0.0.1", 7777), Is.True);
+            transport.Connect(8);
+            Assert.That(transport.RoomToServer.Single().Kind,
+                Is.EqualTo(UARoomMessageKind.Deck));
+
+            transport.ReceiveRoom(9, UARoomMessage.Start(0));
+            transport.ReceiveRoom(0, UARoomMessage.Start(0));
+            Assert.That(starts, Is.Zero,
+                "A start before host deck validation must be ignored.");
+
+            transport.ReceiveRoom(0, UARoomMessage.Validation(1, true));
+            Assert.That(room.CanReady, Is.True);
+            room.SetReady();
+            transport.ReceiveRoom(0, UARoomMessage.Start(0));
+            transport.ReceiveRoom(0, UARoomMessage.Start(0));
+            Assert.That(starts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RoomCodecRejectsMalformedAndOutOfRangeInput()
+        {
+            Assert.That(UARoomMessageCodec.TryDeserialize(null, out _), Is.False);
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes("{"), out _), Is.False);
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes(
+                    "{\"version\":1,\"kind\":1,\"seat\":2," +
+                    "\"deckVersion\":1,\"sha256\":\"" + DeckHash + "\"}"),
+                out _), Is.False);
+            byte[] valid = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            Assert.That(UARoomMessageCodec.TryDeserialize(valid,
+                out UARoomMessage decoded), Is.True);
+            Assert.That(decoded.Seat, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator BuiltSceneHasOneOwnerAndExactSettings()
+        {
+#if UNITY_EDITOR
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                UANetworkBootstrapUI.BootstrapScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+#else
+            yield return SceneManager.LoadSceneAsync("UA Network Bootstrap");
+#endif
+            yield return null;
+            UANetworkBootstrapUI[] ui = UnityEngine.Object
+                .FindObjectsByType<UANetworkBootstrapUI>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.That(ui, Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<
+                Unity.Netcode.NetworkManager>(FindObjectsInactive.Include,
+                FindObjectsSortMode.None), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<
+                Unity.Netcode.Transports.UTP.UnityTransport>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None),
+                Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None),
+                Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<EventSystem>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None),
+                Has.Length.EqualTo(1));
+
+            Type ownerType = Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+            Assert.That(ownerType, Is.Not.Null);
+            Component[] owners = Resources.FindObjectsOfTypeAll(ownerType)
+                .OfType<Component>().Where(item =>
+                    item.gameObject.scene.IsValid()).ToArray();
+            Assert.That(owners, Has.Length.EqualTo(1));
+            UANetworkRoomSession productionRoom = GetField<
+                UANetworkRoomSession>(owners[0], "roomSession");
+            Assert.That(productionRoom, Is.Not.Null,
+                "The runtime owner must load production Eva Red.json.");
+            Assert.That(productionRoom.LocalDeckIdentity.Version, Is.EqualTo(1));
+            Assert.That(productionRoom.LocalDeckIdentity.Sha256,
+                Is.EqualTo(DeckHash));
+            foreach (string field in new[]
+            {
+                "hostButton", "joinButton", "readyButton", "addressInput",
+                "portInput", "statusText"
+            })
+            {
+                Assert.That(GetField<UnityEngine.Object>(ui[0], field),
+                    Is.Not.Null, field);
+            }
+            Component[] components = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Component>(true)).ToArray();
+            Assert.That(components.Any(component => component == null), Is.False);
+#if UNITY_EDITOR
+            CollectionAssert.AreEqual(new[]
+            {
+                "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Battle Zone.unity",
+                "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+            }, EditorBuildSettings.scenes.Select(scene => scene.path));
+#endif
+        }
+
+        private UANetworkRoomSession CreateHostRoom(FakeRoomTransport transport)
+        {
+            return new UANetworkRoomSession(transport,
+                new UADeckIdentity(1, DeckHash), CreateState);
+        }
+
+        private UANetworkRoomSession CreateClientRoom(FakeRoomTransport transport)
+        {
+            return new UANetworkRoomSession(transport,
+                new UADeckIdentity(1, DeckHash), CreateState);
+        }
+
+        private UiFixture CreateUi()
+        {
+            GameObject root = Track(new GameObject("Bootstrap UI"));
+            UANetworkBootstrapUI ui = root.AddComponent<UANetworkBootstrapUI>();
+            UiFixture fixture = new UiFixture
+            {
+                Ui = ui,
+                Host = ButtonChild(root, "Host"),
+                Join = ButtonChild(root, "Join"),
+                Ready = ButtonChild(root, "Ready"),
+                Address = InputChild(root, "Address"),
+                Port = InputChild(root, "Port"),
+                Status = TextChild(root, "Status"),
+                Session = new FakeBootstrapSession()
+            };
+            SetField(ui, "hostButton", fixture.Host);
+            SetField(ui, "joinButton", fixture.Join);
+            SetField(ui, "readyButton", fixture.Ready);
+            SetField(ui, "addressInput", fixture.Address);
+            SetField(ui, "portInput", fixture.Port);
+            SetField(ui, "statusText", fixture.Status);
+            ui.Bind(fixture.Session, () => { });
+            return fixture;
+        }
+
+        private GameObject Track(GameObject value)
+        {
+            cleanup.Add(value);
+            return value;
+        }
+
+        private static Button ButtonChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            child.transform.SetParent(parent.transform);
+            return child.GetComponent<Button>();
+        }
+
+        private static InputField InputChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(InputField));
+            child.transform.SetParent(parent.transform);
+            Text text = TextChild(child, "Text");
+            InputField input = child.GetComponent<InputField>();
+            input.textComponent = text;
+            return input;
+        }
+
+        private static Text TextChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Text));
+            child.transform.SetParent(parent.transform);
+            return child.GetComponent<Text>();
+        }
+
+        private static MatchState CreateState()
+        {
+            var definition = new CardDefinition("UA44BT/EVA-1-001C",
+                CardType.Character, 3000, 0, EnergyRequirement.None,
+                EnergyRequirement.None, "-", "-", TriggerKind.Draw,
+                string.Empty, new[] { Keyword.Step }, "Network test", null,
+                0, 1);
+            string[] ids = Enumerable.Repeat(definition.CardId, 30).ToArray();
+            var deck = new EvaRedDeckDefinition(ids,
+                new Dictionary<string, CardDefinition>
+                {
+                    [definition.CardId] = definition
+                }, DeckHash);
+            return MatchSetupEngine.Create("bootstrap-test", deck, deck, 1414);
+        }
+
+        private static T GetField<T>(object target, string name)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            return (T)field.GetValue(target);
+        }
+
+        private static void SetField(object target, string name, object value)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            field.SetValue(target, value);
+        }
+
+        private sealed class FakeBootstrapSession : IUANetworkBootstrapSession
+        {
+            public bool IsConnected { get; private set; }
+            public bool CanReady { get; private set; }
+            public string Status { get; private set; } = "未连接";
+            public List<ushort> HostStarts { get; } = new List<ushort>();
+            public List<(string, ushort)> ClientStarts { get; } =
+                new List<(string, ushort)>();
+            public int ReadyCalls { get; private set; }
+            public event Action<string> StatusChanged;
+            public event Action MatchStarting;
+
+            public bool StartHost(ushort port)
+            {
+                HostStarts.Add(port);
+                return true;
+            }
+
+            public bool StartClient(string address, ushort port)
+            {
+                ClientStarts.Add((address, port));
+                return true;
+            }
+
+            public bool SetReady()
+            {
+                ReadyCalls++;
+                return true;
+            }
+
+            public void SetState(bool connected, bool canReady, string status)
+            {
+                IsConnected = connected;
+                CanReady = canReady;
+                Status = status;
+                StatusChanged?.Invoke(status);
+            }
+
+            public void Dispose() { }
+        }
+
+        private sealed class FakeRoomTransport : IUARoomTransport
+        {
+            public ulong ServerClientId => 0;
+            public bool IsHost { get; private set; }
+            public bool IsClient { get; private set; }
+            public List<UARoomMessage> RoomToServer { get; } =
+                new List<UARoomMessage>();
+            public List<RoomDelivery> RoomToClients { get; } =
+                new List<RoomDelivery>();
+
+            public event Action<ulong> ClientConnected;
+            public event Action<ulong> ClientDisconnected;
+            public event Action<ulong, byte[]> CommandReceived;
+            public event Action<ulong, byte[]> SnapshotReceived;
+            public event Action<ulong, byte[]> RejectionReceived;
+            public event Action<ulong, UARoomMessage> RoomMessageReceived;
+
+            public bool StartHost(ushort port)
+            {
+                IsHost = port != 0;
+                IsClient = IsHost;
+                return IsHost;
+            }
+
+            public bool StartClient(string address, ushort port)
+            {
+                IsClient = !string.IsNullOrWhiteSpace(address) && port != 0;
+                return IsClient;
+            }
+
+            public bool SendCommandToServer(byte[] payload) => true;
+            public void SendSnapshot(ulong clientId, byte[] payload) { }
+            public void SendRejection(ulong clientId, byte[] payload) { }
+            public void DisconnectClient(ulong clientId) { }
+            public bool SendRoomMessageToServer(UARoomMessage message)
+            {
+                RoomToServer.Add(message);
+                return true;
+            }
+
+            public void SendRoomMessage(ulong clientId, UARoomMessage message)
+            {
+                RoomToClients.Add(new RoomDelivery(clientId, message));
+            }
+
+            public void Connect(ulong clientId) =>
+                ClientConnected?.Invoke(clientId);
+            public void ReceiveRoom(ulong clientId, UARoomMessage message) =>
+                RoomMessageReceived?.Invoke(clientId, message);
+            public void Dispose() { }
+        }
+
+        private readonly struct RoomDelivery
+        {
+            public RoomDelivery(ulong clientId, UARoomMessage message)
+            {
+                ClientId = clientId;
+                Message = message;
+            }
+
+            public ulong ClientId { get; }
+            public UARoomMessage Message { get; }
+        }
+
+        private sealed class UiFixture
+        {
+            public UANetworkBootstrapUI Ui;
+            public Button Host;
+            public Button Join;
+            public Button Ready;
+            public InputField Address;
+            public InputField Port;
+            public Text Status;
+            public FakeBootstrapSession Session;
+        }
+    }
+}

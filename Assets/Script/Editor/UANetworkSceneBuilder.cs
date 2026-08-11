@@ -1,0 +1,208 @@
+using System;
+using System.Linq;
+using FYP.UA.Presentation;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace FYP.UA.Editor
+{
+    public static class UANetworkSceneBuilder
+    {
+        private static readonly string[] BuildScenePaths =
+        {
+            "Assets/Scenes/UA/UA Network Bootstrap.unity",
+            "Assets/Scenes/UA/UA Battle Zone.unity",
+            "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+        };
+
+        [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
+        public static void Build()
+        {
+            Scene scene = EditorSceneManager.NewScene(
+                NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Font font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+
+            GameObject networkObject = new GameObject("UA Network Runtime");
+            UnityTransport transport =
+                networkObject.AddComponent<UnityTransport>();
+            NetworkManager manager =
+                networkObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = transport
+            };
+            UANetworkBootstrapRuntimeOwner owner = networkObject
+                .AddComponent<UANetworkBootstrapRuntimeOwner>();
+
+            GameObject databaseObject = new GameObject("UA Card Database");
+            UACardDatabase database =
+                databaseObject.AddComponent<UACardDatabase>();
+
+            Canvas canvas = CreateCanvas();
+            Text title = CreateText(canvas.transform, "Title",
+                "Union Arena EVA Red LAN", font, 28,
+                new Vector2(0f, 210f), new Vector2(620f, 50f));
+            title.alignment = TextAnchor.MiddleCenter;
+            InputField address = CreateInput(canvas.transform, "IP",
+                "127.0.0.1", "IP / 主机名", font,
+                new Vector2(-130f, 110f));
+            InputField port = CreateInput(canvas.transform, "Port", "7777",
+                "端口", font, new Vector2(150f, 110f));
+            port.contentType = InputField.ContentType.IntegerNumber;
+            Button host = CreateButton(canvas.transform, "Host", "建立 Host",
+                font, new Vector2(-190f, 30f));
+            Button join = CreateButton(canvas.transform, "Join", "加入",
+                font, new Vector2(0f, 30f));
+            Button ready = CreateButton(canvas.transform, "Ready", "准备",
+                font, new Vector2(190f, 30f));
+            ready.interactable = false;
+            Text status = CreateText(canvas.transform, "Status",
+                "未连接", font, 20, new Vector2(0f, -70f),
+                new Vector2(700f, 120f));
+            status.alignment = TextAnchor.UpperCenter;
+
+            UANetworkBootstrapUI ui = canvas.gameObject
+                .AddComponent<UANetworkBootstrapUI>();
+            BindUi(ui, host, join, ready, address, port, status);
+            TextAsset deck = AssetDatabase.LoadAssetAtPath<TextAsset>(
+                "Assets/Decks/UA/Eva Red.json");
+            if (deck == null)
+                throw new InvalidOperationException(
+                    "Production Eva Red.json was not found.");
+            BindOwner(owner, manager, transport, ui, deck, database);
+
+            new GameObject("EventSystem", typeof(EventSystem),
+                typeof(StandaloneInputModule));
+
+            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+                throw new InvalidOperationException(
+                    "Failed to save UA Network Bootstrap scene.");
+            EditorBuildSettings.scenes = BuildScenePaths.Select(path =>
+                new EditorBuildSettingsScene(path, true)).ToArray();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("UA Network Bootstrap scene and Build Settings built.");
+        }
+
+        private static Canvas CreateCanvas()
+        {
+            GameObject gameObject = new GameObject("Canvas",
+                typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
+            Canvas canvas = gameObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = gameObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            return canvas;
+        }
+
+        private static Button CreateButton(Transform parent, string name,
+            string caption, Font font, Vector2 position)
+        {
+            GameObject gameObject = new GameObject(name,
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(Button));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(170f, 52f);
+            rect.anchoredPosition = position;
+            Image image = gameObject.GetComponent<Image>();
+            image.color = new Color(0.18f, 0.28f, 0.42f, 1f);
+            Text label = CreateText(gameObject.transform, "Label", caption,
+                font, 20, Vector2.zero, rect.sizeDelta);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+            return gameObject.GetComponent<Button>();
+        }
+
+        private static InputField CreateInput(Transform parent, string name,
+            string value, string placeholderValue, Font font,
+            Vector2 position)
+        {
+            GameObject gameObject = new GameObject(name,
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(InputField));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = name == "Port"
+                ? new Vector2(180f, 48f)
+                : new Vector2(350f, 48f);
+            rect.anchoredPosition = position;
+            gameObject.GetComponent<Image>().color =
+                new Color(0.94f, 0.94f, 0.94f, 1f);
+            Text text = CreateText(gameObject.transform, "Text", value, font,
+                18, Vector2.zero, rect.sizeDelta - new Vector2(24f, 8f));
+            text.color = Color.black;
+            text.alignment = TextAnchor.MiddleLeft;
+            Text placeholder = CreateText(gameObject.transform, "Placeholder",
+                placeholderValue, font, 18, Vector2.zero,
+                rect.sizeDelta - new Vector2(24f, 8f));
+            placeholder.color = new Color(0.35f, 0.35f, 0.35f, 0.7f);
+            placeholder.fontStyle = FontStyle.Italic;
+            placeholder.alignment = TextAnchor.MiddleLeft;
+            InputField input = gameObject.GetComponent<InputField>();
+            input.textComponent = text;
+            input.placeholder = placeholder;
+            input.text = value;
+            return input;
+        }
+
+        private static Text CreateText(Transform parent, string name,
+            string value, Font font, int size, Vector2 position,
+            Vector2 dimensions)
+        {
+            GameObject gameObject = new GameObject(name,
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+            Text text = gameObject.GetComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.text = value;
+            text.color = Color.white;
+            return text;
+        }
+
+        private static void BindUi(UANetworkBootstrapUI ui, Button host,
+            Button join, Button ready, InputField address, InputField port,
+            Text status)
+        {
+            SerializedObject serialized = new SerializedObject(ui);
+            serialized.FindProperty("hostButton").objectReferenceValue = host;
+            serialized.FindProperty("joinButton").objectReferenceValue = join;
+            serialized.FindProperty("readyButton").objectReferenceValue = ready;
+            serialized.FindProperty("addressInput").objectReferenceValue =
+                address;
+            serialized.FindProperty("portInput").objectReferenceValue = port;
+            serialized.FindProperty("statusText").objectReferenceValue = status;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BindOwner(UANetworkBootstrapRuntimeOwner owner,
+            NetworkManager manager, UnityTransport transport,
+            UANetworkBootstrapUI ui, TextAsset deck, UACardDatabase database)
+        {
+            SerializedObject serialized = new SerializedObject(owner);
+            serialized.FindProperty("networkManager").objectReferenceValue =
+                manager;
+            serialized.FindProperty("unityTransport").objectReferenceValue =
+                transport;
+            serialized.FindProperty("bootstrapUI").objectReferenceValue = ui;
+            serialized.FindProperty("evaRedDeckJson").objectReferenceValue =
+                deck;
+            serialized.FindProperty("cardDatabase").objectReferenceValue =
+                database;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

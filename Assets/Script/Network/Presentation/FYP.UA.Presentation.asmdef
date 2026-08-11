@@ -1,6 +1,6 @@
 {
   "name": "FYP.UA.Presentation",
   "rootNamespace": "FYP.UA.Presentation",
-  "references": ["FYP.UA.MatchCore", "Unity.ugui"],
+  "references": ["FYP.UA.MatchCore", "FYP.UA.Networking", "Unity.ugui"],
   "autoReferenced": true
 }

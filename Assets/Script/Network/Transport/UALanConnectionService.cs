@@ -41,11 +41,13 @@ namespace FYP.UA.Networking
         void DisconnectClient(ulong clientId);
     }
 
-    public sealed class UALanConnectionService : IUALanTransport
+    public sealed class UALanConnectionService : IUALanTransport,
+        IUARoomTransport
     {
         private const string CommandMessage = "fyp.ua.command.v1";
         private const string SnapshotMessage = "fyp.ua.snapshot.v1";
         private const string RejectionMessage = "fyp.ua.rejection.v1";
+        private const string RoomMessage = "fyp.ua.room.v1";
 
         private readonly NetworkManager networkManager;
         private readonly UnityTransport unityTransport;
@@ -57,6 +59,7 @@ namespace FYP.UA.Networking
         private event Action<ulong, byte[]> commandReceived;
         private event Action<ulong, byte[]> snapshotReceived;
         private event Action<ulong, byte[]> rejectionReceived;
+        private event Action<ulong, UARoomMessage> roomMessageReceived;
         private bool hooked;
         private bool disposed;
         private ConnectionRole role;
@@ -117,6 +120,12 @@ namespace FYP.UA.Networking
         {
             add => rejectionReceived += value;
             remove => rejectionReceived -= value;
+        }
+
+        event Action<ulong, UARoomMessage> IUARoomTransport.RoomMessageReceived
+        {
+            add => roomMessageReceived += value;
+            remove => roomMessageReceived -= value;
         }
 
         public bool StartHost(ushort port)
@@ -180,6 +189,36 @@ namespace FYP.UA.Networking
                 networkManager.DisconnectClient(clientId);
         }
 
+        bool IUARoomTransport.SendRoomMessageToServer(UARoomMessage message)
+        {
+            if (role != ConnectionRole.Client)
+                return false;
+            try
+            {
+                return Send(RoomMessage, NetworkManager.ServerClientId,
+                    UARoomMessageCodec.Serialize(message));
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        void IUARoomTransport.SendRoomMessage(ulong clientId,
+            UARoomMessage message)
+        {
+            if (role != ConnectionRole.Host)
+                return;
+            try
+            {
+                Send(RoomMessage, clientId,
+                    UARoomMessageCodec.Serialize(message));
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
         public void Dispose()
         {
             if (disposed)
@@ -192,6 +231,7 @@ namespace FYP.UA.Networking
             channel.Unregister(CommandMessage);
             channel.Unregister(SnapshotMessage);
             channel.Unregister(RejectionMessage);
+            channel.Unregister(RoomMessage);
             hooked = false;
             role = ConnectionRole.None;
         }
@@ -242,6 +282,16 @@ namespace FYP.UA.Networking
                     ReadPayload(reader, payload =>
                         rejectionReceived?.Invoke(sender, payload), false);
             });
+            channel.Register(RoomMessage, (sender, reader) =>
+            {
+                if (role == ConnectionRole.Host ||
+                    role == ConnectionRole.Client &&
+                    sender == NetworkManager.ServerClientId)
+                {
+                    ReadRoomPayload(reader, message =>
+                        roomMessageReceived?.Invoke(sender, message));
+                }
+            });
             hooked = true;
             return true;
         }
@@ -281,6 +331,28 @@ namespace FYP.UA.Networking
             {
                 if (reportInvalid)
                     receiver(null);
+            }
+        }
+
+        private static void ReadRoomPayload(FastBufferReader reader,
+            Action<UARoomMessage> receiver)
+        {
+            int length = reader.Length - reader.Position;
+            if (length <= 0 || length > NetworkDtoMapper.MaximumPayloadBytes)
+            {
+                receiver(null);
+                return;
+            }
+            var payload = new byte[length];
+            try
+            {
+                reader.ReadBytesSafe(ref payload, length);
+                receiver(UARoomMessageCodec.TryDeserialize(payload,
+                    out UARoomMessage message) ? message : null);
+            }
+            catch (OverflowException)
+            {
+                receiver(null);
             }
         }
 

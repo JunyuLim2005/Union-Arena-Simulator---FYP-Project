@@ -12,6 +12,15 @@ namespace FYP.UA.Networking
         bool StartClient();
     }
 
+    internal interface IUANamedMessageChannel
+    {
+        void Register(string name,
+            CustomMessagingManager.HandleNamedMessageDelegate handler);
+        void Unregister(string name);
+        void Send(string name, ulong clientId, FastBufferWriter writer,
+            NetworkDelivery delivery);
+    }
+
     internal interface IUALanTransport : IDisposable
     {
         ulong ServerClientId { get; }
@@ -21,8 +30,8 @@ namespace FYP.UA.Networking
         event Action<ulong> ClientConnected;
         event Action<ulong> ClientDisconnected;
         event Action<ulong, byte[]> CommandReceived;
-        event Action<byte[]> SnapshotReceived;
-        event Action<byte[]> RejectionReceived;
+        event Action<ulong, byte[]> SnapshotReceived;
+        event Action<ulong, byte[]> RejectionReceived;
 
         bool StartHost(ushort port);
         bool StartClient(string address, ushort port);
@@ -41,8 +50,16 @@ namespace FYP.UA.Networking
         private readonly NetworkManager networkManager;
         private readonly UnityTransport unityTransport;
         private readonly IUANetworkStarter starter;
+        private readonly IUANamedMessageChannel injectedChannel;
+        private IUANamedMessageChannel channel;
+        private event Action<ulong> clientConnected;
+        private event Action<ulong> clientDisconnected;
+        private event Action<ulong, byte[]> commandReceived;
+        private event Action<ulong, byte[]> snapshotReceived;
+        private event Action<ulong, byte[]> rejectionReceived;
         private bool hooked;
         private bool disposed;
+        private ConnectionRole role;
 
         public UALanConnectionService(NetworkManager networkManager)
             : this(networkManager, FindTransport(networkManager),
@@ -54,22 +71,53 @@ namespace FYP.UA.Networking
 
         internal UALanConnectionService(NetworkManager networkManager,
             UnityTransport unityTransport, IUANetworkStarter starter)
+            : this(networkManager, unityTransport, starter, null)
+        {
+        }
+
+        internal UALanConnectionService(NetworkManager networkManager,
+            UnityTransport unityTransport, IUANetworkStarter starter,
+            IUANamedMessageChannel namedMessageChannel)
         {
             this.networkManager = networkManager;
             this.unityTransport = unityTransport;
             this.starter = starter;
+            injectedChannel = namedMessageChannel;
         }
 
-        public ulong ServerClientId => NetworkManager.ServerClientId;
-        public bool IsHost => networkManager != null && networkManager.IsHost;
-        public bool IsClient => networkManager != null &&
-            networkManager.IsClient;
+        ulong IUALanTransport.ServerClientId => NetworkManager.ServerClientId;
+        bool IUALanTransport.IsHost => role == ConnectionRole.Host;
+        bool IUALanTransport.IsClient => role == ConnectionRole.Client;
 
-        public event Action<ulong> ClientConnected;
-        public event Action<ulong> ClientDisconnected;
-        public event Action<ulong, byte[]> CommandReceived;
-        public event Action<byte[]> SnapshotReceived;
-        public event Action<byte[]> RejectionReceived;
+        event Action<ulong> IUALanTransport.ClientConnected
+        {
+            add => clientConnected += value;
+            remove => clientConnected -= value;
+        }
+
+        event Action<ulong> IUALanTransport.ClientDisconnected
+        {
+            add => clientDisconnected += value;
+            remove => clientDisconnected -= value;
+        }
+
+        event Action<ulong, byte[]> IUALanTransport.CommandReceived
+        {
+            add => commandReceived += value;
+            remove => commandReceived -= value;
+        }
+
+        event Action<ulong, byte[]> IUALanTransport.SnapshotReceived
+        {
+            add => snapshotReceived += value;
+            remove => snapshotReceived -= value;
+        }
+
+        event Action<ulong, byte[]> IUALanTransport.RejectionReceived
+        {
+            add => rejectionReceived += value;
+            remove => rejectionReceived -= value;
+        }
 
         public bool StartHost(ushort port)
         {
@@ -78,7 +126,13 @@ namespace FYP.UA.Networking
             unityTransport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
             if (!starter.StartHost())
                 return false;
-            Hook();
+            role = ConnectionRole.Host;
+            if (!Hook())
+            {
+                role = ConnectionRole.None;
+                networkManager.Shutdown();
+                return false;
+            }
             return true;
         }
 
@@ -89,29 +143,39 @@ namespace FYP.UA.Networking
             unityTransport.SetConnectionData(address.Trim(), port);
             if (!starter.StartClient())
                 return false;
-            Hook();
+            role = ConnectionRole.Client;
+            if (!Hook())
+            {
+                role = ConnectionRole.None;
+                networkManager.Shutdown();
+                return false;
+            }
             return true;
         }
 
-        public bool SendCommandToServer(byte[] payload)
+        bool IUALanTransport.SendCommandToServer(byte[] payload)
         {
-            return Send(CommandMessage, NetworkManager.ServerClientId,
+            return role == ConnectionRole.Client &&
+                Send(CommandMessage, NetworkManager.ServerClientId,
                 payload);
         }
 
-        public void SendSnapshot(ulong clientId, byte[] payload)
+        void IUALanTransport.SendSnapshot(ulong clientId, byte[] payload)
         {
-            Send(SnapshotMessage, clientId, payload);
+            if (role == ConnectionRole.Host)
+                Send(SnapshotMessage, clientId, payload);
         }
 
-        public void SendRejection(ulong clientId, byte[] payload)
+        void IUALanTransport.SendRejection(ulong clientId, byte[] payload)
         {
-            Send(RejectionMessage, clientId, payload);
+            if (role == ConnectionRole.Host)
+                Send(RejectionMessage, clientId, payload);
         }
 
-        public void DisconnectClient(ulong clientId)
+        void IUALanTransport.DisconnectClient(ulong clientId)
         {
-            if (!disposed && networkManager != null && networkManager.IsHost &&
+            if (!disposed && networkManager != null &&
+                role == ConnectionRole.Host &&
                 clientId != NetworkManager.ServerClientId)
                 networkManager.DisconnectClient(clientId);
         }
@@ -125,22 +189,18 @@ namespace FYP.UA.Networking
                 return;
             networkManager.OnClientConnectedCallback -= OnClientConnected;
             networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
-            CustomMessagingManager messaging =
-                networkManager.CustomMessagingManager;
-            if (messaging != null)
-            {
-                messaging.UnregisterNamedMessageHandler(CommandMessage);
-                messaging.UnregisterNamedMessageHandler(SnapshotMessage);
-                messaging.UnregisterNamedMessageHandler(RejectionMessage);
-            }
+            channel.Unregister(CommandMessage);
+            channel.Unregister(SnapshotMessage);
+            channel.Unregister(RejectionMessage);
             hooked = false;
+            role = ConnectionRole.None;
         }
 
         private bool CanStart(ushort port)
         {
             if (disposed || port == 0 || networkManager == null ||
                 unityTransport == null || starter == null ||
-                networkManager.IsListening)
+                role != ConnectionRole.None || networkManager.IsListening)
                 return false;
             if (networkManager.NetworkConfig == null)
                 networkManager.NetworkConfig = new NetworkConfig();
@@ -148,41 +208,56 @@ namespace FYP.UA.Networking
             return true;
         }
 
-        private void Hook()
+        private bool Hook()
         {
             if (hooked)
-                return;
+                return true;
+            channel = injectedChannel;
+            if (channel == null)
+            {
+                CustomMessagingManager messaging =
+                    networkManager.CustomMessagingManager;
+                if (messaging == null)
+                    return false;
+                channel = new NgoNamedMessageChannel(messaging);
+            }
             networkManager.OnClientConnectedCallback += OnClientConnected;
             networkManager.OnClientDisconnectCallback += OnClientDisconnected;
-            CustomMessagingManager messaging =
-                networkManager.CustomMessagingManager;
-            if (messaging != null)
+            channel.Register(CommandMessage,
+                (sender, reader) =>
+                {
+                    if (role == ConnectionRole.Host)
+                        ReadPayload(reader, payload =>
+                            commandReceived?.Invoke(sender, payload), true);
+                });
+            channel.Register(SnapshotMessage, (sender, reader) =>
             {
-                messaging.RegisterNamedMessageHandler(CommandMessage,
-                    (sender, reader) => ReadPayload(reader, payload =>
-                        CommandReceived?.Invoke(sender, payload), true));
-                messaging.RegisterNamedMessageHandler(SnapshotMessage,
-                    (_, reader) => ReadPayload(reader, payload =>
-                        SnapshotReceived?.Invoke(payload), false));
-                messaging.RegisterNamedMessageHandler(RejectionMessage,
-                    (_, reader) => ReadPayload(reader, payload =>
-                        RejectionReceived?.Invoke(payload), false));
-            }
+                if (sender == NetworkManager.ServerClientId)
+                    ReadPayload(reader, payload =>
+                        snapshotReceived?.Invoke(sender, payload), false);
+            });
+            channel.Register(RejectionMessage, (sender, reader) =>
+            {
+                if (sender == NetworkManager.ServerClientId)
+                    ReadPayload(reader, payload =>
+                        rejectionReceived?.Invoke(sender, payload), false);
+            });
             hooked = true;
+            return true;
         }
 
         private bool Send(string messageName, ulong clientId, byte[] payload)
         {
-            if (disposed || networkManager == null ||
-                !networkManager.IsListening || payload == null ||
+            if (disposed || channel == null || role == ConnectionRole.None ||
+                payload == null ||
                 payload.Length == 0 ||
                 payload.Length > NetworkDtoMapper.MaximumPayloadBytes)
                 return false;
             using var writer = new FastBufferWriter(payload.Length,
                 Allocator.Temp);
             writer.WriteBytesSafe(payload);
-            networkManager.CustomMessagingManager.SendNamedMessage(
-                messageName, clientId, writer, NetworkDelivery.ReliableSequenced);
+            channel.Send(messageName, clientId, writer,
+                NetworkDelivery.ReliableSequenced);
             return true;
         }
 
@@ -211,12 +286,12 @@ namespace FYP.UA.Networking
 
         private void OnClientConnected(ulong clientId)
         {
-            ClientConnected?.Invoke(clientId);
+            clientConnected?.Invoke(clientId);
         }
 
         private void OnClientDisconnected(ulong clientId)
         {
-            ClientDisconnected?.Invoke(clientId);
+            clientDisconnected?.Invoke(clientId);
         }
 
         private static UnityTransport FindTransport(NetworkManager manager)
@@ -246,6 +321,40 @@ namespace FYP.UA.Networking
 
             public bool StartHost() => manager.StartHost();
             public bool StartClient() => manager.StartClient();
+        }
+
+        private sealed class NgoNamedMessageChannel : IUANamedMessageChannel
+        {
+            private readonly CustomMessagingManager messaging;
+
+            internal NgoNamedMessageChannel(CustomMessagingManager messaging)
+            {
+                this.messaging = messaging;
+            }
+
+            public void Register(string name,
+                CustomMessagingManager.HandleNamedMessageDelegate handler)
+            {
+                messaging.RegisterNamedMessageHandler(name, handler);
+            }
+
+            public void Unregister(string name)
+            {
+                messaging.UnregisterNamedMessageHandler(name);
+            }
+
+            public void Send(string name, ulong clientId,
+                FastBufferWriter writer, NetworkDelivery delivery)
+            {
+                messaging.SendNamedMessage(name, clientId, writer, delivery);
+            }
+        }
+
+        private enum ConnectionRole
+        {
+            None,
+            Host,
+            Client
         }
     }
 }

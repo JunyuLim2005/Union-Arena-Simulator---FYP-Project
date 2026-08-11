@@ -29,8 +29,38 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(original.ExpectedRevision));
             Assert.That(roundTripped.Command.GetType(),
                 Is.EqualTo(command.GetType()));
+            Assert.That(CommandFields(roundTripped.Command),
+                Is.EqualTo(CommandFields(command)),
+                "Every command-specific field must survive the wire round-trip.");
             CollectionAssert.AreEqual(payload,
                 NetworkDtoMapper.SerializeCommand(roundTripped));
+        }
+
+        [Test]
+        public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
+        {
+            const string cardId = "UA44BT/EVA-1-080SR★";
+            var original = new MatchCommandEnvelope("match", "action", 4,
+                new PlayEventCommand(cardId, 2));
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                NetworkDtoMapper.SerializeCommand(original),
+                out MatchCommandEnvelope decoded), Is.True);
+            Assert.That(((PlayEventCommand)decoded.Command).HandInstanceId,
+                Is.EqualTo(cardId));
+        }
+
+        [Test]
+        public void InvalidUtf8CommandRejectsSafely()
+        {
+            byte[] invalidUtf8 =
+            {
+                (byte)'{', (byte)'"', (byte)'x', (byte)'"', (byte)':',
+                (byte)'"', 0xC3, 0x28, (byte)'"', (byte)'}'
+            };
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                invalidUtf8, out _), Is.False);
         }
 
         [Test]
@@ -246,6 +276,109 @@ namespace FYP.UA.Networking.Tests
                 "session", new[] { "b", "a" }));
             yield return new TestCaseData(new CancelOptionalChoiceCommand(
                 "session"));
+        }
+
+        private static IReadOnlyList<string> CommandFields(MatchCommand command)
+        {
+            switch (command)
+            {
+                case AdvancePhaseCommand _:
+                case PassBlockCommand _:
+                    return Array.Empty<string>();
+                case DecideMulliganCommand item:
+                    return new[] { "redraw:" + item.Redraw };
+                case DecideExtraDrawCommand item:
+                    return new[] { "draw:" + item.Draw };
+                case ResolveHandLimitCommand item:
+                    return SessionTokens(item.EffectSessionId,
+                        item.CandidateTokens);
+                case PlayCharacterCommand item:
+                    return PlayFields(item);
+                case PlayFieldCommand item:
+                    return PlayFields(item);
+                case PlayEventCommand item:
+                    return new[]
+                    {
+                        "hand:" + item.HandInstanceId,
+                        "slot:" + item.TargetSlot
+                    };
+                case RaidCommand item:
+                    return new[]
+                    {
+                        "hand:" + item.HandInstanceId,
+                        "target:" + item.TargetTopInstanceId,
+                        "replacement:" + item.ReplacementFrontInstanceId
+                    };
+                case MoveCardsCommand item:
+                    return item.Moves.Select((move, index) =>
+                            "move:" + index + ":" + move.TopInstanceId + ":" +
+                            (int)move.TargetZone + ":" + move.TargetSlot)
+                        .Concat(item.ReplacementInstanceIds.Select(
+                            (replacement, index) =>
+                                "replacement:" + index + ":" + replacement))
+                        .ToArray();
+                case DeclareAttackCommand item:
+                    return new[] { "attacker:" + item.AttackerInstanceId };
+                case DeclareBlockCommand item:
+                    return new[] { "blocker:" + item.BlockerInstanceId };
+                case SelectLifeCardsCommand item:
+                    return SessionTokens(item.EffectSessionId,
+                        item.CandidateTokens);
+                case OrderLifeTriggersCommand item:
+                    return SessionTokens(item.EffectSessionId,
+                        item.OrderedCandidateTokens);
+                case ResolveTriggerTargetCommand item:
+                    return new[]
+                    {
+                        "session:" + item.EffectSessionId,
+                        "target:" + item.TargetToken
+                    };
+                case ResolveRaidTriggerCommand item:
+                    return new[]
+                    {
+                        "session:" + item.EffectSessionId,
+                        "candidate:" + item.CandidateToken
+                    };
+                case ActivateMainCommand item:
+                    return new[] { "source:" + item.SourceInstanceId };
+                case ChooseOptionCommand item:
+                    return new[]
+                    {
+                        "session:" + item.EffectSessionId,
+                        "option:" + item.OptionToken
+                    };
+                case ChooseCardsCommand item:
+                    return SessionTokens(item.EffectSessionId,
+                        item.CandidateTokens);
+                case OrderCardsCommand item:
+                    return SessionTokens(item.EffectSessionId,
+                        item.CandidateTokens);
+                case CancelOptionalChoiceCommand item:
+                    return new[] { "session:" + item.EffectSessionId };
+                default:
+                    Assert.Fail("Missing semantic comparer for " +
+                        command.GetType().FullName);
+                    return Array.Empty<string>();
+            }
+        }
+
+        private static IReadOnlyList<string> PlayFields(
+            PlayFromHandCommand command)
+        {
+            return new[]
+            {
+                "hand:" + command.HandInstanceId,
+                "zone:" + (int)command.TargetZone,
+                "replacement:" + command.ReplacementInstanceId,
+                "slot:" + command.TargetSlot
+            };
+        }
+
+        private static IReadOnlyList<string> SessionTokens(string sessionId,
+            IReadOnlyList<string> tokens)
+        {
+            return new[] { "session:" + sessionId }.Concat(tokens.Select(
+                (token, index) => "token:" + index + ":" + token)).ToArray();
         }
 
         private static PlayerSnapshot RichSnapshot()

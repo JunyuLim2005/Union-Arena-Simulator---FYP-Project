@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 using NUnit.Framework;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -209,13 +211,175 @@ namespace FYP.UA.Networking.Tests
                 received = snapshot;
             coordinator.CommandRejected += reason => rejection = reason;
 
-            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+            transport.ReceiveSnapshot(0, NetworkDtoMapper.SerializeSnapshot(
                 expected, new PlayerId(1), Array.Empty<MatchEvent>()));
-            transport.ReceiveRejection(NetworkDtoMapper.SerializeRejection(
+            transport.ReceiveRejection(0, NetworkDtoMapper.SerializeRejection(
                 RejectReason.StaleRevision));
 
             Assert.That(received?.MatchId, Is.EqualTo(state.MatchId));
             Assert.That(rejection, Is.EqualTo(RejectReason.StaleRevision));
+        }
+
+        [Test]
+        public void LanServiceDoesNotExposeRawTransportSurface()
+        {
+            string[] forbidden =
+            {
+                "ServerClientId", "IsHost", "IsClient", "ClientConnected",
+                "ClientDisconnected", "CommandReceived", "SnapshotReceived",
+                "RejectionReceived", "SendCommandToServer", "SendSnapshot",
+                "SendRejection", "DisconnectClient"
+            };
+            string[] publicMembers = typeof(UALanConnectionService)
+                .GetMembers(BindingFlags.Instance | BindingFlags.Public |
+                    BindingFlags.DeclaredOnly)
+                .Select(item => item.Name)
+                .ToArray();
+
+            Assert.That(publicMembers.Intersect(forbidden), Is.Empty);
+        }
+
+        [Test]
+        public void ResultTransportEventsCarryNgoSenderIdentity()
+        {
+            EventInfo snapshot = typeof(IUALanTransport).GetEvent(
+                "SnapshotReceived");
+            EventInfo rejection = typeof(IUALanTransport).GetEvent(
+                "RejectionReceived");
+
+            Assert.That(snapshot.EventHandlerType,
+                Is.EqualTo(typeof(Action<ulong, byte[]>)));
+            Assert.That(rejection.EventHandlerType,
+                Is.EqualTo(typeof(Action<ulong, byte[]>)));
+        }
+
+        [Test]
+        public void LanServiceDefinesInternalNamedMessageLifecycleSeam()
+        {
+            Type seam = typeof(UALanConnectionService).Assembly.GetType(
+                "FYP.UA.Networking.IUANamedMessageChannel", false);
+
+            Assert.That(seam, Is.Not.Null);
+            Assert.That(seam.IsPublic, Is.False);
+        }
+
+        [Test]
+        public void LanServiceAcceptsNamedMessageChannelForLifecycleTesting()
+        {
+            ConstructorInfo seamConstructor = typeof(UALanConnectionService)
+                .GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new[]
+                    {
+                        typeof(NetworkManager), typeof(UnityTransport),
+                        typeof(IUANetworkStarter),
+                        typeof(IUANamedMessageChannel)
+                    }, null);
+
+            Assert.That(seamConstructor, Is.Not.Null);
+        }
+
+        [Test]
+        public void LanServiceRegistersAndUnregistersAllNgoNamedHandlers()
+        {
+            var gameObject = NewObject("handler-lifecycle");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            var service = new UALanConnectionService(manager, unityTransport,
+                new FakeNetworkStarter(), channel);
+
+            Assert.That(service.StartHost(8123), Is.True);
+            Assert.That(channel.RegisteredNames, Is.EquivalentTo(new[]
+            {
+                "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
+                "fyp.ua.rejection.v1"
+            }));
+
+            service.Dispose();
+
+            Assert.That(channel.UnregisteredNames, Is.EquivalentTo(new[]
+            {
+                "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
+                "fyp.ua.rejection.v1"
+            }));
+        }
+
+        [Test]
+        public void HostNamedHandlersRejectSpoofedResultsAndClientDirection()
+        {
+            var gameObject = NewObject("host-handler-direction");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel);
+            var transport = (IUALanTransport)service;
+            int commands = 0;
+            int snapshots = 0;
+            int rejections = 0;
+            transport.CommandReceived += (_, __) => commands++;
+            transport.SnapshotReceived += (_, __) => snapshots++;
+            transport.RejectionReceived += (_, __) => rejections++;
+            Assert.That(service.StartHost(8123), Is.True);
+
+            channel.Deliver("fyp.ua.command.v1", 7, new byte[] { 1 });
+            channel.Deliver("fyp.ua.snapshot.v1", 7, new byte[] { 1 });
+            channel.Deliver("fyp.ua.rejection.v1", 7, new byte[] { 1 });
+            channel.Deliver("fyp.ua.snapshot.v1", 0, new byte[] { 1 });
+            channel.Deliver("fyp.ua.rejection.v1", 0, new byte[] { 1 });
+
+            Assert.That(commands, Is.EqualTo(1));
+            Assert.That(snapshots, Is.EqualTo(1));
+            Assert.That(rejections, Is.EqualTo(1));
+            Assert.That(transport.SendCommandToServer(new byte[] { 1 }),
+                Is.False);
+            transport.SendSnapshot(7, new byte[] { 1 });
+            transport.SendRejection(7, new byte[] { 1 });
+            Assert.That(channel.SentNames, Is.EqualTo(new[]
+            {
+                "fyp.ua.snapshot.v1", "fyp.ua.rejection.v1"
+            }));
+        }
+
+        [Test]
+        public void ClientNamedHandlersAcceptOnlyServerResultsAndSendOnlyCommands()
+        {
+            var gameObject = NewObject("client-handler-direction");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel);
+            var transport = (IUALanTransport)service;
+            int commands = 0;
+            int snapshots = 0;
+            int rejections = 0;
+            transport.CommandReceived += (_, __) => commands++;
+            transport.SnapshotReceived += (_, __) => snapshots++;
+            transport.RejectionReceived += (_, __) => rejections++;
+            Assert.That(service.StartClient("127.0.0.1", 8123), Is.True);
+
+            channel.Deliver("fyp.ua.command.v1", 0, new byte[] { 1 });
+            channel.Deliver("fyp.ua.snapshot.v1", 9, new byte[] { 1 });
+            channel.Deliver("fyp.ua.rejection.v1", 9, new byte[] { 1 });
+            channel.Deliver("fyp.ua.snapshot.v1", 0, new byte[] { 1 });
+            channel.Deliver("fyp.ua.rejection.v1", 0, new byte[] { 1 });
+
+            Assert.That(commands, Is.Zero);
+            Assert.That(snapshots, Is.EqualTo(1));
+            Assert.That(rejections, Is.EqualTo(1));
+            Assert.That(transport.SendCommandToServer(new byte[] { 1 }),
+                Is.True);
+            transport.SendSnapshot(7, new byte[] { 1 });
+            transport.SendRejection(7, new byte[] { 1 });
+            Assert.That(channel.SentNames,
+                Is.EqualTo(new[] { "fyp.ua.command.v1" }));
         }
 
         [Test]
@@ -227,8 +391,9 @@ namespace FYP.UA.Networking.Tests
             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
             manager.NetworkConfig = new NetworkConfig();
             var starter = new FakeNetworkStarter();
+            var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
-                unityTransport, starter);
+                unityTransport, starter, channel);
 
             Assert.That(service.StartHost(8123), Is.True);
             Assert.That(manager.NetworkConfig.NetworkTransport,
@@ -238,10 +403,22 @@ namespace FYP.UA.Networking.Tests
             Assert.That(unityTransport.ConnectionData.ServerListenAddress,
                 Is.EqualTo("0.0.0.0"));
             Assert.That(unityTransport.ConnectionData.Port, Is.EqualTo(8123));
-            Assert.That(service.StartClient("192.168.1.42", 9000), Is.True);
-            Assert.That(unityTransport.ConnectionData.Address,
+            Assert.That(service.StartClient("192.168.1.42", 9000), Is.False);
+
+            var clientObject = NewObject("lan-client-service");
+            UnityTransport clientTransport =
+                clientObject.AddComponent<UnityTransport>();
+            NetworkManager clientManager =
+                clientObject.AddComponent<NetworkManager>();
+            clientManager.NetworkConfig = new NetworkConfig();
+            using var clientService = new UALanConnectionService(clientManager,
+                clientTransport, new FakeNetworkStarter(),
+                new RecordingNamedMessageChannel());
+            Assert.That(clientService.StartClient("192.168.1.42", 9000),
+                Is.True);
+            Assert.That(clientTransport.ConnectionData.Address,
                 Is.EqualTo("192.168.1.42"));
-            Assert.That(unityTransport.ConnectionData.Port, Is.EqualTo(9000));
+            Assert.That(clientTransport.ConnectionData.Port, Is.EqualTo(9000));
         }
 
         [Test]
@@ -312,6 +489,47 @@ namespace FYP.UA.Networking.Tests
             public bool StartClient() => true;
         }
 
+        internal sealed class RecordingNamedMessageChannel :
+            IUANamedMessageChannel
+        {
+            private readonly Dictionary<string,
+                CustomMessagingManager.HandleNamedMessageDelegate> handlers =
+                new Dictionary<string,
+                    CustomMessagingManager.HandleNamedMessageDelegate>();
+
+            public IReadOnlyCollection<string> RegisteredNames => handlers.Keys;
+            public List<string> UnregisteredNames { get; } = new List<string>();
+            public List<string> SentNames { get; } = new List<string>();
+
+            public void Register(string name,
+                CustomMessagingManager.HandleNamedMessageDelegate handler)
+            {
+                handlers.Add(name, handler);
+            }
+
+            public void Unregister(string name)
+            {
+                handlers.Remove(name);
+                UnregisteredNames.Add(name);
+            }
+
+            public void Send(string name, ulong clientId,
+                FastBufferWriter writer, NetworkDelivery delivery)
+            {
+                SentNames.Add(name);
+            }
+
+            public void Deliver(string name, ulong senderClientId,
+                byte[] payload)
+            {
+                Assert.That(handlers.TryGetValue(name,
+                    out CustomMessagingManager.HandleNamedMessageDelegate
+                        handler), Is.True, "Handler was not registered: " + name);
+                using var reader = new FastBufferReader(payload, Allocator.Temp);
+                handler(senderClientId, reader);
+            }
+        }
+
         internal sealed class FakeLanTransport : IUALanTransport
         {
             public ulong ServerClientId => 0;
@@ -327,8 +545,8 @@ namespace FYP.UA.Networking.Tests
             public event Action<ulong> ClientConnected;
             public event Action<ulong> ClientDisconnected;
             public event Action<ulong, byte[]> CommandReceived;
-            public event Action<byte[]> SnapshotReceived;
-            public event Action<byte[]> RejectionReceived;
+            public event Action<ulong, byte[]> SnapshotReceived;
+            public event Action<ulong, byte[]> RejectionReceived;
 
             public bool StartHost(ushort port)
             {
@@ -371,11 +589,12 @@ namespace FYP.UA.Networking.Tests
             public void ReceiveCommand(ulong clientId, byte[] payload) =>
                 CommandReceived?.Invoke(clientId, payload);
 
-            public void ReceiveSnapshot(byte[] payload) =>
-                SnapshotReceived?.Invoke(payload);
+            public void ReceiveSnapshot(ulong senderClientId, byte[] payload) =>
+                SnapshotReceived?.Invoke(senderClientId, payload);
 
-            public void ReceiveRejection(byte[] payload) =>
-                RejectionReceived?.Invoke(payload);
+            public void ReceiveRejection(ulong senderClientId,
+                byte[] payload) =>
+                RejectionReceived?.Invoke(senderClientId, payload);
 
             public void ClearDeliveries()
             {

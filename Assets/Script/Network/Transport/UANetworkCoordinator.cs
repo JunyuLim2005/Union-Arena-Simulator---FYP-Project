@@ -188,18 +188,20 @@ namespace FYP.UA.Networking
                 NetworkDtoMapper.SerializeRejection(reason));
         }
 
-        private void HandleSnapshot(byte[] payload)
+        private void HandleSnapshot(ulong senderConnectionId, byte[] payload)
         {
-            if (disposed || !NetworkDtoMapper.TryDeserializeSnapshot(payload,
+            if (disposed || senderConnectionId != transport.ServerClientId ||
+                !NetworkDtoMapper.TryDeserializeSnapshot(payload,
                     out PlayerSnapshot snapshot,
                     out IReadOnlyList<MatchEvent> events))
                 return;
             SnapshotReceived?.Invoke(snapshot, events);
         }
 
-        private void HandleRejection(byte[] payload)
+        private void HandleRejection(ulong senderConnectionId, byte[] payload)
         {
-            if (disposed || !NetworkDtoMapper.TryDeserializeRejection(payload,
+            if (disposed || senderConnectionId != transport.ServerClientId ||
+                !NetworkDtoMapper.TryDeserializeRejection(payload,
                     out RejectReason reason))
                 return;
             CommandRejected?.Invoke(reason);

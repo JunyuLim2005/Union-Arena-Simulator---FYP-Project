@@ -22,6 +22,12 @@ namespace FYP.UA.Networking
             NetworkDelivery delivery);
     }
 
+    internal interface IUANgoSceneAdapter
+    {
+        SceneEventProgressStatus LoadScene(string sceneName,
+            LoadSceneMode mode);
+    }
+
     internal interface IUALanTransport : IDisposable
     {
         ulong ServerClientId { get; }
@@ -54,6 +60,7 @@ namespace FYP.UA.Networking
         private readonly UnityTransport unityTransport;
         private readonly IUANetworkStarter starter;
         private readonly IUANamedMessageChannel injectedChannel;
+        private readonly IUANgoSceneAdapter sceneAdapter;
         private IUANamedMessageChannel channel;
         private event Action<ulong> clientConnected;
         private event Action<ulong> clientDisconnected;
@@ -69,24 +76,42 @@ namespace FYP.UA.Networking
             : this(networkManager, FindTransport(networkManager),
                 networkManager == null
                     ? null
-                    : new NetworkManagerStarter(networkManager))
+                    : new NetworkManagerStarter(networkManager), null,
+                networkManager == null
+                    ? null
+                    : new NetworkManagerSceneAdapter(networkManager))
         {
         }
 
         internal UALanConnectionService(NetworkManager networkManager,
             UnityTransport unityTransport, IUANetworkStarter starter)
-            : this(networkManager, unityTransport, starter, null)
+            : this(networkManager, unityTransport, starter, null,
+                networkManager == null
+                    ? null
+                    : new NetworkManagerSceneAdapter(networkManager))
         {
         }
 
         internal UALanConnectionService(NetworkManager networkManager,
             UnityTransport unityTransport, IUANetworkStarter starter,
             IUANamedMessageChannel namedMessageChannel)
+            : this(networkManager, unityTransport, starter,
+                namedMessageChannel, networkManager == null
+                    ? null
+                    : new NetworkManagerSceneAdapter(networkManager))
+        {
+        }
+
+        internal UALanConnectionService(NetworkManager networkManager,
+            UnityTransport unityTransport, IUANetworkStarter starter,
+            IUANamedMessageChannel namedMessageChannel,
+            IUANgoSceneAdapter sceneAdapter)
         {
             this.networkManager = networkManager;
             this.unityTransport = unityTransport;
             this.starter = starter;
             injectedChannel = namedMessageChannel;
+            this.sceneAdapter = sceneAdapter;
         }
 
         ulong IUALanTransport.ServerClientId => NetworkManager.ServerClientId;
@@ -224,10 +249,10 @@ namespace FYP.UA.Networking
         bool IUARoomTransport.TryLoadScene(string sceneName)
         {
             if (role != ConnectionRole.Host ||
-                string.IsNullOrWhiteSpace(sceneName) ||
-                networkManager?.SceneManager == null)
+                sceneName != UANetworkRoomSession.BattleSceneName ||
+                sceneAdapter == null)
                 return false;
-            return networkManager.SceneManager.LoadScene(sceneName,
+            return sceneAdapter.LoadScene(sceneName,
                 LoadSceneMode.Single) == SceneEventProgressStatus.Started;
         }
 
@@ -405,6 +430,24 @@ namespace FYP.UA.Networking
 
             public bool StartHost() => manager.StartHost();
             public bool StartClient() => manager.StartClient();
+        }
+
+        private sealed class NetworkManagerSceneAdapter : IUANgoSceneAdapter
+        {
+            private readonly NetworkManager manager;
+
+            internal NetworkManagerSceneAdapter(NetworkManager manager)
+            {
+                this.manager = manager;
+            }
+
+            public SceneEventProgressStatus LoadScene(string sceneName,
+                LoadSceneMode mode)
+            {
+                return manager.SceneManager == null
+                    ? SceneEventProgressStatus.SceneManagementNotEnabled
+                    : manager.SceneManager.LoadScene(sceneName, mode);
+            }
         }
 
         private sealed class NgoNamedMessageChannel : IUANamedMessageChannel

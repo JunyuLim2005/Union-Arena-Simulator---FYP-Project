@@ -10,6 +10,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FYP.UA.Networking.Tests
 {
@@ -422,6 +423,83 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LanServiceHostUsesExactNgoSceneRequestAndOnlyStartedSucceeds()
+        {
+            var gameObject = NewObject("host-scene-adapter");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var sceneAdapter = new RecordingNgoSceneAdapter();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(),
+                new RecordingNamedMessageChannel(), sceneAdapter);
+            var roomTransport = (IUARoomTransport)service;
+            Assert.That(service.StartHost(8123), Is.True);
+
+            Assert.That(roomTransport.TryLoadScene("wrong scene"), Is.False);
+            Assert.That(sceneAdapter.Requests, Is.Empty);
+            sceneAdapter.Result = SceneEventProgressStatus.Started;
+            Assert.That(roomTransport.TryLoadScene(
+                UANetworkRoomSession.BattleSceneName), Is.True);
+            Assert.That(sceneAdapter.Requests.Single(), Is.EqualTo(
+                (UANetworkRoomSession.BattleSceneName,
+                    LoadSceneMode.Single)));
+
+            sceneAdapter.Result = SceneEventProgressStatus.SceneEventInProgress;
+            Assert.That(roomTransport.TryLoadScene(
+                UANetworkRoomSession.BattleSceneName), Is.False);
+        }
+
+        [Test]
+        public void LanServiceClientCannotSendHostRoomMessageOrLoadNgoScene()
+        {
+            var gameObject = NewObject("client-room-adapter");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            var sceneAdapter = new RecordingNgoSceneAdapter
+            {
+                Result = SceneEventProgressStatus.Started
+            };
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel,
+                sceneAdapter);
+            var roomTransport = (IUARoomTransport)service;
+            Assert.That(service.StartClient("127.0.0.1", 8123), Is.True);
+
+            Assert.That(roomTransport.SendRoomMessage(7,
+                UARoomMessage.Ready(1)), Is.False);
+            Assert.That(roomTransport.TryLoadScene(
+                UANetworkRoomSession.BattleSceneName), Is.False);
+            Assert.That(sceneAdapter.Requests, Is.Empty);
+            Assert.That(channel.SentNames, Is.Empty);
+        }
+
+        [Test]
+        public void LanServiceHostRoomSendReportsNamedMessageInitiation()
+        {
+            var gameObject = NewObject("host-room-send");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel,
+                new RecordingNgoSceneAdapter());
+            var roomTransport = (IUARoomTransport)service;
+            Assert.That(service.StartHost(8123), Is.True);
+
+            Assert.That(roomTransport.SendRoomMessage(7,
+                UARoomMessage.Ready(1)), Is.True);
+            Assert.That(channel.SentNames,
+                Is.EqualTo(new[] { "fyp.ua.room.v1" }));
+        }
+
+        [Test]
         public void LanServiceFailsCleanlyForInvalidOrMissingConfiguration()
         {
             using var missing = new UALanConnectionService(null);
@@ -487,6 +565,20 @@ namespace FYP.UA.Networking.Tests
         {
             public bool StartHost() => true;
             public bool StartClient() => true;
+        }
+
+        internal sealed class RecordingNgoSceneAdapter : IUANgoSceneAdapter
+        {
+            public SceneEventProgressStatus Result { get; set; }
+            public List<(string SceneName, LoadSceneMode Mode)> Requests
+                { get; } = new List<(string, LoadSceneMode)>();
+
+            public SceneEventProgressStatus LoadScene(string sceneName,
+                LoadSceneMode mode)
+            {
+                Requests.Add((sceneName, mode));
+                return Result;
+            }
         }
 
         internal sealed class RecordingNamedMessageChannel :

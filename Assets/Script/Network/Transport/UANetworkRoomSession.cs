@@ -164,7 +164,10 @@ namespace FYP.UA.Networking
                 return false;
             try
             {
-                using var text = new StringReader(StrictUtf8.GetString(payload));
+                string json = StrictUtf8.GetString(payload);
+                if (!HasStandardJsonLexicalForm(json))
+                    return false;
+                using var text = new StringReader(json);
                 using var reader = new JsonTextReader(text)
                 {
                     DateParseHandling = DateParseHandling.None
@@ -194,6 +197,47 @@ namespace FYP.UA.Networking
                 message = null;
                 return false;
             }
+        }
+
+        private static bool HasStandardJsonLexicalForm(string json)
+        {
+            bool inString = false;
+            bool escaped = false;
+            char lastSignificant = '\0';
+            foreach (char current in json)
+            {
+                if (inString)
+                {
+                    if (escaped)
+                    {
+                        escaped = false;
+                        continue;
+                    }
+                    if (current == '\\')
+                    {
+                        escaped = true;
+                        continue;
+                    }
+                    if (current == '"')
+                        inString = false;
+                    continue;
+                }
+                if (current == '"')
+                {
+                    inString = true;
+                    lastSignificant = current;
+                    continue;
+                }
+                if (char.IsWhiteSpace(current))
+                    continue;
+                if (current == '/')
+                    return false;
+                if ((current == '}' || current == ']') &&
+                    lastSignificant == ',')
+                    return false;
+                lastSignificant = current;
+            }
+            return !inString && !escaped;
         }
 
         private static bool Valid(UARoomMessage message)

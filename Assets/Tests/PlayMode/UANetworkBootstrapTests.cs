@@ -305,6 +305,31 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RoomCodecRejectsJsonComments()
+        {
+            AssertRejected("{\"version\":1,/*comment*/" +
+                "\"kind\":2,\"seat\":1}");
+        }
+
+        [Test]
+        public void RoomCodecRejectsTrailingComma()
+        {
+            AssertRejected("{\"version\":1,\"kind\":2,\"seat\":1,}");
+        }
+
+        [Test]
+        public void RoomCodecAllowsCommentMarkersInsideJsonStrings()
+        {
+            byte[] payload = UARoomMessageCodec.Serialize(
+                UARoomMessage.Error(1, "literal /* comment */ and ,}"));
+
+            Assert.That(UARoomMessageCodec.TryDeserialize(payload,
+                out UARoomMessage decoded), Is.True);
+            Assert.That(decoded.Status, Is.EqualTo(
+                "literal /* comment */ and ,}"));
+        }
+
+        [Test]
         public void RoomTransportReportsDeliveryAndOwnsHostSceneTransitionSeam()
         {
             MethodInfo send = typeof(IUARoomTransport).GetMethod(

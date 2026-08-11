@@ -30,6 +30,12 @@ public class UABattleInfoUI : MonoBehaviour
 
     private void Refresh(bool force)
     {
+        UABattleManager battleManager =
+            FindFirstObjectByType<UABattleManager>();
+        if (battleManager != null &&
+            battleManager.IsAuthoritativePresentation)
+            return;
+
         if (ruleManager == null)
             return;
 

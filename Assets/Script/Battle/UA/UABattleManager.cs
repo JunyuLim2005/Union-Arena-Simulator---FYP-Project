@@ -3,9 +3,18 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using UnityEngine.UI;
+using FYP.UA.MatchCore;
 
 public class UABattleManager : BaseBattleManager<UACardTemplate>
 {
+    [Header("Authoritative Presentation")]
+    [SerializeField] private UAInputCommandAdapter inputCommandAdapter;
+
+    public UAInputCommandAdapter InputCommandAdapter => inputCommandAdapter;
+
+    public bool IsAuthoritativePresentation =>
+        inputCommandAdapter != null && inputCommandAdapter.AuthoritativeMode;
+
     [Header("UA 核心组件接入")]
     public UADeckManager uaDeckManager;      // 拖入场景中的 UADeckManager 组件
     public string deckNameToLoad = "我的主打卡组"; // 你在组卡界面保存的卡组 JSON 文件名（不需要加 .json 后缀）
@@ -27,6 +36,15 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     protected override void Update()
     {
+        if (IsAuthoritativePresentation)
+        {
+            if (Input.GetKeyDown(KeyCode.Return))
+                inputCommandAdapter.RequestInitialization();
+            if (Input.GetKeyDown(KeyCode.Space))
+                inputCommandAdapter.RequestDraw();
+            return;
+        }
+
         // 【按回车键 Enter】：初始化对战
         if (Input.GetKeyDown(KeyCode.Return))
         {
@@ -45,6 +63,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     /// </summary>
     public void InitializeMatch()
     {
+        if (IsAuthoritativePresentation)
+        {
+            inputCommandAdapter.RequestInitialization();
+            return;
+        }
+
         if (uaDeckManager == null)
         {
             Debug.LogError("[战场] 未绑定 UADeckManager，无法加载真实卡组！");
@@ -177,6 +201,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     /// </summary>
     public void DrawSingleCard()
     {
+        if (IsAuthoritativePresentation)
+        {
+            inputCommandAdapter.RequestDraw();
+            return;
+        }
+
         if (topDeckTransaction != null &&
             topDeckTransaction.HasActiveSession)
         {
@@ -279,6 +309,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public UATopDeckLookSession BeginTopDeckLook(int amount)
     {
+        if (IsAuthoritativePresentation)
+        {
+            throw new System.InvalidOperationException(
+                "Top-deck choices are driven by authoritative EffectSession commands.");
+        }
+
         EnsureTopDeckTransaction();
         UATopDeckLookSession session = topDeckTransaction.Begin(amount);
 
@@ -308,6 +344,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         IReadOnlyList<UATopDeckCardRef> orderedTopCards,
         out string error)
     {
+        if (IsAuthoritativePresentation)
+        {
+            error = "Top-deck choices are authoritative command intents.";
+            return false;
+        }
+
         EnsureTopDeckTransaction();
 
         if (!topDeckTransaction.TryCommit(
@@ -335,6 +377,12 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         UATopDeckSearchCommitRequest request,
         out string error)
     {
+        if (IsAuthoritativePresentation)
+        {
+            error = "Top-deck searches are authoritative command intents.";
+            return false;
+        }
+
         EnsureTopDeckTransaction();
         UATopDeckSearchCommitWorkflow workflow = new(
             runtimeDeck,
@@ -393,6 +441,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public bool CancelTopDeckLook(UATopDeckLookSession session)
     {
+        if (IsAuthoritativePresentation)
+            return false;
+
         return topDeckTransaction != null &&
                topDeckTransaction.Cancel(session);
     }
@@ -440,6 +491,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void MoveHandCardToGraveyard(UABattleCardUI card)
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         if (card == null || card.CardData == null)
             return;
 
@@ -453,6 +507,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void MoveCardToRemoveArea(UACardTemplate cardData)
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         if (cardData == null)
             return;
 
@@ -465,6 +522,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void NotifyZoneChanged()
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         OnZoneChanged?.Invoke();
     }
 
@@ -550,12 +610,30 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void PlaceCardInSlot(UABattleCardUI card, Transform slot)
     {
+        if (IsAuthoritativePresentation)
+        {
+            string instanceId = InstanceId(card);
+            if (instanceId != null)
+                inputCommandAdapter.RequestPlayCharacter(
+                    instanceId, TargetZone(slot));
+            return;
+        }
+
         SnapCardToSlot(card, slot);
         RecalculatePlayerEnergy();
     }
 
     public bool TryMoveCardToOtherLine(UABattleCardUI card)
     {
+        if (IsAuthoritativePresentation)
+        {
+            string instanceId = InstanceId(card);
+            if (instanceId != null)
+                inputCommandAdapter.RequestMove(instanceId,
+                    OppositeZone(card != null ? card.transform : null));
+            return false;
+        }
+
         if (card == null)
             return false;
 
@@ -645,6 +723,15 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void PerformGenericRaid(UABattleCardUI raidCard, UABattleCardUI baseCard, System.Action onRaidCompleted = null)
     {
+        if (IsAuthoritativePresentation)
+        {
+            string raidId = InstanceId(raidCard);
+            string targetId = InstanceId(baseCard);
+            if (raidId != null && targetId != null)
+                inputCommandAdapter.RequestRaid(raidId, targetId);
+            return;
+        }
+
         if (raidCard == null || baseCard == null) return;
 
         // 1. 状态继承 (State Inheritance)
@@ -678,6 +765,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     /// </summary>
     public void ReturnFieldCardToHand(UABattleCardUI card)
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         if (card == null) return;
 
         LayoutElement layoutElement = card.GetComponent<LayoutElement>();
@@ -703,6 +793,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     /// </summary>
     public void MoveFieldCardToGraveyard(UABattleCardUI card)
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         if (card == null || card.CardData == null) return;
 
         graveyardCards.Add(card.CardData);
@@ -716,6 +809,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     //Energy
     public void RecalculatePlayerEnergy()
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         List<UACardTemplate> energyCards = new();
 
         if (playerEnergyLineArea != null)
@@ -744,6 +840,15 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public bool TryManualMoveCardToSlot(UABattleCardUI card, Transform targetSlot)
     {
+        if (IsAuthoritativePresentation)
+        {
+            string instanceId = InstanceId(card);
+            if (instanceId != null)
+                inputCommandAdapter.RequestMove(instanceId,
+                    TargetZone(targetSlot));
+            return false;
+        }
+
         if (card == null || targetSlot == null)
             return false;
 
@@ -797,6 +902,9 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
 
     public void RefreshAllFieldCardsAtEndPhase()
     {
+        if (IsAuthoritativePresentation)
+            return;
+
         List<UABattleCardUI> cards = GetFieldCards(UATargetOwner.Self);
 
         foreach (UABattleCardUI card in cards)
@@ -810,5 +918,42 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         }
 
         Debug.Log("[EndPhase] All field cards are active. End of turn modifiers cleared.");
+    }
+
+    public override void DrawStartingHand()
+    {
+        if (IsAuthoritativePresentation)
+        {
+            inputCommandAdapter.RequestInitialization();
+            return;
+        }
+        base.DrawStartingHand();
+    }
+
+    private static string InstanceId(UABattleCardUI card)
+    {
+        if (card == null || string.IsNullOrWhiteSpace(card.PresentationKey))
+            return null;
+        const string prefix = "instance:";
+        return card.PresentationKey.StartsWith(prefix,
+            System.StringComparison.Ordinal)
+            ? card.PresentationKey.Substring(prefix.Length)
+            : null;
+    }
+
+    private CardZone TargetZone(Transform target)
+    {
+        Transform line = GetCurrentLine(target);
+        return line == playerEnergyLineArea || line == opponentEnergyLineArea
+            ? CardZone.EnergyLine
+            : CardZone.FrontLine;
+    }
+
+    private CardZone OppositeZone(Transform card)
+    {
+        Transform line = GetCurrentLine(card);
+        return line == playerFrontLineArea || line == opponentFrontLineArea
+            ? CardZone.EnergyLine
+            : CardZone.FrontLine;
     }
 }

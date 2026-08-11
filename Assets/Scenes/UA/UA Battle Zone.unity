@@ -369,6 +369,8 @@ RectTransform:
   - {fileID: 1734256253}
   - {fileID: 2072876895}
   - {fileID: 123982057}
+  - {fileID: 2100000101}
+  - {fileID: 2100000201}
   m_Father: {fileID: 175413471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -1017,7 +1019,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -1865,6 +1867,7 @@ RectTransform:
   m_Children:
   - {fileID: 1893430241}
   - {fileID: 635815698}
+  - {fileID: 962127261}
   m_Father: {fileID: 418874358}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -2620,6 +2623,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 5
 --- !u!1 &462712360
 GameObject:
   m_ObjectHideFlags: 0
@@ -3248,6 +3252,7 @@ RectTransform:
   m_Children:
   - {fileID: 818627254}
   - {fileID: 1334628958}
+  - {fileID: 1461014158}
   m_Father: {fileID: 1690572904}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -4358,6 +4363,41 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 891547882}
   m_CullTransparentMesh: 1
+--- !u!1 &962127260
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 962127261}
+  m_Layer: 0
+  m_Name: AuthoritativeCandidates
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &962127261
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 962127260}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 376464333}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &968772454
 GameObject:
   m_ObjectHideFlags: 0
@@ -5375,6 +5415,11 @@ GameObject:
   - component: {fileID: 1195515412}
   - component: {fileID: 1195515413}
   - component: {fileID: 1195515414}
+  - component: {fileID: 1195515415}
+  - component: {fileID: 1195515416}
+  - component: {fileID: 1195515417}
+  - component: {fileID: 1195515418}
+  - component: {fileID: 1195515419}
   m_Layer: 0
   m_Name: UABattleManager
   m_TagString: Untagged
@@ -5397,6 +5442,7 @@ MonoBehaviour:
   playerHandArea: {fileID: 1572734673}
   battleCardPrefab: {fileID: 4593304408140867547, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}
   testDeckIds: []
+  inputCommandAdapter: {fileID: 1195515415}
   uaDeckManager: {fileID: 1195515411}
   deckNameToLoad: Eva Red
   playerLifeArea: {fileID: 367761902}
@@ -5481,6 +5527,102 @@ MonoBehaviour:
   battleManager: {fileID: 1195515409}
   selectionModal: {fileID: 376464336}
   targetResolver: {fileID: 322199330}
+--- !u!114 &1195515415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 853c8fb0b3da43baa76628546265ec10, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: FYP.UA.Presentation::UAInputCommandAdapter
+  authoritativeMode: 1
+  configuredLocalSeat: 0
+  localCardTypeResolverProvider: {fileID: 1195515419}
+--- !u!114 &1195515416
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4979285cb424a75a4535f6c1555a8ab, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: FYP.UA.Presentation::UAEffectSessionPresenter
+  sessionRoot: {fileID: 376464332}
+  sessionSummaryText: {fileID: 504862513}
+  inputAdapter: {fileID: 1195515415}
+  candidateRoot: {fileID: 962127261}
+  submitButton: {fileID: 830026349}
+  cancelButton: {fileID: 1667694769}
+--- !u!114 &1195515417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2bd94029f1754312a729e2928810cc95, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: FYP.UA.Presentation::UABattlePresenter
+  localPlayerSeat: 0
+  inputAdapter: {fileID: 1195515415}
+  effectSessionPresenter: {fileID: 1195515416}
+  cardPrefab: {fileID: 4593304408140867547, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}
+  definitionArtResolverProvider: {fileID: 1195515419}
+  playerHand: {fileID: 1572734673}
+  playerLife: {fileID: 367761902}
+  playerRevealedLife: {fileID: 367761902}
+  playerFrontLine: {fileID: 1843272166}
+  playerEnergyLine: {fileID: 335691035}
+  playerOutside: {fileID: 221811786}
+  playerRemoved: {fileID: 1476452185}
+  opponentHand: {fileID: 420555276}
+  opponentLife: {fileID: 1445914933}
+  opponentRevealedLife: {fileID: 1445914933}
+  opponentFrontLine: {fileID: 1801900168}
+  opponentEnergyLine: {fileID: 1583046690}
+  opponentOutside: {fileID: 2100000101}
+  opponentRemoved: {fileID: 2100000201}
+  localActionPointsText: {fileID: 818627255}
+  opponentActionPointsText: {fileID: 1461014159}
+  matchStatusText: {fileID: 1427418195}
+  eventLogText: {fileID: 264487880}
+--- !u!114 &1195515418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e38b36653d6245f981c41ae31ef7838e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: FYP.UA.Presentation::UAInMemoryMatchHost
+  inputAdapter: {fileID: 1195515415}
+  battlePresenter: {fileID: 1195515417}
+  effectSessionPresenter: {fileID: 1195515416}
+  localPlayerSeat: 0
+--- !u!114 &1195515419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1790a0a8d5d34b37a281eb193acaff82, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UACardDefinitionArtResolverAdapter
 --- !u!1 &1201438436
 GameObject:
   m_ObjectHideFlags: 0
@@ -5570,6 +5712,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 5
 --- !u!1 &1204039536
 GameObject:
   m_ObjectHideFlags: 0
@@ -6271,7 +6414,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -6450,6 +6593,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 5
 --- !u!1 &1346917319
 GameObject:
   m_ObjectHideFlags: 0
@@ -7628,6 +7772,143 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1457797491}
   m_CullTransparentMesh: 1
+--- !u!1 &1461014157
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1461014158}
+  - component: {fileID: 1461014160}
+  - component: {fileID: 1461014159}
+  m_Layer: 5
+  m_Name: Opponent Action Points
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1461014158
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1461014157}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 653913007}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 30}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1461014159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1461014157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: AP 0/0
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 36
+  m_fontSizeBase: 36
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 1
+  m_VerticalAlignment: 256
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656b
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &1461014160
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1461014157}
+  m_CullTransparentMesh: 1
 --- !u!1 &1470720103
 GameObject:
   m_ObjectHideFlags: 0
@@ -8554,6 +8835,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 4
 --- !u!224 &1561559572 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7883473945003046069, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}
@@ -10764,6 +11046,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 5
 --- !u!1 &1801900167
 GameObject:
   m_ObjectHideFlags: 0
@@ -12139,6 +12422,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 4
 --- !u!1001 &2055388267
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12552,6 +12836,77 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 4
+--- !u!1 &2100000100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2100000101}
+  m_Layer: 5
+  m_Name: Opponent Outside Area
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2100000101
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2100000100}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 69011966}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 1158, y: -160}
+  m_SizeDelta: {x: 100, y: 140}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &2100000200
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2100000201}
+  m_Layer: 5
+  m_Name: Opponent Removed Area
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2100000201
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2100000200}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 69011966}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 385, y: -160}
+  m_SizeDelta: {x: 100, y: 140}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &2110425586
 GameObject:
   m_ObjectHideFlags: 0
@@ -12641,6 +12996,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAFieldSlot
   battleManager: {fileID: 1195515409}
+  targetZone: 4
 --- !u!224 &2125318207 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7883473945003046069, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}

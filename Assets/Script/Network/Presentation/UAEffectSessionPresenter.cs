@@ -1,0 +1,290 @@
+using FYP.UA.MatchCore;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+public sealed class UAEffectSessionPresenter : MonoBehaviour
+{
+    [SerializeField] private GameObject sessionRoot;
+    [SerializeField] private UnityEngine.Object sessionSummaryText;
+    [SerializeField] private UAInputCommandAdapter inputAdapter;
+    [SerializeField] private Transform candidateRoot;
+    [SerializeField] private Button submitButton;
+    [SerializeField] private Button cancelButton;
+
+    private EffectSessionSnapshot currentSession;
+    private readonly List<string> selectedTokens = new();
+    private Button wiredSubmitButton;
+    private Button wiredCancelButton;
+
+    internal void ApplySnapshot(EffectSessionSnapshot session,
+        PlayerId localPlayer)
+    {
+        currentSession = session != null && session.Owner == localPlayer
+            ? session
+            : null;
+        selectedTokens.Clear();
+        if (sessionRoot != null)
+            sessionRoot.SetActive(currentSession != null);
+        ReconcileCandidates();
+        WireButtons();
+        UpdateButtonState();
+        SetText(currentSession == null
+            ? string.Empty
+            : $"{currentSession.StepId} " +
+              $"({currentSession.MinimumSelections}-" +
+              $"{currentSession.MaximumSelections})");
+    }
+
+    public void ChooseOption(string candidateToken)
+    {
+        if (currentSession == null)
+            return;
+        inputAdapter?.RequestEffectOption(currentSession.Id, candidateToken);
+    }
+
+    public void CancelOptional()
+    {
+        if (currentSession == null || !currentSession.IsOptional)
+            return;
+        inputAdapter?.RequestCancelOptionalEffect(currentSession.Id);
+    }
+
+    public void ChooseCards(IEnumerable<string> candidateTokens)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestEffectCards(currentSession.Id, candidateTokens);
+    }
+
+    public void OrderCards(IEnumerable<string> candidateTokens)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestEffectOrder(currentSession.Id, candidateTokens);
+    }
+
+    public void SelectLifeCards(IEnumerable<string> candidateTokens)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestSelectLifeCards(currentSession.Id,
+                candidateTokens);
+    }
+
+    public void OrderLifeTriggers(IEnumerable<string> candidateTokens)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestOrderLifeTriggers(currentSession.Id,
+                candidateTokens);
+    }
+
+    public void ResolveTriggerTarget(string candidateToken)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestResolveTriggerTarget(currentSession.Id,
+                candidateToken);
+    }
+
+    public void ResolveRaidTrigger(string candidateToken)
+    {
+        if (currentSession != null)
+            inputAdapter?.RequestResolveRaidTrigger(currentSession.Id,
+                candidateToken);
+    }
+
+    public void SubmitSelection()
+    {
+        if (!CanSubmitSelection())
+            return;
+
+        if (currentSession.RuleId ==
+            EffectSessionKind.LifeDamageSelection.ToString())
+        {
+            SelectLifeCards(selectedTokens);
+        }
+        else if (currentSession.RuleId ==
+            EffectSessionKind.LifeTriggerOrder.ToString())
+        {
+            OrderLifeTriggers(selectedTokens);
+        }
+        else if (currentSession.RuleId ==
+            EffectSessionKind.ActiveTriggerTarget.ToString() ||
+            currentSession.RuleId ==
+            EffectSessionKind.ColorTriggerTarget.ToString() ||
+            currentSession.RuleId ==
+            EffectSessionKind.SpecialTriggerTarget.ToString())
+        {
+            ResolveTriggerTarget(selectedTokens[0]);
+        }
+        else if (currentSession.RuleId ==
+            EffectSessionKind.RaidTriggerChoice.ToString())
+        {
+            ResolveRaidTrigger(selectedTokens[0]);
+        }
+        else if (currentSession.ChoiceKind == EffectChoiceKind.Option)
+        {
+            ChooseOption(selectedTokens[0]);
+        }
+        else if (currentSession.ChoiceKind == EffectChoiceKind.Cards)
+        {
+            ChooseCards(selectedTokens);
+        }
+        else if (currentSession.ChoiceKind == EffectChoiceKind.OrderCards)
+        {
+            OrderCards(selectedTokens);
+        }
+    }
+
+    private void ReconcileCandidates()
+    {
+        if (candidateRoot == null)
+            return;
+        for (int index = candidateRoot.childCount - 1; index >= 0; index--)
+            DestroyImmediate(candidateRoot.GetChild(index).gameObject);
+        if (currentSession == null)
+            return;
+        foreach (EffectSessionCandidateSnapshot candidate in
+            currentSession.Candidates)
+        {
+            var item = new GameObject("Candidate:" + candidate.Token,
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(Button));
+            item.transform.SetParent(candidateRoot, false);
+            var label = new GameObject("Label", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Text));
+            label.transform.SetParent(item.transform, false);
+            label.GetComponent<Text>().text = string.IsNullOrWhiteSpace(
+                candidate.DisplayText)
+                ? candidate.DefinitionId ?? string.Empty
+                : candidate.DisplayText;
+            string token = candidate.Token;
+            item.GetComponent<Button>().onClick.AddListener(() =>
+                SubmitSingleCandidate(token));
+        }
+    }
+
+    private void SubmitSingleCandidate(string token)
+    {
+        if (currentSession == null)
+            return;
+        if (currentSession.RuleId ==
+            EffectSessionKind.LifeDamageSelection.ToString())
+        {
+            AddSelection(token);
+            TryAutoSubmit();
+            return;
+        }
+        if (currentSession.RuleId ==
+            EffectSessionKind.LifeTriggerOrder.ToString())
+        {
+            AddSelection(token);
+            TryAutoSubmit();
+            return;
+        }
+        if (currentSession.RuleId ==
+            EffectSessionKind.ActiveTriggerTarget.ToString() ||
+            currentSession.RuleId ==
+            EffectSessionKind.ColorTriggerTarget.ToString() ||
+            currentSession.RuleId ==
+            EffectSessionKind.SpecialTriggerTarget.ToString())
+        {
+            ResolveTriggerTarget(token);
+            return;
+        }
+        if (currentSession.RuleId ==
+            EffectSessionKind.RaidTriggerChoice.ToString())
+        {
+            ResolveRaidTrigger(token);
+            return;
+        }
+        if (currentSession.ChoiceKind == EffectChoiceKind.Option)
+            ChooseOption(token);
+        else if (currentSession.ChoiceKind == EffectChoiceKind.Cards)
+        {
+            AddSelection(token);
+            TryAutoSubmit();
+        }
+        else if (currentSession.ChoiceKind == EffectChoiceKind.OrderCards)
+        {
+            AddSelection(token);
+            TryAutoSubmit();
+        }
+    }
+
+    private void AddSelection(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || selectedTokens.Contains(token) ||
+            currentSession == null || selectedTokens.Count >=
+            currentSession.MaximumSelections)
+            return;
+        if (currentSession.Candidates.Any(candidate => candidate.Token == token))
+            selectedTokens.Add(token);
+        UpdateButtonState();
+    }
+
+    private void TryAutoSubmit()
+    {
+        if (currentSession == null)
+            return;
+        bool completeOrder = RequiresCompleteOrder() && selectedTokens.Count ==
+            currentSession.Candidates.Count;
+        bool fixedCount = currentSession.MinimumSelections ==
+            currentSession.MaximumSelections && selectedTokens.Count ==
+            currentSession.MaximumSelections;
+        if (completeOrder || fixedCount)
+            SubmitSelection();
+    }
+
+    private bool CanSubmitSelection()
+    {
+        if (currentSession == null || selectedTokens.Count <
+            currentSession.MinimumSelections || selectedTokens.Count >
+            currentSession.MaximumSelections)
+            return false;
+        return !RequiresCompleteOrder() || selectedTokens.Count ==
+            currentSession.Candidates.Count;
+    }
+
+    private bool RequiresCompleteOrder() => currentSession != null &&
+        (currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
+         currentSession.RuleId == EffectSessionKind.LifeTriggerOrder.ToString());
+
+    private void WireButtons()
+    {
+        if (wiredSubmitButton != submitButton)
+        {
+            if (wiredSubmitButton != null)
+                wiredSubmitButton.onClick.RemoveListener(SubmitSelection);
+            wiredSubmitButton = submitButton;
+            if (wiredSubmitButton != null)
+                wiredSubmitButton.onClick.AddListener(SubmitSelection);
+        }
+        if (wiredCancelButton != cancelButton)
+        {
+            if (wiredCancelButton != null)
+                wiredCancelButton.onClick.RemoveListener(CancelOptional);
+            wiredCancelButton = cancelButton;
+            if (wiredCancelButton != null)
+                wiredCancelButton.onClick.AddListener(CancelOptional);
+        }
+    }
+
+    private void UpdateButtonState()
+    {
+        if (submitButton != null)
+            submitButton.interactable = CanSubmitSelection();
+        if (cancelButton != null)
+            cancelButton.interactable = currentSession != null &&
+                currentSession.IsOptional;
+    }
+
+    private void SetText(string value)
+    {
+        if (sessionSummaryText == null)
+            return;
+        System.Reflection.PropertyInfo property = sessionSummaryText.GetType()
+            .GetProperty("text");
+        if (property != null && property.CanWrite &&
+            property.PropertyType == typeof(string))
+            property.SetValue(sessionSummaryText, value);
+    }
+}

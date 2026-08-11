@@ -3,9 +3,11 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections.Generic;
 using TMPro;
+using System;
 
 
-public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>,
+    IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [Header("Battle BP UI")]
     [SerializeField] private GameObject bpBadge;
@@ -15,6 +17,13 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
     public bool IsRest = false;
 
     private bool canDragThisOperation = false;
+
+    public event Action<UABattleCardUI> ClickIntent;
+    public event Action<UABattleCardUI> BeginDragIntent;
+    public event Action<UABattleCardUI> DragIntent;
+    public event Action<UABattleCardUI> EndDragIntent;
+
+    public string PresentationKey { get; private set; }
 
     public bool IsOnField => isOnField;
 
@@ -93,8 +102,23 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
         canvasGroup = GetComponent<CanvasGroup>();
         if (canvasGroup == null) canvasGroup = gameObject.AddComponent<CanvasGroup>();
     }
+
+    public void SetPresentationKey(string presentationKey)
+    {
+        PresentationKey = presentationKey;
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        ClickIntent?.Invoke(this);
+    }
+
     public void OnBeginDrag(PointerEventData eventData)
     {
+        BeginDragIntent?.Invoke(this);
+        if (UAInputCommandAdapter.IsAuthoritativeScene)
+            return;
+
         canDragThisOperation = false;
 
         if (isHiddenInfo)
@@ -115,6 +139,10 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
 
     public void OnDrag(PointerEventData eventData)
     {
+        DragIntent?.Invoke(this);
+        if (UAInputCommandAdapter.IsAuthoritativeScene)
+            return;
+
         if (!canDragThisOperation)
             return;
 
@@ -123,6 +151,10 @@ public class UABattleCardUI : BaseBattleCardUI<UACardTemplate>, IBeginDragHandle
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        EndDragIntent?.Invoke(this);
+        if (UAInputCommandAdapter.IsAuthoritativeScene)
+            return;
+
         if (!canDragThisOperation)
             return;
 

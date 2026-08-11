@@ -1,0 +1,974 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
+using FYP.UA.MatchCore;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor.SceneManagement;
+#endif
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UABattlePresenterTests
+    {
+        private readonly List<UnityEngine.Object> cleanup = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (UnityEngine.Object item in cleanup)
+            {
+                if (item != null)
+                    UnityEngine.Object.DestroyImmediate(item);
+            }
+            cleanup.Clear();
+        }
+
+        [Test]
+        public void NewRevisionReusesMovesAndRemovesVisualCards()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            CardSnapshot moving = Card("moving", "DEF/MOVE", null, 0,
+                CardZone.Hand, 0);
+            CardSnapshot removed = Card("removed", "DEF/REMOVE", null, 0,
+                CardZone.Hand, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(moving, removed)), Player(1)));
+
+            Transform original = FindPresented(fixture.PlayerHand, "moving");
+            Transform removedVisual = FindPresented(fixture.PlayerHand,
+                "removed");
+            Assert.That(original, Is.Not.Null);
+            Assert.That(removedVisual, Is.Not.Null);
+
+            CardSnapshot moved = Card("moving", "DEF/MOVE", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(moved)), Player(1)));
+
+            Assert.That(FindPresented(fixture.PlayerFront, "moving"),
+                Is.SameAs(original));
+            Assert.That(original.localEulerAngles.z,
+                Is.EqualTo(90f).Within(0.1f));
+            Assert.That(removedVisual == null ||
+                !removedVisual.gameObject.activeSelf, Is.True,
+                "Visual absent from the authoritative snapshot must be recycled.");
+        }
+
+        [Test]
+        public void SameAndOlderRevisionsAreIdempotentlyIgnored()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: Zone(Card("stable", "DEF/STABLE", null, 0,
+                    CardZone.Hand, 0))), Player(1)));
+            Transform original = FindPresented(fixture.PlayerHand, "stable");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, outside: Zone(Card("replacement", "DEF/NEW", null,
+                    0, CardZone.Outside, 0))), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, removed: Zone(Card("older", "DEF/OLD", null, 0,
+                    CardZone.Removed, 0))), Player(1)));
+
+            Assert.That(FindPresented(fixture.PlayerHand, "stable"),
+                Is.SameAs(original));
+            Assert.That(fixture.PlayerOutside.childCount, Is.Zero);
+            Assert.That(fixture.PlayerRemoved.childCount, Is.Zero);
+        }
+
+        [Test]
+        public void SnapshotDrivesEveryZoneOrientationRaidAttachmentsAndStatus()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            CardSnapshot front = Card("front", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested,
+                new[] { Layer("raid-layer", "DEF/RAID", null, 0) },
+                new[] { Layer(null, null, "attachment-back", 0) });
+            PlayerSnapshot snapshot = Snapshot(4,
+                Player(0, 5, 2,
+                    hand: Zone(Card("hand", "DEF/HAND", null, 0,
+                        CardZone.Hand, 0)),
+                    life: Zone(Card(null, null, "life-back", 0,
+                        CardZone.Life, 0)),
+                    revealed: Zone(Card("revealed", "DEF/REVEALED", null, 0,
+                        CardZone.RevealedLife, 0)),
+                    front: Zone(front),
+                    energy: Zone(Card("energy", "DEF/ENERGY", null, 0,
+                        CardZone.EnergyLine, 0)),
+                    outside: Zone(Card("outside", "DEF/OUTSIDE", null, 0,
+                        CardZone.Outside, 0)),
+                    removed: Zone(Card("removed", "DEF/REMOVED", null, 0,
+                        CardZone.Removed, 0))),
+                Player(1, 4, 1,
+                    hand: Zone(Card(null, null, "enemy-hand", 1,
+                        CardZone.Hand, 0)),
+                    life: Zone(Card(null, null, "enemy-life", 1,
+                        CardZone.Life, 0)),
+                    front: Zone(Card("enemy-front", "DEF/ENEMY", null, 1,
+                        CardZone.FrontLine, 0))),
+                UAPhase.Attack, new PlayerId(1), MatchOutcome.PlayerOneWon,
+                new PlayerId(1),
+                new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(1)));
+
+            fixture.Presenter.ApplySnapshot(snapshot);
+
+            AssertZoneHas(fixture.PlayerHand, "hand");
+            AssertZoneHas(fixture.PlayerLife, "life-back");
+            AssertZoneHas(fixture.PlayerRevealed, "revealed");
+            AssertZoneHas(fixture.PlayerFront, "front");
+            AssertZoneHas(fixture.PlayerEnergy, "energy");
+            AssertZoneHas(fixture.PlayerOutside, "outside");
+            AssertZoneHas(fixture.PlayerRemoved, "removed");
+            AssertZoneHas(fixture.OpponentHand, "enemy-hand");
+            AssertZoneHas(fixture.OpponentLife, "enemy-life");
+            AssertZoneHas(fixture.OpponentFront, "enemy-front");
+            Transform frontVisual = FindPresented(fixture.PlayerFront, "front");
+            Assert.That(frontVisual.Find("RaidLayers/raid-layer"), Is.Not.Null);
+            Assert.That(frontVisual.Find("Attachments/attachment-back"),
+                Is.Not.Null);
+            Assert.That(fixture.LocalAp.text, Is.EqualTo("AP 2/5"));
+            Assert.That(fixture.OpponentAp.text, Is.EqualTo("AP 1/4"));
+            Assert.That(fixture.Status.text, Does.Contain("Attack"));
+            Assert.That(fixture.Status.text, Does.Contain("Player 1"));
+            Assert.That(fixture.Status.text, Does.Contain("ExtraDraw"));
+            Assert.That(fixture.Status.text, Does.Contain("won"));
+        }
+
+        [Test]
+        public void OpponentHiddenCardsUseOnlyBackTokenWithoutCatalogLookup()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var resolver = new RecordingArtResolver();
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1,
+                    hand: Zone(Card(null, null, "opaque-hand", 1,
+                        CardZone.Hand, 0)),
+                    life: Zone(Card(null, null, "opaque-life", 1,
+                        CardZone.Life, 0)))));
+
+            Assert.That(resolver.Requests, Is.Empty);
+            Assert.That(FindPresented(fixture.OpponentHand, "opaque-hand")
+                .Find("Back").gameObject.activeSelf, Is.True);
+            Assert.That(FindPresented(fixture.OpponentLife, "opaque-life")
+                .Find("Back").gameObject.activeSelf, Is.True);
+        }
+
+        [Test]
+        public void EventsAreOrderedAndDuplicateOrOldEventsAreIgnored()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "second"),
+                new MatchEvent(1, 0, MatchEventType.PhaseAdvanced, "old"),
+                new MatchEvent(2, 0, MatchEventType.CommandApplied, "first"),
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "duplicate")
+            });
+
+            Assert.That(fixture.EventLog.text,
+                Is.EqualTo("2:0 CommandApplied first\n2:1 CardPlayed second"));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CommandApplied, "again"),
+                new MatchEvent(1, 9, MatchEventType.MatchEnded, "older")
+            });
+            Assert.That(fixture.EventLog.text,
+                Is.EqualTo("2:0 CommandApplied first\n2:1 CardPlayed second"));
+        }
+
+        [Test]
+        public void ForgetRevealedIdentityClearsArtAndIdentityCache()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var resolver = new RecordingArtResolver();
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+            var reveal = new RevealedIdentitySnapshot(new PlayerId(1),
+                "identity-token", "DEF/SECRET", RevealAudience.AllPlayers,
+                RevealLifetime.CurrentRevision, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, hand: Zone(Card(null, null, "identity-token", 1,
+                    CardZone.Hand, 0))), revealedIdentities: new[] { reveal }));
+            Assert.That(resolver.Requests, Is.EqualTo(new[] { "DEF/SECRET" }));
+
+            var forget = new PlayerSnapshotEvent(2, 0,
+                PlayerSnapshotEventType.ForgetRevealedIdentity,
+                "identity-token", RevealAudience.AllPlayers);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1, hand: Zone(Card(null, null, "identity-token", 1,
+                    CardZone.Hand, 0))), events: new[] { forget }));
+
+            Transform hidden = FindPresented(fixture.OpponentHand,
+                "identity-token");
+            Assert.That(hidden.Find("Back").gameObject.activeSelf, Is.True);
+            Assert.That(hidden.Find("Front").gameObject.activeSelf, Is.False);
+            Assert.That(GetDictionaryCount(fixture.Presenter, "identityCache"),
+                Is.Zero);
+            Assert.That(GetDictionaryCount(fixture.Presenter, "artCache"),
+                Is.Zero);
+        }
+
+        [Test]
+        public void InputAdapterEmitsIntentWithoutMutatingCanonicalState()
+        {
+            GameObject owner = Track(new GameObject("adapter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, configuredLocalSeat: 1);
+            PlayerSnapshot canonical = Snapshot(8,
+                Player(0, 3, 2), Player(1, 4, 3));
+            string before = SnapshotFingerprint(canonical);
+            adapter.ApplySnapshot(canonical);
+
+            adapter.RequestInitialization();
+            adapter.RequestDraw();
+            adapter.RequestPlayCharacter("hand-1", CardZone.FrontLine);
+            adapter.RequestRaid("raid-1", "target-1");
+            adapter.RequestMove("move-1", CardZone.EnergyLine);
+            adapter.RequestAdvancePhase();
+            adapter.RequestAttack("attacker-1");
+            adapter.RequestBlock("blocker-1");
+            adapter.RequestPassBlock();
+            adapter.RequestSelectLifeCards("session-life", new[] { "life-1" });
+            adapter.RequestOrderLifeTriggers("session-order", new[] { "life-2" });
+            adapter.RequestResolveTriggerTarget("session-target", "target-1");
+            adapter.RequestResolveRaidTrigger("session-raid", "raid-choice");
+            adapter.RequestEffectOption("session-1", "choice-1");
+
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.DecideMulligan,
+                    MatchCommandType.DecideExtraDraw,
+                    MatchCommandType.PlayCharacter,
+                    MatchCommandType.Raid,
+                    MatchCommandType.MoveCards,
+                    MatchCommandType.AdvancePhase,
+                    MatchCommandType.DeclareAttack,
+                    MatchCommandType.DeclareBlock,
+                    MatchCommandType.PassBlock,
+                    MatchCommandType.SelectLifeCards,
+                    MatchCommandType.OrderLifeTriggers,
+                    MatchCommandType.ResolveTriggerTarget,
+                    MatchCommandType.ResolveRaidTrigger,
+                    MatchCommandType.ChooseOption
+                }));
+            Assert.That(adapter.LocalPlayer, Is.EqualTo(new PlayerId(1)));
+            Assert.That(SnapshotFingerprint(canonical), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void CardClickUsesSnapshotToEmitAttackBlockOrMainIntent()
+        {
+            GameObject owner = Track(new GameObject("adapter-click"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            CardSnapshot front = Card("front", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0);
+
+            adapter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(front)), Player(1),
+                UAPhase.Attack, new PlayerId(0)));
+            adapter.ReportCardClick("instance:front");
+
+            var pending = new PendingAttackSnapshot(new PlayerId(1),
+                new PlayerId(0), "enemy-attacker", null, 1);
+            adapter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(front)), Player(1),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlock));
+            adapter.ReportCardClick("instance:front");
+
+            adapter.ApplySnapshot(Snapshot(3,
+                Player(0, front: Zone(front)), Player(1),
+                UAPhase.Main, new PlayerId(0)));
+            adapter.ReportCardClick("instance:front");
+
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.DeclareAttack,
+                    MatchCommandType.DeclareBlock,
+                    MatchCommandType.ActivateMain
+                }));
+        }
+
+        [Test]
+        public void HandDropUsesVisibleDefinitionToEmitCharacterFieldOrEvent()
+        {
+            GameObject owner = Track(new GameObject("typed-drop-adapter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/CHARACTER"] = CardType.Character,
+                    ["DEF/FIELD"] = CardType.Field,
+                    ["DEF/EVENT"] = CardType.Event
+                }));
+            adapter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(
+                    Card("character", "DEF/CHARACTER", null, 0,
+                        CardZone.Hand, 0),
+                    Card("field", "DEF/FIELD", null, 0,
+                        CardZone.Hand, 1),
+                    Card("event", "DEF/EVENT", null, 0,
+                        CardZone.Hand, 2))), Player(1)));
+
+            adapter.ReportDropIntent("instance:character",
+                CardZone.FrontLine);
+            adapter.ReportDropIntent("instance:field", CardZone.EnergyLine);
+            adapter.ReportDropIntent("instance:event", CardZone.FrontLine);
+
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.PlayCharacter,
+                    MatchCommandType.PlayField,
+                    MatchCommandType.PlayEvent
+                }));
+        }
+
+        [Test]
+        public void EffectPresenterShowsCandidatesAndEmitsEveryEffectIntent()
+        {
+            GameObject owner = Track(new GameObject("effect-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject sessionRoot = Track(new GameObject("session-root"));
+            GameObject candidateRoot = Track(new GameObject("candidates"));
+            Button submitButton = Track(new GameObject("submit")
+                .AddComponent<Button>());
+            Button cancelButton = Track(new GameObject("cancel")
+                .AddComponent<Button>());
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "sessionRoot", sessionRoot);
+            SetField(presenter, "candidateRoot", candidateRoot.transform);
+            SetField(presenter, "submitButton", submitButton);
+            SetField(presenter, "cancelButton", cancelButton);
+
+            var state = new EffectSessionState("effect-session",
+                new PlayerId(0), 1, new[] { "candidate-a", "candidate-b" },
+                EffectSessionKind.LifeDamageSelection);
+            EffectSessionCandidateSnapshot[] candidates = state.CandidateTokens
+                .Select((token, index) => new EffectSessionCandidateSnapshot(
+                    token, string.Empty, $"Candidate {index}"))
+                .ToArray();
+            var view = new EffectSessionView(state,
+                candidates.Select(item => new EffectSessionCandidateView(
+                    item.Token, item.DefinitionId, item.DisplayText)));
+            var snapshot = new EffectSessionSnapshot(view, null, candidates);
+
+            presenter.ApplySnapshot(snapshot, new PlayerId(0));
+            Assert.That(sessionRoot.activeSelf, Is.True);
+            Assert.That(candidateRoot.transform.childCount,
+                Is.EqualTo(candidates.Length));
+            candidateRoot.transform.GetChild(0).GetComponent<Button>()
+                .onClick.Invoke();
+            presenter.ChooseCards(new[] { candidates[0].Token });
+            presenter.OrderCards(candidates.Select(item => item.Token));
+            presenter.OrderLifeTriggers(candidates.Select(item => item.Token));
+            presenter.ResolveTriggerTarget(candidates[0].Token);
+            presenter.ResolveRaidTrigger(candidates[1].Token);
+
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.SelectLifeCards,
+                    MatchCommandType.ChooseCards,
+                    MatchCommandType.OrderCards,
+                    MatchCommandType.OrderLifeTriggers,
+                    MatchCommandType.ResolveTriggerTarget,
+                    MatchCommandType.ResolveRaidTrigger
+                }));
+
+            commands.Clear();
+            var flexible = new EffectSessionState("flexible-session",
+                new PlayerId(0), 1, new[] { "one", "two" });
+            SetAutoProperty(flexible, "MaximumSelections", 2);
+            SetAutoProperty(flexible, "IsOptional", true);
+            EffectSessionCandidateSnapshot[] flexibleCandidates =
+                flexible.CandidateTokens.Select((token, index) =>
+                    new EffectSessionCandidateSnapshot(token, string.Empty,
+                        $"Flexible {index}")).ToArray();
+            var flexibleView = new EffectSessionView(flexible,
+                flexibleCandidates.Select(item =>
+                    new EffectSessionCandidateView(item.Token,
+                        item.DefinitionId, item.DisplayText)));
+            presenter.ApplySnapshot(new EffectSessionSnapshot(flexibleView,
+                null, flexibleCandidates), new PlayerId(0));
+            candidateRoot.transform.GetChild(0).GetComponent<Button>()
+                .onClick.Invoke();
+            Assert.That(commands, Is.Empty,
+                "min<max choices wait for explicit confirmation.");
+            submitButton.onClick.Invoke();
+            cancelButton.onClick.Invoke();
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.ChooseCards,
+                    MatchCommandType.CancelOptionalChoice
+                }));
+        }
+
+        [Test]
+        public void RealPrefabNamesAndLayerCardsAreReconciled()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject prefab = Track(new GameObject("LegacyCardPrefab"));
+            GameObject image = new GameObject("Image", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            image.transform.SetParent(prefab.transform);
+            GameObject cardBack = new GameObject("CardBack");
+            cardBack.transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+            CardSnapshot card = Card("host", "DEF/HOST", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("raid", "DEF/RAID", null, 0) },
+                new[] { Layer(null, null, "hidden-layer", 0) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1)));
+
+            Transform host = FindPresented(fixture.PlayerFront, "host");
+            Assert.That(host.Find("Image").gameObject.activeSelf, Is.True);
+            Assert.That(host.Find("CardBack").gameObject.activeSelf, Is.False);
+            Assert.That(host.Find("Front"), Is.Null,
+                "The presenter must use the actual prefab face hierarchy.");
+            Transform raid = host.Find("RaidLayers/raid");
+            Transform attachment = host.Find("Attachments/hidden-layer");
+            Assert.That(raid.Find("Image"), Is.Not.Null);
+            Assert.That(attachment.Find("CardBack").gameObject.activeSelf,
+                Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(card)), Player(1)));
+            Assert.That(host.Find("RaidLayers/raid"), Is.SameAs(raid),
+                "Raid layers must reconcile by their safe visual key.");
+            Assert.That(host.Find("Attachments/hidden-layer"),
+                Is.SameAs(attachment),
+                "Face-down attachments must reconcile by back token.");
+        }
+
+        [Test]
+        public void LegacyCardAndSlotExposeIntentWithoutMovingVisuals()
+        {
+            GameObject adapterObject = Track(new GameObject("adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            adapter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(Card("hand-card", "DEF/HAND", null, 0,
+                    CardZone.Hand, 0))), Player(1)));
+
+            Type cardType = Type.GetType("UABattleCardUI, Assembly-CSharp");
+            Type slotType = Type.GetType("UAFieldSlot, Assembly-CSharp");
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Assert.That(cardType, Is.Not.Null);
+            Assert.That(slotType, Is.Not.Null);
+            Assert.That(managerType, Is.Not.Null);
+
+            GameObject originalParent = Track(new GameObject("original-parent"));
+            GameObject cardObject = Track(new GameObject("legacy-card"));
+            cardObject.transform.SetParent(originalParent.transform);
+            Component card = cardObject.AddComponent(cardType);
+            cardType.GetMethod("SetPresentationKey")?.Invoke(card,
+                new object[] { "instance:hand-card" });
+            int clickCount = 0;
+            int beginCount = 0;
+            Subscribe(card, "ClickIntent", () => clickCount++);
+            Subscribe(card, "BeginDragIntent", () => beginCount++);
+            var pointer = new PointerEventData(null)
+            {
+                position = new Vector2(40f, 50f)
+            };
+            cardType.GetMethod("OnPointerClick")?.Invoke(card,
+                new object[] { pointer });
+            cardType.GetMethod("OnBeginDrag")?.Invoke(card,
+                new object[] { pointer });
+            Assert.That(clickCount, Is.EqualTo(1));
+            Assert.That(beginCount, Is.EqualTo(1));
+            Assert.That(cardObject.transform.parent,
+                Is.SameAs(originalParent.transform));
+
+            GameObject managerObject = Track(new GameObject("manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            GameObject slotObject = Track(new GameObject("slot"));
+            Component slot = slotObject.AddComponent(slotType);
+            SetField(slot, "battleManager", manager);
+            SetField(slot, "targetZone", CardZone.FrontLine);
+            int dropCount = 0;
+            Subscribe(slot, "DropIntent", () => dropCount++);
+            pointer.pointerDrag = cardObject;
+            slotType.GetMethod("OnDrop")?.Invoke(slot,
+                new object[] { pointer });
+
+            Assert.That(dropCount, Is.EqualTo(1));
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<PlayCharacterCommand>());
+            Assert.That(((PlayCharacterCommand)commands[0]).TargetZone,
+                Is.EqualTo(CardZone.FrontLine));
+            Assert.That(cardObject.transform.parent,
+                Is.SameAs(originalParent.transform));
+
+            GameObject energyLine = Track(new GameObject("EnergyLine Panel"));
+            GameObject energySlotObject = Track(new GameObject("energy-slot"));
+            energySlotObject.transform.SetParent(energyLine.transform);
+            Component energySlot = energySlotObject.AddComponent(slotType);
+            SetField(energySlot, "battleManager", manager);
+            slotType.GetMethod("OnDrop")?.Invoke(energySlot,
+                new object[] { pointer });
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(((PlayCharacterCommand)commands[1]).TargetZone,
+                Is.EqualTo(CardZone.EnergyLine));
+        }
+
+        [Test]
+        public void AuthoritativePhaseButtonEmitsCommandWithoutLegacyAdvance()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            Assert.That(phaseType, Is.Not.Null);
+            Assert.That(ruleType, Is.Not.Null);
+            GameObject adapterObject = Track(new GameObject("phase-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            GameObject managerObject = Track(new GameObject("battle-manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            GameObject ruleObject = Track(new GameObject("rule-manager"));
+            Component rule = ruleObject.AddComponent(ruleType);
+            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+                ?.GetValue(rule);
+            GameObject phaseObject = Track(new GameObject("phase-ui"));
+            Component phaseUi = phaseObject.AddComponent(phaseType);
+
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
+            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+                Is.EqualTo(phaseBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator SceneHasAuthoritativePresentationWiringAndNoMissingScripts()
+        {
+#if UNITY_EDITOR
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/Scenes/UA/UA Battle Zone.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+#else
+            yield return SceneManager.LoadSceneAsync("UA Battle Zone",
+                LoadSceneMode.Single);
+#endif
+            UABattlePresenter presenter =
+                UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter adapter =
+                UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+            UAInMemoryMatchHost host =
+                UnityEngine.Object.FindFirstObjectByType<UAInMemoryMatchHost>();
+            Assert.That(presenter, Is.Not.Null);
+            Assert.That(adapter, Is.Not.Null);
+            Assert.That(effect, Is.Not.Null);
+            Assert.That(host, Is.Not.Null,
+                "The scene adapter needs a live authoritative command sink.");
+            Assert.That(GetField<GameObject>(presenter, "cardPrefab"), Is.Not.Null);
+            Assert.That(GetField<Transform>(presenter, "playerHand"), Is.Not.Null);
+            Assert.That(GetField<Transform>(presenter, "opponentHand"), Is.Not.Null);
+            Assert.That(GetField<Transform>(presenter, "opponentOutside"),
+                Is.Not.SameAs(GetField<Transform>(presenter, "playerOutside")));
+            Assert.That(GetField<Transform>(presenter, "opponentRemoved"),
+                Is.Not.SameAs(GetField<Transform>(presenter, "playerRemoved")));
+            Assert.That(GetField<UnityEngine.Object>(presenter,
+                "opponentActionPointsText"), Is.Not.Null);
+            Assert.That(GetField<UnityEngine.Object>(presenter,
+                "eventLogText"), Is.Not.Null);
+            Assert.That(GetField<UAInputCommandAdapter>(presenter,
+                "inputAdapter"), Is.SameAs(adapter));
+            Assert.That(GetField<UAEffectSessionPresenter>(presenter,
+                "effectSessionPresenter"), Is.SameAs(effect));
+            Assert.That(GetField<MonoBehaviour>(presenter,
+                "definitionArtResolverProvider"), Is.Not.Null,
+                "Visible cards need the scene catalog art adapter.");
+            MonoBehaviour sceneArtResolver = GetField<MonoBehaviour>(
+                presenter, "definitionArtResolverProvider");
+            Sprite smokeArt = sceneArtResolver.GetType().GetMethod("Resolve")
+                ?.Invoke(sceneArtResolver, new object[] { "UA44BT/EVA-1-001C" })
+                as Sprite;
+            Assert.That(smokeArt, Is.Not.Null,
+                "The scene catalog adapter must resolve the smoke card art.");
+            Assert.That(GetField<Transform>(effect, "candidateRoot"), Is.Not.Null);
+            Assert.That(GetField<Button>(effect, "submitButton"), Is.Not.Null);
+            Assert.That(GetField<Button>(effect, "cancelButton"), Is.Not.Null);
+            UAInMemorySmokeResult smoke = host.RunAutomatedSmoke();
+            Assert.That(smoke.Accepted, Is.True, smoke.Failure);
+            Assert.That(smoke.PlayObserved, Is.True);
+            Assert.That(smoke.MoveObserved, Is.True);
+            Assert.That(smoke.AttackObserved, Is.True);
+            Assert.That(smoke.TriggerStablePointObserved, Is.True);
+            Assert.That(host.LastSnapshot, Is.Not.Null);
+            Assert.That(host.LastSnapshot.Revision,
+                Is.EqualTo(smoke.FinalRevision));
+            PlayerStateSnapshot localState = host.LastSnapshot.Players
+                .Single(player => player.Id.Value == 0);
+            string visibleFront = localState.FrontLine.Cards
+                .First(card => !string.IsNullOrWhiteSpace(card.InstanceId))
+                .InstanceId;
+            Transform sceneFront = GetField<Transform>(presenter,
+                "playerFrontLine");
+            Transform presentedFront = FindPresented(sceneFront, visibleFront);
+            Assert.That(presentedFront.Find("Image").GetComponent<Image>()
+                .sprite, Is.Not.Null,
+                "Scene smoke cards must resolve art from the real catalog.");
+            UnityEngine.Object localApTarget = GetField<UnityEngine.Object>(
+                presenter, "localActionPointsText");
+            UnityEngine.Object opponentApTarget = GetField<UnityEngine.Object>(
+                presenter, "opponentActionPointsText");
+            Assert.That(opponentApTarget, Is.Not.SameAs(localApTarget));
+            Assert.That(opponentApTarget.name,
+                Is.EqualTo("Opponent Action Points"));
+
+            Type infoType = Type.GetType("UABattleInfoUI, Assembly-CSharp");
+            Component info = SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren(infoType, true))
+                .First();
+            Assert.That(opponentApTarget,
+                Is.Not.SameAs(infoType.GetField("energyText")?.GetValue(info)));
+
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Component phaseUi = SceneManager.GetActiveScene()
+                .GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren(
+                    phaseType, true)).First();
+            UnityEngine.Object phaseText = GetField<UnityEngine.Object>(
+                phaseUi, "phaseText");
+            string authoritativePhase = ReadText(phaseText);
+            Type legacyPhaseType = Type.GetType("UAPhase, Assembly-CSharp");
+            phaseType.GetMethod("Refresh",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, new[] { Enum.Parse(legacyPhaseType, "Move") });
+            Assert.That(ReadText(phaseText), Is.EqualTo(authoritativePhase),
+                "Legacy phase refresh must not overwrite snapshot status.");
+            presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            Type legacyCardType = Type.GetType(
+                "UABattleCardUI, Assembly-CSharp");
+            foreach (string rootField in new[]
+            {
+                "playerHand", "playerLife", "playerFrontLine",
+                "playerEnergyLine", "opponentHand", "opponentLife",
+                "opponentFrontLine", "opponentEnergyLine"
+            })
+            {
+                Transform zone = GetField<Transform>(presenter, rootField);
+                Component[] legacyCards = zone.GetComponentsInChildren(
+                    legacyCardType, true);
+                Assert.That(legacyCards.All(item =>
+                    !item.gameObject.activeSelf ||
+                    !((Behaviour)item).enabled), Is.True,
+                    $"Legacy mutation behaviour remained active in {rootField}.");
+            }
+            Component[] components = SceneManager.GetActiveScene()
+                .GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Component>(true))
+                .ToArray();
+            Assert.That(components.Any(component => component == null), Is.False,
+                "Scene contains a missing MonoBehaviour reference.");
+        }
+
+        private PresenterFixture CreatePresenterFixture()
+        {
+            GameObject root = Track(new GameObject("PresenterFixture"));
+            UABattlePresenter presenter = root.AddComponent<UABattlePresenter>();
+            PresenterFixture fixture = new PresenterFixture
+            {
+                Presenter = presenter,
+                PlayerHand = Child(root, "PlayerHand"),
+                PlayerLife = Child(root, "PlayerLife"),
+                PlayerRevealed = Child(root, "PlayerRevealed"),
+                PlayerFront = Child(root, "PlayerFront", 4),
+                PlayerEnergy = Child(root, "PlayerEnergy", 4),
+                PlayerOutside = Child(root, "PlayerOutside"),
+                PlayerRemoved = Child(root, "PlayerRemoved"),
+                OpponentHand = Child(root, "OpponentHand"),
+                OpponentLife = Child(root, "OpponentLife"),
+                OpponentRevealed = Child(root, "OpponentRevealed"),
+                OpponentFront = Child(root, "OpponentFront", 4),
+                OpponentEnergy = Child(root, "OpponentEnergy", 4),
+                OpponentOutside = Child(root, "OpponentOutside"),
+                OpponentRemoved = Child(root, "OpponentRemoved"),
+                LocalAp = TextChild(root, "LocalAP"),
+                OpponentAp = TextChild(root, "OpponentAP"),
+                Status = TextChild(root, "Status"),
+                EventLog = TextChild(root, "Events")
+            };
+            GameObject prefab = Track(new GameObject("CardPrefab"));
+            new GameObject("Front").transform.SetParent(prefab.transform);
+            new GameObject("Back").transform.SetParent(prefab.transform);
+            SetField(presenter, "cardPrefab", prefab);
+            SetField(presenter, "localPlayerSeat", 0);
+            foreach ((string name, object value) in fixture.Bindings())
+                SetField(presenter, name, value);
+            return fixture;
+        }
+
+        private T Track<T>(T item) where T : UnityEngine.Object
+        {
+            cleanup.Add(item);
+            return item;
+        }
+
+        private static Transform Child(GameObject parent, string name,
+            int slots = 0)
+        {
+            GameObject child = new GameObject(name);
+            child.transform.SetParent(parent.transform);
+            for (int index = 0; index < slots; index++)
+            {
+                GameObject slot = new GameObject("Slot" + index);
+                slot.transform.SetParent(child.transform);
+            }
+            return child.transform;
+        }
+
+        private static Text TextChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Text));
+            child.transform.SetParent(parent.transform);
+            return child.GetComponent<Text>();
+        }
+
+        private static void AssertZoneHas(Transform root, string safeKey)
+        {
+            Assert.That(FindPresented(root, safeKey), Is.Not.Null,
+                $"Expected {safeKey} below {root.name}.");
+        }
+
+        private static Transform FindPresented(Transform root, string safeKey)
+        {
+            return root.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(item => item.name == safeKey);
+        }
+
+        private static ZoneSnapshot Zone(params CardSnapshot[] cards)
+        {
+            return new ZoneSnapshot(cards.Length, cards);
+        }
+
+        private static ZoneSnapshot EmptyZone()
+        {
+            return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+        }
+
+        private static CardLayerSnapshot Layer(string instanceId,
+            string definitionId, string backToken, int owner)
+        {
+            return new CardLayerSnapshot(instanceId, definitionId, backToken,
+                new PlayerId(owner), new PlayerId(owner));
+        }
+
+        private static CardSnapshot Card(string instanceId, string definitionId,
+            string backToken, int owner, CardZone zone, int slot,
+            CardOrientation orientation = CardOrientation.Active,
+            IEnumerable<CardLayerSnapshot> raid = null,
+            IEnumerable<CardLayerSnapshot> attachments = null)
+        {
+            return new CardSnapshot(instanceId, definitionId, backToken,
+                new PlayerId(owner), new PlayerId(owner), zone, slot,
+                orientation, raid != null, raid, attachments,
+                Array.Empty<CardModifierSnapshot>());
+        }
+
+        private static PlayerStateSnapshot Player(int id, int maxAp = 3,
+            int availableAp = 3, ZoneSnapshot hand = null,
+            ZoneSnapshot life = null, ZoneSnapshot revealed = null,
+            ZoneSnapshot front = null, ZoneSnapshot energy = null,
+            ZoneSnapshot outside = null, ZoneSnapshot removed = null)
+        {
+            return new PlayerStateSnapshot(new PlayerId(id), maxAp, availableAp,
+                1, EmptyZone(), hand ?? EmptyZone(), life ?? EmptyZone(),
+                revealed ?? EmptyZone(), front ?? EmptyZone(),
+                energy ?? EmptyZone(), outside ?? EmptyZone(),
+                removed ?? EmptyZone());
+        }
+
+        private static PlayerSnapshot Snapshot(long revision,
+            PlayerStateSnapshot zero, PlayerStateSnapshot one,
+            UAPhase phase = UAPhase.Main, PlayerId? active = null,
+            MatchOutcome outcome = MatchOutcome.InProgress,
+            PlayerId? winner = null, PendingDecisionSnapshot decision = null,
+            IEnumerable<RevealedIdentitySnapshot> revealedIdentities = null,
+            IEnumerable<PlayerSnapshotEvent> events = null,
+            PendingAttackSnapshot pendingAttack = null,
+            AttackStep attackStep = AttackStep.None)
+        {
+            return new PlayerSnapshot("presentation-test", revision, 2,
+                active ?? new PlayerId(0), phase, attackStep, outcome,
+                winner, new[] { zero, one }, decision, pendingAttack, null, null,
+                Array.Empty<TimedEffectSnapshot>(), revealedIdentities, events);
+        }
+
+        private static string SnapshotFingerprint(PlayerSnapshot snapshot)
+        {
+            return $"{snapshot.Revision}|{snapshot.ActivePlayer.Value}|" +
+                $"{snapshot.Phase}|{snapshot.Players[0].AvailableActionPoints}|" +
+                snapshot.Players[1].AvailableActionPoints;
+        }
+
+        private static int GetDictionaryCount(object target, string fieldName)
+        {
+            object value = GetField<object>(target, fieldName);
+            return (int)value.GetType().GetProperty("Count")?.GetValue(value);
+        }
+
+        private static string ReadText(UnityEngine.Object target)
+        {
+            return target?.GetType().GetProperty("text")?.GetValue(target)
+                as string;
+        }
+
+        private static void SetAutoProperty(object target, string property,
+            object value)
+        {
+            FieldInfo field = target.GetType().GetField(
+                $"<{property}>k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing property {property}");
+            field.SetValue(target, value);
+        }
+
+        private static void Subscribe(object target, string eventName,
+            Action callback)
+        {
+            EventInfo eventInfo = target.GetType().GetEvent(eventName);
+            Assert.That(eventInfo, Is.Not.Null, $"Missing event {eventName}");
+            ParameterExpression[] parameters = eventInfo.EventHandlerType
+                .GetMethod("Invoke").GetParameters()
+                .Select(item => Expression.Parameter(item.ParameterType))
+                .ToArray();
+            Delegate handler = Expression.Lambda(eventInfo.EventHandlerType,
+                Expression.Invoke(Expression.Constant(callback)), parameters)
+                .Compile();
+            eventInfo.AddEventHandler(target, handler);
+        }
+
+        private static T GetField<T>(object target, string fieldName)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing field {fieldName}");
+            return (T)field.GetValue(target);
+        }
+
+        private static void SetField(object target, string fieldName,
+            object value)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing field {fieldName}");
+            field.SetValue(target, value);
+        }
+
+        private sealed class RecordingArtResolver : IUACardDefinitionArtResolver
+        {
+            public List<string> Requests { get; } = new();
+
+            public Sprite Resolve(string definitionId)
+            {
+                Requests.Add(definitionId);
+                return null;
+            }
+        }
+
+        private sealed class RecordingCardTypeResolver : IUALocalCardTypeResolver
+        {
+            private readonly IReadOnlyDictionary<string, CardType> types;
+
+            public RecordingCardTypeResolver(
+                IReadOnlyDictionary<string, CardType> types)
+            {
+                this.types = types;
+            }
+
+            public CardType ResolveCardType(string definitionId) =>
+                types[definitionId];
+        }
+
+        private sealed class PresenterFixture
+        {
+            public UABattlePresenter Presenter;
+            public Transform PlayerHand;
+            public Transform PlayerLife;
+            public Transform PlayerRevealed;
+            public Transform PlayerFront;
+            public Transform PlayerEnergy;
+            public Transform PlayerOutside;
+            public Transform PlayerRemoved;
+            public Transform OpponentHand;
+            public Transform OpponentLife;
+            public Transform OpponentRevealed;
+            public Transform OpponentFront;
+            public Transform OpponentEnergy;
+            public Transform OpponentOutside;
+            public Transform OpponentRemoved;
+            public Text LocalAp;
+            public Text OpponentAp;
+            public Text Status;
+            public Text EventLog;
+
+            public IEnumerable<(string, object)> Bindings()
+            {
+                yield return ("playerHand", PlayerHand);
+                yield return ("playerLife", PlayerLife);
+                yield return ("playerRevealedLife", PlayerRevealed);
+                yield return ("playerFrontLine", PlayerFront);
+                yield return ("playerEnergyLine", PlayerEnergy);
+                yield return ("playerOutside", PlayerOutside);
+                yield return ("playerRemoved", PlayerRemoved);
+                yield return ("opponentHand", OpponentHand);
+                yield return ("opponentLife", OpponentLife);
+                yield return ("opponentRevealedLife", OpponentRevealed);
+                yield return ("opponentFrontLine", OpponentFront);
+                yield return ("opponentEnergyLine", OpponentEnergy);
+                yield return ("opponentOutside", OpponentOutside);
+                yield return ("opponentRemoved", OpponentRemoved);
+                yield return ("localActionPointsText", LocalAp);
+                yield return ("opponentActionPointsText", OpponentAp);
+                yield return ("matchStatusText", Status);
+                yield return ("eventLogText", EventLog);
+            }
+        }
+    }
+}

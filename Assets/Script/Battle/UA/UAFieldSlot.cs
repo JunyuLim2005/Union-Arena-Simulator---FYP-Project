@@ -1,9 +1,15 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using FYP.UA.MatchCore;
+using System;
 
 public class UAFieldSlot : MonoBehaviour, IDropHandler
 {
     [SerializeField] private UABattleManager battleManager;
+    [SerializeField] private CardZone targetZone = CardZone.FrontLine;
+
+    public event Action<UAFieldSlot, UABattleCardUI> DropIntent;
+
     public void OnDrop(PointerEventData eventData)
     {
         GameObject droppedObj = eventData.pointerDrag;
@@ -11,6 +17,17 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
 
         UABattleCardUI draggedCard = droppedObj.GetComponent<UABattleCardUI>();
         if (draggedCard == null) return;
+
+        DropIntent?.Invoke(this, draggedCard);
+        if (UAInputCommandAdapter.IsAuthoritativeScene)
+        {
+            UABattleCardUI occupied = GetComponentInChildren<UABattleCardUI>();
+            battleManager?.InputCommandAdapter?.ReportDropIntent(
+                draggedCard.PresentationKey,
+                ResolveTargetZone(),
+                occupied != null ? occupied.PresentationKey : null);
+            return;
+        }
 
         UABattleCardUI existingCard = GetComponentInChildren<UABattleCardUI>();
         UACardTemplate cardData = draggedCard.CardData;
@@ -98,5 +115,21 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
         {
             Debug.LogError("[RuleTest] UAEffectRuleDatabase.Instance is null.");
         }
+    }
+
+    private CardZone ResolveTargetZone()
+    {
+        if (targetZone != CardZone.FrontLine)
+            return targetZone;
+
+        Transform current = transform;
+        while (current != null)
+        {
+            if (current.name.IndexOf("Energy", StringComparison.OrdinalIgnoreCase)
+                >= 0)
+                return CardZone.EnergyLine;
+            current = current.parent;
+        }
+        return CardZone.FrontLine;
     }
 }

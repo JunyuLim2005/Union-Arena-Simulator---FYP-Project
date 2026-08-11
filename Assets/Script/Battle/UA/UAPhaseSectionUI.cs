@@ -37,12 +37,19 @@ public class UAPhaseSectionUI : MonoBehaviour
 
     private void OnNextPhaseClicked()
     {
+        var battleManager = FindFirstObjectByType<UABattleManager>();
+        if (battleManager != null &&
+            battleManager.IsAuthoritativePresentation)
+        {
+            battleManager.InputCommandAdapter.RequestAdvancePhase();
+            return;
+        }
+
         if (UARuleManager.Instance == null)
             return;
 
         UARuleManager.Instance.NextPhase();
 
-        var battleManager = FindObjectOfType<UABattleManager>();
         if (battleManager == null)
             return;
 
@@ -59,6 +66,12 @@ public class UAPhaseSectionUI : MonoBehaviour
 
     private void Refresh(UAPhase phase)
     {
+        UABattleManager battleManager =
+            FindFirstObjectByType<UABattleManager>();
+        if (battleManager != null &&
+            battleManager.IsAuthoritativePresentation)
+            return;
+
         if (phaseText == null || UARuleManager.Instance == null)
             return;
 

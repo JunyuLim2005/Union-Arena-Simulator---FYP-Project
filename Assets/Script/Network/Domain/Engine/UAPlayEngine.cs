@@ -47,7 +47,8 @@ namespace FYP.UA.MatchCore
             PlayerId actor,
             string handInstanceId,
             CardZone targetZone,
-            string replacementInstanceId = null)
+            string replacementInstanceId = null,
+            int targetSlot = -1)
         {
             RuleResult common = ValidateMainAction(state, actor);
             if (!common.Accepted)
@@ -76,10 +77,8 @@ namespace FYP.UA.MatchCore
                 return payment;
             }
 
-            CapacityPlan capacity = ValidateEntryCapacity(
-                player,
-                targetZone,
-                replacementInstanceId);
+            CapacityPlan capacity = ValidateEntryCapacity(player, targetZone,
+                replacementInstanceId, targetSlot);
             if (!capacity.Result.Accepted)
             {
                 return capacity.Result;
@@ -88,7 +87,8 @@ namespace FYP.UA.MatchCore
             PayValidatedAp(player, cost.ActionPoints);
             ApplyReplacement(state, player, capacity);
             player.Hand.Remove(card);
-            AddToLine(player, card, targetZone, CardOrientation.Rested);
+            AddToLine(player, card, targetZone, CardOrientation.Rested,
+                targetSlot);
             rules.ConsumePlayDiscount(state, actor, card.TopDefinition);
             return rules.OnPlayed(state, actor, card);
         }
@@ -98,7 +98,8 @@ namespace FYP.UA.MatchCore
             PlayerId actor,
             string handInstanceId,
             CardZone targetZone,
-            string replacementInstanceId = null)
+            string replacementInstanceId = null,
+            int targetSlot = -1)
         {
             RuleResult common = ValidateMainAction(state, actor);
             if (!common.Accepted)
@@ -125,10 +126,8 @@ namespace FYP.UA.MatchCore
                 return payment;
             }
 
-            CapacityPlan capacity = ValidateEntryCapacity(
-                player,
-                targetZone,
-                replacementInstanceId);
+            CapacityPlan capacity = ValidateEntryCapacity(player, targetZone,
+                replacementInstanceId, targetSlot);
             if (!capacity.Result.Accepted)
             {
                 return capacity.Result;
@@ -137,20 +136,25 @@ namespace FYP.UA.MatchCore
             PayValidatedAp(player, cost.ActionPoints);
             ApplyReplacement(state, player, capacity);
             player.Hand.Remove(card);
-            AddToLine(player, card, CardZone.EnergyLine, CardOrientation.Rested);
+            AddToLine(player, card, CardZone.EnergyLine,
+                CardOrientation.Rested, targetSlot);
             return rules.OnPlayed(state, actor, card);
         }
 
         public RuleResult TryPlayEvent(
             MatchState state,
             PlayerId actor,
-            string handInstanceId)
+            string handInstanceId,
+            int targetSlot = -1)
         {
             RuleResult common = ValidateMainAction(state, actor);
             if (!common.Accepted)
             {
                 return common;
             }
+
+            if (targetSlot != -1)
+                return RuleResult.Reject(RejectReason.InvalidTarget);
 
             PlayerMatchState player = state.Player(actor);
             CardState card = FindByTopId(player.Hand, handInstanceId);
@@ -299,13 +303,29 @@ namespace FYP.UA.MatchCore
 
                 if (source == null ||
                     source.TopDefinition.CardType != CardType.Character ||
-                    !IsLegalMove(source, sourceZone, selection.TargetZone))
+                    !IsLegalMove(source, sourceZone, selection.TargetZone) ||
+                    selection.TargetSlot < -1 ||
+                    selection.TargetSlot >= LineCapacity)
                 {
                     return RuleResult.Reject(RejectReason.InvalidTarget);
                 }
 
                 moves.Add(new ResolvedMove(source, sourceZone,
-                    selection.TargetZone));
+                    selection.TargetZone, selection.TargetSlot));
+            }
+
+            if (moves.Where(move => move.TargetSlot >= 0)
+                .GroupBy(move => (move.TargetZone, move.TargetSlot))
+                .Any(group => group.Count() > 1))
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            foreach (ResolvedMove move in moves.Where(move =>
+                move.TargetSlot >= 0))
+            {
+                CardState occupant = Line(player, move.TargetZone)
+                    .FirstOrDefault(card => card.Slot == move.TargetSlot);
+                if (occupant != null && !moves.Any(other =>
+                    ReferenceEquals(other.Card, occupant)))
+                    return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
             IReadOnlyList<string> replacements = replacementInstanceIds ??
@@ -361,11 +381,12 @@ namespace FYP.UA.MatchCore
             foreach (ResolvedMove move in moves)
             {
                 move.Card.Zone = move.TargetZone;
+                move.Card.Slot = move.TargetSlot;
                 Line(player, move.TargetZone).Add(move.Card);
             }
 
-            NormalizeLine(player.FrontLine, CardZone.FrontLine);
-            NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
+            AssignAutomaticSlots(player.FrontLine, CardZone.FrontLine);
+            AssignAutomaticSlots(player.EnergyLine, CardZone.EnergyLine);
             return RuleResult.Accept();
         }
 
@@ -453,8 +474,27 @@ namespace FYP.UA.MatchCore
         private static CapacityPlan ValidateEntryCapacity(
             PlayerMatchState player,
             CardZone targetZone,
-            string replacementInstanceId)
+            string replacementInstanceId,
+            int targetSlot)
         {
+            if (targetSlot < -1 || targetSlot >= LineCapacity)
+                return CapacityPlan.Reject(RejectReason.InvalidTarget);
+            if (targetSlot >= 0)
+            {
+                List<CardState> line = Line(player, targetZone);
+                CardState occupant = line.FirstOrDefault(card =>
+                    card.Slot == targetSlot);
+                if (occupant == null)
+                {
+                    return string.IsNullOrEmpty(replacementInstanceId)
+                        ? CapacityPlan.Accept(targetZone, null)
+                        : CapacityPlan.Reject(RejectReason.InvalidTarget);
+                }
+                return string.Equals(occupant.TopInstanceId,
+                        replacementInstanceId, StringComparison.Ordinal)
+                    ? CapacityPlan.Accept(targetZone, occupant)
+                    : CapacityPlan.Reject(RejectReason.InvalidTarget);
+            }
             return ValidateEntryCapacityAfterExit(
                 player,
                 targetZone,
@@ -518,13 +558,53 @@ namespace FYP.UA.MatchCore
             PlayerMatchState player,
             CardState card,
             CardZone zone,
-            CardOrientation orientation)
+            CardOrientation orientation,
+            int targetSlot)
         {
             card.Zone = zone;
             card.Orientation = orientation;
             card.RaidAbilitiesEnabled = false;
+            card.Slot = targetSlot >= 0
+                ? targetSlot
+                : FirstEmptySlot(Line(player, zone));
             Line(player, zone).Add(card);
-            NormalizeLine(Line(player, zone), zone);
+            SortLine(Line(player, zone), zone);
+        }
+
+        private static int FirstEmptySlot(IEnumerable<CardState> line)
+        {
+            var used = new HashSet<int>(line.Select(card => card.Slot));
+            for (int slot = 0; slot < LineCapacity; slot++)
+                if (!used.Contains(slot))
+                    return slot;
+            return -1;
+        }
+
+        private static void SortLine(List<CardState> line, CardZone zone)
+        {
+            line.Sort((left, right) => left.Slot.CompareTo(right.Slot));
+            foreach (CardState card in line)
+                card.Zone = zone;
+        }
+
+        private static void AssignAutomaticSlots(
+            List<CardState> line,
+            CardZone zone)
+        {
+            var used = new HashSet<int>(line
+                .Where(card => card.Slot >= 0)
+                .Select(card => card.Slot));
+            foreach (CardState card in line.Where(card => card.Slot < 0))
+            {
+                for (int slot = 0; slot < LineCapacity; slot++)
+                {
+                    if (!used.Add(slot))
+                        continue;
+                    card.Slot = slot;
+                    break;
+                }
+            }
+            SortLine(line, zone);
         }
 
         private static void MoveStandaloneCard(CardState card, CardZone zone)
@@ -613,11 +693,13 @@ namespace FYP.UA.MatchCore
             public ResolvedMove(
                 CardState card,
                 CardZone sourceZone,
-                CardZone targetZone)
+                CardZone targetZone,
+                int targetSlot)
             {
                 Card = card;
                 SourceZone = sourceZone;
                 TargetZone = targetZone;
+                TargetSlot = targetSlot;
             }
 
             public CardState Card { get; }
@@ -625,6 +707,8 @@ namespace FYP.UA.MatchCore
             public CardZone SourceZone { get; }
 
             public CardZone TargetZone { get; }
+
+            public int TargetSlot { get; }
         }
     }
 }

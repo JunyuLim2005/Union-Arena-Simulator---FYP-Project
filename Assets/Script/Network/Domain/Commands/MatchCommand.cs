@@ -115,7 +115,8 @@ namespace FYP.UA.MatchCore
             MatchCommandType commandType,
             string handInstanceId,
             CardZone targetZone,
-            string replacementInstanceId)
+            string replacementInstanceId,
+            int targetSlot)
             : base(commandType)
         {
             if (string.IsNullOrWhiteSpace(handInstanceId))
@@ -128,6 +129,7 @@ namespace FYP.UA.MatchCore
             HandInstanceId = handInstanceId;
             TargetZone = targetZone;
             ReplacementInstanceId = replacementInstanceId;
+            TargetSlot = targetSlot;
         }
 
         public string HandInstanceId { get; }
@@ -135,6 +137,8 @@ namespace FYP.UA.MatchCore
         public CardZone TargetZone { get; }
 
         public string ReplacementInstanceId { get; }
+
+        public int TargetSlot { get; }
     }
 
     public sealed class PlayCharacterCommand : PlayFromHandCommand
@@ -142,12 +146,14 @@ namespace FYP.UA.MatchCore
         public PlayCharacterCommand(
             string handInstanceId,
             CardZone targetZone,
-            string replacementInstanceId = null)
+            string replacementInstanceId = null,
+            int targetSlot = -1)
             : base(
                 MatchCommandType.PlayCharacter,
                 handInstanceId,
                 targetZone,
-                replacementInstanceId)
+                replacementInstanceId,
+                targetSlot)
         {
         }
     }
@@ -157,19 +163,21 @@ namespace FYP.UA.MatchCore
         public PlayFieldCommand(
             string handInstanceId,
             CardZone targetZone,
-            string replacementInstanceId = null)
+            string replacementInstanceId = null,
+            int targetSlot = -1)
             : base(
                 MatchCommandType.PlayField,
                 handInstanceId,
                 targetZone,
-                replacementInstanceId)
+                replacementInstanceId,
+                targetSlot)
         {
         }
     }
 
     public sealed class PlayEventCommand : MatchCommand
     {
-        public PlayEventCommand(string handInstanceId)
+        public PlayEventCommand(string handInstanceId, int targetSlot = -1)
             : base(MatchCommandType.PlayEvent)
         {
             if (string.IsNullOrWhiteSpace(handInstanceId))
@@ -180,9 +188,12 @@ namespace FYP.UA.MatchCore
             }
 
             HandInstanceId = handInstanceId;
+            TargetSlot = targetSlot;
         }
 
         public string HandInstanceId { get; }
+
+        public int TargetSlot { get; }
     }
 
     public sealed class RaidCommand : MatchCommand
@@ -221,7 +232,8 @@ namespace FYP.UA.MatchCore
 
     public sealed class MoveSelection
     {
-        public MoveSelection(string topInstanceId, CardZone targetZone)
+        public MoveSelection(string topInstanceId, CardZone targetZone,
+            int targetSlot = -1)
         {
             if (string.IsNullOrWhiteSpace(topInstanceId))
             {
@@ -232,11 +244,14 @@ namespace FYP.UA.MatchCore
 
             TopInstanceId = topInstanceId;
             TargetZone = targetZone;
+            TargetSlot = targetSlot;
         }
 
         public string TopInstanceId { get; }
 
         public CardZone TargetZone { get; }
+
+        public int TargetSlot { get; }
     }
 
     public sealed class MoveCardsCommand : MatchCommand

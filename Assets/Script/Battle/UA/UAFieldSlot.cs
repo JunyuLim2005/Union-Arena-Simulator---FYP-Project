@@ -25,7 +25,8 @@ public class UAFieldSlot : MonoBehaviour, IDropHandler
             battleManager?.InputCommandAdapter?.ReportDropIntent(
                 draggedCard.PresentationKey,
                 ResolveTargetZone(),
-                occupied != null ? occupied.PresentationKey : null);
+                occupied != null ? occupied.PresentationKey : null,
+                transform.GetSiblingIndex());
             return;
         }
 

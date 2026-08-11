@@ -15,6 +15,8 @@ public interface IUALocalCardTypeResolver
 
 public sealed class UAInputCommandAdapter : MonoBehaviour
 {
+    private const string UnknownCardTypeRejection =
+        "Card type is unavailable; play intent was not sent.";
     [SerializeField] private bool authoritativeMode = true;
     [SerializeField, Range(0, 1)] private int configuredLocalSeat;
     [SerializeField] private MonoBehaviour localCardTypeResolverProvider;
@@ -30,10 +32,13 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
 
+    public string LastRejectionReason { get; private set; } = string.Empty;
+
     public event Action<string> CardClicked;
     public event Action<string> CardDragStarted;
     public event Action<string> CardDragged;
     public event Action<string> CardDragEnded;
+    public event Action<string> IntentRejected;
 
     private void Awake()
     {
@@ -86,17 +91,17 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void RequestDraw() => Emit(new DecideExtraDrawCommand(true));
 
     public void RequestPlayCharacter(string instanceId, CardZone targetZone,
-        string replacementInstanceId = null) =>
+        string replacementInstanceId = null, int targetSlot = -1) =>
         Emit(new PlayCharacterCommand(instanceId, targetZone,
-            replacementInstanceId));
+            replacementInstanceId, targetSlot));
 
     public void RequestPlayField(string instanceId, CardZone targetZone,
-        string replacementInstanceId = null) =>
+        string replacementInstanceId = null, int targetSlot = -1) =>
         Emit(new PlayFieldCommand(instanceId, targetZone,
-            replacementInstanceId));
+            replacementInstanceId, targetSlot));
 
-    public void RequestPlayEvent(string instanceId) =>
-        Emit(new PlayEventCommand(instanceId));
+    public void RequestPlayEvent(string instanceId, int targetSlot = -1) =>
+        Emit(new PlayEventCommand(instanceId, targetSlot));
 
     public void RequestRaid(string instanceId, string targetInstanceId,
         string replacementInstanceId = null) =>
@@ -104,9 +109,10 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             replacementInstanceId));
 
     public void RequestMove(string instanceId, CardZone targetZone,
-        IEnumerable<string> replacementInstanceIds = null) =>
+        IEnumerable<string> replacementInstanceIds = null,
+        int targetSlot = -1) =>
         Emit(new MoveCardsCommand(
-            new[] { new MoveSelection(instanceId, targetZone) },
+            new[] { new MoveSelection(instanceId, targetZone, targetSlot) },
             replacementInstanceIds));
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
@@ -122,6 +128,10 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void RequestSelectLifeCards(string sessionId,
         IEnumerable<string> candidateTokens) =>
         Emit(new SelectLifeCardsCommand(sessionId, candidateTokens));
+
+    public void RequestResolveHandLimit(string sessionId,
+        IEnumerable<string> candidateTokens) =>
+        Emit(new ResolveHandLimitCommand(sessionId, candidateTokens));
 
     public void RequestOrderLifeTriggers(string sessionId,
         IEnumerable<string> candidateTokens) =>
@@ -192,7 +202,7 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     }
 
     public void ReportDropIntent(string presentationKey, CardZone targetZone,
-        string occupiedPresentationKey = null)
+        string occupiedPresentationKey = null, int targetSlot = -1)
     {
         string instanceId = InstanceIdFromKey(presentationKey);
         string occupiedId = InstanceIdFromKey(occupiedPresentationKey);
@@ -201,16 +211,25 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             return;
         if (source.Zone == CardZone.Hand)
         {
-            switch (ResolveLocalCardType(source))
+            CardType cardType = ResolveLocalCardType(source);
+            if (cardType == CardType.Unknown)
+            {
+                RejectIntent(UnknownCardTypeRejection);
+                return;
+            }
+            LastRejectionReason = string.Empty;
+            switch (cardType)
             {
                 case CardType.Character:
                     if (occupiedId != null)
                         RequestRaid(instanceId, occupiedId);
                     else
-                        RequestPlayCharacter(instanceId, targetZone);
+                        RequestPlayCharacter(instanceId, targetZone,
+                            targetSlot: targetSlot);
                     break;
                 case CardType.Field:
-                    RequestPlayField(instanceId, targetZone);
+                    RequestPlayField(instanceId, targetZone,
+                        targetSlot: targetSlot);
                     break;
                 case CardType.Event:
                     RequestPlayEvent(instanceId);
@@ -220,7 +239,7 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         }
         if (source.Zone == CardZone.FrontLine ||
             source.Zone == CardZone.EnergyLine)
-            RequestMove(instanceId, targetZone);
+            RequestMove(instanceId, targetZone, targetSlot: targetSlot);
     }
 
     private void Emit(MatchCommand command)
@@ -242,12 +261,14 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         if (string.IsNullOrWhiteSpace(source.DefinitionId))
             return CardType.Unknown;
 
-        // The legacy Battle Zone test fixture has no catalog component. Its
-        // synthetic hand card keeps the historic character-only interaction;
-        // real scene drops always use the serialized catalog resolver above.
-        CardType resolved = localCardTypeResolver?.ResolveCardType(
-            source.DefinitionId) ?? CardType.Unknown;
-        return resolved == CardType.Unknown ? CardType.Character : resolved;
+        return localCardTypeResolver?.ResolveCardType(source.DefinitionId) ??
+            CardType.Unknown;
+    }
+
+    private void RejectIntent(string reason)
+    {
+        LastRejectionReason = reason;
+        IntentRejected?.Invoke(reason);
     }
 
     private static string InstanceIdFromKey(string presentationKey)

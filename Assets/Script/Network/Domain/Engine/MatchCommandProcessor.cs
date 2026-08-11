@@ -217,7 +217,8 @@ namespace FYP.UA.MatchCore
                     actor,
                     character.HandInstanceId,
                     character.TargetZone,
-                    character.ReplacementInstanceId);
+                    character.ReplacementInstanceId,
+                    character.TargetSlot);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -228,7 +229,8 @@ namespace FYP.UA.MatchCore
                     actor,
                     field.HandInstanceId,
                     field.TargetZone,
-                    field.ReplacementInstanceId);
+                    field.ReplacementInstanceId,
+                    field.TargetSlot);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -237,7 +239,8 @@ namespace FYP.UA.MatchCore
                 RuleResult result = PlayEngine.TryPlayEvent(
                     state,
                     actor,
-                    playEvent.HandInstanceId);
+                    playEvent.HandInstanceId,
+                    playEvent.TargetSlot);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -1054,13 +1057,16 @@ namespace FYP.UA.MatchCore
                     "A UA line cannot contain more than four cards.");
             }
 
+            var slots = new HashSet<int>();
             for (int index = 0; index < line.Count; index++)
             {
                 if (line[index].Zone != expectedZone ||
-                    line[index].Slot != index)
+                    line[index].Slot < 0 || line[index].Slot >= 4 ||
+                    !slots.Add(line[index].Slot) ||
+                    (index > 0 && line[index - 1].Slot >= line[index].Slot))
                 {
                     throw new InvalidOperationException(
-                        "Line slots must be contiguous and match their zone.");
+                        "Line slots must be unique, ordered, and match their zone.");
                 }
             }
         }

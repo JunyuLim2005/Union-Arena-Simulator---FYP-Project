@@ -1,4 +1,5 @@
 using FYP.UA.MatchCore;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -15,6 +16,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private EffectSessionSnapshot currentSession;
     private readonly List<string> selectedTokens = new();
+    private readonly Dictionary<string, GameObject> candidateViews = new();
     private Button wiredSubmitButton;
     private Button wiredCancelButton;
 
@@ -97,6 +99,12 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             return;
 
         if (currentSession.RuleId ==
+            EffectSessionKind.HandLimit.ToString())
+        {
+            inputAdapter?.RequestResolveHandLimit(currentSession.Id,
+                selectedTokens);
+        }
+        else if (currentSession.RuleId ==
             EffectSessionKind.LifeDamageSelection.ToString())
         {
             SelectLifeCards(selectedTokens);
@@ -138,28 +146,91 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     {
         if (candidateRoot == null)
             return;
-        for (int index = candidateRoot.childCount - 1; index >= 0; index--)
-            DestroyImmediate(candidateRoot.GetChild(index).gameObject);
-        if (currentSession == null)
-            return;
-        foreach (EffectSessionCandidateSnapshot candidate in
-            currentSession.Candidates)
+        EnsureCandidateLayout();
+        var desired = new HashSet<string>(StringComparer.Ordinal);
+        IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
+            currentSession?.Candidates ??
+            (IReadOnlyList<EffectSessionCandidateSnapshot>)
+                Array.Empty<EffectSessionCandidateSnapshot>();
+        for (int index = 0; index < candidates.Count; index++)
         {
-            var item = new GameObject("Candidate:" + candidate.Token,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
-                typeof(Button));
+            EffectSessionCandidateSnapshot candidate = candidates[index];
+            if (string.IsNullOrWhiteSpace(candidate.Token) ||
+                !desired.Add(candidate.Token))
+                continue;
+            if (!candidateViews.TryGetValue(candidate.Token,
+                out GameObject item) || item == null)
+            {
+                item = CreateCandidateView(candidate.Token);
+                candidateViews[candidate.Token] = item;
+            }
+            item.name = "Candidate:" + candidate.Token;
             item.transform.SetParent(candidateRoot, false);
-            var label = new GameObject("Label", typeof(RectTransform),
-                typeof(CanvasRenderer), typeof(Text));
-            label.transform.SetParent(item.transform, false);
-            label.GetComponent<Text>().text = string.IsNullOrWhiteSpace(
+            item.transform.SetSiblingIndex(index);
+            Text label = item.transform.Find("Label").GetComponent<Text>();
+            label.text = string.IsNullOrWhiteSpace(
                 candidate.DisplayText)
                 ? candidate.DefinitionId ?? string.Empty
                 : candidate.DisplayText;
             string token = candidate.Token;
-            item.GetComponent<Button>().onClick.AddListener(() =>
-                SubmitSingleCandidate(token));
+            Button button = item.GetComponent<Button>();
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => SubmitSingleCandidate(token));
         }
+        foreach (string stale in candidateViews.Keys
+            .Where(key => !desired.Contains(key)).ToArray())
+        {
+            GameObject item = candidateViews[stale];
+            candidateViews.Remove(stale);
+            if (item == null)
+                continue;
+            item.transform.SetParent(null, false);
+            if (Application.isPlaying)
+                Destroy(item);
+            else
+                DestroyImmediate(item);
+        }
+    }
+
+    private void EnsureCandidateLayout()
+    {
+        if (!(candidateRoot is RectTransform))
+            return;
+        VerticalLayoutGroup layout =
+            candidateRoot.GetComponent<VerticalLayoutGroup>();
+        if (layout == null)
+            layout = candidateRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = false;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+    }
+
+    private GameObject CreateCandidateView(string token)
+    {
+        var item = new GameObject("Candidate:" + token,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+            typeof(Button), typeof(LayoutElement));
+        item.transform.SetParent(candidateRoot, false);
+        var rect = (RectTransform)item.transform;
+        rect.sizeDelta = new Vector2(320f, 44f);
+        LayoutElement element = item.GetComponent<LayoutElement>();
+        element.preferredHeight = 44f;
+        element.minHeight = 44f;
+        var label = new GameObject("Label", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Text));
+        label.transform.SetParent(item.transform, false);
+        RectTransform labelRect = (RectTransform)label.transform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(8f, 4f);
+        labelRect.offsetMax = new Vector2(-8f, -4f);
+        Text text = label.GetComponent<Text>();
+        text.alignment = TextAnchor.MiddleCenter;
+        text.raycastTarget = false;
+        return item;
     }
 
     private void SubmitSingleCandidate(string token)

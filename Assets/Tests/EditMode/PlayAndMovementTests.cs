@@ -38,6 +38,48 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ExplicitPlaySlotPlacesCardInRequestedEmptySlot()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            CardState character = PlayRuleFixture.AddHand(player,
+                "explicit-slot-character", "UA44BT/EVA-1-084C");
+
+            CommandResult result = PlayRuleFixture.Process(state,
+                "explicit-slot-play", new PlayCharacterCommand(
+                    character.InstanceId, CardZone.FrontLine,
+                    targetSlot: 1));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.FrontLine.Single().Slot, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void InvalidOrOccupiedExplicitPlaySlotRejectsAtomically()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddFront(player, "occupied",
+                PlayRuleFixture.Definition("TEST/OCCUPIED", CardType.Character));
+            CardState first = PlayRuleFixture.AddHand(player, "first",
+                "UA44BT/EVA-1-084C");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult occupied = PlayRuleFixture.Process(state,
+                "occupied-slot-play", new PlayCharacterCommand(
+                    first.InstanceId, CardZone.FrontLine, targetSlot: 0));
+
+            Assert.That(occupied.Accepted, Is.False);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult outOfRange = PlayRuleFixture.Process(state,
+                "invalid-slot-play", new PlayCharacterCommand(
+                    first.InstanceId, CardZone.FrontLine, targetSlot: 4));
+            Assert.That(outOfRange.Accepted, Is.False);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
         public void WrongColoredEnergyRejectsWithoutRestingApOrMovingCard()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
@@ -367,6 +409,25 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void ExplicitMoveSlotPlacesCardInRequestedEmptySlot()
+        {
+            MatchState state = PlayRuleFixture.CreateMovePhaseState();
+            PlayerMatchState player = state.Player(0);
+            CardState moving = PlayRuleFixture.AddEnergy(player, "moving",
+                PlayRuleFixture.Definition("TEST/MOVING", CardType.Character));
+
+            CommandResult result = PlayRuleFixture.Process(state,
+                "explicit-slot-move", new MoveCardsCommand(new[]
+                {
+                    new MoveSelection(moving.TopInstanceId,
+                        CardZone.FrontLine, targetSlot: 2)
+                }));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(player.FrontLine.Single().Slot, Is.EqualTo(2));
         }
     }
 

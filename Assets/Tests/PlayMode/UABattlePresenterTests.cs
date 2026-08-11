@@ -85,6 +85,37 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.PlayerRemoved.childCount, Is.Zero);
         }
 
+        [UnityTest]
+        public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(5,
+                Player(0, hand: Zone(Card("old", "DEF/OLD", null, 0,
+                    CardZone.Hand, 0))), Player(1), matchId: "match-a"));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(5, 0, MatchEventType.CardPlayed, "old-event")
+            });
+            Transform oldVisual = FindPresented(fixture.PlayerHand, "old");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(0,
+                Player(0, hand: Zone(Card("new", "DEF/NEW", null, 0,
+                    CardZone.Hand, 0))), Player(1), matchId: "match-b"));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(0, 0, MatchEventType.CommandApplied, "new-event")
+            });
+            yield return null;
+
+            Assert.That(FindPresented(fixture.PlayerHand, "new"), Is.Not.Null);
+            Assert.That(oldVisual == null, Is.True,
+                "Cross-match visual keys must be released, not retained.");
+            Assert.That(GetDictionaryCount(fixture.Presenter, "visuals"),
+                Is.EqualTo(1));
+            Assert.That(fixture.EventLog.text,
+                Is.EqualTo("0:0 CommandApplied new-event"));
+        }
+
         [Test]
         public void SnapshotDrivesEveryZoneOrientationRaidAttachmentsAndStatus()
         {
@@ -347,6 +378,40 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void UnknownOrMissingCardTypeResolverFailsClosed()
+        {
+            GameObject owner = Track(new GameObject("unknown-drop-adapter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            adapter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(Card("unknown", "DEF/UNKNOWN", null, 0,
+                    CardZone.Hand, 0))), Player(1)));
+
+            adapter.ReportDropIntent("instance:unknown", CardZone.FrontLine);
+            Assert.That(commands, Is.Empty);
+            PropertyInfo statusProperty = typeof(UAInputCommandAdapter)
+                .GetProperty("LastRejectionReason");
+            Assert.That(statusProperty, Is.Not.Null,
+                "Fail-closed drops need a stable user-visible status seam.");
+            string missingResolverStatus =
+                statusProperty?.GetValue(adapter) as string;
+
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(
+                    new Dictionary<string, CardType>
+                    {
+                        ["DEF/UNKNOWN"] = CardType.Unknown
+                    }));
+            adapter.ReportDropIntent("instance:unknown", CardZone.FrontLine);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(statusProperty?.GetValue(adapter),
+                Is.EqualTo(missingResolverStatus).And.Not.Empty);
+        }
+
+        [Test]
         public void EffectPresenterShowsCandidatesAndEmitsEveryEffectIntent()
         {
             GameObject owner = Track(new GameObject("effect-presenter"));
@@ -432,6 +497,103 @@ namespace FYP.UA.Networking.Tests
                 }));
         }
 
+        [UnityTest]
+        public IEnumerator CandidateLayoutSupportsDistinctPointerOrderedClicks()
+        {
+            GameObject canvasObject = Track(new GameObject("candidate-canvas",
+                typeof(RectTransform), typeof(Canvas),
+                typeof(GraphicRaycaster)));
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            GameObject eventSystemObject = Track(new GameObject("event-system",
+                typeof(EventSystem), typeof(StandaloneInputModule)));
+            GameObject rootObject = Track(new GameObject("candidate-root",
+                typeof(RectTransform)));
+            RectTransform root = rootObject.GetComponent<RectTransform>();
+            root.SetParent(canvasObject.transform, false);
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(360f, 300f);
+
+            GameObject owner = Track(new GameObject("effect-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "candidateRoot", root);
+
+            string[] tokens = { "first", "second", "third" };
+            var state = new EffectSessionState("ordered", new PlayerId(0),
+                tokens.Length, tokens);
+            SetAutoProperty(state, "ChoiceKind", EffectChoiceKind.OrderCards);
+            EffectSessionCandidateSnapshot[] candidates = tokens.Select(token =>
+                new EffectSessionCandidateSnapshot(token, string.Empty,
+                    token)).ToArray();
+            var view = new EffectSessionView(state, candidates.Select(item =>
+                new EffectSessionCandidateView(item.Token, item.DefinitionId,
+                    item.DisplayText)));
+            presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+                candidates), new PlayerId(0));
+
+            yield return null;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(root);
+            Assert.That(root.GetComponent<LayoutGroup>(), Is.Not.Null);
+            Vector3[] centers = Enumerable.Range(0, root.childCount)
+                .Select(index => root.GetChild(index)
+                    .GetComponent<RectTransform>().position).ToArray();
+            Assert.That(centers.Distinct().Count(), Is.EqualTo(tokens.Length),
+                "Each candidate needs its own pointer target.");
+
+            GraphicRaycaster raycaster =
+                canvasObject.GetComponent<GraphicRaycaster>();
+            EventSystem eventSystem = eventSystemObject.GetComponent<EventSystem>();
+            foreach (int index in new[] { 2, 0, 1 })
+                PointerClick(raycaster, eventSystem,
+                    root.GetChild(index).GetComponent<RectTransform>());
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            var command = commands[0] as OrderCardsCommand;
+            Assert.That(command, Is.Not.Null);
+            Assert.That(command.CandidateTokens,
+                Is.EqualTo(new[] { "third", "first", "second" }));
+        }
+
+        [Test]
+        public void HandLimitSessionEmitsDedicatedResolveCommand()
+        {
+            GameObject owner = Track(new GameObject("hand-limit-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject candidatesRoot = Track(new GameObject("candidates"));
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "candidateRoot", candidatesRoot.transform);
+
+            var state = new EffectSessionState("hand-limit", new PlayerId(0),
+                1, new[] { "discard-instance" }, EffectSessionKind.HandLimit);
+            var candidates = new[]
+            {
+                new EffectSessionCandidateSnapshot(state.CandidateTokens[0],
+                    "DEF/DISCARD", "Discard")
+            };
+            var view = new EffectSessionView(state, candidates.Select(item =>
+                new EffectSessionCandidateView(item.Token, item.DefinitionId,
+                    item.DisplayText)));
+
+            presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+                candidates), new PlayerId(0));
+            candidatesRoot.transform.GetChild(0).GetComponent<Button>()
+                .onClick.Invoke();
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<ResolveHandLimitCommand>());
+        }
+
         [Test]
         public void RealPrefabNamesAndLayerCardsAreReconciled()
         {
@@ -479,6 +641,12 @@ namespace FYP.UA.Networking.Tests
                 adapterObject.AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
             adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(
+                    new Dictionary<string, CardType>
+                    {
+                        ["DEF/HAND"] = CardType.Character
+                    }));
             adapter.ApplySnapshot(Snapshot(1,
                 Player(0, hand: Zone(Card("hand-card", "DEF/HAND", null, 0,
                     CardZone.Hand, 0))), Player(1)));
@@ -516,7 +684,11 @@ namespace FYP.UA.Networking.Tests
             GameObject managerObject = Track(new GameObject("manager"));
             Component manager = managerObject.AddComponent(managerType);
             SetField(manager, "inputCommandAdapter", adapter);
+            GameObject slotLine = Track(new GameObject("front-line"));
+            new GameObject("empty-slot-zero").transform.SetParent(
+                slotLine.transform);
             GameObject slotObject = Track(new GameObject("slot"));
+            slotObject.transform.SetParent(slotLine.transform);
             Component slot = slotObject.AddComponent(slotType);
             SetField(slot, "battleManager", manager);
             SetField(slot, "targetZone", CardZone.FrontLine);
@@ -531,6 +703,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands[0], Is.TypeOf<PlayCharacterCommand>());
             Assert.That(((PlayCharacterCommand)commands[0]).TargetZone,
                 Is.EqualTo(CardZone.FrontLine));
+            Assert.That(((PlayCharacterCommand)commands[0]).TargetSlot,
+                Is.EqualTo(1));
             Assert.That(cardObject.transform.parent,
                 Is.SameAs(originalParent.transform));
 
@@ -629,7 +803,11 @@ namespace FYP.UA.Networking.Tests
                 as Sprite;
             Assert.That(smokeArt, Is.Not.Null,
                 "The scene catalog adapter must resolve the smoke card art.");
-            Assert.That(GetField<Transform>(effect, "candidateRoot"), Is.Not.Null);
+            Transform sceneCandidateRoot =
+                GetField<Transform>(effect, "candidateRoot");
+            Assert.That(sceneCandidateRoot, Is.Not.Null);
+            Assert.That(sceneCandidateRoot.GetComponent<LayoutGroup>(),
+                Is.Not.Null, "The real candidate root needs a usable layout.");
             Assert.That(GetField<Button>(effect, "submitButton"), Is.Not.Null);
             Assert.That(GetField<Button>(effect, "cancelButton"), Is.Not.Null);
             UAInMemorySmokeResult smoke = host.RunAutomatedSmoke();
@@ -776,6 +954,25 @@ namespace FYP.UA.Networking.Tests
                 $"Expected {safeKey} below {root.name}.");
         }
 
+        private static void PointerClick(GraphicRaycaster raycaster,
+            EventSystem eventSystem, RectTransform target)
+        {
+            var pointer = new PointerEventData(eventSystem)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    target.TransformPoint(target.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            raycaster.Raycast(pointer, hits);
+            GameObject hit = hits.Select(item => item.gameObject)
+                .FirstOrDefault(item => item == target.gameObject ||
+                    item.transform.IsChildOf(target));
+            Assert.That(hit, Is.Not.Null,
+                $"No UI raycast reached {target.gameObject.name}.");
+            ExecuteEvents.ExecuteHierarchy(hit, pointer,
+                ExecuteEvents.pointerClickHandler);
+        }
+
         private static Transform FindPresented(Transform root, string safeKey)
         {
             return root.GetComponentsInChildren<Transform>(true)
@@ -832,9 +1029,10 @@ namespace FYP.UA.Networking.Tests
             IEnumerable<RevealedIdentitySnapshot> revealedIdentities = null,
             IEnumerable<PlayerSnapshotEvent> events = null,
             PendingAttackSnapshot pendingAttack = null,
-            AttackStep attackStep = AttackStep.None)
+            AttackStep attackStep = AttackStep.None,
+            string matchId = "presentation-test")
         {
-            return new PlayerSnapshot("presentation-test", revision, 2,
+            return new PlayerSnapshot(matchId, revision, 2,
                 active ?? new PlayerId(0), phase, attackStep, outcome,
                 winner, new[] { zero, one }, decision, pendingAttack, null, null,
                 Array.Empty<TimedEffectSnapshot>(), revealedIdentities, events);

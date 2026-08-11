@@ -51,6 +51,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private long snapshotRevision = -1;
     private long eventRevision = -1;
     private int eventIndex = -1;
+    private string currentMatchId;
     private bool legacyVisualsRetired;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
@@ -67,6 +68,11 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
+        if (currentMatchId != null &&
+            !string.Equals(currentMatchId, snapshot.MatchId,
+                StringComparison.Ordinal))
+            ResetForNewMatch();
+        currentMatchId = snapshot.MatchId;
         if (snapshot.Revision <= snapshotRevision)
             return;
 
@@ -104,6 +110,28 @@ public sealed class UABattlePresenter : MonoBehaviour
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+    }
+
+    private void ResetForNewMatch()
+    {
+        foreach (GameObject visual in visuals.Values
+            .Where(item => item != null).Distinct())
+        {
+            visual.transform.SetParent(null, false);
+            if (Application.isPlaying)
+                Destroy(visual);
+            else
+                DestroyImmediate(visual);
+        }
+        visuals.Clear();
+        identityCache.Clear();
+        artCache.Clear();
+        acceptedEventLines.Clear();
+        snapshotRevision = -1;
+        eventRevision = -1;
+        eventIndex = -1;
+        SetText(eventLogText, string.Empty);
+        SetText(matchStatusText, string.Empty);
     }
 
     public void ApplyEvents(IReadOnlyList<MatchEvent> events)

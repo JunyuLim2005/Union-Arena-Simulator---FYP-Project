@@ -329,6 +329,43 @@ namespace FYP.UA.Networking.Tests
                 "literal /* comment */ and ,}"));
         }
 
+        [TestCase("{'version':1,'kind':2,'seat':1}")]
+        [TestCase("{version:1,kind:2,seat:1}")]
+        [TestCase("{\"version\":1,\"kind\":5,\"seat\":1," +
+            "\"status\":NaN}")]
+        [TestCase("{\"version\":1,\"kind\":5,\"seat\":1," +
+            "\"status\":Infinity}")]
+        [TestCase("{\"version\":1,\"kind\":5,\"seat\":1," +
+            "\"status\":undefined}")]
+        [TestCase("{\"version\":0x1,\"kind\":2,\"seat\":1}")]
+        [TestCase("{\"version\":1,\"kind\":5,\"seat\":1," +
+            "\"status\":new String(\"x\")}")]
+        public void RoomCodecRejectsNonRfcJsonExtensions(string json)
+        {
+            AssertRejected(json);
+        }
+
+        [Test]
+        public void RoomCodecAcceptsRfcWhitespaceAndEscapedString()
+        {
+            const string json = " \r\n{\t\"version\" : 1, " +
+                "\"kind\" : 5, \"seat\" : 1, \"status\" : " +
+                "\"line\\nquote\\\"slash\\\\solidus\\/unicode\\u4E2D\" }\n";
+
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes(json),
+                out UARoomMessage decoded), Is.True);
+            Assert.That(decoded.Status,
+                Is.EqualTo("line\nquote\"slash\\solidus/unicode中"));
+        }
+
+        [Test]
+        public void RoomCodecRejectsCanonicalIntegerOverflowWithoutThrowing()
+        {
+            AssertRejected("{\"version\":999999999999999999999," +
+                "\"kind\":2,\"seat\":1}");
+        }
+
         [Test]
         public void RoomTransportReportsDeliveryAndOwnsHostSceneTransitionSeam()
         {

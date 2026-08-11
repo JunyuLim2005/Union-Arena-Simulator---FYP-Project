@@ -192,7 +192,8 @@ namespace FYP.UA.Networking
             }
             catch (Exception exception) when (exception is JsonException ||
                 exception is DecoderFallbackException ||
-                exception is ArgumentException)
+                exception is ArgumentException ||
+                exception is OverflowException)
             {
                 message = null;
                 return false;
@@ -201,43 +202,191 @@ namespace FYP.UA.Networking
 
         private static bool HasStandardJsonLexicalForm(string json)
         {
-            bool inString = false;
-            bool escaped = false;
-            char lastSignificant = '\0';
-            foreach (char current in json)
+            return new FlatJsonObjectReader(json).Read();
+        }
+
+        private sealed class FlatJsonObjectReader
+        {
+            private readonly string source;
+            private int index;
+
+            internal FlatJsonObjectReader(string source)
             {
-                if (inString)
+                this.source = source;
+            }
+
+            internal bool Read()
+            {
+                SkipWhitespace();
+                if (!Take('{'))
+                    return false;
+                SkipWhitespace();
+                if (Take('}'))
+                    return AtEnd();
+                while (true)
                 {
-                    if (escaped)
-                    {
-                        escaped = false;
-                        continue;
-                    }
+                    if (!ReadString())
+                        return false;
+                    SkipWhitespace();
+                    if (!Take(':'))
+                        return false;
+                    SkipWhitespace();
+                    if (!ReadValue())
+                        return false;
+                    SkipWhitespace();
+                    if (Take('}'))
+                        return AtEnd();
+                    if (!Take(','))
+                        return false;
+                    SkipWhitespace();
+                }
+            }
+
+            private bool ReadValue()
+            {
+                if (index >= source.Length)
+                    return false;
+                char current = source[index];
+                if (current == '"')
+                    return ReadString();
+                if (current == '-' || IsDigit(current))
+                    return ReadInteger();
+                return ReadLiteral("true") || ReadLiteral("false") ||
+                    ReadLiteral("null");
+            }
+
+            private bool ReadInteger()
+            {
+                if (Take('-') && index >= source.Length)
+                    return false;
+                if (Take('0'))
+                    return index >= source.Length ||
+                        !IsDigit(source[index]);
+                if (index >= source.Length ||
+                    source[index] < '1' || source[index] > '9')
+                    return false;
+                do
+                {
+                    index++;
+                }
+                while (index < source.Length && IsDigit(source[index]));
+                return true;
+            }
+
+            private bool ReadString()
+            {
+                if (!Take('"'))
+                    return false;
+                while (index < source.Length)
+                {
+                    char current = source[index++];
+                    if (current == '"')
+                        return true;
+                    if (current < 0x20)
+                        return false;
                     if (current == '\\')
                     {
-                        escaped = true;
+                        if (!ReadEscape())
+                            return false;
                         continue;
                     }
-                    if (current == '"')
-                        inString = false;
-                    continue;
+                    if (char.IsHighSurrogate(current))
+                    {
+                        if (index >= source.Length ||
+                            !char.IsLowSurrogate(source[index++]))
+                            return false;
+                    }
+                    else if (char.IsLowSurrogate(current))
+                    {
+                        return false;
+                    }
                 }
-                if (current == '"')
-                {
-                    inString = true;
-                    lastSignificant = current;
-                    continue;
-                }
-                if (char.IsWhiteSpace(current))
-                    continue;
-                if (current == '/')
-                    return false;
-                if ((current == '}' || current == ']') &&
-                    lastSignificant == ',')
-                    return false;
-                lastSignificant = current;
+                return false;
             }
-            return !inString && !escaped;
+
+            private bool ReadEscape()
+            {
+                if (index >= source.Length)
+                    return false;
+                char escape = source[index++];
+                if (escape == '"' || escape == '\\' || escape == '/' ||
+                    escape == 'b' || escape == 'f' || escape == 'n' ||
+                    escape == 'r' || escape == 't')
+                    return true;
+                if (escape != 'u' || !ReadHexCodeUnit(out int codeUnit))
+                    return false;
+                if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff)
+                    return false;
+                if (codeUnit < 0xd800 || codeUnit > 0xdbff)
+                    return true;
+                return Take('\\') && Take('u') &&
+                    ReadHexCodeUnit(out int lowSurrogate) &&
+                    lowSurrogate >= 0xdc00 && lowSurrogate <= 0xdfff;
+            }
+
+            private bool ReadHexCodeUnit(out int value)
+            {
+                value = 0;
+                if (source.Length - index < 4)
+                    return false;
+                for (int offset = 0; offset < 4; offset++)
+                {
+                    int digit = HexValue(source[index++]);
+                    if (digit < 0)
+                        return false;
+                    value = value * 16 + digit;
+                }
+                return true;
+            }
+
+            private bool ReadLiteral(string literal)
+            {
+                if (source.Length - index < literal.Length)
+                    return false;
+                for (int offset = 0; offset < literal.Length; offset++)
+                {
+                    if (source[index + offset] != literal[offset])
+                        return false;
+                }
+                index += literal.Length;
+                return true;
+            }
+
+            private bool AtEnd()
+            {
+                SkipWhitespace();
+                return index == source.Length;
+            }
+
+            private void SkipWhitespace()
+            {
+                while (index < source.Length &&
+                    (source[index] == ' ' || source[index] == '\t' ||
+                     source[index] == '\r' || source[index] == '\n'))
+                    index++;
+            }
+
+            private bool Take(char expected)
+            {
+                if (index >= source.Length || source[index] != expected)
+                    return false;
+                index++;
+                return true;
+            }
+
+            private static bool IsDigit(char value) =>
+                value >= '0' && value <= '9';
+
+            private static int HexValue(char value)
+            {
+                if (value >= '0' && value <= '9')
+                    return value - '0';
+                if (value >= 'a' && value <= 'f')
+                    return value - 'a' + 10;
+                if (value >= 'A' && value <= 'F')
+                    return value - 'A' + 10;
+                return -1;
+            }
         }
 
         private static bool Valid(UARoomMessage message)

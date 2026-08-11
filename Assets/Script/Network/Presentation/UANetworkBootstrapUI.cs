@@ -1,7 +1,6 @@
 using System;
 using FYP.UA.Networking;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace FYP.UA.Presentation
@@ -11,7 +10,8 @@ namespace FYP.UA.Presentation
         public const ushort DefaultPort = 7777;
         public const string BootstrapScenePath =
             "Assets/Scenes/UA/UA Network Bootstrap.unity";
-        public const string BattleSceneName = "UA Battle Zone";
+        public const string BattleSceneName =
+            UANetworkRoomSession.BattleSceneName;
 
         [SerializeField] private Button hostButton;
         [SerializeField] private Button joinButton;
@@ -37,9 +37,7 @@ namespace FYP.UA.Presentation
                 throw new ArgumentNullException(nameof(bootstrapSession));
             UnsubscribeSession();
             session = bootstrapSession;
-            loadBattleScene = injectedSceneLoader ??
-                (() => SceneManager.LoadScene(BattleSceneName,
-                    LoadSceneMode.Single));
+            loadBattleScene = injectedSceneLoader;
             session.StatusChanged += HandleStatusChanged;
             session.MatchStarting += HandleMatchStarting;
             WireControls();

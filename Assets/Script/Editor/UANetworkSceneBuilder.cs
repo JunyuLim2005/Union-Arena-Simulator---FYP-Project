@@ -91,6 +91,27 @@ namespace FYP.UA.Editor
             Debug.Log("UA Network Bootstrap scene and Build Settings built.");
         }
 
+        public static void BuildTwiceAndValidate()
+        {
+            Build();
+            Build();
+            Scene scene = SceneManager.GetActiveScene();
+            GameObject[] roots = scene.GetRootGameObjects();
+            RequireSingle<NetworkManager>(roots, "NetworkManager");
+            RequireSingle<UnityTransport>(roots, "UnityTransport");
+            RequireSingle<UANetworkBootstrapRuntimeOwner>(roots,
+                "bootstrap runtime owner");
+            RequireSingle<Canvas>(roots, "Canvas");
+            RequireSingle<EventSystem>(roots, "EventSystem");
+            RequireSingle<UANetworkBootstrapUI>(roots,
+                "bootstrap UI");
+            string[] actualPaths = EditorBuildSettings.scenes
+                .Select(item => item.path).ToArray();
+            if (!actualPaths.SequenceEqual(BuildScenePaths))
+                throw new InvalidOperationException(
+                    "Build Settings are not in the required exact order.");
+        }
+
         private static Canvas CreateCanvas()
         {
             GameObject gameObject = new GameObject("Canvas",
@@ -203,6 +224,16 @@ namespace FYP.UA.Editor
             serialized.FindProperty("cardDatabase").objectReferenceValue =
                 database;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void RequireSingle<T>(GameObject[] roots,
+            string description) where T : Component
+        {
+            int count = roots.SelectMany(root =>
+                root.GetComponentsInChildren<T>(true)).Count();
+            if (count != 1)
+                throw new InvalidOperationException(
+                    $"Expected one {description}, found {count}.");
         }
     }
 }

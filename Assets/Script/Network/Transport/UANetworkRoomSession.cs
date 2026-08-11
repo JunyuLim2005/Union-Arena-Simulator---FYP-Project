@@ -1,9 +1,11 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using FYP.UA.MatchCore;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace FYP.UA.Networking
 {
@@ -52,7 +54,8 @@ namespace FYP.UA.Networking
     {
         event Action<ulong, UARoomMessage> RoomMessageReceived;
         bool SendRoomMessageToServer(UARoomMessage message);
-        void SendRoomMessage(ulong clientId, UARoomMessage message);
+        bool SendRoomMessage(ulong clientId, UARoomMessage message);
+        bool TryLoadScene(string sceneName);
     }
 
     internal enum UARoomMessageKind
@@ -161,8 +164,22 @@ namespace FYP.UA.Networking
                 return false;
             try
             {
-                message = JsonConvert.DeserializeObject<UARoomMessage>(
-                    StrictUtf8.GetString(payload), Settings);
+                using var text = new StringReader(StrictUtf8.GetString(payload));
+                using var reader = new JsonTextReader(text)
+                {
+                    DateParseHandling = DateParseHandling.None
+                };
+                JObject wireObject = JObject.Load(reader,
+                    new JsonLoadSettings
+                    {
+                        DuplicatePropertyNameHandling =
+                            DuplicatePropertyNameHandling.Error,
+                        CommentHandling = CommentHandling.Ignore
+                    });
+                if (reader.Read())
+                    return false;
+                message = wireObject.ToObject<UARoomMessage>(
+                    JsonSerializer.Create(Settings));
                 if (!Valid(message))
                 {
                     message = null;
@@ -218,6 +235,8 @@ namespace FYP.UA.Networking
 
     public sealed class UANetworkRoomSession : IUANetworkBootstrapSession
     {
+        public const string BattleSceneName = "UA Battle Zone";
+
         private readonly IUARoomTransport transport;
         private readonly UADeckIdentity authoritativeDeck;
         private readonly Func<MatchState> hostStateFactory;
@@ -471,9 +490,7 @@ namespace FYP.UA.Networking
                         Fail("忽略未经授权的开始信号。", false);
                         return;
                     }
-                    started = true;
-                    SetStatus("Host 已授权，正在进入比赛。", true);
-                    MatchStarting?.Invoke();
+                    SetStatus("Host 已授权，等待 NGO 同步比赛场景。", true);
                     break;
                 default:
                     Fail("Host 消息方向非法。", false);
@@ -487,9 +504,21 @@ namespace FYP.UA.Networking
                 !deckAccepted[0] || !deckAccepted[1] ||
                 !ready[0] || !ready[1] || !remoteConnectionId.HasValue)
                 return;
+            if (!transport.SendRoomMessage(remoteConnectionId.Value,
+                    UARoomMessage.Start(0)))
+            {
+                Fail("开始信号发送失败，双方仍在房间。", false);
+                return;
+            }
+            if (!transport.TryLoadScene(BattleSceneName))
+            {
+                transport.SendRoomMessage(remoteConnectionId.Value,
+                    UARoomMessage.Error(1,
+                        "Host 场景启动失败，双方仍在房间。"));
+                Fail("Host 场景启动失败，双方仍在房间。", false);
+                return;
+            }
             started = true;
-            transport.SendRoomMessage(remoteConnectionId.Value,
-                UARoomMessage.Start(0));
             SetStatus("双方已准备，正在进入比赛。", true);
             MatchStarting?.Invoke();
         }

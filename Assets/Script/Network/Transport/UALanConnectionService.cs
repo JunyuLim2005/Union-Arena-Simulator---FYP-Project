@@ -3,6 +3,7 @@ using FYP.UA.MatchCore;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using UnityEngine.SceneManagement;
 
 namespace FYP.UA.Networking
 {
@@ -204,19 +205,30 @@ namespace FYP.UA.Networking
             }
         }
 
-        void IUARoomTransport.SendRoomMessage(ulong clientId,
+        bool IUARoomTransport.SendRoomMessage(ulong clientId,
             UARoomMessage message)
         {
             if (role != ConnectionRole.Host)
-                return;
+                return false;
             try
             {
-                Send(RoomMessage, clientId,
+                return Send(RoomMessage, clientId,
                     UARoomMessageCodec.Serialize(message));
             }
             catch (ArgumentException)
             {
+                return false;
             }
+        }
+
+        bool IUARoomTransport.TryLoadScene(string sceneName)
+        {
+            if (role != ConnectionRole.Host ||
+                string.IsNullOrWhiteSpace(sceneName) ||
+                networkManager?.SceneManager == null)
+                return false;
+            return networkManager.SceneManager.LoadScene(sceneName,
+                LoadSceneMode.Single) == SceneEventProgressStatus.Started;
         }
 
         public void Dispose()

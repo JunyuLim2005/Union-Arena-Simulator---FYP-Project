@@ -86,6 +86,31 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BootstrapUiProductionBindingHasNoLocalSceneLoader()
+        {
+            UiFixture fixture = CreateUi();
+
+            fixture.Ui.Bind(fixture.Session);
+
+            Assert.That(GetField<Action>(fixture.Ui, "loadBattleScene"),
+                Is.Null,
+                "Production clients must follow NGO scene synchronization.");
+        }
+
+        [Test]
+        public void BootstrapUiInjectedTransitionSeamRunsOnlyForAuthorization()
+        {
+            UiFixture fixture = CreateUi();
+            int loads = 0;
+            fixture.Ui.Bind(fixture.Session, () => loads++);
+
+            Assert.That(loads, Is.Zero);
+            fixture.Session.RaiseMatchStarting();
+
+            Assert.That(loads, Is.EqualTo(1));
+        }
+
+        [Test]
         public void WrongDeckOneSidedReadyAndClientForgedStartCannotStart()
         {
             FakeRoomTransport transport = new FakeRoomTransport();
@@ -127,8 +152,64 @@ namespace FYP.UA.Networking.Tests
             Assert.That(starts, Is.EqualTo(1));
             Assert.That(transport.RoomToClients.Count(item =>
                 item.Message.Kind == UARoomMessageKind.Start), Is.EqualTo(1));
+            Assert.That(transport.SceneLoads,
+                Is.EqualTo(new[] { UANetworkBootstrapUI.BattleSceneName }));
             Assert.That(room.Coordinator, Is.Not.Null,
                 "The room must retain the sole gameplay coordinator.");
+        }
+
+        [Test]
+        public void StartDeliveryFailureKeepsHostInRoomAndAllowsRetry()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport();
+            using var room = CreateHostRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            room.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            room.SetReady();
+            transport.RoomSendSucceeds = false;
+
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+
+            Assert.That(starts, Is.Zero);
+            Assert.That(transport.SceneLoads, Is.Empty);
+            Assert.That(room.Status, Does.Contain("发送"));
+
+            transport.RoomSendSucceeds = true;
+            room.SetReady();
+            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void NgoSceneLoadRejectionKeepsHostAndClientInRoomForRetry()
+        {
+            FakeRoomTransport transport = new FakeRoomTransport
+            {
+                SceneLoadSucceeds = false
+            };
+            using var room = CreateHostRoom(transport);
+            int starts = 0;
+            room.MatchStarting += () => starts++;
+            room.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(
+                1, new UADeckIdentity(1, DeckHash)));
+            room.SetReady();
+
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+
+            Assert.That(starts, Is.Zero);
+            Assert.That(room.Status, Does.Contain("场景"));
+            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+
+            transport.SceneLoadSucceeds = true;
+            room.SetReady();
+            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(transport.SceneLoads, Has.Count.EqualTo(2));
         }
 
         [Test]
@@ -158,7 +239,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void ClientOnlyAcceptsValidatedHostStartDirection()
+        public void ClientNeverInitiatesLocalTransitionFromStartMessage()
         {
             FakeRoomTransport transport = new FakeRoomTransport();
             using var room = CreateClientRoom(transport);
@@ -179,7 +260,10 @@ namespace FYP.UA.Networking.Tests
             room.SetReady();
             transport.ReceiveRoom(0, UARoomMessage.Start(0));
             transport.ReceiveRoom(0, UARoomMessage.Start(0));
-            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(starts, Is.Zero,
+                "Clients must follow NGO scene events, not a custom message.");
+            Assert.That(transport.IsHost, Is.False);
+            Assert.That(transport.SceneLoads, Is.Empty);
         }
 
         [Test]
@@ -198,6 +282,39 @@ namespace FYP.UA.Networking.Tests
             Assert.That(UARoomMessageCodec.TryDeserialize(valid,
                 out UARoomMessage decoded), Is.True);
             Assert.That(decoded.Seat, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape()
+        {
+            AssertRejected("{\"version\":2,\"version\":1," +
+                "\"kind\":2,\"seat\":1}");
+            AssertRejected("{\"version\":1,\"kind\":2,\"seat\":1," +
+                "\"unknown\":true}");
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                new byte[] { 0x7b, 0xc3, 0x28, 0x7d }, out _), Is.False);
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                new byte[NetworkDtoMapper.MaximumPayloadBytes + 1], out _),
+                Is.False);
+            AssertRejected("{\"version\":2,\"kind\":2,\"seat\":1}");
+            AssertRejected("{\"version\":1,\"kind\":99,\"seat\":1}");
+            AssertRejected("{\"version\":1,\"kind\":2,\"seat\":1," +
+                "\"accepted\":true}");
+            AssertRejected("{\"version\":1,\"kind\":1,\"seat\":1," +
+                "\"deckVersion\":1}");
+        }
+
+        [Test]
+        public void RoomTransportReportsDeliveryAndOwnsHostSceneTransitionSeam()
+        {
+            MethodInfo send = typeof(IUARoomTransport).GetMethod(
+                "SendRoomMessage");
+            MethodInfo transition = typeof(IUARoomTransport).GetMethod(
+                "TryLoadScene");
+
+            Assert.That(send?.ReturnType, Is.EqualTo(typeof(bool)));
+            Assert.That(transition, Is.Not.Null);
+            Assert.That(transition?.ReturnType, Is.EqualTo(typeof(bool)));
         }
 
         [UnityTest]
@@ -368,6 +485,13 @@ namespace FYP.UA.Networking.Tests
             field.SetValue(target, value);
         }
 
+        private static void AssertRejected(string json)
+        {
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes(json), out _), Is.False,
+                json);
+        }
+
         private sealed class FakeBootstrapSession : IUANetworkBootstrapSession
         {
             public bool IsConnected { get; private set; }
@@ -406,6 +530,11 @@ namespace FYP.UA.Networking.Tests
                 StatusChanged?.Invoke(status);
             }
 
+            public void RaiseMatchStarting()
+            {
+                MatchStarting?.Invoke();
+            }
+
             public void Dispose() { }
         }
 
@@ -418,6 +547,9 @@ namespace FYP.UA.Networking.Tests
                 new List<UARoomMessage>();
             public List<RoomDelivery> RoomToClients { get; } =
                 new List<RoomDelivery>();
+            public List<string> SceneLoads { get; } = new List<string>();
+            public bool RoomSendSucceeds { get; set; } = true;
+            public bool SceneLoadSucceeds { get; set; } = true;
 
             public event Action<ulong> ClientConnected;
             public event Action<ulong> ClientDisconnected;
@@ -449,9 +581,16 @@ namespace FYP.UA.Networking.Tests
                 return true;
             }
 
-            public void SendRoomMessage(ulong clientId, UARoomMessage message)
+            public bool SendRoomMessage(ulong clientId, UARoomMessage message)
             {
                 RoomToClients.Add(new RoomDelivery(clientId, message));
+                return RoomSendSucceeds;
+            }
+
+            public bool TryLoadScene(string sceneName)
+            {
+                SceneLoads.Add(sceneName);
+                return SceneLoadSucceeds;
             }
 
             public void Connect(ulong clientId) =>

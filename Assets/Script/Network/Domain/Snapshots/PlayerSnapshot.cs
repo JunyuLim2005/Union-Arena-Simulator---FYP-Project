@@ -342,6 +342,36 @@ namespace FYP.UA.MatchCore
                 candidates.ToArray());
         }
 
+        internal EffectSessionSnapshot(
+            string id,
+            string ruleId,
+            string visibleSourceInstanceId,
+            PlayerId owner,
+            int step,
+            string stepId,
+            EffectChoiceKind choiceKind,
+            int minimumSelections,
+            int maximumSelections,
+            bool isOptional,
+            long? deadlineUtcTicks,
+            IEnumerable<EffectSessionCandidateSnapshot> candidates)
+        {
+            Id = id ?? throw new ArgumentNullException(nameof(id));
+            RuleId = ruleId ?? throw new ArgumentNullException(nameof(ruleId));
+            SourceInstanceId = visibleSourceInstanceId;
+            Owner = owner;
+            Step = step;
+            StepId = stepId ?? throw new ArgumentNullException(nameof(stepId));
+            ChoiceKind = choiceKind;
+            MinimumSelections = minimumSelections;
+            MaximumSelections = maximumSelections;
+            IsOptional = isOptional;
+            DeadlineUtcTicks = deadlineUtcTicks;
+            Candidates = new ReadOnlyCollection<EffectSessionCandidateSnapshot>(
+                (candidates ?? Enumerable.Empty<
+                    EffectSessionCandidateSnapshot>()).ToArray());
+        }
+
         public string Id { get; }
 
         public string RuleId { get; }

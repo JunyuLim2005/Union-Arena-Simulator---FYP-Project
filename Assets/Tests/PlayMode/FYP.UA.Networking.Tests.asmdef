@@ -1,7 +1,13 @@
 {
   "name": "FYP.UA.Networking.Tests",
   "rootNamespace": "FYP.UA.Networking.Tests",
-  "references": ["FYP.UA.MatchCore", "FYP.UA.Presentation"],
+  "references": [
+    "FYP.UA.MatchCore",
+    "FYP.UA.Networking",
+    "FYP.UA.Presentation",
+    "Unity.Netcode.Runtime",
+    "Unity.Networking.Transport"
+  ],
   "optionalUnityReferences": ["TestAssemblies"],
   "includePlatforms": [],
   "autoReferenced": false

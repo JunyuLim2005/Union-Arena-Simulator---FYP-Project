@@ -1,0 +1,356 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using FYP.UA.MatchCore;
+using FYP.UA.Networking;
+using NUnit.Framework;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class NetworkDtoRoundTripTests
+    {
+        [TestCaseSource(nameof(SupportedCommands))]
+        public void EverySupportedCommandRoundTrips(MatchCommand command)
+        {
+            var original = new MatchCommandEnvelope(
+                "match-☄", "action-☄", 42, command);
+
+            byte[] payload = NetworkDtoMapper.SerializeCommand(original);
+            bool decoded = NetworkDtoMapper.TryDeserializeCommand(
+                payload, out MatchCommandEnvelope roundTripped);
+
+            Assert.That(decoded, Is.True);
+            Assert.That(roundTripped.MatchId, Is.EqualTo(original.MatchId));
+            Assert.That(roundTripped.ActionId, Is.EqualTo(original.ActionId));
+            Assert.That(roundTripped.ExpectedRevision,
+                Is.EqualTo(original.ExpectedRevision));
+            Assert.That(roundTripped.Command.GetType(),
+                Is.EqualTo(command.GetType()));
+            CollectionAssert.AreEqual(payload,
+                NetworkDtoMapper.SerializeCommand(roundTripped));
+        }
+
+        [Test]
+        public void CommandWireShapeHasNoClientControlledPlayerIdentity()
+        {
+            Type commandDto = typeof(NetworkDtoMapper).Assembly.GetType(
+                "FYP.UA.Networking.MatchCommandWireDto", true);
+            MemberInfo[] members = commandDto.GetMembers(
+                BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.NonPublic);
+
+            Assert.That(members.Any(member =>
+                member.Name.IndexOf("player", StringComparison.OrdinalIgnoreCase)
+                    >= 0), Is.False);
+            Assert.That(members.Any(member => MemberType(member) ==
+                typeof(PlayerId)), Is.False);
+        }
+
+        [Test]
+        public void EffectSessionIdentifiersAndTokensRoundTrip()
+        {
+            var original = new MatchCommandEnvelope("match", "action", 7,
+                new ChooseCardsCommand("session-☄",
+                    new[] { "token-1", "token-☄" }));
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                NetworkDtoMapper.SerializeCommand(original),
+                out MatchCommandEnvelope decoded), Is.True);
+
+            var command = (ChooseCardsCommand)decoded.Command;
+            Assert.That(command.EffectSessionId, Is.EqualTo("session-☄"));
+            Assert.That(command.CandidateTokens,
+                Is.EqualTo(new[] { "token-1", "token-☄" }));
+        }
+
+        [Test]
+        public void UnknownDiscriminatorRejectsSafely()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeCommand(
+                new MatchCommandEnvelope("match", "action", 0,
+                    new AdvancePhaseCommand()));
+            string json = Encoding.UTF8.GetString(valid).Replace(
+                "\"commandType\":1", "\"commandType\":999");
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                Encoding.UTF8.GetBytes(json), out _), Is.False);
+        }
+
+        [Test]
+        public void MalformedMissingInvalidTrailingAndOversizedCommandsReject()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeCommand(
+                new MatchCommandEnvelope("match", "action", 0,
+                    new PlayCharacterCommand("instance", CardZone.FrontLine)));
+            string json = Encoding.UTF8.GetString(valid);
+            byte[][] invalid =
+            {
+                Encoding.UTF8.GetBytes("{"),
+                Encoding.UTF8.GetBytes(json.Replace(
+                    "\"matchId\":\"match\",", string.Empty)),
+                Encoding.UTF8.GetBytes(json.Replace(
+                    "\"targetZone\":4", "\"targetZone\":999")),
+                Encoding.UTF8.GetBytes(json + "{}"),
+                new byte[NetworkDtoMapper.MaximumPayloadBytes + 1]
+            };
+
+            foreach (byte[] payload in invalid)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                    payload, out _), Is.False,
+                    Encoding.UTF8.GetString(payload.Take(160).ToArray()));
+            }
+        }
+
+        [Test]
+        public void SnapshotRoundTripPreservesSafePublicAndOpaqueData()
+        {
+            PlayerSnapshot original = RichSnapshot();
+            var events = new[]
+            {
+                new MatchEvent(12, 0, MatchEventType.CommandApplied,
+                    "ChooseCards"),
+                new MatchEvent(12, 1, MatchEventType.EffectChoiceResolved,
+                    string.Empty)
+            };
+
+            byte[] payload = NetworkDtoMapper.SerializeSnapshot(
+                original, new PlayerId(0), events);
+            bool decoded = NetworkDtoMapper.TryDeserializeSnapshot(
+                payload, out PlayerSnapshot snapshot,
+                out IReadOnlyList<MatchEvent> decodedEvents);
+
+            Assert.That(decoded, Is.True);
+            Assert.That(snapshot.MatchId, Is.EqualTo("match-☄"));
+            Assert.That(snapshot.Revision, Is.EqualTo(12));
+            Assert.That(snapshot.Players[0].Hand.Cards.Single().DefinitionId,
+                Is.EqualTo("UA44BT/EVA-☄"));
+            CardSnapshot opaque = snapshot.Players[1].Hand.Cards.Single();
+            Assert.That(opaque.InstanceId, Is.Null);
+            Assert.That(opaque.DefinitionId, Is.Null);
+            Assert.That(opaque.BackToken, Is.EqualTo("opaque-hand-1"));
+            Assert.That(snapshot.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(snapshot.PendingEffectSession.Id,
+                Is.EqualTo("session-☄"));
+            Assert.That(snapshot.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(2));
+            Assert.That(snapshot.PendingEffectSession.Candidates.All(item =>
+                item.Token.StartsWith("ct_", StringComparison.Ordinal)),
+                Is.True);
+            Assert.That(snapshot.Events.Select(item =>
+                (item.Revision, item.EventIndex)),
+                Is.EqualTo(new[] { (11L, 0) }));
+            Assert.That(snapshot.Events.Single().IdentityToken,
+                Is.EqualTo("forgotten-☄"));
+            Assert.That(decodedEvents.Select(item =>
+                (item.Revision, item.EventIndex)),
+                Is.EqualTo(new[] { (12L, 0), (12L, 1) }));
+            CollectionAssert.AreEqual(payload,
+                NetworkDtoMapper.SerializeSnapshot(snapshot,
+                    new PlayerId(0), decodedEvents));
+        }
+
+        [Test]
+        public void SnapshotRejectsTrailingOversizedAndInvalidViewerInput()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeSnapshot(
+                RichSnapshot(), new PlayerId(0), Array.Empty<MatchEvent>());
+            string json = Encoding.UTF8.GetString(valid);
+            byte[][] invalid =
+            {
+                Encoding.UTF8.GetBytes(json + "{}"),
+                Encoding.UTF8.GetBytes(json.Replace(
+                    "\"viewerSeat\":0", "\"viewerSeat\":4")),
+                new byte[NetworkDtoMapper.MaximumPayloadBytes + 1]
+            };
+
+            foreach (byte[] payload in invalid)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                    out _, out _), Is.False);
+            }
+        }
+
+        [Test]
+        public void WireDtosCannotCarryHostStateArbitraryObjectsOrDeckOrder()
+        {
+            Type[] dtoTypes = typeof(NetworkDtoMapper).Assembly.GetTypes()
+                .Where(type => type.Namespace == "FYP.UA.Networking" &&
+                    type.Name.EndsWith("Dto", StringComparison.Ordinal))
+                .ToArray();
+
+            Assert.That(dtoTypes, Is.Not.Empty);
+            foreach (Type type in dtoTypes)
+            {
+                foreach (MemberInfo member in type.GetMembers(
+                    BindingFlags.Instance | BindingFlags.Public |
+                    BindingFlags.NonPublic))
+                {
+                    Type memberType = MemberType(member);
+                    if (memberType == null)
+                        continue;
+                    Assert.That(memberType, Is.Not.EqualTo(typeof(MatchState)),
+                        type.FullName + "." + member.Name);
+                    Assert.That(memberType, Is.Not.EqualTo(typeof(object)),
+                        type.FullName + "." + member.Name);
+                    Assert.That(memberType, Is.Not.EqualTo(
+                        typeof(Dictionary<string, object>)),
+                        type.FullName + "." + member.Name);
+                    Assert.That(member.Name.IndexOf("DeckOrder",
+                        StringComparison.OrdinalIgnoreCase), Is.LessThan(0),
+                        type.FullName + "." + member.Name);
+                }
+            }
+        }
+
+        private static IEnumerable SupportedCommands()
+        {
+            yield return new TestCaseData(new AdvancePhaseCommand());
+            yield return new TestCaseData(new DecideMulliganCommand(true));
+            yield return new TestCaseData(new DecideExtraDrawCommand(false));
+            yield return new TestCaseData(new ResolveHandLimitCommand(
+                "session", new[] { "a", "b" }));
+            yield return new TestCaseData(new PlayCharacterCommand(
+                "hand", CardZone.FrontLine, "replace", 2));
+            yield return new TestCaseData(new PlayFieldCommand(
+                "hand", CardZone.EnergyLine, "replace", 1));
+            yield return new TestCaseData(new PlayEventCommand("hand", 3));
+            yield return new TestCaseData(new RaidCommand(
+                "hand", "target", "replace"));
+            yield return new TestCaseData(new MoveCardsCommand(new[]
+            {
+                new MoveSelection("top-a", CardZone.FrontLine, 0),
+                new MoveSelection("top-b", CardZone.EnergyLine, 1)
+            }, new[] { "replace-a", "replace-b" }));
+            yield return new TestCaseData(new DeclareAttackCommand("attack"));
+            yield return new TestCaseData(new DeclareBlockCommand("block"));
+            yield return new TestCaseData(new PassBlockCommand());
+            yield return new TestCaseData(new SelectLifeCardsCommand(
+                "session", new[] { "life-a" }));
+            yield return new TestCaseData(new OrderLifeTriggersCommand(
+                "session", new[] { "life-b", "life-a" }));
+            yield return new TestCaseData(new ResolveTriggerTargetCommand(
+                "session", "target"));
+            yield return new TestCaseData(new ResolveRaidTriggerCommand(
+                "session", "candidate"));
+            yield return new TestCaseData(new ActivateMainCommand("source"));
+            yield return new TestCaseData(new ChooseOptionCommand(
+                "session", "option"));
+            yield return new TestCaseData(new ChooseCardsCommand(
+                "session", new[] { "a", "b" }));
+            yield return new TestCaseData(new OrderCardsCommand(
+                "session", new[] { "b", "a" }));
+            yield return new TestCaseData(new CancelOptionalChoiceCommand(
+                "session"));
+        }
+
+        private static PlayerSnapshot RichSnapshot()
+        {
+            ZoneSnapshot empty = new ZoneSnapshot(0,
+                Array.Empty<CardSnapshot>());
+            var ownHand = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("instance-☄", "UA44BT/EVA-☄",
+                    new PlayerId(0), CardZone.Hand, -1)
+            });
+            var opponentHand = new ZoneSnapshot(1, new[]
+            {
+                HiddenCard("opaque-hand-1", new PlayerId(1), CardZone.Hand)
+            });
+            var ownLife = new ZoneSnapshot(1, new[]
+            {
+                HiddenCard("opaque-life-0", new PlayerId(0), CardZone.Life)
+            });
+            var opponentLife = new ZoneSnapshot(1, new[]
+            {
+                HiddenCard("opaque-life-1", new PlayerId(1), CardZone.Life)
+            });
+            var front = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("front-0", "UA44BT/EVA-1-001C",
+                    new PlayerId(0), CardZone.FrontLine, 0)
+            });
+            var players = new[]
+            {
+                new PlayerStateSnapshot(new PlayerId(0), 3, 2, 2,
+                    new ZoneSnapshot(22, Array.Empty<CardSnapshot>()), ownHand,
+                    ownLife, empty, front, empty, empty, empty),
+                new PlayerStateSnapshot(new PlayerId(1), 2, 1, 1,
+                    new ZoneSnapshot(23, Array.Empty<CardSnapshot>()),
+                    opponentHand, opponentLife, empty, empty, empty, empty,
+                    empty)
+            };
+            var session = new EffectSessionState("session-☄",
+                new PlayerId(0), 1, new[] { "candidate-a", "candidate-b" });
+            var sessionView = new EffectSessionView(session,
+                session.CandidateTokens.Select((token, index) =>
+                    new EffectSessionCandidateView(token,
+                        index == 0 ? "UA44BT/EVA-☄" : null,
+                        index == 0 ? "visible" : null)));
+            var sessionSnapshot = new EffectSessionSnapshot(sessionView,
+                "front-0", sessionView.Candidates.Select(item =>
+                    new EffectSessionCandidateSnapshot(item.Token,
+                        item.DefinitionId, item.DisplayText)));
+
+            return new PlayerSnapshot("match-☄", 12, 3,
+                new PlayerId(0), UAPhase.Main, AttackStep.None,
+                MatchOutcome.InProgress, null, players,
+                new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(0)), null, null, sessionSnapshot,
+                new[]
+                {
+                    new TimedEffectSnapshot("timed-1", new PlayerId(0),
+                        EffectExpiry.EndOfTurn)
+                },
+                new[]
+                {
+                    new RevealedIdentitySnapshot(new PlayerId(1),
+                        "revealed-token", "UA44BT/EVA-☄",
+                        RevealAudience.AllPlayers,
+                        RevealLifetime.CurrentRevision, 12)
+                },
+                new[]
+                {
+                    new PlayerSnapshotEvent(11, 0,
+                        PlayerSnapshotEventType.ForgetRevealedIdentity,
+                        "forgotten-☄", RevealAudience.AllPlayers)
+                });
+        }
+
+        private static CardSnapshot VisibleCard(string instanceId,
+            string definitionId, PlayerId owner, CardZone zone, int slot)
+        {
+            return new CardSnapshot(instanceId, definitionId, null, owner,
+                owner, zone, slot, CardOrientation.Active, false,
+                new[]
+                {
+                    new CardLayerSnapshot(instanceId, definitionId, null,
+                        owner, owner)
+                }, Array.Empty<CardLayerSnapshot>(),
+                Array.Empty<CardModifierSnapshot>());
+        }
+
+        private static CardSnapshot HiddenCard(string backToken,
+            PlayerId owner, CardZone zone)
+        {
+            return new CardSnapshot(null, null, backToken, owner, owner, zone,
+                -1, CardOrientation.Active, false,
+                Array.Empty<CardLayerSnapshot>(),
+                Array.Empty<CardLayerSnapshot>(),
+                Array.Empty<CardModifierSnapshot>());
+        }
+
+        private static Type MemberType(MemberInfo member)
+        {
+            if (member is FieldInfo field)
+                return field.FieldType;
+            if (member is PropertyInfo property)
+                return property.PropertyType;
+            return null;
+        }
+    }
+}

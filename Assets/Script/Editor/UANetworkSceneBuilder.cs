@@ -22,9 +22,9 @@ namespace FYP.UA.Editor
             "Assets/Scenes/UA/UA Deck Builder Scene.unity"
         };
         private const string UiFontPath =
-            "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght.ttf";
+            "Assets/TextMesh Pro/Fonts/SimHei.ttf";
         private const string UiTmpFontPath =
-            "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset";
+            "Assets/TextMesh Pro/Fonts/SimHei SDF.asset";
 
         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
         public static void Build()
@@ -122,6 +122,59 @@ namespace FYP.UA.Editor
             if (!actualPaths.SequenceEqual(BuildScenePaths))
                 throw new InvalidOperationException(
                     "Build Settings are not in the required exact order.");
+        }
+
+        [MenuItem("FYP/UA/Create SimHei Font Asset")]
+        public static void CreateSimHeiFontAsset()
+        {
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (font == null)
+                throw new InvalidOperationException(
+                    "SimHei font was not found.");
+            if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiTmpFontPath) !=
+                null)
+                AssetDatabase.DeleteAsset(UiTmpFontPath);
+            TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(font);
+            asset.name = "SimHei SDF";
+            AssetDatabase.CreateAsset(asset, UiTmpFontPath);
+            if (asset.material != null)
+                AssetDatabase.AddObjectToAsset(asset.material, asset);
+            if (asset.atlasTextures != null)
+                foreach (Texture2D texture in asset.atlasTextures)
+                    if (texture != null)
+                        AssetDatabase.AddObjectToAsset(texture, asset);
+            AssetDatabase.SaveAssets();
+            Debug.Log("SimHei SDF font asset created.");
+        }
+
+        [MenuItem("FYP/UA/Ensure Bootstrap Legacy Fonts")]
+        public static void EnsureBootstrapLegacyFonts()
+        {
+            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+                OpenSceneMode.Single);
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (font == null)
+                throw new InvalidOperationException(
+                    "SimHei font is missing.");
+            Text[] texts = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Text>(true))
+                .ToArray();
+            int changed = 0;
+            foreach (Text text in texts)
+            {
+                if (text.font == font)
+                    continue;
+                text.font = font;
+                changed++;
+            }
+            if (changed == 0)
+                throw new InvalidOperationException(
+                    "No legacy text found to convert.");
+            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+                throw new InvalidOperationException(
+                    "Failed to save Bootstrap legacy fonts.");
+            AssetDatabase.SaveAssets();
+            Debug.Log($"UA Bootstrap legacy fonts wired ({changed}).");
         }
 
         [MenuItem("FYP/UA/Ensure Bootstrap Status Font")]

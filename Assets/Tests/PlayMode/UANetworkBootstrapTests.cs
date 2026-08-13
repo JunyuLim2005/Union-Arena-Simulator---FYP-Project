@@ -486,7 +486,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(statusTexts, Has.Length.EqualTo(1),
                 "Bootstrap must render connection state with one text only.");
             Assert.That(status.font, Is.Not.Null);
-            Assert.That(status.font.name, Does.Contain("NotoSansJP"),
+            Assert.That(status.font.name, Does.Contain("SimHei"),
                 "Dynamic Chinese status text must use the project font.");
             Component[] components = SceneManager.GetActiveScene()
                 .GetRootGameObjects().SelectMany(root =>

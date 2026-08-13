@@ -1,16 +1,19 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
+using FYP.UA.Presentation;
 using NUnit.Framework;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 namespace FYP.UA.Networking.Tests
 {
@@ -496,6 +499,220 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LanServiceRestartReopensClientRehooksAndIgnoresCallbackAfterDispose()
+        {
+            var gameObject = NewObject("lan-client-restart");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var starter = new FakeNetworkStarter();
+            var channel = new RecordingNamedMessageChannel();
+            var service = new UALanConnectionService(manager, unityTransport,
+                starter, channel);
+            var transport = (IUALanTransport)service;
+            Assert.That(service.StartClient("192.168.1.42", 9000), Is.True);
+
+            Assert.That(transport.RestartClient(), Is.True);
+
+            Assert.That(starter.ShutdownCalls, Is.EqualTo(1));
+            Assert.That(starter.StartClientCalls, Is.EqualTo(2));
+            Assert.That(channel.UnregisteredNames, Has.Count.EqualTo(5));
+            Assert.That(channel.RegisteredNames, Has.Count.EqualTo(5));
+            Assert.That(unityTransport.ConnectionData.Address,
+                Is.EqualTo("192.168.1.42"));
+            Assert.That(unityTransport.ConnectionData.Port, Is.EqualTo(9000));
+
+            starter.AutoCompleteShutdown = false;
+            Assert.That(transport.RestartClient(), Is.True);
+            service.Dispose();
+            starter.CompleteClientStop();
+            Assert.That(starter.StartClientCalls, Is.EqualTo(2),
+                "A stopped callback after disposal must not restart NGO.");
+            Assert.That(starter.DisposeCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ProductionServiceRestartFailureEndsClientSafely()
+        {
+            var gameObject = NewObject("failed-client-restart");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var starter = new FakeNetworkStarter();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, starter, channel);
+            using var coordinator = new UANetworkCoordinator(service, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 8123), Is.True);
+            channel.Deliver("fyp.ua.reconnect.v1", 0,
+                UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
+                    new string('a', 32))));
+            starter.FailNextClientStart = true;
+
+            RaiseConnection(service, false, 0);
+
+            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+            Assert.That(coordinator.ConnectionStatus,
+                Does.Contain("Host 已断线").And.Contain("对局结束"));
+        }
+
+        [Test]
+        public void ReopenedClientConnectionFailureEndsInsteadOfRestartLoop()
+        {
+            var gameObject = NewObject("reopened-client-failure");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel);
+            using var coordinator = new UANetworkCoordinator(service, null);
+            coordinator.StartClient("127.0.0.1", 8123);
+            channel.Deliver("fyp.ua.reconnect.v1", 0,
+                UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
+                    new string('a', 32))));
+            RaiseConnection(service, false, 0);
+
+            RaiseConnection(service, false, 0);
+
+            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.ConnectionStatus,
+                Does.Contain("Host 已断线").And.Contain("对局结束"));
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionNetworkManagerStarterDefersUntilNgoCleanup()
+        {
+            var gameObject = NewObject("ngo-deferred-restart");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = unityTransport
+            };
+            using var service = new UALanConnectionService(manager);
+            object starter = typeof(UALanConnectionService).GetField("starter",
+                BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(service);
+            Assert.That(starter, Is.InstanceOf<IUAClientRestartStarter>());
+            bool notified = false;
+            ((IUAClientRestartStarter)starter).ClientStopped += () =>
+                notified = true;
+            MethodInfo callback = starter.GetType().GetMethod(
+                "HandleClientStopped",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
+            callback.Invoke(starter, new object[] { false });
+
+            Assert.That(notified, Is.False,
+                "StartClient inside NGO OnClientStopped is reset afterward.");
+            yield return null;
+            Assert.That(notified, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionServicesRoomClientCoordinatorAndRuntimeOwnerRecover()
+        {
+            yield return SceneManager.LoadSceneAsync(
+                UANetworkRoomSession.BattleSceneName, LoadSceneMode.Single);
+            var hostObject = NewObject("production-reconnect-host");
+            var clientObject = NewObject("production-reconnect-client");
+            NetworkManager hostManager = hostObject.AddComponent<NetworkManager>();
+            UnityTransport hostUnity = hostObject.AddComponent<UnityTransport>();
+            hostManager.NetworkConfig = new NetworkConfig();
+            NetworkManager clientManager =
+                clientObject.AddComponent<NetworkManager>();
+            UnityTransport clientUnity =
+                clientObject.AddComponent<UnityTransport>();
+            clientManager.NetworkConfig = new NetworkConfig();
+            var hostChannel = new RecordingNamedMessageChannel();
+            var clientChannel = new RecordingNamedMessageChannel();
+            var sceneAdapter = new RecordingNgoSceneAdapter
+            {
+                Result = SceneEventProgressStatus.Started
+            };
+            var hostService = new UALanConnectionService(hostManager, hostUnity,
+                new FakeNetworkStarter(), hostChannel, sceneAdapter);
+            var clientService = new UALanConnectionService(clientManager,
+                clientUnity, new FakeNetworkStarter(), clientChannel,
+                new RecordingNgoSceneAdapter());
+            MatchState state = CreateState();
+            var identity = new UADeckIdentity(1, new string('a', 64));
+            using var hostRoom = new UANetworkRoomSession(hostService, identity,
+                () => state);
+            using var clientRoom = new UANetworkRoomSession(clientService,
+                identity, () => null);
+            Assert.That(hostRoom.StartHost(8123), Is.True);
+            Assert.That(clientRoom.StartClient("127.0.0.1", 8123), Is.True);
+
+            RaiseConnection(hostService, true, 1);
+            Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+            RaiseConnection(clientService, true, 41);
+            Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+            Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
+            Assert.That(clientRoom.SetReady(), Is.True);
+            Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+            Assert.That(hostRoom.SetReady(), Is.True);
+            Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
+            Assert.That(hostRoom.Coordinator.Submit(
+                new DecideMulliganCommand(false)), Is.True);
+            hostRoom.Coordinator.PublishCurrentSnapshots();
+            Deliver(hostChannel.Take("fyp.ua.snapshot.v1", 1), clientChannel, 0);
+
+            RaiseConnection(hostService, false, 1);
+            RaiseConnection(clientService, false, 41);
+            hostChannel.ClearSent();
+            clientChannel.ClearSent();
+            RaiseConnection(hostService, true, 2);
+            RaiseConnection(clientService, true, 52);
+            Assert.That(clientChannel.SentNames,
+                Is.EqualTo(new[] { "fyp.ua.reconnect.v1" }),
+                "A started room reconnect must remain unbound and send no deck.");
+            Deliver(clientChannel.Take("fyp.ua.reconnect.v1"), hostChannel, 2);
+            Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+            Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+            Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False);
+            Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                Does.Contain("重连成功"));
+
+            GameObject runtimeObject = NewObject("runtime-owner-smoke");
+            runtimeObject.SetActive(false);
+            UANetworkBootstrapUI ui =
+                runtimeObject.AddComponent<UANetworkBootstrapUI>();
+            Type ownerType = Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+            Component runtimeOwner = runtimeObject.AddComponent(ownerType);
+            SetField(runtimeOwner, "roomSession", clientRoom);
+            SetField(runtimeOwner, "bootstrapUI", ui);
+            MethodInfo bindScene = ownerType.GetMethod("HandleSceneLoaded",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            bindScene.Invoke(runtimeOwner, new object[]
+            {
+                SceneManager.GetActiveScene(), LoadSceneMode.Single
+            });
+            UAInputCommandAdapter input = UnityEngine.Object
+                .FindFirstObjectByType<UAInputCommandAdapter>();
+            Assert.That(input.InputEnabled, Is.True);
+            input.RequestInitialization();
+            Deliver(clientChannel.Take("fyp.ua.command.v1"), hostChannel, 2);
+            Assert.That(state.Revision, Is.EqualTo(2),
+                "Recovered Client must continue through the Host processor.");
+
+            hostRoom.Dispose();
+            Deliver(hostChannel.Take("fyp.ua.reconnect.v1", 2),
+                clientChannel, 0);
+            Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                Does.Contain("Host 已结束对局").And.Contain("对局结束"));
+            Assert.That(input.InputEnabled, Is.False);
+        }
+
+        [Test]
         public void LanServiceHostUsesExactNgoSceneRequestAndOnlyStartedSucceeds()
         {
             var gameObject = NewObject("host-scene-adapter");
@@ -603,6 +820,28 @@ namespace FYP.UA.Networking.Tests
             return item;
         }
 
+        private static void RaiseConnection(UALanConnectionService service,
+            bool connected, ulong clientId)
+        {
+            MethodInfo callback = typeof(UALanConnectionService).GetMethod(
+                connected ? "OnClientConnected" : "OnClientDisconnected",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(callback, Is.Not.Null);
+            callback.Invoke(service, new object[] { clientId });
+        }
+
+        private static void Deliver(NamedDelivery delivery,
+            RecordingNamedMessageChannel destination, ulong sender) =>
+            destination.Deliver(delivery.Name, sender, delivery.Payload);
+
+        private static void SetField(object target, string name, object value)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            field.SetValue(target, value);
+        }
+
         private static byte[] Command(MatchState state, string actionId,
             MatchCommand command)
         {
@@ -634,10 +873,36 @@ namespace FYP.UA.Networking.Tests
             return MatchSetupEngine.Create("network-match", deck, deck, 1313);
         }
 
-        internal sealed class FakeNetworkStarter : IUANetworkStarter
+        internal sealed class FakeNetworkStarter : IUANetworkStarter,
+            IUAClientRestartStarter
         {
+            public event Action ClientStopped;
+            public bool AutoCompleteShutdown { get; set; } = true;
+            public bool FailNextClientStart { get; set; }
+            public int StartClientCalls { get; private set; }
+            public int ShutdownCalls { get; private set; }
+            public int DisposeCalls { get; private set; }
             public bool StartHost() => true;
-            public bool StartClient() => true;
+            public bool StartClient()
+            {
+                StartClientCalls++;
+                if (FailNextClientStart)
+                {
+                    FailNextClientStart = false;
+                    return false;
+                }
+                return true;
+            }
+
+            public void Shutdown()
+            {
+                ShutdownCalls++;
+                if (AutoCompleteShutdown)
+                    CompleteClientStop();
+            }
+
+            public void CompleteClientStop() => ClientStopped?.Invoke();
+            public void Dispose() => DisposeCalls++;
         }
 
         internal sealed class RecordingNgoSceneAdapter : IUANgoSceneAdapter
@@ -665,6 +930,8 @@ namespace FYP.UA.Networking.Tests
             public IReadOnlyCollection<string> RegisteredNames => handlers.Keys;
             public List<string> UnregisteredNames { get; } = new List<string>();
             public List<string> SentNames { get; } = new List<string>();
+            public List<NamedDelivery> Sent { get; } =
+                new List<NamedDelivery>();
 
             public void Register(string name,
                 CustomMessagingManager.HandleNamedMessageDelegate handler)
@@ -682,6 +949,24 @@ namespace FYP.UA.Networking.Tests
                 FastBufferWriter writer, NetworkDelivery delivery)
             {
                 SentNames.Add(name);
+                Sent.Add(new NamedDelivery(name, clientId, writer.ToArray()));
+            }
+
+            public NamedDelivery Take(string name, ulong? clientId = null)
+            {
+                int index = Sent.FindIndex(item => item.Name == name &&
+                    (!clientId.HasValue || item.ClientId == clientId.Value));
+                Assert.That(index, Is.GreaterThanOrEqualTo(0), name);
+                NamedDelivery result = Sent[index];
+                Sent.RemoveAt(index);
+                SentNames.Remove(name);
+                return result;
+            }
+
+            public void ClearSent()
+            {
+                Sent.Clear();
+                SentNames.Clear();
             }
 
             public void Deliver(string name, ulong senderClientId,
@@ -693,6 +978,20 @@ namespace FYP.UA.Networking.Tests
                 using var reader = new FastBufferReader(payload, Allocator.Temp);
                 handler(senderClientId, reader);
             }
+        }
+
+        internal readonly struct NamedDelivery
+        {
+            public NamedDelivery(string name, ulong clientId, byte[] payload)
+            {
+                Name = name;
+                ClientId = clientId;
+                Payload = payload;
+            }
+
+            public string Name { get; }
+            public ulong ClientId { get; }
+            public byte[] Payload { get; }
         }
 
         internal sealed class FakeLanTransport : IUALanTransport
@@ -749,6 +1048,8 @@ namespace FYP.UA.Networking.Tests
 
             public bool SendReconnect(ulong clientId,
                 UAReconnectMessage message) => true;
+
+            public bool RestartClient() => false;
 
             public void DisconnectClient(ulong clientId) =>
                 DisconnectedClients.Add(clientId);

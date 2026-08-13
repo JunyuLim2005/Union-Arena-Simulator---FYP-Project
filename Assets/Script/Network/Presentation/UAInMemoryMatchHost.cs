@@ -38,6 +38,7 @@ public sealed class UAInMemoryMatchHost : MonoBehaviour
     [SerializeField] private UABattlePresenter battlePresenter;
     [SerializeField] private UAEffectSessionPresenter effectSessionPresenter;
     [SerializeField, Range(0, 1)] private int localPlayerSeat;
+    [SerializeField] private bool allowInMemoryAuthority = true;
 
     private readonly MatchCommandProcessor processor = new();
     private readonly List<MatchEventType> observedEventTypes = new();
@@ -49,6 +50,8 @@ public sealed class UAInMemoryMatchHost : MonoBehaviour
 
     private void Awake()
     {
+        if (!allowInMemoryAuthority)
+            return;
         if (inputAdapter == null || battlePresenter == null)
             return;
         inputAdapter.Configure(HandleLocalCommand, localPlayerSeat);

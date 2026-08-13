@@ -12,7 +12,8 @@ namespace FYP.UA.Networking
         Grant = 1,
         Request = 2,
         Result = 3,
-        Recovery = 4
+        Recovery = 4,
+        End = 5
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -73,6 +74,13 @@ namespace FYP.UA.Networking
             {
                 Kind = UAReconnectMessageKind.Recovery,
                 SnapshotPayload = snapshotPayload
+            };
+
+        public static UAReconnectMessage End(string status) =>
+            new UAReconnectMessage
+            {
+                Kind = UAReconnectMessageKind.End,
+                Status = status
             };
     }
 
@@ -177,7 +185,11 @@ namespace FYP.UA.Networking
                             "status");
                 case UAReconnectMessageKind.Recovery:
                     return Exact(wireObject, "version", "kind", "snapshot") &&
-                        MemberHasType(wireObject, "snapshot", JTokenType.String);
+                        MemberHasType(wireObject, "snapshot", JTokenType.String) &&
+                        IsCanonicalBase64(wireObject["snapshot"].Value<string>());
+                case UAReconnectMessageKind.End:
+                    return Exact(wireObject, "version", "kind", "status") &&
+                        MemberHasType(wireObject, "status", JTokenType.String);
                 default:
                     return false;
             }
@@ -217,6 +229,13 @@ namespace FYP.UA.Networking
                         message.Token == null &&
                         message.LastKnownRevision == null &&
                         message.Accepted == null && message.Status == null;
+                case UAReconnectMessageKind.End:
+                    return !string.IsNullOrWhiteSpace(message.Status) &&
+                        message.Status.Length <= 128 &&
+                        message.Token == null &&
+                        message.LastKnownRevision == null &&
+                        message.Accepted == null &&
+                        message.SnapshotPayload == null;
                 default:
                     return false;
             }
@@ -226,6 +245,14 @@ namespace FYP.UA.Networking
             token.Length == 32 && token.All(character =>
                 character >= '0' && character <= '9' ||
                 character >= 'a' && character <= 'f');
+
+        private static bool IsCanonicalBase64(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return false;
+            byte[] bytes = Convert.FromBase64String(value);
+            return Convert.ToBase64String(bytes) == value;
+        }
 
         private static bool Exact(JObject wireObject, params string[] names) =>
             wireObject.Properties().Count() == names.Length &&

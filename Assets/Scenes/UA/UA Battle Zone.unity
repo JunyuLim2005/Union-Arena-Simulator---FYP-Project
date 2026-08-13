@@ -5638,6 +5638,7 @@ MonoBehaviour:
   battlePresenter: {fileID: 1195515417}
   effectSessionPresenter: {fileID: 1195515416}
   localPlayerSeat: 0
+  allowInMemoryAuthority: 0
 --- !u!114 &1195515419
 MonoBehaviour:
   m_ObjectHideFlags: 0

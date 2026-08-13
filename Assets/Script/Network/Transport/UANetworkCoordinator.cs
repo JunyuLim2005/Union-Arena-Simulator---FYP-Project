@@ -19,6 +19,10 @@ namespace FYP.UA.Networking
         private readonly UAReconnectService reconnectService;
         private string clientReconnectToken;
         private PlayerSnapshot latestSnapshot;
+        private IReadOnlyList<MatchEvent> latestEvents =
+            Array.Empty<MatchEvent>();
+        private bool latestSnapshotIsRecovery;
+        private bool awaitingClientRecovery;
         private bool disposed;
 
         public UANetworkCoordinator(
@@ -127,6 +131,15 @@ namespace FYP.UA.Networking
             return seatsByConnection.TryGetValue(connectionId, out seat);
         }
 
+        public bool TryGetLatestSnapshot(out PlayerSnapshot snapshot,
+            out IReadOnlyList<MatchEvent> events, out bool isRecovery)
+        {
+            snapshot = latestSnapshot;
+            events = latestEvents;
+            isRecovery = latestSnapshotIsRecovery;
+            return snapshot != null;
+        }
+
         public bool RequestSnapshot(long lastKnownRevision)
         {
             if (disposed || IsMatchEndedSafely || !transport.IsClient ||
@@ -148,7 +161,11 @@ namespace FYP.UA.Networking
             IsMatchEndedSafely = true;
             SetConnectionStatus("重连超时，对局已安全结束。");
             foreach (ulong connection in unboundConnections.ToArray())
+            {
+                transport.SendReconnect(connection, UAReconnectMessage.End(
+                    "重连超时，对局已安全结束。"));
                 transport.DisconnectClient(connection);
+            }
             unboundConnections.Clear();
         }
 
@@ -162,6 +179,26 @@ namespace FYP.UA.Networking
             {
                 SendSnapshot(recipient.Key, recipient.Value,
                     Array.Empty<MatchEvent>());
+            }
+        }
+
+        public void EndMatch(string status)
+        {
+            if (disposed || IsMatchEndedSafely || !transport.IsHost ||
+                string.IsNullOrWhiteSpace(status))
+                return;
+            IsMatchPaused = true;
+            IsMatchEndedSafely = true;
+            SetConnectionStatus(status);
+            IEnumerable<ulong> recipients = seatsByConnection
+                .Where(pair => pair.Value.Value == 1)
+                .Select(pair => pair.Key)
+                .Concat(unboundConnections)
+                .Distinct();
+            foreach (ulong recipient in recipients)
+            {
+                transport.SendReconnect(recipient, UAReconnectMessage.End(
+                    status));
             }
         }
 
@@ -190,8 +227,24 @@ namespace FYP.UA.Networking
 
         private void HandleConnected(ulong connectionId)
         {
-            if (disposed || !transport.IsHost ||
-                seatsByConnection.ContainsKey(connectionId))
+            if (disposed)
+                return;
+            if (!transport.IsHost)
+            {
+                if (transport.IsClient && awaitingClientRecovery &&
+                    connectionId == transport.ServerClientId)
+                {
+                    if (!RequestSnapshot(latestSnapshot?.Revision ?? 0))
+                    {
+                        awaitingClientRecovery = false;
+                        IsMatchEndedSafely = true;
+                        IsMatchPaused = true;
+                        SetConnectionStatus("Host 已断线，对局结束。");
+                    }
+                }
+                return;
+            }
+            if (seatsByConnection.ContainsKey(connectionId))
                 return;
             if (!reservedSeats.Contains(1))
             {
@@ -232,8 +285,23 @@ namespace FYP.UA.Networking
             if (!transport.IsHost && connectionId == transport.ServerClientId)
             {
                 IsMatchPaused = true;
-                IsMatchEndedSafely = true;
-                SetConnectionStatus("Host 已断线，对局结束。");
+                if (IsMatchEndedSafely)
+                    return;
+                if (awaitingClientRecovery)
+                {
+                    awaitingClientRecovery = false;
+                    IsMatchEndedSafely = true;
+                    SetConnectionStatus("Host 已断线，对局结束。");
+                    return;
+                }
+                awaitingClientRecovery = true;
+                SetConnectionStatus("连接暂时中断，正在重连…");
+                if (!transport.RestartClient())
+                {
+                    awaitingClientRecovery = false;
+                    IsMatchEndedSafely = true;
+                    SetConnectionStatus("Host 已断线，对局结束。");
+                }
             }
         }
 
@@ -309,6 +377,8 @@ namespace FYP.UA.Networking
                     out IReadOnlyList<MatchEvent> events))
                 return;
             latestSnapshot = snapshot;
+            latestEvents = events ?? Array.Empty<MatchEvent>();
+            latestSnapshotIsRecovery = false;
             SnapshotReceived?.Invoke(snapshot, events);
         }
 
@@ -361,10 +431,19 @@ namespace FYP.UA.Networking
                         SetConnectionStatus("恢复 Snapshot 无效，对局结束。");
                         return;
                     }
-                    RecoverySnapshotReceived?.Invoke(snapshot);
                     latestSnapshot = snapshot;
+                    latestEvents = Array.Empty<MatchEvent>();
+                    latestSnapshotIsRecovery = true;
+                    RecoverySnapshotReceived?.Invoke(snapshot);
+                    awaitingClientRecovery = false;
                     IsMatchPaused = false;
                     SetConnectionStatus("重连成功。");
+                    break;
+                case UAReconnectMessageKind.End:
+                    awaitingClientRecovery = false;
+                    IsMatchPaused = true;
+                    IsMatchEndedSafely = true;
+                    SetConnectionStatus(message.Status);
                     break;
             }
         }
@@ -410,19 +489,37 @@ namespace FYP.UA.Networking
             bool resultSent = transport.SendReconnect(senderConnectionId,
                 UAReconnectMessage.Result(true, "重连成功",
                     result.NextGrant.Token));
+            if (!resultSent || !ConnectionOwnsSeat(senderConnectionId,
+                    result.Player))
+            {
+                FailRebindDelivery(senderConnectionId);
+                return;
+            }
             bool snapshotSent = transport.SendReconnect(senderConnectionId,
                 UAReconnectMessage.Recovery(NetworkDtoMapper.SerializeSnapshot(
                     snapshot, result.Player, Array.Empty<MatchEvent>())));
-            if (!resultSent || !snapshotSent)
+            if (!snapshotSent || !ConnectionOwnsSeat(senderConnectionId,
+                    result.Player))
             {
-                IsMatchEndedSafely = true;
-                IsMatchPaused = true;
-                SetConnectionStatus("恢复消息发送失败，对局结束。");
-                transport.DisconnectClient(senderConnectionId);
+                FailRebindDelivery(senderConnectionId);
                 return;
             }
             IsMatchPaused = false;
             SetConnectionStatus("重连成功。");
+        }
+
+        private bool ConnectionOwnsSeat(ulong connectionId, PlayerId player) =>
+            seatsByConnection.TryGetValue(connectionId, out PlayerId mapped) &&
+            mapped.Equals(player);
+
+        private void FailRebindDelivery(ulong connectionId)
+        {
+            seatsByConnection.Remove(connectionId);
+            unboundConnections.Remove(connectionId);
+            IsMatchEndedSafely = true;
+            IsMatchPaused = true;
+            SetConnectionStatus("恢复消息发送失败，对局结束。");
+            transport.DisconnectClient(connectionId);
         }
 
         private void RejectReconnect(ulong senderConnectionId, string status)

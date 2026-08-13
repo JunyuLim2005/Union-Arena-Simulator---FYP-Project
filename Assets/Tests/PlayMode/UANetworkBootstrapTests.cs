@@ -831,6 +831,7 @@ namespace FYP.UA.Networking.Tests
                 true;
             public bool SendReconnect(ulong clientId,
                 UAReconnectMessage message) => true;
+            public bool RestartClient() => false;
             public void DisconnectClient(ulong clientId) { }
             public bool SendRoomMessageToServer(UARoomMessage message)
             {

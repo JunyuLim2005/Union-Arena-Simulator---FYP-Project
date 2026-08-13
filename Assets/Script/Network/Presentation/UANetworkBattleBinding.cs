@@ -39,6 +39,14 @@ public sealed class UANetworkBattleBinding : IDisposable
         coordinator.SnapshotReceived += HandleSnapshot;
         coordinator.RecoverySnapshotReceived += HandleRecoverySnapshot;
         coordinator.ConnectionStatusChanged += HandleConnectionStatus;
+        if (coordinator.TryGetLatestSnapshot(out PlayerSnapshot snapshot,
+                out IReadOnlyList<MatchEvent> events, out bool isRecovery))
+        {
+            if (isRecovery)
+                HandleRecoverySnapshot(snapshot);
+            else
+                HandleSnapshot(snapshot, events);
+        }
         HandleConnectionStatus(coordinator.ConnectionStatus);
     }
 
@@ -51,6 +59,8 @@ public sealed class UANetworkBattleBinding : IDisposable
         coordinator.RecoverySnapshotReceived -= HandleRecoverySnapshot;
         coordinator.ConnectionStatusChanged -= HandleConnectionStatus;
         presenter.BeginRecovery();
+        effectPresenter.SetInteractionEnabled(false);
+        inputAdapter.SetInputEnabled(false);
     }
 
     private void HandleSnapshot(PlayerSnapshot snapshot,

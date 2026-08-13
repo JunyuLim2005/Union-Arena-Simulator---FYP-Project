@@ -827,6 +827,8 @@ namespace FYP.UA.Networking.Tests
                 "The legacy smoke host remains available for non-network tests.");
             Assert.That(host.enabled, Is.False,
                 "Production network authority must bypass the in-memory host.");
+            Assert.That(host.LastSnapshot, Is.Null,
+                "Authoritative network scene must never publish fake state in Awake.");
             Assert.That(GetField<GameObject>(presenter, "cardPrefab"), Is.Not.Null);
             Assert.That(GetField<Transform>(presenter, "playerHand"), Is.Not.Null);
             Assert.That(GetField<Transform>(presenter, "opponentHand"), Is.Not.Null);

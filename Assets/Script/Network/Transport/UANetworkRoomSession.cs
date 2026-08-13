@@ -608,7 +608,11 @@ namespace FYP.UA.Networking
             transport.ClientDisconnected -= HandleDisconnected;
             transport.RoomMessageReceived -= HandleRoomMessage;
             if (coordinator != null)
+            {
+                if (role == RoomRole.Host && started)
+                    coordinator.EndMatch("Host 已结束对局，对局结束。");
                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+            }
             coordinator?.Dispose();
             coordinator = null;
             transport.Dispose();
@@ -627,6 +631,8 @@ namespace FYP.UA.Networking
         private void HandleConnected(ulong connectionId)
         {
             if (disposed)
+                return;
+            if (started)
                 return;
             if (role == RoomRole.Host)
             {
@@ -657,6 +663,8 @@ namespace FYP.UA.Networking
         private void HandleDisconnected(ulong connectionId)
         {
             if (disposed)
+                return;
+            if (started)
                 return;
             if (role == RoomRole.Host && remoteConnectionId == connectionId)
             {
@@ -754,6 +762,7 @@ namespace FYP.UA.Networking
                         Fail("忽略未经授权的开始信号。", false);
                         return;
                     }
+                    started = true;
                     SetStatus("Host 已授权，等待 NGO 同步比赛场景。", true);
                     break;
                 default:

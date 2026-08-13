@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using FYP.UA.MatchCore;
 using Unity.Collections;
 using Unity.Netcode;
@@ -11,6 +12,12 @@ namespace FYP.UA.Networking
     {
         bool StartHost();
         bool StartClient();
+    }
+
+    internal interface IUAClientRestartStarter : IDisposable
+    {
+        event Action ClientStopped;
+        void Shutdown();
     }
 
     internal interface IUANamedMessageChannel
@@ -48,6 +55,7 @@ namespace FYP.UA.Networking
         void SendRejection(ulong clientId, byte[] payload);
         bool SendReconnectToServer(UAReconnectMessage message);
         bool SendReconnect(ulong clientId, UAReconnectMessage message);
+        bool RestartClient();
         void DisconnectClient(ulong clientId);
     }
 
@@ -76,6 +84,9 @@ namespace FYP.UA.Networking
         private event Action<ulong, UARoomMessage> roomMessageReceived;
         private bool hooked;
         private bool disposed;
+        private bool restartingClient;
+        private string clientAddress;
+        private ushort clientPort;
         private ConnectionRole role;
 
         public UALanConnectionService(NetworkManager networkManager)
@@ -118,6 +129,8 @@ namespace FYP.UA.Networking
             this.starter = starter;
             injectedChannel = namedMessageChannel;
             this.sceneAdapter = sceneAdapter;
+            if (starter is IUAClientRestartStarter restartStarter)
+                restartStarter.ClientStopped += HandleClientStopped;
         }
 
         ulong IUALanTransport.ServerClientId => NetworkManager.ServerClientId;
@@ -198,6 +211,8 @@ namespace FYP.UA.Networking
                 networkManager.Shutdown();
                 return false;
             }
+            clientAddress = address;
+            clientPort = port;
             return true;
         }
 
@@ -234,6 +249,28 @@ namespace FYP.UA.Networking
             return role == ConnectionRole.Host && message != null &&
                 message.Kind != UAReconnectMessageKind.Request &&
                 SendReconnectMessage(clientId, message);
+        }
+
+        bool IUALanTransport.RestartClient()
+        {
+            if (disposed || restartingClient ||
+                role != ConnectionRole.Client ||
+                starter is not IUAClientRestartStarter restartStarter ||
+                string.IsNullOrEmpty(clientAddress) || clientPort == 0)
+                return false;
+            restartingClient = true;
+            Unhook();
+            role = ConnectionRole.None;
+            try
+            {
+                restartStarter.Shutdown();
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                restartingClient = false;
+                return false;
+            }
         }
 
         void IUALanTransport.DisconnectClient(ulong clientId)
@@ -290,6 +327,18 @@ namespace FYP.UA.Networking
             if (disposed)
                 return;
             disposed = true;
+            if (starter is IUAClientRestartStarter restartStarter)
+            {
+                restartStarter.ClientStopped -= HandleClientStopped;
+                restartStarter.Dispose();
+            }
+            Unhook();
+            restartingClient = false;
+            role = ConnectionRole.None;
+        }
+
+        private void Unhook()
+        {
             if (!hooked || networkManager == null)
                 return;
             networkManager.OnClientConnectedCallback -= OnClientConnected;
@@ -300,7 +349,16 @@ namespace FYP.UA.Networking
             channel.Unregister(RoomMessage);
             channel.Unregister(ReconnectMessage);
             hooked = false;
-            role = ConnectionRole.None;
+            channel = null;
+        }
+
+        private void HandleClientStopped()
+        {
+            if (disposed || !restartingClient)
+                return;
+            restartingClient = false;
+            if (!StartClient(clientAddress, clientPort))
+                clientDisconnected?.Invoke(NetworkManager.ServerClientId);
         }
 
         private bool CanStart(ushort port)
@@ -484,12 +542,16 @@ namespace FYP.UA.Networking
 
         private void OnClientConnected(ulong clientId)
         {
-            clientConnected?.Invoke(clientId);
+            clientConnected?.Invoke(role == ConnectionRole.Client
+                ? NetworkManager.ServerClientId
+                : clientId);
         }
 
         private void OnClientDisconnected(ulong clientId)
         {
-            clientDisconnected?.Invoke(clientId);
+            clientDisconnected?.Invoke(role == ConnectionRole.Client
+                ? NetworkManager.ServerClientId
+                : clientId);
         }
 
         private static UnityTransport FindTransport(NetworkManager manager)
@@ -508,17 +570,35 @@ namespace FYP.UA.Networking
             return Uri.CheckHostName(address) != UriHostNameType.Unknown;
         }
 
-        private sealed class NetworkManagerStarter : IUANetworkStarter
+        private sealed class NetworkManagerStarter : IUANetworkStarter,
+            IUAClientRestartStarter, IDisposable
         {
             private readonly NetworkManager manager;
 
             internal NetworkManagerStarter(NetworkManager manager)
             {
                 this.manager = manager;
+                manager.OnClientStopped += HandleClientStopped;
             }
 
+            public event Action ClientStopped;
             public bool StartHost() => manager.StartHost();
             public bool StartClient() => manager.StartClient();
+            public void Shutdown() => manager.Shutdown();
+            public void Dispose() =>
+                manager.OnClientStopped -= HandleClientStopped;
+
+            private void HandleClientStopped(bool wasHost)
+            {
+                if (!wasHost)
+                    manager.StartCoroutine(NotifyAfterNgoCleanup());
+            }
+
+            private IEnumerator NotifyAfterNgoCleanup()
+            {
+                yield return null;
+                ClientStopped?.Invoke();
+            }
         }
 
         private sealed class NetworkManagerSceneAdapter : IUANgoSceneAdapter

@@ -142,7 +142,8 @@ namespace FYP.UA.Networking.Tests
                 UAReconnectMessage.Request(token, 17),
                 UAReconnectMessage.Result(false, "token 无效"),
                 UAReconnectMessage.Result(true, "重连成功", token),
-                UAReconnectMessage.Recovery(new byte[] { 1, 2, 3, 4 })
+                UAReconnectMessage.Recovery(new byte[] { 1, 2, 3, 4 }),
+                UAReconnectMessage.End("Host 已结束对局，对局结束。")
             };
 
             foreach (UAReconnectMessage expected in messages)
@@ -192,6 +193,49 @@ namespace FYP.UA.Networking.Tests
                 Encoding.UTF8.GetBytes("{\"version\":1,\"kind\":2," +
                     "\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"," +
                     "\"lastKnownRevision\":-1}"), out _), Is.False);
+        }
+
+        [Test]
+        public void ReconnectCodecRejectsMalformedShapeMatrixForEveryKind()
+        {
+            string token = new string('a', 32);
+            string[] malformed =
+            {
+                "{\"version\":1,\"kind\":1}",
+                "{\"version\":1,\"kind\":1,\"token\":null}",
+                "{\"version\":1,\"kind\":1,\"token\":3}",
+                $"{{\"version\":1,\"kind\":1,\"token\":\"{token}\",\"extra\":0}}",
+                $"{{\"version\":2,\"kind\":1,\"token\":\"{token}\"}}",
+                $"{{\"version\":1,\"kind\":1,\"kind\":1,\"token\":\"{token}\"}}",
+                $"{{\"version\":1,\"kind\":0,\"token\":\"{token}\"}}",
+                $"{{\"version\":1,\"kind\":6,\"token\":\"{token}\"}}",
+                $"{{\"version\":1,\"kind\":2,\"token\":\"{token}\"}}",
+                $"{{\"version\":1,\"kind\":2,\"token\":\"{token}\",\"lastKnownRevision\":null}}",
+                $"{{\"version\":1,\"kind\":2,\"token\":\"{token}\",\"lastKnownRevision\":\"0\"}}",
+                $"{{\"version\":1,\"kind\":2,\"token\":\"{token}\",\"lastKnownRevision\":0,\"extra\":0}}",
+                "{\"version\":1,\"kind\":3,\"accepted\":true,\"status\":\"重连成功\"}",
+                $"{{\"version\":1,\"kind\":3,\"token\":\"{token}\",\"accepted\":false,\"status\":\"token 无效\"}}",
+                "{\"version\":1,\"kind\":3,\"accepted\":null,\"status\":\"token 无效\"}",
+                "{\"version\":1,\"kind\":3,\"accepted\":false,\"status\":null}",
+                "{\"version\":1,\"kind\":3,\"accepted\":false,\"status\":3}",
+                "{\"version\":1,\"kind\":3,\"accepted\":false,\"status\":\"token 无效\",\"extra\":0}",
+                "{\"version\":1,\"kind\":4}",
+                "{\"version\":1,\"kind\":4,\"snapshot\":null}",
+                "{\"version\":1,\"kind\":4,\"snapshot\":3}",
+                "{\"version\":1,\"kind\":4,\"snapshot\":\"%%%\"}",
+                "{\"version\":1,\"kind\":4,\"snapshot\":\"AQ==\\n\"}",
+                "{\"version\":1,\"kind\":4,\"snapshot\":\"AQ==\",\"extra\":0}",
+                "{\"version\":1,\"kind\":5}",
+                "{\"version\":1,\"kind\":5,\"status\":null}",
+                "{\"version\":1,\"kind\":5,\"status\":3}",
+                "{\"version\":1,\"kind\":5,\"status\":\"Host 已结束对局。\",\"extra\":0}"
+            };
+
+            foreach (string json in malformed)
+            {
+                Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                    Encoding.UTF8.GetBytes(json), out _), Is.False, json);
+            }
         }
 
         [Test]
@@ -280,6 +324,59 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [TestCase(4, false)]
+        [TestCase(3, true)]
+        public void RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(
+            int affectedKindValue, bool disconnectDuringSend)
+        {
+            var affectedKind = (UAReconnectMessageKind)affectedKindValue;
+            MatchState state = CreateState();
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            string token = transport.ReconnectToClients.Single().Message.Token;
+            transport.Disconnect(1);
+            transport.Connect(8);
+            if (disconnectDuringSend)
+                transport.DisconnectDuringSend = affectedKind;
+            else
+                transport.FailedReconnectKinds.Add(affectedKind);
+
+            transport.ReceiveReconnect(8,
+                UAReconnectMessage.Request(token, state.Revision));
+
+            Assert.That(coordinator.TryGetSeat(8, out _), Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(state.Revision, Is.Zero);
+        }
+
+        [Test]
+        public void DuplicateDisconnectAndCallbacksAfterDisposeAreIdempotent()
+        {
+            MatchState state = CreateState();
+            var transport = new ReconnectTransport();
+            var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            transport.Disconnect(1);
+            transport.Disconnect(1);
+            string status = coordinator.ConnectionStatus;
+            coordinator.Dispose();
+
+            transport.Connect(9);
+            transport.ReceiveCommand(0, Command(state, "after-dispose",
+                new DecideMulliganCommand(false)));
+            transport.ReceiveReconnect(9, null);
+
+            Assert.That(state.Revision, Is.Zero);
+            Assert.That(coordinator.ConnectionStatus, Is.EqualTo(status));
+            Assert.That(coordinator.TryGetSeat(9, out _), Is.False);
+        }
+
         [Test]
         public void InvalidRevisionOrExpiredRequestEndsSafelyWithoutPollution()
         {
@@ -310,6 +407,10 @@ namespace FYP.UA.Networking.Tests
             Assert.That(coordinator.ConnectionStatus, Does.Contain("超时"));
             Assert.That(state.Revision, Is.EqualTo(revision));
             Assert.That(transport.DisconnectedClients, Does.Contain(3UL));
+            Assert.That(transport.ReconnectToClients.Any(item =>
+                item.ClientId == 3 && item.Message.Kind ==
+                UAReconnectMessageKind.End &&
+                item.Message.Status.Contains("重连超时")), Is.True);
         }
 
         [Test]
@@ -362,25 +463,104 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void ClientHostDisconnectFailsClosedAndNeverSendsCommands()
+        public void ClientTemporaryTransportLossRestartsAndAutomaticallyRequestsRecovery()
         {
             var transport = new ReconnectTransport();
             using var coordinator = new UANetworkCoordinator(transport, null);
             coordinator.StartClient("127.0.0.1", 7777);
-            transport.ReceiveReconnect(0,
-                UAReconnectMessage.Grant(new string('c', 32)));
+            string token = new string('c', 32);
+            transport.ReceiveReconnect(0, UAReconnectMessage.Grant(token));
             transport.Disconnect(0);
+            transport.Connect(0);
 
             bool submitted = coordinator.Submit(new MatchCommandEnvelope(
                 "match", "after-host-left", 0,
                 new AdvancePhaseCommand()));
 
             Assert.That(submitted, Is.False);
-            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
             Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host 已断线").And.Contain("对局结束"));
+                Does.Contain("正在重连"));
+            Assert.That(transport.ClientRestartRequests, Is.EqualTo(1));
+            Assert.That(transport.ReconnectToServer, Has.Count.EqualTo(1));
+            Assert.That(transport.ReconnectToServer[0].Kind,
+                Is.EqualTo(UAReconnectMessageKind.Request));
+            Assert.That(transport.ReconnectToServer[0].Token,
+                Is.EqualTo(token));
+            Assert.That(transport.ReconnectToServer[0].LastKnownRevision,
+                Is.EqualTo(0));
             Assert.That(transport.ClientCommands, Is.Empty);
             Assert.That(transport.HostMigrationStarts, Is.Zero);
+        }
+
+        [Test]
+        public void AutomaticReconnectRequestSendFailureEndsSafely()
+        {
+            var transport = new ReconnectTransport
+            {
+                ReconnectToServerSucceeds = false
+            };
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.StartClient("127.0.0.1", 7777);
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Grant(new string('c', 32)));
+            transport.Disconnect(0);
+
+            transport.Connect(0);
+
+            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+            Assert.That(coordinator.ConnectionStatus,
+                Does.Contain("Host 已断线").And.Contain("对局结束"));
+        }
+
+        [Test]
+        public void IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart()
+        {
+            MatchState state = CreateState();
+            var hostTransport = new ReconnectTransport();
+            using var host = new UANetworkCoordinator(hostTransport, state,
+                new UAReconnectService(new FakeClock()));
+            host.StartHost(7777);
+            hostTransport.Connect(1);
+
+            host.EndMatch("Host 已结束对局，对局结束。");
+
+            UAReconnectMessage end = hostTransport.ReconnectToClients
+                .Single(item => item.ClientId == 1 && item.Message.Kind ==
+                    UAReconnectMessageKind.End).Message;
+            var clientTransport = new ReconnectTransport();
+            using var client = new UANetworkCoordinator(clientTransport, null);
+            client.StartClient("127.0.0.1", 7777);
+            clientTransport.ReceiveReconnect(0, end);
+            clientTransport.Disconnect(0);
+
+            Assert.That(client.IsMatchEndedSafely, Is.True);
+            Assert.That(client.IsMatchPaused, Is.True);
+            Assert.That(client.ConnectionStatus,
+                Is.EqualTo("Host 已结束对局，对局结束。"));
+            Assert.That(clientTransport.ClientRestartRequests, Is.Zero);
+            Assert.That(clientTransport.HostMigrationStarts, Is.Zero);
+        }
+
+        [Test]
+        public void IntentionalHostEndAlsoNotifiesAnUnboundReconnectCandidate()
+        {
+            MatchState state = CreateState();
+            var transport = new ReconnectTransport();
+            using var host = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            host.StartHost(7777);
+            transport.Connect(1);
+            transport.Disconnect(1);
+            transport.Connect(5);
+
+            host.EndMatch("Host 已结束对局，对局结束。");
+
+            Assert.That(transport.ReconnectToClients.Any(item =>
+                item.ClientId == 5 && item.Message.Kind ==
+                UAReconnectMessageKind.End), Is.True);
         }
 
         [Test]
@@ -421,6 +601,54 @@ namespace FYP.UA.Networking.Tests
                     UAReconnectMessageKind.Recovery), Is.True);
             Assert.That(transport.ClientCommands, Is.Empty,
                 "Host UI intent must enter the real coordinator directly.");
+        }
+
+        [Test]
+        public void BattleBindingHydratesSnapshotReceivedBeforeSceneBinding()
+        {
+            MatchState state = CreateState();
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            coordinator.PublishCurrentSnapshots();
+
+            GameObject owner = Track(new GameObject("late-network-binding"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), presenter, adapter, effect, null, _ => { });
+
+            Assert.That(adapter.InputEnabled, Is.True);
+        }
+
+        [Test]
+        public void BattleBindingIgnoresCoordinatorCallbacksAfterDispose()
+        {
+            MatchState state = CreateState();
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            GameObject owner = Track(new GameObject("disposed-binding"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), presenter, adapter, effect, null, _ => { });
+            coordinator.PublishCurrentSnapshots();
+            Assert.That(adapter.InputEnabled, Is.True);
+            binding.Dispose();
+
+            coordinator.PublishCurrentSnapshots();
+
+            Assert.That(adapter.InputEnabled, Is.False);
         }
 
         private GameObject Track(GameObject item)
@@ -467,6 +695,8 @@ namespace FYP.UA.Networking.Tests
             public bool IsHost { get; private set; }
             public bool IsClient { get; private set; }
             public int HostMigrationStarts { get; private set; }
+            public int ClientRestartRequests { get; private set; }
+            public bool ReconnectToServerSucceeds { get; set; } = true;
             public List<byte[]> ClientCommands { get; } = new List<byte[]>();
             public List<ReconnectDelivery> ReconnectToClients { get; } =
                 new List<ReconnectDelivery>();
@@ -474,6 +704,10 @@ namespace FYP.UA.Networking.Tests
                 new List<UAReconnectMessage>();
             public List<ulong> DisconnectedClients { get; } = new List<ulong>();
             public List<ulong> Rejections { get; } = new List<ulong>();
+            public HashSet<UAReconnectMessageKind> FailedReconnectKinds
+                { get; } = new HashSet<UAReconnectMessageKind>();
+            public UAReconnectMessageKind? DisconnectDuringSend
+                { get; set; }
 
             public event Action<ulong> ClientConnected;
             public event Action<ulong> ClientDisconnected;
@@ -513,7 +747,7 @@ namespace FYP.UA.Networking.Tests
             public bool SendReconnectToServer(UAReconnectMessage message)
             {
                 ReconnectToServer.Add(message);
-                return true;
+                return ReconnectToServerSucceeds;
             }
 
             public bool SendReconnect(ulong clientId,
@@ -521,6 +755,17 @@ namespace FYP.UA.Networking.Tests
             {
                 ReconnectToClients.Add(new ReconnectDelivery(clientId,
                     message));
+                if (DisconnectDuringSend == message.Kind)
+                {
+                    DisconnectDuringSend = null;
+                    ClientDisconnected?.Invoke(clientId);
+                }
+                return !FailedReconnectKinds.Contains(message.Kind);
+            }
+
+            public bool RestartClient()
+            {
+                ClientRestartRequests++;
                 return true;
             }
 

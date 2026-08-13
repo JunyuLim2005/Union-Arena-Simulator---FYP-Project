@@ -19,6 +19,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private readonly Dictionary<string, GameObject> candidateViews = new();
     private Button wiredSubmitButton;
     private Button wiredCancelButton;
+    private bool interactionEnabled = true;
 
     internal void ApplySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer)
@@ -37,6 +38,20 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             : $"{currentSession.StepId} " +
               $"({currentSession.MinimumSelections}-" +
               $"{currentSession.MaximumSelections})");
+    }
+
+    public void SetInteractionEnabled(bool enabled)
+    {
+        interactionEnabled = enabled;
+        foreach (GameObject candidate in candidateViews.Values)
+        {
+            Button button = candidate != null
+                ? candidate.GetComponent<Button>()
+                : null;
+            if (button != null)
+                button.interactable = enabled;
+        }
+        UpdateButtonState();
     }
 
     public void ChooseOption(string candidateToken)
@@ -174,6 +189,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 : candidate.DisplayText;
             string token = candidate.Token;
             Button button = item.GetComponent<Button>();
+            button.interactable = interactionEnabled;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => SubmitSingleCandidate(token));
         }
@@ -342,9 +358,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private void UpdateButtonState()
     {
         if (submitButton != null)
-            submitButton.interactable = CanSubmitSelection();
+            submitButton.interactable = interactionEnabled &&
+                CanSubmitSelection();
         if (cancelButton != null)
-            cancelButton.interactable = currentSession != null &&
+            cancelButton.interactable = interactionEnabled &&
+                currentSession != null &&
                 currentSession.IsOptional;
     }
 

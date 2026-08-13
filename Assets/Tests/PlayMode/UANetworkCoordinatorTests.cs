@@ -52,7 +52,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void DisconnectCannotAuthorizeAnotherConnectionForThatSeat()
+        public void DisconnectLeavesReplacementUnboundUntilReconnectRequest()
         {
             MatchState state = CreateState();
             var transport = new FakeLanTransport();
@@ -67,8 +67,8 @@ namespace FYP.UA.Networking.Tests
             transport.ReceiveCommand(3, Command(state, "unauthorized",
                 new DecideMulliganCommand(false)));
 
-            Assert.That(transport.DisconnectedClients,
-                Does.Contain(3UL));
+            Assert.That(coordinator.TryGetSeat(3, out _), Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
             Assert.That(state.Revision, Is.EqualTo(revision));
             Assert.That(transport.Rejections.Any(item => item.ClientId == 3),
                 Is.True);
@@ -295,7 +295,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(channel.RegisteredNames, Is.EquivalentTo(new[]
             {
                 "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
-                "fyp.ua.rejection.v1", "fyp.ua.room.v1"
+                "fyp.ua.rejection.v1", "fyp.ua.room.v1",
+                "fyp.ua.reconnect.v1"
             }));
 
             service.Dispose();
@@ -303,7 +304,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(channel.UnregisteredNames, Is.EquivalentTo(new[]
             {
                 "fyp.ua.command.v1", "fyp.ua.snapshot.v1",
-                "fyp.ua.rejection.v1", "fyp.ua.room.v1"
+                "fyp.ua.rejection.v1", "fyp.ua.room.v1",
+                "fyp.ua.reconnect.v1"
             }));
         }
 
@@ -381,6 +383,77 @@ namespace FYP.UA.Networking.Tests
             transport.SendRejection(7, new byte[] { 1 });
             Assert.That(channel.SentNames,
                 Is.EqualTo(new[] { "fyp.ua.command.v1" }));
+        }
+
+        [Test]
+        public void ReconnectNamedHandlerEnforcesTypedRoleSenderAndDirection()
+        {
+            var hostObject = NewObject("host-reconnect-direction");
+            UnityTransport hostUnity = hostObject.AddComponent<UnityTransport>();
+            NetworkManager hostManager = hostObject.AddComponent<NetworkManager>();
+            hostManager.NetworkConfig = new NetworkConfig();
+            var hostChannel = new RecordingNamedMessageChannel();
+            using var host = new UALanConnectionService(hostManager, hostUnity,
+                new FakeNetworkStarter(), hostChannel);
+            var hostTransport = (IUALanTransport)host;
+            var hostReceived = new List<UAReconnectMessage>();
+            hostTransport.ReconnectMessageReceived += (_, message) =>
+                hostReceived.Add(message);
+            Assert.That(host.StartHost(8123), Is.True);
+            string token = new string('a', 32);
+
+            hostChannel.Deliver("fyp.ua.reconnect.v1", 7,
+                UAReconnectMessageCodec.Serialize(
+                    UAReconnectMessage.Request(token, 0)));
+            hostChannel.Deliver("fyp.ua.reconnect.v1", 7,
+                UAReconnectMessageCodec.Serialize(
+                    UAReconnectMessage.Grant(token)));
+            hostChannel.Deliver("fyp.ua.reconnect.v1", 7,
+                new byte[] { 0x7b, 0xc3, 0x28, 0x7d });
+
+            Assert.That(hostReceived, Has.Count.EqualTo(2));
+            Assert.That(hostReceived[0].Kind,
+                Is.EqualTo(UAReconnectMessageKind.Request));
+            Assert.That(hostReceived[1], Is.Null,
+                "Malformed Host input must reach the coordinator for reject.");
+            Assert.That(hostTransport.SendReconnectToServer(
+                UAReconnectMessage.Request(token, 0)), Is.False);
+            Assert.That(hostTransport.SendReconnect(7,
+                UAReconnectMessage.Request(token, 0)), Is.False);
+            Assert.That(hostTransport.SendReconnect(7,
+                UAReconnectMessage.Grant(token)), Is.True);
+
+            var clientObject = NewObject("client-reconnect-direction");
+            UnityTransport clientUnity =
+                clientObject.AddComponent<UnityTransport>();
+            NetworkManager clientManager =
+                clientObject.AddComponent<NetworkManager>();
+            clientManager.NetworkConfig = new NetworkConfig();
+            var clientChannel = new RecordingNamedMessageChannel();
+            using var client = new UALanConnectionService(clientManager,
+                clientUnity, new FakeNetworkStarter(), clientChannel);
+            var clientTransport = (IUALanTransport)client;
+            var clientKinds = new List<UAReconnectMessageKind>();
+            clientTransport.ReconnectMessageReceived += (_, message) =>
+                clientKinds.Add(message.Kind);
+            Assert.That(client.StartClient("127.0.0.1", 8123), Is.True);
+
+            byte[] grant = UAReconnectMessageCodec.Serialize(
+                UAReconnectMessage.Grant(token));
+            clientChannel.Deliver("fyp.ua.reconnect.v1", 9, grant);
+            clientChannel.Deliver("fyp.ua.reconnect.v1", 0, grant);
+            clientChannel.Deliver("fyp.ua.reconnect.v1", 0,
+                UAReconnectMessageCodec.Serialize(
+                    UAReconnectMessage.Request(token, 0)));
+
+            Assert.That(clientKinds,
+                Is.EqualTo(new[] { UAReconnectMessageKind.Grant }));
+            Assert.That(clientTransport.SendReconnectToServer(
+                UAReconnectMessage.Grant(token)), Is.False);
+            Assert.That(clientTransport.SendReconnectToServer(
+                UAReconnectMessage.Request(token, 0)), Is.True);
+            Assert.That(clientTransport.SendReconnect(7,
+                UAReconnectMessage.Grant(token)), Is.False);
         }
 
         [Test]
@@ -639,6 +712,8 @@ namespace FYP.UA.Networking.Tests
             public event Action<ulong, byte[]> CommandReceived;
             public event Action<ulong, byte[]> SnapshotReceived;
             public event Action<ulong, byte[]> RejectionReceived;
+            public event Action<ulong, UAReconnectMessage>
+                ReconnectMessageReceived;
 
             public bool StartHost(ushort port)
             {
@@ -668,6 +743,12 @@ namespace FYP.UA.Networking.Tests
 
             public void SendRejection(ulong clientId, byte[] payload) =>
                 Rejections.Add(new SentPayload(clientId, payload));
+
+            public bool SendReconnectToServer(UAReconnectMessage message) =>
+                true;
+
+            public bool SendReconnect(ulong clientId,
+                UAReconnectMessage message) => true;
 
             public void DisconnectClient(ulong clientId) =>
                 DisconnectedClients.Add(clientId);

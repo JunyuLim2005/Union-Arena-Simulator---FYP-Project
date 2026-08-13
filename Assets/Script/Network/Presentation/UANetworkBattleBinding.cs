@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using FYP.UA.MatchCore;
+using FYP.UA.Networking;
+
+public sealed class UANetworkBattleBinding : IDisposable
+{
+    private readonly UANetworkCoordinator coordinator;
+    private readonly UABattlePresenter presenter;
+    private readonly UAInputCommandAdapter inputAdapter;
+    private readonly UAEffectSessionPresenter effectPresenter;
+    private readonly Action<string> statusSink;
+    private bool disposed;
+    private bool hasSnapshot;
+
+    public UANetworkBattleBinding(UANetworkCoordinator coordinator,
+        PlayerId localPlayer, UABattlePresenter presenter,
+        UAInputCommandAdapter inputAdapter,
+        UAEffectSessionPresenter effectPresenter,
+        UAInMemoryMatchHost inMemoryHost, Action<string> statusSink)
+    {
+        this.coordinator = coordinator ??
+            throw new ArgumentNullException(nameof(coordinator));
+        this.presenter = presenter ??
+            throw new ArgumentNullException(nameof(presenter));
+        this.inputAdapter = inputAdapter ??
+            throw new ArgumentNullException(nameof(inputAdapter));
+        this.effectPresenter = effectPresenter ??
+            throw new ArgumentNullException(nameof(effectPresenter));
+        this.statusSink = statusSink;
+
+        if (inMemoryHost != null)
+            inMemoryHost.enabled = false;
+        inputAdapter.Configure(command => coordinator.Submit(command),
+            localPlayer.Value);
+        presenter.BeginRecovery();
+        inputAdapter.SetInputEnabled(false);
+        effectPresenter.SetInteractionEnabled(false);
+        coordinator.SnapshotReceived += HandleSnapshot;
+        coordinator.RecoverySnapshotReceived += HandleRecoverySnapshot;
+        coordinator.ConnectionStatusChanged += HandleConnectionStatus;
+        HandleConnectionStatus(coordinator.ConnectionStatus);
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        coordinator.SnapshotReceived -= HandleSnapshot;
+        coordinator.RecoverySnapshotReceived -= HandleRecoverySnapshot;
+        coordinator.ConnectionStatusChanged -= HandleConnectionStatus;
+        presenter.BeginRecovery();
+    }
+
+    private void HandleSnapshot(PlayerSnapshot snapshot,
+        IReadOnlyList<MatchEvent> events)
+    {
+        if (disposed)
+            return;
+        presenter.ApplyEvents(events ?? Array.Empty<MatchEvent>());
+        presenter.ApplySnapshot(snapshot);
+        hasSnapshot = true;
+        if (!coordinator.IsMatchPaused &&
+            !coordinator.IsMatchEndedSafely)
+        {
+            effectPresenter.SetInteractionEnabled(true);
+            inputAdapter.SetInputEnabled(true);
+        }
+    }
+
+    private void HandleRecoverySnapshot(PlayerSnapshot snapshot)
+    {
+        if (!disposed)
+        {
+            presenter.ApplyRecoverySnapshot(snapshot);
+            hasSnapshot = true;
+        }
+    }
+
+    private void HandleConnectionStatus(string status)
+    {
+        if (disposed)
+            return;
+        statusSink?.Invoke(status);
+        presenter.ShowConnectionStatus(status);
+        if (coordinator.IsMatchPaused || coordinator.IsMatchEndedSafely)
+        {
+            presenter.BeginRecovery();
+            effectPresenter.SetInteractionEnabled(false);
+            inputAdapter.SetInputEnabled(false);
+        }
+        else if (hasSnapshot)
+        {
+            effectPresenter.SetInteractionEnabled(true);
+            inputAdapter.SetInputEnabled(true);
+        }
+    }
+}

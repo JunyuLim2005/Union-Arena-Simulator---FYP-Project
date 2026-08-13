@@ -807,6 +807,8 @@ namespace FYP.UA.Networking.Tests
             public event Action<ulong, byte[]> CommandReceived;
             public event Action<ulong, byte[]> SnapshotReceived;
             public event Action<ulong, byte[]> RejectionReceived;
+            public event Action<ulong, UAReconnectMessage>
+                ReconnectMessageReceived;
             public event Action<ulong, UARoomMessage> RoomMessageReceived;
 
             public bool StartHost(ushort port)
@@ -825,6 +827,10 @@ namespace FYP.UA.Networking.Tests
             public bool SendCommandToServer(byte[] payload) => true;
             public void SendSnapshot(ulong clientId, byte[] payload) { }
             public void SendRejection(ulong clientId, byte[] payload) { }
+            public bool SendReconnectToServer(UAReconnectMessage message) =>
+                true;
+            public bool SendReconnect(ulong clientId,
+                UAReconnectMessage message) => true;
             public void DisconnectClient(ulong clientId) { }
             public bool SendRoomMessageToServer(UARoomMessage message)
             {

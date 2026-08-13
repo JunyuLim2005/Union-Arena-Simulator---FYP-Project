@@ -85,6 +85,53 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.PlayerRemoved.childCount, Is.Zero);
         }
 
+        [Test]
+        public void SameRevisionRecoveryReconcilesBeforeInputIsEnabled()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: Zone(Card("stale", "DEF/STALE", null, 0,
+                    CardZone.Hand, 0))), Player(1)));
+
+            fixture.Presenter.BeginRecovery();
+            adapter.RequestAdvancePhase();
+            Assert.That(commands, Is.Empty);
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(3,
+                Player(0, outside: Zone(Card("current", "DEF/CURRENT", null,
+                    0, CardZone.Outside, 0))), Player(1)));
+
+            Assert.That(FindPresented(fixture.PlayerOutside, "current"),
+                Is.Not.Null);
+            Transform stale = FindPresented(fixture.PlayerHand, "stale");
+            Assert.That(stale == null || !stale.gameObject.activeSelf, Is.True);
+            Assert.That(fixture.PlayerOutside.GetComponentsInChildren<Transform>(
+                true).Count(item => item.name == "current"), Is.EqualTo(1));
+            Assert.That(adapter.InputEnabled, Is.True);
+            adapter.RequestAdvancePhase();
+            Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void ConnectionRecoveryStatusIsVisibleInBattleZone()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+
+            fixture.Presenter.ShowConnectionStatus("正在重连…");
+
+            Assert.That(fixture.Status.text, Does.Contain("正在重连"));
+        }
+
         [UnityTest]
         public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
         {
@@ -777,7 +824,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(adapter, Is.Not.Null);
             Assert.That(effect, Is.Not.Null);
             Assert.That(host, Is.Not.Null,
-                "The scene adapter needs a live authoritative command sink.");
+                "The legacy smoke host remains available for non-network tests.");
+            Assert.That(host.enabled, Is.False,
+                "Production network authority must bypass the in-memory host.");
             Assert.That(GetField<GameObject>(presenter, "cardPrefab"), Is.Not.Null);
             Assert.That(GetField<Transform>(presenter, "playerHand"), Is.Not.Null);
             Assert.That(GetField<Transform>(presenter, "opponentHand"), Is.Not.Null);
@@ -810,26 +859,6 @@ namespace FYP.UA.Networking.Tests
                 Is.Not.Null, "The real candidate root needs a usable layout.");
             Assert.That(GetField<Button>(effect, "submitButton"), Is.Not.Null);
             Assert.That(GetField<Button>(effect, "cancelButton"), Is.Not.Null);
-            UAInMemorySmokeResult smoke = host.RunAutomatedSmoke();
-            Assert.That(smoke.Accepted, Is.True, smoke.Failure);
-            Assert.That(smoke.PlayObserved, Is.True);
-            Assert.That(smoke.MoveObserved, Is.True);
-            Assert.That(smoke.AttackObserved, Is.True);
-            Assert.That(smoke.TriggerStablePointObserved, Is.True);
-            Assert.That(host.LastSnapshot, Is.Not.Null);
-            Assert.That(host.LastSnapshot.Revision,
-                Is.EqualTo(smoke.FinalRevision));
-            PlayerStateSnapshot localState = host.LastSnapshot.Players
-                .Single(player => player.Id.Value == 0);
-            string visibleFront = localState.FrontLine.Cards
-                .First(card => !string.IsNullOrWhiteSpace(card.InstanceId))
-                .InstanceId;
-            Transform sceneFront = GetField<Transform>(presenter,
-                "playerFrontLine");
-            Transform presentedFront = FindPresented(sceneFront, visibleFront);
-            Assert.That(presentedFront.Find("Image").GetComponent<Image>()
-                .sprite, Is.Not.Null,
-                "Scene smoke cards must resolve art from the real catalog.");
             UnityEngine.Object localApTarget = GetField<UnityEngine.Object>(
                 presenter, "localActionPointsText");
             UnityEngine.Object opponentApTarget = GetField<UnityEngine.Object>(

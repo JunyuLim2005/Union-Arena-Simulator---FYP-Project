@@ -39,12 +39,15 @@ namespace FYP.UA.Networking
         event Action<ulong, byte[]> CommandReceived;
         event Action<ulong, byte[]> SnapshotReceived;
         event Action<ulong, byte[]> RejectionReceived;
+        event Action<ulong, UAReconnectMessage> ReconnectMessageReceived;
 
         bool StartHost(ushort port);
         bool StartClient(string address, ushort port);
         bool SendCommandToServer(byte[] payload);
         void SendSnapshot(ulong clientId, byte[] payload);
         void SendRejection(ulong clientId, byte[] payload);
+        bool SendReconnectToServer(UAReconnectMessage message);
+        bool SendReconnect(ulong clientId, UAReconnectMessage message);
         void DisconnectClient(ulong clientId);
     }
 
@@ -55,6 +58,7 @@ namespace FYP.UA.Networking
         private const string SnapshotMessage = "fyp.ua.snapshot.v1";
         private const string RejectionMessage = "fyp.ua.rejection.v1";
         private const string RoomMessage = "fyp.ua.room.v1";
+        private const string ReconnectMessage = "fyp.ua.reconnect.v1";
 
         private readonly NetworkManager networkManager;
         private readonly UnityTransport unityTransport;
@@ -67,6 +71,8 @@ namespace FYP.UA.Networking
         private event Action<ulong, byte[]> commandReceived;
         private event Action<ulong, byte[]> snapshotReceived;
         private event Action<ulong, byte[]> rejectionReceived;
+        private event Action<ulong, UAReconnectMessage>
+            reconnectMessageReceived;
         private event Action<ulong, UARoomMessage> roomMessageReceived;
         private bool hooked;
         private bool disposed;
@@ -148,6 +154,13 @@ namespace FYP.UA.Networking
             remove => rejectionReceived -= value;
         }
 
+        event Action<ulong, UAReconnectMessage>
+            IUALanTransport.ReconnectMessageReceived
+        {
+            add => reconnectMessageReceived += value;
+            remove => reconnectMessageReceived -= value;
+        }
+
         event Action<ulong, UARoomMessage> IUARoomTransport.RoomMessageReceived
         {
             add => roomMessageReceived += value;
@@ -205,6 +218,22 @@ namespace FYP.UA.Networking
         {
             if (role == ConnectionRole.Host)
                 Send(RejectionMessage, clientId, payload);
+        }
+
+        bool IUALanTransport.SendReconnectToServer(
+            UAReconnectMessage message)
+        {
+            return role == ConnectionRole.Client && message != null &&
+                message.Kind == UAReconnectMessageKind.Request &&
+                SendReconnectMessage(NetworkManager.ServerClientId, message);
+        }
+
+        bool IUALanTransport.SendReconnect(ulong clientId,
+            UAReconnectMessage message)
+        {
+            return role == ConnectionRole.Host && message != null &&
+                message.Kind != UAReconnectMessageKind.Request &&
+                SendReconnectMessage(clientId, message);
         }
 
         void IUALanTransport.DisconnectClient(ulong clientId)
@@ -269,6 +298,7 @@ namespace FYP.UA.Networking
             channel.Unregister(SnapshotMessage);
             channel.Unregister(RejectionMessage);
             channel.Unregister(RoomMessage);
+            channel.Unregister(ReconnectMessage);
             hooked = false;
             role = ConnectionRole.None;
         }
@@ -329,6 +359,22 @@ namespace FYP.UA.Networking
                         roomMessageReceived?.Invoke(sender, message));
                 }
             });
+            channel.Register(ReconnectMessage, (sender, reader) =>
+            {
+                ReadReconnectPayload(reader, message =>
+                {
+                    if (role == ConnectionRole.Host &&
+                        (message == null || message.Kind ==
+                            UAReconnectMessageKind.Request) ||
+                        role == ConnectionRole.Client &&
+                        sender == NetworkManager.ServerClientId &&
+                        message != null &&
+                        message.Kind != UAReconnectMessageKind.Request)
+                    {
+                        reconnectMessageReceived?.Invoke(sender, message);
+                    }
+                }, role == ConnectionRole.Host);
+            });
             hooked = true;
             return true;
         }
@@ -346,6 +392,21 @@ namespace FYP.UA.Networking
             channel.Send(messageName, clientId, writer,
                 NetworkDelivery.ReliableSequenced);
             return true;
+        }
+
+        private bool SendReconnectMessage(ulong clientId,
+            UAReconnectMessage message)
+        {
+            try
+            {
+                return Send(ReconnectMessage, clientId,
+                    UAReconnectMessageCodec.Serialize(message));
+            }
+            catch (Exception exception) when (exception is ArgumentException ||
+                exception is InvalidOperationException)
+            {
+                return false;
+            }
         }
 
         private static void ReadPayload(FastBufferReader reader,
@@ -390,6 +451,34 @@ namespace FYP.UA.Networking
             catch (OverflowException)
             {
                 receiver(null);
+            }
+        }
+
+        private static void ReadReconnectPayload(FastBufferReader reader,
+            Action<UAReconnectMessage> receiver, bool reportInvalid)
+        {
+            int length = reader.Length - reader.Position;
+            if (length <= 0 ||
+                length > NetworkDtoMapper.MaximumPayloadBytes)
+            {
+                if (reportInvalid)
+                    receiver(null);
+                return;
+            }
+            var payload = new byte[length];
+            try
+            {
+                reader.ReadBytesSafe(ref payload, length);
+                if (UAReconnectMessageCodec.TryDeserialize(payload,
+                        out UAReconnectMessage message))
+                    receiver(message);
+                else if (reportInvalid)
+                    receiver(null);
+            }
+            catch (OverflowException)
+            {
+                if (reportInvalid)
+                    receiver(null);
             }
         }
 

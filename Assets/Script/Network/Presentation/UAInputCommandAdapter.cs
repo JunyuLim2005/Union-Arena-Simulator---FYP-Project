@@ -24,11 +24,14 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     private readonly Dictionary<string, CardSnapshot> localCards = new();
     private Action<MatchCommand> commandSink;
     private PlayerSnapshot currentSnapshot;
+    private bool inputEnabled = true;
     [NonSerialized] private IUALocalCardTypeResolver localCardTypeResolver;
 
     public static bool IsAuthoritativeScene { get; private set; }
 
     public bool AuthoritativeMode => authoritativeMode;
+
+    public bool InputEnabled => inputEnabled;
 
     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
 
@@ -83,6 +86,11 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             Index(player.Outside);
             Index(player.Removed);
         }
+    }
+
+    public void SetInputEnabled(bool enabled)
+    {
+        inputEnabled = enabled;
     }
 
     public void RequestInitialization(bool redraw = false) =>
@@ -244,7 +252,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     private void Emit(MatchCommand command)
     {
-        commandSink?.Invoke(command);
+        if (inputEnabled)
+            commandSink?.Invoke(command);
     }
 
     private void Index(ZoneSnapshot zone)

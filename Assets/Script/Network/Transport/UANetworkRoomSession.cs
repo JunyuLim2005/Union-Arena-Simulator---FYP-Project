@@ -252,7 +252,7 @@ namespace FYP.UA.Networking
                     out JToken token) && token.Type == type;
         }
 
-        private static bool HasStandardJsonLexicalForm(string json)
+        internal static bool HasStandardJsonLexicalForm(string json)
         {
             return new FlatJsonObjectReader(json).Read();
         }
@@ -523,7 +523,10 @@ namespace FYP.UA.Networking
              role == RoomRole.Client && deckAccepted[1]);
         public string Status { get; private set; }
         public UADeckIdentity LocalDeckIdentity => authoritativeDeck;
-        internal UANetworkCoordinator Coordinator => coordinator;
+        public UANetworkCoordinator Coordinator => coordinator;
+        public PlayerId? LocalPlayer => role == RoomRole.Host
+            ? new PlayerId(0)
+            : role == RoomRole.Client ? new PlayerId(1) : (PlayerId?)null;
 
         public event Action<string> StatusChanged;
         public event Action MatchStarting;
@@ -544,8 +547,10 @@ namespace FYP.UA.Networking
             if (state == null)
                 return Fail("无法创建 Host 权威比赛。", false);
             coordinator = new UANetworkCoordinator(transport, state);
+            coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
             if (!coordinator.StartHost(port))
             {
+                coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
                 coordinator.Dispose();
                 coordinator = null;
                 return Fail("Host 启动失败。", false);
@@ -563,8 +568,10 @@ namespace FYP.UA.Networking
                 !ValidAddress(address))
                 return Fail("无法连接，请检查主机地址和端口。", false);
             coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
             if (!coordinator.StartClient(address, port))
             {
+                coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
                 coordinator.Dispose();
                 coordinator = null;
                 return Fail("客户端连接启动失败。", false);
@@ -600,9 +607,21 @@ namespace FYP.UA.Networking
             transport.ClientConnected -= HandleConnected;
             transport.ClientDisconnected -= HandleDisconnected;
             transport.RoomMessageReceived -= HandleRoomMessage;
+            if (coordinator != null)
+                coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
             coordinator?.Dispose();
             coordinator = null;
             transport.Dispose();
+        }
+
+        public void Tick()
+        {
+            coordinator?.Tick();
+        }
+
+        private void HandleCoordinatorStatus(string status)
+        {
+            SetStatus(status, true);
         }
 
         private void HandleConnected(ulong connectionId)

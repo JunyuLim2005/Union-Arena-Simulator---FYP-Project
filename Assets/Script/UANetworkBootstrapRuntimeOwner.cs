@@ -5,6 +5,7 @@ using FYP.UA.Presentation;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(100)]
 public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
@@ -17,6 +18,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
 
     private static UANetworkBootstrapRuntimeOwner instance;
     private UANetworkRoomSession roomSession;
+    private UANetworkBattleBinding battleBinding;
 
     private void Awake()
     {
@@ -45,6 +47,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
             var connection = new UALanConnectionService(networkManager);
             roomSession = new UANetworkRoomSession(connection, deck);
             bootstrapUI.Bind(roomSession);
+            SceneManager.sceneLoaded += HandleSceneLoaded;
         }
         catch (Exception exception)
         {
@@ -53,8 +56,42 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        roomSession?.Tick();
+    }
+
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != UANetworkRoomSession.BattleSceneName ||
+            roomSession?.Coordinator == null ||
+            !roomSession.LocalPlayer.HasValue)
+            return;
+        battleBinding?.Dispose();
+        UABattlePresenter presenter = UnityEngine.Object
+            .FindFirstObjectByType<UABattlePresenter>();
+        UAInputCommandAdapter adapter = UnityEngine.Object
+            .FindFirstObjectByType<UAInputCommandAdapter>();
+        UAEffectSessionPresenter effect = UnityEngine.Object
+            .FindFirstObjectByType<UAEffectSessionPresenter>();
+        UAInMemoryMatchHost inMemory = UnityEngine.Object
+            .FindFirstObjectByType<UAInMemoryMatchHost>();
+        if (presenter == null || adapter == null || effect == null)
+        {
+            bootstrapUI.ShowStatus("比赛场景网络接线不完整，对局结束。");
+            return;
+        }
+        battleBinding = new UANetworkBattleBinding(roomSession.Coordinator,
+            roomSession.LocalPlayer.Value, presenter, adapter, effect,
+            inMemory, bootstrapUI.ShowStatus);
+        roomSession.Coordinator.PublishCurrentSnapshots();
+    }
+
     private void OnDestroy()
     {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        battleBinding?.Dispose();
+        battleBinding = null;
         roomSession?.Dispose();
         roomSession = null;
         if (instance == this)

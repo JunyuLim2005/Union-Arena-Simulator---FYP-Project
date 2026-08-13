@@ -66,6 +66,27 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void ApplySnapshot(PlayerSnapshot snapshot)
     {
+        ApplySnapshot(snapshot, false);
+    }
+
+    public void BeginRecovery()
+    {
+        inputAdapter?.SetInputEnabled(false);
+        effectSessionPresenter?.SetInteractionEnabled(false);
+    }
+
+    public void ShowConnectionStatus(string status)
+    {
+        SetText(matchStatusText, status ?? string.Empty);
+    }
+
+    public void ApplyRecoverySnapshot(PlayerSnapshot snapshot)
+    {
+        ApplySnapshot(snapshot, true);
+    }
+
+    private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+    {
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
         if (currentMatchId != null &&
@@ -73,7 +94,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 StringComparison.Ordinal))
             ResetForNewMatch();
         currentMatchId = snapshot.MatchId;
-        if (snapshot.Revision <= snapshotRevision)
+        if (!recovery && snapshot.Revision <= snapshotRevision ||
+            recovery && snapshot.Revision < snapshotRevision)
             return;
 
         RetireLegacyVisuals();
@@ -110,6 +132,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+        if (recovery)
+        {
+            effectSessionPresenter?.SetInteractionEnabled(true);
+            inputAdapter?.SetInputEnabled(true);
+        }
     }
 
     private void ResetForNewMatch()

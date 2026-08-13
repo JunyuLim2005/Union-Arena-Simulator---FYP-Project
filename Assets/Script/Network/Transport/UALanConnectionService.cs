@@ -461,7 +461,7 @@ namespace FYP.UA.Networking
                 Allocator.Temp);
             writer.WriteBytesSafe(payload);
             channel.Send(messageName, clientId, writer,
-                NetworkDelivery.ReliableSequenced);
+                NetworkDelivery.ReliableFragmentedSequenced);
             return true;
         }
 

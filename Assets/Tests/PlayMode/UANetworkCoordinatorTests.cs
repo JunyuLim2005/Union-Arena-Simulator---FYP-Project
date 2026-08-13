@@ -352,6 +352,30 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LargeSnapshotUsesNgoFragmentedReliableDelivery()
+        {
+            var gameObject = NewObject("large-snapshot-delivery");
+            UnityTransport unityTransport =
+                gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager,
+                unityTransport, new FakeNetworkStarter(), channel);
+            var transport = (IUALanTransport)service;
+            Assert.That(service.StartHost(8123), Is.True);
+            byte[] snapshot = Enumerable.Range(0, 5139)
+                .Select(index => (byte)(index % 251)).ToArray();
+
+            transport.SendSnapshot(7, snapshot);
+
+            NamedDelivery sent = channel.Take("fyp.ua.snapshot.v1", 7);
+            Assert.That(sent.Delivery,
+                Is.EqualTo(NetworkDelivery.ReliableFragmentedSequenced));
+            CollectionAssert.AreEqual(snapshot, sent.Payload);
+        }
+
+        [Test]
         public void ClientNamedHandlersAcceptOnlyServerResultsAndSendOnlyCommands()
         {
             var gameObject = NewObject("client-handler-direction");
@@ -949,7 +973,8 @@ namespace FYP.UA.Networking.Tests
                 FastBufferWriter writer, NetworkDelivery delivery)
             {
                 SentNames.Add(name);
-                Sent.Add(new NamedDelivery(name, clientId, writer.ToArray()));
+                Sent.Add(new NamedDelivery(name, clientId, writer.ToArray(),
+                    delivery));
             }
 
             public NamedDelivery Take(string name, ulong? clientId = null)
@@ -982,16 +1007,19 @@ namespace FYP.UA.Networking.Tests
 
         internal readonly struct NamedDelivery
         {
-            public NamedDelivery(string name, ulong clientId, byte[] payload)
+            public NamedDelivery(string name, ulong clientId, byte[] payload,
+                NetworkDelivery delivery)
             {
                 Name = name;
                 ClientId = clientId;
                 Payload = payload;
+                Delivery = delivery;
             }
 
             public string Name { get; }
             public ulong ClientId { get; }
             public byte[] Payload { get; }
+            public NetworkDelivery Delivery { get; }
         }
 
         internal sealed class FakeLanTransport : IUALanTransport

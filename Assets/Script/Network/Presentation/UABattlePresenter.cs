@@ -344,7 +344,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 $"AP {local.AvailableActionPoints}/{local.MaximumActionPoints}");
         if (opponent != null)
             SetText(opponentActionPointsText,
-                $"AP {opponent.AvailableActionPoints}/" +
+                $"对手 AP {opponent.AvailableActionPoints}/" +
                 opponent.MaximumActionPoints);
         if (matchStatusText == null)
             return;

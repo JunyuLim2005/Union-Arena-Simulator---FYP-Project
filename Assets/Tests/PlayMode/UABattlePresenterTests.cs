@@ -215,7 +215,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(frontVisual.Find("Attachments/attachment-back"),
                 Is.Not.Null);
             Assert.That(fixture.LocalAp.text, Is.EqualTo("AP 2/5"));
-            Assert.That(fixture.OpponentAp.text, Is.EqualTo("AP 1/4"));
+            Assert.That(fixture.OpponentAp.text, Is.EqualTo("对手 AP 1/4"));
             Assert.That(fixture.Status.text, Does.Contain("Attack"));
             Assert.That(fixture.Status.text, Does.Contain("Player 1"));
             Assert.That(fixture.Status.text, Does.Contain("ExtraDraw"));
@@ -883,6 +883,11 @@ namespace FYP.UA.Networking.Tests
             Button passBlock = GetField<Button>(presenter, "passBlockButton");
             Assert.That(passBlock, Is.Not.Null);
             Assert.That(passBlock.name, Is.EqualTo("Pass Block Button"));
+            Assert.That(passBlock.transform.parent.name,
+                Is.EqualTo("Phase Section"),
+                "Pass-block belongs below the phase controls, not on the board.");
+            Assert.That(passBlock.transform.GetSiblingIndex(),
+                Is.GreaterThan(1));
             Assert.That(GetField<MonoBehaviour>(presenter,
                 "definitionArtResolverProvider"), Is.Not.Null,
                 "Visible cards need the scene catalog art adapter.");
@@ -914,6 +919,10 @@ namespace FYP.UA.Networking.Tests
                 .First();
             Assert.That(opponentApTarget,
                 Is.Not.SameAs(infoType.GetField("energyText")?.GetValue(info)));
+            Assert.That(((Component)opponentApTarget).transform.parent,
+                Is.Not.EqualTo(info.transform),
+                "Opponent AP must not appear as a duplicate under local Energy.");
+            Assert.That(ReadText(opponentApTarget), Does.StartWith("对手 AP"));
 
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
             Component phaseUi = SceneManager.GetActiveScene()

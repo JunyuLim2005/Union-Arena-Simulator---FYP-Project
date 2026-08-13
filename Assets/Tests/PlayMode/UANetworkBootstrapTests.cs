@@ -477,6 +477,16 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(GetField<UnityEngine.Object>(ui[0], field),
                     Is.Not.Null, field);
             }
+            Text status = GetField<Text>(ui[0], "statusText");
+            Text[] statusTexts = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true))
+                .Where(text => text.gameObject.name == "Status").ToArray();
+            Assert.That(statusTexts, Has.Length.EqualTo(1),
+                "Bootstrap must render connection state with one text only.");
+            Assert.That(status.font, Is.Not.Null);
+            Assert.That(status.font.name, Does.Contain("NotoSansJP"),
+                "Dynamic Chinese status text must use the project font.");
             Component[] components = SceneManager.GetActiveScene()
                 .GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Component>(true)).ToArray();

@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TMPro;
 
 namespace FYP.UA.Editor
 {
@@ -20,14 +21,20 @@ namespace FYP.UA.Editor
             "Assets/Scenes/UA/UA Battle Zone.unity",
             "Assets/Scenes/UA/UA Deck Builder Scene.unity"
         };
+        private const string UiFontPath =
+            "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght.ttf";
+        private const string UiTmpFontPath =
+            "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset";
 
         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
         public static void Build()
         {
             Scene scene = EditorSceneManager.NewScene(
                 NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Font font = Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf");
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (font == null)
+                throw new InvalidOperationException(
+                    "NotoSansJP UI font was not found.");
 
             GameObject networkObject = new GameObject("UA Network Runtime");
             UnityTransport transport =
@@ -112,6 +119,30 @@ namespace FYP.UA.Editor
                     "Build Settings are not in the required exact order.");
         }
 
+        [MenuItem("FYP/UA/Ensure Bootstrap Status Font")]
+        public static void EnsureBootstrapStatusFont()
+        {
+            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+                OpenSceneMode.Single);
+            UANetworkBootstrapUI ui = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<
+                    UANetworkBootstrapUI>(true)).Single();
+            SerializedObject serialized = new SerializedObject(ui);
+            Text status = serialized.FindProperty("statusText")
+                .objectReferenceValue as Text;
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (status == null || font == null)
+                throw new InvalidOperationException(
+                    "Bootstrap status text or NotoSansJP font is missing.");
+            status.font = font;
+            status.raycastTarget = false;
+            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+                throw new InvalidOperationException(
+                    "Failed to save Bootstrap status font.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("UA Bootstrap status font wired.");
+        }
+
         [MenuItem("FYP/UA/Ensure Battle Pass Block Button")]
         public static void EnsureBattlePassBlockButton()
         {
@@ -124,18 +155,53 @@ namespace FYP.UA.Editor
             Canvas canvas = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Canvas>(true))
                 .First();
-            Transform existing = canvas.transform.Find("Pass Block Button");
+            Transform existing = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .SingleOrDefault(transform =>
+                    transform.name == "Pass Block Button");
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                UiTmpFontPath);
+            if (font == null || tmpFont == null)
+                throw new InvalidOperationException(
+                    "NotoSansJP UI fonts were not found.");
             Button button = existing != null
                 ? existing.GetComponent<Button>()
                 : CreateButton(canvas.transform, "Pass Block Button",
-                    "跳过阻挡", Resources.GetBuiltinResource<Font>(
-                        "LegacyRuntime.ttf"), new Vector2(440f, -285f));
+                    "跳过阻挡", font, Vector2.zero);
             if (button == null)
                 throw new InvalidOperationException(
                     "Pass Block Button is missing its Button component.");
+            Transform phaseSection = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Single(transform => transform.name == "Phase Section");
+            button.transform.SetParent(phaseSection, false);
+            button.transform.SetAsLastSibling();
+            RectTransform phaseRect = (RectTransform)phaseSection;
+            phaseRect.sizeDelta = new Vector2(phaseRect.sizeDelta.x,
+                Mathf.Max(phaseRect.sizeDelta.y, 145f));
+            Text buttonLabel = button.GetComponentInChildren<Text>(true);
+            if (buttonLabel != null)
+                buttonLabel.font = font;
             SerializedObject serialized = new SerializedObject(presenter);
             serialized.FindProperty("passBlockButton").objectReferenceValue =
                 button;
+            TMP_Text opponentAp = serialized.FindProperty(
+                "opponentActionPointsText").objectReferenceValue as TMP_Text;
+            if (opponentAp == null)
+                throw new InvalidOperationException(
+                    "Opponent AP text is missing.");
+            opponentAp.transform.SetParent(canvas.transform, false);
+            RectTransform opponentRect = opponentAp.rectTransform;
+            opponentRect.anchorMin = Vector2.one;
+            opponentRect.anchorMax = Vector2.one;
+            opponentRect.pivot = Vector2.one;
+            opponentRect.anchoredPosition = new Vector2(-30f, -30f);
+            opponentRect.sizeDelta = new Vector2(280f, 52f);
+            opponentAp.alignment = TextAlignmentOptions.TopRight;
+            opponentAp.font = tmpFont;
+            opponentAp.fontSize = 28f;
+            opponentAp.text = "对手 AP 0/0";
             serialized.ApplyModifiedPropertiesWithoutUndo();
             if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
                 throw new InvalidOperationException(

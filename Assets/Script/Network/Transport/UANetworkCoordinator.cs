@@ -23,6 +23,7 @@ namespace FYP.UA.Networking
             Array.Empty<MatchEvent>();
         private bool latestSnapshotIsRecovery;
         private bool awaitingClientRecovery;
+        private DateTimeOffset? clientRecoveryDeadline;
         private bool disposed;
 
         public UANetworkCoordinator(
@@ -155,6 +156,16 @@ namespace FYP.UA.Networking
 
         public void Tick()
         {
+            if (!disposed && !IsMatchEndedSafely && !transport.IsHost &&
+                IsMatchPaused && clientRecoveryDeadline.HasValue &&
+                reconnectService.UtcNow > clientRecoveryDeadline.Value)
+            {
+                awaitingClientRecovery = false;
+                clientRecoveryDeadline = null;
+                IsMatchEndedSafely = true;
+                SetConnectionStatus("Host 已断线，对局结束。");
+                return;
+            }
             if (disposed || IsMatchEndedSafely || !transport.IsHost ||
                 !IsMatchPaused || !reconnectService.IsExpired(new PlayerId(1)))
                 return;
@@ -295,10 +306,13 @@ namespace FYP.UA.Networking
                     return;
                 }
                 awaitingClientRecovery = true;
+                clientRecoveryDeadline = reconnectService.UtcNow +
+                    TimeSpan.FromSeconds(30);
                 SetConnectionStatus("连接暂时中断，正在重连…");
                 if (!transport.RestartClient())
                 {
                     awaitingClientRecovery = false;
+                    clientRecoveryDeadline = null;
                     IsMatchEndedSafely = true;
                     SetConnectionStatus("Host 已断线，对局结束。");
                 }
@@ -436,11 +450,13 @@ namespace FYP.UA.Networking
                     latestSnapshotIsRecovery = true;
                     RecoverySnapshotReceived?.Invoke(snapshot);
                     awaitingClientRecovery = false;
+                    clientRecoveryDeadline = null;
                     IsMatchPaused = false;
                     SetConnectionStatus("重连成功。");
                     break;
                 case UAReconnectMessageKind.End:
                     awaitingClientRecovery = false;
+                    clientRecoveryDeadline = null;
                     IsMatchPaused = true;
                     IsMatchEndedSafely = true;
                     SetConnectionStatus(message.Status);

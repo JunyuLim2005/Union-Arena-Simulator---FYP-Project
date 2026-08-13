@@ -43,6 +43,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private UnityEngine.Object opponentActionPointsText;
     [SerializeField] private UnityEngine.Object matchStatusText;
     [SerializeField] private UnityEngine.Object eventLogText;
+    [SerializeField] private Button passBlockButton;
 
     private readonly Dictionary<string, GameObject> visuals = new();
     private readonly Dictionary<string, string> identityCache = new();
@@ -53,6 +54,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private int eventIndex = -1;
     private string currentMatchId;
     private bool legacyVisualsRetired;
+    private bool canPassBlock;
+    private Button wiredPassBlockButton;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -62,11 +65,23 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (definitionArtResolverProvider != null)
             definitionArtResolver =
                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+        UpdatePassBlock(snapshot: null);
+    }
+
+    private void OnDestroy()
+    {
+        if (wiredPassBlockButton != null)
+            wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
     }
 
     public void ApplySnapshot(PlayerSnapshot snapshot)
     {
         ApplySnapshot(snapshot, false);
+    }
+
+    public void ConfigureLocalPlayer(PlayerId player)
+    {
+        localPlayerSeat = player.Value;
     }
 
     public void BeginRecovery()
@@ -129,6 +144,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             eventIndex = -1;
         }
         UpdateStatus(snapshot);
+        UpdatePassBlock(snapshot);
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
@@ -349,6 +365,32 @@ public sealed class UABattlePresenter : MonoBehaviour
                 : snapshot.Outcome.ToString());
         }
         SetText(matchStatusText, string.Join(" | ", parts));
+    }
+
+    private void UpdatePassBlock(PlayerSnapshot snapshot)
+    {
+        if (wiredPassBlockButton != passBlockButton)
+        {
+            if (wiredPassBlockButton != null)
+                wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+            wiredPassBlockButton = passBlockButton;
+            if (wiredPassBlockButton != null)
+                wiredPassBlockButton.onClick.AddListener(HandlePassBlock);
+        }
+        canPassBlock = snapshot != null &&
+            snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.Phase == UAPhase.Attack &&
+            snapshot.AttackStep == AttackStep.AwaitingBlock &&
+            snapshot.PendingAttack != null &&
+            snapshot.PendingAttack.DefendingPlayer.Value == localPlayerSeat;
+        if (passBlockButton != null)
+            passBlockButton.interactable = canPassBlock;
+    }
+
+    private void HandlePassBlock()
+    {
+        if (canPassBlock)
+            inputAdapter?.RequestPassBlock();
     }
 
     private static Transform ResolveParent(Transform root, int slot,

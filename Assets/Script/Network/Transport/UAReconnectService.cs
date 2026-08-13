@@ -66,6 +66,8 @@ namespace FYP.UA.Networking
             this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
         }
 
+        internal DateTimeOffset UtcNow => clock.UtcNow;
+
         public ReconnectGrant Issue(PlayerId player, TimeSpan ttl)
         {
             if (player.Value < 0 || player.Value > 1)

@@ -31,6 +31,7 @@ public sealed class UANetworkBattleBinding : IDisposable
 
         if (inMemoryHost != null)
             inMemoryHost.enabled = false;
+        presenter.ConfigureLocalPlayer(localPlayer);
         inputAdapter.Configure(command => coordinator.Submit(command),
             localPlayer.Value);
         presenter.BeginRecovery();

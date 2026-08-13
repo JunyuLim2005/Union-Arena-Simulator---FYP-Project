@@ -1,11 +1,20 @@
 # UA EVA LAN 双机演示验收清单
 
-> 当前状态：自动化与本机双端 production seam 可由工程门禁重复执行；实体双机结果必须由用户在两台电脑上实际填写，不得把自动化结果记作实体双机 PASS。
+> 当前状态：自动门禁与本机双端测试提供部分证据；实体双机结果必须由用户在两台电脑上实际填写，不得把自动化结果记作实体双机 PASS。
+
+## 0. 生成并复制同一 Windows build
+
+1. 在干净工作树记录 `git rev-parse HEAD`，把完整 40 位 hash 保存为 `BUILD_COMMIT.txt`。
+2. 用 Unity `6000.3.9f1` 打开工程，进入 `File > Build Profiles`。
+3. 选择 `Windows`，平台设为 `Windows x86_64`；确认三个 scene 已启用且顺序为 Bootstrap、Battle Zone、Deck Builder。
+4. 点击 `Build`，输出到新的空目录，例如 `Builds/UA-EVA-LAN-<短hash>`。不要用 `Build And Run` 覆盖旧产物。
+5. 把生成的 `.exe`、`*_Data`、`UnityPlayer.dll`、`UnityCrashHandler64.exe`、其他同目录 DLL 和 `BUILD_COMMIT.txt` **整个目录一起**压缩。不得只复制 `.exe`。
+6. 把同一压缩包复制到两台电脑并分别解压。两端运行 `Get-FileHash .\BUILD_COMMIT.txt`，SHA256 必须相同；文件内容也必须等于步骤 1 的 40 位 commit。
 
 ## 1. 验收前记录与准备
 
 - [ ] 两台 Windows 电脑接入同一个可信的局域网，并关闭会改写路由的 VPN。
-- [ ] 两台电脑使用同一份 build；在文末记录同一个 Git commit。
+- [ ] 两台电脑使用上述同一份完整 build 目录；hash 与 Git commit 均已核对。
 - [ ] Windows 网络配置文件为“专用网络”。防火墙只为此 build 放行专用网络，不要放行公用网络。
 - [ ] 两台电脑均使用默认端口 `7777`，且没有其他程序占用该端口。
 - [ ] 两端均能打开首个场景，并看到标题 `Union Arena EVA Red LAN`、`建立 Host`、`加入`、`准备`、IP/主机名与端口输入框。
@@ -42,15 +51,15 @@ Host IPv4：`________________`  Client IPv4：`________________`
 
 ## 4. 完整一局操作脚本
 
-牌序由权威 Host 洗牌，实体双机不保证固定起手。演示者应在演示前用同一 build 预演并写下本局可用的卡名/卡号；若关键牌不在起手，使用一次 mulligan 或重新建房，不要用 Inspector 修改运行中的 `MatchState`。
+自动 production 牌序证明使用 Host seed `4` 加载真实 `Eva Red.json`/`UACardDatabase`（50 张、14 个 definition）：Player 0 起手含 `UAPR/EVA-1-079UR` 与 `UA44BT/EVA-1-074U`，Player 1 起手含 `UA44BT/EVA-1-071R`，Player 1 life 含 `UA44BT/EVA-1-100U`。实体 build 当前不提供 seed 输入框，因此实体演示仍需预演；不要用 Inspector 修改运行中的 `MatchState`。
 
 预演记录：
 
-- Raid 卡：`________________`；其名称/指定条件基底：`________________`
-- 带 Impact 的攻击者：`________________`
-- 带 Nullify Impact 的防御者：`________________`
+- Raid 卡：`UAPR/EVA-1-079UR エヴァンゲリオン初号機 疑似シン化`；基底：`UA44BT/EVA-1-074U 碇 シンジ`
+- 带 Impact 的攻击者：`UAPR/EVA-1-079UR`（0 张裏向き层时 Impact 3）
+- 带 Nullify Impact 的防御者：`UA44BT/EVA-1-071R 綾波 レイ`
 - 可一次造成多张 life damage 的攻击者：`________________`
-- 预期会从 life 触发的 Trigger/Final：`________________`
+- 预期会从 life 触发的 Final：`UA44BT/EVA-1-100U 笑えばいいと思うよ`
 
 逐步执行：
 
@@ -59,7 +68,7 @@ Host IPv4：`________________`  Client IPv4：`________________`
 - [ ] Main 出牌：从手牌拖到正确区域，确认 AP 只扣一次；Client 与 Host 看到同一公开场面。
 - [ ] Raid：先让满足名称/条件的基底在场，再从手牌把 Raid 卡拖到该基底；记录 Raid 结果与公开事件。
 - [ ] Move：在 Move 阶段把至少一张卡在 Energy Line 与 Front Line 之间移动；两端区域与 revision 一致。
-- [ ] Attack/block：攻击方在 Attack 阶段点击已激活的 Front Line 卡；防守方点击合法 blocker，另一次攻击使用 pass block。
+- [ ] Attack/block：攻击方在 Attack 阶段点击已激活的 Front Line 卡；防守方点击合法 blocker；另一次攻击点击明确的 `跳过阻挡` 按钮（只应在本地玩家处于 AwaitingBlock 时可用）。
 - [ ] Impact/Nullify：用带 Impact 的攻击者进攻，由带 Nullify Impact 的防御者 block；预期该次 Impact life damage 被压制。
 - [ ] multi-life：让一次攻击产生两张或更多 life 候选；在权威选择窗口选择对应候选，确认两端显示相同的候选数量与 resolution 次序。
 - [ ] Trigger/Final：从 life 出现 Trigger/Final 时，在选择窗口中按显示的 opaque candidate 选择/排序；非 owner 端不得看到隐藏 definition。
@@ -72,14 +81,14 @@ Host IPv4：`________________`  Client IPv4：`________________`
 在比赛已开始、且最好正停在一个 EffectSession 选择窗口时执行：
 
 1. 记录两端当前 revision、phase、active player、life 数与 EffectSession 候选数量。
-2. 只关闭 Client build，或在 Client 临时禁用当前实体网卡；保持 Host 与 build 运行。
+2. 保持 Client 进程运行，只在 Client 临时禁用当前实体网卡；保持 Host 与 build 运行。
 3. Host 应显示 `客户端已断线，正在等待重连…`，比赛暂停，不应继续接受会推进状态的输入。
-4. 在 30 秒内重新启用同一网卡并重开同一 Client build，输入相同 Host IPv4/端口并点击 `加入`。
+4. 在 30 秒内重新启用同一网卡；不要关闭或重开 Client 进程。
 5. Client 应使用本进程保存的重连凭据恢复；显示 `正在恢复对局…` 后为 `重连成功。`。
 6. 恢复后核对 current revision、phase、active player、公开区域、自己的手牌以及自己的 EffectSession；不得回到旧快照，也不得分叉。
 7. 恢复后继续一条合法命令；Host 与 Client revision 均只增加一次。
 
-若关闭进程会清除本 build 的进程内 token，请改用“临时禁用网卡后恢复”的方式验证同一运行实例，并在记录中写明方法。超过 30 秒属于超时反向检查：预期安全结束，而不是任意接管席位。
+当前重连凭据只保存在进程内；关闭 Client 进程会清除它，因此不属于本项允许的重连步骤。超过 30 秒属于超时反向检查：预期安全结束，而不是任意接管席位。
 
 ## 6. Host 断线安全结束
 
@@ -90,22 +99,22 @@ Host IPv4：`________________`  Client IPv4：`________________`
 
 ## 7. 受控故障证据（自动化，不要求玩家构造 wire bytes）
 
-以下项目由 `FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests.FullProductionSeamCompletesFaultedLanMatchAndEndsSafely` 在同一 production seam 验证，实体演示只需把本次 XML 与日志路径抄入记录区：
+以下项目由 `FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests.AllowedInjectedSocketSeamCompletesFaultedLanMatch` 在真实 NGO/UTP、生产 starter/scene adapter 与注入 named-message socket 的自动 seam 中验证。该测试使用可控测试牌组，不等于 production EVA 牌组整局，也不替代实体双机；请分别记录 XML 与实体演示结果：
 
 - 固定 `500 ms` 单向投递延迟：到期前 0 条消息，到期后才投递。
 - 重复 `actionId`：Host 返回 `DuplicateAction`，AP 不会再次支付。
 - stale `expectedRevision`：Host 返回 `StaleRevision`，权威 revision 不变。
 - Client disconnect/reconnect：恢复的是当前 viewer snapshot，含当前 EffectSession；无 state fork。
-- Host/Client 最终 revision 一致；Client transport capture 不含对手隐藏 CardId/DefinitionId 或 raw reconnect token。
+- Host/Client 最终 revision 一致；viewer snapshot 不含对手隐藏 CardId/DefinitionId，客户端日志不记录 raw reconnect token。重连凭据按协议在 reconnect wire 上传输，因此不能声称完整 wire capture 没有 token。
 - Host 结束后 Client 安全结束，输入禁用且不迁移 Host。
 
 自动化证据不能替代本清单的实体双机执行结果。
 
 ## 8. 隐私检查
 
-- [ ] 打开 Client 的 Player 日志和本次 transport capture。
+- [ ] 打开 Client Player 日志：`%USERPROFILE%\AppData\LocalLow\DefaultCompany\FYP\Player.log`（若 Player Settings 更改 Company/Product，则对应替换最后两级目录）。本工程没有面向用户的 transport-capture 工具，不要寻找不存在的 capture 文件。
 - [ ] 搜索对手仍在手牌、牌库或未揭示 life 中的已知 CardId/DefinitionId；结果必须为 0。
-- [ ] 搜索日志中的 `token`、`reconnectToken` 或测试时记录的 32 字节 raw reconnect token；不得出现 raw 值。
+- [ ] 在 PowerShell 执行 `Select-String -Path "$env:USERPROFILE\AppData\LocalLow\DefaultCompany\FYP\Player.log" -Pattern 'reconnectToken|raw token|[0-9a-f]{32}'`；不得出现 raw reconnect token。协议 wire 上出现凭据本身不属于日志泄露。
 - [ ] 对手未公开卡只允许显示 opaque back token/数量；公开后才允许显示其 definition。
 - [ ] 把搜索命令、结果截图与日志路径写入记录区；不要把真实 token 粘贴进报告。
 
@@ -144,7 +153,7 @@ Host 机器/IPv4：`________________`  Client 机器/IPv4：`________________`
 | multi-life Trigger/Final |  |  |
 | win 与最终 revision 一致 |  |  |
 | 30 秒内 Client 重连并恢复 current snapshot/EffectSession |  |  |
-| Client capture 无对手隐藏 CardId/DefinitionId/raw token |  |  |
+| Client Player.log 无对手隐藏 CardId/DefinitionId/raw token |  |  |
 | Host 断线安全结束且无 migration |  |  |
 | 500 ms、duplicate、stale 自动化 XML/日志已附 |  |  |
 

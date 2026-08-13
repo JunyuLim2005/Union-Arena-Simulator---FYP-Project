@@ -516,6 +516,29 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SuddenHostDropWithoutEndMessageTimesOutClientSafely()
+        {
+            var clock = new FakeClock();
+            var transport = new ReconnectTransport();
+            using var client = new UANetworkCoordinator(transport, null,
+                new UAReconnectService(clock));
+            client.StartClient("127.0.0.1", 7777);
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Grant(new string('e', 32)));
+            transport.Disconnect(0);
+
+            clock.Advance(TimeSpan.FromSeconds(30) + TimeSpan.FromTicks(1));
+            client.Tick();
+
+            Assert.That(client.IsMatchEndedSafely, Is.True);
+            Assert.That(client.IsMatchPaused, Is.True);
+            Assert.That(client.ConnectionStatus,
+                Does.Contain("Host 已断线").And.Contain("对局结束"));
+            Assert.That(transport.HostMigrationStarts, Is.Zero);
+            Assert.That(client.Submit(new AdvancePhaseCommand()), Is.False);
+        }
+
+        [Test]
         public void IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart()
         {
             MatchState state = CreateState();

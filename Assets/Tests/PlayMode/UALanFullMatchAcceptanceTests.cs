@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Reflection;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
@@ -13,6 +14,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace FYP.UA.Networking.Tests
 {
@@ -30,21 +32,34 @@ namespace FYP.UA.Networking.Tests
         private DelayedNamedMessageChannel clientChannel;
         private UALanConnectionService hostService;
         private UALanConnectionService clientService;
+        private NetworkManager hostManager;
+        private NetworkManager clientManager;
         private UANetworkRoomSession hostRoom;
         private UANetworkRoomSession clientRoom;
         private PlayerSnapshot latestHostSnapshot;
         private PlayerSnapshot latestClientSnapshot;
         private PlayerSnapshot recoverySnapshot;
+        private UANetworkBattleBinding battleBinding;
+        private UABattlePresenter boundPresenter;
         private readonly List<RejectReason> clientRejections = new();
         private string reconnectToken;
+        private readonly List<ulong> observedHostConnections = new();
 
         [TearDown]
         public void TearDown()
         {
             hostRoom?.Dispose();
             clientRoom?.Dispose();
+            battleBinding?.Dispose();
+            battleBinding = null;
             hostRoom = null;
             clientRoom = null;
+            latestHostSnapshot = null;
+            latestClientSnapshot = null;
+            recoverySnapshot = null;
+            reconnectToken = null;
+            clientRejections.Clear();
+            observedHostConnections.Clear();
             foreach (GameObject item in objects)
             {
                 if (item != null)
@@ -54,15 +69,22 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
-        public IEnumerator FullProductionSeamCompletesFaultedLanMatchAndEndsSafely()
+        public IEnumerator AllowedInjectedSocketSeamCompletesFaultedLanMatch()
         {
             yield return SceneManager.LoadSceneAsync(
-                UANetworkRoomSession.BattleSceneName, LoadSceneMode.Single);
+                "UA Network Bootstrap", LoadSceneMode.Single);
+            Type runtimeOwnerType = Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+            foreach (UnityEngine.Object staleOwner in
+                UnityEngine.Object.FindObjectsByType(runtimeOwnerType,
+                    FindObjectsInactive.Include, FindObjectsSortMode.None))
+                UnityEngine.Object.DestroyImmediate(
+                    ((Component)staleOwner).gameObject);
             EvaRedDeckDefinition deck = CreateAcceptanceDeck();
             state = MatchSetupEngine.Create(
                 "ua-lan-full-acceptance", deck, deck, Seed);
             BuildProductionPeerSeam(deck);
-            CompleteRoomHandshake();
+            yield return CompleteRoomHandshake();
             BindClientRuntimeOwnerAndPublish();
 
             string[] initiallyHiddenOpponentIds = state.Player(0).Hand
@@ -117,7 +139,7 @@ namespace FYP.UA.Networking.Tests
                 paidRevision - 1, RejectReason.StaleRevision);
             Assert.That(state.Revision, Is.EqualTo(paidRevision));
 
-            DisconnectAndReconnect();
+            yield return DisconnectAndReconnect();
             Assert.That(recoverySnapshot, Is.Not.Null);
             Assert.That(recoverySnapshot.Revision,
                 Is.EqualTo(paidRevision));
@@ -144,7 +166,7 @@ namespace FYP.UA.Networking.Tests
 
             SubmitHost(new DeclareAttackCommand(damageSevenId),
                 "multi-life-attack");
-            SubmitClient(new PassBlockCommand(), "multi-life-pass");
+            PassBlockThroughClientUi("multi-life-pass");
             string[] allLifeTokens = latestHostSnapshot.PendingEffectSession
                 .Candidates.Select(candidate => candidate.Token).ToArray();
             Assert.That(allLifeTokens, Has.Length.EqualTo(7));
@@ -164,7 +186,7 @@ namespace FYP.UA.Networking.Tests
 
             SubmitHost(new DeclareAttackCommand(damageOneId),
                 "finishing-attack");
-            SubmitClient(new PassBlockCommand(), "finishing-pass");
+            PassBlockThroughClientUi("finishing-pass");
             EffectSessionSnapshot finalLife =
                 latestHostSnapshot.PendingEffectSession;
             SubmitHost(new SelectLifeCardsCommand(finalLife.Id,
@@ -180,7 +202,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(SnapshotPrivacyScanner.Scan(latestClientSnapshot,
                 state, new PlayerId(1)), Is.Empty);
             Assert.That(clientChannel.DeliveredSnapshotJson,
-                Does.Not.Contain(reconnectToken));
+                Does.Not.Contain(reconnectToken),
+                "Reconnect credentials may travel on reconnect wire but " +
+                "must never enter viewer snapshots.");
+            Assert.That(clientChannel.ClientObservableLog,
+                Does.Not.Contain(reconnectToken),
+                "The client-observable log must not record raw credentials.");
 
             long finalRevision = state.Revision;
             hostRoom.Dispose();
@@ -195,85 +222,192 @@ namespace FYP.UA.Networking.Tests
             Assert.That(state.Revision, Is.EqualTo(finalRevision));
         }
 
+        [UnityTest]
+        public IEnumerator RealNgoHostDropDuringMatchEndsClientWithoutMigration()
+        {
+            yield return SceneManager.LoadSceneAsync(
+                "UA Network Bootstrap", LoadSceneMode.Single);
+            Type runtimeOwnerType = Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+            foreach (UnityEngine.Object staleOwner in
+                UnityEngine.Object.FindObjectsByType(runtimeOwnerType,
+                    FindObjectsInactive.Include, FindObjectsSortMode.None))
+                UnityEngine.Object.DestroyImmediate(
+                    ((Component)staleOwner).gameObject);
+
+            EvaRedDeckDefinition deck = CreateAcceptanceDeck();
+            state = MatchSetupEngine.Create(
+                "ua-real-ngo-host-drop", deck, deck, 4);
+            BuildProductionPeerSeam(deck);
+            yield return CompleteRoomHandshake();
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+
+            long revisionBeforeDrop = state.Revision;
+            hostManager.Shutdown();
+            float disconnectDeadline = Time.realtimeSinceStartup + 5f;
+            while (!clientRoom.Coordinator.IsMatchPaused &&
+                Time.realtimeSinceStartup < disconnectDeadline)
+                yield return null;
+            Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.True);
+
+            clock.Advance(TimeSpan.FromSeconds(31));
+            clientRoom.Tick();
+            Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(clientRoom.Coordinator.Submit(
+                new MatchCommandEnvelope(state.MatchId,
+                    "post-host-drop", revisionBeforeDrop,
+                    new DecideMulliganCommand(false))), Is.False,
+                "A safely-ended client must reject further input.");
+            Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                Does.Contain("Host").And.Contain("对局结束"));
+            Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                Does.Not.Contain("迁移"));
+            Assert.That(state.Revision, Is.EqualTo(revisionBeforeDrop));
+        }
+
+        [Test]
+        public void ProductionEvaDeckSeedFourFixesDocumentedDemoCards()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            Assert.That(deck.CardIds, Has.Count.EqualTo(50));
+            Assert.That(deck.CardIds.Distinct().Count(), Is.EqualTo(14));
+            MatchState production = MatchSetupEngine.Create(
+                "ua-production-seed-4", deck, deck, 4);
+            Assert.That(MatchSetupEngine.DecideMulligan(production,
+                new PlayerId(0), false).Accepted, Is.True);
+            Assert.That(MatchSetupEngine.DecideMulligan(production,
+                new PlayerId(1), false).Accepted, Is.True);
+
+            Assert.That(production.Player(0).Hand.Select(card =>
+                    card.DefinitionId), Does.Contain("UAPR/EVA-1-079UR"));
+            Assert.That(production.Player(0).Hand.Select(card =>
+                    card.DefinitionId), Does.Contain("UA44BT/EVA-1-074U"));
+            Assert.That(production.Player(1).Hand.Select(card =>
+                    card.DefinitionId), Does.Contain("UA44BT/EVA-1-071R"));
+            Assert.That(production.Player(1).Life.Select(card =>
+                    card.DefinitionId), Does.Contain("UA44BT/EVA-1-100U"));
+        }
+
+        private EvaRedDeckDefinition LoadProductionDeck()
+        {
+            Type databaseType = Type.GetType(
+                "UACardDatabase, Assembly-CSharp", true);
+            Component database = (Component)databaseType.GetProperty(
+                    "Instance", BindingFlags.Public | BindingFlags.Static)
+                .GetValue(null);
+            if (database == null)
+            {
+                GameObject databaseObject = Track(new GameObject(
+                    "acceptance-production-card-database"));
+                database = databaseObject.AddComponent(databaseType);
+            }
+            string path = Path.Combine(Application.dataPath, "Decks", "UA",
+                "Eva Red.json");
+            var json = new TextAsset(File.ReadAllText(path));
+            Type loader = Type.GetType(
+                "FYP.UA.Network.Adapters.EvaRedDeckLoader, Assembly-CSharp",
+                true);
+            return (EvaRedDeckDefinition)loader.GetMethod("Load",
+                    BindingFlags.Public | BindingFlags.Static)
+                .Invoke(null, new object[] { json, database });
+        }
+
         private void BuildProductionPeerSeam(EvaRedDeckDefinition deck)
         {
             GameObject hostObject = Track(new GameObject("acceptance-host"));
-            NetworkManager hostManager =
+            hostManager =
                 hostObject.AddComponent<NetworkManager>();
             UnityTransport hostUnity =
                 hostObject.AddComponent<UnityTransport>();
             hostManager.NetworkConfig = new NetworkConfig();
             GameObject clientObject = Track(new GameObject("acceptance-client"));
-            NetworkManager clientManager =
+            clientManager =
                 clientObject.AddComponent<NetworkManager>();
             UnityTransport clientUnity =
                 clientObject.AddComponent<UnityTransport>();
             clientManager.NetworkConfig = new NetworkConfig();
             hostChannel = new DelayedNamedMessageChannel(clock);
             clientChannel = new DelayedNamedMessageChannel(clock);
-            hostService = new UALanConnectionService(hostManager, hostUnity,
-                new UANetworkCoordinatorTests.FakeNetworkStarter(),
-                hostChannel, new UANetworkCoordinatorTests
-                    .RecordingNgoSceneAdapter
-                    {
-                        Result = SceneEventProgressStatus.Started
-                    });
-            clientService = new UALanConnectionService(clientManager,
-                clientUnity,
-                new UANetworkCoordinatorTests.FakeNetworkStarter(),
-                clientChannel,
-                new UANetworkCoordinatorTests.RecordingNgoSceneAdapter());
+            hostService = UALanConnectionService.CreateWithInjectedChannel(
+                hostManager, hostChannel);
+            clientService = UALanConnectionService.CreateWithInjectedChannel(
+                clientManager, clientChannel);
             UADeckIdentity identity = UADeckIdentity.FromDeck(deck);
             hostRoom = new UANetworkRoomSession(hostService, identity,
-                () => state);
+                () => state, () => new UAReconnectService(clock));
             clientRoom = new UANetworkRoomSession(clientService, identity,
-                () => null);
+                () => null, () => new UAReconnectService(clock));
         }
 
-        private void CompleteRoomHandshake()
+        private IEnumerator CompleteRoomHandshake()
         {
-            Assert.That(hostRoom.StartHost(8123), Is.True);
-            Assert.That(clientRoom.StartClient("127.0.0.1", 8123), Is.True);
+            ((IUALanTransport)hostService).ClientConnected += id =>
+                observedHostConnections.Add(id);
+            Assert.That(hostRoom.StartHost(18123), Is.True);
+            Assert.That(clientRoom.StartClient("127.0.0.1", 18123), Is.True);
             clientRoom.Coordinator.RecoverySnapshotReceived += snapshot =>
                 recoverySnapshot = snapshot;
             clientRoom.Coordinator.CommandRejected += reason =>
                 clientRejections.Add(reason);
 
-            RaiseConnection(hostService, true, FirstClientId);
-            FlushHostOutput(FirstClientId);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((!clientManager.IsConnectedClient ||
+                    hostManager.ConnectedClientsIds.Count < 2) &&
+                Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(clientManager.IsConnectedClient, Is.True,
+                "Real NGO Client did not connect to localhost Host.");
+            Assert.That(hostManager.ConnectedClientsIds,
+                Does.Contain(FirstClientId));
+            yield return null;
+            Assert.That(observedHostConnections,
+                Does.Contain(FirstClientId),
+                "NGO connected the peer but the production transport seam " +
+                "did not publish its callback.");
+            FlushConcurrentJoinMessages();
             reconnectToken = clientChannel.LastReconnectToken;
             Assert.That(reconnectToken, Has.Length.EqualTo(32));
-            RaiseConnection(clientService, true, 41);
             Assert.That(clientRoom.IsConnected, Is.True,
                 $"Client room did not observe the connection: {clientRoom.Status}");
-            FlushClientOnly(FirstClientId, "initial deck identity");
             FlushHostOutput(FirstClientId);
             Assert.That(clientRoom.SetReady(), Is.True);
             FlushClientOnly(FirstClientId, "client ready");
+            int lastBattleLoadFrame = -1;
+            void TrackBattleLoad(Scene loaded, LoadSceneMode _)
+            {
+                if (loaded.name == UANetworkRoomSession.BattleSceneName)
+                    lastBattleLoadFrame = Time.frameCount;
+            }
+            SceneManager.sceneLoaded += TrackBattleLoad;
             Assert.That(hostRoom.SetReady(), Is.True);
             FlushHostOutput(FirstClientId);
+            float sceneDeadline = Time.realtimeSinceStartup + 8f;
+            while ((lastBattleLoadFrame < 0 ||
+                    Time.frameCount - lastBattleLoadFrame < 60) &&
+                Time.realtimeSinceStartup < sceneDeadline)
+                yield return null;
+            SceneManager.sceneLoaded -= TrackBattleLoad;
+            Assert.That(SceneManager.GetActiveScene().name,
+                Is.EqualTo(UANetworkRoomSession.BattleSceneName));
+            Assert.That(lastBattleLoadFrame, Is.GreaterThanOrEqualTo(0));
             Assert.That(hostRoom.Coordinator, Is.Not.Null);
             Assert.That(clientRoom.Coordinator, Is.Not.Null);
         }
 
         private void BindClientRuntimeOwnerAndPublish()
         {
-            GameObject runtimeObject = Track(new GameObject(
-                "acceptance-runtime-owner"));
-            runtimeObject.SetActive(false);
-            UANetworkBootstrapUI ui =
-                runtimeObject.AddComponent<UANetworkBootstrapUI>();
-            Type ownerType = Type.GetType(
-                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp", true);
-            Component owner = runtimeObject.AddComponent(ownerType);
-            SetField(owner, "roomSession", clientRoom);
-            SetField(owner, "bootstrapUI", ui);
-            ownerType.GetMethod("HandleSceneLoaded",
-                    BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(owner, new object[]
-                {
-                    SceneManager.GetActiveScene(), LoadSceneMode.Single
-                });
+            UABattlePresenter presenter = UnityEngine.Object
+                .FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter input = UnityEngine.Object
+                .FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = UnityEngine.Object
+                .FindFirstObjectByType<UAEffectSessionPresenter>();
+            UAInMemoryMatchHost inMemory = UnityEngine.Object
+                .FindFirstObjectByType<UAInMemoryMatchHost>();
+            battleBinding = new UANetworkBattleBinding(
+                clientRoom.Coordinator, new PlayerId(1), presenter, input,
+                effect, inMemory, _ => { });
+            boundPresenter = presenter;
             hostRoom.Coordinator.PublishCurrentSnapshots();
             FlushHostOutput(FirstClientId);
         }
@@ -296,6 +430,26 @@ namespace FYP.UA.Networking.Tests
             Assert.That(state.Revision, Is.EqualTo(before + 1), actionId);
         }
 
+        private void PassBlockThroughClientUi(string stage)
+        {
+            Button button = (Button)typeof(UABattlePresenter).GetField(
+                    "passBlockButton", BindingFlags.Instance |
+                    BindingFlags.NonPublic).GetValue(boundPresenter);
+            int localSeat = (int)typeof(UABattlePresenter).GetField(
+                    "localPlayerSeat", BindingFlags.Instance |
+                    BindingFlags.NonPublic).GetValue(boundPresenter);
+            Assert.That(button, Is.Not.Null, stage);
+            Assert.That(button.interactable, Is.True,
+                $"{stage}: snapshot phase={latestClientSnapshot?.Phase}, " +
+                $"step={latestClientSnapshot?.AttackStep}, defender=" +
+                $"{latestClientSnapshot?.PendingAttack?.DefendingPlayer.Value}, " +
+                $"boundSeat={localSeat}, active={boundPresenter.isActiveAndEnabled}");
+            long before = state.Revision;
+            button.onClick.Invoke();
+            FlushClientCommandAndHostOutput(CurrentClientId());
+            Assert.That(state.Revision, Is.EqualTo(before + 1), stage);
+        }
+
         private void SubmitClientExpectReject(MatchCommand command,
             string actionId, long expectedRevision, RejectReason expected)
         {
@@ -309,18 +463,35 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new[] { expected }));
         }
 
-        private void DisconnectAndReconnect()
+        private IEnumerator DisconnectAndReconnect()
         {
-            RaiseConnection(hostService, false, FirstClientId);
-            RaiseConnection(clientService, false, 41);
+            hostManager.DisconnectClient(FirstClientId);
+            float disconnectedDeadline = Time.realtimeSinceStartup + 5f;
+            while ((!hostRoom.Coordinator.IsMatchPaused ||
+                    !clientRoom.Coordinator.IsMatchPaused) &&
+                Time.realtimeSinceStartup < disconnectedDeadline)
+                yield return null;
             Assert.That(hostRoom.Coordinator.IsMatchPaused, Is.True);
             Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.True);
-            RaiseConnection(hostService, true, ReconnectedClientId);
-            RaiseConnection(clientService, true, 52);
+            float reconnectedDeadline = Time.realtimeSinceStartup + 8f;
+            while ((!clientManager.IsConnectedClient ||
+                    !hostManager.ConnectedClientsIds.Contains(
+                        ReconnectedClientId) ||
+                    !observedHostConnections.Contains(ReconnectedClientId)) &&
+                Time.realtimeSinceStartup < reconnectedDeadline)
+                yield return null;
+            Assert.That(clientManager.IsConnectedClient, Is.True,
+                "Real NGO Client did not restart and reconnect.");
+            Assert.That(hostManager.ConnectedClientsIds,
+                Does.Contain(ReconnectedClientId));
+            Assert.That(observedHostConnections,
+                Does.Contain(ReconnectedClientId));
             FlushClientOnly(ReconnectedClientId, "reconnect request");
             FlushHostOutput(ReconnectedClientId);
-            Assert.That(hostRoom.Coordinator.IsMatchPaused, Is.False);
-            Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False);
+            Assert.That(hostRoom.Coordinator.IsMatchPaused, Is.False,
+                "Host status: " + hostRoom.Coordinator.ConnectionStatus);
+            Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False,
+                "Client status: " + clientRoom.Coordinator.ConnectionStatus);
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
                 Does.Contain("重连成功"));
         }
@@ -329,6 +500,21 @@ namespace FYP.UA.Networking.Tests
         {
             FlushClientOnly(clientId, "match command");
             FlushHostOutput(clientId);
+        }
+
+        private void FlushConcurrentJoinMessages()
+        {
+            Assert.That(hostChannel.HasPending, Is.True);
+            Assert.That(clientChannel.HasPending, Is.True);
+            Assert.That(hostChannel.DeliverDue(clientChannel, FirstClientId,
+                HostClientId), Is.Zero);
+            Assert.That(clientChannel.DeliverDue(hostChannel, HostClientId,
+                FirstClientId), Is.Zero);
+            clock.Advance(TimeSpan.FromMilliseconds(500));
+            Assert.That(hostChannel.DeliverDue(clientChannel, FirstClientId,
+                HostClientId), Is.GreaterThan(0));
+            Assert.That(clientChannel.DeliverDue(hostChannel, HostClientId,
+                FirstClientId), Is.GreaterThan(0));
         }
 
         private void FlushClientOnly(ulong senderClientId, string stage)
@@ -393,15 +579,6 @@ namespace FYP.UA.Networking.Tests
             return item;
         }
 
-        private static void RaiseConnection(UALanConnectionService service,
-            bool connected, ulong clientId)
-        {
-            typeof(UALanConnectionService).GetMethod(
-                    connected ? "OnClientConnected" : "OnClientDisconnected",
-                    BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(service, new object[] { clientId });
-        }
-
         private static void SetField(object target, string name, object value)
         {
             FieldInfo field = target.GetType().GetField(name,
@@ -462,9 +639,12 @@ namespace FYP.UA.Networking.Tests
                 damage);
         }
 
-        private sealed class DeterministicClock
+        private sealed class DeterministicClock : IUAReconnectClock
         {
             public TimeSpan Now { get; private set; }
+            public DateTimeOffset UtcNow =>
+                new DateTimeOffset(2026, 8, 13, 0, 0, 0,
+                    TimeSpan.Zero) + Now;
             public void Advance(TimeSpan duration) => Now += duration;
         }
 
@@ -488,6 +668,8 @@ namespace FYP.UA.Networking.Tests
             public PlayerSnapshot LatestSnapshot { get; private set; }
             public string LastReconnectToken { get; private set; }
             public string DeliveredSnapshotJson { get; private set; } =
+                string.Empty;
+            public string ClientObservableLog { get; private set; } =
                 string.Empty;
             public string PendingSummary => string.Join(", ", pending.Select(
                 item => $"{item.Name}->{item.TargetClientId}@{item.Due}"));
@@ -540,6 +722,7 @@ namespace FYP.UA.Networking.Tests
                     Is.True, name);
                 if (name == "fyp.ua.snapshot.v1")
                 {
+                    ClientObservableLog += "snapshot received\n";
                     DeliveredSnapshotJson +=
                         System.Text.Encoding.UTF8.GetString(payload);
                     DecodeSnapshot(payload, out PlayerSnapshot snapshot);
@@ -550,7 +733,12 @@ namespace FYP.UA.Networking.Tests
                         out UAReconnectMessage reconnect) &&
                     reconnect.Kind == UAReconnectMessageKind.Grant)
                 {
+                    ClientObservableLog += "reconnect credential received\n";
                     LastReconnectToken = reconnect.Token;
+                }
+                else
+                {
+                    ClientObservableLog += name + " received\n";
                 }
                 using var reader = new FastBufferReader(payload,
                     Allocator.Temp);

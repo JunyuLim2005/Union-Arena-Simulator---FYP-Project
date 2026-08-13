@@ -119,6 +119,19 @@ namespace FYP.UA.Networking
         {
         }
 
+        internal static UALanConnectionService CreateWithInjectedChannel(
+            NetworkManager networkManager, IUANamedMessageChannel channel)
+        {
+            return new UALanConnectionService(networkManager,
+                FindTransport(networkManager),
+                networkManager == null
+                    ? null
+                    : new NetworkManagerStarter(networkManager), channel,
+                networkManager == null
+                    ? null
+                    : new NetworkManagerSceneAdapter(networkManager));
+        }
+
         internal UALanConnectionService(NetworkManager networkManager,
             UnityTransport unityTransport, IUANetworkStarter starter,
             IUANamedMessageChannel namedMessageChannel,

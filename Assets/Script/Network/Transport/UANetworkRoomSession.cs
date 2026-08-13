@@ -485,6 +485,7 @@ namespace FYP.UA.Networking
         private readonly IUARoomTransport transport;
         private readonly UADeckIdentity authoritativeDeck;
         private readonly Func<MatchState> hostStateFactory;
+        private readonly Func<UAReconnectService> reconnectServiceFactory;
         private readonly bool[] deckAccepted = new bool[2];
         private readonly bool[] ready = new bool[2];
         private UANetworkCoordinator coordinator;
@@ -505,12 +506,24 @@ namespace FYP.UA.Networking
         internal UANetworkRoomSession(IUARoomTransport transport,
             UADeckIdentity authoritativeDeck,
             Func<MatchState> hostStateFactory)
+            : this(transport, authoritativeDeck, hostStateFactory,
+                () => new UAReconnectService())
+        {
+        }
+
+        internal UANetworkRoomSession(IUARoomTransport transport,
+            UADeckIdentity authoritativeDeck,
+            Func<MatchState> hostStateFactory,
+            Func<UAReconnectService> reconnectServiceFactory)
         {
             this.transport = transport ??
                 throw new ArgumentNullException(nameof(transport));
             this.authoritativeDeck = authoritativeDeck;
             this.hostStateFactory = hostStateFactory ??
                 throw new ArgumentNullException(nameof(hostStateFactory));
+            this.reconnectServiceFactory = reconnectServiceFactory ??
+                throw new ArgumentNullException(
+                    nameof(reconnectServiceFactory));
             Status = "未连接";
             transport.ClientConnected += HandleConnected;
             transport.ClientDisconnected += HandleDisconnected;
@@ -546,7 +559,8 @@ namespace FYP.UA.Networking
             }
             if (state == null)
                 return Fail("无法创建 Host 权威比赛。", false);
-            coordinator = new UANetworkCoordinator(transport, state);
+            coordinator = new UANetworkCoordinator(transport, state,
+                reconnectServiceFactory());
             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
             if (!coordinator.StartHost(port))
             {
@@ -567,7 +581,8 @@ namespace FYP.UA.Networking
             if (disposed || role != RoomRole.None || port == 0 ||
                 !ValidAddress(address))
                 return Fail("无法连接，请检查主机地址和端口。", false);
-            coordinator = new UANetworkCoordinator(transport, null);
+            coordinator = new UANetworkCoordinator(transport, null,
+                reconnectServiceFactory());
             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
             if (!coordinator.StartClient(address, port))
             {

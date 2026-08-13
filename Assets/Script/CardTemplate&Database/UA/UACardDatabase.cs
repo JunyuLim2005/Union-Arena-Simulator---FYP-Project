@@ -23,6 +23,12 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
         }
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
     private void LoadDataFromResources()
     {
         TextAsset jsonAsset = Resources.Load<TextAsset>("UA-Cards/ua_cards_unity");

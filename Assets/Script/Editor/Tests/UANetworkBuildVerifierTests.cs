@@ -195,7 +195,9 @@ namespace FYP.UA.EditorTests
                 "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
                 "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
                 "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
-                "FullProductionSeamCompletesFaultedLanMatchAndEndsSafely"
+                "EverySupportedCommandRoundTrips",
+                "AllowedInjectedSocketSeamCompletesFaultedLanMatch",
+                "RealNgoHostDropDuringMatchEndsClientWithoutMigration"
             };
 
             AssertFailure("ValidateProtocolContract",
@@ -225,24 +227,51 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
-        public void StringLiteralDoesNotSatisfyTestDiscovery()
+        public void CommentedFakeDoesNotSatisfyAssemblyTestDiscovery()
         {
             MethodInfo method = VerifierMethod("DiscoverAttributedTestNames");
-            string[] sources =
-            {
-                "private const string FakeOnly = \"FakeOnly\";",
-                "[Test] public void ActualTest() { }",
-                "[UnityTest] public IEnumerator ActualCoroutine() { yield break; }"
-            };
 
             var discovered = (string[])method.Invoke(null, new object[]
             {
-                sources,
-                new[] { "FakeOnly", "ActualTest", "ActualCoroutine" }
+                new[] { typeof(UANetworkBuildVerifierTests).Assembly },
+                new[]
+                {
+                    "CommentedOutFakeVerifierProof",
+                    nameof(CommentedFakeDoesNotSatisfyAssemblyTestDiscovery)
+                }
             });
 
             Assert.That(discovered,
-                Is.EqualTo(new[] { "ActualTest", "ActualCoroutine" }));
+                Is.EqualTo(new[]
+                {
+                    nameof(CommentedFakeDoesNotSatisfyAssemblyTestDiscovery)
+                }));
+        }
+
+        // [Test] public void CommentedOutFakeVerifierProof() { }
+
+        [Test]
+        public void ActualCollectorIncludesMatchCorePublicSnapshotGraph()
+        {
+            Type[] collected = (Type[])VerifierMethod(
+                "CollectPublicSurfaceTypes").Invoke(null, null);
+
+            Assert.That(collected, Does.Contain(typeof(
+                FYP.UA.MatchCore.PlayerSnapshot)));
+            Assert.That(collected, Does.Contain(typeof(
+                FYP.UA.MatchCore.CardSnapshot)));
+        }
+
+        [Test]
+        public void ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand()
+        {
+            MethodInfo method = VerifierMethod(
+                "ValidateExecutedCommandRoundTripEvidence");
+
+            AssertFailure("ValidateExecutedCommandRoundTripEvidence",
+                new object[] { 21, 20, 20 }, "executed");
+            Assert.DoesNotThrow(() => method.Invoke(null,
+                new object[] { 21, 21, 21 }));
         }
 
         [Test]
@@ -290,7 +319,9 @@ namespace FYP.UA.EditorTests
                 "HostPersistedRawReconnectTokenFailsClosed",
                 "MissingCommandOrDiscriminatorFailsClosed",
                 "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
-                "StringLiteralDoesNotSatisfyTestDiscovery"
+                "CommentedFakeDoesNotSatisfyAssemblyTestDiscovery",
+                "ActualCollectorIncludesMatchCorePublicSnapshotGraph",
+                "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand"
             };
         }
 

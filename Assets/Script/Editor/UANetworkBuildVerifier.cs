@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using FYP.UA.MatchCore;
 using FYP.UA.Network.Adapters;
 using FYP.UA.Networking;
@@ -48,7 +47,9 @@ namespace FYP.UA.Editor
             "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
             "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
             "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
-            "FullProductionSeamCompletesFaultedLanMatchAndEndsSafely"
+            "EverySupportedCommandRoundTrips",
+            "AllowedInjectedSocketSeamCompletesFaultedLanMatch",
+            "RealNgoHostDropDuringMatchEndsClientWithoutMigration"
         };
 
         private static readonly string[] RequiredVerifierTests =
@@ -65,7 +66,9 @@ namespace FYP.UA.Editor
             "HostPersistedRawReconnectTokenFailsClosed",
             "MissingCommandOrDiscriminatorFailsClosed",
             "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
-            "StringLiteralDoesNotSatisfyTestDiscovery"
+            "CommentedFakeDoesNotSatisfyAssemblyTestDiscovery",
+            "ActualCollectorIncludesMatchCorePublicSnapshotGraph",
+            "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand"
         };
 
         public static void Verify()
@@ -112,8 +115,7 @@ namespace FYP.UA.Editor
                          type == typeof(MatchEvent))))
                 .Distinct().ToArray();
             ValidateWireSurface(wireTypes);
-            ValidatePublicNetworkSurface(
-                networkingAssembly.GetExportedTypes());
+            ValidatePublicNetworkSurface(CollectPublicSurfaceTypes());
             ValidateReconnectPersistence(networkingAssembly.GetType(
                 "FYP.UA.Networking.UAReconnectService", true));
 
@@ -142,6 +144,8 @@ namespace FYP.UA.Editor
             ValidateProtocolContract(roomVersion, reconnectVersion,
                 maximumPayload, discoveredTests);
             ValidateVerifierTestDiscovery(discoveredTests);
+            ReadExecutedCommandRoundTripEvidence(projectRoot,
+                commandTypes.Length);
         }
 
         internal static void ValidateUnityVersion(string actual)
@@ -377,6 +381,28 @@ namespace FYP.UA.Editor
                     string.Join(", ", missing) + ".");
         }
 
+        internal static Type[] CollectPublicSurfaceTypes()
+        {
+            return typeof(UANetworkCoordinator).Assembly.GetExportedTypes()
+                .Concat(typeof(PlayerSnapshot).Assembly.GetExportedTypes()
+                    .Where(type => type.Name.EndsWith("Snapshot",
+                        StringComparison.Ordinal) ||
+                        type == typeof(PlayerSnapshotEvent) ||
+                        type == typeof(MatchEvent)))
+                .Distinct().ToArray();
+        }
+
+        internal static void ValidateExecutedCommandRoundTripEvidence(
+            int concreteCommandCount, int discoveredCases,
+            int executedPassedCases)
+        {
+            if (concreteCommandCount != 21 || discoveredCases != 21 ||
+                executedPassedCases != 21)
+                throw new InvalidOperationException(
+                    "Every one of the 21 concrete commands must have an " +
+                    "executed, passed full-field mapper round-trip case.");
+        }
+
         private static void ValidateProjectPackages(string projectRoot)
         {
             JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(
@@ -512,7 +538,7 @@ namespace FYP.UA.Editor
                 "opponentLife", "opponentRevealedLife", "opponentFrontLine",
                 "opponentEnergyLine", "opponentOutside", "opponentRemoved",
                 "localActionPointsText", "opponentActionPointsText",
-                "matchStatusText", "eventLogText");
+                "matchStatusText", "eventLogText", "passBlockButton");
             AddSerializedReferences(references, input,
                 "localCardTypeResolverProvider");
             AddSerializedReferences(references, effect,
@@ -671,31 +697,87 @@ namespace FYP.UA.Editor
         private static string[] DiscoverTestNames(string projectRoot,
             IEnumerable<string> names)
         {
-            string[] sources = Directory.GetFiles(Path.Combine(projectRoot,
-                    "Assets"), "*.cs", SearchOption.AllDirectories)
-                .Where(path => path.IndexOf(Path.DirectorySeparatorChar +
-                        "Tests" + Path.DirectorySeparatorChar,
-                        StringComparison.OrdinalIgnoreCase) >= 0)
-                .Select(File.ReadAllText).ToArray();
-            return DiscoverAttributedTestNames(sources, names);
+            var assemblies = new List<Assembly>(AppDomain.CurrentDomain
+                .GetAssemblies());
+            foreach (string path in Directory.GetFiles(Path.Combine(
+                         projectRoot, "Library", "ScriptAssemblies"),
+                         "*.Tests.dll", SearchOption.TopDirectoryOnly))
+            {
+                if (assemblies.Any(item => string.Equals(item.Location, path,
+                        StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                try
+                {
+                    assemblies.Add(Assembly.Load(File.ReadAllBytes(path)));
+                }
+                catch (BadImageFormatException)
+                {
+                }
+                catch (FileLoadException)
+                {
+                }
+            }
+            return DiscoverAttributedTestNames(assemblies, names);
         }
 
         internal static string[] DiscoverAttributedTestNames(
-            IEnumerable<string> sources, IEnumerable<string> names)
+            IEnumerable<Assembly> assemblies, IEnumerable<string> names)
         {
-            string[] sourceArray = sources?.ToArray() ?? Array.Empty<string>();
+            var discovered = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Assembly assembly in assemblies ?? Array.Empty<Assembly>())
+            {
+                foreach (Type type in SafeGetTypes(assembly))
+                foreach (MethodInfo method in type.GetMethods(
+                    BindingFlags.Instance | BindingFlags.Static |
+                    BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    if (method.CustomAttributes.Any(attribute =>
+                        attribute.AttributeType.FullName ==
+                            "NUnit.Framework.TestAttribute" ||
+                        attribute.AttributeType.FullName ==
+                            "NUnit.Framework.TestCaseSourceAttribute" ||
+                        attribute.AttributeType.FullName ==
+                            "UnityEngine.TestTools.UnityTestAttribute"))
+                        discovered.Add(method.Name);
+                }
+            }
             return (names ?? Array.Empty<string>())
                 .Distinct(StringComparer.Ordinal)
-                .Where(name => !string.IsNullOrWhiteSpace(name) &&
-                    sourceArray.Any(source => source != null && Regex.IsMatch(
-                        source,
-                        @"\[(?:Test|UnityTest)(?:\([^\]]*\))?\]\s*" +
-                        @"(?:public|internal|private|protected)?\s*" +
-                        @"(?:static\s+)?(?:void|IEnumerator|" +
-                        @"System\.Collections\.IEnumerator)\s+" +
-                        Regex.Escape(name) + @"\s*\(",
-                        RegexOptions.CultureInvariant)))
+                .Where(name => discovered.Contains(name))
                 .ToArray();
+        }
+
+        private static Type[] SafeGetTypes(Assembly assembly)
+        {
+            try
+            {
+                return assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException exception)
+            {
+                return exception.Types.Where(type => type != null).ToArray();
+            }
+        }
+
+        private static void ReadExecutedCommandRoundTripEvidence(
+            string projectRoot, int commandCount)
+        {
+            string resultPath = Path.Combine(projectRoot,
+                "TestResults-PlayMode.xml");
+            if (!File.Exists(resultPath))
+                throw new InvalidOperationException(
+                    "Fresh PlayMode execution evidence is missing.");
+            var document = new System.Xml.XmlDocument();
+            document.Load(resultPath);
+            System.Xml.XmlNode[] cases = document.SelectNodes(
+                    "//test-case[contains(@fullname," +
+                    "'EverySupportedCommandRoundTrips')]")
+                ?.Cast<System.Xml.XmlNode>().ToArray() ??
+                Array.Empty<System.Xml.XmlNode>();
+            int passed = cases.Count(node => node.Attributes?["result"]
+                ?.Value == "Passed");
+            ValidateExecutedCommandRoundTripEvidence(commandCount,
+                cases.Length, passed);
         }
 
         private static void ValidatePackageSource(string source,

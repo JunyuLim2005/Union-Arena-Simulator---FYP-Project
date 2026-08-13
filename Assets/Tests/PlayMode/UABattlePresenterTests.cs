@@ -387,6 +387,42 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void PassBlockButtonOnlyEmitsDuringLocalAwaitingBlockWindow()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject adapterObject = Track(new GameObject("pass-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            Button button = Track(new GameObject("pass-block")
+                .AddComponent<Button>());
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "passBlockButton", button);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0)));
+            Assert.That(button.interactable, Is.False);
+            button.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+
+            var pending = new PendingAttackSnapshot(new PlayerId(1),
+                new PlayerId(0), "enemy-attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlock));
+            Assert.That(button.interactable, Is.True);
+            button.onClick.Invoke();
+            Assert.That(commands.Select(item => item.CommandType),
+                Is.EqualTo(new[] { MatchCommandType.PassBlock }));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.WhenBlocking));
+            Assert.That(button.interactable, Is.False);
+        }
+
+        [Test]
         public void HandDropUsesVisibleDefinitionToEmitCharacterFieldOrEvent()
         {
             GameObject owner = Track(new GameObject("typed-drop-adapter"));
@@ -844,6 +880,9 @@ namespace FYP.UA.Networking.Tests
                 "inputAdapter"), Is.SameAs(adapter));
             Assert.That(GetField<UAEffectSessionPresenter>(presenter,
                 "effectSessionPresenter"), Is.SameAs(effect));
+            Button passBlock = GetField<Button>(presenter, "passBlockButton");
+            Assert.That(passBlock, Is.Not.Null);
+            Assert.That(passBlock.name, Is.EqualTo("Pass Block Button"));
             Assert.That(GetField<MonoBehaviour>(presenter,
                 "definitionArtResolverProvider"), Is.Not.Null,
                 "Visible cards need the scene catalog art adapter.");

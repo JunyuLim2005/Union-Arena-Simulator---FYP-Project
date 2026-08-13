@@ -112,6 +112,38 @@ namespace FYP.UA.Editor
                     "Build Settings are not in the required exact order.");
         }
 
+        [MenuItem("FYP/UA/Ensure Battle Pass Block Button")]
+        public static void EnsureBattlePassBlockButton()
+        {
+            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[1],
+                OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            UABattlePresenter presenter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattlePresenter>(true))
+                .Single();
+            Canvas canvas = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Canvas>(true))
+                .First();
+            Transform existing = canvas.transform.Find("Pass Block Button");
+            Button button = existing != null
+                ? existing.GetComponent<Button>()
+                : CreateButton(canvas.transform, "Pass Block Button",
+                    "跳过阻挡", Resources.GetBuiltinResource<Font>(
+                        "LegacyRuntime.ttf"), new Vector2(440f, -285f));
+            if (button == null)
+                throw new InvalidOperationException(
+                    "Pass Block Button is missing its Button component.");
+            SerializedObject serialized = new SerializedObject(presenter);
+            serialized.FindProperty("passBlockButton").objectReferenceValue =
+                button;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
+                throw new InvalidOperationException(
+                    "Failed to save Battle pass-block wiring.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("UA Battle pass-block button wired.");
+        }
+
         private static Canvas CreateCanvas()
         {
             GameObject gameObject = new GameObject("Canvas",

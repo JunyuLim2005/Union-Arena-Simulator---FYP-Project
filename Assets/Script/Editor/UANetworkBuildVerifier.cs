@@ -1,0 +1,766 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using FYP.UA.MatchCore;
+using FYP.UA.Network.Adapters;
+using FYP.UA.Networking;
+using FYP.UA.Presentation;
+using Newtonsoft.Json.Linq;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace FYP.UA.Editor
+{
+    public static class UANetworkBuildVerifier
+    {
+        private const string RequiredUnityVersion = "6000.3.9f1";
+        private const int RequiredMaximumPayloadBytes = 256 * 1024;
+        private const string SuccessMarker = "UA_NETWORK_BUILD_VERIFY_OK";
+
+        private static readonly IReadOnlyDictionary<string, string>
+            RequiredPackages = new Dictionary<string, string>
+            {
+                ["com.unity.netcode.gameobjects"] = "2.7.0",
+                ["com.unity.transport"] = "2.6.0",
+                ["com.unity.multiplayer.playmode"] = "1.3.3",
+                ["com.unity.multiplayer.tools"] = "2.2.6"
+            };
+
+        private static readonly string[] RequiredBuildScenes =
+        {
+            "Assets/Scenes/UA/UA Network Bootstrap.unity",
+            "Assets/Scenes/UA/UA Battle Zone.unity",
+            "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+        };
+
+        private static readonly string[] RequiredStrictTests =
+        {
+            "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+            "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
+            "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
+            "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
+            "FullProductionSeamCompletesFaultedLanMatchAndEndsSafely"
+        };
+
+        private static readonly string[] RequiredVerifierTests =
+        {
+            "WrongUnityVersionFailsClosed",
+            "WrongManifestOrResolvedPackageFailsClosed",
+            "WrongBuildSceneOrderFailsClosed",
+            "MissingOrDuplicateRequiredComponentFailsClosed",
+            "MissingSerializedReferenceFailsClosed",
+            "WrongDeckCountOrExactRuleCoverageFailsClosed",
+            "AnyPrivacyViolationFailsClosed",
+            "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+            "PublicNgoClientIdSeamFailsClosed",
+            "HostPersistedRawReconnectTokenFailsClosed",
+            "MissingCommandOrDiscriminatorFailsClosed",
+            "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
+            "StringLiteralDoesNotSatisfyTestDiscovery"
+        };
+
+        public static void Verify()
+        {
+            try
+            {
+                VerifyProject();
+                Debug.Log(SuccessMarker);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("UA_NETWORK_BUILD_VERIFY_FAILED: " +
+                    exception.Message);
+                throw;
+            }
+        }
+
+        internal static void VerifyProject()
+        {
+            ValidateUnityVersion(Application.unityVersion);
+            string projectRoot = Directory.GetParent(Application.dataPath)
+                ?.FullName ?? throw new InvalidOperationException(
+                    "Unity project root is unavailable.");
+            ValidateProjectPackages(projectRoot);
+            ValidateBuildSettingsAndScenes();
+
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+            ValidateDeckAndRuleCoverage(deck.CardIds.Count,
+                deck.CardIds.Distinct(StringComparer.Ordinal), rules.CardIds);
+            ValidateProductionSnapshots(deck);
+
+            Assembly networkingAssembly = typeof(UANetworkCoordinator).Assembly;
+            Type[] wireTypes = networkingAssembly.GetTypes().Where(type =>
+                    type.Namespace == "FYP.UA.Networking" &&
+                    (type.Name.EndsWith("Dto", StringComparison.Ordinal) ||
+                     type.Name == "UARoomMessage" ||
+                     type.Name == "UAReconnectMessage"))
+                .Concat(typeof(PlayerSnapshot).Assembly.GetTypes().Where(
+                    type => type.IsPublic &&
+                        (type.Name.EndsWith("Snapshot",
+                             StringComparison.Ordinal) ||
+                         type == typeof(PlayerSnapshotEvent) ||
+                         type == typeof(MatchEvent))))
+                .Distinct().ToArray();
+            ValidateWireSurface(wireTypes);
+            ValidatePublicNetworkSurface(
+                networkingAssembly.GetExportedTypes());
+            ValidateReconnectPersistence(networkingAssembly.GetType(
+                "FYP.UA.Networking.UAReconnectService", true));
+
+            string[] commandTypes = typeof(MatchCommand).Assembly.GetTypes()
+                .Where(type => type.IsPublic && !type.IsAbstract &&
+                    type.IsSubclassOf(typeof(MatchCommand)))
+                .Select(type => type.Name).ToArray();
+            Type discriminatorType = networkingAssembly.GetType(
+                "FYP.UA.Networking.MatchCommandWireType", true);
+            ValidateCommandCoverage(commandTypes,
+                Enum.GetNames(discriminatorType));
+
+            Type roomType = networkingAssembly.GetType(
+                "FYP.UA.Networking.UARoomMessage", true);
+            Type reconnectType = networkingAssembly.GetType(
+                "FYP.UA.Networking.UAReconnectMessage", true);
+            Type mapperType = networkingAssembly.GetType(
+                "FYP.UA.Networking.NetworkDtoMapper", true);
+            int roomVersion = ReadDefaultVersion(roomType);
+            int reconnectVersion = ReadDefaultVersion(reconnectType);
+            int maximumPayload = (int)mapperType.GetField(
+                "MaximumPayloadBytes", BindingFlags.Public |
+                BindingFlags.Static).GetRawConstantValue();
+            string[] discoveredTests = DiscoverTestNames(projectRoot,
+                RequiredStrictTests.Concat(RequiredVerifierTests));
+            ValidateProtocolContract(roomVersion, reconnectVersion,
+                maximumPayload, discoveredTests);
+            ValidateVerifierTestDiscovery(discoveredTests);
+        }
+
+        internal static void ValidateUnityVersion(string actual)
+        {
+            if (actual == null || !actual.StartsWith(RequiredUnityVersion,
+                    StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    $"Unity version must start with {RequiredUnityVersion}; " +
+                    $"actual '{actual ?? "<null>"}'.");
+        }
+
+        internal static void ValidatePackageVersions(
+            IDictionary<string, string> manifest,
+            IDictionary<string, string> resolved)
+        {
+            foreach (KeyValuePair<string, string> required in RequiredPackages)
+            {
+                ValidatePackageSource("manifest", manifest, required);
+                ValidatePackageSource("resolved package info", resolved,
+                    required);
+            }
+        }
+
+        internal static void ValidateBuildScenePaths(
+            IEnumerable<string> scenePaths)
+        {
+            string[] actual = scenePaths?.ToArray() ?? Array.Empty<string>();
+            if (!actual.SequenceEqual(RequiredBuildScenes,
+                    StringComparer.Ordinal))
+                throw new InvalidOperationException(
+                    "Build Settings do not contain only the exact enabled " +
+                    "order required for the UA LAN build.");
+        }
+
+        internal static void ValidateRequiredComponentCounts(
+            IDictionary<string, int> componentCounts, string context)
+        {
+            if (componentCounts == null)
+                throw new InvalidOperationException(
+                    $"{context} component counts are unavailable.");
+            foreach (KeyValuePair<string, int> component in componentCounts)
+            {
+                if (component.Value != 1)
+                    throw new InvalidOperationException(
+                        $"{context} requires exactly one {component.Key}; " +
+                        $"found {component.Value}.");
+            }
+        }
+
+        internal static void ValidateSerializedReferences(
+            IDictionary<string, bool> references, string context)
+        {
+            if (references == null)
+                throw new InvalidOperationException(
+                    $"{context} serialized references are unavailable.");
+            foreach (KeyValuePair<string, bool> reference in references)
+            {
+                if (!reference.Value)
+                    throw new InvalidOperationException(
+                        $"{context} serialized reference is missing: " +
+                        reference.Key + ".");
+            }
+        }
+
+        internal static void ValidateDeckAndRuleCoverage(int totalCards,
+            IEnumerable<string> distinctDefinitions,
+            IEnumerable<string> coveredDefinitions)
+        {
+            if (totalCards != 50)
+                throw new InvalidOperationException(
+                    $"Production Eva Red deck must contain 50 cards; " +
+                    $"found {totalCards}.");
+            string[] distinct = (distinctDefinitions ?? Array.Empty<string>())
+                .Distinct(StringComparer.Ordinal).ToArray();
+            if (distinct.Length != 14)
+                throw new InvalidOperationException(
+                    "Production Eva Red deck must contain 14 distinct " +
+                    $"definitions; found {distinct.Length}.");
+            var covered = new HashSet<string>(coveredDefinitions ??
+                Array.Empty<string>(), StringComparer.Ordinal);
+            string[] missing = distinct.Where(id => !covered.Contains(id))
+                .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+            if (missing.Length != 0)
+                throw new InvalidOperationException(
+                    "Production exact typed rule coverage is missing: " +
+                    string.Join(", ", missing) + ".");
+        }
+
+        internal static void ValidatePrivacyViolationCounts(
+            IEnumerable<int> violationCounts)
+        {
+            int[] counts = violationCounts?.ToArray() ?? Array.Empty<int>();
+            if (counts.Length == 0 || counts.Any(count => count != 0))
+                throw new InvalidOperationException(
+                    "Snapshot privacy violation count must be zero for every " +
+                    "viewer and pending EffectSession sample.");
+        }
+
+        internal static void ValidateWireSurface(IEnumerable<Type> rootTypes)
+        {
+            foreach (Type type in rootTypes ?? Array.Empty<Type>())
+            {
+                foreach (MemberInfo member in SerializableMembers(type))
+                {
+                    Type memberType = MemberType(member);
+                    if (ContainsType(memberType, typeof(object)))
+                        throw new InvalidOperationException(
+                            $"Forbidden System.Object wire member: " +
+                            $"{type.FullName}.{member.Name}.");
+                    if (IsMutableDomainState(memberType))
+                        throw new InvalidOperationException(
+                            $"Mutable domain state is forbidden on the wire: " +
+                            $"{type.FullName}.{member.Name}.");
+                    if (member.Name.IndexOf("DeckOrder",
+                            StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        member.Name.Equals("CardIds",
+                            StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException(
+                            $"Deck order or full deck identity is forbidden: " +
+                            $"{type.FullName}.{member.Name}.");
+                }
+            }
+        }
+
+        internal static void ValidatePublicNetworkSurface(
+            IEnumerable<Type> exportedTypes)
+        {
+            foreach (Type type in exportedTypes ?? Array.Empty<Type>())
+            {
+                foreach (MemberInfo member in type.GetMembers(
+                    BindingFlags.Instance | BindingFlags.Static |
+                    BindingFlags.Public | BindingFlags.DeclaredOnly))
+                {
+                    Type memberType = MemberType(member);
+                    if (memberType == typeof(byte[]) ||
+                        member is MethodInfo method &&
+                        (method.ReturnType == typeof(byte[]) ||
+                         method.GetParameters().Any(parameter =>
+                             parameter.ParameterType == typeof(byte[]))))
+                        throw new InvalidOperationException(
+                            $"Public raw Byte[] surface is forbidden: " +
+                            $"{type.FullName}.{member.Name}.");
+                    if (member.Name.IndexOf("ClientId",
+                            StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        (memberType == typeof(ulong) ||
+                         member is MethodInfo clientMethod &&
+                         clientMethod.GetParameters().Any(parameter =>
+                             parameter.ParameterType == typeof(ulong))))
+                        throw new InvalidOperationException(
+                            $"Public NGO ClientId seam is forbidden: " +
+                            $"{type.FullName}.{member.Name}.");
+                }
+            }
+        }
+
+        internal static void ValidateReconnectPersistence(Type serviceType)
+        {
+            if (serviceType == null)
+                throw new InvalidOperationException(
+                    "Reconnect persistence type is unavailable.");
+            FieldInfo forbidden = serviceType.GetFields(
+                    BindingFlags.Instance | BindingFlags.Static |
+                    BindingFlags.Public | BindingFlags.NonPublic)
+                .FirstOrDefault(field =>
+                    field.FieldType == typeof(string) &&
+                    field.Name.IndexOf("token",
+                        StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    field.FieldType.Name.IndexOf("ReconnectGrant",
+                        StringComparison.Ordinal) >= 0);
+            if (forbidden != null)
+                throw new InvalidOperationException(
+                    $"Host-side raw reconnect token field is forbidden: " +
+                    $"{serviceType.FullName}.{forbidden.Name}.");
+        }
+
+        internal static void ValidateCommandCoverage(
+            IEnumerable<string> commandTypes,
+            IEnumerable<string> discriminators)
+        {
+            string[] commands = NormalizeNames(commandTypes);
+            string[] wire = NormalizeNames(discriminators);
+            string[] missingDiscriminators = commands.Except(wire,
+                StringComparer.Ordinal).ToArray();
+            string[] missingCommands = wire.Except(commands,
+                StringComparer.Ordinal).ToArray();
+            if (commands.Length != 21 || wire.Length != 21 ||
+                missingDiscriminators.Length != 0 ||
+                missingCommands.Length != 0)
+                throw new InvalidOperationException(
+                    "MatchCommand/DTO discriminator coverage must be exact " +
+                    "and contain 21 entries. Missing discriminator: " +
+                    string.Join(", ", missingDiscriminators) +
+                    "; missing command: " +
+                    string.Join(", ", missingCommands) + ".");
+        }
+
+        internal static void ValidateProtocolContract(int roomVersion,
+            int reconnectVersion, int maximumPayloadBytes,
+            IEnumerable<string> discoveredTestNames)
+        {
+            if (roomVersion != 1)
+                throw new InvalidOperationException(
+                    $"Room codec version must be 1; found {roomVersion}.");
+            if (reconnectVersion != 1)
+                throw new InvalidOperationException(
+                    "Reconnect codec version must be 1; found " +
+                    reconnectVersion + ".");
+            if (maximumPayloadBytes != RequiredMaximumPayloadBytes)
+                throw new InvalidOperationException(
+                    "Network maximum payload must be " +
+                    RequiredMaximumPayloadBytes + "; found " +
+                    maximumPayloadBytes + ".");
+            var discovered = new HashSet<string>(discoveredTestNames ??
+                Array.Empty<string>(), StringComparer.Ordinal);
+            string[] missing = RequiredStrictTests.Where(test =>
+                !discovered.Contains(test)).ToArray();
+            if (missing.Length != 0)
+                throw new InvalidOperationException(
+                    "Strict codec shape tests are not discoverable: " +
+                    string.Join(", ", missing) + ".");
+        }
+
+        internal static void ValidateVerifierTestDiscovery(
+            IEnumerable<string> discoveredTestNames)
+        {
+            var discovered = new HashSet<string>(discoveredTestNames ??
+                Array.Empty<string>(), StringComparer.Ordinal);
+            string[] missing = RequiredVerifierTests.Where(test =>
+                !discovered.Contains(test)).ToArray();
+            if (missing.Length != 0)
+                throw new InvalidOperationException(
+                    "Verifier failure-proof tests are not discoverable: " +
+                    string.Join(", ", missing) + ".");
+        }
+
+        private static void ValidateProjectPackages(string projectRoot)
+        {
+            JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(
+                projectRoot, "Packages", "manifest.json")));
+            JObject packageLock = JObject.Parse(File.ReadAllText(Path.Combine(
+                projectRoot, "Packages", "packages-lock.json")));
+            ValidatePackageVersions(
+                ReadPackageVersions(manifest["dependencies"] as JObject),
+                ReadPackageVersions(packageLock["dependencies"] as JObject,
+                    nestedVersion: true));
+        }
+
+        private static Dictionary<string, string> ReadPackageVersions(
+            JObject dependencies, bool nestedVersion = false)
+        {
+            if (dependencies == null)
+                return new Dictionary<string, string>();
+            return dependencies.Properties().ToDictionary(
+                property => property.Name,
+                property => nestedVersion
+                    ? (string)property.Value["version"]
+                    : (string)property.Value,
+                StringComparer.Ordinal);
+        }
+
+        private static void ValidateBuildSettingsAndScenes()
+        {
+            EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
+            if (settings.Any(scene => !scene.enabled))
+                throw new InvalidOperationException(
+                    "Build Settings contain a disabled scene; only the three " +
+                    "required enabled scenes are allowed.");
+            ValidateBuildScenePaths(settings.Select(scene => scene.path));
+            foreach (string path in RequiredBuildScenes)
+            {
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
+                    throw new InvalidOperationException(
+                        "Required scene asset is missing: " + path + ".");
+            }
+
+            SceneSetup[] previousSetup = EditorSceneManager
+                .GetSceneManagerSetup();
+            try
+            {
+                ValidateBootstrapScene();
+                ValidateBattleScene();
+                ValidateMissingScripts(RequiredBuildScenes[2]);
+            }
+            finally
+            {
+                if (previousSetup.Any(item => item.isLoaded))
+                    EditorSceneManager.RestoreSceneManagerSetup(previousSetup);
+                else
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
+                        NewSceneMode.Single);
+            }
+        }
+
+        private static void ValidateBootstrapScene()
+        {
+            Scene scene = OpenScene(RequiredBuildScenes[0]);
+            GameObject[] roots = scene.GetRootGameObjects();
+            ValidateMissingScripts(scene, RequiredBuildScenes[0]);
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(NetworkManager)] = Count<NetworkManager>(roots),
+                [nameof(UnityTransport)] = Count<UnityTransport>(roots),
+                [nameof(UANetworkBootstrapRuntimeOwner)] =
+                    Count<UANetworkBootstrapRuntimeOwner>(roots),
+                [nameof(UANetworkBootstrapUI)] =
+                    Count<UANetworkBootstrapUI>(roots),
+                [nameof(UACardDatabase)] = Count<UACardDatabase>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots)
+            }, "Bootstrap scene");
+
+            UANetworkBootstrapRuntimeOwner owner =
+                FindSingle<UANetworkBootstrapRuntimeOwner>(roots);
+            UANetworkBootstrapUI ui = FindSingle<UANetworkBootstrapUI>(roots);
+            NetworkManager manager = FindSingle<NetworkManager>(roots);
+            UnityTransport transport = FindSingle<UnityTransport>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, owner,
+                "networkManager", "unityTransport", "bootstrapUI",
+                "evaRedDeckJson", "cardDatabase");
+            AddSerializedReferences(references, ui,
+                "hostButton", "joinButton", "readyButton", "addressInput",
+                "portInput", "statusText");
+            references["NetworkManager.NetworkTransport"] =
+                manager.NetworkConfig?.NetworkTransport == transport;
+            ValidateSerializedReferences(references, "Bootstrap scene");
+
+            Type ownerType = typeof(UANetworkBootstrapRuntimeOwner);
+            if (ownerType.GetField("battleBinding", BindingFlags.Instance |
+                    BindingFlags.NonPublic)?.FieldType !=
+                    typeof(UANetworkBattleBinding) ||
+                ownerType.GetMethod("HandleSceneLoaded",
+                    BindingFlags.Instance | BindingFlags.NonPublic) == null)
+                throw new InvalidOperationException(
+                    "Bootstrap runtime owner network battle binding seam is " +
+                    "missing.");
+        }
+
+        private static void ValidateBattleScene()
+        {
+            Scene scene = OpenScene(RequiredBuildScenes[1]);
+            GameObject[] roots = scene.GetRootGameObjects();
+            ValidateMissingScripts(scene, RequiredBuildScenes[1]);
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(UABattlePresenter)] = Count<UABattlePresenter>(roots),
+                [nameof(UAInputCommandAdapter)] =
+                    Count<UAInputCommandAdapter>(roots),
+                [nameof(UAEffectSessionPresenter)] =
+                    Count<UAEffectSessionPresenter>(roots),
+                [nameof(UAInMemoryMatchHost)] =
+                    Count<UAInMemoryMatchHost>(roots)
+            }, "Battle Zone scene");
+
+            UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
+            UAInputCommandAdapter input =
+                FindSingle<UAInputCommandAdapter>(roots);
+            UAEffectSessionPresenter effect =
+                FindSingle<UAEffectSessionPresenter>(roots);
+            UAInMemoryMatchHost inMemory =
+                FindSingle<UAInMemoryMatchHost>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, presenter,
+                "inputAdapter", "effectSessionPresenter", "cardPrefab",
+                "definitionArtResolverProvider", "playerHand", "playerLife",
+                "playerRevealedLife", "playerFrontLine", "playerEnergyLine",
+                "playerOutside", "playerRemoved", "opponentHand",
+                "opponentLife", "opponentRevealedLife", "opponentFrontLine",
+                "opponentEnergyLine", "opponentOutside", "opponentRemoved",
+                "localActionPointsText", "opponentActionPointsText",
+                "matchStatusText", "eventLogText");
+            AddSerializedReferences(references, input,
+                "localCardTypeResolverProvider");
+            AddSerializedReferences(references, effect,
+                "sessionRoot", "sessionSummaryText", "inputAdapter",
+                "candidateRoot", "submitButton", "cancelButton");
+            AddSerializedReferences(references, inMemory,
+                "inputAdapter", "battlePresenter", "effectSessionPresenter");
+            SerializedObject hostSerialized = new SerializedObject(inMemory);
+            references["UAInMemoryMatchHost.disabled"] = !inMemory.enabled;
+            references["UAInMemoryMatchHost.allowInMemoryAuthority=false"] =
+                !hostSerialized.FindProperty("allowInMemoryAuthority").boolValue;
+            references["Presenter.inputAdapter exact"] =
+                ReadObjectReference(presenter, "inputAdapter") == input;
+            references["Presenter.effectSessionPresenter exact"] =
+                ReadObjectReference(presenter, "effectSessionPresenter") ==
+                effect;
+            references["Effect.inputAdapter exact"] =
+                ReadObjectReference(effect, "inputAdapter") == input;
+            ValidateSerializedReferences(references, "Battle Zone scene");
+        }
+
+        private static EvaRedDeckDefinition LoadProductionDeck()
+        {
+            TextAsset deckJson = AssetDatabase.LoadAssetAtPath<TextAsset>(
+                "Assets/Decks/UA/Eva Red.json");
+            if (deckJson == null)
+                throw new InvalidOperationException(
+                    "Production Eva Red.json is missing.");
+            GameObject databaseObject = new GameObject(
+                "UA build verifier card database");
+            try
+            {
+                UACardDatabase database =
+                    databaseObject.AddComponent<UACardDatabase>();
+                MethodInfo awake = typeof(UACardDatabase).GetMethod("Awake",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                awake?.Invoke(database, null);
+                if (database.Templates == null || database.Templates.Count == 0)
+                    throw new InvalidOperationException(
+                        "Production UACardDatabase loaded no templates.");
+                return EvaRedDeckLoader.Load(deckJson, database);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(databaseObject);
+            }
+        }
+
+        private static void ValidateProductionSnapshots(
+            EvaRedDeckDefinition deck)
+        {
+            MatchState state = MatchSetupEngine.Create(
+                "ua-build-verifier", deck, deck, 16016);
+            var counts = new List<int>();
+            for (int viewer = 0; viewer < 2; viewer++)
+            {
+                PlayerId player = new PlayerId(viewer);
+                PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                    state, player);
+                counts.Add(SnapshotPrivacyScanner.Scan(snapshot, state,
+                    player).Count);
+            }
+
+            CardState candidate = state.Player(0).Hand.First();
+            var pending = new EffectSessionState(
+                "ua-build-verifier-session", new PlayerId(0), 1,
+                new[] { candidate.TopInstanceId });
+            typeof(MatchState).GetProperty(nameof(MatchState
+                    .PendingEffectSession))?.SetValue(state, pending);
+            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            PlayerSnapshot nonOwner = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            if (owner.PendingEffectSession == null ||
+                nonOwner.PendingEffectSession != null)
+                throw new InvalidOperationException(
+                    "Pending EffectSession owner/non-owner visibility is " +
+                    "incorrect.");
+            counts.Add(SnapshotPrivacyScanner.Scan(owner, state,
+                new PlayerId(0)).Count);
+            counts.Add(SnapshotPrivacyScanner.Scan(nonOwner, state,
+                new PlayerId(1)).Count);
+            ValidatePrivacyViolationCounts(counts);
+        }
+
+        private static Scene OpenScene(string path)
+        {
+            Scene scene = EditorSceneManager.OpenScene(path,
+                OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+                throw new InvalidOperationException(
+                    "Failed to load required scene: " + path + ".");
+            return scene;
+        }
+
+        private static void ValidateMissingScripts(string path)
+        {
+            ValidateMissingScripts(OpenScene(path), path);
+        }
+
+        private static void ValidateMissingScripts(Scene scene, string path)
+        {
+            int missing = scene.GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Sum(transform => GameObjectUtility
+                    .GetMonoBehavioursWithMissingScriptCount(
+                        transform.gameObject));
+            if (missing != 0)
+                throw new InvalidOperationException(
+                    $"Scene {path} contains {missing} Missing Script " +
+                    "reference(s).");
+        }
+
+        private static int Count<T>(IEnumerable<GameObject> roots)
+            where T : Component
+        {
+            return roots.SelectMany(root =>
+                root.GetComponentsInChildren<T>(true)).Count();
+        }
+
+        private static T FindSingle<T>(IEnumerable<GameObject> roots)
+            where T : Component
+        {
+            return roots.SelectMany(root =>
+                root.GetComponentsInChildren<T>(true)).Single();
+        }
+
+        private static void AddSerializedReferences(
+            IDictionary<string, bool> references, UnityEngine.Object target,
+            params string[] propertyNames)
+        {
+            SerializedObject serialized = new SerializedObject(target);
+            foreach (string name in propertyNames)
+            {
+                SerializedProperty property = serialized.FindProperty(name);
+                references[target.GetType().Name + "." + name] =
+                    property != null && property.objectReferenceValue != null;
+            }
+        }
+
+        private static UnityEngine.Object ReadObjectReference(
+            UnityEngine.Object target, string propertyName)
+        {
+            return new SerializedObject(target).FindProperty(propertyName)
+                ?.objectReferenceValue;
+        }
+
+        private static int ReadDefaultVersion(Type messageType)
+        {
+            object instance = Activator.CreateInstance(messageType, true);
+            return (int)messageType.GetProperty("Version",
+                BindingFlags.Instance | BindingFlags.Public)
+                .GetValue(instance);
+        }
+
+        private static string[] DiscoverTestNames(string projectRoot,
+            IEnumerable<string> names)
+        {
+            string[] sources = Directory.GetFiles(Path.Combine(projectRoot,
+                    "Assets"), "*.cs", SearchOption.AllDirectories)
+                .Where(path => path.IndexOf(Path.DirectorySeparatorChar +
+                        "Tests" + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase) >= 0)
+                .Select(File.ReadAllText).ToArray();
+            return DiscoverAttributedTestNames(sources, names);
+        }
+
+        internal static string[] DiscoverAttributedTestNames(
+            IEnumerable<string> sources, IEnumerable<string> names)
+        {
+            string[] sourceArray = sources?.ToArray() ?? Array.Empty<string>();
+            return (names ?? Array.Empty<string>())
+                .Distinct(StringComparer.Ordinal)
+                .Where(name => !string.IsNullOrWhiteSpace(name) &&
+                    sourceArray.Any(source => source != null && Regex.IsMatch(
+                        source,
+                        @"\[(?:Test|UnityTest)(?:\([^\]]*\))?\]\s*" +
+                        @"(?:public|internal|private|protected)?\s*" +
+                        @"(?:static\s+)?(?:void|IEnumerator|" +
+                        @"System\.Collections\.IEnumerator)\s+" +
+                        Regex.Escape(name) + @"\s*\(",
+                        RegexOptions.CultureInvariant)))
+                .ToArray();
+        }
+
+        private static void ValidatePackageSource(string source,
+            IDictionary<string, string> actual,
+            KeyValuePair<string, string> required)
+        {
+            string version = null;
+            if (actual == null || !actual.TryGetValue(required.Key,
+                    out version) || !string.Equals(version,
+                    required.Value, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    $"{source} package {required.Key} must be " +
+                    $"{required.Value}; found '{version ?? "<missing>"}'.");
+        }
+
+        private static IEnumerable<MemberInfo> SerializableMembers(Type type)
+        {
+            return type.GetMembers(BindingFlags.Instance |
+                    BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(member => member is FieldInfo ||
+                    member is PropertyInfo);
+        }
+
+        private static Type MemberType(MemberInfo member)
+        {
+            return member is FieldInfo field ? field.FieldType :
+                member is PropertyInfo property ? property.PropertyType : null;
+        }
+
+        private static bool ContainsType(Type candidate, Type forbidden)
+        {
+            if (candidate == null)
+                return false;
+            if (candidate == forbidden)
+                return true;
+            return candidate.IsArray
+                ? ContainsType(candidate.GetElementType(), forbidden)
+                : candidate.IsGenericType && candidate.GetGenericArguments()
+                    .Any(argument => ContainsType(argument, forbidden));
+        }
+
+        private static bool IsMutableDomainState(Type candidate)
+        {
+            if (candidate == null)
+                return false;
+            if (candidate.IsArray)
+                return IsMutableDomainState(candidate.GetElementType());
+            if (candidate.IsGenericType && candidate.GetGenericArguments()
+                .Any(IsMutableDomainState))
+                return true;
+            return candidate.Namespace == "FYP.UA.MatchCore" &&
+                candidate.Name.EndsWith("State", StringComparison.Ordinal);
+        }
+
+        private static string[] NormalizeNames(IEnumerable<string> names)
+        {
+            return (names ?? Array.Empty<string>())
+                .Select(name => name != null &&
+                        name.EndsWith("Command", StringComparison.Ordinal)
+                    ? name.Substring(0, name.Length - "Command".Length)
+                    : name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+        }
+    }
+}

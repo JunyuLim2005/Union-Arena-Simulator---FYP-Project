@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+
+namespace FYP.UA.EditorTests
+{
+    public sealed class UANetworkBuildVerifierTests
+    {
+        private const string VerifierTypeName =
+            "FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor";
+
+        [Test]
+        public void PublicStaticVerifyEntryPointIsDiscoverable()
+        {
+            Type verifier = Type.GetType(VerifierTypeName, false);
+
+            Assert.That(verifier, Is.Not.Null,
+                "Task 16 requires the Editor build verifier type.");
+            MethodInfo verify = verifier.GetMethod("Verify",
+                BindingFlags.Public | BindingFlags.Static);
+            Assert.That(verify, Is.Not.Null);
+            Assert.That(verify.ReturnType, Is.EqualTo(typeof(void)));
+            Assert.That(verify.GetParameters(), Is.Empty);
+        }
+
+        [Test]
+        public void WrongUnityVersionFailsClosed()
+        {
+            AssertFailure("ValidateUnityVersion",
+                new object[] { "6000.3.8f1" }, "6000.3.9f1");
+            AssertPass("ValidateUnityVersion",
+                new object[] { "6000.3.9f1" });
+        }
+
+        [Test]
+        public void WrongManifestOrResolvedPackageFailsClosed()
+        {
+            Dictionary<string, string> expected = ExpectedPackages();
+            var wrongManifest = new Dictionary<string, string>(expected)
+            {
+                ["com.unity.transport"] = "2.5.0"
+            };
+
+            AssertFailure("ValidatePackageVersions",
+                new object[] { wrongManifest, expected },
+                "com.unity.transport");
+            AssertFailure("ValidatePackageVersions",
+                new object[] { expected, wrongManifest },
+                "com.unity.transport");
+            AssertPass("ValidatePackageVersions",
+                new object[] { expected, expected });
+        }
+
+        [Test]
+        public void WrongBuildSceneOrderFailsClosed()
+        {
+            string[] expected = ExpectedScenes();
+            string[] wrong = { expected[1], expected[0], expected[2] };
+
+            AssertFailure("ValidateBuildScenePaths",
+                new object[] { wrong }, "exact enabled order");
+            AssertPass("ValidateBuildScenePaths",
+                new object[] { expected });
+        }
+
+        [Test]
+        public void MissingOrDuplicateRequiredComponentFailsClosed()
+        {
+            var correct = new Dictionary<string, int>
+            {
+                ["NetworkManager"] = 1,
+                ["UnityTransport"] = 1,
+                ["UANetworkBootstrapRuntimeOwner"] = 1,
+                ["Canvas"] = 1,
+                ["EventSystem"] = 1
+            };
+            var missing = new Dictionary<string, int>(correct)
+            {
+                ["UnityTransport"] = 0
+            };
+            var duplicate = new Dictionary<string, int>(correct)
+            {
+                ["Canvas"] = 2
+            };
+
+            AssertFailure("ValidateRequiredComponentCounts",
+                new object[] { missing, "Bootstrap" }, "UnityTransport");
+            AssertFailure("ValidateRequiredComponentCounts",
+                new object[] { duplicate, "Bootstrap" }, "Canvas");
+            AssertPass("ValidateRequiredComponentCounts",
+                new object[] { correct, "Bootstrap" });
+        }
+
+        [Test]
+        public void MissingSerializedReferenceFailsClosed()
+        {
+            var correct = new Dictionary<string, bool>
+            {
+                ["presenter.inputAdapter"] = true,
+                ["presenter.effectSessionPresenter"] = true,
+                ["effect.inputAdapter"] = true
+            };
+            var missing = new Dictionary<string, bool>(correct)
+            {
+                ["effect.inputAdapter"] = false
+            };
+
+            AssertFailure("ValidateSerializedReferences",
+                new object[] { missing, "Battle" }, "effect.inputAdapter");
+            AssertPass("ValidateSerializedReferences",
+                new object[] { correct, "Battle" });
+        }
+
+        [Test]
+        public void WrongDeckCountOrExactRuleCoverageFailsClosed()
+        {
+            string[] definitions = Enumerable.Range(0, 14)
+                .Select(index => "card-" + index).ToArray();
+
+            AssertFailure("ValidateDeckAndRuleCoverage",
+                new object[] { 49, definitions, definitions },
+                "50 cards");
+            AssertFailure("ValidateDeckAndRuleCoverage",
+                new object[] { 50, definitions,
+                    definitions.Take(13).ToArray() },
+                "card-13");
+            AssertPass("ValidateDeckAndRuleCoverage",
+                new object[] { 50, definitions, definitions });
+        }
+
+        [Test]
+        public void AnyPrivacyViolationFailsClosed()
+        {
+            AssertFailure("ValidatePrivacyViolationCounts",
+                new object[] { new[] { 0, 1, 0, 0 } },
+                "privacy violation");
+            AssertPass("ValidatePrivacyViolationCounts",
+                new object[] { new[] { 0, 0, 0, 0 } });
+        }
+
+        [Test]
+        public void ForbiddenWireObjectAndPublicRawBytesFailClosed()
+        {
+            AssertFailure("ValidateWireSurface",
+                new object[] { new[] { typeof(ForbiddenObjectWire) } },
+                "System.Object");
+            AssertFailure("ValidatePublicNetworkSurface",
+                new object[] { new[] { typeof(ForbiddenPublicBytes) } },
+                "Byte[]");
+            AssertPass("ValidateWireSurface",
+                new object[] { new[] { typeof(SafeWire) } });
+        }
+
+        [Test]
+        public void PublicNgoClientIdSeamFailsClosed()
+        {
+            AssertFailure("ValidatePublicNetworkSurface",
+                new object[] { new[] { typeof(ForbiddenPublicClientId) } },
+                "ClientId");
+        }
+
+        [Test]
+        public void HostPersistedRawReconnectTokenFailsClosed()
+        {
+            AssertFailure("ValidateReconnectPersistence",
+                new object[] { typeof(ForbiddenPersistedReconnectToken) },
+                "reconnectToken");
+            AssertPass("ValidateReconnectPersistence",
+                new object[] { typeof(SafeReconnectPersistence) });
+        }
+
+        [Test]
+        public void MissingCommandOrDiscriminatorFailsClosed()
+        {
+            string[] commands = Enumerable.Range(1, 21)
+                .Select(index => "Command" + index).ToArray();
+            string[] missing = commands.Take(20).ToArray();
+
+            AssertFailure("ValidateCommandCoverage",
+                new object[] { commands, missing }, "Command21");
+            AssertFailure("ValidateCommandCoverage",
+                new object[] { missing, commands }, "Command21");
+            AssertPass("ValidateCommandCoverage",
+                new object[] { commands, commands });
+        }
+
+        [Test]
+        public void WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed()
+        {
+            string[] requiredTests =
+            {
+                "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+                "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
+                "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
+                "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
+                "FullProductionSeamCompletesFaultedLanMatchAndEndsSafely"
+            };
+
+            AssertFailure("ValidateProtocolContract",
+                new object[] { 2, 1, 256 * 1024, requiredTests },
+                "Room codec version");
+            AssertFailure("ValidateProtocolContract",
+                new object[] { 1, 1, 128, requiredTests },
+                "maximum payload");
+            AssertFailure("ValidateProtocolContract",
+                new object[] { 1, 1, 256 * 1024,
+                    requiredTests.Take(3).ToArray() },
+                requiredTests[3]);
+            AssertPass("ValidateProtocolContract",
+                new object[] { 1, 1, 256 * 1024, requiredTests });
+        }
+
+        [Test]
+        public void MissingVerifierFailureProofFailsClosed()
+        {
+            string[] required = RequiredVerifierTests();
+
+            AssertFailure("ValidateVerifierTestDiscovery",
+                new object[] { required.Take(required.Length - 1).ToArray() },
+                required.Last());
+            AssertPass("ValidateVerifierTestDiscovery",
+                new object[] { required });
+        }
+
+        [Test]
+        public void StringLiteralDoesNotSatisfyTestDiscovery()
+        {
+            MethodInfo method = VerifierMethod("DiscoverAttributedTestNames");
+            string[] sources =
+            {
+                "private const string FakeOnly = \"FakeOnly\";",
+                "[Test] public void ActualTest() { }",
+                "[UnityTest] public IEnumerator ActualCoroutine() { yield break; }"
+            };
+
+            var discovered = (string[])method.Invoke(null, new object[]
+            {
+                sources,
+                new[] { "FakeOnly", "ActualTest", "ActualCoroutine" }
+            });
+
+            Assert.That(discovered,
+                Is.EqualTo(new[] { "ActualTest", "ActualCoroutine" }));
+        }
+
+        [Test]
+        public void CurrentProjectPassesEveryCollectedInvariant()
+        {
+            MethodInfo verifyProject = VerifierMethod("VerifyProject");
+
+            Assert.DoesNotThrow(() => verifyProject.Invoke(null, null));
+        }
+
+        private static Dictionary<string, string> ExpectedPackages()
+        {
+            return new Dictionary<string, string>
+            {
+                ["com.unity.netcode.gameobjects"] = "2.7.0",
+                ["com.unity.transport"] = "2.6.0",
+                ["com.unity.multiplayer.playmode"] = "1.3.3",
+                ["com.unity.multiplayer.tools"] = "2.2.6"
+            };
+        }
+
+        private static string[] ExpectedScenes()
+        {
+            return new[]
+            {
+                "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Battle Zone.unity",
+                "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+            };
+        }
+
+        private static string[] RequiredVerifierTests()
+        {
+            return new[]
+            {
+                "WrongUnityVersionFailsClosed",
+                "WrongManifestOrResolvedPackageFailsClosed",
+                "WrongBuildSceneOrderFailsClosed",
+                "MissingOrDuplicateRequiredComponentFailsClosed",
+                "MissingSerializedReferenceFailsClosed",
+                "WrongDeckCountOrExactRuleCoverageFailsClosed",
+                "AnyPrivacyViolationFailsClosed",
+                "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+                "PublicNgoClientIdSeamFailsClosed",
+                "HostPersistedRawReconnectTokenFailsClosed",
+                "MissingCommandOrDiscriminatorFailsClosed",
+                "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
+                "StringLiteralDoesNotSatisfyTestDiscovery"
+            };
+        }
+
+        private static void AssertPass(string methodName, object[] arguments)
+        {
+            MethodInfo method = VerifierMethod(methodName);
+            Assert.DoesNotThrow(() => method.Invoke(null, arguments),
+                methodName);
+        }
+
+        private static void AssertFailure(string methodName,
+            object[] arguments, string expectedReason)
+        {
+            MethodInfo method = VerifierMethod(methodName);
+            TargetInvocationException invocation = Assert.Throws<
+                TargetInvocationException>(() =>
+                    method.Invoke(null, arguments), methodName);
+            Assert.That(invocation.InnerException,
+                Is.TypeOf<InvalidOperationException>());
+            Assert.That(invocation.InnerException.Message,
+                Does.Contain(expectedReason).IgnoreCase);
+        }
+
+        private static MethodInfo VerifierMethod(string methodName)
+        {
+            Type verifier = Type.GetType(VerifierTypeName, true);
+            MethodInfo method = verifier.GetMethod(methodName,
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null,
+                "Missing verifier contract: " + methodName);
+            return method;
+        }
+
+        public sealed class ForbiddenObjectWire
+        {
+            public object Payload;
+        }
+
+        public sealed class SafeWire
+        {
+            public int Version;
+            public string Status;
+        }
+
+        public sealed class ForbiddenPublicBytes
+        {
+            public byte[] Payload { get; set; }
+        }
+
+        public sealed class ForbiddenPublicClientId
+        {
+            public ulong ClientId { get; set; }
+        }
+
+        private sealed class ForbiddenPersistedReconnectToken
+        {
+#pragma warning disable 649
+            private string reconnectToken;
+#pragma warning restore 649
+        }
+
+        private sealed class SafeReconnectPersistence
+        {
+#pragma warning disable 649
+            private byte[] verificationHash;
+#pragma warning restore 649
+        }
+    }
+}

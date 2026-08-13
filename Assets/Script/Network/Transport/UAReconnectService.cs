@@ -15,7 +15,7 @@ namespace FYP.UA.Networking
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
     }
 
-    public readonly struct ReconnectGrant
+    internal readonly struct ReconnectGrant
     {
         internal ReconnectGrant(PlayerId player, string token, TimeSpan ttl)
         {
@@ -29,7 +29,7 @@ namespace FYP.UA.Networking
         public TimeSpan Ttl { get; }
     }
 
-    public readonly struct ReconnectResult
+    internal readonly struct ReconnectResult
     {
         internal ReconnectResult(bool accepted, PlayerId player,
             ulong clientId, ReconnectGrant nextGrant)
@@ -49,7 +49,7 @@ namespace FYP.UA.Networking
             false, default, 0, default);
     }
 
-    public sealed class UAReconnectService
+    internal sealed class UAReconnectService
     {
         private const int TokenBytes = 16;
         private readonly IUAReconnectClock clock;

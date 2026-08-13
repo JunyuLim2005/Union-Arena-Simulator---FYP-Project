@@ -18,7 +18,7 @@ namespace FYP.UA.Presentation
         [SerializeField] private Button readyButton;
         [SerializeField] private InputField addressInput;
         [SerializeField] private InputField portInput;
-        [SerializeField] private Text statusText;
+        [SerializeField] private UnityEngine.Object statusText;
 
         private IUANetworkBootstrapSession session;
         private Action loadBattleScene;
@@ -75,8 +75,8 @@ namespace FYP.UA.Presentation
             if (addressInput != null && string.IsNullOrEmpty(addressInput.text))
                 addressInput.text = "127.0.0.1";
             RefreshReady();
-            if (statusText != null && string.IsNullOrEmpty(statusText.text))
-                statusText.text = "未连接";
+            if (statusText != null && string.IsNullOrEmpty(GetText(statusText)))
+                SetText(statusText, "未连接");
         }
 
         private void OnHostClicked()
@@ -156,8 +156,27 @@ namespace FYP.UA.Presentation
 
         private void SetStatus(string status)
         {
-            if (statusText != null)
-                statusText.text = status ?? string.Empty;
+            SetText(statusText, status ?? string.Empty);
+        }
+
+        private static void SetText(UnityEngine.Object target, string value)
+        {
+            if (target == null)
+                return;
+            System.Reflection.PropertyInfo property = target.GetType()
+                .GetProperty("text");
+            if (property != null && property.CanWrite &&
+                property.PropertyType == typeof(string))
+                property.SetValue(target, value);
+        }
+
+        private static string GetText(UnityEngine.Object target)
+        {
+            if (target == null)
+                return null;
+            System.Reflection.PropertyInfo property = target.GetType()
+                .GetProperty("text");
+            return property?.GetValue(target) as string;
         }
 
         private void UnsubscribeSession()

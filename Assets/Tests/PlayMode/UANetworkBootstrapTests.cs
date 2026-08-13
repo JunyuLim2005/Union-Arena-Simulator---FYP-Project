@@ -5,6 +5,7 @@ using System.Reflection;
 using FYP.UA.MatchCore;
 using FYP.UA.Presentation;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -477,10 +478,10 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(GetField<UnityEngine.Object>(ui[0], field),
                     Is.Not.Null, field);
             }
-            Text status = GetField<Text>(ui[0], "statusText");
-            Text[] statusTexts = SceneManager.GetActiveScene()
+            TMP_Text status = GetField<TMP_Text>(ui[0], "statusText");
+            TMP_Text[] statusTexts = SceneManager.GetActiveScene()
                 .GetRootGameObjects().SelectMany(root =>
-                    root.GetComponentsInChildren<Text>(true))
+                    root.GetComponentsInChildren<TMP_Text>(true))
                 .Where(text => text.gameObject.name == "Status").ToArray();
             Assert.That(statusTexts, Has.Length.EqualTo(1),
                 "Bootstrap must render connection state with one text only.");

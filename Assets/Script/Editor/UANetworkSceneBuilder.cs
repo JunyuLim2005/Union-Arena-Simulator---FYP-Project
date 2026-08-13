@@ -35,6 +35,11 @@ namespace FYP.UA.Editor
             if (font == null)
                 throw new InvalidOperationException(
                     "NotoSansJP UI font was not found.");
+            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                UiTmpFontPath);
+            if (tmpFont == null)
+                throw new InvalidOperationException(
+                    "NotoSansJP TMP font was not found.");
 
             GameObject networkObject = new GameObject("UA Network Runtime");
             UnityTransport transport =
@@ -70,10 +75,10 @@ namespace FYP.UA.Editor
             Button ready = CreateButton(canvas.transform, "Ready", "准备",
                 font, new Vector2(190f, 30f));
             ready.interactable = false;
-            Text status = CreateText(canvas.transform, "Status",
-                "未连接", font, 20, new Vector2(0f, -70f),
+            TMP_Text status = CreateTmpText(canvas.transform, "Status",
+                "未连接", tmpFont, 20f, new Vector2(0f, -70f),
                 new Vector2(700f, 120f));
-            status.alignment = TextAnchor.UpperCenter;
+            status.alignment = TextAlignmentOptions.Top;
 
             UANetworkBootstrapUI ui = canvas.gameObject
                 .AddComponent<UANetworkBootstrapUI>();
@@ -128,14 +133,35 @@ namespace FYP.UA.Editor
                 .SelectMany(root => root.GetComponentsInChildren<
                     UANetworkBootstrapUI>(true)).Single();
             SerializedObject serialized = new SerializedObject(ui);
-            Text status = serialized.FindProperty("statusText")
-                .objectReferenceValue as Text;
-            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
-            if (status == null || font == null)
+            SerializedProperty statusProperty = serialized.FindProperty(
+                "statusText");
+            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                UiTmpFontPath);
+            if (tmpFont == null)
                 throw new InvalidOperationException(
-                    "Bootstrap status text or NotoSansJP font is missing.");
-            status.font = font;
+                    "NotoSansJP TMP font is missing.");
+            TMP_Text status = statusProperty.objectReferenceValue as TMP_Text;
+            if (status == null)
+            {
+                Text legacyStatus = statusProperty.objectReferenceValue as Text;
+                if (legacyStatus == null)
+                    throw new InvalidOperationException(
+                        "Bootstrap status text is missing.");
+                GameObject statusObject = legacyStatus.gameObject;
+                string text = legacyStatus.text;
+                Color color = legacyStatus.color;
+                float fontSize = legacyStatus.fontSize;
+                UnityEngine.Object.DestroyImmediate(legacyStatus);
+                status = statusObject.AddComponent<TextMeshProUGUI>();
+                status.text = text;
+                status.color = color;
+                status.fontSize = fontSize;
+                status.alignment = TextAlignmentOptions.Top;
+                statusProperty.objectReferenceValue = status;
+            }
+            status.font = tmpFont;
             status.raycastTarget = false;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
                 throw new InvalidOperationException(
                     "Failed to save Bootstrap status font.");
@@ -292,9 +318,28 @@ namespace FYP.UA.Editor
             return text;
         }
 
+        private static TextMeshProUGUI CreateTmpText(Transform parent,
+            string name, string value, TMP_FontAsset font, float size,
+            Vector2 position, Vector2 dimensions)
+        {
+            GameObject gameObject = new GameObject(name,
+                typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+            TextMeshProUGUI text = gameObject.GetComponent<TextMeshProUGUI>();
+            text.font = font;
+            text.fontSize = size;
+            text.text = value;
+            text.color = Color.white;
+            return text;
+        }
+
         private static void BindUi(UANetworkBootstrapUI ui, Button host,
             Button join, Button ready, InputField address, InputField port,
-            Text status)
+            UnityEngine.Object status)
         {
             SerializedObject serialized = new SerializedObject(ui);
             serialized.FindProperty("hostButton").objectReferenceValue = host;

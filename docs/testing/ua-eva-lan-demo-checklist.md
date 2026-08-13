@@ -58,19 +58,21 @@ Host IPv4：`________________`  Client IPv4：`________________`
 - Raid 卡：`UAPR/EVA-1-079UR エヴァンゲリオン初号機 疑似シン化`；基底：`UA44BT/EVA-1-074U 碇 シンジ`
 - 带 Impact 的攻击者：`UAPR/EVA-1-079UR`（0 张裏向き层时 Impact 3）
 - 带 Nullify Impact 的防御者：`UA44BT/EVA-1-071R 綾波 レイ`
-- 可一次造成多张 life damage 的攻击者：`________________`
+- 可一次造成多张 life damage 的攻击者：`UAPR/EVA-1-079UR`。保持它为 0 张暗置附件，让一个**不带 Nullify Impact 且 BP 低于它**的 blocker 阻挡；079 赢得角色战后由 Impact 3 产生多张 life 候选。
 - 预期会从 life 触发的 Final：`UA44BT/EVA-1-100U 笑えばいいと思うよ`
+
+当前 production UI 的 setup 快捷键是固定选择，不是二选一界面：`Enter` 发送“保留起手”（`redraw=false`），`Space` 发送“额外抽一张”（`draw=true`）。当前 UI **不支持** `redraw=true`（重抽）或 `draw=false`（不额外抽）；这两个分支只能引用自动化 engine/command 测试证据，不能在本轮实体 UI 验收中声称已操作通过。`Switch Phase Button` 只发送推进阶段命令，不能回答 mulligan/额外抽牌决定；存在 pending decision 时其推进功能不可用，必须先用对应快捷键完成决定。
 
 逐步执行：
 
-- [ ] setup/mulligan：两端分别选择保留或重抽；第二位完成后，revision 前进且进入第一位玩家回合。
-- [ ] Start/额外抽牌：使用 `Switch Phase Button` 推进；出现额外抽牌选择时明确选择抽或不抽。
+- [ ] setup/mulligan：轮到各自决定时，两端依次按 `Enter`，固定选择保留起手（`redraw=false`）；第二位完成后，revision 前进且进入第一位玩家回合。不要记录“重抽”实体 PASS，当前 UI 没有该入口。
+- [ ] Start/额外抽牌：先用 `Switch Phase Button` 推进到产生额外抽牌 pending decision；轮到决定的玩家按 `Space`，固定选择额外抽一张（`draw=true`）。pending decision 未完成时不要继续点 `Switch Phase Button`，它只推进阶段且此时不可用。不要记录“不额外抽”实体 PASS，当前 UI 没有该入口。
 - [ ] Main 出牌：从手牌拖到正确区域，确认 AP 只扣一次；Client 与 Host 看到同一公开场面。
 - [ ] Raid：先让满足名称/条件的基底在场，再从手牌把 Raid 卡拖到该基底；记录 Raid 结果与公开事件。
 - [ ] Move：在 Move 阶段把至少一张卡在 Energy Line 与 Front Line 之间移动；两端区域与 revision 一致。
 - [ ] Attack/block：攻击方在 Attack 阶段点击已激活的 Front Line 卡；防守方点击合法 blocker；另一次攻击点击明确的 `跳过阻挡` 按钮（只应在本地玩家处于 AwaitingBlock 时可用）。
-- [ ] Impact/Nullify：用带 Impact 的攻击者进攻，由带 Nullify Impact 的防御者 block；预期该次 Impact life damage 被压制。
-- [ ] multi-life：让一次攻击产生两张或更多 life 候选；在权威选择窗口选择对应候选，确认两端显示相同的候选数量与 resolution 次序。
+- [ ] Impact/Nullify（独立攻击 A）：用 `UAPR/EVA-1-079UR` 进攻，由 `UA44BT/EVA-1-071R` block；预期这一次攻击的 Impact life damage 被 Nullify Impact 压制。不要用这次攻击验收 multi-life。
+- [ ] multi-life（独立攻击 B）：让 0 张暗置附件的 `UAPR/EVA-1-079UR` 攻击，并由一个不带 Nullify Impact、BP 较低的角色 block；079 赢得角色战后应以 Impact 3 产生多张 life 候选。在权威选择窗口选择候选，确认两端显示相同数量与 resolution 次序。
 - [ ] Trigger/Final：从 life 出现 Trigger/Final 时，在选择窗口中按显示的 opaque candidate 选择/排序；非 owner 端不得看到隐藏 definition。
 - [ ] win：继续合法操作直到胜负产生；记录胜者，并核对 Host/Client 的最终 revision、生命与公开区域一致。
 

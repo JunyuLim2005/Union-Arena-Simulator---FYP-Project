@@ -132,6 +132,59 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.Status.text, Does.Contain("正在重连"));
         }
 
+        [Test]
+        public void MulliganDialogShowsForLocalPlayerAndEmitsRedrawOrKeep()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+
+            var localMulligan = new PendingDecisionSnapshot(
+                DecisionKind.Mulligan, new PlayerId(0));
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                decision: localMulligan));
+
+            GameObject dialog = GetField<GameObject>(fixture.Presenter,
+                "mulliganDialog");
+            Assert.That(dialog, Is.Not.Null,
+                "Local Mulligan pending must create the decision dialog.");
+            Assert.That(dialog.activeSelf, Is.True);
+            Button redraw = GetField<Button>(fixture.Presenter,
+                "mulliganRedrawButton");
+            Button keep = GetField<Button>(fixture.Presenter,
+                "mulliganKeepButton");
+            Assert.That(redraw, Is.Not.Null);
+            Assert.That(keep, Is.Not.Null);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(
+                    DecisionKind.Mulligan, new PlayerId(1))));
+            Assert.That(dialog.activeSelf, Is.False,
+                "Opponent Mulligan decision must hide the local dialog.");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                decision: localMulligan));
+            Assert.That(dialog.activeSelf, Is.True);
+            redraw.onClick.Invoke();
+            keep.onClick.Invoke();
+            Assert.That(commands.Select(command => command.CommandType),
+                Is.EqualTo(new[]
+                {
+                    MatchCommandType.DecideMulligan,
+                    MatchCommandType.DecideMulligan
+                }));
+            Assert.That(commands.OfType<DecideMulliganCommand>()
+                .Select(command => command.Redraw),
+                Is.EqualTo(new[] { true, false }));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1)));
+            Assert.That(dialog.activeSelf, Is.False,
+                "Resolved decisions must hide the dialog.");
+        }
+
         [UnityTest]
         public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
         {

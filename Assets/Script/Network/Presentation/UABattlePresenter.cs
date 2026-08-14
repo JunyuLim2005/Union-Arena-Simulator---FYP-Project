@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FYP.UA.MatchCore;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -56,6 +57,9 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
+    private GameObject mulliganDialog;
+    private Button mulliganRedrawButton;
+    private Button mulliganKeepButton;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -144,6 +148,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             eventIndex = -1;
         }
         UpdateStatus(snapshot);
+        UpdateMulliganDialog(snapshot);
         UpdatePassBlock(snapshot);
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
@@ -391,6 +396,147 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (canPassBlock)
             inputAdapter?.RequestPassBlock();
+    }
+
+    private void UpdateMulliganDialog(PlayerSnapshot snapshot)
+    {
+        bool shouldShow = snapshot.PendingDecision != null &&
+            snapshot.PendingDecision.Kind == DecisionKind.Mulligan &&
+            snapshot.PendingDecision.Player.Value == localPlayerSeat &&
+            snapshot.Outcome == MatchOutcome.InProgress;
+        if (shouldShow)
+        {
+            if (mulliganDialog == null)
+                CreateMulliganDialog();
+            if (mulliganDialog != null)
+            {
+                mulliganDialog.SetActive(true);
+                mulliganDialog.transform.SetAsLastSibling();
+            }
+        }
+        else if (mulliganDialog != null)
+        {
+            mulliganDialog.SetActive(false);
+        }
+    }
+
+    private void CreateMulliganDialog()
+    {
+        Canvas canvas = CanvasOf(matchStatusText) ??
+            CanvasOf(eventLogText) ??
+            GetComponentInParent<Canvas>() ??
+            FindFirstObjectByType<Canvas>();
+        Transform host = canvas != null ? canvas.transform : transform;
+
+        mulliganDialog = new GameObject("Mulligan Dialog",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        RectTransform dialogRect = (RectTransform)mulliganDialog.transform;
+        dialogRect.SetParent(host, false);
+        dialogRect.anchorMin = Vector2.zero;
+        dialogRect.anchorMax = Vector2.one;
+        dialogRect.offsetMin = Vector2.zero;
+        dialogRect.offsetMax = Vector2.zero;
+        mulliganDialog.GetComponent<Image>().color =
+            new Color(0f, 0f, 0f, 0.72f);
+
+        GameObject panel = new GameObject("Panel", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image));
+        RectTransform panelRect = (RectTransform)panel.transform;
+        panelRect.SetParent(mulliganDialog.transform, false);
+        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.sizeDelta = new Vector2(700f, 420f);
+        panel.GetComponent<Image>().color =
+            new Color(0.10f, 0.12f, 0.18f, 1f);
+
+        TextMeshProUGUI title = CreateDialogLabel(panel.transform, "Title");
+        RectTransform titleRect = (RectTransform)title.transform;
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -28f);
+        titleRect.sizeDelta = new Vector2(-32f, 58f);
+        title.text = "是否重新抽取初始手牌？";
+        title.fontSize = 40f;
+
+        TextMeshProUGUI description = CreateDialogLabel(panel.transform,
+            "Description");
+        RectTransform descriptionRect = (RectTransform)description.transform;
+        descriptionRect.anchorMin = new Vector2(0f, 1f);
+        descriptionRect.anchorMax = new Vector2(1f, 1f);
+        descriptionRect.pivot = new Vector2(0.5f, 1f);
+        descriptionRect.anchoredPosition = new Vector2(0f, -110f);
+        descriptionRect.sizeDelta = new Vector2(-64f, 130f);
+        description.text =
+            "选择重新抽取后，将当前 7 张手牌洗回牌库，并重新抽取 7 张。";
+        description.fontSize = 28f;
+
+        mulliganRedrawButton = CreateDialogButton(panel.transform,
+            "Redraw Button", "重新抽取 7 张",
+            new Color(0.80f, 0.22f, 0.18f, 1f),
+            new Vector2(-178f, -272f));
+        mulliganKeepButton = CreateDialogButton(panel.transform,
+            "Keep Button", "保留手牌",
+            new Color(0.24f, 0.28f, 0.38f, 1f),
+            new Vector2(178f, -272f));
+        mulliganRedrawButton.onClick.AddListener(
+            () => HandleMulliganChoice(true));
+        mulliganKeepButton.onClick.AddListener(
+            () => HandleMulliganChoice(false));
+    }
+
+    private void HandleMulliganChoice(bool redraw)
+    {
+        inputAdapter?.RequestInitialization(redraw);
+    }
+
+    private static Canvas CanvasOf(UnityEngine.Object target)
+    {
+        if (target is Component component)
+            return component.GetComponentInParent<Canvas>();
+        if (target is GameObject gameObject)
+            return gameObject.GetComponentInParent<Canvas>();
+        return null;
+    }
+
+    private static TextMeshProUGUI CreateDialogLabel(
+        Transform parent, string name)
+    {
+        GameObject labelObject = new GameObject(name, typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(parent, false);
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        return label;
+    }
+
+    private static Button CreateDialogButton(Transform parent, string name,
+        string caption, Color color, Vector2 anchoredPosition)
+    {
+        GameObject buttonObject = new GameObject(name, typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)buttonObject.transform;
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = anchoredPosition;
+        rect.sizeDelta = new Vector2(320f, 64f);
+        buttonObject.GetComponent<Image>().color = color;
+        TextMeshProUGUI label = CreateDialogLabel(buttonObject.transform,
+            "Label");
+        RectTransform labelRect = (RectTransform)label.transform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+        label.text = caption;
+        label.fontSize = 30f;
+        return buttonObject.GetComponent<Button>();
     }
 
     private static Transform ResolveParent(Transform root, int slot,

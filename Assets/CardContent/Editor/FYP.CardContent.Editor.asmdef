@@ -1,0 +1,12 @@
+{
+  "name": "FYP.CardContent.Editor",
+  "rootNamespace": "FYP.CardContent.Editor",
+  "references": [
+    "FYP.CardContent.Runtime",
+    "Unity.Addressables.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

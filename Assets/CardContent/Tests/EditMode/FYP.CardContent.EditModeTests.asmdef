@@ -1,0 +1,15 @@
+{
+  "name": "FYP.CardContent.EditModeTests",
+  "rootNamespace": "FYP.CardContent.Tests.EditMode",
+  "references": [
+    "FYP.CardContent.Runtime",
+    "nunit.framework"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}

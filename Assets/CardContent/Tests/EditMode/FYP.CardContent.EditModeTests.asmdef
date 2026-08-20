@@ -3,6 +3,8 @@
   "rootNamespace": "FYP.CardContent.Tests.EditMode",
   "references": [
     "FYP.CardContent.Runtime",
+    "FYP.CardContent.Editor",
+    "Unity.Addressables.Editor",
     "nunit.framework"
   ],
   "optionalUnityReferences": [

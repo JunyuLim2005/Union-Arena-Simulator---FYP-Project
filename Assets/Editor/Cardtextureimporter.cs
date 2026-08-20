@@ -1,14 +1,13 @@
+using FYP.CardContent.Editor;
 using UnityEngine;
 using UnityEditor;
 
 public class CardTextureImporter : AssetPostprocessor
 {
     // 只处理这个路径下的图片，按需修改
-    private const string TARGET_PATH = "Assets/Resources/UA-Cards";
-
     void OnPreprocessTexture()
     {
-        if (!assetPath.StartsWith(TARGET_PATH)) return;
+        if (!CardContentNaming.IsCardImageAssetPath(assetPath)) return;
 
         TextureImporter importer = (TextureImporter)assetImporter;
 

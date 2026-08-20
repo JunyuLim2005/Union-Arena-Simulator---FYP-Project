@@ -980,6 +980,71 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
+        {
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp");
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp");
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp");
+            GameObject root = Track(new GameObject("modal",
+                typeof(RectTransform), typeof(CanvasGroup)));
+            Component modal = root.AddComponent(modalType);
+            SetField(modal, "canvasGroup", root.GetComponent<CanvasGroup>());
+            SetField(modal, "titleText", TmpChild(root, "Title"));
+            SetField(modal, "descriptionText", TmpChild(root, "Description"));
+            SetField(modal, "selectedCountText", TmpChild(root, "Count"));
+            SetField(modal, "cardGridContent", Child(root, "Cards"));
+            Button cancel = ButtonChild(root, "Cancel");
+            Button confirm = ButtonChild(root, "Confirm");
+            SetField(modal, "cancelButton", cancel);
+            SetField(modal, "confirmButton", confirm);
+            SetField(modal, "confirmButtonText", TmpChild(confirm.gameObject,
+                "ConfirmText"));
+            SetField(modal, "cancelButtonText", TmpChild(cancel.gameObject,
+                "CancelText"));
+            GameObject optionObject = Track(new GameObject("OptionPrefab",
+                typeof(RectTransform), typeof(Image), typeof(Button)));
+            Component optionPrefab = optionObject.AddComponent(optionType);
+            SetField(optionPrefab, "cardImage",
+                optionObject.GetComponent<Image>());
+            SetField(optionPrefab, "button",
+                optionObject.GetComponent<Button>());
+            SetField(modal, "optionPrefab", optionPrefab);
+            Component adapter = root.AddComponent(adapterType);
+            SetField(adapter, "modalUI", modal);
+            var view = (IUAEffectCardSelectionView)adapter;
+
+            modalType.GetMethod("OpenDefinitionViewer").Invoke(modal,
+                new object[] { "Player:graveyard", "Player Graveyard",
+                    Array.Empty<string>() });
+            var request = new UAEffectCardSelectionRequest("session", "Discard",
+                1, 1, false, false, new[]
+                {
+                    new UAEffectCardCandidate(
+                        "token", "DEF/MISSING", "Missing")
+                });
+            view.Open(request, _ => { }, () => { });
+
+            Assert.That(modalType.GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null,
+                "Forced selection must replace the ordinary viewer.");
+            Component[] options = modal.GetComponentsInChildren(optionType, true);
+            Assert.That(options, Has.Length.EqualTo(1));
+            TMP_Text fallback = options[0].transform.Find("MissingArtLabel")
+                .GetComponent<TMP_Text>();
+            Assert.That(fallback.gameObject.activeSelf, Is.True);
+            Assert.That(fallback.text, Is.EqualTo("DEF/MISSING"));
+            view.SetInteractionEnabled(false);
+            Assert.That(confirm.interactable, Is.False);
+            Assert.That(root.activeSelf, Is.True,
+                "The modal waits for a server snapshot instead of closing locally.");
+            view.Close();
+            Assert.That(root.activeSelf, Is.False);
+        }
+
+        [Test]
         public void CardSelectionViewPreservesPointerChoiceOrder()
         {
             GameObject owner = Track(new GameObject("effect-presenter"));
@@ -1460,6 +1525,22 @@ namespace FYP.UA.Networking.Tests
                 typeof(CanvasRenderer), typeof(Text));
             child.transform.SetParent(parent.transform);
             return child.GetComponent<Text>();
+        }
+
+        private static TMP_Text TmpChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            child.transform.SetParent(parent.transform, false);
+            return child.GetComponent<TMP_Text>();
+        }
+
+        private static Button ButtonChild(GameObject parent, string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            child.transform.SetParent(parent.transform, false);
+            return child.GetComponent<Button>();
         }
 
         private static void AssertZoneHas(Transform root, string safeKey)

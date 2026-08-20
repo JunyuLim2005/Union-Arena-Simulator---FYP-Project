@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using FYP.UA.Presentation;
 using NUnit.Framework;
@@ -14,6 +15,24 @@ namespace FYP.UA.EditorTests
 {
     public sealed class UANetworkSceneBuilderTests
     {
+        [Test]
+        public void AuthoritativeSelectionBridgeContractExists()
+        {
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp");
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp");
+            Assert.That(adapterType, Is.Not.Null);
+            Assert.That(modalType, Is.Not.Null);
+            Assert.That(typeof(IUAEffectCardSelectionView)
+                .IsAssignableFrom(adapterType), Is.True);
+            Assert.That(modalType.GetMethod("OpenAuthoritative"), Is.Not.Null);
+            Assert.That(modalType.GetMethod(
+                "SetAuthoritativeInteractionEnabled"), Is.Not.Null);
+            Assert.That(modalType.GetMethod("CloseAuthoritative"), Is.Not.Null);
+            Assert.That(modalType.GetMethod("OpenDefinitionViewer"), Is.Not.Null);
+        }
+
         [Test]
         public void BuilderRunsTwiceWithoutDuplicatesAndWritesExactSettings()
         {

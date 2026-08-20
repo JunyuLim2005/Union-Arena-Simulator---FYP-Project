@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,9 +27,14 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     private UACardSelectionRequest currentRequest;
     private UATopDeckSelectionRequest currentTopDeckRequest;
+    private UAEffectCardSelectionRequest authoritativeRequest;
+    private Action<IReadOnlyList<string>> authoritativeConfirm;
+    private Action authoritativeCancel;
     private readonly List<UACardSelectionOptionUI> optionUIs = new();
     private readonly UASelectionOrderState<UACardSelectionOptionUI>
         selectedOptions = new();
+
+    public string CurrentViewerKey { get; private set; }
 
     private void Awake()
     {
@@ -48,15 +54,12 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     public void Open(UACardSelectionRequest request)
     {
+        ResetModesAndOptions();
         if (confirmButton != null)
             confirmButton.gameObject.SetActive(true);
 
         gameObject.SetActive(true);
         currentRequest = request;
-        currentTopDeckRequest = null;
-        selectedOptions.Clear();
-
-        ClearOptions();
 
         if (titleText != null)
             titleText.text = request.Title;
@@ -112,16 +115,12 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     private void OpenTopDeck(UATopDeckSelectionRequest request)
     {
-
+        ResetModesAndOptions();
         if (confirmButton != null)
             confirmButton.gameObject.SetActive(true);
 
         gameObject.SetActive(true);
-        currentRequest = null;
         currentTopDeckRequest = request;
-        selectedOptions.Clear();
-
-        ClearOptions();
 
         if (titleText != null)
             titleText.text = request.Title;
@@ -187,6 +186,18 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     private void Confirm()
     {
+        if (authoritativeRequest != null)
+        {
+            if (selectedOptions.Count < authoritativeRequest.MinimumSelections ||
+                selectedOptions.Count > authoritativeRequest.MaximumSelections)
+                return;
+            string[] tokens = selectedOptions.Items
+                .Select(item => item.AuthoritativeToken).ToArray();
+            SetAuthoritativeInteractionEnabled(false);
+            authoritativeConfirm?.Invoke(tokens);
+            return;
+        }
+
         if (currentRequest == null && currentTopDeckRequest == null)
             return;
 
@@ -232,6 +243,15 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     private void Cancel()
     {
+        if (authoritativeRequest != null)
+        {
+            if (!authoritativeRequest.AllowCancel)
+                return;
+            SetAuthoritativeInteractionEnabled(false);
+            authoritativeCancel?.Invoke();
+            return;
+        }
+
         Action callback =
             currentRequest != null
                 ? currentRequest.OnCancel
@@ -243,7 +263,8 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     private void RefreshState()
     {
-        if (currentRequest == null && currentTopDeckRequest == null)
+        if (currentRequest == null && currentTopDeckRequest == null &&
+            authoritativeRequest == null)
             return;
 
         RefreshOptionVisuals();
@@ -260,7 +281,9 @@ public class UACardSelectionModalUI : MonoBehaviour
     {
         bool showOrder =
             currentTopDeckRequest != null &&
-            currentTopDeckRequest.ShowSelectionOrder;
+                currentTopDeckRequest.ShowSelectionOrder ||
+            authoritativeRequest != null &&
+                authoritativeRequest.ShowSelectionOrder;
 
         foreach (UACardSelectionOptionUI option in optionUIs)
         {
@@ -295,6 +318,10 @@ public class UACardSelectionModalUI : MonoBehaviour
         selectedOptions.Clear();
         currentRequest = null;
         currentTopDeckRequest = null;
+        authoritativeRequest = null;
+        authoritativeConfirm = null;
+        authoritativeCancel = null;
+        CurrentViewerKey = null;
 
         if (canvasGroup != null)
         {
@@ -308,12 +335,10 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     public void OpenViewer(string title, IReadOnlyList<UACardTemplate> cards)
     {
+        if (authoritativeRequest != null)
+            return;
+        ResetModesAndOptions();
         gameObject.SetActive(true);
-
-        currentRequest = null;
-        currentTopDeckRequest = null;
-        selectedOptions.Clear();
-        ClearOptions();
 
         int count = cards == null ? 0 : cards.Count;
 
@@ -356,13 +381,146 @@ public class UACardSelectionModalUI : MonoBehaviour
         }
     }
 
+    public void OpenAuthoritative(UAEffectCardSelectionRequest request,
+        Action<IReadOnlyList<string>> onConfirm, Action onCancel)
+    {
+        if (request == null)
+            throw new ArgumentNullException(nameof(request));
+        ResetModesAndOptions();
+        authoritativeRequest = request;
+        authoritativeConfirm = onConfirm;
+        authoritativeCancel = onCancel;
+        gameObject.SetActive(true);
+        if (titleText != null)
+            titleText.text = request.Title;
+        if (descriptionText != null)
+            descriptionText.text = string.Empty;
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(true);
+        if (cancelButton != null)
+            cancelButton.gameObject.SetActive(request.AllowCancel);
+        if (confirmButtonText != null)
+            confirmButtonText.text = "Confirm";
+        if (cancelButtonText != null)
+            cancelButtonText.text = "Cancel";
+        foreach (UAEffectCardCandidate candidate in request.Candidates)
+        {
+            UACardTemplate card = UACardDatabase.Instance == null
+                ? null
+                : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
+            UACardSelectionOptionUI option =
+                Instantiate(optionPrefab, cardGridContent);
+            option.InitAuthoritative(card, candidate.DefinitionId,
+                candidate.Token, this);
+            optionUIs.Add(option);
+        }
+        SetCanvasVisible(true);
+        RefreshState();
+    }
+
+    public void SetAuthoritativeInteractionEnabled(bool enabled)
+    {
+        if (authoritativeRequest == null)
+            return;
+        if (confirmButton != null)
+        {
+            confirmButton.interactable = enabled &&
+                selectedOptions.Count >=
+                    authoritativeRequest.MinimumSelections;
+        }
+        if (cancelButton != null)
+        {
+            cancelButton.interactable = enabled &&
+                authoritativeRequest.AllowCancel;
+        }
+        foreach (UACardSelectionOptionUI option in optionUIs)
+        {
+            Button optionButton = option == null
+                ? null
+                : option.GetComponent<Button>();
+            if (optionButton != null)
+                optionButton.interactable = enabled;
+        }
+    }
+
+    public void CloseAuthoritative()
+    {
+        if (authoritativeRequest != null)
+            Close();
+    }
+
+    public void OpenDefinitionViewer(string viewerKey, string title,
+        IReadOnlyList<string> definitionIds)
+    {
+        if (authoritativeRequest != null)
+            return;
+        ResetModesAndOptions();
+        CurrentViewerKey = viewerKey;
+        gameObject.SetActive(true);
+        if (titleText != null)
+            titleText.text = title;
+        if (descriptionText != null)
+            descriptionText.text = string.Empty;
+        string[] ids = (definitionIds ?? Array.Empty<string>()).ToArray();
+        if (selectedCountText != null)
+            selectedCountText.text = ids.Length.ToString();
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(false);
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(true);
+            cancelButton.interactable = true;
+        }
+        if (cancelButtonText != null)
+            cancelButtonText.text = "Close";
+        foreach (string definitionId in ids)
+        {
+            UACardTemplate card = UACardDatabase.Instance == null
+                ? null
+                : UACardDatabase.Instance.GetCardData(definitionId);
+            UACardSelectionOptionUI option =
+                Instantiate(optionPrefab, cardGridContent);
+            option.InitAuthoritative(card, definitionId, null, this);
+            Button optionButton = option.GetComponent<Button>();
+            if (optionButton != null)
+                optionButton.interactable = false;
+            optionUIs.Add(option);
+        }
+        SetCanvasVisible(true);
+    }
+
+    private void ResetModesAndOptions()
+    {
+        currentRequest = null;
+        currentTopDeckRequest = null;
+        authoritativeRequest = null;
+        authoritativeConfirm = null;
+        authoritativeCancel = null;
+        CurrentViewerKey = null;
+        selectedOptions.Clear();
+        ClearOptions();
+    }
+
+    private void SetCanvasVisible(bool visible)
+    {
+        if (canvasGroup == null)
+            return;
+        canvasGroup.alpha = visible ? 1f : 0f;
+        canvasGroup.interactable = visible;
+        canvasGroup.blocksRaycasts = visible;
+    }
+
     private int CurrentMinSelectCount =>
-        currentRequest != null
-            ? currentRequest.MinSelectCount
-            : currentTopDeckRequest.MinSelectCount;
+        authoritativeRequest != null
+            ? authoritativeRequest.MinimumSelections
+            : currentRequest != null
+                ? currentRequest.MinSelectCount
+                : currentTopDeckRequest.MinSelectCount;
 
     private int CurrentMaxSelectCount =>
-        currentRequest != null
-            ? currentRequest.MaxSelectCount
-            : currentTopDeckRequest.MaxSelectCount;
+        authoritativeRequest != null
+            ? authoritativeRequest.MaximumSelections
+            : currentRequest != null
+                ? currentRequest.MaxSelectCount
+                : currentTopDeckRequest.MaxSelectCount;
 }

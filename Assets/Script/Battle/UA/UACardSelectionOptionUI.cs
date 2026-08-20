@@ -15,16 +15,22 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     private UATopDeckSelectionItem topDeckItem;
     private UACardTemplate viewCardData;
     private CanvasGroup availabilityCanvasGroup;
+    private string authoritativeToken;
+    private string authoritativeDefinitionId;
+    private TMP_Text fallbackText;
 
     public UABattleCardUI SourceCard => sourceCard;
     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
+    public string AuthoritativeToken => authoritativeToken;
 
     public void Init(UABattleCardUI card, UACardSelectionModalUI modal)
     {
         sourceCard = card;
         owner = modal;
         topDeckItem = null;
-        viewCardData = null;
+        viewCardData = card?.CardData;
+        authoritativeToken = null;
+        authoritativeDefinitionId = null;
         SetSelectionOrder(0);
 
         // 🔥 修复点：抛弃 card.cardImage.sprite，直接从万能的数据库中拿原图！
@@ -34,6 +40,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         }
 
         SetSelected(false);
+        SetFallback(string.Empty);
 
         if (button == null)
             button = GetComponent<Button>();
@@ -56,6 +63,8 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         owner = modal;
         topDeckItem = item;
         viewCardData = item?.CardData;
+        authoritativeToken = null;
+        authoritativeDefinitionId = null;
         SetSelectionOrder(0);
 
         if (cardImage != null && viewCardData != null)
@@ -65,6 +74,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         }
 
         SetSelected(false);
+        SetFallback(string.Empty);
 
         if (button == null)
             button = GetComponent<Button>();
@@ -122,19 +132,61 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        UACardTemplate data = null;
-
-        if (sourceCard != null)
-            data = sourceCard.CardData;
-        else if (topDeckItem != null)
-            data = topDeckItem.CardData;
-        else
-            data = viewCardData;
-
-        if (data != null && UABattleDetailPanel.Instance != null)
+        if (viewCardData != null && UABattleDetailPanel.Instance != null)
         {
-            UABattleDetailPanel.Instance.ShowDetail(data);
+            UABattleDetailPanel.Instance.ShowDetail(viewCardData);
         }
+    }
+
+    public void InitAuthoritative(UACardTemplate cardData, string definitionId,
+        string token, UACardSelectionModalUI modal)
+    {
+        sourceCard = null;
+        owner = modal;
+        topDeckItem = null;
+        viewCardData = cardData;
+        authoritativeToken = token;
+        authoritativeDefinitionId = definitionId;
+        SetSelectionOrder(0);
+        Sprite sprite = cardData == null || UACardDatabase.Instance == null
+            ? null
+            : UACardDatabase.Instance.GetCardSprite(cardData.ImageUrl);
+        if (cardImage != null)
+            cardImage.sprite = sprite;
+        SetFallback(sprite == null ? definitionId : string.Empty);
+        SetSelected(false);
+        if (button == null)
+            button = GetComponent<Button>();
+        if (button != null)
+        {
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => owner.ToggleSelection(this));
+            button.interactable = true;
+        }
+    }
+
+    private void SetFallback(string value)
+    {
+        if (fallbackText == null)
+        {
+            Transform existing = transform.Find("MissingArtLabel");
+            fallbackText = existing == null
+                ? new GameObject("MissingArtLabel", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(TextMeshProUGUI))
+                    .GetComponent<TextMeshProUGUI>()
+                : existing.GetComponent<TextMeshProUGUI>();
+            fallbackText.transform.SetParent(transform, false);
+            RectTransform rect = fallbackText.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(6f, 6f);
+            rect.offsetMax = new Vector2(-6f, -6f);
+            fallbackText.alignment = TextAlignmentOptions.Center;
+            fallbackText.enableWordWrapping = true;
+            fallbackText.raycastTarget = false;
+        }
+        fallbackText.text = value ?? string.Empty;
+        fallbackText.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
     }
 
     public void InitView(UACardTemplate cardData)
@@ -143,6 +195,8 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         owner = null;
         topDeckItem = null;
         viewCardData = cardData;
+        authoritativeToken = null;
+        authoritativeDefinitionId = null;
         SetSelectionOrder(0);
 
         if (cardImage != null && cardData != null)
@@ -151,6 +205,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         }
 
         SetSelected(false);
+        SetFallback(string.Empty);
 
         if (button != null)
         {

@@ -1,94 +1,94 @@
-# Battle UI and AP Draw Design
+# 战斗界面与 AP 抽卡设计规格
 
-## Scope
+## 需求范围
 
-Update the authoritative UA network Battle Zone to satisfy these requirements:
+修改联网权威模式下的 UA 战斗场景，满足以下要求：
 
-1. Move the opponent AP display from the top-right corner to the location indicated by the arrow in the user's second reference image: the open area to the left of the opponent rows, vertically opposite the local AP/Energy display.
-2. Raise the local hand so the player can see and identify each card.
-3. Render Life and Revealed Life cards horizontally at `-90` degrees.
-4. Place an `AP 抽卡` button below `跳过阻挡`.
-5. Allow that button only during the local player's Extra Draw decision window. It costs 1 AP and draws one card through the existing authoritative command path.
-6. Keep every unaffected Life card at the same parent, sibling order, and position when an AP-draw snapshot is applied.
+1. 将“对手 AP”从画面右上角移动到用户提供的第二张参考图箭头所指位置，即对手两排卡位左侧的空白区域，并与玩家 AP／能量信息区域形成上下对应关系。
+2. 将玩家手牌整体上移，使玩家能够看清并辨认每张卡牌。
+3. 血区（Life）与已公开血区（Revealed Life）的卡牌统一以 `-90` 度横置显示。
+4. 在“跳过阻挡”按钮下方添加“AP 抽卡”按钮。
+5. “AP 抽卡”只能在本地玩家的额外抽卡决策窗口使用；成功使用后由权威规则扣除 1 AP 并抽取 1 张卡。
+6. 应用 AP 抽卡结果快照时，所有未发生变化的血区卡牌必须保持原有父节点、同级顺序和位置。
 
-The attached images are visual references only. The numbered user requirements are authoritative.
+附件图片仅作为视觉位置与问题现象的参考；用户列出的编号要求具有最高优先级。
 
-## Selected Approach
+## 选定方案
 
-Keep the existing scene hierarchy and authoritative network model, while making presentation reconciliation idempotent.
+保留现有场景层级与联网权威数据模型，同时使表现层的区域协调逻辑具备幂等性。
 
-This is preferred over forcing a layout rebuild after button clicks, which would mask the movement bug, and over introducing fixed Life slots, which would expand the scope into a broader zone-layout refactor.
+不采用“点击后强制刷新布局”的方式，因为该方式只会掩盖血区移动的根因；也不在本次修改中引入固定血区槽位系统，因为这会扩大为完整的区域布局重构，超出当前需求范围。
 
-## Scene Layout
+## 场景布局
 
-`UANetworkSceneBuilder.EnsureBattlePassBlockButton` remains the idempotent scene-migration entry point and will own these layout settings:
+继续以 `UANetworkSceneBuilder.EnsureBattlePassBlockButton` 作为可重复执行的场景迁移入口，并由该方法统一维护以下布局：
 
-- Reparent `Opponent Action Points` to `Right_Battle_Field` and set its anchored position to `(-380, -275)`, which maps its centre to approximately `(785, 455)` in the supplied 1920x1080 reference image. Use a 20-pixel screen-space tolerance in visual validation.
-- Set `Player_Hand_Area` anchored Y to `-760`, raising it 90 units from the current attempted `-850` position so the full identifying portion of portrait cards remains visible at 1920x1080 with the existing Canvas scaler.
-- Keep `Pass Block Button` below the phase controls.
-- Create or reuse exactly one `AP Draw Button`, parent it to `Phase Section`, and place it immediately below `Pass Block Button`.
-- Increase `Phase Section` height as needed without moving unrelated board zones.
-- Preserve idempotency: running the migration twice must not create duplicate buttons or progressively change positions.
+- 将 `Opponent Action Points` 设为 `Right_Battle_Field` 的子节点，并把锚点坐标设为 `(-380, -275)`。该坐标在用户提供的 1920×1080 参考图中约对应中心点 `(785, 455)`；视觉验收允许 20 屏幕像素误差。
+- 将 `Player_Hand_Area` 的锚点 Y 坐标设为 `-760`。相较当前尝试值 `-850` 上移 90 单位，使竖置卡牌的完整辨识区域在 1920×1080 分辨率和现有 Canvas 缩放设置下保持可见。
+- “跳过阻挡”继续放在阶段控制区域下方。
+- 创建或复用唯一的 `AP Draw Button`，将其设为 `Phase Section` 的子节点，并紧接在 `Pass Block Button` 下方。
+- 根据按钮数量增加 `Phase Section` 的高度，但不得移动无关的战场区域。
+- 场景迁移必须具备幂等性：连续执行两次不能产生重复按钮，也不能让坐标逐次偏移。
 
-The generated `UA Battle Zone.unity` scene must contain the same serialized positions and presenter references as the builder produces.
+生成后的 `UA Battle Zone.unity` 必须包含与场景构建器一致的序列化坐标及 Presenter 引用。
 
-## AP Draw Interaction
+## AP 抽卡交互
 
-`UABattlePresenter` owns button visibility/interactivity derived from the latest authoritative snapshot. The button is interactable only when all conditions are true:
+`UABattlePresenter` 根据最新的权威快照控制按钮是否可交互。只有同时满足以下所有条件时，“AP 抽卡”按钮才能点击：
 
-- the match is in progress;
-- the pending decision is `ExtraDraw`;
-- that decision belongs to the local player;
-- the local player has at least 1 available AP;
-- the local deck contains at least one card.
+- 对局仍在进行；
+- 当前待处理决策为 `ExtraDraw`；
+- 该决策属于本地玩家；
+- 本地玩家至少有 1 点可用 AP；
+- 本地玩家牌库至少还有 1 张卡。
 
-Clicking an interactable button emits exactly one `DecideExtraDrawCommand(true)` through `UAInputCommandAdapter`. The existing authoritative phase engine remains solely responsible for paying 1 AP and drawing one card. The presenter must not mutate AP, deck, or hand locally.
+点击处于可交互状态的按钮时，通过 `UAInputCommandAdapter` 准确发送一次 `DecideExtraDrawCommand(true)`。现有权威阶段引擎是扣除 1 AP 与抽取 1 张卡的唯一执行方；Presenter 不得在本地直接修改 AP、牌库或手牌。
 
-The existing Next Phase control resolves a local Extra Draw decision with `DecideExtraDrawCommand(false)` instead of also emitting a legacy phase-advance command.
+当本地玩家仍处于额外抽卡决策窗口时，点击现有的“下一阶段”按钮应发送 `DecideExtraDrawCommand(false)` 以放弃额外抽卡，且不能再额外发送旧式阶段推进命令。
 
-## Stable Life Presentation
+## 稳定的血区表现
 
-Life and Revealed Life visuals are always rotated to `Quaternion.Euler(0, 0, -90)` regardless of their ordinary active/rested orientation.
+无论普通卡牌的激活／休息方向为何，Life 与 Revealed Life 的视觉对象始终使用 `Quaternion.Euler(0, 0, -90)` 横置。
 
-The movement defect is caused by snapshot reconciliation reapplying `SetParent` to visuals that are already children of a layout-controlled Life root. That marks the `VerticalLayoutGroup` dirty and allows an unrelated AP-draw snapshot to reposition cards.
+血区移动问题的根因是：每次应用新快照时，区域协调逻辑都会对已经位于布局控制血区中的视觉对象再次执行 `SetParent`。该操作会将 `VerticalLayoutGroup` 标记为需要重新排版，使与血区无关的 AP 抽卡快照也可能改变血区卡牌位置。
 
-Reconciliation will therefore be idempotent:
+区域协调逻辑必须改为幂等行为：
 
-- call `SetParent(parent, false)` only when the resolved parent actually changes;
-- preserve the current sibling order for a card that remains in the same zone and slot;
-- do not reset a layout-controlled card's local position during an unchanged-zone snapshot;
-- continue resetting position for fixed field slots where the parent changes or no layout group owns placement;
-- reuse the same visual object for the same presentation key.
+- 只有当计算得到的目标父节点与当前父节点不同时，才调用 `SetParent(parent, false)`；
+- 卡牌仍处于相同区域和槽位时，保留其当前同级顺序；
+- 对于由 Layout Group 控制且区域未变化的卡牌，不重设本地位置；
+- 当卡牌的父节点确实变化，或卡牌位于不受 Layout Group 控制的固定战场槽位时，继续按既有规则归零位置；
+- 相同表现键必须复用同一个视觉对象。
 
-An AP draw changes AP, deck, and hand only. It must not alter the object identity, parent, sibling index, or local position of any existing Life visual.
+一次 AP 抽卡只会改变 AP、牌库和手牌。它不得改变任何现有血区视觉对象的对象身份、父节点、同级索引或本地位置。
 
-## Error and Edge Handling
+## 异常与边界处理
 
-- A null or stale snapshot cannot enable the AP Draw button.
-- A resolved decision disables the button on the next accepted snapshot.
-- Clicking a disabled button emits no command.
-- An empty deck or zero available AP disables the button even if an Extra Draw decision is pending.
-- Reapplying an older or equal snapshot revision remains ignored by the existing revision guard.
-- Missing scene references continue to fail the builder validation with explicit errors rather than creating partially wired UI.
+- 空快照或过期快照不能启用“AP 抽卡”按钮。
+- 决策处理完成后，按钮必须在下一个有效快照到达时禁用。
+- 点击不可交互按钮不能发送命令。
+- 即使存在 Extra Draw 决策，当牌库为空或可用 AP 为 0 时，按钮仍必须禁用。
+- 现有快照版本保护逻辑继续忽略版本号更旧或相同的普通快照。
+- 场景引用缺失时，构建器验证必须给出明确错误并失败，不能生成只完成部分绑定的界面。
 
-## Test Strategy
+## 测试策略
 
-Tests are written or tightened before production changes and observed failing for the missing behavior.
+生产代码修改前，先编写或收紧测试，并确认测试因缺少目标行为而失败。
 
-PlayMode presenter tests will verify:
+PlayMode Presenter 测试需要验证：
 
-- the AP Draw button emits exactly one draw decision only during the local Extra Draw window;
-- the button is disabled outside that window, at zero AP, and with an empty deck;
-- Next Phase skips Extra Draw with one decline command;
-- Life and Revealed Life cards render at `-90` degrees;
-- applying an AP-draw result snapshot keeps existing Life visual identity, parent, sibling index, and local position unchanged.
+- “AP 抽卡”只在本地玩家的 Extra Draw 窗口发送一次抽卡决定；
+- 非 Extra Draw 窗口、AP 为 0 或牌库为空时按钮不可交互；
+- “下一阶段”使用一条放弃命令跳过 Extra Draw；
+- Life 与 Revealed Life 卡牌均以 `-90` 度显示；
+- 应用 AP 抽卡结果快照前后，现有血区视觉对象的身份、父节点、同级索引和本地位置完全不变。
 
-Editor/scene tests will verify:
+Editor／场景测试需要验证：
 
-- the opponent AP anchored position is exactly `(-380, -275)`;
-- the local hand anchored Y is exactly `-760`;
-- `AP Draw Button` is directly below `Pass Block Button`;
-- presenter references are wired;
-- running the builder twice produces one of each button and stable coordinates.
+- 对手 AP 的锚点坐标精确为 `(-380, -275)`；
+- 玩家手牌的锚点 Y 坐标精确为 `-760`；
+- `AP Draw Button` 紧接在 `Pass Block Button` 下方；
+- Presenter 引用正确绑定；
+- 连续执行两次构建器后，每种按钮仍只有一个，且所有目标坐标保持稳定。
 
-Finally, run the focused EditMode and PlayMode assemblies, rebuild/validate the scene through the project helper, and inspect the generated Battle Zone at the target resolution.
+最后运行相关 EditMode 与 PlayMode 测试程序集，通过项目辅助脚本重新构建并验证场景，并在目标分辨率下检查生成后的战斗界面。

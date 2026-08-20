@@ -3,7 +3,8 @@ using FYP.UA.MatchCore;
 using UnityEngine;
 
 public sealed class UACardDefinitionArtResolverAdapter : MonoBehaviour,
-    IUACardDefinitionArtResolver, IUALocalCardTypeResolver
+    IUACardDefinitionArtResolver, IUALocalCardTypeResolver,
+    IUACardDetailPresenter
 {
     public Sprite Resolve(string definitionId)
     {
@@ -35,5 +36,16 @@ public sealed class UACardDefinitionArtResolverAdapter : MonoBehaviour,
             type.Contains("イベント", StringComparison.Ordinal))
             return CardType.Event;
         return CardType.Unknown;
+    }
+
+    public void ShowDetail(string definitionId)
+    {
+        UACardDatabase database = UACardDatabase.Instance;
+        UACardTemplate card = database == null ||
+            string.IsNullOrWhiteSpace(definitionId)
+            ? null
+            : database.GetCardData(definitionId);
+        if (card != null && UABattleDetailPanel.Instance != null)
+            UABattleDetailPanel.Instance.ShowDetail(card);
     }
 }

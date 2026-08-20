@@ -20,6 +20,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private UAEffectSessionPresenter effectSessionPresenter;
     [SerializeField] private GameObject cardPrefab;
     [SerializeField] private MonoBehaviour definitionArtResolverProvider;
+    [SerializeField] private MonoBehaviour cardDetailPresenterProvider;
 
     [Header("Local Zones")]
     [SerializeField] private Transform playerHand;
@@ -66,12 +67,16 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
+    [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
 
     private void Awake()
     {
         if (definitionArtResolverProvider != null)
             definitionArtResolver =
                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+        if (cardDetailPresenterProvider != null)
+            cardDetailPresenter =
+                cardDetailPresenterProvider as IUACardDetailPresenter;
         UpdatePassBlock(snapshot: null);
         UpdateApDrawCardButton(snapshot: null);
     }
@@ -214,22 +219,24 @@ public sealed class UABattlePresenter : MonoBehaviour
         ISet<string> desired)
     {
         bool local = player.Id.Value == localPlayerSeat;
-        ReconcileZone(player.Hand, local ? playerHand : opponentHand, desired);
-        ReconcileZone(player.Life, local ? playerLife : opponentLife, desired);
+        ReconcileZone(player.Hand, local ? playerHand : opponentHand, desired,
+            local);
+        ReconcileZone(player.Life, local ? playerLife : opponentLife, desired,
+            false);
         ReconcileZone(player.RevealedLife,
-            local ? playerRevealedLife : opponentRevealedLife, desired);
+            local ? playerRevealedLife : opponentRevealedLife, desired, false);
         ReconcileZone(player.FrontLine,
-            local ? playerFrontLine : opponentFrontLine, desired);
+            local ? playerFrontLine : opponentFrontLine, desired, false);
         ReconcileZone(player.EnergyLine,
-            local ? playerEnergyLine : opponentEnergyLine, desired);
+            local ? playerEnergyLine : opponentEnergyLine, desired, false);
         ReconcileZone(player.Outside,
-            local ? playerOutside : opponentOutside, desired);
+            local ? playerOutside : opponentOutside, desired, false);
         ReconcileZone(player.Removed,
-            local ? playerRemoved : opponentRemoved, desired);
+            local ? playerRemoved : opponentRemoved, desired, false);
     }
 
     private void ReconcileZone(ZoneSnapshot zone, Transform root,
-        ISet<string> desired)
+        ISet<string> desired, bool liftOnHover)
     {
         if (zone == null || root == null)
             return;
@@ -261,6 +268,10 @@ public sealed class UABattlePresenter : MonoBehaviour
                 !string.IsNullOrWhiteSpace(card.BackToken))
                 identityCache.TryGetValue(card.BackToken, out visibleDefinition);
             ApplyIdentity(visual, visibleDefinition);
+            UAPresentedCardIntentRelay relay =
+                visual.GetComponent<UAPresentedCardIntentRelay>();
+            relay?.BindDetail(cardDetailPresenter, visibleDefinition,
+                liftOnHover);
             ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
             ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
                 desired);
@@ -683,15 +694,60 @@ public sealed class UABattlePresenter : MonoBehaviour
 }
 
 public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
-    IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler,
+    IPointerEnterHandler, IPointerExitHandler
 {
     private UAInputCommandAdapter adapter;
     private string presentationKey;
+    private IUACardDetailPresenter detailPresenter;
+    private string visibleDefinitionId;
+    private bool liftOnHover;
+    private bool hoverApplied;
+    private Vector3 basePosition;
+    private Vector3 baseScale;
 
     internal void Bind(UAInputCommandAdapter value, string key)
     {
         adapter = value;
         presentationKey = key;
+    }
+
+    internal void BindDetail(IUACardDetailPresenter presenter,
+        string definitionId, bool shouldLift)
+    {
+        if (!string.Equals(visibleDefinitionId, definitionId,
+                StringComparison.Ordinal) || liftOnHover != shouldLift)
+            RestoreHover();
+        detailPresenter = presenter;
+        visibleDefinitionId = definitionId;
+        liftOnHover = shouldLift;
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (string.IsNullOrWhiteSpace(visibleDefinitionId))
+            return;
+        detailPresenter?.ShowDetail(visibleDefinitionId);
+        if (!liftOnHover || hoverApplied)
+            return;
+        hoverApplied = true;
+        basePosition = transform.localPosition;
+        baseScale = transform.localScale;
+        transform.localPosition = basePosition + new Vector3(0f, 20f, 0f);
+        transform.localScale = baseScale * 1.2f;
+    }
+
+    public void OnPointerExit(PointerEventData eventData) => RestoreHover();
+
+    private void OnDisable() => RestoreHover();
+
+    private void RestoreHover()
+    {
+        if (!hoverApplied)
+            return;
+        transform.localPosition = basePosition;
+        transform.localScale = baseScale;
+        hoverApplied = false;
     }
 
     public void OnPointerClick(PointerEventData eventData) =>

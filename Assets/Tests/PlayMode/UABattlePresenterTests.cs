@@ -520,6 +520,50 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void VisiblePresentedCardHoverShowsDetailAndLocalHandLifts()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var details = new RecordingDetailPresenter();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(Card("visible-hand", "DEF/VISIBLE", null,
+                    0, CardZone.Hand, 0))), Player(1)));
+
+            Transform card = FindPresented(fixture.PlayerHand, "visible-hand");
+            Vector3 originalPosition = card.localPosition;
+            Vector3 originalScale = card.localScale;
+            ExecuteEvents.Execute(card.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerEnterHandler);
+
+            Assert.That(details.Requests, Is.EqualTo(new[] { "DEF/VISIBLE" }));
+            Assert.That(card.localPosition.y, Is.GreaterThan(originalPosition.y));
+            Assert.That(card.localScale.x, Is.GreaterThan(originalScale.x));
+
+            ExecuteEvents.Execute(card.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerExitHandler);
+            Assert.That(card.localPosition, Is.EqualTo(originalPosition));
+            Assert.That(card.localScale, Is.EqualTo(originalScale));
+        }
+
+        [Test]
+        public void HiddenOpponentCardHoverNeverShowsDetail()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var details = new RecordingDetailPresenter();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, hand: Zone(Card(null, null, "hidden-token", 1,
+                    CardZone.Hand, 0)))));
+
+            Transform card = FindPresented(fixture.OpponentHand, "hidden-token");
+            ExecuteEvents.Execute(card.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerEnterHandler);
+
+            Assert.That(details.Requests, Is.Empty);
+            Assert.That(card.localScale, Is.EqualTo(Vector3.one));
+        }
+
+        [Test]
         public void EventsAreOrderedAndDuplicateOrOldEventsAreIgnored()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -1555,6 +1599,14 @@ namespace FYP.UA.Networking.Tests
                 Requests.Add(definitionId);
                 return null;
             }
+        }
+
+        private sealed class RecordingDetailPresenter : IUACardDetailPresenter
+        {
+            public List<string> Requests { get; } = new();
+
+            public void ShowDetail(string definitionId) =>
+                Requests.Add(definitionId);
         }
 
         private sealed class RecordingCardTypeResolver : IUALocalCardTypeResolver

@@ -115,6 +115,30 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RedrawMulliganKeepsOtherSeatHandCountInEveryViewerSnapshot()
+        {
+            MatchState state = CreateState();
+            var transport = new FakeLanTransport();
+            using var coordinator = new UANetworkCoordinator(
+                transport, state);
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+
+            transport.ReceiveCommand(0, Command(state, "host-redraw",
+                new DecideMulliganCommand(true)));
+
+            Assert.That(transport.Snapshots, Has.Count.EqualTo(2));
+            AssertBothViewersHaveSevenHandCards(transport.Snapshots, state);
+
+            transport.ClearDeliveries();
+            transport.ReceiveCommand(1, Command(state, "client-redraw",
+                new DecideMulliganCommand(true)));
+
+            Assert.That(transport.Snapshots, Has.Count.EqualTo(2));
+            AssertBothViewersHaveSevenHandCards(transport.Snapshots, state);
+        }
+
+        [Test]
         public void RejectedOrMalformedCommandDoesNotMutateOrPolluteBroadcasts()
         {
             MatchState state = CreateState();
@@ -879,6 +903,23 @@ namespace FYP.UA.Networking.Tests
             Assert.That(NetworkDtoMapper.TryDeserializeRejection(payload,
                 out RejectReason reason), Is.True);
             return reason;
+        }
+
+        private static void AssertBothViewersHaveSevenHandCards(
+            IEnumerable<SentPayload> snapshots, MatchState state)
+        {
+            foreach (SentPayload sent in snapshots)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                    sent.Payload, out PlayerSnapshot snapshot, out _),
+                    Is.True);
+                Assert.That(snapshot.Players[0].Hand.Cards,
+                    Has.Count.EqualTo(7));
+                Assert.That(snapshot.Players[1].Hand.Cards,
+                    Has.Count.EqualTo(7));
+                Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
+                    new PlayerId((int)sent.ClientId)), Is.Empty);
+            }
         }
 
         private static MatchState CreateState()

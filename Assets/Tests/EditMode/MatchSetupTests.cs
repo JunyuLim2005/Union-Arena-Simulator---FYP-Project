@@ -114,6 +114,31 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(50));
         }
 
+        [Test]
+        public void RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand()
+        {
+            MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
+            string[] clientHand = state.Player(1).Hand
+                .Select(card => card.InstanceId)
+                .ToArray();
+            int clientDeckCount = state.Player(1).Deck.Count;
+
+            Assert.That(
+                MatchSetupEngine.DecideMulligan(
+                    state,
+                    new PlayerId(0),
+                    true).Accepted,
+                Is.True);
+
+            Assert.That(
+                state.Player(1).Hand.Select(card => card.InstanceId),
+                Is.EqualTo(clientHand),
+                "Host redraw must not touch the client's hand.");
+            Assert.That(state.Player(1).Deck.Count,
+                Is.EqualTo(clientDeckCount));
+            Assert.That(state.Player(0).Hand, Has.Count.EqualTo(7));
+        }
+
         [TestCase(0, 1, 1)]
         [TestCase(0, 2, 2)]
         [TestCase(0, 3, 3)]

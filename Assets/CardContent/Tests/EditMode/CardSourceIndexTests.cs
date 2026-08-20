@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -12,6 +14,7 @@ namespace FYP.CardContent.Tests.EditMode
     {
         private string tempRoot;
         private string sourceRoot;
+        private readonly List<string> junctionPaths = new List<string>();
 
         [SetUp]
         public void SetUp()
@@ -27,6 +30,15 @@ namespace FYP.CardContent.Tests.EditMode
         [TearDown]
         public void TearDown()
         {
+            foreach (string junctionPath in junctionPaths.OrderByDescending(path => path.Length))
+            {
+                if (Directory.Exists(junctionPath))
+                {
+                    Directory.Delete(junctionPath);
+                }
+            }
+
+            junctionPaths.Clear();
             if (Directory.Exists(tempRoot))
             {
                 Directory.Delete(tempRoot, true);
@@ -121,6 +133,8 @@ namespace FYP.CardContent.Tests.EditMode
         [TestCase("../escaped.png")]
         [TestCase("/absolute.png")]
         [TestCase("C:/absolute.png")]
+        [TestCase("\\\\server\\share\\absolute.png")]
+        [TestCase("\\/server\\share/absolute.png")]
         public void Restore_RejectsUnsafeZipEntryBeforeWritingFiles(string entryName)
         {
             string zipPath = CreateZip(entryName, new byte[] { 1 });
@@ -134,6 +148,196 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(File.Exists(Path.Combine(tempRoot, "escaped.png")), Is.False);
         }
 
+        [TestCase("a/b.png", "a/./b.png")]
+        [TestCase("a/b.png", "a\\b.png")]
+        [TestCase("Card.png", "card.png")]
+        public void Restore_RejectsNormalizedDuplicateTargetsBeforeWritingFiles(
+            string firstEntry,
+            string secondEntry)
+        {
+            string zipPath = CreateZip(
+                Entry(firstEntry, 1),
+                Entry(secondEntry, 2));
+            string indexPath = WriteIndex(zipPath, ComputeSha256(zipPath));
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(indexPath, restoreRoot, _ => zipPath),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("duplicate"));
+            Assert.That(Directory.Exists(restoreRoot), Is.False);
+        }
+
+        [Test]
+        public void Restore_RejectsDuplicateTargetAcrossArchivesBeforeWritingFiles()
+        {
+            string firstZip = CreateZip(Entry("same.png", 1));
+            string secondZip = CreateZip(Entry("SAME.png", 2));
+            string indexPath = WriteIndex(
+                Archive("FIRST", "first.zip", ComputeSha256(firstZip)),
+                Archive("SECOND", "second.zip", ComputeSha256(secondZip)));
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(
+                    indexPath,
+                    restoreRoot,
+                    archive => archive.Prefix == "FIRST" ? firstZip : secondZip),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("duplicate"));
+            Assert.That(Directory.Exists(restoreRoot), Is.False);
+        }
+
+        [Test]
+        public void Restore_RejectsCrossArchiveFileDirectoryConflictWithoutChangingOldRoot()
+        {
+            string firstZip = CreateZip(Entry("conflict", 1));
+            string secondZip = CreateZip(Entry("conflict/child.png", 2));
+            string indexPath = WriteIndex(
+                Archive("FIRST", "first.zip", ComputeSha256(firstZip)),
+                Archive("SECOND", "second.zip", ComputeSha256(secondZip)));
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+            Directory.CreateDirectory(restoreRoot);
+            File.WriteAllBytes(Path.Combine(restoreRoot, "old.png"), new byte[] { 9, 9, 9 });
+            Dictionary<string, byte[]> before = SnapshotFiles(restoreRoot);
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(
+                    indexPath,
+                    restoreRoot,
+                    archive => archive.Prefix == "FIRST" ? firstZip : secondZip),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("conflict"));
+            AssertFilesEqual(before, SnapshotFiles(restoreRoot));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Restore_RejectsReparsePointInSourceRootOrParent(bool sourceRootIsJunction)
+        {
+            string zipPath = CreateZip(Entry("safe.png", 1));
+            string indexPath = WriteIndex(zipPath, ComputeSha256(zipPath));
+            string actualRoot = Path.Combine(tempRoot, "junction-target");
+            Directory.CreateDirectory(actualRoot);
+            string restoreRoot;
+
+            if (sourceRootIsJunction)
+            {
+                restoreRoot = Path.Combine(tempRoot, "restore-link");
+                CreateJunction(restoreRoot, actualRoot);
+            }
+            else
+            {
+                string junctionParent = Path.Combine(tempRoot, "parent-link");
+                CreateJunction(junctionParent, actualRoot);
+                restoreRoot = Path.Combine(junctionParent, "images");
+            }
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(indexPath, restoreRoot, _ => zipPath),
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("reparse"));
+            Assert.That(Directory.GetFiles(actualRoot, "*", SearchOption.AllDirectories), Is.Empty);
+        }
+
+        [Test]
+        public void Restore_UsesPrivateArchiveCopiesAfterHashVerification()
+        {
+            string firstZip = CreateZip(Entry("first.png", 1));
+            string secondZip = CreateZip(Entry("second.png", 2));
+            byte[] firstBytes = File.ReadAllBytes(firstZip);
+            byte[] secondBytes = File.ReadAllBytes(secondZip);
+            string indexPath = WriteIndex(
+                Archive("FIRST", "first.zip", ComputeSha256(firstZip)),
+                Archive("SECOND", "second.zip", ComputeSha256(secondZip)));
+            string sharedResolverPath = Path.Combine(tempRoot, "shared-resolver.zip");
+            int resolveCount = 0;
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+
+            CardSourceArchiveTool.Restore(indexPath, restoreRoot, _ =>
+            {
+                File.WriteAllBytes(sharedResolverPath, resolveCount++ == 0 ? firstBytes : secondBytes);
+                return sharedResolverPath;
+            });
+
+            Assert.That(File.ReadAllBytes(Path.Combine(restoreRoot, "first.png")), Is.EqualTo(new byte[] { 1 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(restoreRoot, "second.png")), Is.EqualTo(new byte[] { 2 }));
+        }
+
+        [Test]
+        public void Restore_SecondArchiveHashFailureLeavesOldRootUnchanged()
+        {
+            string firstZip = CreateZip(Entry("first.png", 1));
+            string secondZip = CreateZip(Entry("second.png", 2));
+            string indexPath = WriteIndex(
+                Archive("FIRST", "first.zip", ComputeSha256(firstZip)),
+                Archive("SECOND", "second.zip", new string('0', 64)));
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+            Directory.CreateDirectory(restoreRoot);
+            File.WriteAllBytes(Path.Combine(restoreRoot, "old.png"), new byte[] { 9 });
+            Dictionary<string, byte[]> before = SnapshotFiles(restoreRoot);
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(
+                    indexPath,
+                    restoreRoot,
+                    archive => archive.Prefix == "FIRST" ? firstZip : secondZip),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("SHA-256"));
+            AssertFilesEqual(before, SnapshotFiles(restoreRoot));
+        }
+
+        [Test]
+        public void Restore_PublishMoveFailureRollsBackOldRootAndCleansStaging()
+        {
+            string zipPath = CreateZip(Entry("new.png", 1));
+            string indexPath = WriteIndex(zipPath, ComputeSha256(zipPath));
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+            Directory.CreateDirectory(restoreRoot);
+            File.WriteAllBytes(Path.Combine(restoreRoot, "old.png"), new byte[] { 9 });
+            Dictionary<string, byte[]> before = SnapshotFiles(restoreRoot);
+            int moveCount = 0;
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(
+                    indexPath,
+                    restoreRoot,
+                    _ => zipPath,
+                    (source, destination) =>
+                    {
+                        moveCount++;
+                        if (moveCount == 2)
+                        {
+                            throw new IOException("simulated publish failure");
+                        }
+
+                        Directory.Move(source, destination);
+                    }),
+                Throws.TypeOf<IOException>().With.Message.Contains("simulated publish failure"));
+
+            Assert.That(moveCount, Is.EqualTo(3), "old -> backup, staging -> root, backup -> root");
+            AssertFilesEqual(before, SnapshotFiles(restoreRoot));
+            Assert.That(
+                Directory.GetDirectories(tempRoot, ".restored.restore-*", SearchOption.TopDirectoryOnly),
+                Is.Empty);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SaveIndex_RejectsDuplicatePrefixOrFileName(bool duplicatePrefix)
+        {
+            string indexPath = Path.Combine(tempRoot, "duplicate-index.json");
+            CardSourceArchive first = Archive("FIRST", "first.zip", new string('1', 64));
+            CardSourceArchive second = Archive(
+                duplicatePrefix ? "first" : "SECOND",
+                duplicatePrefix ? "second.zip" : "FIRST.ZIP",
+                new string('2', 64));
+
+            Assert.That(
+                () => CardSourceArchiveTool.SaveIndex(indexPath, new CardSourceIndex
+                {
+                    SchemaVersion = 1,
+                    Archives = new[] { first, second }
+                }),
+                Throws.TypeOf<InvalidDataException>());
+            Assert.That(File.Exists(indexPath), Is.False);
+        }
+
         [Test]
         public void CommittedIndex_IsSchemaVersionOneAndEmptyBeforeRealMigration()
         {
@@ -145,14 +349,22 @@ namespace FYP.CardContent.Tests.EditMode
 
         private string CreateZip(string entryName, byte[] content)
         {
+            return CreateZip(new KeyValuePair<string, byte[]>(entryName, content));
+        }
+
+        private string CreateZip(params KeyValuePair<string, byte[]>[] entries)
+        {
             string zipPath = Path.Combine(tempRoot, Guid.NewGuid().ToString("N") + ".zip");
             using (var stream = new FileStream(zipPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                ZipArchiveEntry entry = zip.CreateEntry(entryName, CompressionLevel.NoCompression);
-                using (Stream entryStream = entry.Open())
+                foreach (KeyValuePair<string, byte[]> item in entries)
                 {
-                    entryStream.Write(content, 0, content.Length);
+                    ZipArchiveEntry entry = zip.CreateEntry(item.Key, CompressionLevel.NoCompression);
+                    using (Stream entryStream = entry.Open())
+                    {
+                        entryStream.Write(item.Value, 0, item.Value.Length);
+                    }
                 }
             }
 
@@ -161,22 +373,80 @@ namespace FYP.CardContent.Tests.EditMode
 
         private string WriteIndex(string zipPath, string sha256)
         {
+            return WriteIndex(Archive("TEST", Path.GetFileName(zipPath), sha256));
+        }
+
+        private string WriteIndex(params CardSourceArchive[] archives)
+        {
             string indexPath = Path.Combine(tempRoot, Guid.NewGuid().ToString("N") + ".json");
             CardSourceArchiveTool.SaveIndex(indexPath, new CardSourceIndex
             {
                 SchemaVersion = 1,
-                Archives = new[]
-                {
-                    new CardSourceArchive
-                    {
-                        Prefix = "TEST",
-                        FileName = Path.GetFileName(zipPath),
-                        Url = "https://example.invalid/" + Path.GetFileName(zipPath),
-                        Sha256 = sha256
-                    }
-                }
+                Archives = archives
             });
             return indexPath;
+        }
+
+        private static CardSourceArchive Archive(string prefix, string fileName, string sha256)
+        {
+            return new CardSourceArchive
+            {
+                Prefix = prefix,
+                FileName = fileName,
+                Url = "https://example.invalid/" + fileName,
+                Sha256 = sha256
+            };
+        }
+
+        private static KeyValuePair<string, byte[]> Entry(string name, byte value)
+        {
+            return new KeyValuePair<string, byte[]>(name, new[] { value });
+        }
+
+        private void CreateJunction(string junctionPath, string targetPath)
+        {
+            var startInfo = new ProcessStartInfo(
+                "cmd.exe",
+                $"/d /c mklink /J \"{junctionPath}\" \"{targetPath}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (Process process = Process.Start(startInfo))
+            {
+                string standardOutput = process.StandardOutput.ReadToEnd();
+                string standardError = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                Assert.That(process.ExitCode, Is.Zero, standardOutput + standardError);
+            }
+
+            junctionPaths.Add(junctionPath);
+            Assert.That(
+                File.GetAttributes(junctionPath).HasFlag(FileAttributes.ReparsePoint),
+                Is.True);
+        }
+
+        private static Dictionary<string, byte[]> SnapshotFiles(string root)
+        {
+            return Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    path => Path.GetRelativePath(root, path).Replace('\\', '/'),
+                    File.ReadAllBytes,
+                    StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static void AssertFilesEqual(
+            Dictionary<string, byte[]> expected,
+            Dictionary<string, byte[]> actual)
+        {
+            Assert.That(actual.Keys, Is.EquivalentTo(expected.Keys));
+            foreach (string path in expected.Keys)
+            {
+                Assert.That(actual[path], Is.EqualTo(expected[path]), path);
+            }
         }
 
         private static string ComputeSha256(string path)

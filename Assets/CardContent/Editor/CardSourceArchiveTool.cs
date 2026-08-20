@@ -150,46 +150,97 @@ namespace FYP.CardContent.Editor
             string sourceRoot,
             Func<CardSourceArchive, string> archivePathResolver)
         {
+            Restore(indexPath, sourceRoot, archivePathResolver, Directory.Move);
+        }
+
+        public static void Restore(
+            string indexPath,
+            string sourceRoot,
+            Func<CardSourceArchive, string> archivePathResolver,
+            Action<string, string> moveDirectory)
+        {
             if (archivePathResolver == null)
             {
                 throw new ArgumentNullException(nameof(archivePathResolver));
             }
 
+            if (moveDirectory == null)
+            {
+                throw new ArgumentNullException(nameof(moveDirectory));
+            }
+
             CardSourceIndex index = LoadIndex(indexPath);
-            var resolvedArchives = new List<KeyValuePair<CardSourceArchive, string>>();
-
-            foreach (CardSourceArchive archive in index.Archives)
-            {
-                string archivePath = archivePathResolver(archive);
-                if (!File.Exists(archivePath))
-                {
-                    throw new FileNotFoundException($"Source archive was not found: {archive.FileName}", archivePath);
-                }
-
-                string actualSha256 = ComputeSha256(archivePath);
-                if (!string.Equals(actualSha256, archive.Sha256, StringComparison.Ordinal))
-                {
-                    throw new InvalidDataException(
-                        $"SHA-256 mismatch for {archive.FileName}: expected {archive.Sha256}, got {actualSha256}.");
-                }
-
-                resolvedArchives.Add(new KeyValuePair<CardSourceArchive, string>(archive, archivePath));
-            }
-
-            foreach (KeyValuePair<CardSourceArchive, string> resolved in resolvedArchives)
-            {
-                ValidateArchiveEntries(resolved.Value, sourceRoot);
-            }
-
-            if (resolvedArchives.Count == 0)
+            if (index.Archives.Length == 0)
             {
                 return;
             }
 
-            Directory.CreateDirectory(sourceRoot);
-            foreach (KeyValuePair<CardSourceArchive, string> resolved in resolvedArchives)
+            string fullSourceRoot = Path.GetFullPath(sourceRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (File.Exists(fullSourceRoot))
             {
-                ExtractArchive(resolved.Value, sourceRoot);
+                throw new InvalidOperationException($"Card source root is a file: {fullSourceRoot}");
+            }
+
+            EnsureNoReparsePointInChain(fullSourceRoot);
+            string parentRoot = Path.GetDirectoryName(fullSourceRoot);
+            if (string.IsNullOrEmpty(parentRoot))
+            {
+                throw new InvalidOperationException($"Card source root has no parent: {fullSourceRoot}");
+            }
+
+            EnsureNoReparsePointInChain(parentRoot);
+            Directory.CreateDirectory(parentRoot);
+            EnsureNoReparsePointInChain(parentRoot);
+
+            string workRoot = Path.Combine(
+                parentRoot,
+                "." + Path.GetFileName(fullSourceRoot) + ".restore-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(workRoot);
+            EnsureNoReparsePointInChain(workRoot);
+            var preparedArchives = new List<PreparedArchive>(index.Archives.Length);
+            bool preserveWorkRoot = false;
+
+            try
+            {
+                string copiesRoot = Path.Combine(workRoot, "archives");
+                Directory.CreateDirectory(copiesRoot);
+                for (int i = 0; i < index.Archives.Length; i++)
+                {
+                    CardSourceArchive archive = index.Archives[i];
+                    string resolvedPath = archivePathResolver(archive);
+                    string privatePath = CopyArchiveToPrivatePath(resolvedPath, copiesRoot, i);
+                    preparedArchives.Add(PreparedArchive.Open(archive, privatePath));
+                }
+
+                List<PlannedZipEntry> extractionPlan = BuildExtractionPlan(preparedArchives);
+                string stagingRoot = Path.Combine(workRoot, "content");
+                Directory.CreateDirectory(stagingRoot);
+                ExtractToStaging(extractionPlan, stagingRoot);
+                EnsureTreeContainsNoReparsePoints(stagingRoot);
+                EnsureNoReparsePointInChain(fullSourceRoot);
+
+                try
+                {
+                    PublishStaging(stagingRoot, fullSourceRoot, workRoot, moveDirectory);
+                }
+                catch (RollbackFailedException)
+                {
+                    preserveWorkRoot = true;
+                    throw;
+                }
+            }
+            finally
+            {
+                for (int i = preparedArchives.Count - 1; i >= 0; i--)
+                {
+                    preparedArchives[i].Dispose();
+                }
+
+                if (!preserveWorkRoot && Directory.Exists(workRoot))
+                {
+                    Directory.Delete(workRoot, true);
+                }
             }
         }
 
@@ -224,6 +275,8 @@ namespace FYP.CardContent.Editor
                 throw new InvalidDataException("Card source index must use schemaVersion 1 and contain archives.");
             }
 
+            var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (CardSourceArchive archive in index.Archives)
             {
                 if (archive == null ||
@@ -234,6 +287,16 @@ namespace FYP.CardContent.Editor
                     !Regex.IsMatch(archive.Sha256, "^[0-9a-f]{64}$"))
                 {
                     throw new InvalidDataException("Each card source archive must contain prefix, fileName, url, and lowercase SHA-256.");
+                }
+
+                if (!prefixes.Add(archive.Prefix))
+                {
+                    throw new InvalidDataException($"Duplicate card source archive prefix: {archive.Prefix}");
+                }
+
+                if (!fileNames.Add(archive.FileName))
+                {
+                    throw new InvalidDataException($"Duplicate card source archive fileName: {archive.FileName}");
                 }
             }
         }
@@ -279,79 +342,371 @@ namespace FYP.CardContent.Editor
 
         private static string ComputeSha256(string path)
         {
-            using (SHA256 sha = SHA256.Create())
             using (FileStream stream = File.OpenRead(path))
+            {
+                return ComputeSha256(stream);
+            }
+        }
+
+        private static string ComputeSha256(Stream stream)
+        {
+            using (SHA256 sha = SHA256.Create())
             {
                 return string.Concat(sha.ComputeHash(stream).Select(value => value.ToString("x2")));
             }
         }
 
-        private static void ValidateArchiveEntries(string archivePath, string sourceRoot)
+        private static string CopyArchiveToPrivatePath(string sourcePath, string copiesRoot, int index)
         {
-            using (ZipArchive zip = ZipFile.OpenRead(archivePath))
+            if (!File.Exists(sourcePath))
             {
-                foreach (ZipArchiveEntry entry in zip.Entries)
-                {
-                    GetSafeDestinationPath(sourceRoot, entry.FullName);
-                }
+                throw new FileNotFoundException("Source archive was not found.", sourcePath);
             }
+
+            string privatePath = Path.Combine(copiesRoot, index.ToString("D6") + ".zip");
+            using (var source = new FileStream(
+                       sourcePath,
+                       FileMode.Open,
+                       FileAccess.Read,
+                       FileShare.Read))
+            using (var destination = new FileStream(
+                       privatePath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None))
+            {
+                source.CopyTo(destination);
+                destination.Flush(true);
+            }
+
+            return privatePath;
         }
 
-        private static void ExtractArchive(string archivePath, string sourceRoot)
+        private static List<PlannedZipEntry> BuildExtractionPlan(
+            IEnumerable<PreparedArchive> preparedArchives)
         {
-            using (ZipArchive zip = ZipFile.OpenRead(archivePath))
+            var pathNodes = new Dictionary<string, RestorePathNode>(StringComparer.OrdinalIgnoreCase);
+            var plan = new List<PlannedZipEntry>();
+
+            foreach (PreparedArchive preparedArchive in preparedArchives)
             {
-                foreach (ZipArchiveEntry entry in zip.Entries)
+                foreach (ZipArchiveEntry entry in preparedArchive.Zip.Entries)
                 {
-                    string destinationPath = GetSafeDestinationPath(sourceRoot, entry.FullName);
-                    if (entry.FullName.EndsWith("/", StringComparison.Ordinal) ||
-                        entry.FullName.EndsWith("\\", StringComparison.Ordinal))
-                    {
-                        Directory.CreateDirectory(destinationPath);
-                        continue;
-                    }
-
-                    string destinationDirectory = Path.GetDirectoryName(destinationPath);
-                    if (!string.IsNullOrEmpty(destinationDirectory))
-                    {
-                        Directory.CreateDirectory(destinationDirectory);
-                    }
-
-                    using (Stream input = entry.Open())
-                    using (var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                    {
-                        input.CopyTo(output);
-                    }
+                    bool isDirectory;
+                    string canonicalPath = NormalizeZipEntryPath(entry.FullName, out isDirectory);
+                    RegisterRestorePath(pathNodes, canonicalPath, isDirectory, entry.FullName);
+                    plan.Add(new PlannedZipEntry(entry, canonicalPath, isDirectory));
                 }
             }
+
+            return plan;
         }
 
-        private static string GetSafeDestinationPath(string sourceRoot, string entryName)
+        private static string NormalizeZipEntryPath(string entryName, out bool isDirectory)
         {
             string normalized = entryName.Replace('\\', '/');
-            bool containsParentSegment = normalized
-                .Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries)
-                .Any(segment => string.Equals(segment, "..", StringComparison.Ordinal));
+            isDirectory = normalized.EndsWith("/", StringComparison.Ordinal);
             if (string.IsNullOrEmpty(normalized) ||
                 normalized.StartsWith("/", StringComparison.Ordinal) ||
-                Path.IsPathRooted(normalized) ||
-                containsParentSegment)
+                normalized.StartsWith("//", StringComparison.Ordinal) ||
+                Path.IsPathRooted(entryName) ||
+                Regex.IsMatch(normalized, "^[A-Za-z]:"))
             {
                 throw new InvalidDataException($"Unsafe ZIP entry path: {entryName}");
             }
 
-            string root = Path.GetFullPath(sourceRoot)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string destination = Path.GetFullPath(Path.Combine(
-                root,
-                normalized.Replace('/', Path.DirectorySeparatorChar)));
-            string rootWithSeparator = root + Path.DirectorySeparatorChar;
-            if (!destination.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
+            var segments = new List<string>();
+            foreach (string segment in normalized.Split('/'))
+            {
+                if (string.IsNullOrEmpty(segment) || string.Equals(segment, ".", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (string.Equals(segment, "..", StringComparison.Ordinal) ||
+                    segment.IndexOf(':') >= 0 ||
+                    segment.EndsWith(" ", StringComparison.Ordinal) ||
+                    segment.EndsWith(".", StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException($"Unsafe ZIP entry path: {entryName}");
+                }
+
+                segments.Add(segment);
+            }
+
+            if (segments.Count == 0)
             {
                 throw new InvalidDataException($"Unsafe ZIP entry path: {entryName}");
             }
 
-            return destination;
+            return string.Join("/", segments);
+        }
+
+        private static void RegisterRestorePath(
+            IDictionary<string, RestorePathNode> pathNodes,
+            string canonicalPath,
+            bool isDirectory,
+            string entryName)
+        {
+            string[] segments = canonicalPath.Split('/');
+            for (int i = 1; i < segments.Length; i++)
+            {
+                string ancestor = string.Join("/", segments.Take(i));
+                if (pathNodes.TryGetValue(ancestor, out RestorePathNode ancestorNode))
+                {
+                    if (!ancestorNode.IsDirectory)
+                    {
+                        throw new InvalidDataException(
+                            $"ZIP file/directory conflict at {ancestor}: {entryName}");
+                    }
+                }
+                else
+                {
+                    pathNodes.Add(ancestor, new RestorePathNode(true, false));
+                }
+            }
+
+            if (pathNodes.TryGetValue(canonicalPath, out RestorePathNode existing))
+            {
+                if (existing.IsDirectory != isDirectory)
+                {
+                    throw new InvalidDataException(
+                        $"ZIP file/directory conflict at {canonicalPath}: {entryName}");
+                }
+
+                if (!isDirectory || existing.IsExplicit)
+                {
+                    throw new InvalidDataException(
+                        $"ZIP duplicate target {canonicalPath}: {entryName}");
+                }
+
+                existing.IsExplicit = true;
+                return;
+            }
+
+            pathNodes.Add(canonicalPath, new RestorePathNode(isDirectory, true));
+        }
+
+        private static void ExtractToStaging(
+            IEnumerable<PlannedZipEntry> extractionPlan,
+            string stagingRoot)
+        {
+            EnsureNoReparsePointInChain(stagingRoot);
+            foreach (PlannedZipEntry plannedEntry in extractionPlan)
+            {
+                string destinationPath = Path.Combine(
+                    stagingRoot,
+                    plannedEntry.CanonicalPath.Replace('/', Path.DirectorySeparatorChar));
+
+                if (plannedEntry.IsDirectory)
+                {
+                    EnsureNoReparsePointInChain(destinationPath);
+                    Directory.CreateDirectory(destinationPath);
+                    EnsureNoReparsePointInChain(destinationPath);
+                    continue;
+                }
+
+                string destinationDirectory = Path.GetDirectoryName(destinationPath);
+                EnsureNoReparsePointInChain(destinationDirectory);
+                Directory.CreateDirectory(destinationDirectory);
+                EnsureNoReparsePointInChain(destinationDirectory);
+                using (Stream input = plannedEntry.Entry.Open())
+                using (var output = new FileStream(
+                           destinationPath,
+                           FileMode.CreateNew,
+                           FileAccess.Write,
+                           FileShare.None))
+                {
+                    input.CopyTo(output);
+                    output.Flush(true);
+                }
+            }
+        }
+
+        private static void EnsureNoReparsePointInChain(string path)
+        {
+            string current = Path.GetFullPath(path);
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (Directory.Exists(current) || File.Exists(current))
+                {
+                    FileAttributes attributes = File.GetAttributes(current);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Unsafe reparse point in card restore path: {current}");
+                    }
+                }
+
+                string parent = Path.GetDirectoryName(current);
+                if (string.IsNullOrEmpty(parent) ||
+                    string.Equals(parent, current, StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
+
+                current = parent;
+            }
+        }
+
+        private static void EnsureTreeContainsNoReparsePoints(string root)
+        {
+            var pending = new Stack<DirectoryInfo>();
+            pending.Push(new DirectoryInfo(root));
+            while (pending.Count > 0)
+            {
+                DirectoryInfo directory = pending.Pop();
+                if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Unsafe reparse point in card restore staging tree: {directory.FullName}");
+                }
+
+                foreach (FileSystemInfo child in directory.EnumerateFileSystemInfos())
+                {
+                    if ((child.Attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Unsafe reparse point in card restore staging tree: {child.FullName}");
+                    }
+
+                    if (child is DirectoryInfo childDirectory)
+                    {
+                        pending.Push(childDirectory);
+                    }
+                }
+            }
+        }
+
+        private static void PublishStaging(
+            string stagingRoot,
+            string sourceRoot,
+            string workRoot,
+            Action<string, string> moveDirectory)
+        {
+            string backupRoot = Path.Combine(workRoot, "previous");
+            bool hasPreviousRoot = Directory.Exists(sourceRoot);
+            if (hasPreviousRoot)
+            {
+                moveDirectory(sourceRoot, backupRoot);
+            }
+
+            try
+            {
+                moveDirectory(stagingRoot, sourceRoot);
+            }
+            catch (Exception publishException)
+            {
+                if (hasPreviousRoot)
+                {
+                    try
+                    {
+                        if (Directory.Exists(sourceRoot))
+                        {
+                            moveDirectory(sourceRoot, Path.Combine(workRoot, "failed-publish"));
+                        }
+
+                        moveDirectory(backupRoot, sourceRoot);
+                    }
+                    catch (Exception rollbackException)
+                    {
+                        throw new RollbackFailedException(
+                            $"Card source publish failed and rollback also failed. Previous content remains at {backupRoot}.",
+                            publishException,
+                            rollbackException);
+                    }
+                }
+
+                throw;
+            }
+
+            if (hasPreviousRoot && Directory.Exists(backupRoot))
+            {
+                Directory.Delete(backupRoot, true);
+            }
+        }
+
+        private sealed class PreparedArchive : IDisposable
+        {
+            private PreparedArchive(FileStream stream, ZipArchive zip)
+            {
+                Stream = stream;
+                Zip = zip;
+            }
+
+            private FileStream Stream { get; }
+            public ZipArchive Zip { get; }
+
+            public static PreparedArchive Open(CardSourceArchive archive, string privatePath)
+            {
+                var stream = new FileStream(
+                    privatePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.None);
+                try
+                {
+                    string actualSha256 = ComputeSha256(stream);
+                    if (!string.Equals(actualSha256, archive.Sha256, StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException(
+                            $"SHA-256 mismatch for {archive.FileName}: expected {archive.Sha256}, got {actualSha256}.");
+                    }
+
+                    stream.Position = 0;
+                    return new PreparedArchive(
+                        stream,
+                        new ZipArchive(stream, ZipArchiveMode.Read, true));
+                }
+                catch
+                {
+                    stream.Dispose();
+                    throw;
+                }
+            }
+
+            public void Dispose()
+            {
+                Zip.Dispose();
+                Stream.Dispose();
+            }
+        }
+
+        private sealed class PlannedZipEntry
+        {
+            public PlannedZipEntry(ZipArchiveEntry entry, string canonicalPath, bool isDirectory)
+            {
+                Entry = entry;
+                CanonicalPath = canonicalPath;
+                IsDirectory = isDirectory;
+            }
+
+            public ZipArchiveEntry Entry { get; }
+            public string CanonicalPath { get; }
+            public bool IsDirectory { get; }
+        }
+
+        private sealed class RestorePathNode
+        {
+            public RestorePathNode(bool isDirectory, bool isExplicit)
+            {
+                IsDirectory = isDirectory;
+                IsExplicit = isExplicit;
+            }
+
+            public bool IsDirectory { get; }
+            public bool IsExplicit { get; set; }
+        }
+
+        private sealed class RollbackFailedException : IOException
+        {
+            public RollbackFailedException(
+                string message,
+                Exception publishException,
+                Exception rollbackException)
+                : base(message, new AggregateException(publishException, rollbackException))
+            {
+            }
         }
 
         private static string DownloadArchive(CardSourceArchive archive)

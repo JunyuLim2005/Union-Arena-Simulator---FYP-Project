@@ -35,44 +35,117 @@ namespace FYP.CardContent.Editor
                 return;
             }
 
-            string[] assetPaths = Directory
-                .GetFiles(sourceRoot, "*.png", SearchOption.TopDirectoryOnly)
-                .Select(path => path.Replace('\\', '/'))
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .ToArray();
-
+            PlannedAsset[] plan = BuildAndValidatePlan(settings, sourceRoot, jsonPath);
             settings.AddLabel(CardContentNaming.Label, false);
-            var configuredAddresses = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (IGrouping<string, string> prefixGroup in assetPaths
-                         .GroupBy(CardContentNaming.GetPrefix, StringComparer.Ordinal)
+            foreach (IGrouping<string, PlannedAsset> prefixGroup in plan
+                         .GroupBy(asset => asset.Prefix, StringComparer.Ordinal)
                          .OrderBy(group => group.Key, StringComparer.Ordinal))
             {
                 AddressableAssetGroup group = GetOrCreateGroup(settings, prefixGroup.Key);
                 ConfigureRemoteSchema(settings, group);
 
-                foreach (string assetPath in prefixGroup)
+                foreach (PlannedAsset asset in prefixGroup)
                 {
-                    string guid = AssetDatabase.AssetPathToGUID(assetPath);
-                    if (string.IsNullOrEmpty(guid))
+                    AddressableAssetEntry entry = settings.CreateOrMoveEntry(asset.Guid, group, false, false);
+                    if (!string.Equals(entry.address, asset.Address, StringComparison.Ordinal))
                     {
-                        throw new InvalidOperationException($"Card image has no AssetDatabase GUID: {assetPath}");
-                    }
-
-                    AddressableAssetEntry entry = settings.CreateOrMoveEntry(guid, group, false, false);
-                    string address = CardContentNaming.GetAddress(assetPath);
-                    if (!string.Equals(entry.address, address, StringComparison.Ordinal))
-                    {
-                        entry.address = address;
+                        entry.address = asset.Address;
                     }
 
                     entry.SetLabel(CardContentNaming.Label, true, true, false);
-                    configuredAddresses.Add(address);
                 }
             }
 
-            ValidateJsonAddresses(jsonPath, configuredAddresses);
             AssetDatabase.SaveAssets();
+        }
+
+        private static PlannedAsset[] BuildAndValidatePlan(
+            AddressableAssetSettings settings,
+            string sourceRoot,
+            string jsonPath)
+        {
+            ValidateProfileVariable(settings, AddressableAssetSettings.kRemoteBuildPath);
+            ValidateProfileVariable(settings, AddressableAssetSettings.kRemoteLoadPath);
+
+            string[] assetPaths = Directory
+                .GetFiles(sourceRoot, "*.png", SearchOption.AllDirectories)
+                .Select(path => path.Replace('\\', '/'))
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            var addressOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var guidOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var plan = new List<PlannedAsset>(assetPaths.Length);
+
+            foreach (string assetPath in assetPaths)
+            {
+                string guid = AssetDatabase.AssetPathToGUID(assetPath);
+                if (string.IsNullOrEmpty(guid))
+                {
+                    throw new InvalidOperationException($"Card image has no AssetDatabase GUID: {assetPath}");
+                }
+
+                string address = CardContentNaming.GetAddress(assetPath);
+                if (addressOwners.TryGetValue(address, out string addressOwner))
+                {
+                    throw new InvalidOperationException(
+                        $"Duplicate card address {address}: {addressOwner} and {assetPath}");
+                }
+
+                if (guidOwners.TryGetValue(guid, out string guidOwner))
+                {
+                    throw new InvalidOperationException(
+                        $"Duplicate card GUID {guid}: {guidOwner} and {assetPath}");
+                }
+
+                addressOwners.Add(address, assetPath);
+                guidOwners.Add(guid, assetPath);
+                plan.Add(new PlannedAsset(
+                    assetPath,
+                    guid,
+                    address,
+                    CardContentNaming.GetPrefix(assetPath)));
+            }
+
+            ValidateJsonAddresses(jsonPath, new HashSet<string>(
+                plan.Select(asset => asset.Address),
+                StringComparer.Ordinal));
+            ValidateExistingAddressConflicts(settings, plan);
+            return plan.ToArray();
+        }
+
+        private static void ValidateProfileVariable(
+            AddressableAssetSettings settings,
+            string variableName)
+        {
+            if (settings.profileSettings.GetProfileDataByName(variableName) == null)
+            {
+                throw new InvalidOperationException(
+                    $"Addressables profile variable is missing: {variableName}");
+            }
+        }
+
+        private static void ValidateExistingAddressConflicts(
+            AddressableAssetSettings settings,
+            IEnumerable<PlannedAsset> plan)
+        {
+            var plannedByAddress = plan.ToDictionary(
+                asset => asset.Address,
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (AddressableAssetEntry existingEntry in settings.groups
+                         .Where(group => group != null)
+                         .SelectMany(group => group.entries))
+            {
+                if (string.IsNullOrEmpty(existingEntry.address) ||
+                    !plannedByAddress.TryGetValue(existingEntry.address, out PlannedAsset plannedAsset) ||
+                    string.Equals(existingEntry.guid, plannedAsset.Guid, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                throw new InvalidOperationException(
+                    $"Card address {plannedAsset.Address} is already assigned to GUID {existingEntry.guid}.");
+            }
         }
 
         private static AddressableAssetGroup GetOrCreateGroup(AddressableAssetSettings settings, string prefix)
@@ -117,6 +190,22 @@ namespace FYP.CardContent.Editor
                 throw new InvalidOperationException(
                     "Card JSON references addresses without source images: " + string.Join(", ", missing));
             }
+        }
+
+        private sealed class PlannedAsset
+        {
+            public PlannedAsset(string assetPath, string guid, string address, string prefix)
+            {
+                AssetPath = assetPath;
+                Guid = guid;
+                Address = address;
+                Prefix = prefix;
+            }
+
+            public string AssetPath { get; }
+            public string Guid { get; }
+            public string Address { get; }
+            public string Prefix { get; }
         }
     }
 }

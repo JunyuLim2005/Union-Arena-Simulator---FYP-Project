@@ -147,10 +147,18 @@ namespace FYP.CardContent.Tests.EditMode
         public void Configure_RejectsJsonAddressWithoutSourceAsset()
         {
             File.WriteAllText(JsonPath, "{\"ImageUrl\":\"images/NOT_PRESENT\"}");
+            Dictionary<string, byte[]> before = SnapshotSerializedAssets();
+            int groupCount = settings.groups.Count;
+            int labelCount = settings.GetLabels().Count;
 
             Assert.That(
                 () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
                 Throws.InvalidOperationException.With.Message.Contains("images/NOT_PRESENT"));
+            AssetDatabase.SaveAssets();
+
+            Assert.That(settings.groups, Has.Count.EqualTo(groupCount));
+            Assert.That(settings.GetLabels(), Has.Count.EqualTo(labelCount));
+            AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
         }
 
         [Test]
@@ -159,6 +167,87 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(
                 () => CardContentGroupConfigurator.Configure(settings, TempRoot + "/not-yet-migrated", JsonPath),
                 Throws.Nothing);
+        }
+
+        [Test]
+        public void Configure_RecursivelyConfiguresNestedSourceImages()
+        {
+            const string nestedPath = SourceRoot + "/nested/UAPB_EVA-AP01.png";
+            Directory.CreateDirectory(SourceRoot + "/nested");
+            WritePng(nestedPath);
+            File.WriteAllText(JsonPath, "{\"ImageUrl\":\"images/UAPB_EVA-AP01\"}");
+            AssetDatabase.Refresh();
+
+            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath);
+
+            string guid = AssetDatabase.AssetPathToGUID(nestedPath);
+            AddressableAssetEntry entry = settings.FindAssetEntry(guid);
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(entry.address, Is.EqualTo("images/UAPB_EVA-AP01"));
+            Assert.That(entry.parentGroup.Name, Is.EqualTo("cards-uapb"));
+        }
+
+        [Test]
+        public void Configure_RejectsDuplicateNestedAddressBeforeMutation()
+        {
+            const string duplicatePath = SourceRoot + "/nested/UA44BT_EVA-1-001C.png";
+            Directory.CreateDirectory(SourceRoot + "/nested");
+            WritePng(duplicatePath);
+            AssetDatabase.Refresh();
+            Dictionary<string, byte[]> before = SnapshotSerializedAssets();
+
+            Assert.That(
+                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                Throws.InvalidOperationException.With.Message.Contains("images/UA44BT_EVA-1-001C"));
+            AssetDatabase.SaveAssets();
+
+            AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
+        }
+
+        [Test]
+        public void Configure_RejectsExistingAddressConflictBeforeMutation()
+        {
+            const string externalPath = TempRoot + "/external.png";
+            WritePng(externalPath);
+            AssetDatabase.Refresh();
+            AddressableAssetGroup externalGroup = settings.CreateGroup(
+                "external",
+                false,
+                false,
+                false,
+                null);
+            AddressableAssetEntry externalEntry = settings.CreateOrMoveEntry(
+                AssetDatabase.AssetPathToGUID(externalPath),
+                externalGroup,
+                false,
+                false);
+            externalEntry.address = "images/UA44BT_EVA-1-001C";
+            AssetDatabase.SaveAssets();
+            Dictionary<string, byte[]> before = SnapshotSerializedAssets();
+
+            Assert.That(
+                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                Throws.InvalidOperationException.With.Message.Contains("images/UA44BT_EVA-1-001C"));
+            AssetDatabase.SaveAssets();
+
+            AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
+        }
+
+        [TestCase(AddressableAssetSettings.kRemoteBuildPath)]
+        [TestCase(AddressableAssetSettings.kRemoteLoadPath)]
+        public void Configure_RejectsMissingRemoteProfileVariableBeforeMutation(string variableName)
+        {
+            string variableId = settings.profileSettings.GetProfileDataByName(variableName).Id;
+            settings.profileSettings.RemoveValue(variableId);
+            AssetDatabase.SaveAssets();
+            Dictionary<string, byte[]> before = SnapshotSerializedAssets();
+
+            Assert.That(
+                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                Throws.InvalidOperationException.With.Message.Contains(variableName));
+            AssetDatabase.SaveAssets();
+
+            AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
         }
 
         private System.Collections.Generic.IEnumerable<AddressableAssetGroup> CardGroups()
@@ -183,6 +272,17 @@ namespace FYP.CardContent.Tests.EditMode
                     path => path.Replace('\\', '/'),
                     File.ReadAllBytes,
                     StringComparer.Ordinal);
+        }
+
+        private static void AssertSerializedAssetsEqual(
+            Dictionary<string, byte[]> expected,
+            Dictionary<string, byte[]> actual)
+        {
+            Assert.That(actual.Keys, Is.EquivalentTo(expected.Keys));
+            foreach (string path in expected.Keys)
+            {
+                Assert.That(actual[path], Is.EqualTo(expected[path]), path);
+            }
         }
     }
 }

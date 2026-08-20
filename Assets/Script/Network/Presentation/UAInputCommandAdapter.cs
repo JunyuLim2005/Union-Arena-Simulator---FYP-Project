@@ -125,6 +125,20 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
 
+    public void RequestAdvancePhaseSkippingExtraDraw()
+    {
+        PendingDecisionSnapshot decision = currentSnapshot?.PendingDecision;
+        if (decision != null &&
+            decision.Kind == DecisionKind.ExtraDraw &&
+            decision.Player == LocalPlayer)
+        {
+            Emit(new DecideExtraDrawCommand(false));
+            return;
+        }
+
+        Emit(new AdvancePhaseCommand());
+    }
+
     public void RequestAttack(string instanceId) =>
         Emit(new DeclareAttackCommand(instanceId));
 

@@ -6,6 +6,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using FYP.UA.MatchCore;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -17,6 +18,16 @@ using UnityEditor.SceneManagement;
 
 namespace FYP.UA.Networking.Tests
 {
+    public sealed class ParentChangeProbe : MonoBehaviour
+    {
+        public int ChangeCount { get; private set; }
+
+        private void OnTransformParentChanged()
+        {
+            ChangeCount++;
+        }
+    }
+
     public sealed class UABattlePresenterTests
     {
         private readonly List<UnityEngine.Object> cleanup = new();
@@ -183,6 +194,218 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1)));
             Assert.That(dialog.activeSelf, Is.False,
                 "Resolved decisions must hide the dialog.");
+        }
+
+        [Test]
+        public void RedrawOfOpponentDoesNotRecycleLocalHandVisuals()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            GameObject localHandRoot = Track(new GameObject("PlayerHand",
+                typeof(RectTransform)));
+            localHandRoot.AddComponent<HorizontalLayoutGroup>();
+            GameObject opponentHandRoot = Track(new GameObject("OpponentHand",
+                typeof(RectTransform)));
+            opponentHandRoot.AddComponent<HorizontalLayoutGroup>();
+            SetField(fixture.Presenter, "playerHand",
+                localHandRoot.transform);
+            SetField(fixture.Presenter, "opponentHand",
+                opponentHandRoot.transform);
+            CardSnapshot[] localHand = Enumerable.Range(0, 7)
+                .Select(index => Card("p1-hand-" + index, "DEF/HAND", null,
+                    1, CardZone.Hand, index))
+                .ToArray();
+            CardSnapshot[] opponentHand = Enumerable.Range(0, 7)
+                .Select(index => Card(null, null, "p0-token-" + index, 0,
+                    CardZone.Hand, index))
+                .ToArray();
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(opponentHand)),
+                Player(1, hand: Zone(localHand))));
+
+            Assert.That(ActiveHandVisuals(localHandRoot.transform,
+                "p1-hand-"),
+                Is.EqualTo(7));
+            Assert.That(ActiveHandVisuals(opponentHandRoot.transform,
+                "p0-token-"),
+                Is.EqualTo(7));
+
+            CardSnapshot[] redrawnOpponent = Enumerable.Range(0, 7)
+                .Select(index => Card(null, null, "p0-new-token-" + index, 0,
+                    CardZone.Hand, index))
+                .ToArray();
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(redrawnOpponent)),
+                Player(1, hand: Zone(localHand))));
+
+            Assert.That(ActiveHandVisuals(localHandRoot.transform,
+                "p1-hand-"),
+                Is.EqualTo(7),
+                "Opponent redraw must never change the local hand count.");
+            Assert.That(
+                ActiveHandVisuals(opponentHandRoot.transform,
+                    "p0-new-token-"),
+                Is.EqualTo(7));
+            Assert.That(
+                ActiveHandVisuals(opponentHandRoot.transform, "p0-token-"),
+                Is.Zero, "Old hidden hand visuals must be recycled.");
+        }
+
+        [Test]
+        public void LifeCardsAreRestedHorizontalAndStayPutOnReapply()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject lifeRoot = Track(new GameObject("PlayerLife",
+                typeof(RectTransform)));
+            lifeRoot.AddComponent<VerticalLayoutGroup>();
+            SetField(fixture.Presenter, "playerLife", lifeRoot.transform);
+            SetField(fixture.Presenter, "playerRevealedLife",
+                lifeRoot.transform);
+
+            CardSnapshot[] life =
+            {
+                Card(null, null, "life-a", 0, CardZone.Life, 0),
+                Card(null, null, "life-b", 0, CardZone.Life, 0)
+            };
+            CardSnapshot[] revealed =
+            {
+                Card("revealed-a", "DEF/REVEALED", null, 0,
+                    CardZone.RevealedLife, 0)
+            };
+            PlayerSnapshot snapshot = Snapshot(1,
+                Player(0, life: Zone(life), revealed: Zone(revealed)),
+                Player(1));
+            fixture.Presenter.ApplySnapshot(snapshot);
+
+            Transform hidden = FindPresented(lifeRoot.transform, "life-a");
+            Transform visible = FindPresented(lifeRoot.transform,
+                "revealed-a");
+            Assert.That(hidden, Is.Not.Null);
+            Assert.That(visible, Is.Not.Null);
+            Assert.That(Mathf.DeltaAngle(0f,
+                hidden.localRotation.eulerAngles.z),
+                Is.EqualTo(-90f).Within(0.1f));
+            Assert.That(Mathf.DeltaAngle(0f,
+                visible.localRotation.eulerAngles.z),
+                Is.EqualTo(-90f).Within(0.1f));
+            Vector3 hiddenPosition = hidden.localPosition;
+            Vector3 visiblePosition = visible.localPosition;
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, life: Zone(life), revealed: Zone(revealed)),
+                Player(1)));
+            Transform hiddenAfter = FindPresented(lifeRoot.transform,
+                "life-a");
+            Transform visibleAfter = FindPresented(lifeRoot.transform,
+                "revealed-a");
+            Assert.That(hiddenAfter, Is.SameAs(hidden));
+            Assert.That(visibleAfter, Is.SameAs(visible));
+            Assert.That(hiddenAfter.localPosition, Is.EqualTo(hiddenPosition));
+            Assert.That(visibleAfter.localPosition,
+                Is.EqualTo(visiblePosition));
+        }
+
+        [UnityTest]
+        public IEnumerator ApDrawSnapshotDoesNotReparentOrMoveLifeCards()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject root = Track(new GameObject("StableLife",
+                typeof(RectTransform), typeof(VerticalLayoutGroup)));
+            SetField(fixture.Presenter, "playerLife", root.transform);
+            SetField(fixture.Presenter, "playerRevealedLife",
+                root.transform);
+            CardSnapshot[] life =
+            {
+                Card(null, null, "life-a", 0, CardZone.Life, 0),
+                Card(null, null, "life-b", 0, CardZone.Life, 1)
+            };
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>()), life: Zone(life)),
+                Player(1), UAPhase.Start));
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            Transform first = FindPresented(root.transform, "life-a");
+            Transform second = FindPresented(root.transform, "life-b");
+            ParentChangeProbe firstProbe =
+                first.gameObject.AddComponent<ParentChangeProbe>();
+            ParentChangeProbe secondProbe =
+                second.gameObject.AddComponent<ParentChangeProbe>();
+            Transform firstParent = first.parent;
+            int firstIndex = first.GetSiblingIndex();
+            Vector3 firstPosition = first.localPosition;
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, 3, 1, new ZoneSnapshot(19,
+                    Array.Empty<CardSnapshot>()),
+                    hand: Zone(Card("drawn", "DEF/DRAWN", null, 0,
+                        CardZone.Hand, 0)), life: Zone(life)),
+                Player(1), UAPhase.Start));
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            Assert.That(firstProbe.ChangeCount, Is.Zero);
+            Assert.That(secondProbe.ChangeCount, Is.Zero);
+            Assert.That(first.parent, Is.SameAs(firstParent));
+            Assert.That(first.GetSiblingIndex(), Is.EqualTo(firstIndex));
+            Assert.That(first.localPosition, Is.EqualTo(firstPosition));
+            Assert.That(Mathf.DeltaAngle(0f, first.localEulerAngles.z),
+                Is.EqualTo(-90f).Within(0.1f));
+            Assert.That(Mathf.DeltaAngle(0f, second.localEulerAngles.z),
+                Is.EqualTo(-90f).Within(0.1f));
+        }
+
+        [Test]
+        public void ApDrawCardButtonEmitsOnlyDuringLocalExtraDrawWindow()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject buttonObject = Track(new GameObject("AP Draw Button",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(Button)));
+            Button drawButton = buttonObject.GetComponent<Button>();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "apDrawCardButton", drawButton);
+
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            var deck = new ZoneSnapshot(20, Array.Empty<CardSnapshot>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, deck), Player(1), UAPhase.Start,
+                decision: extraDraw));
+            Assert.That(drawButton.interactable, Is.True);
+            drawButton.onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw, Is.True);
+            commands.Clear();
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, 3, 2, deck), Player(1), UAPhase.Main));
+            Assert.That(drawButton.interactable, Is.False);
+            drawButton.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, 3, 0, deck), Player(1), UAPhase.Start,
+                decision: extraDraw));
+            Assert.That(drawButton.interactable, Is.False,
+                "Extra draw must be disabled without 1 AP.");
+
+            var emptyDeck = new ZoneSnapshot(0,
+                Array.Empty<CardSnapshot>());
+            fixture.Presenter.ApplySnapshot(Snapshot(4,
+                Player(0, 3, 2, emptyDeck), Player(1), UAPhase.Start,
+                decision: extraDraw));
+            Assert.That(drawButton.interactable, Is.False,
+                "Extra draw must be disabled when the deck is empty.");
+            drawButton.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
         }
 
         [UnityTest]
@@ -399,6 +622,31 @@ namespace FYP.UA.Networking.Tests
                 }));
             Assert.That(adapter.LocalPlayer, Is.EqualTo(new PlayerId(1)));
             Assert.That(SnapshotFingerprint(canonical), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void NextPhaseSkipsLocalExtraDrawWithSingleCommand()
+        {
+            GameObject owner = Track(new GameObject("adapter-skip-extra"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, configuredLocalSeat: 1);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(1));
+            var deck = new ZoneSnapshot(1, Array.Empty<CardSnapshot>());
+            adapter.ApplySnapshot(Snapshot(8,
+                Player(0, 3, 2),
+                Player(1, 4, 3, deck),
+                UAPhase.Start,
+                decision: extraDraw));
+
+            adapter.RequestAdvancePhaseSkippingExtraDraw();
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw,
+                Is.False);
         }
 
         [Test]
@@ -890,6 +1138,40 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(phaseBefore));
         }
 
+        [Test]
+        public void AuthoritativePhaseButtonSkipsLocalExtraDrawWithoutLegacyAdvance()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            Assert.That(phaseType, Is.Not.Null);
+            GameObject adapterObject = Track(new GameObject("phase-skip-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            GameObject managerObject = Track(new GameObject("battle-manager-skip"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            var deck = new ZoneSnapshot(1, Array.Empty<CardSnapshot>());
+            adapter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, deck), Player(1),
+                UAPhase.Start, decision: extraDraw));
+            GameObject phaseObject = Track(new GameObject("phase-ui-skip"));
+            Component phaseUi = phaseObject.AddComponent(phaseType);
+
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw,
+                Is.False);
+        }
+
         [UnityTest]
         public IEnumerator SceneHasAuthoritativePresentationWiringAndNoMissingScripts()
         {
@@ -941,6 +1223,14 @@ namespace FYP.UA.Networking.Tests
                 "Pass-block belongs below the phase controls, not on the board.");
             Assert.That(passBlock.transform.GetSiblingIndex(),
                 Is.GreaterThan(1));
+            Button apDraw = GetField<Button>(presenter, "apDrawCardButton");
+            Assert.That(apDraw, Is.Not.Null);
+            Assert.That(apDraw.name, Is.EqualTo("AP Draw Button"));
+            Assert.That(apDraw.transform.parent,
+                Is.SameAs(passBlock.transform.parent));
+            Assert.That(apDraw.transform.GetSiblingIndex(),
+                Is.GreaterThan(passBlock.transform.GetSiblingIndex()),
+                "AP draw must sit below pass-block.");
             Assert.That(GetField<MonoBehaviour>(presenter,
                 "definitionArtResolverProvider"), Is.Not.Null,
                 "Visible cards need the scene catalog art adapter.");
@@ -965,6 +1255,19 @@ namespace FYP.UA.Networking.Tests
             Assert.That(opponentApTarget, Is.Not.SameAs(localApTarget));
             Assert.That(opponentApTarget.name,
                 Is.EqualTo("Opponent Action Points"));
+            Component opponentApComponent = opponentApTarget as Component;
+            Assert.That(opponentApComponent.transform.parent.name,
+                Is.EqualTo("Right_Battle_Field"),
+                "Opponent AP belongs above the opponent hand on the field.");
+            RectTransform opponentRect =
+                opponentApComponent.GetComponent<RectTransform>();
+            Assert.That(opponentRect.anchoredPosition,
+                Is.EqualTo(new Vector2(-380f, -275f)));
+            Transform playerHand = GetField<Transform>(presenter,
+                "playerHand");
+            RectTransform handRect = playerHand.GetComponent<RectTransform>();
+            Assert.That(handRect.anchoredPosition.y, Is.EqualTo(-760f),
+                "The local hand must use the approved raised position.");
 
             Type infoType = Type.GetType("UABattleInfoUI, Assembly-CSharp");
             Component info = SceneManager.GetActiveScene().GetRootGameObjects()
@@ -982,6 +1285,10 @@ namespace FYP.UA.Networking.Tests
                 .GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren(
                     phaseType, true)).First();
+            Button nextPhaseButton = GetField<Button>(phaseUi,
+                "nextPhaseButton");
+            Assert.That(nextPhaseButton.GetComponentInChildren<TextMeshProUGUI>(
+                true).text, Is.EqualTo("Next Phase"));
             UnityEngine.Object phaseText = GetField<UnityEngine.Object>(
                 phaseUi, "phaseText");
             string authoritativePhase = ReadText(phaseText);
@@ -1086,6 +1393,13 @@ namespace FYP.UA.Networking.Tests
                 $"Expected {safeKey} below {root.name}.");
         }
 
+        private static int ActiveHandVisuals(Transform root, string prefix)
+        {
+            return root.GetComponentsInChildren<Transform>(true)
+                .Count(item => item.gameObject.activeSelf &&
+                    item.name.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
         private static void PointerClick(GraphicRaycaster raycaster,
             EventSystem eventSystem, RectTransform target)
         {
@@ -1141,16 +1455,17 @@ namespace FYP.UA.Networking.Tests
         }
 
         private static PlayerStateSnapshot Player(int id, int maxAp = 3,
-            int availableAp = 3, ZoneSnapshot hand = null,
-            ZoneSnapshot life = null, ZoneSnapshot revealed = null,
-            ZoneSnapshot front = null, ZoneSnapshot energy = null,
-            ZoneSnapshot outside = null, ZoneSnapshot removed = null)
+            int availableAp = 3, ZoneSnapshot deck = null,
+            ZoneSnapshot hand = null, ZoneSnapshot life = null,
+            ZoneSnapshot revealed = null, ZoneSnapshot front = null,
+            ZoneSnapshot energy = null, ZoneSnapshot outside = null,
+            ZoneSnapshot removed = null)
         {
             return new PlayerStateSnapshot(new PlayerId(id), maxAp, availableAp,
-                1, EmptyZone(), hand ?? EmptyZone(), life ?? EmptyZone(),
-                revealed ?? EmptyZone(), front ?? EmptyZone(),
-                energy ?? EmptyZone(), outside ?? EmptyZone(),
-                removed ?? EmptyZone());
+                1, deck ?? EmptyZone(), hand ?? EmptyZone(),
+                life ?? EmptyZone(), revealed ?? EmptyZone(),
+                front ?? EmptyZone(), energy ?? EmptyZone(),
+                outside ?? EmptyZone(), removed ?? EmptyZone());
         }
 
         private static PlayerSnapshot Snapshot(long revision,

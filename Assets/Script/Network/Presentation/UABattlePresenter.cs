@@ -45,6 +45,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private UnityEngine.Object matchStatusText;
     [SerializeField] private UnityEngine.Object eventLogText;
     [SerializeField] private Button passBlockButton;
+    [SerializeField] private Button apDrawCardButton;
 
     private readonly Dictionary<string, GameObject> visuals = new();
     private readonly Dictionary<string, string> identityCache = new();
@@ -57,6 +58,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
+    private bool canApDrawCard;
+    private Button wiredApDrawCardButton;
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
@@ -70,12 +73,15 @@ public sealed class UABattlePresenter : MonoBehaviour
             definitionArtResolver =
                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
         UpdatePassBlock(snapshot: null);
+        UpdateApDrawCardButton(snapshot: null);
     }
 
     private void OnDestroy()
     {
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+        if (wiredApDrawCardButton != null)
+            wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
     }
 
     public void ApplySnapshot(PlayerSnapshot snapshot)
@@ -150,6 +156,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         UpdateStatus(snapshot);
         UpdateMulliganDialog(snapshot);
         UpdatePassBlock(snapshot);
+        UpdateApDrawCardButton(snapshot);
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
@@ -236,12 +243,17 @@ public sealed class UABattlePresenter : MonoBehaviour
                 card.Zone == CardZone.FrontLine ||
                 card.Zone == CardZone.EnergyLine);
             visual.transform.SetParent(parent, false);
-            visual.transform.localPosition = Vector3.zero;
+            bool layoutControlled = parent.GetComponent<LayoutGroup>() != null;
+            if (!layoutControlled)
+                visual.transform.localPosition = Vector3.zero;
             visual.transform.localScale = Vector3.one;
-            visual.transform.localRotation = card.Orientation ==
-                CardOrientation.Rested
-                ? Quaternion.Euler(0f, 0f, 90f)
-                : Quaternion.identity;
+            visual.transform.localRotation =
+                card.Zone == CardZone.Life ||
+                card.Zone == CardZone.RevealedLife
+                    ? Quaternion.Euler(0f, 0f, -90f)
+                    : card.Orientation == CardOrientation.Rested
+                        ? Quaternion.Euler(0f, 0f, 90f)
+                        : Quaternion.identity;
             visual.name = DisplayKey(card.InstanceId, card.BackToken);
 
             string visibleDefinition = card.DefinitionId;
@@ -396,6 +408,39 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (canPassBlock)
             inputAdapter?.RequestPassBlock();
+    }
+
+    private void UpdateApDrawCardButton(PlayerSnapshot snapshot)
+    {
+        if (wiredApDrawCardButton != apDrawCardButton)
+        {
+            if (wiredApDrawCardButton != null)
+                wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
+            wiredApDrawCardButton = apDrawCardButton;
+            if (wiredApDrawCardButton != null)
+                wiredApDrawCardButton.onClick.AddListener(HandleApDrawCard);
+        }
+
+        PlayerStateSnapshot local = snapshot == null
+            ? null
+            : snapshot.Players.FirstOrDefault(item =>
+                item.Id.Value == localPlayerSeat);
+        canApDrawCard = snapshot != null &&
+            snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.PendingDecision != null &&
+            snapshot.PendingDecision.Kind == DecisionKind.ExtraDraw &&
+            snapshot.PendingDecision.Player.Value == localPlayerSeat &&
+            local != null &&
+            local.AvailableActionPoints >= 1 &&
+            local.Deck.Count > 0;
+        if (apDrawCardButton != null)
+            apDrawCardButton.interactable = canApDrawCard;
+    }
+
+    private void HandleApDrawCard()
+    {
+        if (canApDrawCard)
+            inputAdapter?.RequestDraw();
     }
 
     private void UpdateMulliganDialog(PlayerSnapshot snapshot)

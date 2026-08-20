@@ -238,6 +238,10 @@ namespace FYP.UA.Editor
                     root.GetComponentsInChildren<Transform>(true))
                 .SingleOrDefault(transform =>
                     transform.name == "Pass Block Button");
+            Transform existingDraw = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .SingleOrDefault(transform =>
+                    transform.name == "AP Draw Button");
             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
             TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 UiTmpFontPath);
@@ -251,36 +255,70 @@ namespace FYP.UA.Editor
             if (button == null)
                 throw new InvalidOperationException(
                     "Pass Block Button is missing its Button component.");
+            Button drawButton = existingDraw != null
+                ? existingDraw.GetComponent<Button>()
+                : CreateButton(canvas.transform, "AP Draw Button",
+                    "AP 抽卡", font, Vector2.zero);
+            if (drawButton == null)
+                throw new InvalidOperationException(
+                    "AP Draw Button is missing its Button component.");
             Transform phaseSection = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Phase Section");
             button.transform.SetParent(phaseSection, false);
             button.transform.SetAsLastSibling();
+            drawButton.transform.SetParent(phaseSection, false);
+            drawButton.transform.SetAsLastSibling();
             RectTransform phaseRect = (RectTransform)phaseSection;
             phaseRect.sizeDelta = new Vector2(phaseRect.sizeDelta.x,
-                Mathf.Max(phaseRect.sizeDelta.y, 145f));
+                Mathf.Max(phaseRect.sizeDelta.y, 203f));
             Text buttonLabel = button.GetComponentInChildren<Text>(true);
             if (buttonLabel != null)
                 buttonLabel.font = font;
+            Transform nextPhase = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Single(transform => transform.name == "Switch Phase Button");
+            TextMeshProUGUI nextPhaseLabel =
+                nextPhase.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (nextPhaseLabel != null)
+                nextPhaseLabel.text = "Next Phase";
+            Text legacyNextPhaseLabel =
+                nextPhase.GetComponentInChildren<Text>(true);
+            if (legacyNextPhaseLabel != null)
+                legacyNextPhaseLabel.text = "Next Phase";
+            Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
+            if (drawLabel != null)
+                drawLabel.font = font;
             SerializedObject serialized = new SerializedObject(presenter);
             serialized.FindProperty("passBlockButton").objectReferenceValue =
                 button;
+            serialized.FindProperty("apDrawCardButton").objectReferenceValue =
+                drawButton;
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             if (opponentAp == null)
                 throw new InvalidOperationException(
                     "Opponent AP text is missing.");
-            opponentAp.transform.SetParent(canvas.transform, false);
+            Transform battleField = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Single(transform => transform.name == "Right_Battle_Field");
+            opponentAp.transform.SetParent(battleField, false);
             RectTransform opponentRect = opponentAp.rectTransform;
-            opponentRect.anchorMin = Vector2.one;
-            opponentRect.anchorMax = Vector2.one;
-            opponentRect.pivot = Vector2.one;
-            opponentRect.anchoredPosition = new Vector2(-30f, -30f);
+            opponentRect.anchorMin = new Vector2(0.5f, 0.5f);
+            opponentRect.anchorMax = new Vector2(0.5f, 0.5f);
+            opponentRect.pivot = new Vector2(0.5f, 0.5f);
+            opponentRect.anchoredPosition = new Vector2(-380f, -275f);
             opponentRect.sizeDelta = new Vector2(280f, 52f);
-            opponentAp.alignment = TextAlignmentOptions.TopRight;
+            opponentAp.alignment = TextAlignmentOptions.Center;
             opponentAp.font = tmpFont;
             opponentAp.fontSize = 28f;
             opponentAp.text = "对手 AP 0/0";
+            Transform playerHand = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Single(transform => transform.name == "Player_Hand_Area");
+            RectTransform handRect = (RectTransform)playerHand;
+            handRect.anchoredPosition = new Vector2(
+                handRect.anchoredPosition.x, -760f);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
                 throw new InvalidOperationException(

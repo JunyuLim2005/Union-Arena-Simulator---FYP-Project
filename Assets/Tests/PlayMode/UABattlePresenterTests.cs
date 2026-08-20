@@ -1406,6 +1406,14 @@ namespace FYP.UA.Networking.Tests
                 "Visible cards need the scene catalog art adapter.");
             MonoBehaviour sceneArtResolver = GetField<MonoBehaviour>(
                 presenter, "definitionArtResolverProvider");
+            Assert.That(GetField<MonoBehaviour>(presenter,
+                "cardDetailPresenterProvider"), Is.SameAs(sceneArtResolver));
+            Assert.That(GetField<MonoBehaviour>(presenter,
+                "localZonePanelProvider"), Is.Not.Null);
+            Assert.That(GetField<MonoBehaviour>(presenter,
+                "opponentZonePanelProvider"), Is.Not.Null);
+            Assert.That(GetField<MonoBehaviour>(effect,
+                "cardSelectionViewProvider"), Is.Not.Null);
             Sprite smokeArt = sceneArtResolver.GetType().GetMethod("Resolve")
                 ?.Invoke(sceneArtResolver, new object[] { "UA44BT/EVA-1-001C" })
                 as Sprite;
@@ -1431,13 +1439,44 @@ namespace FYP.UA.Networking.Tests
                 "Opponent AP belongs above the opponent hand on the field.");
             RectTransform opponentRect =
                 opponentApComponent.GetComponent<RectTransform>();
-            Assert.That(opponentRect.anchoredPosition,
-                Is.EqualTo(new Vector2(-380f, -275f)));
             Transform playerHand = GetField<Transform>(presenter,
                 "playerHand");
             RectTransform handRect = playerHand.GetComponent<RectTransform>();
-            Assert.That(handRect.anchoredPosition.y, Is.EqualTo(-760f),
-                "The local hand must use the approved raised position.");
+            Type layoutType = Type.GetType(
+                "UABattleRelativeLayout, Assembly-CSharp");
+            Component layout = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren(layoutType, true)).Single();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            Canvas.ForceUpdateCanvases();
+            RectTransform battleField = GetField<RectTransform>(layout,
+                "battleField");
+            RectTransform opponentEnergy = GetField<RectTransform>(layout,
+                "opponentEnergy");
+            Bounds opponentEnergyBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    battleField, opponentEnergy);
+            Bounds opponentApBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    battleField, opponentRect);
+            Assert.That(opponentApBounds.max.y,
+                Is.LessThan(opponentEnergyBounds.min.y));
+            Assert.That(opponentApBounds.center.x,
+                Is.EqualTo(opponentEnergyBounds.center.x).Within(0.5f));
+            Bounds handBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(battleField, handRect);
+            RectTransform playerFront = GetField<RectTransform>(layout,
+                "playerFront");
+            RectTransform playerEnergy = GetField<RectTransform>(layout,
+                "playerEnergy");
+            float rowsBottom = Mathf.Min(
+                RectTransformUtility.CalculateRelativeRectTransformBounds(
+                    battleField, playerFront).min.y,
+                RectTransformUtility.CalculateRelativeRectTransformBounds(
+                    battleField, playerEnergy).min.y);
+            Assert.That(handBounds.max.y, Is.LessThan(rowsBottom));
+            Assert.That(handBounds.min.y,
+                Is.GreaterThanOrEqualTo(battleField.rect.yMin));
 
             Type infoType = Type.GetType("UABattleInfoUI, Assembly-CSharp");
             Component info = SceneManager.GetActiveScene().GetRootGameObjects()

@@ -90,14 +90,83 @@ namespace FYP.UA.EditorTests
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             Assert.That(opponentAp, Is.Not.Null);
-            Assert.That(opponentAp.transform.parent.name,
-                Is.EqualTo("Right_Battle_Field"));
-            Assert.That(opponentAp.rectTransform.anchoredPosition,
-                Is.EqualTo(new Vector2(-380f, -275f)));
-            Transform playerHand = allTransforms.Single(item =>
-                item.name == "Player_Hand_Area");
-            Assert.That(((RectTransform)playerHand).anchoredPosition.y,
-                Is.EqualTo(-760f));
+            Type layoutType = Type.GetType(
+                "UABattleRelativeLayout, Assembly-CSharp");
+            Assert.That(layoutType, Is.Not.Null);
+            Component layout = allTransforms.Select(item =>
+                    item.GetComponent(layoutType))
+                .FirstOrDefault(item => item != null);
+            Assert.That(layout, Is.Not.Null);
+
+            RectTransform opponentEnergy = GetSerializedRect(layout,
+                "opponentEnergy");
+            RectTransform opponentApRect = GetSerializedRect(layout,
+                "opponentAp");
+            RectTransform playerHand = GetSerializedRect(layout,
+                "playerHand");
+            RectTransform playerFront = GetSerializedRect(layout,
+                "playerFront");
+            RectTransform playerEnergy = GetSerializedRect(layout,
+                "playerEnergy");
+            RectTransform battleField = GetSerializedRect(layout,
+                "battleField");
+            RectTransform rootLayout = battleField.parent as RectTransform;
+            rootLayout.anchorMin = rootLayout.anchorMax =
+                new Vector2(0.5f, 0.5f);
+            rootLayout.anchoredPosition = Vector2.zero;
+            rootLayout.sizeDelta = new Vector2(1920f, 1080f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
+            Canvas.ForceUpdateCanvases();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            Canvas.ForceUpdateCanvases();
+            Bounds opponentEnergyBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    battleField, opponentEnergy);
+            Bounds opponentApBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    battleField, opponentApRect);
+            Assert.That(opponentApBounds.max.y,
+                Is.LessThan(opponentEnergyBounds.min.y));
+            Assert.That(opponentApBounds.center.x,
+                Is.EqualTo(opponentEnergyBounds.center.x).Within(0.5f));
+
+            Bounds handBounds = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(battleField, playerHand);
+            float playerRowsBottom = Mathf.Min(
+                RectTransformUtility.CalculateRelativeRectTransformBounds(
+                    battleField, playerFront).min.y,
+                RectTransformUtility.CalculateRelativeRectTransformBounds(
+                    battleField, playerEnergy).min.y);
+            Assert.That(handBounds.max.y, Is.LessThan(playerRowsBottom));
+            Assert.That(handBounds.min.y,
+                Is.GreaterThanOrEqualTo(battleField.rect.yMin));
+
+            UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                .ToArray();
+            Assert.That(zonePanels, Has.Length.EqualTo(2));
+            var panelsByKey = zonePanels.ToDictionary(panel =>
+                new SerializedObject(panel).FindProperty("panelKey")
+                    .stringValue);
+            Assert.That(panelsByKey.Keys,
+                Is.EquivalentTo(new[] { "Player", "Opponent" }));
+            foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
+            {
+                var panelState = new SerializedObject(panel);
+                foreach (string fieldName in new[]
+                {
+                    "modalUI", "deckCountText", "graveyardCountText",
+                    "removeAreaCountText", "graveyardButton",
+                    "removeAreaButton"
+                })
+                {
+                    Assert.That(panelState.FindProperty(fieldName)
+                        .objectReferenceValue, Is.Not.Null,
+                        $"{panel.name}.{fieldName}");
+                }
+            }
+            AssertMirroredZoneCenters(battleField,
+                panelsByKey["Player"], panelsByKey["Opponent"]);
             Assert.That(drawButtons[0].GetSiblingIndex(),
                 Is.EqualTo(passBlocks[0].GetSiblingIndex() + 1));
             Transform nextPhase = allTransforms.Single(item =>
@@ -111,6 +180,46 @@ namespace FYP.UA.EditorTests
         {
             Assert.That(roots.SelectMany(root =>
                 root.GetComponentsInChildren<T>(true)).Count(), Is.EqualTo(1));
+        }
+
+        private static RectTransform GetSerializedRect(Component component,
+            string propertyName)
+        {
+            var state = new SerializedObject(component);
+            return state.FindProperty(propertyName).objectReferenceValue
+                as RectTransform;
+        }
+
+        private static void AssertMirroredZoneCenters(RectTransform battleField,
+            UAAuthoritativeZonePanelUI player,
+            UAAuthoritativeZonePanelUI opponent)
+        {
+            var playerState = new SerializedObject(player);
+            var opponentState = new SerializedObject(opponent);
+            foreach (string fieldName in new[]
+            {
+                "deckCountText", "graveyardButton", "removeAreaButton"
+            })
+            {
+                Component playerControl = playerState.FindProperty(fieldName)
+                    .objectReferenceValue as Component;
+                Component opponentControl = opponentState.FindProperty(fieldName)
+                    .objectReferenceValue as Component;
+                RectTransform playerRect = fieldName == "deckCountText"
+                    ? playerControl.transform.parent as RectTransform
+                    : playerControl.transform as RectTransform;
+                RectTransform opponentRect = fieldName == "deckCountText"
+                    ? opponentControl.transform.parent as RectTransform
+                    : opponentControl.transform as RectTransform;
+                Vector3 playerCenter = battleField.InverseTransformPoint(
+                    playerRect.TransformPoint(playerRect.rect.center));
+                Vector3 opponentCenter = battleField.InverseTransformPoint(
+                    opponentRect.TransformPoint(opponentRect.rect.center));
+                Assert.That(opponentCenter.x,
+                    Is.EqualTo(playerCenter.x).Within(0.5f), fieldName);
+                Assert.That(opponentCenter.y,
+                    Is.EqualTo(-playerCenter.y).Within(0.5f), fieldName);
+            }
         }
     }
 }

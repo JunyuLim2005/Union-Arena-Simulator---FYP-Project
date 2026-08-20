@@ -304,10 +304,6 @@ namespace FYP.UA.Editor
                 .Single(transform => transform.name == "Right_Battle_Field");
             opponentAp.transform.SetParent(battleField, false);
             RectTransform opponentRect = opponentAp.rectTransform;
-            opponentRect.anchorMin = new Vector2(0.5f, 0.5f);
-            opponentRect.anchorMax = new Vector2(0.5f, 0.5f);
-            opponentRect.pivot = new Vector2(0.5f, 0.5f);
-            opponentRect.anchoredPosition = new Vector2(-380f, -275f);
             opponentRect.sizeDelta = new Vector2(280f, 52f);
             opponentAp.alignment = TextAlignmentOptions.Center;
             opponentAp.font = tmpFont;
@@ -316,15 +312,329 @@ namespace FYP.UA.Editor
             Transform playerHand = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Player_Hand_Area");
-            RectTransform handRect = (RectTransform)playerHand;
-            handRect.anchoredPosition = new Vector2(
-                handRect.anchoredPosition.x, -760f);
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                .Single();
+            EnsureAuthoritativeSelectionAdapter(presenter, selectionModal);
+            EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
+                (RectTransform)battleField, roots);
+            EnsureRelativeBattleLayout(presenter, (RectTransform)battleField,
+                opponentRect, (RectTransform)playerHand);
             if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
                 throw new InvalidOperationException(
                     "Failed to save Battle pass-block wiring.");
             AssetDatabase.SaveAssets();
             Debug.Log("UA Battle pass-block button wired.");
+        }
+
+        private static void EnsureAuthoritativeSelectionAdapter(
+            UABattlePresenter presenter, UACardSelectionModalUI selectionModal)
+        {
+            GameObject runtime = presenter.gameObject;
+            UACardDefinitionArtResolverAdapter detailAdapter =
+                runtime.GetComponent<UACardDefinitionArtResolverAdapter>() ??
+                runtime.AddComponent<UACardDefinitionArtResolverAdapter>();
+            SetSerializedReference(presenter, "definitionArtResolverProvider",
+                detailAdapter);
+            SetSerializedReference(presenter, "cardDetailPresenterProvider",
+                detailAdapter);
+
+            UAAuthoritativeSelectionViewAdapter selectionAdapter =
+                GetOrAdd<UAAuthoritativeSelectionViewAdapter>(runtime);
+            SetSerializedReference(selectionAdapter, "modalUI", selectionModal);
+            UAEffectSessionPresenter effectPresenter =
+                runtime.GetComponent<UAEffectSessionPresenter>();
+            if (effectPresenter == null)
+                throw new InvalidOperationException(
+                    "Battle runtime is missing UAEffectSessionPresenter.");
+            SetSerializedReference(effectPresenter,
+                "cardSelectionViewProvider", selectionAdapter);
+        }
+
+        private static void EnsureAuthoritativeZonePanels(
+            UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+            TMP_FontAsset font, RectTransform battleField, GameObject[] roots)
+        {
+            UABattleZonePanelUI legacy = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattleZonePanelUI>(true))
+                .Single();
+            var legacyState = new SerializedObject(legacy);
+            TMP_Text localDeck = legacyState.FindProperty("deckCountText")
+                .objectReferenceValue as TMP_Text;
+            TMP_Text localGraveyard = legacyState.FindProperty(
+                "graveyardCountText").objectReferenceValue as TMP_Text;
+            TMP_Text localRemoved = legacyState.FindProperty(
+                "removeAreaCountText").objectReferenceValue as TMP_Text;
+            Button localGraveyardButton = legacyState.FindProperty(
+                "graveyardButton").objectReferenceValue as Button;
+            Button localRemovedButton = legacyState.FindProperty(
+                "removeAreaButton").objectReferenceValue as Button;
+            if (localDeck == null || localGraveyard == null ||
+                localRemoved == null || localGraveyardButton == null ||
+                localRemovedButton == null)
+            {
+                throw new InvalidOperationException(
+                    "Legacy player zone controls are incomplete.");
+            }
+
+            RectTransform playerRoot = legacy.transform as RectTransform;
+            playerRoot.SetParent(battleField, false);
+            StretchToParent(playerRoot);
+            RectTransform localDeckRect =
+                localDeck.rectTransform.parent as RectTransform;
+            RectTransform localGraveyardRect =
+                localGraveyardButton.transform.parent as RectTransform;
+            RectTransform localRemovedRect =
+                localRemovedButton.transform.parent as RectTransform;
+            SetZoneAnchor(localDeckRect, new Vector2(0.75f, 0.48f));
+            SetZoneAnchor(localGraveyardRect, new Vector2(0.75f, 0.30f));
+            SetZoneAnchor(localRemovedRect, new Vector2(0.25f, 0.30f));
+            UAAuthoritativeZonePanelUI playerPanel =
+                GetOrAdd<UAAuthoritativeZonePanelUI>(legacy.gameObject);
+            BindZonePanel(playerPanel, "Player", selectionModal, localDeck,
+                localGraveyard, localRemoved, localGraveyardButton,
+                localRemovedButton);
+            legacy.enabled = false;
+
+            RectTransform opponentRoot = FindOrCreateRect(battleField,
+                "Opponent Zone Panel");
+            StretchToParent(opponentRoot);
+            RectTransform opponentDeckRect = MirrorZoneRect(
+                localDeckRect,
+                opponentRoot, "Opponent Deck Zone");
+            RectTransform opponentGraveyardRect = MirrorZoneRect(
+                localGraveyardRect,
+                opponentRoot, "Opponent Graveyard Zone");
+            RectTransform opponentRemovedRect = MirrorZoneRect(
+                localRemovedRect,
+                opponentRoot, "Opponent Remove Zone");
+            TMP_Text opponentDeck = EnsureZoneTile(opponentDeckRect, "Deck",
+                font, false, out _);
+            TMP_Text opponentGraveyard = EnsureZoneTile(
+                opponentGraveyardRect, "Graveyard", font, true,
+                out Button opponentGraveyardButton);
+            TMP_Text opponentRemoved = EnsureZoneTile(opponentRemovedRect,
+                "Remove", font, true, out Button opponentRemovedButton);
+
+            UAAuthoritativeZonePanelUI opponentPanel =
+                GetOrAdd<UAAuthoritativeZonePanelUI>(opponentRoot.gameObject);
+            BindZonePanel(opponentPanel, "Opponent", selectionModal,
+                opponentDeck, opponentGraveyard, opponentRemoved,
+                opponentGraveyardButton, opponentRemovedButton);
+            SetSerializedReference(presenter, "localZonePanelProvider",
+                playerPanel);
+            SetSerializedReference(presenter, "opponentZonePanelProvider",
+                opponentPanel);
+        }
+
+        private static void EnsureRelativeBattleLayout(
+            UABattlePresenter presenter, RectTransform battleField,
+            RectTransform opponentAp, RectTransform playerHand)
+        {
+            RectTransform rootLayout = battleField.parent as RectTransform;
+            if (rootLayout == null)
+                throw new InvalidOperationException(
+                    "Battle field layout root is missing.");
+            StretchToParent(rootLayout);
+            HorizontalLayoutGroup rootGroup =
+                rootLayout.GetComponent<HorizontalLayoutGroup>();
+            if (rootGroup == null)
+                throw new InvalidOperationException(
+                    "Battle field root horizontal layout is missing.");
+            rootGroup.childControlHeight = true;
+            rootGroup.childForceExpandHeight = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
+            Canvas.ForceUpdateCanvases();
+            var presenterState = new SerializedObject(presenter);
+            RectTransform opponentEnergy = presenterState.FindProperty(
+                "opponentEnergyLine").objectReferenceValue as RectTransform;
+            RectTransform playerFront = presenterState.FindProperty(
+                "playerFrontLine").objectReferenceValue as RectTransform;
+            RectTransform playerEnergy = presenterState.FindProperty(
+                "playerEnergyLine").objectReferenceValue as RectTransform;
+            if (opponentEnergy == null || playerFront == null ||
+                playerEnergy == null)
+            {
+                throw new InvalidOperationException(
+                    "Battle row RectTransforms are incomplete.");
+            }
+            RectTransform playerRowsRoot = playerFront.parent as RectTransform;
+            if (playerRowsRoot == null ||
+                playerEnergy.parent != playerRowsRoot)
+            {
+                throw new InvalidOperationException(
+                    "Player battle rows do not share one layout root.");
+            }
+            playerRowsRoot.anchoredPosition = Vector2.zero;
+            SetFixedRowHeight(opponentEnergy, 140f);
+            SetFixedRowHeight(playerFront, 140f);
+            SetFixedRowHeight(playerEnergy, 140f);
+            opponentAp.SetParent(battleField, false);
+            playerHand.SetParent(battleField, false);
+            UABattleRelativeLayout layout =
+                GetOrAdd<UABattleRelativeLayout>(presenter.gameObject);
+            SetSerializedReference(layout, "battleField", battleField);
+            SetSerializedReference(layout, "opponentEnergy", opponentEnergy);
+            SetSerializedReference(layout, "opponentAp", opponentAp);
+            SetSerializedReference(layout, "playerFront", playerFront);
+            SetSerializedReference(layout, "playerEnergy", playerEnergy);
+            SetSerializedReference(layout, "playerHand", playerHand);
+            Canvas.ForceUpdateCanvases();
+            layout.ApplyLayout();
+        }
+
+        private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,
+            string key, UACardSelectionModalUI modal, TMP_Text deck,
+            TMP_Text graveyard, TMP_Text removed, Button graveyardButton,
+            Button removedButton)
+        {
+            var state = new SerializedObject(panel);
+            state.FindProperty("panelKey").stringValue = key;
+            state.FindProperty("modalUI").objectReferenceValue = modal;
+            state.FindProperty("deckCountText").objectReferenceValue = deck;
+            state.FindProperty("graveyardCountText").objectReferenceValue =
+                graveyard;
+            state.FindProperty("removeAreaCountText").objectReferenceValue =
+                removed;
+            state.FindProperty("graveyardButton").objectReferenceValue =
+                graveyardButton;
+            state.FindProperty("removeAreaButton").objectReferenceValue =
+                removedButton;
+            state.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static TMP_Text EnsureZoneTile(RectTransform rect,
+            string title, TMP_FontAsset font, bool interactive,
+            out Button button)
+        {
+            rect.gameObject.layer = 5;
+            Image image = GetOrAdd<Image>(rect.gameObject);
+            image.color = new Color(0.12f, 0.17f, 0.24f, 0.9f);
+            button = interactive ? GetOrAdd<Button>(rect.gameObject) : null;
+            TMP_Text label = FindOrCreateTmpText(rect, "Label", font);
+            label.text = title;
+            label.fontSize = 18f;
+            label.alignment = TextAlignmentOptions.Top;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(4f, 24f);
+            label.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            TMP_Text count = FindOrCreateTmpText(rect, "Count", font);
+            count.text = "0";
+            count.fontSize = 24f;
+            count.alignment = TextAlignmentOptions.Bottom;
+            count.rectTransform.anchorMin = Vector2.zero;
+            count.rectTransform.anchorMax = Vector2.one;
+            count.rectTransform.offsetMin = new Vector2(4f, 4f);
+            count.rectTransform.offsetMax = new Vector2(-4f, -24f);
+            return count;
+        }
+
+        private static TMP_Text FindOrCreateTmpText(Transform parent,
+            string name, TMP_FontAsset font)
+        {
+            Transform existing = parent.Find(name);
+            TextMeshProUGUI text;
+            if (existing == null)
+            {
+                var created = new GameObject(name, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+                created.transform.SetParent(parent, false);
+                created.layer = 5;
+                text = created.GetComponent<TextMeshProUGUI>();
+            }
+            else
+            {
+                text = existing.GetComponent<TextMeshProUGUI>() ??
+                    existing.gameObject.AddComponent<TextMeshProUGUI>();
+            }
+            text.font = font;
+            text.color = Color.white;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private static T GetOrAdd<T>(GameObject target) where T : Component
+        {
+            T component = target.GetComponent<T>();
+            return component != null ? component : target.AddComponent<T>();
+        }
+
+        private static void SetSerializedReference(UnityEngine.Object target,
+            string propertyName, UnityEngine.Object value)
+        {
+            var state = new SerializedObject(target);
+            SerializedProperty property = state.FindProperty(propertyName);
+            if (property == null)
+            {
+                throw new InvalidOperationException(
+                    $"{target.GetType().Name}.{propertyName} is missing.");
+            }
+            property.objectReferenceValue = value;
+            state.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static RectTransform FindOrCreateRect(Transform parent,
+            string name)
+        {
+            Transform existing = parent.Find(name);
+            if (existing != null)
+            {
+                return existing as RectTransform ??
+                    throw new InvalidOperationException(name + " is not UI.");
+            }
+            var created = new GameObject(name, typeof(RectTransform));
+            created.transform.SetParent(parent, false);
+            created.layer = 5;
+            return created.GetComponent<RectTransform>();
+        }
+
+        private static RectTransform MirrorZoneRect(RectTransform local,
+            Transform opponentRoot, string name)
+        {
+            if (local == null)
+                throw new InvalidOperationException(name + " source is missing.");
+            RectTransform target = FindOrCreateRect(opponentRoot, name);
+            target.anchorMin = new Vector2(local.anchorMin.x,
+                1f - local.anchorMin.y);
+            target.anchorMax = new Vector2(local.anchorMax.x,
+                1f - local.anchorMax.y);
+            target.pivot = local.pivot;
+            target.sizeDelta = local.sizeDelta;
+            target.anchoredPosition = new Vector2(
+                local.anchoredPosition.x, -local.anchoredPosition.y);
+            return target;
+        }
+
+        private static void SetZoneAnchor(RectTransform target,
+            Vector2 anchor)
+        {
+            if (target == null)
+                throw new InvalidOperationException(
+                    "Player zone RectTransform is missing.");
+            target.anchorMin = target.anchorMax = anchor;
+            target.anchoredPosition = Vector2.zero;
+            target.sizeDelta = new Vector2(100f, 140f);
+            target.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private static void StretchToParent(RectTransform target)
+        {
+            target.anchorMin = Vector2.zero;
+            target.anchorMax = Vector2.one;
+            target.offsetMin = Vector2.zero;
+            target.offsetMax = Vector2.zero;
+            target.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private static void SetFixedRowHeight(RectTransform target,
+            float height)
+        {
+            target.anchorMin = new Vector2(target.anchorMin.x, 1f);
+            target.anchorMax = new Vector2(target.anchorMax.x, 1f);
+            target.sizeDelta = new Vector2(target.sizeDelta.x, height);
+            target.pivot = new Vector2(target.pivot.x, 0.5f);
         }
 
         private static Canvas CreateCanvas()

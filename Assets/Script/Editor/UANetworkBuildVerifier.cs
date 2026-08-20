@@ -518,21 +518,43 @@ namespace FYP.UA.Editor
                     Count<UAInputCommandAdapter>(roots),
                 [nameof(UAEffectSessionPresenter)] =
                     Count<UAEffectSessionPresenter>(roots),
+                [nameof(UABattleRelativeLayout)] =
+                    Count<UABattleRelativeLayout>(roots),
+                [nameof(UAAuthoritativeSelectionViewAdapter)] =
+                    Count<UAAuthoritativeSelectionViewAdapter>(roots),
                 [nameof(UAInMemoryMatchHost)] =
                     Count<UAInMemoryMatchHost>(roots)
             }, "Battle Zone scene");
+            int zonePanelCount = Count<UAAuthoritativeZonePanelUI>(roots);
+            if (zonePanelCount != 2)
+            {
+                throw new InvalidOperationException(
+                    "Battle Zone scene requires exactly two " +
+                    $"{nameof(UAAuthoritativeZonePanelUI)} components; " +
+                    $"found {zonePanelCount}.");
+            }
 
             UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
             UAInputCommandAdapter input =
                 FindSingle<UAInputCommandAdapter>(roots);
             UAEffectSessionPresenter effect =
                 FindSingle<UAEffectSessionPresenter>(roots);
+            UABattleRelativeLayout layout =
+                FindSingle<UABattleRelativeLayout>(roots);
+            UAAuthoritativeSelectionViewAdapter selection =
+                FindSingle<UAAuthoritativeSelectionViewAdapter>(roots);
+            UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<
+                        UAAuthoritativeZonePanelUI>(true))
+                .ToArray();
             UAInMemoryMatchHost inMemory =
                 FindSingle<UAInMemoryMatchHost>(roots);
             var references = new Dictionary<string, bool>();
             AddSerializedReferences(references, presenter,
                 "inputAdapter", "effectSessionPresenter", "cardPrefab",
-                "definitionArtResolverProvider", "playerHand", "playerLife",
+                "definitionArtResolverProvider", "cardDetailPresenterProvider",
+                "localZonePanelProvider", "opponentZonePanelProvider",
+                "playerHand", "playerLife",
                 "playerRevealedLife", "playerFrontLine", "playerEnergyLine",
                 "playerOutside", "playerRemoved", "opponentHand",
                 "opponentLife", "opponentRevealedLife", "opponentFrontLine",
@@ -543,7 +565,29 @@ namespace FYP.UA.Editor
                 "localCardTypeResolverProvider");
             AddSerializedReferences(references, effect,
                 "sessionRoot", "sessionSummaryText", "inputAdapter",
-                "candidateRoot", "submitButton", "cancelButton");
+                "candidateRoot", "submitButton", "cancelButton",
+                "cardSelectionViewProvider");
+            AddSerializedReferences(references, layout,
+                "battleField", "opponentEnergy", "opponentAp",
+                "playerFront", "playerEnergy", "playerHand");
+            AddSerializedReferences(references, selection, "modalUI");
+            foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
+            {
+                SerializedObject panelState = new SerializedObject(panel);
+                string panelKey = panelState.FindProperty("panelKey")
+                    ?.stringValue;
+                foreach (string fieldName in new[]
+                {
+                    "modalUI", "deckCountText", "graveyardCountText",
+                    "removeAreaCountText", "graveyardButton",
+                    "removeAreaButton"
+                })
+                {
+                    references[$"ZonePanel[{panelKey}].{fieldName}"] =
+                        panelState.FindProperty(fieldName)
+                            ?.objectReferenceValue != null;
+                }
+            }
             AddSerializedReferences(references, inMemory,
                 "inputAdapter", "battlePresenter", "effectSessionPresenter");
             SerializedObject hostSerialized = new SerializedObject(inMemory);

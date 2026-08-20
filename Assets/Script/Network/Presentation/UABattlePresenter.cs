@@ -48,6 +48,10 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private Button passBlockButton;
     [SerializeField] private Button apDrawCardButton;
 
+    [Header("Authoritative Public Zones")]
+    [SerializeField] private MonoBehaviour localZonePanelProvider;
+    [SerializeField] private MonoBehaviour opponentZonePanelProvider;
+
     private readonly Dictionary<string, GameObject> visuals = new();
     private readonly Dictionary<string, string> identityCache = new();
     private readonly Dictionary<string, Sprite> artCache = new();
@@ -68,6 +72,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
     [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
+    [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+    [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
 
     private void Awake()
     {
@@ -77,6 +83,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (cardDetailPresenterProvider != null)
             cardDetailPresenter =
                 cardDetailPresenterProvider as IUACardDetailPresenter;
+        if (localZonePanelProvider != null)
+            localZonePanel =
+                localZonePanelProvider as IUAAuthoritativeZonePanelView;
+        if (opponentZonePanelProvider != null)
+            opponentZonePanel =
+                opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
         UpdatePassBlock(snapshot: null);
         UpdateApDrawCardButton(snapshot: null);
     }
@@ -159,6 +171,11 @@ public sealed class UABattlePresenter : MonoBehaviour
             eventIndex = -1;
         }
         UpdateStatus(snapshot);
+        UpdateZonePanels(
+            snapshot.Players.FirstOrDefault(item =>
+                item.Id.Value == localPlayerSeat),
+            snapshot.Players.FirstOrDefault(item =>
+                item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
         UpdatePassBlock(snapshot);
         UpdateApDrawCardButton(snapshot);
@@ -394,6 +411,21 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         SetText(matchStatusText, string.Join(" | ", parts));
     }
+
+    private void UpdateZonePanels(PlayerStateSnapshot local,
+        PlayerStateSnapshot opponent)
+    {
+        if (local != null)
+            localZonePanel?.Apply(ToZonePanelView(local));
+        if (opponent != null)
+            opponentZonePanel?.Apply(ToZonePanelView(opponent));
+    }
+
+    private static UAPublicZonePanelView ToZonePanelView(
+        PlayerStateSnapshot player) => new(
+            player.Deck.Count,
+            player.Outside.Cards.Select(card => card.DefinitionId),
+            player.Removed.Cards.Select(card => card.DefinitionId));
 
     private void UpdatePassBlock(PlayerSnapshot snapshot)
     {

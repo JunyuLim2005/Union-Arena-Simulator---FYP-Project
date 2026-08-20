@@ -1045,6 +1045,36 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var localPanel = new RecordingZonePanel();
+            var opponentPanel = new RecordingZonePanel();
+            SetField(fixture.Presenter, "localZonePanel", localPanel);
+            SetField(fixture.Presenter, "opponentZonePanel", opponentPanel);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(31,
+                        Array.Empty<CardSnapshot>()),
+                    outside: Zone(Card("local-g", "DEF/LG", null, 0,
+                        CardZone.Outside, 0)),
+                    removed: Zone(Card("local-r", "DEF/LR", null, 0,
+                        CardZone.Removed, 0))),
+                Player(1, deck: new ZoneSnapshot(27,
+                        Array.Empty<CardSnapshot>()),
+                    outside: Zone(Card("opponent-g", "DEF/OG", null, 1,
+                        CardZone.Outside, 0)),
+                    removed: Zone(Card("opponent-r", "DEF/OR", null, 1,
+                        CardZone.Removed, 0)))));
+
+            Assert.That(localPanel.Last.DeckCount, Is.EqualTo(31));
+            Assert.That(localPanel.Last.GraveyardDefinitionIds,
+                Is.EqualTo(new[] { "DEF/LG" }));
+            Assert.That(opponentPanel.Last.DeckCount, Is.EqualTo(27));
+            Assert.That(opponentPanel.Last.RemovedDefinitionIds,
+                Is.EqualTo(new[] { "DEF/OR" }));
+        }
+
+        [Test]
         public void CardSelectionViewPreservesPointerChoiceOrder()
         {
             GameObject owner = Track(new GameObject("effect-presenter"));
@@ -1756,6 +1786,14 @@ namespace FYP.UA.Networking.Tests
                 InteractionEnabled = enabled;
 
             public void Close() => CloseCount++;
+        }
+
+        private sealed class RecordingZonePanel :
+            IUAAuthoritativeZonePanelView
+        {
+            public UAPublicZonePanelView Last { get; private set; }
+
+            public void Apply(UAPublicZonePanelView view) => Last = view;
         }
 
         private sealed class RecordingCardTypeResolver : IUALocalCardTypeResolver

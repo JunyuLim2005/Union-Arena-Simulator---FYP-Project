@@ -56,3 +56,28 @@ public interface IUAEffectCardSelectionView
     void SetInteractionEnabled(bool enabled);
     void Close();
 }
+
+public sealed class UAPublicZonePanelView
+{
+    public UAPublicZonePanelView(int deckCount,
+        IEnumerable<string> graveyardDefinitionIds,
+        IEnumerable<string> removedDefinitionIds)
+    {
+        DeckCount = deckCount;
+        GraveyardDefinitionIds = Copy(graveyardDefinitionIds);
+        RemovedDefinitionIds = Copy(removedDefinitionIds);
+    }
+
+    public int DeckCount { get; }
+    public IReadOnlyList<string> GraveyardDefinitionIds { get; }
+    public IReadOnlyList<string> RemovedDefinitionIds { get; }
+
+    private static IReadOnlyList<string> Copy(IEnumerable<string> source) =>
+        new ReadOnlyCollection<string>((source ?? Array.Empty<string>())
+            .Where(value => !string.IsNullOrWhiteSpace(value)).ToArray());
+}
+
+public interface IUAAuthoritativeZonePanelView
+{
+    void Apply(UAPublicZonePanelView view);
+}

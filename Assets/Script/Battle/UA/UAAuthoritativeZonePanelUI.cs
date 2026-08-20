@@ -29,13 +29,13 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
 
     public void Apply(UAPublicZonePanelView view)
     {
-        current = view ?? new UAPublicZonePanelView(0,
+        current = view ?? new UAPublicZonePanelView(0, 0, 0,
             Array.Empty<string>(), Array.Empty<string>());
         SetText(deckCountText, current.DeckCount.ToString());
         SetText(graveyardCountText,
-            current.GraveyardDefinitionIds.Count.ToString());
+            current.GraveyardCount.ToString());
         SetText(removeAreaCountText,
-            current.RemovedDefinitionIds.Count.ToString());
+            current.RemovedCount.ToString());
         string viewerKey = modalUI == null ? null : modalUI.CurrentViewerKey;
         if (viewerKey == panelKey + ":graveyard")
             OpenGraveyard();

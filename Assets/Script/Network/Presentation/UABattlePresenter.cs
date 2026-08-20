@@ -191,6 +191,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        effectSessionPresenter?.ResetForNewMatch();
         foreach (GameObject visual in visuals.Values
             .Where(item => item != null).Distinct())
         {
@@ -263,6 +264,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (safeKey == null || !desired.Add(safeKey))
                 continue;
             GameObject visual = GetOrCreateVisual(safeKey);
+            UAPresentedCardIntentRelay relay =
+                visual.GetComponent<UAPresentedCardIntentRelay>();
+            relay?.ResetHover();
             Transform parent = ResolveParent(root, card.Slot,
                 card.Zone == CardZone.FrontLine ||
                 card.Zone == CardZone.EnergyLine);
@@ -285,8 +289,6 @@ public sealed class UABattlePresenter : MonoBehaviour
                 !string.IsNullOrWhiteSpace(card.BackToken))
                 identityCache.TryGetValue(card.BackToken, out visibleDefinition);
             ApplyIdentity(visual, visibleDefinition);
-            UAPresentedCardIntentRelay relay =
-                visual.GetComponent<UAPresentedCardIntentRelay>();
             relay?.BindDetail(cardDetailPresenter, visibleDefinition,
                 liftOnHover);
             ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
@@ -354,8 +356,12 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             GameObject layerVisual = GetOrCreateVisual(safeKey);
             layerVisual.name = name;
+            UAPresentedCardIntentRelay relay =
+                layerVisual.GetComponent<UAPresentedCardIntentRelay>();
+            relay?.ResetHover();
             layerVisual.transform.SetParent(group, false);
             ApplyIdentity(layerVisual, layer.DefinitionId);
+            relay?.BindDetail(cardDetailPresenter, layer.DefinitionId, false);
         }
     }
 
@@ -424,6 +430,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private static UAPublicZonePanelView ToZonePanelView(
         PlayerStateSnapshot player) => new(
             player.Deck.Count,
+            player.Outside.Count,
+            player.Removed.Count,
             player.Outside.Cards.Select(card => card.DefinitionId),
             player.Removed.Cards.Select(card => card.DefinitionId));
 
@@ -754,6 +762,8 @@ public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
         visibleDefinitionId = definitionId;
         liftOnHover = shouldLift;
     }
+
+    internal void ResetHover() => RestoreHover();
 
     public void OnPointerEnter(PointerEventData eventData)
     {

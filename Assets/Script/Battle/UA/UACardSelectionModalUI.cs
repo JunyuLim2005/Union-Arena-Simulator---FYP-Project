@@ -405,12 +405,18 @@ public class UACardSelectionModalUI : MonoBehaviour
             cancelButtonText.text = "Cancel";
         foreach (UAEffectCardCandidate candidate in request.Candidates)
         {
-            UACardTemplate card = UACardDatabase.Instance == null
+            bool hasDefinition = !string.IsNullOrWhiteSpace(
+                candidate.DefinitionId);
+            UACardTemplate card = !hasDefinition ||
+                UACardDatabase.Instance == null
                 ? null
                 : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
+            string displayDefinitionId = hasDefinition
+                ? candidate.DefinitionId
+                : "Unknown card";
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
-            option.InitAuthoritative(card, candidate.DefinitionId,
+            option.InitAuthoritative(card, displayDefinitionId,
                 candidate.Token, this);
             optionUIs.Add(option);
         }

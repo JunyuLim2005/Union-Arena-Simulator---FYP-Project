@@ -59,16 +59,21 @@ public interface IUAEffectCardSelectionView
 
 public sealed class UAPublicZonePanelView
 {
-    public UAPublicZonePanelView(int deckCount,
+    public UAPublicZonePanelView(int deckCount, int graveyardCount,
+        int removedCount,
         IEnumerable<string> graveyardDefinitionIds,
         IEnumerable<string> removedDefinitionIds)
     {
         DeckCount = deckCount;
+        GraveyardCount = graveyardCount;
+        RemovedCount = removedCount;
         GraveyardDefinitionIds = Copy(graveyardDefinitionIds);
         RemovedDefinitionIds = Copy(removedDefinitionIds);
     }
 
     public int DeckCount { get; }
+    public int GraveyardCount { get; }
+    public int RemovedCount { get; }
     public IReadOnlyList<string> GraveyardDefinitionIds { get; }
     public IReadOnlyList<string> RemovedDefinitionIds { get; }
 

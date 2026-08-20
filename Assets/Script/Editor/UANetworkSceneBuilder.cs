@@ -234,6 +234,15 @@ namespace FYP.UA.Editor
             Canvas canvas = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Canvas>(true))
                 .First();
+            CanvasScaler canvasScaler =
+                canvas.GetComponent<CanvasScaler>() ??
+                canvas.gameObject.AddComponent<CanvasScaler>();
+            canvasScaler.uiScaleMode =
+                CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+            canvasScaler.screenMatchMode =
+                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            canvasScaler.matchWidthOrHeight = 0.5f;
             Transform existing = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .SingleOrDefault(transform =>
@@ -481,7 +490,7 @@ namespace FYP.UA.Editor
             SetSerializedReference(layout, "playerEnergy", playerEnergy);
             SetSerializedReference(layout, "playerHand", playerHand);
             Canvas.ForceUpdateCanvases();
-            layout.ApplyLayout();
+            layout.ApplyAuthoredLayout();
         }
 
         private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,

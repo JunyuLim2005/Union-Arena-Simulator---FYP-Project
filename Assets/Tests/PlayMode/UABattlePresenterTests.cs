@@ -564,6 +564,31 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void HoveredHandCardMovedBySnapshotUsesNewZoneOrigin()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var details = new RecordingDetailPresenter();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(Card("moving-hover", "DEF/MOVE", null,
+                    0, CardZone.Hand, 0))), Player(1)));
+
+            Transform card = FindPresented(fixture.PlayerHand, "moving-hover");
+            card.localPosition = new Vector3(45f, 10f, 0f);
+            ExecuteEvents.Execute(card.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerEnterHandler);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(Card("moving-hover", "DEF/MOVE", null,
+                    0, CardZone.FrontLine, 0))), Player(1)));
+
+            Transform moved = FindPresented(fixture.PlayerFront,
+                "moving-hover");
+            Assert.That(moved, Is.SameAs(card));
+            Assert.That(moved.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(moved.localScale, Is.EqualTo(Vector3.one));
+        }
+
+        [Test]
         public void EventsAreOrderedAndDuplicateOrOldEventsAreIgnored()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -959,6 +984,77 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SameEffectSessionIdReopensCardViewForNextStep()
+        {
+            GameObject owner = Track(new GameObject("multi-step-effect-view"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectCardView();
+            SetField(presenter, "cardSelectionView", view);
+            EffectSessionSnapshot choose = CreateCardSession("same-session",
+                EffectSessionKind.Generic, "Choose", EffectChoiceKind.Cards,
+                false,
+                new EffectSessionCandidateSnapshot("choose-a", "DEF/A", "A"));
+            EffectSessionSnapshot order = CreateCardSession("same-session",
+                EffectSessionKind.Generic, "Order", EffectChoiceKind.OrderCards,
+                false,
+                new EffectSessionCandidateSnapshot("order-b", "DEF/B", "B"),
+                new EffectSessionCandidateSnapshot("order-c", "DEF/C", "C"));
+
+            presenter.ApplySnapshot(choose, new PlayerId(0));
+            presenter.ApplySnapshot(order, new PlayerId(0));
+
+            Assert.That(view.OpenCount, Is.EqualTo(2));
+            Assert.That(view.Request.Title, Is.EqualTo("Order"));
+            Assert.That(view.Request.ShowSelectionOrder, Is.True);
+            Assert.That(view.Request.Candidates.Select(item => item.Token),
+                Is.EqualTo(new[] { "order-b", "order-c" }));
+        }
+
+        [Test]
+        public void NewMatchReopensCardViewWhenSessionIdIsReused()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectCardView();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "cardSelectionView", view);
+            SetField(effect, "inputAdapter", adapter);
+            EffectSessionSnapshot first = CreateCardSession("reused-session",
+                EffectSessionKind.Generic, "legacy", EffectChoiceKind.Cards,
+                true,
+                new EffectSessionCandidateSnapshot(
+                    "same-token", "DEF/FIRST", "First"));
+            EffectSessionSnapshot second = CreateCardSession("reused-session",
+                EffectSessionKind.Generic, "legacy", EffectChoiceKind.Cards,
+                true,
+                new EffectSessionCandidateSnapshot(
+                    "same-token", "DEF/FIRST", "First"));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                effectSession: first, matchId: "match-one"));
+            Action<IReadOnlyList<string>> oldConfirm = view.Confirm;
+            Action oldCancel = view.Cancel;
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                effectSession: second, matchId: "match-two"));
+
+            Assert.That(view.OpenCount, Is.EqualTo(2));
+            Assert.That(view.Request.Candidates.Single().Token,
+                Is.EqualTo("same-token"));
+            oldConfirm(new[] { "same-token" });
+            oldCancel();
+            Assert.That(commands, Is.Empty,
+                "Callbacks retained from the previous match must be inert.");
+            view.Confirm(new[] { "same-token" });
+            Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
         public void CardEffectWithDuplicateTokenFailsClosed()
         {
             GameObject owner = Track(new GameObject("invalid-effect-card-view"));
@@ -982,6 +1078,15 @@ namespace FYP.UA.Networking.Tests
         [Test]
         public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
         {
+            Type databaseType = Type.GetType(
+                "UACardDatabase, Assembly-CSharp");
+            if (databaseType.GetProperty("Instance",
+                    BindingFlags.Static | BindingFlags.Public)
+                .GetValue(null) == null)
+            {
+                Track(new GameObject("card-database"))
+                    .AddComponent(databaseType);
+            }
             Type modalType = Type.GetType(
                 "UACardSelectionModalUI, Assembly-CSharp");
             Type optionType = Type.GetType(
@@ -1019,23 +1124,34 @@ namespace FYP.UA.Networking.Tests
             modalType.GetMethod("OpenDefinitionViewer").Invoke(modal,
                 new object[] { "Player:graveyard", "Player Graveyard",
                     Array.Empty<string>() });
+            IReadOnlyList<string> confirmedTokens = null;
             var request = new UAEffectCardSelectionRequest("session", "Discard",
                 1, 1, false, false, new[]
                 {
                     new UAEffectCardCandidate(
-                        "token", "DEF/MISSING", "Missing")
+                        "token", "DEF/MISSING", "Missing"),
+                    new UAEffectCardCandidate(
+                        "hidden-token", null, "Hidden")
                 });
-            view.Open(request, _ => { }, () => { });
+            view.Open(request, tokens => confirmedTokens = tokens, () => { });
 
             Assert.That(modalType.GetProperty("CurrentViewerKey")
                 .GetValue(modal), Is.Null,
                 "Forced selection must replace the ordinary viewer.");
             Component[] options = modal.GetComponentsInChildren(optionType, true);
-            Assert.That(options, Has.Length.EqualTo(1));
+            Assert.That(options, Has.Length.EqualTo(2));
             TMP_Text fallback = options[0].transform.Find("MissingArtLabel")
                 .GetComponent<TMP_Text>();
             Assert.That(fallback.gameObject.activeSelf, Is.True);
             Assert.That(fallback.text, Is.EqualTo("DEF/MISSING"));
+            TMP_Text hiddenFallback = options[1].transform
+                .Find("MissingArtLabel").GetComponent<TMP_Text>();
+            Assert.That(hiddenFallback.gameObject.activeSelf, Is.True);
+            Assert.That(hiddenFallback.text, Is.EqualTo("Unknown card"));
+            options[1].GetComponent<Button>().onClick.Invoke();
+            modalType.GetMethod("Confirm", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Assert.That(confirmedTokens, Is.EqualTo(new[] { "hidden-token" }));
             view.SetInteractionEnabled(false);
             Assert.That(confirm.interactable, Is.False);
             Assert.That(root.activeSelf, Is.True,
@@ -1055,21 +1171,25 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(1,
                 Player(0, deck: new ZoneSnapshot(31,
                         Array.Empty<CardSnapshot>()),
-                    outside: Zone(Card("local-g", "DEF/LG", null, 0,
-                        CardZone.Outside, 0)),
-                    removed: Zone(Card("local-r", "DEF/LR", null, 0,
-                        CardZone.Removed, 0))),
+                    outside: new ZoneSnapshot(4, new[] { Card("local-g",
+                        "DEF/LG", null, 0, CardZone.Outside, 0) }),
+                    removed: new ZoneSnapshot(3, new[] { Card("local-r",
+                        "DEF/LR", null, 0, CardZone.Removed, 0) })),
                 Player(1, deck: new ZoneSnapshot(27,
                         Array.Empty<CardSnapshot>()),
-                    outside: Zone(Card("opponent-g", "DEF/OG", null, 1,
-                        CardZone.Outside, 0)),
-                    removed: Zone(Card("opponent-r", "DEF/OR", null, 1,
-                        CardZone.Removed, 0)))));
+                    outside: new ZoneSnapshot(6, new[] { Card("opponent-g",
+                        "DEF/OG", null, 1, CardZone.Outside, 0) }),
+                    removed: new ZoneSnapshot(5, new[] { Card("opponent-r",
+                        "DEF/OR", null, 1, CardZone.Removed, 0) }))));
 
             Assert.That(localPanel.Last.DeckCount, Is.EqualTo(31));
+            Assert.That(localPanel.Last.GraveyardCount, Is.EqualTo(4));
+            Assert.That(localPanel.Last.RemovedCount, Is.EqualTo(3));
             Assert.That(localPanel.Last.GraveyardDefinitionIds,
                 Is.EqualTo(new[] { "DEF/LG" }));
             Assert.That(opponentPanel.Last.DeckCount, Is.EqualTo(27));
+            Assert.That(opponentPanel.Last.GraveyardCount, Is.EqualTo(6));
+            Assert.That(opponentPanel.Last.RemovedCount, Is.EqualTo(5));
             Assert.That(opponentPanel.Last.RemovedDefinitionIds,
                 Is.EqualTo(new[] { "DEF/OR" }));
         }
@@ -1209,6 +1329,8 @@ namespace FYP.UA.Networking.Tests
         public void RealPrefabNamesAndLayerCardsAreReconciled()
         {
             PresenterFixture fixture = CreatePresenterFixture();
+            var details = new RecordingDetailPresenter();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
             GameObject prefab = Track(new GameObject("LegacyCardPrefab"));
             GameObject image = new GameObject("Image", typeof(RectTransform),
                 typeof(CanvasRenderer), typeof(Image));
@@ -1234,6 +1356,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(raid.Find("Image"), Is.Not.Null);
             Assert.That(attachment.Find("CardBack").gameObject.activeSelf,
                 Is.True);
+            ExecuteEvents.Execute(raid.gameObject,
+                new PointerEventData(null), ExecuteEvents.pointerEnterHandler);
+            ExecuteEvents.Execute(attachment.gameObject,
+                new PointerEventData(null), ExecuteEvents.pointerEnterHandler);
+            Assert.That(details.Requests, Is.EqualTo(new[] { "DEF/RAID" }),
+                "Only a public layer may expose hover details.");
 
             fixture.Presenter.ApplySnapshot(Snapshot(2,
                 Player(0, front: Zone(card)), Player(1)));
@@ -1535,6 +1663,32 @@ namespace FYP.UA.Networking.Tests
             Assert.That(handBounds.min.y,
                 Is.GreaterThanOrEqualTo(battleField.rect.yMin));
 
+            HorizontalLayoutGroup handLayout =
+                handRect.GetComponent<HorizontalLayoutGroup>();
+            GameObject[] hiddenCards = Enumerable.Range(0, 5).Select(index =>
+            {
+                var card = new GameObject("Runtime Hand Card " + index,
+                    typeof(RectTransform), typeof(LayoutElement));
+                RectTransform rect = card.GetComponent<RectTransform>();
+                rect.SetParent(handRect, false);
+                RectTransform reference = handRect.GetChild(0)
+                    as RectTransform;
+                rect.sizeDelta = reference.sizeDelta;
+                card.GetComponent<LayoutElement>().preferredWidth =
+                    LayoutUtility.GetPreferredWidth(reference);
+                card.SetActive(false);
+                return card;
+            }).ToArray();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            float visibleSevenSpacing = handLayout.spacing;
+            foreach (GameObject hiddenCard in hiddenCards)
+                hiddenCard.SetActive(true);
+            yield return null;
+            Assert.That(handLayout.spacing, Is.LessThan(visibleSevenSpacing),
+                "Changing only the visible hand count must trigger a refit.");
+            foreach (GameObject hiddenCard in hiddenCards)
+                UnityEngine.Object.Destroy(hiddenCard);
+
             Type infoType = Type.GetType("UABattleInfoUI, Assembly-CSharp");
             Component info = SceneManager.GetActiveScene().GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren(infoType, true))
@@ -1821,10 +1975,27 @@ namespace FYP.UA.Networking.Tests
             EffectSessionKind kind,
             params EffectSessionCandidateSnapshot[] candidates)
         {
+            return CreateCardSession(id, kind, "legacy",
+                EffectChoiceKind.Cards, false, candidates);
+        }
+
+        private static EffectSessionSnapshot CreateCardSession(string id,
+            EffectSessionKind kind, string stepId, EffectChoiceKind choiceKind,
+            bool isOptional,
+            params EffectSessionCandidateSnapshot[] candidates)
+        {
             string[] stateCandidates = Enumerable.Range(0, candidates.Length)
                 .Select(index => "candidate-" + index).ToArray();
             var state = new EffectSessionState(id, new PlayerId(0), 1,
                 stateCandidates, kind);
+            SetAutoProperty(state, "StepId", stepId);
+            SetAutoProperty(state, "ChoiceKind", choiceKind);
+            SetAutoProperty(state, "IsOptional", isOptional);
+            if (choiceKind == EffectChoiceKind.OrderCards)
+            {
+                SetAutoProperty(state, "MinimumSelections", candidates.Length);
+                SetAutoProperty(state, "MaximumSelections", candidates.Length);
+            }
             var view = new EffectSessionView(state,
                 candidates.Select(item => new EffectSessionCandidateView(
                     item.Token, item.DefinitionId, item.DisplayText)));
@@ -1919,10 +2090,12 @@ namespace FYP.UA.Networking.Tests
             public Action Cancel { get; private set; }
             public int CloseCount { get; private set; }
             public bool InteractionEnabled { get; private set; } = true;
+            public int OpenCount { get; private set; }
 
             public void Open(UAEffectCardSelectionRequest request,
                 Action<IReadOnlyList<string>> confirm, Action cancel)
             {
+                OpenCount++;
                 Request = request;
                 Confirm = confirm;
                 Cancel = cancel;

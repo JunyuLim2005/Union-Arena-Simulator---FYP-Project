@@ -22,7 +22,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private Button wiredCancelButton;
     private bool interactionEnabled = true;
     [NonSerialized] internal IUAEffectCardSelectionView cardSelectionView;
-    private string presentedCardSessionId;
+    private string presentedCardFingerprint;
+    private long cardPresentationVersion;
     private bool awaitingCardSelectionSnapshot;
 
     private void Awake()
@@ -50,6 +51,16 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
               $"({currentSession.MinimumSelections}-" +
               $"{currentSession.MaximumSelections})");
         ReconcileCardSelectionView();
+    }
+
+    internal void ResetForNewMatch()
+    {
+        currentSession = null;
+        selectedTokens.Clear();
+        presentedCardFingerprint = null;
+        cardPresentationVersion++;
+        awaitingCardSelectionSnapshot = false;
+        cardSelectionView?.Close();
     }
 
     public void SetInteractionEnabled(bool enabled)
@@ -365,16 +376,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     {
         if (!UsesCardSelectionView())
         {
-            if (presentedCardSessionId != null)
+            if (presentedCardFingerprint != null)
                 cardSelectionView?.Close();
-            presentedCardSessionId = null;
+            presentedCardFingerprint = null;
+            cardPresentationVersion++;
             awaitingCardSelectionSnapshot = false;
             return;
         }
-        if (presentedCardSessionId == currentSession.Id)
+        string fingerprint = BuildCardPresentationFingerprint(currentSession);
+        if (presentedCardFingerprint == fingerprint)
             return;
 
-        presentedCardSessionId = currentSession.Id;
+        presentedCardFingerprint = fingerprint;
+        long presentationVersion = ++cardPresentationVersion;
         awaitingCardSelectionSnapshot = false;
         EffectSessionCandidateSnapshot[] candidates =
             currentSession.Candidates.ToArray();
@@ -402,15 +416,32 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 new UAEffectCardCandidate(candidate.Token,
                     candidate.DefinitionId, candidate.DisplayText)));
         cardSelectionView?.Open(request,
-            tokens => SubmitCardViewSelection(request.SessionId, tokens),
-            () => CancelCardViewSelection(request.SessionId));
+            tokens => SubmitCardViewSelection(request.SessionId,
+                presentationVersion, tokens),
+            () => CancelCardViewSelection(request.SessionId,
+                presentationVersion));
         cardSelectionView?.SetInteractionEnabled(interactionEnabled);
     }
 
+    private static string BuildCardPresentationFingerprint(
+        EffectSessionSnapshot session)
+    {
+        string candidates = string.Join("\u001e", session.Candidates.Select(
+            candidate => string.Join("\u001f", candidate.Token ?? string.Empty,
+                candidate.DefinitionId ?? string.Empty,
+                candidate.DisplayText ?? string.Empty)));
+        return string.Join("\u001d", session.Id ?? string.Empty,
+            session.Step.ToString(), session.StepId ?? string.Empty,
+            session.ChoiceKind.ToString(), session.MinimumSelections.ToString(),
+            session.MaximumSelections.ToString(), session.IsOptional.ToString(),
+            candidates);
+    }
+
     private void SubmitCardViewSelection(string sessionId,
-        IReadOnlyList<string> tokens)
+        long presentationVersion, IReadOnlyList<string> tokens)
     {
         if (!interactionEnabled || awaitingCardSelectionSnapshot ||
+            presentationVersion != cardPresentationVersion ||
             currentSession == null || currentSession.Id != sessionId)
             return;
         string[] selected = (tokens ?? Array.Empty<string>())
@@ -426,9 +457,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         DispatchSelection(selected);
     }
 
-    private void CancelCardViewSelection(string sessionId)
+    private void CancelCardViewSelection(string sessionId,
+        long presentationVersion)
     {
         if (!interactionEnabled || awaitingCardSelectionSnapshot ||
+            presentationVersion != cardPresentationVersion ||
             currentSession == null || currentSession.Id != sessionId ||
             !currentSession.IsOptional)
             return;

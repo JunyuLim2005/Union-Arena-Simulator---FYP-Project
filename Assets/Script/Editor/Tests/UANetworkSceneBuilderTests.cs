@@ -70,6 +70,17 @@ namespace FYP.UA.EditorTests
                 .Where(item => item.name == "AP Draw Button").ToArray();
             Assert.That(passBlocks, Has.Length.EqualTo(1));
             Assert.That(drawButtons, Has.Length.EqualTo(1));
+            CanvasScaler canvasScaler = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<CanvasScaler>(true))
+                .Single();
+            Assert.That(canvasScaler.uiScaleMode,
+                Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+            Assert.That(canvasScaler.referenceResolution,
+                Is.EqualTo(new Vector2(1920f, 1080f)));
+            Assert.That(canvasScaler.screenMatchMode, Is.EqualTo(
+                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight));
+            Assert.That(canvasScaler.matchWidthOrHeight,
+                Is.EqualTo(0.5f).Within(0.001f));
 
             Transform phaseSection = allTransforms.Single(item =>
                 item.name == "Phase Section");
@@ -140,6 +151,58 @@ namespace FYP.UA.EditorTests
             Assert.That(handBounds.max.y, Is.LessThan(playerRowsBottom));
             Assert.That(handBounds.min.y,
                 Is.GreaterThanOrEqualTo(battleField.rect.yMin));
+
+            RectTransform playerRowsRoot = playerFront.parent as RectTransform;
+            rootLayout.sizeDelta = new Vector2(640f, 480f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
+            Canvas.ForceUpdateCanvases();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            Assert.That(playerRowsRoot.anchoredPosition.y,
+                Is.GreaterThan(0f),
+                "Compact layouts must lift the player rows above the hand.");
+            Bounds compactOpponentAp = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    rootLayout, opponentApRect);
+            Bounds compactOpponentEnergy = RectTransformUtility
+                .CalculateRelativeRectTransformBounds(
+                    rootLayout, opponentEnergy);
+            Assert.That(compactOpponentAp.center.x,
+                Is.EqualTo(compactOpponentEnergy.center.x).Within(0.5f));
+            Assert.That(compactOpponentAp.min.y,
+                Is.GreaterThanOrEqualTo(rootLayout.rect.yMin),
+                "Opponent AP must remain visible on compact layouts.");
+            Assert.That(compactOpponentAp.max.y,
+                Is.LessThanOrEqualTo(rootLayout.rect.yMax));
+            HorizontalLayoutGroup handLayout =
+                playerHand.GetComponent<HorizontalLayoutGroup>();
+            rootLayout.sizeDelta = new Vector2(1920f, 1080f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
+            Canvas.ForceUpdateCanvases();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            Assert.That(playerRowsRoot.anchoredPosition.y,
+                Is.EqualTo(0f).Within(0.5f),
+                "Expanding again must restore the authored row position.");
+            Assert.That(handLayout.spacing, Is.LessThanOrEqualTo(20f),
+                "Responsive spacing must not exceed the authored spacing.");
+            float sevenCardSpacing = handLayout.spacing;
+            RectTransform referenceCard =
+                playerHand.GetChild(0) as RectTransform;
+            GameObject[] extraCards = Enumerable.Range(0, 5).Select(index =>
+            {
+                var card = new GameObject("Extra Hand Card " + index,
+                    typeof(RectTransform), typeof(LayoutElement));
+                RectTransform rect = card.GetComponent<RectTransform>();
+                rect.SetParent(playerHand, false);
+                rect.sizeDelta = referenceCard.sizeDelta;
+                card.GetComponent<LayoutElement>().preferredWidth =
+                    LayoutUtility.GetPreferredWidth(referenceCard);
+                return card;
+            }).ToArray();
+            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
+            Assert.That(handLayout.spacing, Is.LessThan(sevenCardSpacing),
+                "Adding a card at the same resolution must refit the hand.");
+            foreach (GameObject extraCard in extraCards)
+                UnityEngine.Object.DestroyImmediate(extraCard);
 
             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))

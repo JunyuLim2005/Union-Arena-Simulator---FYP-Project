@@ -1075,6 +1075,63 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void Eva084PostDrawHandSelectsOneImageCandidateThenUpdatesGraveyard()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var selectionView = new RecordingEffectCardView();
+            var localZonePanel = new RecordingZonePanel();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(fixture.Presenter, "localZonePanel", localZonePanel);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "cardSelectionView", selectionView);
+
+            CardSnapshot[] postDrawHand = Enumerable.Range(0, 7)
+                .Select(index => Card("hand-" + index, "DEF/HAND-" + index,
+                    null, 0, CardZone.Hand, index)).ToArray();
+            EffectSessionCandidateSnapshot[] candidates = postDrawHand
+                .Select(card => new EffectSessionCandidateSnapshot(
+                    "token:" + card.InstanceId, card.DefinitionId,
+                    card.DefinitionId)).ToArray();
+            EffectSessionSnapshot session = CreateCardSession(
+                "eva.084.on-play.discard", EffectSessionKind.Generic,
+                candidates);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(postDrawHand)), Player(1),
+                effectSession: session));
+
+            Assert.That(selectionView.Request.Candidates,
+                Has.Count.EqualTo(7));
+            Assert.That(selectionView.Request.Candidates.All(candidate =>
+                !string.IsNullOrWhiteSpace(candidate.DefinitionId)), Is.True);
+            UAEffectCardCandidate discarded =
+                selectionView.Request.Candidates[3];
+            selectionView.Confirm(new[] { discarded.Token });
+            Assert.That(commands.OfType<ChooseCardsCommand>().Count(),
+                Is.EqualTo(1));
+
+            CardSnapshot discardedCard = postDrawHand[3];
+            CardSnapshot[] remaining = postDrawHand
+                .Where(card => card.InstanceId != discardedCard.InstanceId)
+                .ToArray();
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(remaining), outside: Zone(Card(
+                    discardedCard.InstanceId, discardedCard.DefinitionId,
+                    null, 0, CardZone.Outside, 0))), Player(1)));
+
+            Assert.That(selectionView.CloseCount, Is.EqualTo(1));
+            Assert.That(localZonePanel.Last.GraveyardDefinitionIds,
+                Does.Contain(discardedCard.DefinitionId));
+        }
+
+        [Test]
         public void CardSelectionViewPreservesPointerChoiceOrder()
         {
             GameObject owner = Track(new GameObject("effect-presenter"));
@@ -1533,6 +1590,54 @@ namespace FYP.UA.Networking.Tests
                 "Scene contains a missing MonoBehaviour reference.");
         }
 
+        [UnityTest]
+        public IEnumerator AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("UA Battle Zone");
+            while (!load.isDone)
+                yield return null;
+
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp");
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp");
+            Type detailType = Type.GetType(
+                "UABattleDetailPanel, Assembly-CSharp");
+            Component modal = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren(modalType, true)).Single();
+            var request = new UAEffectCardSelectionRequest("hover-session",
+                "Choose", 1, 1, false, false, new[]
+                {
+                    new UAEffectCardCandidate("hover-token",
+                        "UA44BT/EVA-1-084C", "EVA-1-084C")
+                });
+            modalType.GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[]
+                {
+                    request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { })
+                });
+
+            Component option = modal.GetComponentsInChildren(optionType, true)
+                .Single();
+            ExecuteEvents.Execute(option.gameObject, new PointerEventData(
+                EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            Component detail = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren(detailType, true)).Single();
+            Image bigImage = detailType.GetField("bigCardImage")
+                .GetValue(detail) as Image;
+            TMP_Text effectText = detailType.GetField("effectText")
+                .GetValue(detail) as TMP_Text;
+
+            Assert.That(bigImage.sprite, Is.Not.Null);
+            Assert.That(effectText.text,
+                Is.Not.Empty.And.Not.EqualTo("New Text"));
+            modalType.GetMethod("CloseAuthoritative").Invoke(modal, null);
+        }
+
         private PresenterFixture CreatePresenterFixture()
         {
             GameObject root = Track(new GameObject("PresenterFixture"));
@@ -1701,13 +1806,15 @@ namespace FYP.UA.Networking.Tests
             IEnumerable<RevealedIdentitySnapshot> revealedIdentities = null,
             IEnumerable<PlayerSnapshotEvent> events = null,
             PendingAttackSnapshot pendingAttack = null,
+            EffectSessionSnapshot effectSession = null,
             AttackStep attackStep = AttackStep.None,
             string matchId = "presentation-test")
         {
             return new PlayerSnapshot(matchId, revision, 2,
                 active ?? new PlayerId(0), phase, attackStep, outcome,
-                winner, new[] { zero, one }, decision, pendingAttack, null, null,
-                Array.Empty<TimedEffectSnapshot>(), revealedIdentities, events);
+                winner, new[] { zero, one }, decision, pendingAttack, null,
+                effectSession, Array.Empty<TimedEffectSnapshot>(),
+                revealedIdentities, events);
         }
 
         private static EffectSessionSnapshot CreateCardSession(string id,

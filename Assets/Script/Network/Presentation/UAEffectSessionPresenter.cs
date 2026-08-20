@@ -13,6 +13,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     [SerializeField] private Transform candidateRoot;
     [SerializeField] private Button submitButton;
     [SerializeField] private Button cancelButton;
+    [SerializeField] private MonoBehaviour cardSelectionViewProvider;
 
     private EffectSessionSnapshot currentSession;
     private readonly List<string> selectedTokens = new();
@@ -20,6 +21,16 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private Button wiredSubmitButton;
     private Button wiredCancelButton;
     private bool interactionEnabled = true;
+    [NonSerialized] internal IUAEffectCardSelectionView cardSelectionView;
+    private string presentedCardSessionId;
+    private bool awaitingCardSelectionSnapshot;
+
+    private void Awake()
+    {
+        if (cardSelectionViewProvider != null)
+            cardSelectionView =
+                cardSelectionViewProvider as IUAEffectCardSelectionView;
+    }
 
     internal void ApplySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer)
@@ -38,11 +49,16 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             : $"{currentSession.StepId} " +
               $"({currentSession.MinimumSelections}-" +
               $"{currentSession.MaximumSelections})");
+        ReconcileCardSelectionView();
     }
 
     public void SetInteractionEnabled(bool enabled)
     {
         interactionEnabled = enabled;
+        if (enabled)
+            awaitingCardSelectionSnapshot = false;
+        cardSelectionView?.SetInteractionEnabled(
+            enabled && !awaitingCardSelectionSnapshot);
         foreach (GameObject candidate in candidateViews.Values)
         {
             Button button = candidate != null
@@ -113,21 +129,26 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         if (!CanSubmitSelection())
             return;
 
+        DispatchSelection(selectedTokens);
+    }
+
+    private void DispatchSelection(IReadOnlyList<string> selected)
+    {
         if (currentSession.RuleId ==
             EffectSessionKind.HandLimit.ToString())
         {
             inputAdapter?.RequestResolveHandLimit(currentSession.Id,
-                selectedTokens);
+                selected);
         }
         else if (currentSession.RuleId ==
             EffectSessionKind.LifeDamageSelection.ToString())
         {
-            SelectLifeCards(selectedTokens);
+            SelectLifeCards(selected);
         }
         else if (currentSession.RuleId ==
             EffectSessionKind.LifeTriggerOrder.ToString())
         {
-            OrderLifeTriggers(selectedTokens);
+            OrderLifeTriggers(selected);
         }
         else if (currentSession.RuleId ==
             EffectSessionKind.ActiveTriggerTarget.ToString() ||
@@ -136,24 +157,24 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             currentSession.RuleId ==
             EffectSessionKind.SpecialTriggerTarget.ToString())
         {
-            ResolveTriggerTarget(selectedTokens[0]);
+            ResolveTriggerTarget(selected[0]);
         }
         else if (currentSession.RuleId ==
             EffectSessionKind.RaidTriggerChoice.ToString())
         {
-            ResolveRaidTrigger(selectedTokens[0]);
+            ResolveRaidTrigger(selected[0]);
         }
         else if (currentSession.ChoiceKind == EffectChoiceKind.Option)
         {
-            ChooseOption(selectedTokens[0]);
+            ChooseOption(selected[0]);
         }
         else if (currentSession.ChoiceKind == EffectChoiceKind.Cards)
         {
-            ChooseCards(selectedTokens);
+            ChooseCards(selected);
         }
         else if (currentSession.ChoiceKind == EffectChoiceKind.OrderCards)
         {
-            OrderCards(selectedTokens);
+            OrderCards(selected);
         }
     }
 
@@ -164,7 +185,9 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EnsureCandidateLayout();
         var desired = new HashSet<string>(StringComparer.Ordinal);
         IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
-            currentSession?.Candidates ??
+            UsesCardSelectionView()
+            ? Array.Empty<EffectSessionCandidateSnapshot>()
+            : currentSession?.Candidates ??
             (IReadOnlyList<EffectSessionCandidateSnapshot>)
                 Array.Empty<EffectSessionCandidateSnapshot>();
         for (int index = 0; index < candidates.Count; index++)
@@ -334,6 +357,85 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private bool RequiresCompleteOrder() => currentSession != null &&
         (currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
          currentSession.RuleId == EffectSessionKind.LifeTriggerOrder.ToString());
+
+    private bool UsesCardSelectionView() => currentSession != null &&
+        currentSession.ChoiceKind != EffectChoiceKind.Option;
+
+    private void ReconcileCardSelectionView()
+    {
+        if (!UsesCardSelectionView())
+        {
+            if (presentedCardSessionId != null)
+                cardSelectionView?.Close();
+            presentedCardSessionId = null;
+            awaitingCardSelectionSnapshot = false;
+            return;
+        }
+        if (presentedCardSessionId == currentSession.Id)
+            return;
+
+        presentedCardSessionId = currentSession.Id;
+        awaitingCardSelectionSnapshot = false;
+        EffectSessionCandidateSnapshot[] candidates =
+            currentSession.Candidates.ToArray();
+        bool invalidTokens = candidates.Any(candidate =>
+                string.IsNullOrWhiteSpace(candidate.Token)) ||
+            candidates.GroupBy(candidate => candidate.Token,
+                StringComparer.Ordinal).Any(group => group.Count() != 1);
+        if (invalidTokens)
+        {
+            Debug.LogError(
+                "Effect session contains an empty or duplicate token.");
+            awaitingCardSelectionSnapshot = true;
+            cardSelectionView?.Close();
+            return;
+        }
+
+        var request = new UAEffectCardSelectionRequest(
+            currentSession.Id, currentSession.StepId,
+            currentSession.MinimumSelections, currentSession.MaximumSelections,
+            currentSession.IsOptional,
+            currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
+                currentSession.RuleId ==
+                    EffectSessionKind.LifeTriggerOrder.ToString(),
+            candidates.Select(candidate =>
+                new UAEffectCardCandidate(candidate.Token,
+                    candidate.DefinitionId, candidate.DisplayText)));
+        cardSelectionView?.Open(request,
+            tokens => SubmitCardViewSelection(request.SessionId, tokens),
+            () => CancelCardViewSelection(request.SessionId));
+        cardSelectionView?.SetInteractionEnabled(interactionEnabled);
+    }
+
+    private void SubmitCardViewSelection(string sessionId,
+        IReadOnlyList<string> tokens)
+    {
+        if (!interactionEnabled || awaitingCardSelectionSnapshot ||
+            currentSession == null || currentSession.Id != sessionId)
+            return;
+        string[] selected = (tokens ?? Array.Empty<string>())
+            .Where(token => !string.IsNullOrWhiteSpace(token))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (selected.Length < currentSession.MinimumSelections ||
+            selected.Length > currentSession.MaximumSelections ||
+            selected.Any(token => currentSession.Candidates.All(candidate =>
+                candidate.Token != token)))
+            return;
+        awaitingCardSelectionSnapshot = true;
+        cardSelectionView?.SetInteractionEnabled(false);
+        DispatchSelection(selected);
+    }
+
+    private void CancelCardViewSelection(string sessionId)
+    {
+        if (!interactionEnabled || awaitingCardSelectionSnapshot ||
+            currentSession == null || currentSession.Id != sessionId ||
+            !currentSession.IsOptional)
+            return;
+        awaitingCardSelectionSnapshot = true;
+        cardSelectionView?.SetInteractionEnabled(false);
+        CancelOptional();
+    }
 
     private void WireButtons()
     {

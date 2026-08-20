@@ -854,12 +854,14 @@ namespace FYP.UA.Networking.Tests
             Button cancelButton = Track(new GameObject("cancel")
                 .AddComponent<Button>());
             var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
             adapter.Configure(commands.Add, 0);
             SetField(presenter, "inputAdapter", adapter);
             SetField(presenter, "sessionRoot", sessionRoot);
             SetField(presenter, "candidateRoot", candidateRoot.transform);
             SetField(presenter, "submitButton", submitButton);
             SetField(presenter, "cancelButton", cancelButton);
+            SetField(presenter, "cardSelectionView", cardView);
 
             var state = new EffectSessionState("effect-session",
                 new PlayerId(0), 1, new[] { "candidate-a", "candidate-b" },
@@ -875,10 +877,9 @@ namespace FYP.UA.Networking.Tests
 
             presenter.ApplySnapshot(snapshot, new PlayerId(0));
             Assert.That(sessionRoot.activeSelf, Is.True);
-            Assert.That(candidateRoot.transform.childCount,
-                Is.EqualTo(candidates.Length));
-            candidateRoot.transform.GetChild(0).GetComponent<Button>()
-                .onClick.Invoke();
+            Assert.That(cardView.Request.Candidates,
+                Has.Count.EqualTo(candidates.Length));
+            cardView.Confirm(new[] { candidates[0].Token });
             presenter.ChooseCards(new[] { candidates[0].Token });
             presenter.OrderCards(candidates.Select(item => item.Token));
             presenter.OrderLifeTriggers(candidates.Select(item => item.Token));
@@ -911,12 +912,10 @@ namespace FYP.UA.Networking.Tests
                         item.DefinitionId, item.DisplayText)));
             presenter.ApplySnapshot(new EffectSessionSnapshot(flexibleView,
                 null, flexibleCandidates), new PlayerId(0));
-            candidateRoot.transform.GetChild(0).GetComponent<Button>()
-                .onClick.Invoke();
             Assert.That(commands, Is.Empty,
                 "min<max choices wait for explicit confirmation.");
-            submitButton.onClick.Invoke();
-            cancelButton.onClick.Invoke();
+            cardView.Confirm(new[] { flexibleCandidates[0].Token });
+            presenter.CancelOptional();
             Assert.That(commands.Select(item => item.CommandType),
                 Is.EqualTo(new[]
                 {
@@ -925,32 +924,74 @@ namespace FYP.UA.Networking.Tests
                 }));
         }
 
-        [UnityTest]
-        public IEnumerator CandidateLayoutSupportsDistinctPointerOrderedClicks()
+        [Test]
+        public void CardEffectUsesImageSelectionViewAndSubmitsOnlyOnce()
         {
-            GameObject canvasObject = Track(new GameObject("candidate-canvas",
-                typeof(RectTransform), typeof(Canvas),
-                typeof(GraphicRaycaster)));
-            Canvas canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            GameObject eventSystemObject = Track(new GameObject("event-system",
-                typeof(EventSystem), typeof(StandaloneInputModule)));
-            GameObject rootObject = Track(new GameObject("candidate-root",
-                typeof(RectTransform)));
-            RectTransform root = rootObject.GetComponent<RectTransform>();
-            root.SetParent(canvasObject.transform, false);
-            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
-            root.sizeDelta = new Vector2(360f, 300f);
+            GameObject owner = Track(new GameObject("effect-card-view"));
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var view = new RecordingEffectCardView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", view);
+            EffectSessionSnapshot session = CreateCardSession(
+                "eva-084-discard", EffectSessionKind.Generic,
+                new EffectSessionCandidateSnapshot("hand-a", "DEF/A", "A"),
+                new EffectSessionCandidateSnapshot("hand-b", "DEF/B", "B"));
 
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            view.Confirm(new[] { "hand-b" });
+            view.Confirm(new[] { "hand-b" });
+
+            Assert.That(view.Request.Candidates.Select(item => item.DefinitionId),
+                Is.EqualTo(new[] { "DEF/A", "DEF/B" }));
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(view.InteractionEnabled, Is.False);
+            presenter.SetInteractionEnabled(false);
+            presenter.SetInteractionEnabled(true);
+            view.Confirm(new[] { "hand-b" });
+            Assert.That(commands, Has.Count.EqualTo(2),
+                "Recovery must allow retrying a still-pending server session.");
+            presenter.ApplySnapshot(null, new PlayerId(0));
+            Assert.That(view.CloseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CardEffectWithDuplicateTokenFailsClosed()
+        {
+            GameObject owner = Track(new GameObject("invalid-effect-card-view"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectCardView();
+            SetField(presenter, "cardSelectionView", view);
+            EffectSessionSnapshot invalid = CreateCardSession("invalid",
+                EffectSessionKind.Generic,
+                new EffectSessionCandidateSnapshot("duplicate", "DEF/A", "A"),
+                new EffectSessionCandidateSnapshot("duplicate", "DEF/B", "B"));
+
+            LogAssert.Expect(LogType.Error,
+                "Effect session contains an empty or duplicate token.");
+            presenter.ApplySnapshot(invalid, new PlayerId(0));
+
+            Assert.That(view.Request, Is.Null);
+            Assert.That(view.CloseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CardSelectionViewPreservesPointerChoiceOrder()
+        {
             GameObject owner = Track(new GameObject("effect-presenter"));
             UAInputCommandAdapter adapter =
                 owner.AddComponent<UAInputCommandAdapter>();
             UAEffectSessionPresenter presenter =
                 owner.AddComponent<UAEffectSessionPresenter>();
             var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
             adapter.Configure(commands.Add, 0);
             SetField(presenter, "inputAdapter", adapter);
-            SetField(presenter, "candidateRoot", root);
+            SetField(presenter, "cardSelectionView", cardView);
 
             string[] tokens = { "first", "second", "third" };
             var state = new EffectSessionState("ordered", new PlayerId(0),
@@ -965,21 +1006,10 @@ namespace FYP.UA.Networking.Tests
             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
                 candidates), new PlayerId(0));
 
-            yield return null;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(root);
-            Assert.That(root.GetComponent<LayoutGroup>(), Is.Not.Null);
-            Vector3[] centers = Enumerable.Range(0, root.childCount)
-                .Select(index => root.GetChild(index)
-                    .GetComponent<RectTransform>().position).ToArray();
-            Assert.That(centers.Distinct().Count(), Is.EqualTo(tokens.Length),
-                "Each candidate needs its own pointer target.");
-
-            GraphicRaycaster raycaster =
-                canvasObject.GetComponent<GraphicRaycaster>();
-            EventSystem eventSystem = eventSystemObject.GetComponent<EventSystem>();
-            foreach (int index in new[] { 2, 0, 1 })
-                PointerClick(raycaster, eventSystem,
-                    root.GetChild(index).GetComponent<RectTransform>());
+            string[] selected = new[] { 2, 0, 1 }
+                .Select(index => cardView.Request.Candidates[index].Token)
+                .ToArray();
+            cardView.Confirm(selected);
 
             Assert.That(commands, Has.Count.EqualTo(1));
             var command = commands[0] as OrderCardsCommand;
@@ -998,9 +1028,11 @@ namespace FYP.UA.Networking.Tests
                 owner.AddComponent<UAEffectSessionPresenter>();
             GameObject candidatesRoot = Track(new GameObject("candidates"));
             var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
             adapter.Configure(commands.Add, 0);
             SetField(presenter, "inputAdapter", adapter);
             SetField(presenter, "candidateRoot", candidatesRoot.transform);
+            SetField(presenter, "cardSelectionView", cardView);
 
             var state = new EffectSessionState("hand-limit", new PlayerId(0),
                 1, new[] { "discard-instance" }, EffectSessionKind.HandLimit);
@@ -1015,8 +1047,7 @@ namespace FYP.UA.Networking.Tests
 
             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
                 candidates), new PlayerId(0));
-            candidatesRoot.transform.GetChild(0).GetComponent<Button>()
-                .onClick.Invoke();
+            cardView.Confirm(new[] { candidates[0].Token });
 
             Assert.That(commands, Has.Count.EqualTo(1));
             Assert.That(commands[0], Is.TypeOf<ResolveHandLimitCommand>());
@@ -1529,6 +1560,20 @@ namespace FYP.UA.Networking.Tests
                 Array.Empty<TimedEffectSnapshot>(), revealedIdentities, events);
         }
 
+        private static EffectSessionSnapshot CreateCardSession(string id,
+            EffectSessionKind kind,
+            params EffectSessionCandidateSnapshot[] candidates)
+        {
+            string[] stateCandidates = Enumerable.Range(0, candidates.Length)
+                .Select(index => "candidate-" + index).ToArray();
+            var state = new EffectSessionState(id, new PlayerId(0), 1,
+                stateCandidates, kind);
+            var view = new EffectSessionView(state,
+                candidates.Select(item => new EffectSessionCandidateView(
+                    item.Token, item.DefinitionId, item.DisplayText)));
+            return new EffectSessionSnapshot(view, null, candidates);
+        }
+
         private static string SnapshotFingerprint(PlayerSnapshot snapshot)
         {
             return $"{snapshot.Revision}|{snapshot.ActivePlayer.Value}|" +
@@ -1607,6 +1652,29 @@ namespace FYP.UA.Networking.Tests
 
             public void ShowDetail(string definitionId) =>
                 Requests.Add(definitionId);
+        }
+
+        private sealed class RecordingEffectCardView :
+            IUAEffectCardSelectionView
+        {
+            public UAEffectCardSelectionRequest Request { get; private set; }
+            public Action<IReadOnlyList<string>> Confirm { get; private set; }
+            public Action Cancel { get; private set; }
+            public int CloseCount { get; private set; }
+            public bool InteractionEnabled { get; private set; } = true;
+
+            public void Open(UAEffectCardSelectionRequest request,
+                Action<IReadOnlyList<string>> confirm, Action cancel)
+            {
+                Request = request;
+                Confirm = confirm;
+                Cancel = cancel;
+            }
+
+            public void SetInteractionEnabled(bool enabled) =>
+                InteractionEnabled = enabled;
+
+            public void Close() => CloseCount++;
         }
 
         private sealed class RecordingCardTypeResolver : IUALocalCardTypeResolver

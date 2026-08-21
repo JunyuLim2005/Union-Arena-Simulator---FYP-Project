@@ -3,7 +3,8 @@
   "rootNamespace": "FYP.CardContent",
   "references": [
     "Unity.Addressables",
-    "Unity.ResourceManager"
+    "Unity.ResourceManager",
+    "Unity.Newtonsoft.Json"
   ],
   "autoReferenced": true
 }

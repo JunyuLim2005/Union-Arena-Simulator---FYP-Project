@@ -119,14 +119,42 @@ namespace FYP.CardContent.Tests.EditMode
                 Throws.Nothing);
         }
 
+        [TestCase("{\"unicode\":\"\\uD800\"}")]
+        [TestCase("{\"unicode\":\"\\uDC00\"}")]
+        [TestCase("{\"unicode\":\"\\uDC00\\uD800\"}")]
+        public void Rfc8259JsonGate_RejectsUnpairedOrReversedUnicodeSurrogates(string json)
+        {
+            Assert.That(() => Rfc8259JsonGate.Validate(json), Throws.InstanceOf<Exception>());
+        }
+
         [Test]
-        public void ParseAndValidate_AcceptsEscapedUnicodeContentVersionInEncodedTagPath()
+        public void Rfc8259JsonGate_AcceptsExactlySixtyFourNestedContainers()
+        {
+            Assert.That(() => Rfc8259JsonGate.Validate(NestedArrays(64)), Throws.Nothing);
+        }
+
+        [Test]
+        public void Rfc8259JsonGate_RejectsSixtyFiveNestedContainers()
+        {
+            Assert.That(() => Rfc8259JsonGate.Validate(NestedArrays(65)), Throws.InstanceOf<Exception>());
+        }
+
+        [Test]
+        public void ParseAndValidate_ConvertsOverdepthJsonToManifestException()
+        {
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate("{\"nested\":" + NestedArrays(65) + "}", RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains("nesting depth"));
+        }
+
+        [Test]
+        public void ParseAndValidate_RejectsPercentEncodedPathEvenWhenUnicodeTagMatches()
         {
             const string json = "{\"SchemaVersion\":1,\"ContentVersion\":\"tag-\\uD83D\\uDE00-\\u00E9\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/tag-%F0%9F%98%80-%C3%A9/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":1,\"Bundles\":[{\"Name\":\"cards.bundle\",\"Url\":\"https://cdn.example.com/releases/tag-%F0%9F%98%80-%C3%A9/cards.bundle\",\"SizeBytes\":1,\"Hash128\":\"0123456789abcdef0123456789abcdef\",\"Sha256\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\"}]}";
 
-            CardContentManifest manifest = CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer);
-
-            Assert.That(manifest.ContentVersion, Is.EqualTo("tag-😀-é"));
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains("CatalogUrl"));
         }
 
         [TestCase("../cards.bundle")]
@@ -162,6 +190,10 @@ namespace FYP.CardContent.Tests.EditMode
         [TestCase("https://user@cdn.example.com/releases/v1.2.3/catalog.json")]
         [TestCase("https://cdn.example.com/releases%2Fv1.2.3/catalog.json")]
         [TestCase("https://cdn.example.com/releases%5cv1.2.3/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%2F/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%252F/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%25252F/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%255C/catalog.json")]
         [TestCase("https://cdn.example.com/releases/fixed-tag/catalog.json")]
         [TestCase("https://cdn.example.com/releases/v1.2.4/catalog.json")]
         public void ParseAndValidate_RejectsCatalogUrlWithoutAnExactImmutableContentVersionTag(string catalogUrl)
@@ -175,6 +207,10 @@ namespace FYP.CardContent.Tests.EditMode
 
         [TestCase("https://cdn.example.com/releases/v1.2.3/cards.bundle?revision=1")]
         [TestCase("https://cdn.example.com/releases%2fv1.2.3/cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%2F/cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%252F/cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%25252F/cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/%255C/cards.bundle")]
         [TestCase("https://cdn.example.com/releases/v1.2.4/cards.bundle")]
         public void ParseAndValidate_RejectsBundleUrlOutsideTheImmutableContentVersionTag(string bundleUrl)
         {
@@ -215,6 +251,11 @@ namespace FYP.CardContent.Tests.EditMode
         {
             string jsonName = name.Replace("\\", "\\\\").Replace("\"", "\\\"");
             return "{\"Name\":\"" + jsonName + "\",\"Url\":\"https://cdn.example.com/releases/v1.2.3/" + jsonName + "\",\"SizeBytes\":" + size + ",\"Hash128\":\"0123456789abcdef0123456789abcdef\",\"Sha256\":\"" + sha256 + "\"}";
+        }
+
+        private static string NestedArrays(int depth)
+        {
+            return new string('[', depth) + "0" + new string(']', depth);
         }
     }
 }

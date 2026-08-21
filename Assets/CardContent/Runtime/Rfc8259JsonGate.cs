@@ -11,6 +11,8 @@ namespace FYP.CardContent
     /// </summary>
     public static class Rfc8259JsonGate
     {
+        private const int MaxDepth = 64;
+
         public static void Validate(string json)
         {
             if (json == null)
@@ -61,7 +63,7 @@ namespace FYP.CardContent
                     Fail("JSON cannot be empty.");
                 }
 
-                ParseValue();
+                ParseValue(0);
                 SkipWhitespace();
                 if (!AtEnd)
                 {
@@ -69,7 +71,7 @@ namespace FYP.CardContent
                 }
             }
 
-            private void ParseValue()
+            private void ParseValue(int containerDepth)
             {
                 if (AtEnd)
                 {
@@ -79,10 +81,10 @@ namespace FYP.CardContent
                 switch (Current)
                 {
                     case '{':
-                        ParseObject();
+                        ParseObject(containerDepth);
                         return;
                     case '[':
-                        ParseArray();
+                        ParseArray(containerDepth);
                         return;
                     case '"':
                         ParseString();
@@ -115,8 +117,9 @@ namespace FYP.CardContent
                 }
             }
 
-            private void ParseObject()
+            private void ParseObject(int parentDepth)
             {
+                int containerDepth = EnterContainer(parentDepth);
                 Consume('{');
                 SkipWhitespace();
                 if (TryConsume('}'))
@@ -135,7 +138,7 @@ namespace FYP.CardContent
                     SkipWhitespace();
                     Consume(':');
                     SkipWhitespace();
-                    ParseValue();
+                    ParseValue(containerDepth);
                     SkipWhitespace();
                     if (TryConsume('}'))
                     {
@@ -151,8 +154,9 @@ namespace FYP.CardContent
                 }
             }
 
-            private void ParseArray()
+            private void ParseArray(int parentDepth)
             {
+                int containerDepth = EnterContainer(parentDepth);
                 Consume('[');
                 SkipWhitespace();
                 if (TryConsume(']'))
@@ -162,7 +166,7 @@ namespace FYP.CardContent
 
                 while (true)
                 {
-                    ParseValue();
+                    ParseValue(containerDepth);
                     SkipWhitespace();
                     if (TryConsume(']'))
                     {
@@ -195,42 +199,98 @@ namespace FYP.CardContent
                         Fail("Unescaped control character in string.");
                     }
 
-                    if (character != '\\')
+                    if (character == '\\')
                     {
+                        ParseEscapeSequence();
                         continue;
                     }
 
-                    if (AtEnd)
+                    if (char.IsHighSurrogate(character))
                     {
-                        Fail("Incomplete string escape.");
-                    }
-
-                    char escape = Current;
-                    index++;
-                    if (escape == '"' || escape == '\\' || escape == '/' ||
-                        escape == 'b' || escape == 'f' || escape == 'n' ||
-                        escape == 'r' || escape == 't')
-                    {
-                        continue;
-                    }
-
-                    if (escape != 'u')
-                    {
-                        Fail("Invalid string escape.");
-                    }
-
-                    for (int count = 0; count < 4; count++)
-                    {
-                        if (AtEnd || !IsHex(Current))
+                        if (AtEnd || !char.IsLowSurrogate(Current))
                         {
-                            Fail("Unicode escape must contain four hexadecimal digits.");
+                            Fail("High surrogate must be followed by a low surrogate.");
                         }
 
                         index++;
+                        continue;
+                    }
+
+                    if (char.IsLowSurrogate(character))
+                    {
+                        Fail("Low surrogate must follow a high surrogate.");
                     }
                 }
 
                 Fail("Unterminated string.");
+            }
+
+            private void ParseEscapeSequence()
+            {
+                if (AtEnd)
+                {
+                    Fail("Incomplete string escape.");
+                }
+
+                char escape = Current;
+                index++;
+                if (escape == '"' || escape == '\\' || escape == '/' ||
+                    escape == 'b' || escape == 'f' || escape == 'n' ||
+                    escape == 'r' || escape == 't')
+                {
+                    return;
+                }
+
+                if (escape != 'u')
+                {
+                    Fail("Invalid string escape.");
+                }
+
+                char character = ReadUnicodeEscapeCharacter();
+                if (char.IsHighSurrogate(character))
+                {
+                    if (AtEnd || Current != '\\')
+                    {
+                        Fail("High surrogate escape must be followed by a low surrogate escape.");
+                    }
+
+                    index++;
+                    if (AtEnd || Current != 'u')
+                    {
+                        Fail("High surrogate escape must be followed by a low surrogate escape.");
+                    }
+
+                    index++;
+                    char lowSurrogate = ReadUnicodeEscapeCharacter();
+                    if (!char.IsLowSurrogate(lowSurrogate))
+                    {
+                        Fail("High surrogate escape must be followed by a low surrogate escape.");
+                    }
+
+                    return;
+                }
+
+                if (char.IsLowSurrogate(character))
+                {
+                    Fail("Low surrogate escape must follow a high surrogate escape.");
+                }
+            }
+
+            private char ReadUnicodeEscapeCharacter()
+            {
+                int codeUnit = 0;
+                for (int count = 0; count < 4; count++)
+                {
+                    if (AtEnd || !IsHex(Current))
+                    {
+                        Fail("Unicode escape must contain four hexadecimal digits.");
+                    }
+
+                    codeUnit = (codeUnit * 16) + HexValue(Current);
+                    index++;
+                }
+
+                return (char)codeUnit;
             }
 
             private void ParseNumber()
@@ -308,6 +368,17 @@ namespace FYP.CardContent
                 }
             }
 
+            private int EnterContainer(int parentDepth)
+            {
+                int depth = parentDepth + 1;
+                if (depth > MaxDepth)
+                {
+                    Fail("Maximum nesting depth of " + MaxDepth + " exceeded.");
+                }
+
+                return depth;
+            }
+
             private void SkipWhitespace()
             {
                 while (!AtEnd && (Current == ' ' || Current == '\t' || Current == '\r' || Current == '\n'))
@@ -365,6 +436,21 @@ namespace FYP.CardContent
                 return (character >= '0' && character <= '9') ||
                        (character >= 'a' && character <= 'f') ||
                        (character >= 'A' && character <= 'F');
+            }
+
+            private static int HexValue(char character)
+            {
+                if (character >= '0' && character <= '9')
+                {
+                    return character - '0';
+                }
+
+                if (character >= 'a' && character <= 'f')
+                {
+                    return character - 'a' + 10;
+                }
+
+                return character - 'A' + 10;
             }
         }
     }

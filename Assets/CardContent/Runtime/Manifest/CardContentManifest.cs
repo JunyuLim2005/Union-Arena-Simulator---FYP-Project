@@ -303,16 +303,15 @@ namespace FYP.CardContent
             }
 
             string escapedPath = uri.GetComponents(UriComponents.Path, UriFormat.UriEscaped);
-            if (escapedPath.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                escapedPath.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (uri.AbsolutePath.IndexOf('%') >= 0 || escapedPath.IndexOf('%') >= 0)
             {
-                throw Invalid(field, "cannot contain encoded path separators.");
+                throw Invalid(field, "cannot contain percent-encoded path content.");
             }
 
             bool hasContentVersion = false;
             foreach (string escapedSegment in escapedPath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                string segment = Uri.UnescapeDataString(escapedSegment);
+                string segment = escapedSegment;
                 if (string.Equals(segment, "latest", StringComparison.OrdinalIgnoreCase))
                 {
                     throw Invalid(field, "must be an immutable tag URL and cannot contain /latest/.");

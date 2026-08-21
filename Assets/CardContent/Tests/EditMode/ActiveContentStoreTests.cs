@@ -102,6 +102,14 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public void Load_ReturnsNullForOverdepthJson()
+        {
+            File.WriteAllText(path, "{\"ContentVersion\":" + NestedArrays(65) + "}");
+
+            Assert.That(new ActiveContentStore(path).Load(), Is.Null);
+        }
+
+        [Test]
         public void Save_WhenTemporaryWriteFails_PreservesOldRecord()
         {
             var store = new ActiveContentStore(path);
@@ -147,6 +155,11 @@ namespace FYP.CardContent.Tests.EditMode
                 CatalogHash = "0123456789abcdef0123456789abcdef",
                 InstalledAtUtc = new DateTime(2026, 8, 21, 1, 2, 3, DateTimeKind.Utc)
             };
+        }
+
+        private static string NestedArrays(int depth)
+        {
+            return new string('[', depth) + "0" + new string(']', depth);
         }
     }
 }

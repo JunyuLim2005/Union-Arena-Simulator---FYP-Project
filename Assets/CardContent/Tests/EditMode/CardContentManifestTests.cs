@@ -54,7 +54,7 @@ namespace FYP.CardContent.Tests.EditMode
         [Test]
         public void ParseAndValidate_RejectsCheckedBundleTotalOverflow()
         {
-            string json = "{\"SchemaVersion\":1,\"ContentVersion\":\"v1\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/v1/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":9223372036854775807,\"Bundles\":[" + Bundle("first.bundle", long.MaxValue) + "," + Bundle("second.bundle", 1) + "]}";
+            string json = "{\"SchemaVersion\":1,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/v1.2.3/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":9223372036854775807,\"Bundles\":[" + Bundle("first.bundle", long.MaxValue) + "," + Bundle("second.bundle", 1) + "]}";
 
             Assert.That(
                 () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
@@ -85,10 +85,57 @@ namespace FYP.CardContent.Tests.EditMode
                 Throws.TypeOf<CardContentManifestException>());
         }
 
+        [TestCase("{'SchemaVersion':1}")]
+        [TestCase("{SchemaVersion:1}")]
+        [TestCase("{\"SchemaVersion\":1,}")]
+        [TestCase("{\"SchemaVersion\":01}")]
+        [TestCase("{\"SchemaVersion\":NaN}")]
+        [TestCase("{\"SchemaVersion\":Infinity}")]
+        [TestCase("{\"SchemaVersion\":\"bad\\x\"}")]
+        [TestCase("{\"SchemaVersion\":\"line\nbreak\"}")]
+        public void ParseAndValidate_RejectsNonRfc8259LexicalJson(string json)
+        {
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>());
+        }
+
+        [Test]
+        public void ParseAndValidate_RejectsCommentsAndAdditionalRootJson()
+        {
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(ValidManifest() + " /* comment */", RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>());
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(ValidManifest() + " null", RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>());
+        }
+
+        [Test]
+        public void Rfc8259JsonGate_AcceptsUnicodeSurrogateEscapesAndLegalNumbers()
+        {
+            Assert.That(
+                () => Rfc8259JsonGate.Validate("{\"unicode\":\"\u96ea\\uD83D\\uDE00\\u0031\",\"number\":-12.34e+56,\"array\":[true,false,null]}"),
+                Throws.Nothing);
+        }
+
+        [Test]
+        public void ParseAndValidate_AcceptsEscapedUnicodeContentVersionInEncodedTagPath()
+        {
+            const string json = "{\"SchemaVersion\":1,\"ContentVersion\":\"tag-\\uD83D\\uDE00-\\u00E9\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/tag-%F0%9F%98%80-%C3%A9/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":1,\"Bundles\":[{\"Name\":\"cards.bundle\",\"Url\":\"https://cdn.example.com/releases/tag-%F0%9F%98%80-%C3%A9/cards.bundle\",\"SizeBytes\":1,\"Hash128\":\"0123456789abcdef0123456789abcdef\",\"Sha256\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\"}]}";
+
+            CardContentManifest manifest = CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer);
+
+            Assert.That(manifest.ContentVersion, Is.EqualTo("tag-😀-é"));
+        }
+
         [TestCase("../cards.bundle")]
         [TestCase("folder/cards.bundle")]
         [TestCase("C:\\cards.bundle")]
         [TestCase("cards..bundle")]
+        [TestCase("COM¹.bundle")]
+        [TestCase("LPT²")]
+        [TestCase("com³.data")]
         public void ParseAndValidate_RejectsUnsafeBundleFileName(string name)
         {
             string json = ManifestWithBundles(Bundle(name, 42));
@@ -108,6 +155,34 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(() => CardContentManifest.ParseAndValidate(latest, RuntimePlatform.WindowsPlayer), Throws.TypeOf<CardContentManifestException>().With.Message.Contains("CatalogUrl"));
             Assert.That(() => CardContentManifest.ParseAndValidate(badHash, RuntimePlatform.WindowsPlayer), Throws.TypeOf<CardContentManifestException>().With.Message.Contains("CatalogHash"));
             Assert.That(() => CardContentManifest.ParseAndValidate(totalMismatch, RuntimePlatform.WindowsPlayer), Throws.TypeOf<CardContentManifestException>().With.Message.Contains("TotalBytes"));
+        }
+
+        [TestCase("https://cdn.example.com/releases/v1.2.3/catalog.json?revision=1")]
+        [TestCase("https://cdn.example.com/releases/v1.2.3/catalog.json#fragment")]
+        [TestCase("https://user@cdn.example.com/releases/v1.2.3/catalog.json")]
+        [TestCase("https://cdn.example.com/releases%2Fv1.2.3/catalog.json")]
+        [TestCase("https://cdn.example.com/releases%5cv1.2.3/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/fixed-tag/catalog.json")]
+        [TestCase("https://cdn.example.com/releases/v1.2.4/catalog.json")]
+        public void ParseAndValidate_RejectsCatalogUrlWithoutAnExactImmutableContentVersionTag(string catalogUrl)
+        {
+            string json = ValidManifest().Replace("https://cdn.example.com/releases/v1.2.3/catalog.json", catalogUrl);
+
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains("CatalogUrl"));
+        }
+
+        [TestCase("https://cdn.example.com/releases/v1.2.3/cards.bundle?revision=1")]
+        [TestCase("https://cdn.example.com/releases%2fv1.2.3/cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/v1.2.4/cards.bundle")]
+        public void ParseAndValidate_RejectsBundleUrlOutsideTheImmutableContentVersionTag(string bundleUrl)
+        {
+            string json = ValidManifest().Replace("https://cdn.example.com/releases/v1.2.3/cards.bundle", bundleUrl);
+
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains("Bundles[0].Url"));
         }
 
         [Test]
@@ -138,7 +213,8 @@ namespace FYP.CardContent.Tests.EditMode
 
         private static string Bundle(string name, long size, string sha256 = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789")
         {
-            return "{\"Name\":\"" + name + "\",\"Url\":\"https://cdn.example.com/releases/v1.2.3/" + name + "\",\"SizeBytes\":" + size + ",\"Hash128\":\"0123456789abcdef0123456789abcdef\",\"Sha256\":\"" + sha256 + "\"}";
+            string jsonName = name.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            return "{\"Name\":\"" + jsonName + "\",\"Url\":\"https://cdn.example.com/releases/v1.2.3/" + jsonName + "\",\"SizeBytes\":" + size + ",\"Hash128\":\"0123456789abcdef0123456789abcdef\",\"Sha256\":\"" + sha256 + "\"}";
         }
     }
 }

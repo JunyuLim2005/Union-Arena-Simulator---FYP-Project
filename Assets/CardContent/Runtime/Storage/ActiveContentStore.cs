@@ -112,21 +112,7 @@ namespace FYP.CardContent
                 return null;
             }
 
-            JObject record;
-            using (var stringReader = new StringReader(json))
-            using (var reader = new JsonTextReader(stringReader) { DateParseHandling = DateParseHandling.None })
-            {
-                JToken token = JToken.Load(reader, new JsonLoadSettings
-                {
-                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
-                });
-                if (reader.Read() || token.Type != JTokenType.Object)
-                {
-                    return null;
-                }
-
-                record = (JObject)token;
-            }
+            JObject record = Rfc8259JsonGate.ParseObject(json);
 
             if (record.Properties().Count() != RecordFields.Length)
             {

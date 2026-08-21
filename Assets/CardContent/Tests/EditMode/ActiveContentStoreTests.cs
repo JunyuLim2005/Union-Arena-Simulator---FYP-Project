@@ -76,6 +76,31 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(store.Load(), Is.Null);
         }
 
+        [TestCase("{'ContentVersion':'v1'}")]
+        [TestCase("{ContentVersion:\"v1\"}")]
+        [TestCase("{\"ContentVersion\":\"v1\",}")]
+        [TestCase("{\"ContentVersion\":01}")]
+        [TestCase("{\"ContentVersion\":NaN}")]
+        [TestCase("{\"ContentVersion\":Infinity}")]
+        [TestCase("{\"ContentVersion\":\"bad\\x\"}")]
+        [TestCase("{\"ContentVersion\":\"line\nbreak\"}")]
+        public void Load_ReturnsNullForNonRfc8259LexicalJson(string json)
+        {
+            File.WriteAllText(path, json);
+
+            Assert.That(new ActiveContentStore(path).Load(), Is.Null);
+        }
+
+        [Test]
+        public void Load_ReturnsNullForCommentOrAdditionalRootJson()
+        {
+            File.WriteAllText(path, "{\"ContentVersion\":\"v1\"} /* comment */");
+            Assert.That(new ActiveContentStore(path).Load(), Is.Null);
+
+            File.WriteAllText(path, "{\"ContentVersion\":\"v1\"} null");
+            Assert.That(new ActiveContentStore(path).Load(), Is.Null);
+        }
+
         [Test]
         public void Save_WhenTemporaryWriteFails_PreservesOldRecord()
         {

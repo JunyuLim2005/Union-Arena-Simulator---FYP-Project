@@ -118,11 +118,7 @@ namespace FYP.CardContent
                 throw Invalid("Platform", "does not match the current runtime platform.");
             }
 
-            ValidateHttpsUrl(manifest.CatalogUrl, "CatalogUrl");
-            if (ContainsLatestPathSegment(new Uri(manifest.CatalogUrl, UriKind.Absolute)))
-            {
-                throw Invalid("CatalogUrl", "must be an immutable tag URL and cannot contain /latest/.");
-            }
+            ValidateImmutableReleaseUrl(manifest.CatalogUrl, "CatalogUrl", manifest.ContentVersion);
 
             if (!Hash128Pattern.IsMatch(manifest.CatalogHash))
             {
@@ -145,7 +141,7 @@ namespace FYP.CardContent
                     throw Invalid("Bundles", "contains duplicate bundle names under Windows/Android case-insensitive semantics.");
                 }
 
-                ValidateHttpsUrl(bundle.Url, prefix + "Url");
+                ValidateImmutableReleaseUrl(bundle.Url, prefix + "Url", manifest.ContentVersion);
                 if (bundle.SizeBytes < 0)
                 {
                     throw Invalid(prefix + "SizeBytes", "cannot be negative.");
@@ -202,29 +198,8 @@ namespace FYP.CardContent
                 throw Invalid(field, "cannot be null or empty.");
             }
 
-            using (var textReader = new StringReader(json))
-            using (var reader = new JsonTextReader(textReader)
-            {
-                DateParseHandling = DateParseHandling.None,
-                FloatParseHandling = FloatParseHandling.Decimal
-            })
-            {
-                JToken token = JToken.Load(reader, new JsonLoadSettings
-                {
-                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
-                });
-                if (reader.Read())
-                {
-                    throw Invalid(field, "contains trailing JSON content.");
-                }
-
-                if (token.Type != JTokenType.Object)
-                {
-                    throw Invalid(field, "must be an object.");
-                }
-
-                return (JObject)token;
-            }
+            JObject root = Rfc8259JsonGate.ParseObject(json);
+            return root;
         }
 
         private static void EnsureExactFields(JObject value, ISet<string> expectedFields, string context)
@@ -314,23 +289,45 @@ namespace FYP.CardContent
             return bundleIndex.HasValue ? "Bundles[" + bundleIndex.Value + "]." + field : field;
         }
 
-        private static void ValidateHttpsUrl(string url, string field)
+        private static void ValidateImmutableReleaseUrl(string url, string field, string contentVersion)
         {
             Uri uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
                 !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(uri.Host) ||
-                !string.IsNullOrEmpty(uri.UserInfo))
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment))
             {
-                throw Invalid(field, "must be an absolute HTTPS URL without user info.");
+                throw Invalid(field, "must be an absolute HTTPS immutable release URL without user info, query, or fragment.");
             }
-        }
 
-        private static bool ContainsLatestPathSegment(Uri uri)
-        {
-            return uri.AbsolutePath
-                .Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries)
-                .Any(segment => string.Equals(segment, "latest", StringComparison.OrdinalIgnoreCase));
+            string escapedPath = uri.GetComponents(UriComponents.Path, UriFormat.UriEscaped);
+            if (escapedPath.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                escapedPath.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                throw Invalid(field, "cannot contain encoded path separators.");
+            }
+
+            bool hasContentVersion = false;
+            foreach (string escapedSegment in escapedPath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string segment = Uri.UnescapeDataString(escapedSegment);
+                if (string.Equals(segment, "latest", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw Invalid(field, "must be an immutable tag URL and cannot contain /latest/.");
+                }
+
+                if (string.Equals(segment, contentVersion, StringComparison.Ordinal))
+                {
+                    hasContentVersion = true;
+                }
+            }
+
+            if (!hasContentVersion)
+            {
+                throw Invalid(field, "must contain ContentVersion as an exact path segment.");
+            }
         }
 
         private static bool IsSafeBundleFileName(string name)
@@ -355,9 +352,24 @@ namespace FYP.CardContent
             }
 
             string baseName = name.Split('.')[0];
+            return !IsWindowsReservedDeviceName(baseName);
+        }
+
+        private static bool IsWindowsReservedDeviceName(string baseName)
+        {
             string upper = baseName.ToUpperInvariant();
-            return upper != "CON" && upper != "PRN" && upper != "AUX" && upper != "NUL" &&
-                   !Regex.IsMatch(upper, "^(COM|LPT)[1-9]$");
+            if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
+            {
+                return true;
+            }
+
+            if ((upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal)) && upper.Length == 4)
+            {
+                char suffix = upper[3];
+                return (suffix >= '1' && suffix <= '9') || suffix == '¹' || suffix == '²' || suffix == '³';
+            }
+
+            return false;
         }
 
         private static CardContentManifestException Invalid(string field, string message)

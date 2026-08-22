@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.Networking;
+using UnityEngine.ResourceManagement.AsyncOperations;
+
+namespace FYP.CardContent
+{
+    public sealed class AddressablesCardContentBackend : ICardContentBackend
+    {
+        private readonly string stagingRoot;
+        private readonly RuntimePlatform manifestPlatform;
+        private readonly ICardContentCatalogLoader catalogLoader;
+        private ICardContentCatalogHandle activeCatalogHandle;
+        private IResourceLocator activeCatalogLocator;
+        private bool disposed;
+
+        public AddressablesCardContentBackend()
+            : this(Path.Combine(Application.persistentDataPath, "CardContent", "staging"))
+        {
+        }
+
+        internal AddressablesCardContentBackend(string stagingRoot)
+            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader())
+        {
+        }
+
+        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader)
+        {
+            if (string.IsNullOrWhiteSpace(stagingRoot))
+            {
+                throw new ArgumentException("A staging root is required.", nameof(stagingRoot));
+            }
+
+            this.stagingRoot = Path.GetFullPath(stagingRoot);
+            this.manifestPlatform = manifestPlatform;
+            this.catalogLoader = catalogLoader ?? throw new ArgumentNullException(nameof(catalogLoader));
+        }
+
+        public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)
+        {
+            if (version == null)
+            {
+                throw new ArgumentNullException(nameof(version));
+            }
+
+            return LoadAndReplaceCatalogAsync(version.CatalogUrl, cancellationToken);
+        }
+
+        public async Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+            if (uri == null)
+            {
+                throw new ArgumentNullException(nameof(uri));
+            }
+
+            try
+            {
+                using (UnityWebRequest request = UnityWebRequest.Get(uri))
+                {
+                    await UnityWebRequestTask.SendAsync(request, cancellationToken);
+                    if (request.result != UnityWebRequest.Result.Success)
+                    {
+                        return CardContentBackendResult<CardContentManifest>.Failure(
+                            CardContentBackendStatus.NetworkFailure,
+                            HttpFailureMessage(request));
+                    }
+
+                    try
+                    {
+                        CardContentManifest manifest = CardContentManifest.ParseAndValidate(request.downloadHandler.text, manifestPlatform);
+                        return CardContentBackendResult<CardContentManifest>.Success(manifest);
+                    }
+                    catch (CardContentManifestException exception)
+                    {
+                        return CardContentBackendResult<CardContentManifest>.Failure(
+                            CardContentBackendStatus.ManifestFailure,
+                            exception.Message,
+                            exception);
+                    }
+                }
+            }
+            catch (OperationCanceledException exception)
+            {
+                return CardContentBackendResult<CardContentManifest>.Failure(CardContentBackendStatus.Cancelled, "Manifest request was cancelled.", exception);
+            }
+            catch (Exception exception)
+            {
+                return CardContentBackendResult<CardContentManifest>.Failure(CardContentBackendStatus.NetworkFailure, exception.Message, exception);
+            }
+        }
+
+        public bool IsBundleCached(CardBundleRecord record)
+        {
+            ThrowIfDisposed();
+            Hash128 hash;
+            if (!TryReadBundleIdentity(record, out hash))
+            {
+                return false;
+            }
+
+            return Caching.IsVersionCached(new CachedAssetBundle(record.Name, hash));
+        }
+
+        public async Task<CardContentBackendResult> StageBundleAsync(
+            CardBundleRecord record,
+            IProgress<CardDownloadProgress> progress,
+            CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+            Hash128 hash;
+            if (!TryReadBundleIdentity(record, out hash))
+            {
+                return CardContentBackendResult.Failure(CardContentBackendStatus.IntegrityFailure, "Bundle name or Hash128 is invalid.");
+            }
+
+            if (record.SizeBytes < 0 || string.IsNullOrWhiteSpace(record.Url) || string.IsNullOrWhiteSpace(record.Sha256))
+            {
+                return CardContentBackendResult.Failure(CardContentBackendStatus.IntegrityFailure, "Bundle metadata is invalid.");
+            }
+
+            var cacheKey = new CachedAssetBundle(record.Name, hash);
+            if (Caching.IsVersionCached(cacheKey))
+            {
+                Report(progress, record.SizeBytes, record.SizeBytes);
+                return CardContentBackendResult.Success();
+            }
+
+            Directory.CreateDirectory(stagingRoot);
+            string temporaryPath = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N") + ".tmp");
+            CardContentBackendResult result = null;
+            try
+            {
+                await DownloadToFileAsync(record, temporaryPath, progress, cancellationToken);
+                ValidateDownloadedFile(record, temporaryPath);
+                await ImportIntoCacheAsync(temporaryPath, cacheKey, cancellationToken);
+                if (!Caching.IsVersionCached(cacheKey))
+                {
+                    throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity did not register the staged AssetBundle in its cache.");
+                }
+
+                Report(progress, record.SizeBytes, record.SizeBytes);
+                result = CardContentBackendResult.Success();
+            }
+            catch (StageFailureException exception)
+            {
+                result = CardContentBackendResult.Failure(exception.Status, exception.Message, exception.InnerException);
+            }
+            catch (OperationCanceledException exception)
+            {
+                result = CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Bundle staging was cancelled.", exception);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, exception.Message, exception);
+            }
+            catch (Exception exception)
+            {
+                result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, exception.Message, exception);
+            }
+            finally
+            {
+                Exception cleanupError = TryDeleteTemporaryFile(temporaryPath);
+                if (cleanupError != null)
+                {
+                    result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
+                }
+            }
+
+            return result;
+        }
+
+        public Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken)
+        {
+            if (manifest == null)
+            {
+                throw new ArgumentNullException(nameof(manifest));
+            }
+
+            return LoadAndReplaceCatalogAsync(manifest.CatalogUrl, cancellationToken);
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            ReleaseActiveCatalog();
+        }
+
+        private async Task<CardContentBackendResult> LoadAndReplaceCatalogAsync(string catalogUrl, CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+            }
+
+            ICardContentCatalogHandle candidate = null;
+            try
+            {
+                candidate = await catalogLoader.LoadAsync(catalogUrl, cancellationToken);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    candidate?.Release();
+                    return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+                }
+
+                if (candidate == null || !candidate.Succeeded || candidate.Locator == null)
+                {
+                    Exception error = candidate == null ? null : candidate.Error;
+                    candidate?.Release();
+                    return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, error == null ? "Catalog load failed." : error.Message, error);
+                }
+
+                ICardContentCatalogHandle oldHandle = activeCatalogHandle;
+                IResourceLocator oldLocator = activeCatalogLocator;
+                activeCatalogHandle = candidate;
+                activeCatalogLocator = candidate.Locator;
+                candidate = null;
+                if (oldLocator != null)
+                {
+                    catalogLoader.RemoveLocator(oldLocator);
+                }
+
+                oldHandle?.Release();
+                return CardContentBackendResult.Success();
+            }
+            catch (OperationCanceledException exception)
+            {
+                candidate?.Release();
+                return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", exception);
+            }
+            catch (Exception exception)
+            {
+                candidate?.Release();
+                return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception);
+            }
+        }
+
+        private async Task DownloadToFileAsync(
+            CardBundleRecord record,
+            string path,
+            IProgress<CardDownloadProgress> progress,
+            CancellationToken cancellationToken)
+        {
+            using (var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET))
+            {
+                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+                Report(progress, 0, record.SizeBytes);
+                Task requestTask = UnityWebRequestTask.SendAsync(request, cancellationToken);
+                long lastReported = 0;
+                while (!requestTask.IsCompleted)
+                {
+                    long downloaded = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
+                    if (downloaded > lastReported)
+                    {
+                        lastReported = downloaded;
+                        Report(progress, downloaded, record.SizeBytes);
+                    }
+
+                    await Awaitable.NextFrameAsync();
+                }
+
+                await requestTask;
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    throw new StageFailureException(CardContentBackendStatus.NetworkFailure, HttpFailureMessage(request));
+                }
+
+                long finalBytes = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
+                Report(progress, Math.Max(lastReported, finalBytes), record.SizeBytes);
+            }
+        }
+
+        private static void ValidateDownloadedFile(CardBundleRecord record, string path)
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length != record.SizeBytes)
+            {
+                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle size does not match the manifest.");
+            }
+
+            string actualSha;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan))
+            using (SHA256 sha = SHA256.Create())
+            {
+                actualSha = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty).ToLowerInvariant();
+            }
+
+            if (!string.Equals(actualSha, record.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle SHA-256 does not match the manifest.");
+            }
+        }
+
+        private static async Task ImportIntoCacheAsync(string path, CachedAssetBundle cacheKey, CancellationToken cancellationToken)
+        {
+            string fileUri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+            using (UnityWebRequest request = UnityWebRequestAssetBundle.GetAssetBundle(fileUri, cacheKey, 0))
+            {
+                await UnityWebRequestTask.SendAsync(request, cancellationToken);
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    throw new StageFailureException(CardContentBackendStatus.CacheFailure, request.error);
+                }
+
+                AssetBundle bundle = DownloadHandlerAssetBundle.GetContent(request);
+                if (bundle == null)
+                {
+                    throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity could not load the staged AssetBundle.");
+                }
+
+                bundle.Unload(false);
+            }
+        }
+
+        private void ReleaseActiveCatalog()
+        {
+            IResourceLocator locator = activeCatalogLocator;
+            ICardContentCatalogHandle handle = activeCatalogHandle;
+            activeCatalogLocator = null;
+            activeCatalogHandle = null;
+            if (locator != null)
+            {
+                catalogLoader.RemoveLocator(locator);
+            }
+
+            handle?.Release();
+        }
+
+        private static Exception TryDeleteTemporaryFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                return null;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return exception;
+            }
+        }
+
+        private static bool TryReadBundleIdentity(CardBundleRecord record, out Hash128 hash)
+        {
+            hash = default(Hash128);
+            if (record == null || string.IsNullOrWhiteSpace(record.Name) || !LooksLikeHash128(record.Hash128))
+            {
+                return false;
+            }
+
+            try
+            {
+                hash = Hash128.Parse(record.Hash128);
+                return hash.isValid;
+            }
+            catch (Exception exception) when (exception is FormatException || exception is ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        private static bool LooksLikeHash128(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length != 32)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < value.Length; index++)
+            {
+                char character = value[index];
+                bool isDigit = character >= '0' && character <= '9';
+                bool isLowerHex = character >= 'a' && character <= 'f';
+                bool isUpperHex = character >= 'A' && character <= 'F';
+                if (!isDigit && !isLowerHex && !isUpperHex)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static RuntimePlatform ManifestPlatform(RuntimePlatform platform)
+        {
+            if (platform == RuntimePlatform.WindowsEditor)
+            {
+                return RuntimePlatform.WindowsPlayer;
+            }
+
+            return platform;
+        }
+
+        private static string HttpFailureMessage(UnityWebRequest request)
+        {
+            return "HTTP " + request.responseCode + ": " + request.error;
+        }
+
+        private static void Report(IProgress<CardDownloadProgress> progress, long downloadedBytes, long totalBytes)
+        {
+            progress?.Report(new CardDownloadProgress(downloadedBytes, totalBytes));
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (disposed)
+            {
+                throw new ObjectDisposedException(nameof(AddressablesCardContentBackend));
+            }
+        }
+
+        private sealed class StageFailureException : Exception
+        {
+            public StageFailureException(CardContentBackendStatus status, string message, Exception innerException = null)
+                : base(message, innerException)
+            {
+                Status = status;
+            }
+
+            public CardContentBackendStatus Status { get; private set; }
+        }
+    }
+
+    internal interface ICardContentCatalogLoader
+    {
+        Task<ICardContentCatalogHandle> LoadAsync(string catalogUrl, CancellationToken cancellationToken);
+        void RemoveLocator(IResourceLocator locator);
+    }
+
+    internal interface ICardContentCatalogHandle
+    {
+        bool Succeeded { get; }
+        IResourceLocator Locator { get; }
+        Exception Error { get; }
+        void Release();
+    }
+
+    internal sealed class AddressablesCatalogLoader : ICardContentCatalogLoader
+    {
+        public async Task<ICardContentCatalogHandle> LoadAsync(string catalogUrl, CancellationToken cancellationToken)
+        {
+            AsyncOperationHandle<IResourceLocator> operation = Addressables.LoadContentCatalogAsync(catalogUrl, false);
+            try
+            {
+                await operation.Task;
+            }
+            catch
+            {
+                // The returned handle preserves Addressables' typed status and exception for the backend.
+            }
+
+            return new AddressablesCatalogHandle(operation);
+        }
+
+        public void RemoveLocator(IResourceLocator locator)
+        {
+            Addressables.RemoveResourceLocator(locator);
+        }
+    }
+
+    internal sealed class AddressablesCatalogHandle : ICardContentCatalogHandle
+    {
+        private AsyncOperationHandle<IResourceLocator> operation;
+        private bool released;
+
+        public AddressablesCatalogHandle(AsyncOperationHandle<IResourceLocator> operation)
+        {
+            this.operation = operation;
+        }
+
+        public bool Succeeded { get { return operation.Status == AsyncOperationStatus.Succeeded; } }
+        public IResourceLocator Locator { get { return Succeeded ? operation.Result : null; } }
+        public Exception Error { get { return operation.OperationException; } }
+
+        public void Release()
+        {
+            if (released)
+            {
+                return;
+            }
+
+            released = true;
+            if (operation.IsValid())
+            {
+                Addressables.Release(operation);
+            }
+        }
+    }
+}

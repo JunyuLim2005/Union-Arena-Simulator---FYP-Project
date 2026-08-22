@@ -3,7 +3,8 @@
   "rootNamespace": "FYP.CardContent.Tests.PlayMode",
   "references": [
     "FYP.CardContent.Runtime",
-    "nunit.framework"
+    "Unity.Addressables",
+    "Unity.ResourceManager"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

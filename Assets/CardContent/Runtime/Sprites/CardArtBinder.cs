@@ -14,6 +14,8 @@ namespace FYP.CardContent
 
         private CardSpriteLease currentLease;
         private CancellationTokenSource bindCancellation;
+        private Sprite effectivePlaceholder;
+        private bool placeholderInitialized;
         private CardSpriteProvider provider;
         private int requestVersion;
 
@@ -24,7 +26,14 @@ namespace FYP.CardContent
                 throw new ArgumentNullException(nameof(image));
             }
 
-            image.sprite = placeholder;
+            if (!placeholderInitialized)
+            {
+                effectivePlaceholder = placeholder != null
+                    ? placeholder
+                    : image.sprite;
+                placeholderInitialized = true;
+            }
+            image.sprite = effectivePlaceholder;
             int version = unchecked(++requestVersion);
             CancelPendingRequest();
             ReleaseCurrentLease();
@@ -64,7 +73,9 @@ namespace FYP.CardContent
             }
             catch (Exception exception)
             {
-                Debug.LogException(exception, this);
+                Debug.LogWarning(
+                    $"Failed to load card art '{address}': {exception.Message}",
+                    this);
             }
             finally
             {

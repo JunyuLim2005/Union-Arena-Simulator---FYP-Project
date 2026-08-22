@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -33,10 +34,10 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         authoritativeDefinitionId = null;
         SetSelectionOrder(0);
 
-        // 🔥 修复点：抛弃 card.cardImage.sprite，直接从万能的数据库中拿原图！
+        // Always bind the public card definition art, never a transformed UI sprite.
         if (cardImage != null && card != null && card.CardData != null)
         {
-            cardImage.sprite = UACardDatabase.Instance.GetCardSprite(card.CardData.ImageUrl);
+            BindCardArt(card.CardData);
         }
 
         SetSelected(false);
@@ -69,8 +70,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 
         if (cardImage != null && viewCardData != null)
         {
-            cardImage.sprite =
-                UACardDatabase.Instance.GetCardSprite(viewCardData.ImageUrl);
+            BindCardArt(viewCardData);
         }
 
         SetSelected(false);
@@ -148,12 +148,9 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         authoritativeToken = token;
         authoritativeDefinitionId = definitionId;
         SetSelectionOrder(0);
-        Sprite sprite = cardData == null || UACardDatabase.Instance == null
-            ? null
-            : UACardDatabase.Instance.GetCardSprite(cardData.ImageUrl);
-        if (cardImage != null)
-            cardImage.sprite = sprite;
-        SetFallback(sprite == null ? definitionId : string.Empty);
+        if (cardImage != null && cardData != null)
+            BindCardArt(cardData);
+        SetFallback(cardData == null ? definitionId : string.Empty);
         SetSelected(false);
         if (button == null)
             button = GetComponent<Button>();
@@ -201,7 +198,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 
         if (cardImage != null && cardData != null)
         {
-            cardImage.sprite = UACardDatabase.Instance.GetCardSprite(cardData.ImageUrl);
+            BindCardArt(cardData);
         }
 
         SetSelected(false);
@@ -212,5 +209,12 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             button.onClick.RemoveAllListeners();
             button.interactable = false;
         }
+    }
+
+    private void BindCardArt(UACardTemplate data)
+    {
+        CardArtBinder binder = GetComponent<CardArtBinder>() ??
+            gameObject.AddComponent<CardArtBinder>();
+        binder.Bind(cardImage, data.ImageUrl);
     }
 }

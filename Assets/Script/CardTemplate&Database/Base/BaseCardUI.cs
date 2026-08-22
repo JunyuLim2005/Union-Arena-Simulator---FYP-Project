@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,20 +11,18 @@ public abstract class BaseCardUI<T> : MonoBehaviour, IPointerClickHandler where 
     protected T currentData;
     protected BaseDeckBuilderUI<T> manager;
 
-    public virtual void SetupCard(T cardData, Sprite cardSprite, BaseDeckBuilderUI<T> uiManager)
+    public virtual void SetupCard(T cardData, BaseDeckBuilderUI<T> uiManager)
     {
         currentData = cardData;
         manager = uiManager;
 
-        if (cardSprite != null && CardArtImage != null)
+        if (CardArtImage != null)
         {
-            CardArtImage.sprite = cardSprite;
             CardArtImage.color = Color.white;
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(CardArtImage, cardData.ImageUrl);
             gameObject.name = "Card_" + cardData.CardId;
-        }
-        else if (cardSprite == null)
-        {
-            Debug.LogWarning($"卡牌 {cardData.CardId} 没有找到本地图片！");
         }
         OnSetupCustomUI(cardData);
     }

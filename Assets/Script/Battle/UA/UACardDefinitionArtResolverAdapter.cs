@@ -6,13 +6,13 @@ public sealed class UACardDefinitionArtResolverAdapter : MonoBehaviour,
     IUACardDefinitionArtResolver, IUALocalCardTypeResolver,
     IUACardDetailPresenter
 {
-    public Sprite Resolve(string definitionId)
+    public string Resolve(string definitionId)
     {
         UACardDatabase database = UACardDatabase.Instance;
         if (database == null || string.IsNullOrWhiteSpace(definitionId))
             return null;
         UACardTemplate card = database.GetCardData(definitionId);
-        return card == null ? null : database.GetCardSprite(card.ImageUrl);
+        return card?.ImageUrl;
     }
 
     public CardType ResolveCardType(string definitionId)

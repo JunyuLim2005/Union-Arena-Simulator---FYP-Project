@@ -77,6 +77,22 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Bind_without_configured_placeholder_keeps_the_serialized_image_sprite()
+        {
+            Sprite serializedSprite = CreateSprite(Color.magenta);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject _, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+            image.sprite = serializedSprite;
+
+            binder.Bind(image, "cards/pending");
+
+            Assert.That(image.sprite, Is.SameAs(serializedSprite));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator OnDestroy_cancels_and_releases_the_current_lease()
         {
             Sprite placeholder = CreateSprite(Color.gray);

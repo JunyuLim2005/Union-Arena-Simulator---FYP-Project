@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using TMPro;
 using UnityEngine;
@@ -9,7 +10,7 @@ using UnityEngine.UI;
 
 public interface IUACardDefinitionArtResolver
 {
-    Sprite Resolve(string definitionId);
+    string Resolve(string definitionId);
 }
 
 public sealed class UABattlePresenter : MonoBehaviour
@@ -54,7 +55,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private readonly Dictionary<string, GameObject> visuals = new();
     private readonly Dictionary<string, string> identityCache = new();
-    private readonly Dictionary<string, Sprite> artCache = new();
+    private readonly Dictionary<string, string> artCache = new();
+    private readonly Dictionary<Image, string> boundArtAddresses = new();
     private readonly List<string> acceptedEventLines = new();
     private long snapshotRevision = -1;
     private long eventRevision = -1;
@@ -204,6 +206,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         visuals.Clear();
         identityCache.Clear();
         artCache.Clear();
+        boundArtAddresses.Clear();
         acceptedEventLines.Clear();
         snapshotRevision = -1;
         eventRevision = -1;
@@ -330,18 +333,31 @@ public sealed class UABattlePresenter : MonoBehaviour
         Transform back = FindFace(visual.transform, "Back", "CardBack");
         front.gameObject.SetActive(faceUp);
         back.gameObject.SetActive(!faceUp);
-        if (!faceUp || definitionArtResolver == null)
-            return;
-        if (!artCache.TryGetValue(definitionId, out Sprite sprite) ||
-            sprite == null)
-        {
-            sprite = definitionArtResolver.Resolve(definitionId);
-            if (sprite != null)
-                artCache[definitionId] = sprite;
-        }
         Image image = front.GetComponent<Image>();
-        if (image != null)
-            image.sprite = sprite;
+        if (!faceUp)
+        {
+            if (image != null)
+                boundArtAddresses.Remove(image);
+            return;
+        }
+        if (definitionArtResolver == null)
+            return;
+        if (!artCache.TryGetValue(definitionId, out string address) ||
+            string.IsNullOrWhiteSpace(address))
+        {
+            address = definitionArtResolver.Resolve(definitionId);
+            if (!string.IsNullOrWhiteSpace(address))
+                artCache[definitionId] = address;
+        }
+        if (image != null &&
+            (!boundArtAddresses.TryGetValue(image, out string boundAddress) ||
+             !string.Equals(boundAddress, address, StringComparison.Ordinal)))
+        {
+            CardArtBinder binder = front.GetComponent<CardArtBinder>() ??
+                front.gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(image, address);
+            boundArtAddresses[image] = address;
+        }
     }
 
     private void ReconcileLayers(GameObject visual, string groupName,
@@ -710,7 +726,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private static void ResetVisual(GameObject visual)
+    private void ResetVisual(GameObject visual)
     {
         Transform front = visual.transform.Find("Front") ??
             visual.transform.Find("Image");
@@ -718,7 +734,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         Image image = front.GetComponent<Image>();
         if (image != null)
+        {
+            boundArtAddresses.Remove(image);
             image.sprite = null;
+        }
     }
 
     private static void SetText(UnityEngine.Object target, string value)

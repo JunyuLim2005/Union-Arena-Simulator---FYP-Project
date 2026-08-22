@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -32,7 +33,6 @@ public abstract class BaseDeckBuilderUI<T> : MonoBehaviour where T : CardTemplat
     protected abstract void OnInit();
     protected abstract bool IsCardMatchFilters(T data, string searchKeyword);
     protected abstract IEnumerable<T> GetCardTemplates();
-    protected abstract Sprite GetCardSprite(string url);
     protected abstract string GetFormattedEffect(T data);
     protected abstract void SetupCardUI(GameObject cardObj, T data);
 
@@ -57,12 +57,13 @@ public abstract class BaseDeckBuilderUI<T> : MonoBehaviour where T : CardTemplat
 
     public virtual void ShowCardDetail(T data)
     {
-        Sprite sprite = GetCardSprite(data.ImageUrl);
-        if (sprite != null)
+        if (bigCardImage != null)
         {
-            bigCardImage.sprite = sprite;
             bigCardImage.color = Color.white;
             bigCardImage.preserveAspect = true;
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(bigCardImage, data.ImageUrl);
         }
 
         if (cardNameText != null) cardNameText.text = data.Name;

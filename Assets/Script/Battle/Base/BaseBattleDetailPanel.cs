@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -13,10 +14,11 @@ public abstract class BaseBattleDetailPanel<T> : MonoBehaviour where T : CardTem
         if (data == null) return;
 
         // 1. 获取并设置通用大图
-        Sprite sprite = GetCardSprite(data);
-        if (sprite != null && bigCardImage != null)
+        if (bigCardImage != null)
         {
-            bigCardImage.sprite = sprite;
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(bigCardImage, data.ImageUrl);
         }
 
         // 2. 调用子类的特定文本排版
@@ -24,6 +26,5 @@ public abstract class BaseBattleDetailPanel<T> : MonoBehaviour where T : CardTem
     }
 
     // 抽象方法：不同游戏获取图片和排版文字的方式不同
-    protected abstract Sprite GetCardSprite(T data);
     protected abstract void UpdateTextDisplay(T data);
 }

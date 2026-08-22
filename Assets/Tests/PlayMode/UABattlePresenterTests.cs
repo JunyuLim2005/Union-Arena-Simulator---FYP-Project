@@ -520,6 +520,38 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void UnchangedVisibleIdentityDoesNotRestartCardArtBinding()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var resolver = new RecordingArtResolver { Address = "-" };
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+            GameObject prefab = Track(new GameObject("ArtCardPrefab"));
+            new GameObject("Front", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image)).transform
+                .SetParent(prefab.transform);
+            new GameObject("Back").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+            CardSnapshot card = Card("visible", "DEF/VISIBLE", null, 0,
+                CardZone.Hand, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(card)), Player(1)));
+            Transform visual = FindPresented(fixture.PlayerHand, "visible");
+            Type binderType = Type.GetType(
+                "FYP.CardContent.CardArtBinder, FYP.CardContent.Runtime");
+            Assert.That(binderType, Is.Not.Null);
+            Component binder = visual.Find("Front").GetComponent(binderType);
+            Assert.That(binder, Is.Not.Null);
+            int firstVersion = GetField<int>(binder, "requestVersion");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(card)), Player(1)));
+
+            Assert.That(GetField<int>(binder, "requestVersion"),
+                Is.EqualTo(firstVersion));
+        }
+
+        [Test]
         public void VisiblePresentedCardHoverShowsDetailAndLocalHandLifts()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -1599,11 +1631,12 @@ namespace FYP.UA.Networking.Tests
                 "opponentZonePanelProvider"), Is.Not.Null);
             Assert.That(GetField<MonoBehaviour>(effect,
                 "cardSelectionViewProvider"), Is.Not.Null);
-            Sprite smokeArt = sceneArtResolver.GetType().GetMethod("Resolve")
+            string smokeAddress = sceneArtResolver.GetType().GetMethod("Resolve")
                 ?.Invoke(sceneArtResolver, new object[] { "UA44BT/EVA-1-001C" })
-                as Sprite;
-            Assert.That(smokeArt, Is.Not.Null,
-                "The scene catalog adapter must resolve the smoke card art.");
+                as string;
+            Assert.That(smokeAddress,
+                Is.EqualTo("images/UA44BT_EVA-1-001C"),
+                "The scene catalog adapter must resolve the card art address.");
             Transform sceneCandidateRoot =
                 GetField<Transform>(effect, "candidateRoot");
             Assert.That(sceneCandidateRoot, Is.Not.Null);
@@ -1786,7 +1819,10 @@ namespace FYP.UA.Networking.Tests
             TMP_Text effectText = detailType.GetField("effectText")
                 .GetValue(detail) as TMP_Text;
 
-            Assert.That(bigImage.sprite, Is.Not.Null);
+            Type binderType = Type.GetType(
+                "FYP.CardContent.CardArtBinder, FYP.CardContent.Runtime");
+            Assert.That(detail.GetComponent(binderType), Is.Not.Null,
+                "Hover detail art must be bound asynchronously.");
             Assert.That(effectText.text,
                 Is.Not.Empty.And.Not.EqualTo("New Text"));
             modalType.GetMethod("CloseAuthoritative").Invoke(modal, null);
@@ -2067,10 +2103,12 @@ namespace FYP.UA.Networking.Tests
         {
             public List<string> Requests { get; } = new();
 
-            public Sprite Resolve(string definitionId)
+            public string Address { get; set; }
+
+            public string Resolve(string definitionId)
             {
                 Requests.Add(definitionId);
-                return null;
+                return Address;
             }
         }
 

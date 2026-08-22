@@ -42,8 +42,6 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     protected override IEnumerable<UACardTemplate> GetCardTemplates() => UACardDatabase.Instance.Templates.Values;
 
-    protected override Sprite GetCardSprite(string url) => UACardDatabase.Instance.GetCardSprite(url);
-
     protected override string GetFormattedEffect(UACardTemplate data)
     {
         // 1. 先把 1 到 10 的效果文本和 Trigger 完整拼接起来
@@ -79,7 +77,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     protected override void SetupCardUI(GameObject cardObj, UACardTemplate data)
     {
         UACardUI uiScript = cardObj.GetComponent<UACardUI>();
-        if (uiScript != null) uiScript.SetupCard(data, GetCardSprite(data.ImageUrl), this);
+        if (uiScript != null) uiScript.SetupCard(data, this);
     }
 
     protected override bool IsCardMatchFilters(UACardTemplate cardData, string searchKeyword)
@@ -238,7 +236,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
             GameObject entry = Instantiate(deckCardPrefab, deckContentParent);
             UADeckEntryUI entryUI = entry.GetComponent<UADeckEntryUI>();
             if (entryUI != null)
-                entryUI.Setup(data, 0, GetCardSprite(data.ImageUrl), this);
+                entryUI.Setup(data, 0, this);
         }
 
         if (deckCountText != null)

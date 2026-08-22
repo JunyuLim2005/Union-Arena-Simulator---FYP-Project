@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -10,6 +11,14 @@ namespace FYP.CardContent
     {
         public async Task<SpriteHandle> LoadAsync(string address)
         {
+            bool addressExists = Addressables.ResourceLocators.Any(locator =>
+                locator.Locate(address, typeof(Sprite), out _));
+            if (!addressExists)
+            {
+                throw new InvalidOperationException(
+                    $"No active card content catalog contains '{address}'.");
+            }
+
             AsyncOperationHandle<Sprite> operation = Addressables.LoadAssetAsync<Sprite>(address);
             try
             {

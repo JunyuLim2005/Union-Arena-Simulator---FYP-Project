@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
-using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.AddressableAssets;
 using UnityEngine.TestTools;
 
 namespace FYP.CardContent.Tests.EditMode
 {
     public sealed class AddressableSpriteLoaderTests
     {
+        private const string TempRoot =
+            "Assets/__AddressableSpriteLoaderTests";
+
         private Texture2D texture;
         private Sprite sprite;
 
@@ -25,116 +31,129 @@ namespace FYP.CardContent.Tests.EditMode
             {
                 UnityEngine.Object.DestroyImmediate(texture);
             }
+
+            AssetDatabase.DeleteAsset(TempRoot);
         }
 
         [Test]
-        public async Task LoadAsync_initializes_before_locating_and_releases_both_handles()
+        public async Task LoadAsync_lets_Addressables_lazy_initialize_without_locator_precheck()
         {
             sprite = CreateSprite();
-            var runtime = new FakeAddressablesSpriteRuntime
+            var runtime = new RecordingSpriteLoadFactory
             {
-                ContainsAddress = true,
+                RuntimeDataExists = true,
                 SpriteResult = sprite
             };
-            var loader = new AddressableSpriteLoader(runtime);
+            var loader = new AddressableSpriteLoader(
+                runtime.LoadSprite,
+                () => runtime.RuntimeDataExists);
 
-            Task<SpriteHandle> load = loader.LoadAsync("cards/alpha");
+            SpriteHandle handle = await loader.LoadAsync("cards/alpha");
 
-            Assert.That(runtime.Events, Is.EqualTo(new[] { "initialize" }));
-            Assert.That(load.IsCompleted, Is.False);
-
-            runtime.CompleteInitialization();
-            SpriteHandle handle = await load;
-
-            Assert.That(runtime.Events, Is.EqualTo(new[]
-            {
-                "initialize", "release-initialize", "locate", "load"
-            }));
+            Assert.That(runtime.Events, Is.EqualTo(new[] { "load" }));
             Assert.That(handle.Sprite, Is.SameAs(sprite));
-            Assert.That(runtime.SpriteReleaseCount, Is.Zero);
-
             loader.Release(handle);
-
             Assert.That(runtime.SpriteReleaseCount, Is.EqualTo(1));
             LogAssert.NoUnexpectedReceived();
         }
 
         [Test]
-        public async Task Concurrent_first_loads_share_and_release_one_initialization_handle()
+        public async Task LoadAsync_when_editor_runtime_data_is_missing_never_starts_load()
         {
-            sprite = CreateSprite();
-            var runtime = new FakeAddressablesSpriteRuntime
+            var runtime = new RecordingSpriteLoadFactory
             {
-                ContainsAddress = true,
-                SpriteResult = sprite
+                RuntimeDataExists = false,
             };
-            var loader = new AddressableSpriteLoader(runtime);
-
-            Task<SpriteHandle> firstLoad = loader.LoadAsync("cards/alpha");
-            Task<SpriteHandle> secondLoad = loader.LoadAsync("cards/beta");
-
-            Assert.That(runtime.Events,
-                Is.EqualTo(new[] { "initialize" }));
-
-            runtime.CompleteInitialization();
-            SpriteHandle first = await firstLoad;
-            SpriteHandle second = await secondLoad;
-
-            Assert.That(runtime.InitializationReleaseCount, Is.EqualTo(1));
-            loader.Release(first);
-            loader.Release(second);
-            Assert.That(runtime.SpriteReleaseCount, Is.EqualTo(2));
-            LogAssert.NoUnexpectedReceived();
-        }
-
-        [Test]
-        public async Task LoadAsync_when_initialization_fails_releases_init_and_never_locates_or_loads()
-        {
-            var runtime = new FakeAddressablesSpriteRuntime
-            {
-                ContainsAddress = true
-            };
-            var loader = new AddressableSpriteLoader(runtime);
-            Task<SpriteHandle> load = loader.LoadAsync("cards/alpha");
-            var failure = new InvalidOperationException("catalog init failed");
-
-            runtime.FailInitialization(failure);
-
-            InvalidOperationException captured =
-                await CaptureExceptionAsync<InvalidOperationException>(load);
-            Assert.That(captured, Is.SameAs(failure));
-            Assert.That(runtime.Events, Is.EqualTo(new[]
-            {
-                "initialize", "release-initialize"
-            }));
-            Assert.That(runtime.InitializationReleaseCount, Is.EqualTo(1));
-            Assert.That(runtime.SpriteReleaseCount, Is.Zero);
-            LogAssert.NoUnexpectedReceived();
-        }
-
-        [Test]
-        public async Task LoadAsync_when_key_is_missing_releases_init_without_starting_a_load()
-        {
-            var runtime = new FakeAddressablesSpriteRuntime
-            {
-                ContainsAddress = false
-            };
-            runtime.CompleteInitialization();
-            var loader = new AddressableSpriteLoader(runtime);
+            var loader = new AddressableSpriteLoader(
+                runtime.LoadSprite,
+                () => runtime.RuntimeDataExists);
 
             InvalidOperationException captured =
                 await CaptureExceptionAsync<InvalidOperationException>(
-                    loader.LoadAsync("cards/missing"));
+                    loader.LoadAsync("cards/alpha"));
 
             Assert.That(captured.Message,
-                Is.EqualTo("No active card content catalog contains 'cards/missing'."));
-            Assert.That(runtime.Events, Is.EqualTo(new[]
-            {
-                "initialize", "release-initialize", "locate"
-            }));
-            Assert.That(runtime.InitializationReleaseCount, Is.EqualTo(1));
+                Is.EqualTo("No built Addressables runtime data is available."));
+            Assert.That(runtime.Events, Is.Empty);
             Assert.That(runtime.SpriteReleaseCount, Is.Zero);
             LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void EditorRuntimeDataExists_rejects_unknown_guid()
+        {
+            Assert.That(EditorRuntimeDataExists(
+                "GUID:00000000000000000000000000000000"), Is.False);
+        }
+
+        [Test]
+        public void EditorRuntimeDataExists_rejects_guid_for_wrong_asset_type()
+        {
+            Directory.CreateDirectory(TempRoot);
+            string wrongAssetPath = TempRoot + "/not-settings.txt";
+            File.WriteAllText(wrongAssetPath, "not AddressableAssetSettings");
+            AssetDatabase.ImportAsset(wrongAssetPath);
+            string guid = AssetDatabase.AssetPathToGUID(wrongAssetPath);
+
+            Assert.That(EditorRuntimeDataExists("GUID:" + guid), Is.False);
+        }
+
+        [Test]
+        public void EditorRuntimeDataExists_accepts_real_settings_guid()
+        {
+            AddressableAssetSettings settings =
+                AddressableAssetSettings.Create(
+                    TempRoot, "Settings", false, true);
+            string settingsPath = AssetDatabase.GetAssetPath(settings);
+            string guid = AssetDatabase.AssetPathToGUID(settingsPath);
+
+            Assert.That(EditorRuntimeDataExists("GUID:" + guid), Is.True);
+        }
+
+        [Test]
+        public void EditorRuntimeDataExists_requires_local_file_to_exist()
+        {
+            string missingPath = Path.GetFullPath(
+                Path.Combine(TempRoot, "missing-settings.json"));
+
+            Assert.That(EditorRuntimeDataExists(missingPath), Is.False);
+            Assert.That(EditorRuntimeDataExists(
+                new Uri(missingPath).AbsoluteUri), Is.False);
+        }
+
+        [Test]
+        public void EditorRuntimeDataExists_allows_remote_uri()
+        {
+            Assert.That(EditorRuntimeDataExists(
+                "https://content.example.test/settings.json"), Is.True);
+        }
+
+        [Test]
+        public async Task LoadAsync_when_sprite_load_fails_releases_operation()
+        {
+            var failure = new InvalidOperationException("sprite load failed");
+            var runtime = new RecordingSpriteLoadFactory
+            {
+                RuntimeDataExists = true,
+                SpriteException = failure
+            };
+            var loader = new AddressableSpriteLoader(
+                runtime.LoadSprite,
+                () => runtime.RuntimeDataExists);
+
+            InvalidOperationException captured =
+                await CaptureExceptionAsync<InvalidOperationException>(
+                    loader.LoadAsync("cards/alpha"));
+
+            Assert.That(captured, Is.SameAs(failure));
+            Assert.That(runtime.SpriteReleaseCount, Is.EqualTo(1));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        private static bool EditorRuntimeDataExists(string runtimeDataPath)
+        {
+            return AddressableSpriteLoader.EditorRuntimeDataExists(
+                runtimeDataPath);
         }
 
         private Sprite CreateSprite()
@@ -142,7 +161,10 @@ namespace FYP.CardContent.Tests.EditMode
             texture = new Texture2D(1, 1);
             texture.SetPixel(0, 0, Color.white);
             texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, 1, 1), Vector2.zero);
+            return Sprite.Create(
+                texture,
+                new Rect(0, 0, 1, 1),
+                Vector2.zero);
         }
 
         private static async Task<TException> CaptureExceptionAsync<TException>(
@@ -163,65 +185,29 @@ namespace FYP.CardContent.Tests.EditMode
             return captured;
         }
 
-        private sealed class FakeAddressablesSpriteRuntime :
-            IAddressablesSpriteRuntime
+        private sealed class RecordingSpriteLoadFactory
         {
-            private readonly TaskCompletionSource<IResourceLocator> initialization =
-                new TaskCompletionSource<IResourceLocator>(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
-            private Exception initializationException;
-            private bool initializationSucceeded;
-
             public List<string> Events { get; } = new List<string>();
 
-            public bool ContainsAddress { get; set; }
+            public bool RuntimeDataExists { get; set; }
 
             public Sprite SpriteResult { get; set; }
 
-            public int InitializationReleaseCount { get; private set; }
+            public Exception SpriteException { get; set; }
 
             public int SpriteReleaseCount { get; private set; }
 
-            public AddressablesOperation<IResourceLocator> Initialize()
-            {
-                Events.Add("initialize");
-                return new AddressablesOperation<IResourceLocator>(
-                    initialization.Task,
-                    () => initializationSucceeded,
-                    () => initializationException,
-                    () =>
-                    {
-                        InitializationReleaseCount++;
-                        Events.Add("release-initialize");
-                    });
-            }
-
-            public bool ContainsSprite(string address)
-            {
-                Events.Add("locate");
-                return ContainsAddress;
-            }
-
-            public AddressablesOperation<Sprite> LoadSprite(string address)
+            public SpriteLoadOperation LoadSprite(string address)
             {
                 Events.Add("load");
-                return new AddressablesOperation<Sprite>(
-                    Task.FromResult(SpriteResult),
-                    () => true,
-                    () => null,
+                Task<Sprite> task = SpriteException == null
+                    ? Task.FromResult(SpriteResult)
+                    : Task.FromException<Sprite>(SpriteException);
+                return new SpriteLoadOperation(
+                    task,
+                    () => SpriteException == null,
+                    () => SpriteException,
                     () => SpriteReleaseCount++);
-            }
-
-            public void CompleteInitialization()
-            {
-                initializationSucceeded = true;
-                initialization.TrySetResult(null);
-            }
-
-            public void FailInitialization(Exception exception)
-            {
-                initializationException = exception;
-                initialization.TrySetException(exception);
             }
         }
     }

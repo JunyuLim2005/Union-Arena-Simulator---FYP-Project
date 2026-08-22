@@ -1,45 +1,67 @@
 using System;
-using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.AddressableAssets.ResourceLocators;
-using UnityEngine.ResourceManagement;
 using UnityEngine.ResourceManagement.AsyncOperations;
+
+#if UNITY_EDITOR
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+#endif
 
 namespace FYP.CardContent
 {
     internal sealed class AddressableSpriteLoader : IAddressableSpriteLoader
     {
-        private readonly object initializationGate = new object();
-        private readonly IAddressablesSpriteRuntime runtime;
-        private Task initializationTask;
+        private readonly Func<string, SpriteLoadOperation>
+            loadOperationFactory;
+
+#if UNITY_EDITOR
+        private readonly Func<bool> editorRuntimeDataExists;
+#endif
 
         internal AddressableSpriteLoader()
-            : this(new UnityAddressablesSpriteRuntime())
+            : this(CreateLoadOperation
+#if UNITY_EDITOR
+                , EditorRuntimeDataExists
+#endif
+            )
         {
         }
 
-        internal AddressableSpriteLoader(IAddressablesSpriteRuntime runtime)
+#if UNITY_EDITOR
+        internal AddressableSpriteLoader(
+            Func<string, SpriteLoadOperation> loadOperationFactory,
+            Func<bool> editorRuntimeDataExists)
+#else
+        internal AddressableSpriteLoader(
+            Func<string, SpriteLoadOperation> loadOperationFactory)
+#endif
         {
-            this.runtime = runtime ??
-                throw new ArgumentNullException(nameof(runtime));
+            this.loadOperationFactory = loadOperationFactory ??
+                throw new ArgumentNullException(
+                    nameof(loadOperationFactory));
+#if UNITY_EDITOR
+            this.editorRuntimeDataExists = editorRuntimeDataExists ??
+                throw new ArgumentNullException(
+                    nameof(editorRuntimeDataExists));
+#endif
         }
 
         public async Task<SpriteHandle> LoadAsync(string address)
         {
-            await EnsureInitializedAsync();
-
-            if (!runtime.ContainsSprite(address))
+#if UNITY_EDITOR
+            if (!editorRuntimeDataExists())
             {
                 throw new InvalidOperationException(
-                    $"No active card content catalog contains '{address}'.");
+                    "No built Addressables runtime data is available.");
             }
+#endif
 
-            AddressablesOperation<Sprite> operation =
-                runtime.LoadSprite(address);
+            SpriteLoadOperation operation =
+                loadOperationFactory(address);
             try
             {
                 Sprite sprite = await operation.Task;
@@ -60,41 +82,6 @@ namespace FYP.CardContent
             }
         }
 
-        private Task EnsureInitializedAsync()
-        {
-            lock (initializationGate)
-            {
-                if (initializationTask == null ||
-                    initializationTask.IsFaulted ||
-                    initializationTask.IsCanceled)
-                {
-                    initializationTask = InitializeAndReleaseAsync();
-                }
-
-                return initializationTask;
-            }
-        }
-
-        private async Task InitializeAndReleaseAsync()
-        {
-            AddressablesOperation<IResourceLocator> initialization =
-                runtime.Initialize();
-            try
-            {
-                await initialization.Task;
-                if (!initialization.Succeeded)
-                {
-                    throw initialization.OperationException ??
-                          new InvalidOperationException(
-                              "Addressables initialization failed.");
-                }
-            }
-            finally
-            {
-                initialization.Release();
-            }
-        }
-
         public void Release(SpriteHandle handle)
         {
             if (handle == null)
@@ -104,97 +91,24 @@ namespace FYP.CardContent
 
             handle.Release();
         }
-    }
 
-    internal interface IAddressablesSpriteRuntime
-    {
-        AddressablesOperation<IResourceLocator> Initialize();
-
-        bool ContainsSprite(string address);
-
-        AddressablesOperation<Sprite> LoadSprite(string address);
-    }
-
-    internal sealed class AddressablesOperation<T>
-    {
-        private Action release;
-        private readonly Func<bool> succeeded;
-        private readonly Func<Exception> operationException;
-
-        internal AddressablesOperation(
-            Task<T> task,
-            Func<bool> succeeded,
-            Func<Exception> operationException,
-            Action release)
+        private static SpriteLoadOperation CreateLoadOperation(
+            string address)
         {
-            Task = task ?? throw new ArgumentNullException(nameof(task));
-            this.succeeded = succeeded ??
-                throw new ArgumentNullException(nameof(succeeded));
-            this.operationException = operationException ??
-                throw new ArgumentNullException(nameof(operationException));
-            this.release = release ??
-                throw new ArgumentNullException(nameof(release));
-        }
-
-        internal Task<T> Task { get; }
-
-        internal bool Succeeded => succeeded();
-
-        internal Exception OperationException => operationException();
-
-        internal void Release()
-        {
-            Interlocked.Exchange(ref release, null)?.Invoke();
-        }
-    }
-
-    internal sealed class UnityAddressablesSpriteRuntime :
-        IAddressablesSpriteRuntime
-    {
-        private static readonly Action<AsyncOperationHandle, Exception>
-            SuppressInitializationException = (_, _) => { };
-
-        public AddressablesOperation<IResourceLocator> Initialize()
-        {
-#if UNITY_EDITOR
-            if (!EditorRuntimeDataExists())
-            {
-                var exception = new InvalidOperationException(
-                    "No built Addressables runtime data is available.");
-                return new AddressablesOperation<IResourceLocator>(
-                    Task.FromException<IResourceLocator>(exception),
-                    () => false,
-                    () => exception,
-                    () => { });
-            }
-#endif
-
-            Action<AsyncOperationHandle, Exception> previousHandler =
-                ResourceManager.ExceptionHandler;
-            ResourceManager.ExceptionHandler =
-                SuppressInitializationException;
-            AsyncOperationHandle<IResourceLocator> operation;
-            try
-            {
-                operation = Addressables.InitializeAsync(
-                    autoReleaseHandle: false);
-            }
-            catch
-            {
-                ResourceManager.ExceptionHandler = previousHandler;
-                throw;
-            }
-
-            Action<AsyncOperationHandle, Exception> restoredHandler =
-                previousHandler ?? Addressables.LogException;
-            return Wrap(operation, () =>
-            {
-                if (ReferenceEquals(ResourceManager.ExceptionHandler,
-                    SuppressInitializationException))
+            AsyncOperationHandle<Sprite> operation =
+                Addressables.LoadAssetAsync<Sprite>(address);
+            return new SpriteLoadOperation(
+                operation.Task,
+                () => operation.Status ==
+                      AsyncOperationStatus.Succeeded,
+                () => operation.OperationException,
+                () =>
                 {
-                    ResourceManager.ExceptionHandler = restoredHandler;
-                }
-            });
+                    if (operation.IsValid())
+                    {
+                        Addressables.Release(operation);
+                    }
+                });
         }
 
 #if UNITY_EDITOR
@@ -203,62 +117,81 @@ namespace FYP.CardContent
             string runtimeDataPath = PlayerPrefs.GetString(
                 Addressables.kAddressablesRuntimeDataPath,
                 Addressables.RuntimePath + "/settings.json");
-            if (runtimeDataPath.StartsWith("GUID:",
-                StringComparison.OrdinalIgnoreCase))
+            return EditorRuntimeDataExists(runtimeDataPath);
+        }
+
+        internal static bool EditorRuntimeDataExists(
+            string runtimeDataPath)
+        {
+            if (runtimeDataPath.StartsWith(
+                "GUID:", StringComparison.Ordinal))
             {
-                return true;
+                return IsAddressableSettingsGuid(
+                    runtimeDataPath.Substring("GUID:".Length));
             }
 
-            string resolvedPath = Addressables.ResolveInternalId(
-                runtimeDataPath);
-            if (Uri.TryCreate(resolvedPath, UriKind.Absolute,
-                out Uri uri))
+            string resolvedPath =
+                Addressables.ResolveInternalId(runtimeDataPath);
+            if (Uri.TryCreate(
+                resolvedPath, UriKind.Absolute, out Uri uri))
             {
-                if (!uri.IsFile)
-                {
-                    return true;
-                }
-
-                resolvedPath = uri.LocalPath;
+                return !uri.IsFile || File.Exists(uri.LocalPath);
             }
 
             return File.Exists(resolvedPath);
         }
+
+        private static bool IsAddressableSettingsGuid(string guid)
+        {
+            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+            if (string.IsNullOrEmpty(assetPath))
+            {
+                return false;
+            }
+
+            Type settingsType = Assembly
+                .Load("Unity.Addressables.Editor")
+                .GetType(
+                    "UnityEditor.AddressableAssets.Settings." +
+                    "AddressableAssetSettings");
+            return settingsType != null &&
+                   AssetDatabase.LoadAssetAtPath(
+                       assetPath, settingsType) != null;
+        }
 #endif
+    }
 
-        public bool ContainsSprite(string address)
+    internal sealed class SpriteLoadOperation
+    {
+        private Action release;
+        private readonly Func<bool> succeeded;
+        private readonly Func<Exception> operationException;
+
+        internal SpriteLoadOperation(
+            Task<Sprite> task,
+            Func<bool> succeeded,
+            Func<Exception> operationException,
+            Action release)
         {
-            return Addressables.ResourceLocators.Any(locator =>
-                locator.Locate(address, typeof(Sprite), out _));
+            Task = task ?? throw new ArgumentNullException(nameof(task));
+            this.succeeded = succeeded ??
+                throw new ArgumentNullException(nameof(succeeded));
+            this.operationException = operationException ??
+                throw new ArgumentNullException(
+                    nameof(operationException));
+            this.release = release ??
+                throw new ArgumentNullException(nameof(release));
         }
 
-        public AddressablesOperation<Sprite> LoadSprite(string address)
-        {
-            return Wrap(Addressables.LoadAssetAsync<Sprite>(address));
-        }
+        internal Task<Sprite> Task { get; }
 
-        private static AddressablesOperation<T> Wrap<T>(
-            AsyncOperationHandle<T> operation,
-            Action afterRelease = null)
+        internal bool Succeeded => succeeded();
+
+        internal Exception OperationException => operationException();
+
+        internal void Release()
         {
-            return new AddressablesOperation<T>(
-                operation.Task,
-                () => operation.Status == AsyncOperationStatus.Succeeded,
-                () => operation.OperationException,
-                () =>
-                {
-                    try
-                    {
-                        if (operation.IsValid())
-                        {
-                            Addressables.Release(operation);
-                        }
-                    }
-                    finally
-                    {
-                        afterRelease?.Invoke();
-                    }
-                });
+            Interlocked.Exchange(ref release, null)?.Invoke();
         }
     }
 }

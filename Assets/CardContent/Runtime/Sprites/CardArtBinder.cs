@@ -16,6 +16,9 @@ namespace FYP.CardContent
         private CancellationTokenSource bindCancellation;
         private Sprite effectivePlaceholder;
         private bool placeholderInitialized;
+        private Image boundImage;
+        private string boundAddress;
+        private bool destroyed;
         private CardSpriteProvider provider;
         private int requestVersion;
 
@@ -26,6 +29,8 @@ namespace FYP.CardContent
                 throw new ArgumentNullException(nameof(image));
             }
 
+            boundImage = image;
+            boundAddress = address;
             if (!placeholderInitialized)
             {
                 effectivePlaceholder = placeholder != null
@@ -93,8 +98,19 @@ namespace FYP.CardContent
             CancelAndRelease();
         }
 
+        private void OnEnable()
+        {
+            if (!destroyed && boundImage != null &&
+                !string.IsNullOrWhiteSpace(boundAddress) &&
+                boundAddress != "-")
+            {
+                Bind(boundImage, boundAddress);
+            }
+        }
+
         private void OnDestroy()
         {
+            destroyed = true;
             CancelAndRelease();
         }
 

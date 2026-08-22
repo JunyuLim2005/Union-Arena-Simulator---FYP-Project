@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Threading.Tasks;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using NUnit.Framework;
 using TMPro;
@@ -549,6 +551,60 @@ namespace FYP.UA.Networking.Tests
 
             Assert.That(GetField<int>(binder, "requestVersion"),
                 Is.EqualTo(firstVersion));
+        }
+
+        [UnityTest]
+        public IEnumerator CachedPresenterAddressDoesNotBlockBinderReenableRecovery()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var resolver = new RecordingArtResolver { Address = "-" };
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+            GameObject prefab = Track(new GameObject("ArtLifecyclePrefab"));
+            new GameObject("Front", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image)).transform
+                .SetParent(prefab.transform);
+            new GameObject("Back").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+            CardSnapshot card = Card("visible", "DEF/VISIBLE", null, 0,
+                CardZone.Hand, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(card)), Player(1)));
+            Transform visual = FindPresented(fixture.PlayerHand, "visible");
+            Image image = visual.Find("Front").GetComponent<Image>();
+            CardArtBinder binder = image.GetComponent<CardArtBinder>();
+            var loader = new DeferredArtLoader();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            const string address = "cards/presenter";
+            GetField<Dictionary<string, string>>(fixture.Presenter, "artCache")
+                ["DEF/VISIBLE"] = address;
+            GetField<Dictionary<Image, string>>(fixture.Presenter,
+                "boundArtAddresses")[image] = address;
+            Texture2D firstTexture = Track(new Texture2D(1, 1));
+            Texture2D secondTexture = Track(new Texture2D(1, 1));
+            Sprite firstSprite = Track(Sprite.Create(firstTexture,
+                new Rect(0, 0, 1, 1), Vector2.zero));
+            Sprite secondSprite = Track(Sprite.Create(secondTexture,
+                new Rect(0, 0, 1, 1), Vector2.zero));
+
+            binder.Bind(image, address);
+            loader.Succeed(address, firstSprite);
+            yield return WaitUntil(() => image.sprite == firstSprite);
+
+            visual.gameObject.SetActive(false);
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            visual.gameObject.SetActive(true);
+            Assert.That(loader.LoadCount(address), Is.EqualTo(2));
+            int reenableVersion = GetField<int>(binder, "requestVersion");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(card)), Player(1)));
+
+            Assert.That(loader.LoadCount(address), Is.EqualTo(2));
+            Assert.That(GetField<int>(binder, "requestVersion"),
+                Is.EqualTo(reenableVersion));
+            loader.Succeed(address, secondSprite, requestIndex: 1);
+            yield return WaitUntil(() => image.sprite == secondSprite);
         }
 
         [Test]
@@ -2057,6 +2113,14 @@ namespace FYP.UA.Networking.Tests
                 as string;
         }
 
+        private static IEnumerator WaitUntil(Func<bool> condition)
+        {
+            for (int frame = 0; frame < 100 && !condition(); frame++)
+                yield return null;
+
+            Assert.That(condition(), Is.True);
+        }
+
         private static void SetAutoProperty(object target, string property,
             object value)
         {
@@ -2109,6 +2173,49 @@ namespace FYP.UA.Networking.Tests
             {
                 Requests.Add(definitionId);
                 return Address;
+            }
+        }
+
+        private sealed class DeferredArtLoader : IAddressableSpriteLoader
+        {
+            private readonly Dictionary<string,
+                List<TaskCompletionSource<SpriteHandle>>> loads = new();
+
+            public int ReleaseCount { get; private set; }
+
+            public Task<SpriteHandle> LoadAsync(string address)
+            {
+                if (!loads.TryGetValue(address,
+                    out List<TaskCompletionSource<SpriteHandle>> requests))
+                {
+                    requests = new List<TaskCompletionSource<SpriteHandle>>();
+                    loads.Add(address, requests);
+                }
+
+                var completion = new TaskCompletionSource<SpriteHandle>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                requests.Add(completion);
+                return completion.Task;
+            }
+
+            public void Release(SpriteHandle handle)
+            {
+                ReleaseCount++;
+            }
+
+            public int LoadCount(string address)
+            {
+                return loads.TryGetValue(address,
+                    out List<TaskCompletionSource<SpriteHandle>> requests)
+                    ? requests.Count
+                    : 0;
+            }
+
+            public void Succeed(string address, Sprite sprite,
+                int requestIndex = 0)
+            {
+                loads[address][requestIndex]
+                    .TrySetResult(new SpriteHandle(sprite));
             }
         }
 

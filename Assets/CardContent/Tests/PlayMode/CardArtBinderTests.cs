@@ -93,6 +93,73 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Disable_then_enable_releases_and_reacquires_the_same_address()
+        {
+            Sprite firstSprite = CreateSprite(Color.red);
+            Sprite secondSprite = CreateSprite(Color.green);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject host, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            binder.Bind(image, "cards/reused");
+            loader.Succeed("cards/reused", firstSprite);
+            yield return WaitUntil(() => image.sprite == firstSprite);
+
+            host.SetActive(false);
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            host.SetActive(true);
+
+            Assert.That(loader.LoadCount("cards/reused"), Is.EqualTo(2));
+            loader.Succeed("cards/reused", secondSprite, requestIndex: 1);
+            yield return WaitUntil(() => image.sprite == secondSprite);
+        }
+
+        [UnityTest]
+        public IEnumerator Disable_then_enable_ignores_the_late_disabled_request()
+        {
+            Sprite oldSprite = CreateSprite(Color.red);
+            Sprite newSprite = CreateSprite(Color.green);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject host, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            binder.Bind(image, "cards/late");
+            host.SetActive(false);
+            yield return null;
+            host.SetActive(true);
+
+            Assert.That(loader.LoadCount("cards/late"), Is.EqualTo(2));
+            loader.Succeed("cards/late", newSprite, requestIndex: 1);
+            yield return WaitUntil(() => image.sprite == newSprite);
+
+            loader.Succeed("cards/late", oldSprite);
+            yield return WaitUntil(() => loader.ReleaseCount == 1);
+            Assert.That(image.sprite, Is.SameAs(newSprite));
+        }
+
+        [UnityTest]
+        public IEnumerator Disable_then_enable_does_not_rebind_empty_or_dash_address()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject host, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            binder.Bind(image, "cards/old");
+            binder.Bind(image, string.Empty);
+            host.SetActive(false);
+            host.SetActive(true);
+            binder.Bind(image, "-");
+            host.SetActive(false);
+            host.SetActive(true);
+
+            Assert.That(loader.TotalLoadCount, Is.EqualTo(1));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator OnDestroy_cancels_and_releases_the_current_lease()
         {
             Sprite placeholder = CreateSprite(Color.gray);
@@ -110,6 +177,7 @@ namespace FYP.CardContent.Tests.PlayMode
             yield return null;
 
             Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            Assert.That(loader.TotalLoadCount, Is.EqualTo(1));
         }
 
         private (GameObject Host, Image Image, CardArtBinder Binder) CreateBinder(
@@ -155,8 +223,8 @@ namespace FYP.CardContent.Tests.PlayMode
 
         private sealed class DeferredSpriteLoader : IAddressableSpriteLoader
         {
-            private readonly Dictionary<string, TaskCompletionSource<SpriteHandle>> loads =
-                new Dictionary<string, TaskCompletionSource<SpriteHandle>>(StringComparer.Ordinal);
+            private readonly Dictionary<string, List<TaskCompletionSource<SpriteHandle>>> loads =
+                new Dictionary<string, List<TaskCompletionSource<SpriteHandle>>>(StringComparer.Ordinal);
 
             public int ReleaseCount { get; private set; }
 
@@ -166,7 +234,13 @@ namespace FYP.CardContent.Tests.PlayMode
             {
                 TotalLoadCount++;
                 var completion = new TaskCompletionSource<SpriteHandle>(TaskCreationOptions.RunContinuationsAsynchronously);
-                loads.Add(address, completion);
+                if (!loads.TryGetValue(address,
+                    out List<TaskCompletionSource<SpriteHandle>> requests))
+                {
+                    requests = new List<TaskCompletionSource<SpriteHandle>>();
+                    loads.Add(address, requests);
+                }
+                requests.Add(completion);
                 return completion.Task;
             }
 
@@ -177,12 +251,17 @@ namespace FYP.CardContent.Tests.PlayMode
 
             public int LoadCount(string address)
             {
-                return loads.ContainsKey(address) ? 1 : 0;
+                return loads.TryGetValue(address,
+                    out List<TaskCompletionSource<SpriteHandle>> requests)
+                    ? requests.Count
+                    : 0;
             }
 
-            public void Succeed(string address, Sprite sprite)
+            public void Succeed(string address, Sprite sprite,
+                int requestIndex = 0)
             {
-                loads[address].TrySetResult(new SpriteHandle(sprite));
+                loads[address][requestIndex]
+                    .TrySetResult(new SpriteHandle(sprite));
             }
         }
     }

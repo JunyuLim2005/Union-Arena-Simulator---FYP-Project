@@ -98,10 +98,11 @@ namespace FYP.CardContent
             return coordinator;
         }
 
-        internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null)
+        internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null, ICardContentBackend ownedBackend = null)
         {
             coordinator = replacement ?? throw new ArgumentNullException(nameof(replacement));
             cancellationFactory = replacementCancellationFactory ?? (() => new OperationCancellation());
+            backend = ownedBackend;
         }
 
         private void OnDestroy()

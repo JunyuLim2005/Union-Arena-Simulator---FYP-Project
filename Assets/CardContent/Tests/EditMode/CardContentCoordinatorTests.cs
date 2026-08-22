@@ -53,17 +53,19 @@ namespace FYP.CardContent.Tests.EditMode
         {
             CardContentManifest manifest = Manifest("v1", Bundle("a", 100));
             var backend = new FakeCardContentBackend();
-            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
             backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
             backend.EnqueueCached(manifest.Bundles[0], false);
             backend.EnqueueStage(Failure(CardContentBackendStatus.NetworkFailure));
             var store = new FakeActiveContentStore { Active = Version("v1") };
-            var coordinator = Coordinator(backend, store, new FakeRuntimeEnvironment());
+            var snapshots = new FakeActiveManifestStore { Active = Manifest("v1", Bundle("snapshot-a", 100)) };
+            backend.EnqueueCached(snapshots.Active.Bundles[0], false);
+            var coordinator = new CardContentCoordinator(backend, store, snapshots, new FakeRuntimeEnvironment());
 
             CardContentResult result = await coordinator.EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
             Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
             Assert.That(store.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -371,6 +373,41 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
         }
 
+        [Test]
+        public async Task EnsureReadyAsync_snapshot_save_failure_clears_both_active_records_and_reports_retryable_failure()
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("a", 1));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], false);
+            backend.EnqueueStage(CardContentBackendResult.Success());
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            var versions = new FakeActiveContentStore();
+            var snapshots = new FakeActiveManifestStore { ThrowOnSave = true };
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+            Assert.That(result.ErrorMessage, Does.Contain("snapshot save failed"));
+            Assert.That(versions.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_snapshot_clear_failure_never_claims_an_invalid_record_was_cleared()
+        {
+            var backend = new FakeCardContentBackend();
+            var versions = new FakeActiveContentStore { Active = Version("v1") };
+            var snapshots = new FakeActiveManifestStore { Active = Manifest("v2"), ThrowOnClear = true };
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+            Assert.That(result.ErrorMessage, Does.Contain("snapshot clear failed"));
+            Assert.That(versions.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
+        }
+
         private static CardContentCoordinator Coordinator(FakeCardContentBackend backend, FakeActiveContentStore store, FakeRuntimeEnvironment environment)
         {
             return new CardContentCoordinator(backend, store, new FakeActiveManifestStore { Active = store.Active == null ? null : Manifest(store.Active.ContentVersion) }, environment);
@@ -484,10 +521,12 @@ namespace FYP.CardContent.Tests.EditMode
         private sealed class FakeActiveManifestStore : IActiveManifestStore
         {
             public CardContentManifest Active { get; set; }
+            public bool ThrowOnSave { get; set; }
+            public bool ThrowOnClear { get; set; }
             public int ClearCallCount { get; private set; }
             public CardContentManifest Load(RuntimePlatform platform) { return Active; }
-            public void Save(CardContentManifest manifest, RuntimePlatform platform) { Active = manifest; }
-            public void Clear() { ClearCallCount++; Active = null; }
+            public void Save(CardContentManifest manifest, RuntimePlatform platform) { if (ThrowOnSave) throw new InvalidOperationException("snapshot save failed"); Active = manifest; }
+            public void Clear() { ClearCallCount++; if (ThrowOnClear) throw new InvalidOperationException("snapshot clear failed"); Active = null; }
         }
 
         private sealed class CollectingProgress<T> : IProgress<T>
@@ -500,6 +539,50 @@ namespace FYP.CardContent.Tests.EditMode
 
     public sealed class CardContentBootstrapperTests
     {
+        [Test]
+        public async Task Retry_waits_for_cancelled_generation_convergence_and_suppresses_its_late_progress_and_result()
+        {
+            var backend = new OverlapBackend(BootstrapManifest());
+            var sources = new List<TrackingOperationCancellation>();
+            var progress = new List<CardContentProgress>();
+            var results = new List<CardContentResult>();
+            GameObject gameObject = new GameObject("card-content-bootstrapper-overlap-test");
+            try
+            {
+                CardContentBootstrapper bootstrapper = gameObject.AddComponent<CardContentBootstrapper>();
+                bootstrapper.ConfigureForTests(
+                    new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapManifestStore(), new BootstrapEnvironment()),
+                    () => { var source = new TrackingOperationCancellation(); sources.Add(source); return source; },
+                    backend);
+                bootstrapper.ProgressChanged.AddListener(progress.Add);
+                bootstrapper.Completed.AddListener(results.Add);
+
+                bootstrapper.Retry();
+                await backend.StageEntered.Task;
+                int progressBeforeRetry = progress.Count;
+                bootstrapper.Retry();
+                await Task.Yield();
+
+                Assert.That(backend.FetchCallCount, Is.EqualTo(1), "The second generation must wait for the first operation to converge.");
+                backend.ReportLateProgress();
+                Assert.That(progress.Count, Is.EqualTo(progressBeforeRetry));
+                backend.CompleteFirstStage();
+                await bootstrapper.CurrentOperation;
+
+                Assert.That(backend.FetchCallCount, Is.EqualTo(2));
+                Assert.That(results, Has.Count.EqualTo(1));
+                Assert.That(sources, Has.Count.EqualTo(2));
+                Assert.That(sources.Select(source => source.DisposeCallCount), Is.All.EqualTo(1));
+            }
+            finally
+            {
+                typeof(CardContentBootstrapper).GetMethod("OnDestroy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(gameObject.GetComponent<CardContentBootstrapper>(), null);
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+
+            Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
+        }
+
         [Test]
         public async Task Retry_serializes_generations_and_disposes_each_operation_source_once()
         {
@@ -558,8 +641,12 @@ namespace FYP.CardContent.Tests.EditMode
                 Assert.That(results.Last().State, Is.EqualTo(CardContentState.AwaitingMobileConsent));
 
                 bootstrapper.ConfirmMobileData();
+                Task confirmedOperation = bootstrapper.CurrentOperation;
+                bootstrapper.ConfirmMobileData();
+                Assert.That(bootstrapper.CurrentOperation, Is.SameAs(confirmedOperation));
                 await bootstrapper.CurrentOperation;
                 Assert.That(results.Last().State, Is.EqualTo(CardContentState.Ready));
+                Assert.That(results, Has.Count.EqualTo(2));
             }
             finally
             {
@@ -634,6 +721,34 @@ namespace FYP.CardContent.Tests.EditMode
             public Task<CardContentBackendResult> StageBundleAsync(CardBundleRecord record, IProgress<CardDownloadProgress> progress, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public void Dispose() { }
+        }
+
+        private sealed class OverlapBackend : ICardContentBackend
+        {
+            private readonly CardContentManifest manifest;
+            private readonly TaskCompletionSource<CardContentBackendResult> firstStage = new TaskCompletionSource<CardContentBackendResult>();
+            private IProgress<CardDownloadProgress> firstProgress;
+            public readonly TaskCompletionSource<bool> StageEntered = new TaskCompletionSource<bool>();
+            public int FetchCallCount { get; private set; }
+            public int DisposeCallCount { get; private set; }
+            public OverlapBackend(CardContentManifest manifest) { this.manifest = manifest; }
+            public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
+            {
+                FetchCallCount++;
+                return Task.FromResult(FetchCallCount == 1 ? CardContentBackendResult<CardContentManifest>.Success(manifest) : CardContentBackendResult<CardContentManifest>.Failure(CardContentBackendStatus.NetworkFailure, "second generation"));
+            }
+            public bool IsBundleCached(CardBundleRecord record) { return false; }
+            public Task<CardContentBackendResult> StageBundleAsync(CardBundleRecord record, IProgress<CardDownloadProgress> progress, CancellationToken cancellationToken)
+            {
+                firstProgress = progress;
+                StageEntered.TrySetResult(true);
+                return firstStage.Task;
+            }
+            public void ReportLateProgress() { firstProgress.Report(new CardDownloadProgress(1, 1)); }
+            public void CompleteFirstStage() { firstStage.TrySetResult(CardContentBackendResult.Success()); }
+            public Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public void Dispose() { DisposeCallCount++; }
         }
 
         private sealed class TrackingOperationCancellation : IOperationCancellation

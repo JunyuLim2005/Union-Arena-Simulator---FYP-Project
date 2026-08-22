@@ -51,6 +51,44 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public async Task AcquireAsync_immediately_after_load_fault_starts_a_fresh_load_before_old_waiter_resumes()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+
+            Task<CardSpriteLease> failedAcquire = provider.AcquireAsync("cards/alpha", CancellationToken.None);
+            loader.Fail("cards/alpha", new InvalidOperationException("missing sprite"));
+            Task<CardSpriteLease> retry = provider.AcquireAsync("cards/alpha", CancellationToken.None);
+
+            Assert.That(loader.LoadCount("cards/alpha"), Is.EqualTo(2));
+            loader.Succeed("cards/alpha", loadIndex: 1);
+
+            CardSpriteLease lease = await retry;
+            await CaptureExceptionAsync<InvalidOperationException>(failedAcquire);
+            lease.Dispose();
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task AcquireAsync_immediately_after_loader_cancellation_starts_a_fresh_load_before_old_waiter_resumes()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+
+            Task<CardSpriteLease> cancelledAcquire = provider.AcquireAsync("cards/alpha", CancellationToken.None);
+            loader.Cancel("cards/alpha");
+            Task<CardSpriteLease> retry = provider.AcquireAsync("cards/alpha", CancellationToken.None);
+
+            Assert.That(loader.LoadCount("cards/alpha"), Is.EqualTo(2));
+            loader.Succeed("cards/alpha", loadIndex: 1);
+
+            CardSpriteLease lease = await retry;
+            await CaptureExceptionAsync<OperationCanceledException>(cancelledAcquire);
+            lease.Dispose();
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public async Task AcquireAsync_when_all_waiters_cancel_removes_entry_and_releases_late_success()
         {
             var loader = new DeferredSpriteLoader();
@@ -162,6 +200,11 @@ namespace FYP.CardContent.Tests.EditMode
             public void Fail(string address, Exception exception)
             {
                 loads[address][loads[address].Count - 1].TrySetException(exception);
+            }
+
+            public void Cancel(string address)
+            {
+                loads[address][loads[address].Count - 1].TrySetCanceled();
             }
         }
     }

@@ -34,7 +34,9 @@ namespace FYP.CardContent
             CacheEntry entry;
             lock (gate)
             {
-                if (!entries.TryGetValue(address, out entry))
+                if (!entries.TryGetValue(address, out entry) ||
+                    entry.LoadTask.IsFaulted ||
+                    entry.LoadTask.IsCanceled)
                 {
                     Task<SpriteHandle> loadTask = loader.LoadAsync(address);
                     if (loadTask == null)
@@ -43,7 +45,7 @@ namespace FYP.CardContent
                     }
 
                     entry = new CacheEntry(address, loadTask);
-                    entries.Add(address, entry);
+                    entries[address] = entry;
                 }
 
                 entry.ReferenceCount++;

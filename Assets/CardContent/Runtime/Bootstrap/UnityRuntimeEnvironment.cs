@@ -11,8 +11,16 @@ namespace FYP.CardContent
 
         public Uri GetManifestUri()
         {
-            return new Uri(Application.platform == RuntimePlatform.Android ? AndroidManifest : WindowsManifest);
+            switch (Platform)
+            {
+                case RuntimePlatform.Android: return new Uri(AndroidManifest);
+                case RuntimePlatform.WindowsPlayer:
+                case RuntimePlatform.WindowsEditor: return new Uri(WindowsManifest);
+                default: throw new PlatformNotSupportedException("Remote card content only supports Android and Windows.");
+            }
         }
+
+        public RuntimePlatform Platform { get { return Application.platform; } }
 
         public bool IsCarrierDataNetwork
         {
@@ -22,6 +30,20 @@ namespace FYP.CardContent
         public bool TryGetAvailableBytes(out long bytes)
         {
             bytes = 0;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var stat = new AndroidJavaObject("android.os.StatFs", Application.persistentDataPath))
+                {
+                    bytes = stat.Call<long>("getAvailableBytes");
+                    return bytes >= 0;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             try
             {
                 string root = Path.GetPathRoot(Application.persistentDataPath);
@@ -38,6 +60,9 @@ namespace FYP.CardContent
             {
                 return false;
             }
+#else
+            return false;
+#endif
         }
     }
 }

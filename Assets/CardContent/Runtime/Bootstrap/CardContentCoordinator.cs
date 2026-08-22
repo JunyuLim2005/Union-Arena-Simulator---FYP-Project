@@ -9,12 +9,14 @@ namespace FYP.CardContent
     {
         private readonly ICardContentBackend backend;
         private readonly IActiveContentStore store;
+        private readonly IActiveManifestStore manifestStore;
         private readonly IRuntimeEnvironment environment;
 
-        public CardContentCoordinator(ICardContentBackend backend, IActiveContentStore store, IRuntimeEnvironment environment)
+        public CardContentCoordinator(ICardContentBackend backend, IActiveContentStore store, IActiveManifestStore manifestStore, IRuntimeEnvironment environment)
         {
             this.backend = backend ?? throw new ArgumentNullException(nameof(backend));
             this.store = store ?? throw new ArgumentNullException(nameof(store));
+            this.manifestStore = manifestStore ?? throw new ArgumentNullException(nameof(manifestStore));
             this.environment = environment ?? throw new ArgumentNullException(nameof(environment));
         }
 
@@ -28,7 +30,26 @@ namespace FYP.CardContent
             }
 
             ActiveContentVersion active = store.Load();
-            bool canUseOldVersion = active != null;
+            CardContentManifest activeManifest = manifestStore.Load(environment.Platform);
+            bool canUseOldVersion = IsCompleteActiveInstall(active, activeManifest);
+            if (active != null && !canUseOldVersion)
+            {
+                string clearError;
+                if (!TryClearActiveRecords(out clearError)) return Failure(progress, CardContentState.RetryableFailure, clearError);
+                active = null;
+            }
+            if (canUseOldVersion)
+            {
+                foreach (CardBundleRecord bundle in activeManifest.Bundles)
+                {
+                    if (backend.IsBundleCached(bundle)) continue;
+                    string clearError;
+                    if (!TryClearActiveRecords(out clearError)) return Failure(progress, CardContentState.RetryableFailure, clearError);
+                    active = null;
+                    canUseOldVersion = false;
+                    break;
+                }
+            }
             if (canUseOldVersion)
             {
                 CardContentBackendResult loaded = await backend.LoadActiveCatalogAsync(active, cancellationToken);
@@ -39,7 +60,8 @@ namespace FYP.CardContent
 
                 if (!loaded.IsSuccess)
                 {
-                    ClearIncompleteRecord();
+                    string clearError;
+                    if (!TryClearActiveRecords(out clearError)) return Failure(progress, CardContentState.RetryableFailure, clearError);
                     active = null;
                     canUseOldVersion = false;
                 }
@@ -67,7 +89,8 @@ namespace FYP.CardContent
 
             if (matchesActiveVersion && missing.Count != 0)
             {
-                ClearIncompleteRecord();
+                string clearError;
+                if (!TryClearActiveRecords(out clearError)) return Failure(progress, CardContentState.RetryableFailure, clearError);
                 active = null;
                 canUseOldVersion = false;
             }
@@ -81,6 +104,11 @@ namespace FYP.CardContent
             long requiredSpaceBytes;
             if (!HasSufficientSpace(missing, out requiredSpaceBytes))
             {
+                if (canUseOldVersion)
+                {
+                    Report(progress, CardContentState.ReadyWithOldVersion, message: "Insufficient space for the update.");
+                    return new CardContentResult(CardContentState.ReadyWithOldVersion, active, "Insufficient space for the update.");
+                }
                 Report(progress, CardContentState.InsufficientSpace, 0, requiredSpaceBytes);
                 return new CardContentResult(CardContentState.InsufficientSpace, active, "Insufficient free storage for card content.");
             }
@@ -137,12 +165,14 @@ namespace FYP.CardContent
             };
             try
             {
+                manifestStore.Save(manifest, environment.Platform);
                 store.Save(installed);
             }
             catch (Exception exception)
             {
-                ClearIncompleteRecord();
-                return Failure(progress, CardContentState.RetryableFailure, "The activated card content version could not be saved: " + exception.Message);
+                string clearError;
+                string suffix = TryClearActiveRecords(out clearError) ? string.Empty : " " + clearError;
+                return Failure(progress, CardContentState.RetryableFailure, "The activated card content version could not be saved: " + exception.Message + suffix);
             }
 
             Report(progress, CardContentState.Ready, missingBytes, missingBytes);
@@ -208,10 +238,43 @@ namespace FYP.CardContent
             return new CardContentResult(state, errorMessage: errorMessage);
         }
 
-        private void ClearIncompleteRecord()
+        private bool IsCompleteActiveInstall(ActiveContentVersion version, CardContentManifest manifest)
         {
-            try { store.Clear(); }
-            catch (Exception) { }
+            return version != null && manifest != null &&
+                   string.Equals(version.ContentVersion, manifest.ContentVersion, StringComparison.Ordinal) &&
+                   string.Equals(version.CatalogUrl, manifest.CatalogUrl, StringComparison.Ordinal) &&
+                   string.Equals(version.CatalogHash, manifest.CatalogHash, StringComparison.Ordinal) &&
+                   PlatformName(environment.Platform) == manifest.Platform;
+        }
+
+        private bool TryClearActiveRecords(out string errorMessage)
+        {
+            Exception versionError = null;
+            Exception manifestError = null;
+            try { store.Clear(); } catch (Exception exception) { versionError = exception; }
+            try { manifestStore.Clear(); } catch (Exception exception) { manifestError = exception; }
+            if (versionError == null && manifestError == null)
+            {
+                errorMessage = null;
+                return true;
+            }
+
+            errorMessage = "Could not clear invalid active card-content records: " +
+                (versionError == null ? string.Empty : versionError.Message) +
+                (versionError != null && manifestError != null ? "; " : string.Empty) +
+                (manifestError == null ? string.Empty : manifestError.Message);
+            return false;
+        }
+
+        private static string PlatformName(UnityEngine.RuntimePlatform platform)
+        {
+            switch (platform)
+            {
+                case UnityEngine.RuntimePlatform.Android: return "Android";
+                case UnityEngine.RuntimePlatform.WindowsPlayer:
+                case UnityEngine.RuntimePlatform.WindowsEditor: return "WindowsPlayer";
+                default: return null;
+            }
         }
 
         private static void Report(IProgress<CardContentProgress> progress, CardContentState state, long downloadedBytes = 0, long totalBytes = 0, string message = null)

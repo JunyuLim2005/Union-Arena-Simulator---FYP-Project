@@ -19,7 +19,7 @@ namespace FYP.CardContent.Tests.EditMode
             var observed = new List<CardContentProgress>();
 
             Configure(backend, scenario);
-            var coordinator = new CardContentCoordinator(backend, store, environment);
+            var coordinator = Coordinator(backend, store, environment);
 
             CardContentResult result = await coordinator.EnsureReadyAsync(
                 new CardContentRequest(),
@@ -29,8 +29,8 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(result.State, Is.EqualTo(scenario.ExpectedResult));
             Assert.That(backend.ActivateCallCount, Is.EqualTo(scenario.ExpectedActivateCalls));
             Assert.That(store.SaveCallCount, Is.EqualTo(scenario.ExpectedSaveCalls));
-            Assert.That(observed.Select(value => value.State), Does.Contain(CardContentState.Checking));
-            Assert.That(observed.Last().State, Is.EqualTo(scenario.ExpectedResult));
+            Assert.That(observed.Select(value => value.State), Is.EqualTo(scenario.ExpectedStates));
+            Assert.That(result.Version == null ? null : result.Version.ContentVersion, Is.EqualTo(scenario.ExpectedVersion));
         }
 
         [Test]
@@ -40,7 +40,7 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueLoadActiveCatalog(Failure(CardContentBackendStatus.CatalogFailure));
             backend.EnqueueManifest(FailureManifest(CardContentBackendStatus.NetworkFailure));
             var store = new FakeActiveContentStore { Active = Version("v1") };
-            var coordinator = new CardContentCoordinator(backend, store, new FakeRuntimeEnvironment());
+            var coordinator = Coordinator(backend, store, new FakeRuntimeEnvironment());
 
             CardContentResult result = await coordinator.EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
@@ -58,7 +58,7 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueCached(manifest.Bundles[0], false);
             backend.EnqueueStage(Failure(CardContentBackendStatus.NetworkFailure));
             var store = new FakeActiveContentStore { Active = Version("v1") };
-            var coordinator = new CardContentCoordinator(backend, store, new FakeRuntimeEnvironment());
+            var coordinator = Coordinator(backend, store, new FakeRuntimeEnvironment());
 
             CardContentResult result = await coordinator.EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
@@ -78,7 +78,7 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueStage(CardContentBackendResult.Success(), new CardDownloadProgress(50, 200), new CardDownloadProgress(200, 200));
             backend.EnqueueActivate(CardContentBackendResult.Success());
             var values = new List<CardContentProgress>();
-            var coordinator = new CardContentCoordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment());
+            var coordinator = Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment());
 
             await coordinator.EnsureReadyAsync(new CardContentRequest(), new CollectingProgress<CardContentProgress>(values), CancellationToken.None);
 
@@ -95,7 +95,7 @@ namespace FYP.CardContent.Tests.EditMode
             {
                 cancellation.Cancel();
                 var backend = new FakeCardContentBackend();
-                var coordinator = new CardContentCoordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment());
+                var coordinator = Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment());
 
                 CardContentResult result = await coordinator.EnsureReadyAsync(new CardContentRequest(), null, cancellation.Token);
 
@@ -115,7 +115,7 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueCached(manifest.Bundles[0], false);
             backend.EnqueueStage(Failure(CardContentBackendStatus.NetworkFailure));
 
-            CardContentResult result = await new CardContentCoordinator(backend, new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null }, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null }, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
             Assert.That(result.State, Is.EqualTo(hasOldVersion ? CardContentState.ReadyWithOldVersion : CardContentState.FatalFirstInstallFailure));
         }
@@ -132,7 +132,7 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueStage(CardContentBackendResult.Success());
             backend.EnqueueActivate(Failure(CardContentBackendStatus.CatalogFailure));
 
-            CardContentResult result = await new CardContentCoordinator(backend, new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null }, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null }, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
             Assert.That(result.State, Is.EqualTo(hasOldVersion ? CardContentState.ReadyWithOldVersion : CardContentState.FatalFirstInstallFailure));
         }
@@ -150,10 +150,26 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueActivate(CardContentBackendResult.Success());
             var store = new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null, ThrowOnSave = true };
 
-            CardContentResult result = await new CardContentCoordinator(backend, store, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+            CardContentResult result = await Coordinator(backend, store, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
 
             Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
             Assert.That(store.ClearCallCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_when_an_update_lacks_space_keeps_the_complete_old_version_ready()
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("a", 100));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], false);
+            var store = new FakeActiveContentStore { Active = Version("v1") };
+
+            CardContentResult result = await Coordinator(backend, store, new FakeRuntimeEnvironment { AvailableBytes = 1 }).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.ReadyWithOldVersion));
+            Assert.That(result.Version.ContentVersion, Is.EqualTo("v1"));
         }
 
         private static IEnumerable<StartupCase> StartupCases()
@@ -213,6 +229,40 @@ namespace FYP.CardContent.Tests.EditMode
             return CardContentBackendResult.Failure(status, "failed");
         }
 
+        [Test]
+        public async Task EnsureReadyAsync_without_a_valid_manifest_snapshot_does_not_offer_the_old_version_as_fallback()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueManifest(FailureManifest(CardContentBackendStatus.NetworkFailure));
+            var versions = new FakeActiveContentStore { Active = Version("v1") };
+            var snapshots = new FakeActiveManifestStore();
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
+            Assert.That(versions.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_reports_retryable_failure_when_invalid_records_cannot_be_cleared()
+        {
+            var backend = new FakeCardContentBackend();
+            var versions = new FakeActiveContentStore { Active = Version("v1"), ThrowOnClear = true };
+            var snapshots = new FakeActiveManifestStore();
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+            Assert.That(result.ErrorMessage, Does.Contain("Could not clear invalid"));
+        }
+
+        private static CardContentCoordinator Coordinator(FakeCardContentBackend backend, FakeActiveContentStore store, FakeRuntimeEnvironment environment)
+        {
+            return new CardContentCoordinator(backend, store, new FakeActiveManifestStore { Active = store.Active == null ? null : Manifest(store.Active.ContentVersion) }, environment);
+        }
+
         private static CardContentBackendResult<CardContentManifest> FailureManifest(CardContentBackendStatus status)
         {
             return CardContentBackendResult<CardContentManifest>.Failure(status, "failed");
@@ -267,6 +317,32 @@ namespace FYP.CardContent.Tests.EditMode
             public bool CacheAll { get; private set; }
             public bool CarrierData { get; private set; }
             public long? AvailableBytes { get; private set; }
+            public CardContentState[] ExpectedStates
+            {
+                get
+                {
+                    switch (Name)
+                    {
+                        case "first install succeeds": return new[] { CardContentState.Checking, CardContentState.Downloading, CardContentState.Downloading, CardContentState.Validating, CardContentState.Ready };
+                        case "first install manifest fails": return new[] { CardContentState.Checking, CardContentState.FatalFirstInstallFailure };
+                        case "old install manifest fails": return new[] { CardContentState.Checking, CardContentState.ReadyWithOldVersion };
+                        case "old install upgrades": return new[] { CardContentState.Checking, CardContentState.Downloading, CardContentState.Downloading, CardContentState.Validating, CardContentState.Ready };
+                        case "old install third bundle fails": return new[] { CardContentState.Checking, CardContentState.Downloading, CardContentState.Downloading, CardContentState.Downloading, CardContentState.Downloading, CardContentState.Downloading, CardContentState.ReadyWithOldVersion };
+                        case "already current": return new[] { CardContentState.Checking, CardContentState.Ready };
+                        case "carrier data awaits consent": return new[] { CardContentState.Checking, CardContentState.AwaitingMobileConsent };
+                        case "space is insufficient": return new[] { CardContentState.Checking, CardContentState.InsufficientSpace };
+                        default: throw new InvalidOperationException(Name);
+                    }
+                }
+            }
+            public string ExpectedVersion
+            {
+                get
+                {
+                    if (ExpectedResult == CardContentState.ReadyWithOldVersion || Name == "already current") return "v1";
+                    return ExpectedResult == CardContentState.Ready ? "v2" : null;
+                }
+            }
             public override string ToString() { return Name; }
         }
 
@@ -274,11 +350,12 @@ namespace FYP.CardContent.Tests.EditMode
         {
             public ActiveContentVersion Active { get; set; }
             public bool ThrowOnSave { get; set; }
+            public bool ThrowOnClear { get; set; }
             public int SaveCallCount { get; private set; }
             public int ClearCallCount { get; private set; }
             public ActiveContentVersion Load() { return Active; }
             public void Save(ActiveContentVersion version) { SaveCallCount++; if (ThrowOnSave) throw new InvalidOperationException("save failed"); Active = version; }
-            public void Clear() { ClearCallCount++; Active = null; }
+            public void Clear() { ClearCallCount++; if (ThrowOnClear) throw new InvalidOperationException("clear failed"); Active = null; }
         }
 
         private sealed class FakeRuntimeEnvironment : IRuntimeEnvironment
@@ -287,7 +364,17 @@ namespace FYP.CardContent.Tests.EditMode
             public long? AvailableBytes { get; set; }
             public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json"); }
             public bool IsCarrierDataNetwork { get { return CarrierDataNetwork; } }
+            public RuntimePlatform Platform { get { return RuntimePlatform.WindowsPlayer; } }
             public bool TryGetAvailableBytes(out long bytes) { bytes = AvailableBytes.GetValueOrDefault(); return AvailableBytes.HasValue; }
+        }
+
+        private sealed class FakeActiveManifestStore : IActiveManifestStore
+        {
+            public CardContentManifest Active { get; set; }
+            public int ClearCallCount { get; private set; }
+            public CardContentManifest Load(RuntimePlatform platform) { return Active; }
+            public void Save(CardContentManifest manifest, RuntimePlatform platform) { Active = manifest; }
+            public void Clear() { ClearCallCount++; Active = null; }
         }
 
         private sealed class CollectingProgress<T> : IProgress<T>
@@ -315,7 +402,7 @@ namespace FYP.CardContent.Tests.EditMode
             try
             {
                 CardContentBootstrapper bootstrapper = gameObject.AddComponent<CardContentBootstrapper>();
-                bootstrapper.ConfigureForTests(new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapEnvironment { Carrier = true }));
+                bootstrapper.ConfigureForTests(new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapManifestStore(), new BootstrapEnvironment { Carrier = true }));
                 bootstrapper.Completed.AddListener(results.Add);
 
                 bootstrapper.Retry();
@@ -338,7 +425,7 @@ namespace FYP.CardContent.Tests.EditMode
             var backend = new BlockingManifestBackend();
             GameObject gameObject = new GameObject("card-content-bootstrapper-cancellation-test");
             CardContentBootstrapper bootstrapper = gameObject.AddComponent<CardContentBootstrapper>();
-            bootstrapper.ConfigureForTests(new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapEnvironment()));
+            bootstrapper.ConfigureForTests(new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapManifestStore(), new BootstrapEnvironment()));
             bootstrapper.Retry();
             Task operation = bootstrapper.CurrentOperation;
 
@@ -374,7 +461,15 @@ namespace FYP.CardContent.Tests.EditMode
             public bool Carrier { get; set; }
             public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json"); }
             public bool IsCarrierDataNetwork { get { return Carrier; } }
+            public RuntimePlatform Platform { get { return RuntimePlatform.WindowsPlayer; } }
             public bool TryGetAvailableBytes(out long bytes) { bytes = 0; return false; }
+        }
+
+        private sealed class BootstrapManifestStore : IActiveManifestStore
+        {
+            public CardContentManifest Load(RuntimePlatform platform) { return null; }
+            public void Save(CardContentManifest manifest, RuntimePlatform platform) { }
+            public void Clear() { }
         }
 
         private sealed class BlockingManifestBackend : ICardContentBackend

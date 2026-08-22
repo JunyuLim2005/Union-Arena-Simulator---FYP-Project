@@ -14,6 +14,11 @@ namespace FYP.CardContent
         private ICardContentBackend backend;
         private CardContentCoordinator coordinator;
         private CancellationTokenSource operationCancellation;
+        private Task runningOperation = Task.CompletedTask;
+        private int requestedGeneration;
+        private int activeGeneration;
+        private int awaitingMobileConsentGeneration = -1;
+        private bool destroyed;
         private bool mobileDataConfirmed;
 
         public UnityEvent<CardContentProgress> ProgressChanged { get { return progressChanged; } }
@@ -28,36 +33,57 @@ namespace FYP.CardContent
 
         public void ConfirmMobileData()
         {
+            if (awaitingMobileConsentGeneration != activeGeneration) return;
+            awaitingMobileConsentGeneration = -1;
             mobileDataConfirmed = true;
             Retry();
         }
 
         public void Retry()
         {
-            operationCancellation?.Cancel();
-            operationCancellation = new CancellationTokenSource();
-            CurrentOperation = RunAsync(operationCancellation);
+            if (destroyed) return;
+            int generation = ++requestedGeneration;
+            CurrentOperation = StartGenerationAsync(generation);
         }
 
-        private async Task RunAsync(CancellationTokenSource source)
+        private async Task StartGenerationAsync(int generation)
+        {
+            CancellationTokenSource previous = operationCancellation;
+            if (previous != null) previous.Cancel();
+            await runningOperation;
+            if (destroyed || generation != requestedGeneration) return;
+
+            operationCancellation = new CancellationTokenSource();
+            activeGeneration = generation;
+            runningOperation = RunAsync(generation, operationCancellation);
+            await runningOperation;
+        }
+
+        private async Task RunAsync(int generation, CancellationTokenSource source)
         {
             try
             {
                 CardContentResult result = await GetCoordinator().EnsureReadyAsync(
                     new CardContentRequest { MobileDataConfirmed = mobileDataConfirmed },
-                    new UnityProgress(progressChanged),
+                    new UnityProgress(progressChanged, () => generation == activeGeneration && !destroyed && !source.IsCancellationRequested),
                     source.Token);
-                if (source == operationCancellation && !source.IsCancellationRequested)
+                if (generation == activeGeneration && !destroyed && !source.IsCancellationRequested)
                 {
+                    if (result.State == CardContentState.AwaitingMobileConsent) awaitingMobileConsentGeneration = generation;
                     completed.Invoke(result);
                 }
             }
             catch (Exception exception)
             {
-                if (source == operationCancellation && !source.IsCancellationRequested)
+                if (generation == activeGeneration && !destroyed && !source.IsCancellationRequested)
                 {
                     completed.Invoke(new CardContentResult(CardContentState.RetryableFailure, errorMessage: exception.Message));
                 }
+            }
+            finally
+            {
+                source.Dispose();
+                if (source == operationCancellation) operationCancellation = null;
             }
         }
 
@@ -66,7 +92,7 @@ namespace FYP.CardContent
             if (coordinator == null)
             {
                 backend = new AddressablesCardContentBackend();
-                coordinator = new CardContentCoordinator(backend, new ActiveContentStore(), new UnityRuntimeEnvironment());
+                coordinator = new CardContentCoordinator(backend, new ActiveContentStore(), new ActiveManifestStore(), new UnityRuntimeEnvironment());
             }
             return coordinator;
         }
@@ -78,9 +104,8 @@ namespace FYP.CardContent
 
         private void OnDestroy()
         {
+            destroyed = true;
             operationCancellation?.Cancel();
-            operationCancellation?.Dispose();
-            operationCancellation = null;
             backend?.Dispose();
             backend = null;
         }
@@ -88,8 +113,9 @@ namespace FYP.CardContent
         private sealed class UnityProgress : IProgress<CardContentProgress>
         {
             private readonly UnityEvent<CardContentProgress> target;
-            public UnityProgress(UnityEvent<CardContentProgress> target) { this.target = target; }
-            public void Report(CardContentProgress value) { target.Invoke(value); }
+            private readonly Func<bool> isCurrent;
+            public UnityProgress(UnityEvent<CardContentProgress> target, Func<bool> isCurrent) { this.target = target; this.isCurrent = isCurrent; }
+            public void Report(CardContentProgress value) { if (isCurrent()) target.Invoke(value); }
         }
     }
 }

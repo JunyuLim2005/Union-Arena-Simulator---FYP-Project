@@ -20,7 +20,19 @@ namespace FYP.CardContent
             }
         }
 
-        public RuntimePlatform Platform { get { return Application.platform; } }
+        public RuntimePlatform Platform
+        {
+            get
+            {
+                switch (Application.platform)
+                {
+                    case RuntimePlatform.WindowsEditor:
+                    case RuntimePlatform.WindowsPlayer: return RuntimePlatform.WindowsPlayer;
+                    case RuntimePlatform.Android: return RuntimePlatform.Android;
+                    default: throw new PlatformNotSupportedException("Remote card content only supports Android and Windows.");
+                }
+            }
+        }
 
         public bool IsCarrierDataNetwork
         {

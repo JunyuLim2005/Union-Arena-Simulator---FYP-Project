@@ -18,6 +18,8 @@ namespace FYP.CardContent
         private readonly ICardContentStagingFileSystem stagingFileSystem;
         private readonly RuntimePlatform manifestPlatform;
         private readonly ICardContentCatalogLoader catalogLoader;
+        private readonly IActiveCatalogArtifactStore catalogArtifacts;
+        private readonly ICatalogBytesDownloader catalogDownloader;
         private readonly object catalogGate = new object();
         private ICardContentCatalogHandle activeCatalogHandle;
         private IResourceLocator activeCatalogLocator;
@@ -27,16 +29,21 @@ namespace FYP.CardContent
         private static readonly HashSet<string> activeTemporaryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public AddressablesCardContentBackend()
-            : this(Path.Combine(Application.persistentDataPath, "CardContent", "staging"))
+            : this(Path.Combine(Application.persistentDataPath, "CardContent", "staging"), ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), new UnityCatalogBytesDownloader())
         {
         }
 
         internal AddressablesCardContentBackend(string stagingRoot)
-            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader())
+            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), new UnityCatalogBytesDownloader())
         {
         }
 
         internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem = null)
+            : this(stagingRoot, manifestPlatform, catalogLoader, stagingFileSystem, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), null)
+        {
+        }
+
+        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem, IActiveCatalogArtifactStore catalogArtifacts, ICatalogBytesDownloader catalogDownloader)
         {
             if (string.IsNullOrWhiteSpace(stagingRoot))
             {
@@ -47,6 +54,8 @@ namespace FYP.CardContent
             this.manifestPlatform = manifestPlatform;
             this.catalogLoader = catalogLoader ?? throw new ArgumentNullException(nameof(catalogLoader));
             this.stagingFileSystem = stagingFileSystem ?? new CardContentStagingFileSystem();
+            this.catalogArtifacts = catalogArtifacts ?? throw new ArgumentNullException(nameof(catalogArtifacts));
+            this.catalogDownloader = catalogDownloader;
         }
 
         public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)
@@ -56,7 +65,16 @@ namespace FYP.CardContent
                 throw new ArgumentNullException(nameof(version));
             }
 
-            return LoadAndReplaceCatalogAsync(version.CatalogUrl, cancellationToken);
+            if (catalogDownloader == null)
+            {
+                return LoadAndReplaceCatalogAsync(version.CatalogUrl, cancellationToken);
+            }
+            byte[] bytes;
+            if (!catalogArtifacts.TryRead(version.CatalogHash, out bytes) || !string.Equals(Hash128.Compute(bytes).ToString(), version.CatalogHash, StringComparison.Ordinal))
+            {
+                return Task.FromResult(CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, "The local active catalog artifact is missing or invalid."));
+            }
+            return LoadAndReplaceCatalogAsync(catalogArtifacts.GetUri(version.CatalogHash).AbsoluteUri, cancellationToken);
         }
 
         public async Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
@@ -199,14 +217,29 @@ namespace FYP.CardContent
             return result;
         }
 
-        public Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken)
+        public async Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken)
         {
             if (manifest == null)
             {
                 throw new ArgumentNullException(nameof(manifest));
             }
 
-            return LoadAndReplaceCatalogAsync(manifest.CatalogUrl, cancellationToken);
+            if (catalogDownloader == null)
+            {
+                return await LoadAndReplaceCatalogAsync(manifest.CatalogUrl, cancellationToken);
+            }
+            try
+            {
+                byte[] bytes = await catalogDownloader.DownloadAsync(manifest.CatalogUrl, cancellationToken);
+                if (bytes == null || !string.Equals(Hash128.Compute(bytes).ToString(), manifest.CatalogHash, StringComparison.Ordinal))
+                    return CardContentBackendResult.Failure(CardContentBackendStatus.IntegrityFailure, "Catalog content does not match CatalogHash.");
+                catalogArtifacts.Save(manifest.CatalogHash, bytes);
+                CardContentBackendResult result = await LoadAndReplaceCatalogAsync(catalogArtifacts.GetUri(manifest.CatalogHash).AbsoluteUri, cancellationToken);
+                if (!result.IsSuccess) catalogArtifacts.Delete(manifest.CatalogHash);
+                return result;
+            }
+            catch (OperationCanceledException exception) { return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog activation was cancelled.", exception); }
+            catch (Exception exception) { return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception); }
         }
 
         public void Dispose()

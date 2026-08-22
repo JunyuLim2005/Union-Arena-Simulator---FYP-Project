@@ -183,6 +183,7 @@ namespace FYP.CardContent
             switch (platform)
             {
                 case RuntimePlatform.WindowsPlayer:
+                case RuntimePlatform.WindowsEditor:
                     return "WindowsPlayer";
                 case RuntimePlatform.Android:
                     return "Android";

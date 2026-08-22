@@ -15,11 +15,16 @@ namespace FYP.CardContent
     public sealed class AddressablesCardContentBackend : ICardContentBackend
     {
         private readonly string stagingRoot;
+        private readonly ICardContentStagingFileSystem stagingFileSystem;
         private readonly RuntimePlatform manifestPlatform;
         private readonly ICardContentCatalogLoader catalogLoader;
+        private readonly object catalogGate = new object();
         private ICardContentCatalogHandle activeCatalogHandle;
         private IResourceLocator activeCatalogLocator;
         private bool disposed;
+        private long catalogGeneration;
+        private static readonly object stagingGate = new object();
+        private static readonly HashSet<string> activeTemporaryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public AddressablesCardContentBackend()
             : this(Path.Combine(Application.persistentDataPath, "CardContent", "staging"))
@@ -31,7 +36,7 @@ namespace FYP.CardContent
         {
         }
 
-        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader)
+        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem = null)
         {
             if (string.IsNullOrWhiteSpace(stagingRoot))
             {
@@ -41,6 +46,7 @@ namespace FYP.CardContent
             this.stagingRoot = Path.GetFullPath(stagingRoot);
             this.manifestPlatform = manifestPlatform;
             this.catalogLoader = catalogLoader ?? throw new ArgumentNullException(nameof(catalogLoader));
+            this.stagingFileSystem = stagingFileSystem ?? new CardContentStagingFileSystem();
         }
 
         public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)
@@ -63,28 +69,29 @@ namespace FYP.CardContent
 
             try
             {
-                using (UnityWebRequest request = UnityWebRequest.Get(uri))
+                UnityWebRequest request = UnityWebRequest.Get(uri);
+                UnityWebRequestResponse response = await UnityWebRequestTask.SendAsync(
+                    request,
+                    cancellationToken,
+                    completed => new UnityWebRequestResponse(completed.result, completed.responseCode, completed.error, completed.downloadHandler.text, completed.downloadedBytes));
+                if (response.Result != UnityWebRequest.Result.Success)
                 {
-                    await UnityWebRequestTask.SendAsync(request, cancellationToken);
-                    if (request.result != UnityWebRequest.Result.Success)
-                    {
-                        return CardContentBackendResult<CardContentManifest>.Failure(
-                            CardContentBackendStatus.NetworkFailure,
-                            HttpFailureMessage(request));
-                    }
+                    return CardContentBackendResult<CardContentManifest>.Failure(
+                        CardContentBackendStatus.NetworkFailure,
+                        response.ErrorMessage);
+                }
 
-                    try
-                    {
-                        CardContentManifest manifest = CardContentManifest.ParseAndValidate(request.downloadHandler.text, manifestPlatform);
-                        return CardContentBackendResult<CardContentManifest>.Success(manifest);
-                    }
-                    catch (CardContentManifestException exception)
-                    {
-                        return CardContentBackendResult<CardContentManifest>.Failure(
-                            CardContentBackendStatus.ManifestFailure,
-                            exception.Message,
-                            exception);
-                    }
+                try
+                {
+                    CardContentManifest manifest = CardContentManifest.ParseAndValidate(response.Text, manifestPlatform);
+                    return CardContentBackendResult<CardContentManifest>.Success(manifest);
+                }
+                catch (CardContentManifestException exception)
+                {
+                    return CardContentBackendResult<CardContentManifest>.Failure(
+                        CardContentBackendStatus.ManifestFailure,
+                        exception.Message,
+                        exception);
                 }
             }
             catch (OperationCanceledException exception)
@@ -133,11 +140,18 @@ namespace FYP.CardContent
                 return CardContentBackendResult.Success();
             }
 
-            Directory.CreateDirectory(stagingRoot);
-            string temporaryPath = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N") + ".tmp");
+            string temporaryPath = null;
             CardContentBackendResult result = null;
             try
             {
+                lock (stagingGate)
+                {
+                    stagingFileSystem.EnsureDirectory(stagingRoot);
+                    stagingFileSystem.SweepStaleTemporaryFiles(stagingRoot, path => activeTemporaryPaths.Contains(path));
+                    temporaryPath = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N") + ".tmp");
+                    activeTemporaryPaths.Add(temporaryPath);
+                }
+
                 await DownloadToFileAsync(record, temporaryPath, progress, cancellationToken);
                 ValidateDownloadedFile(record, temporaryPath);
                 await ImportIntoCacheAsync(temporaryPath, cacheKey, cancellationToken);
@@ -167,7 +181,15 @@ namespace FYP.CardContent
             }
             finally
             {
-                Exception cleanupError = TryDeleteTemporaryFile(temporaryPath);
+                if (temporaryPath != null)
+                {
+                    lock (stagingGate)
+                    {
+                        activeTemporaryPaths.Remove(temporaryPath);
+                    }
+                }
+
+                Exception cleanupError = temporaryPath == null ? null : stagingFileSystem.TryDeleteFile(temporaryPath);
                 if (cleanupError != null)
                 {
                     result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
@@ -189,61 +211,94 @@ namespace FYP.CardContent
 
         public void Dispose()
         {
-            if (disposed)
+            lock (catalogGate)
             {
-                return;
-            }
+                if (disposed)
+                {
+                    return;
+                }
 
-            disposed = true;
-            ReleaseActiveCatalog();
+                disposed = true;
+                catalogGeneration++;
+                ReleaseActiveCatalog();
+            }
         }
 
         private async Task<CardContentBackendResult> LoadAndReplaceCatalogAsync(string catalogUrl, CancellationToken cancellationToken)
         {
-            ThrowIfDisposed();
-            if (cancellationToken.IsCancellationRequested)
+            long operationGeneration;
+            lock (catalogGate)
             {
-                return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+                ThrowIfDisposed();
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+                }
+
+                operationGeneration = ++catalogGeneration;
             }
 
             ICardContentCatalogHandle candidate = null;
             try
             {
                 candidate = await catalogLoader.LoadAsync(catalogUrl, cancellationToken);
-                if (cancellationToken.IsCancellationRequested)
+                bool reject;
+                bool cancelled;
+                lock (catalogGate)
                 {
-                    candidate?.Release();
-                    return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+                    cancelled = cancellationToken.IsCancellationRequested || disposed || operationGeneration != catalogGeneration;
+                    reject = cancelled || candidate == null || !candidate.Succeeded || candidate.Locator == null;
                 }
 
-                if (candidate == null || !candidate.Succeeded || candidate.Locator == null)
+                if (reject)
                 {
+                    Exception cleanupError = RejectCandidate(candidate);
+                    if (cancelled)
+                    {
+                        return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", cleanupError);
+                    }
+
                     Exception error = candidate == null ? null : candidate.Error;
-                    candidate?.Release();
-                    return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, error == null ? "Catalog load failed." : error.Message, error);
+                    return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, error == null ? "Catalog load failed." : error.Message, error ?? cleanupError);
                 }
 
-                ICardContentCatalogHandle oldHandle = activeCatalogHandle;
-                IResourceLocator oldLocator = activeCatalogLocator;
-                activeCatalogHandle = candidate;
-                activeCatalogLocator = candidate.Locator;
-                candidate = null;
-                if (oldLocator != null)
+                lock (catalogGate)
                 {
-                    catalogLoader.RemoveLocator(oldLocator);
+                    if (disposed || cancellationToken.IsCancellationRequested || operationGeneration != catalogGeneration)
+                    {
+                        Exception cleanupError = RejectCandidate(candidate);
+                        return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", cleanupError);
+                    }
+
+                    ICardContentCatalogHandle oldHandle = activeCatalogHandle;
+                    IResourceLocator oldLocator = activeCatalogLocator;
+                    bool oldHandleReleased;
+                    Exception oldCleanupError = TryRetireCatalog(oldHandle, oldLocator, out oldHandleReleased);
+                    if (oldCleanupError != null)
+                    {
+                        if (oldHandleReleased && activeCatalogHandle == oldHandle)
+                        {
+                            activeCatalogHandle = null;
+                        }
+
+                        Exception candidateCleanupError = RejectCandidate(candidate);
+                        return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, oldCleanupError.Message, oldCleanupError ?? candidateCleanupError);
+                    }
+
+                    activeCatalogHandle = candidate;
+                    activeCatalogLocator = candidate.Locator;
                 }
 
-                oldHandle?.Release();
                 return CardContentBackendResult.Success();
             }
             catch (OperationCanceledException exception)
             {
-                candidate?.Release();
+                RejectCandidate(candidate);
                 return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", exception);
             }
             catch (Exception exception)
             {
-                candidate?.Release();
+                RejectCandidate(candidate);
                 return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception);
             }
         }
@@ -254,33 +309,34 @@ namespace FYP.CardContent
             IProgress<CardDownloadProgress> progress,
             CancellationToken cancellationToken)
         {
-            using (var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET))
+            var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET);
+            request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+            Report(progress, 0, record.SizeBytes);
+            Task<UnityWebRequestResponse> requestTask = UnityWebRequestTask.SendAsync(
+                request,
+                cancellationToken,
+                completed => new UnityWebRequestResponse(completed.result, completed.responseCode, completed.error, null, completed.downloadedBytes));
+            long lastReported = 0;
+            while (!requestTask.IsCompleted)
             {
-                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
-                Report(progress, 0, record.SizeBytes);
-                Task requestTask = UnityWebRequestTask.SendAsync(request, cancellationToken);
-                long lastReported = 0;
-                while (!requestTask.IsCompleted)
+                long downloaded = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
+                if (downloaded > lastReported)
                 {
-                    long downloaded = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
-                    if (downloaded > lastReported)
-                    {
-                        lastReported = downloaded;
-                        Report(progress, downloaded, record.SizeBytes);
-                    }
-
-                    await Awaitable.NextFrameAsync();
+                    lastReported = downloaded;
+                    Report(progress, downloaded, record.SizeBytes);
                 }
 
-                await requestTask;
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    throw new StageFailureException(CardContentBackendStatus.NetworkFailure, HttpFailureMessage(request));
-                }
-
-                long finalBytes = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
-                Report(progress, Math.Max(lastReported, finalBytes), record.SizeBytes);
+                await Awaitable.NextFrameAsync();
             }
+
+            UnityWebRequestResponse response = await requestTask;
+            if (response.Result != UnityWebRequest.Result.Success)
+            {
+                throw new StageFailureException(CardContentBackendStatus.NetworkFailure, response.ErrorMessage);
+            }
+
+            long finalBytes = response.DownloadedBytes > long.MaxValue ? long.MaxValue : (long)response.DownloadedBytes;
+            Report(progress, Math.Max(lastReported, finalBytes), record.SizeBytes);
         }
 
         private static void ValidateDownloadedFile(CardBundleRecord record, string path)
@@ -307,22 +363,23 @@ namespace FYP.CardContent
         private static async Task ImportIntoCacheAsync(string path, CachedAssetBundle cacheKey, CancellationToken cancellationToken)
         {
             string fileUri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
-            using (UnityWebRequest request = UnityWebRequestAssetBundle.GetAssetBundle(fileUri, cacheKey, 0))
+            UnityWebRequest request = UnityWebRequestAssetBundle.GetAssetBundle(fileUri, cacheKey, 0);
+            await UnityWebRequestTask.SendAsync(request, cancellationToken, completed =>
             {
-                await UnityWebRequestTask.SendAsync(request, cancellationToken);
-                if (request.result != UnityWebRequest.Result.Success)
+                if (completed.result != UnityWebRequest.Result.Success)
                 {
-                    throw new StageFailureException(CardContentBackendStatus.CacheFailure, request.error);
+                    throw new StageFailureException(CardContentBackendStatus.CacheFailure, completed.error);
                 }
 
-                AssetBundle bundle = DownloadHandlerAssetBundle.GetContent(request);
+                AssetBundle bundle = DownloadHandlerAssetBundle.GetContent(completed);
                 if (bundle == null)
                 {
                     throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity could not load the staged AssetBundle.");
                 }
 
                 bundle.Unload(false);
-            }
+                return true;
+            });
         }
 
         private void ReleaseActiveCatalog()
@@ -339,18 +396,41 @@ namespace FYP.CardContent
             handle?.Release();
         }
 
-        private static Exception TryDeleteTemporaryFile(string path)
+        private Exception RejectCandidate(ICardContentCatalogHandle candidate)
         {
+            if (candidate == null)
+            {
+                return null;
+            }
+
+            Exception failure = null;
+            if (candidate.Succeeded && candidate.Locator != null)
+            {
+                try { catalogLoader.RemoveLocator(candidate.Locator); }
+                catch (Exception exception) { failure = exception; }
+            }
+
+            try { candidate.Release(); }
+            catch (Exception exception) when (failure == null) { failure = exception; }
+            catch (Exception) { }
+            return failure;
+        }
+
+        private Exception TryRetireCatalog(ICardContentCatalogHandle handle, IResourceLocator locator, out bool handleReleased)
+        {
+            handleReleased = false;
             try
             {
-                if (File.Exists(path))
+                handle?.Release();
+                handleReleased = handle != null;
+                if (locator != null)
                 {
-                    File.Delete(path);
+                    catalogLoader.RemoveLocator(locator);
                 }
 
                 return null;
             }
-            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            catch (Exception exception)
             {
                 return exception;
             }
@@ -407,9 +487,20 @@ namespace FYP.CardContent
             return platform;
         }
 
-        private static string HttpFailureMessage(UnityWebRequest request)
+        private sealed class UnityWebRequestResponse
         {
-            return "HTTP " + request.responseCode + ": " + request.error;
+            public UnityWebRequestResponse(UnityWebRequest.Result result, long responseCode, string error, string text, ulong downloadedBytes)
+            {
+                Result = result;
+                ErrorMessage = "HTTP " + responseCode + ": " + error;
+                Text = text;
+                DownloadedBytes = downloadedBytes;
+            }
+
+            public UnityWebRequest.Result Result { get; private set; }
+            public string ErrorMessage { get; private set; }
+            public string Text { get; private set; }
+            public ulong DownloadedBytes { get; private set; }
         }
 
         private static void Report(IProgress<CardDownloadProgress> progress, long downloadedBytes, long totalBytes)
@@ -449,6 +540,55 @@ namespace FYP.CardContent
         IResourceLocator Locator { get; }
         Exception Error { get; }
         void Release();
+    }
+
+    internal interface ICardContentStagingFileSystem
+    {
+        void EnsureDirectory(string path);
+        void SweepStaleTemporaryFiles(string root, Func<string, bool> isActive);
+        Exception TryDeleteFile(string path);
+    }
+
+    internal sealed class CardContentStagingFileSystem : ICardContentStagingFileSystem
+    {
+        public void EnsureDirectory(string path)
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        public void SweepStaleTemporaryFiles(string root, Func<string, bool> isActive)
+        {
+            foreach (string path in Directory.GetFiles(root, "*.tmp", SearchOption.TopDirectoryOnly))
+            {
+                if (isActive(path))
+                {
+                    continue;
+                }
+
+                Exception error = TryDeleteFile(path);
+                if (error != null)
+                {
+                    throw error;
+                }
+            }
+        }
+
+        public Exception TryDeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                return null;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return exception;
+            }
+        }
     }
 
     internal sealed class AddressablesCatalogLoader : ICardContentCatalogLoader

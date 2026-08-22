@@ -149,6 +149,31 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StageBundleAsync_WhenBytesMatchManifestButAreNotAnAssetBundle_ReturnsCacheFailure()
+        {
+            using (var server = new LoopbackHttpServer())
+            using (var backend = Backend())
+            {
+                byte[] invalidBundle = Encoding.UTF8.GetBytes("this is not an AssetBundle");
+                server.Add("/not-a-bundle", invalidBundle);
+                CardBundleRecord record = new CardBundleRecord
+                {
+                    Name = bundleName + "-invalid-import",
+                    Url = server.UriFor("/not-a-bundle").AbsoluteUri,
+                    SizeBytes = invalidBundle.Length,
+                    Sha256 = Sha256(invalidBundle),
+                    Hash128 = new string('3', 32)
+                };
+
+                Task<CardContentBackendResult> task = backend.StageBundleAsync(record, null, CancellationToken.None);
+                yield return Await(task);
+
+                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.CacheFailure));
+                AssertNoTemporaryFiles();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StageBundleAsync_ReportsNetworkFailureFor404AndCleansTemp()
         {
             using (var server = new LoopbackHttpServer())

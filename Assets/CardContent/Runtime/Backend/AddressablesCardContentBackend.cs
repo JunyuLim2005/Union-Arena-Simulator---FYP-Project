@@ -70,7 +70,7 @@ namespace FYP.CardContent
                 return LoadAndReplaceCatalogAsync(version.CatalogUrl, cancellationToken);
             }
             byte[] bytes;
-            if (!catalogArtifacts.TryRead(version.CatalogHash, out bytes) || !string.Equals(Hash128.Compute(bytes).ToString(), version.CatalogHash, StringComparison.Ordinal))
+            if (!catalogArtifacts.TryRead(version.CatalogHash, out bytes) || !string.Equals(CatalogArtifactHash.Compute(bytes), version.CatalogHash, StringComparison.Ordinal))
             {
                 return Task.FromResult(CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, "The local active catalog artifact is missing or invalid."));
             }
@@ -231,11 +231,10 @@ namespace FYP.CardContent
             try
             {
                 byte[] bytes = await catalogDownloader.DownloadAsync(manifest.CatalogUrl, cancellationToken);
-                if (bytes == null || !string.Equals(Hash128.Compute(bytes).ToString(), manifest.CatalogHash, StringComparison.Ordinal))
+                if (bytes == null || !string.Equals(CatalogArtifactHash.Compute(bytes), manifest.CatalogHash, StringComparison.Ordinal))
                     return CardContentBackendResult.Failure(CardContentBackendStatus.IntegrityFailure, "Catalog content does not match CatalogHash.");
                 catalogArtifacts.Save(manifest.CatalogHash, bytes);
                 CardContentBackendResult result = await LoadAndReplaceCatalogAsync(catalogArtifacts.GetUri(manifest.CatalogHash).AbsoluteUri, cancellationToken);
-                if (!result.IsSuccess) catalogArtifacts.Delete(manifest.CatalogHash);
                 return result;
             }
             catch (OperationCanceledException exception) { return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog activation was cancelled.", exception); }

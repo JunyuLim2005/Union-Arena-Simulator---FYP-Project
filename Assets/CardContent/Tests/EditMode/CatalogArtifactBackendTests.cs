@@ -28,7 +28,7 @@ namespace FYP.CardContent.Tests.EditMode
         public async Task ActivateCatalogAsync_hashes_downloaded_bytes_saves_then_loads_a_file_uri()
         {
             byte[] bytes = { 1, 2, 3, 4 };
-            string hash = Hash128.Compute(bytes).ToString();
+            string hash = CatalogArtifactHash.Compute(bytes);
             var loader = new RecordingLoader();
             var artifacts = new MemoryArtifacts();
             var backend = new AddressablesCardContentBackend("C:/tmp/catalog-artifact", RuntimePlatform.WindowsPlayer, loader, null, artifacts, new BytesDownloader(bytes));

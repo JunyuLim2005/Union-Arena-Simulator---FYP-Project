@@ -241,24 +241,37 @@ namespace FYP.CardContent
             ICardContentCatalogHandle candidate = null;
             try
             {
-                candidate = await catalogLoader.LoadAsync(catalogUrl, cancellationToken);
+                Task<ICardContentCatalogHandle> loadTask = catalogLoader.LoadAsync(catalogUrl, cancellationToken);
+                if (!loadTask.IsCompleted && cancellationToken.CanBeCanceled)
+                {
+                    Task winner = await Task.WhenAny(loadTask, Task.Delay(Timeout.Infinite, cancellationToken));
+                    if (winner != loadTask)
+                    {
+                        _ = ObserveRejectedCandidateAsync(loadTask);
+                        return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.");
+                    }
+                }
+
+                candidate = await loadTask;
+                CatalogCandidateSnapshot snapshot = CaptureCandidate(candidate);
                 bool reject;
                 bool cancelled;
                 lock (catalogGate)
                 {
                     cancelled = cancellationToken.IsCancellationRequested || disposed || operationGeneration != catalogGeneration;
-                    reject = cancelled || candidate == null || !candidate.Succeeded || candidate.Locator == null;
+                    reject = cancelled || candidate == null || !snapshot.Succeeded || snapshot.Locator == null;
                 }
 
                 if (reject)
                 {
-                    Exception cleanupError = RejectCandidate(candidate);
+                    Exception cleanupError = RejectCandidate(candidate, snapshot);
+                    candidate = null;
                     if (cancelled)
                     {
                         return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", cleanupError);
                     }
 
-                    Exception error = candidate == null ? null : candidate.Error;
+                    Exception error = snapshot.Error;
                     return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, error == null ? "Catalog load failed." : error.Message, error ?? cleanupError);
                 }
 
@@ -266,7 +279,8 @@ namespace FYP.CardContent
                 {
                     if (disposed || cancellationToken.IsCancellationRequested || operationGeneration != catalogGeneration)
                     {
-                        Exception cleanupError = RejectCandidate(candidate);
+                        Exception cleanupError = RejectCandidate(candidate, snapshot);
+                        candidate = null;
                         return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", cleanupError);
                     }
 
@@ -281,24 +295,26 @@ namespace FYP.CardContent
                             activeCatalogHandle = null;
                         }
 
-                        Exception candidateCleanupError = RejectCandidate(candidate);
+                        Exception candidateCleanupError = RejectCandidate(candidate, snapshot);
+                        candidate = null;
                         return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, oldCleanupError.Message, oldCleanupError ?? candidateCleanupError);
                     }
 
                     activeCatalogHandle = candidate;
-                    activeCatalogLocator = candidate.Locator;
+                    activeCatalogLocator = snapshot.Locator;
+                    candidate = null;
                 }
 
                 return CardContentBackendResult.Success();
             }
             catch (OperationCanceledException exception)
             {
-                RejectCandidate(candidate);
+                RejectCandidate(candidate, CaptureCandidate(candidate));
                 return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", exception);
             }
             catch (Exception exception)
             {
-                RejectCandidate(candidate);
+                RejectCandidate(candidate, CaptureCandidate(candidate));
                 return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception);
             }
         }
@@ -310,7 +326,16 @@ namespace FYP.CardContent
             CancellationToken cancellationToken)
         {
             var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET);
-            request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+            try
+            {
+                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+            }
+            catch
+            {
+                request.Dispose();
+                throw;
+            }
+
             Report(progress, 0, record.SizeBytes);
             Task<UnityWebRequestResponse> requestTask = UnityWebRequestTask.SendAsync(
                 request,
@@ -388,15 +413,46 @@ namespace FYP.CardContent
             ICardContentCatalogHandle handle = activeCatalogHandle;
             activeCatalogLocator = null;
             activeCatalogHandle = null;
-            if (locator != null)
+            try
             {
-                catalogLoader.RemoveLocator(locator);
+                if (locator != null)
+                {
+                    catalogLoader.RemoveLocator(locator);
+                }
+            }
+            catch (Exception)
+            {
+                // Dispose is best effort: a failed locator removal must not retain the handle.
             }
 
-            handle?.Release();
+            try { handle?.Release(); }
+            catch (Exception) { }
         }
 
-        private Exception RejectCandidate(ICardContentCatalogHandle candidate)
+        private static CatalogCandidateSnapshot CaptureCandidate(ICardContentCatalogHandle candidate)
+        {
+            if (candidate == null)
+            {
+                return new CatalogCandidateSnapshot(false, null, null);
+            }
+
+            return new CatalogCandidateSnapshot(candidate.Succeeded, candidate.Locator, candidate.Error);
+        }
+
+        private async Task ObserveRejectedCandidateAsync(Task<ICardContentCatalogHandle> loadTask)
+        {
+            try
+            {
+                ICardContentCatalogHandle loaded = await loadTask;
+                RejectCandidate(loaded, CaptureCandidate(loaded));
+            }
+            catch
+            {
+                // The caller already received cancellation. A failed native operation owns no candidate locator.
+            }
+        }
+
+        private Exception RejectCandidate(ICardContentCatalogHandle candidate, CatalogCandidateSnapshot snapshot)
         {
             if (candidate == null)
             {
@@ -404,9 +460,9 @@ namespace FYP.CardContent
             }
 
             Exception failure = null;
-            if (candidate.Succeeded && candidate.Locator != null)
+            if (snapshot.Succeeded && snapshot.Locator != null)
             {
-                try { catalogLoader.RemoveLocator(candidate.Locator); }
+                try { catalogLoader.RemoveLocator(snapshot.Locator); }
                 catch (Exception exception) { failure = exception; }
             }
 
@@ -414,6 +470,20 @@ namespace FYP.CardContent
             catch (Exception exception) when (failure == null) { failure = exception; }
             catch (Exception) { }
             return failure;
+        }
+
+        private sealed class CatalogCandidateSnapshot
+        {
+            public CatalogCandidateSnapshot(bool succeeded, IResourceLocator locator, Exception error)
+            {
+                Succeeded = succeeded;
+                Locator = locator;
+                Error = error;
+            }
+
+            public bool Succeeded { get; private set; }
+            public IResourceLocator Locator { get; private set; }
+            public Exception Error { get; private set; }
         }
 
         private Exception TryRetireCatalog(ICardContentCatalogHandle handle, IResourceLocator locator, out bool handleReleased)

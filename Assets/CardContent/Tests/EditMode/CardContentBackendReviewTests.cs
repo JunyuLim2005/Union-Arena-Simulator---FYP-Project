@@ -92,6 +92,10 @@ namespace FYP.CardContent.Tests.EditMode
                 cancellation.Cancel();
                 loader.ResolveLastIssued(success: true);
                 CardContentBackendResult result = await activation;
+                for (int attempt = 0; attempt < 10 && candidate.ReleaseCount == 0; attempt++)
+                {
+                    await Task.Yield();
+                }
 
                 Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
                 Assert.That(candidate.ReleaseCount, Is.EqualTo(1));
@@ -103,6 +107,63 @@ namespace FYP.CardContent.Tests.EditMode
             backend.Dispose();
             Assert.That(oldHandle.ReleaseCount, Is.EqualTo(1));
             Assert.That(loader.Removed, Does.Contain(oldHandle.Locator));
+        }
+
+        [Test]
+        public async Task ActivateCatalogAsync_when_failed_candidate_invalidates_getters_after_release_returns_catalog_failure_once()
+        {
+            var loader = new DeferredCatalogLoader();
+            var backend = new AddressablesCardContentBackend("C:/tmp/card-content-review", RuntimePlatform.WindowsPlayer, loader);
+            Task<CardContentBackendResult> activation = backend.ActivateCatalogAsync(Manifest("failed"), CancellationToken.None);
+            FakeCatalogHandle candidate = loader.LastIssuedHandle;
+            candidate.ThrowOnGetterAfterRelease = true;
+            loader.ResolveLastIssued(success: false);
+
+            CardContentBackendResult result = await activation;
+
+            Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.CatalogFailure));
+            Assert.That(candidate.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task ActivateCatalogAsync_when_loader_is_still_pending_returns_cancelled_before_native_completion_and_eventually_releases_candidate()
+        {
+            var loader = new DeferredCatalogLoader();
+            var backend = new AddressablesCardContentBackend("C:/tmp/card-content-review", RuntimePlatform.WindowsPlayer, loader);
+            using (var cancellation = new CancellationTokenSource())
+            {
+                Task<CardContentBackendResult> activation = backend.ActivateCatalogAsync(Manifest("cancelled-native"), cancellation.Token);
+                FakeCatalogHandle candidate = loader.LastIssuedHandle;
+                cancellation.Cancel();
+
+                Task completed = await Task.WhenAny(activation, Task.Delay(250));
+                Assert.That(completed, Is.SameAs(activation));
+                Assert.That((await activation).Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
+
+                loader.ResolveLastIssued(success: true);
+                for (int attempt = 0; attempt < 10 && candidate.ReleaseCount == 0; attempt++)
+                {
+                    await Task.Yield();
+                }
+
+                Assert.That(loader.Removed, Does.Contain(candidate.Locator));
+                Assert.That(candidate.ReleaseCount, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public async Task Dispose_when_locator_removal_throws_still_releases_the_detached_handle_once()
+        {
+            var loader = new DeferredCatalogLoader();
+            FakeCatalogHandle oldHandle = loader.EnqueueSuccess("old");
+            var backend = new AddressablesCardContentBackend("C:/tmp/card-content-review", RuntimePlatform.WindowsPlayer, loader);
+            await backend.LoadActiveCatalogAsync(Version("old"), CancellationToken.None);
+            loader.ThrowOnNextRemove = oldHandle.Locator;
+
+            Assert.DoesNotThrow(() => backend.Dispose());
+            backend.Dispose();
+
+            Assert.That(oldHandle.ReleaseCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -342,14 +403,25 @@ namespace FYP.CardContent.Tests.EditMode
             }
 
             public bool ThrowOnNextRelease { get; set; }
+            public bool ThrowOnGetterAfterRelease { get; set; }
 
-            public bool Succeeded { get; set; }
+            public bool Succeeded
+            {
+                get { ThrowIfReleased(); return succeeded; }
+                set { succeeded = value; }
+            }
+            private bool succeeded;
 
-            public IResourceLocator Locator { get; private set; }
+            public IResourceLocator Locator
+            {
+                get { ThrowIfReleased(); return locator; }
+                private set { locator = value; }
+            }
+            private IResourceLocator locator;
 
             public Exception Error
             {
-                get { return Succeeded ? null : new InvalidOperationException("catalog failed"); }
+                get { ThrowIfReleased(); return Succeeded ? null : new InvalidOperationException("catalog failed"); }
             }
 
             public int ReleaseCount { get; private set; }
@@ -363,6 +435,14 @@ namespace FYP.CardContent.Tests.EditMode
                 }
 
                 ReleaseCount++;
+            }
+
+            private void ThrowIfReleased()
+            {
+                if (ThrowOnGetterAfterRelease && ReleaseCount > 0)
+                {
+                    throw new InvalidOperationException("released handle getter");
+                }
             }
         }
 

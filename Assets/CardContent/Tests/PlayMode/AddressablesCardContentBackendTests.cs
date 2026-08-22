@@ -225,6 +225,26 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator UnityCatalogBytesDownloader_persists_a_loopback_download_in_the_real_active_artifact_store()
+        {
+            byte[] catalogBytes = Encoding.UTF8.GetBytes("{\"locatorId\":\"loopback-catalog\"}");
+            string hash = CatalogArtifactHash.Compute(catalogBytes);
+            var store = new ActiveCatalogArtifactStore(Path.Combine(temporaryRoot, "catalogs"));
+            using (var server = new LoopbackHttpServer())
+            {
+                server.Add("/catalog.json", catalogBytes, "application/json");
+                Task<byte[]> download = new UnityCatalogBytesDownloader().DownloadAsync(server.UriFor("/catalog.json").AbsoluteUri, CancellationToken.None);
+                yield return Await(download);
+                store.Save(hash, download.Result);
+            }
+
+            Assert.That(store.TryRead(hash, out byte[] saved), Is.True);
+            Assert.That(saved, Is.EqualTo(catalogBytes));
+            Assert.That(store.GetUri(hash).IsFile, Is.True);
+            Assert.That(File.Exists(store.GetUri(hash).LocalPath), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ActivateCatalogAsync_SwitchesOnlyAfterSuccessfulLoadAndReleasesOwnedHandles()
         {
             var loader = new FakeCatalogLoader();

@@ -11,28 +11,31 @@ namespace FYP.CardContent
 
         public Uri GetManifestUri()
         {
-            switch (Platform)
+            return GetManifestUri(Platform);
+        }
+
+        internal static Uri GetManifestUri(RuntimePlatform platform)
+        {
+            switch (NormalizePlatform(platform))
             {
                 case RuntimePlatform.Android: return new Uri(AndroidManifest);
-                case RuntimePlatform.WindowsPlayer:
-                case RuntimePlatform.WindowsEditor: return new Uri(WindowsManifest);
+                case RuntimePlatform.WindowsPlayer: return new Uri(WindowsManifest);
+                default: throw new InvalidOperationException("Normalized platform is not supported.");
+            }
+        }
+
+        internal static RuntimePlatform NormalizePlatform(RuntimePlatform platform)
+        {
+            switch (platform)
+            {
+                case RuntimePlatform.WindowsEditor:
+                case RuntimePlatform.WindowsPlayer: return RuntimePlatform.WindowsPlayer;
+                case RuntimePlatform.Android: return RuntimePlatform.Android;
                 default: throw new PlatformNotSupportedException("Remote card content only supports Android and Windows.");
             }
         }
 
-        public RuntimePlatform Platform
-        {
-            get
-            {
-                switch (Application.platform)
-                {
-                    case RuntimePlatform.WindowsEditor:
-                    case RuntimePlatform.WindowsPlayer: return RuntimePlatform.WindowsPlayer;
-                    case RuntimePlatform.Android: return RuntimePlatform.Android;
-                    default: throw new PlatformNotSupportedException("Remote card content only supports Android and Windows.");
-                }
-            }
-        }
+        public RuntimePlatform Platform { get { return NormalizePlatform(Application.platform); } }
 
         public bool IsCarrierDataNetwork
         {

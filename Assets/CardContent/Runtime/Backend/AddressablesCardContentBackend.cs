@@ -60,6 +60,7 @@ namespace FYP.CardContent
 
         public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)
         {
+            ThrowIfDisposed();
             if (version == null)
             {
                 throw new ArgumentNullException(nameof(version));
@@ -219,6 +220,7 @@ namespace FYP.CardContent
 
         public async Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken)
         {
+            ThrowIfDisposed();
             if (manifest == null)
             {
                 throw new ArgumentNullException(nameof(manifest));

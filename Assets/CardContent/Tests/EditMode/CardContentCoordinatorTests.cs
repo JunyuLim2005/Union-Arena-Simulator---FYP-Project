@@ -258,6 +258,119 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(result.ErrorMessage, Does.Contain("Could not clear invalid"));
         }
 
+        [Test]
+        public async Task EnsureReadyAsync_clears_an_orphaned_manifest_snapshot_before_first_install_failure()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(FailureManifest(CardContentBackendStatus.NetworkFailure));
+            var versions = new FakeActiveContentStore();
+            var snapshots = new FakeActiveManifestStore { Active = Manifest("orphan") };
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
+            Assert.That(versions.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_clears_identity_mismatched_snapshot_before_fallback()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(FailureManifest(CardContentBackendStatus.NetworkFailure));
+            var versions = new FakeActiveContentStore { Active = Version("v1") };
+            var snapshots = new FakeActiveManifestStore { Active = Manifest("v2") };
+
+            CardContentResult result = await new CardContentCoordinator(backend, versions, snapshots, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
+            Assert.That(versions.ClearCallCount, Is.EqualTo(1));
+            Assert.That(snapshots.ClearCallCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_counts_only_missing_bundles_in_aggregate_download_progress()
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("cached", 100), Bundle("missing", 200));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], true);
+            backend.EnqueueCached(manifest.Bundles[1], false);
+            backend.EnqueueStage(CardContentBackendResult.Success(), new CardDownloadProgress(100, 200));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            var values = new List<CardContentProgress>();
+
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), new CollectingProgress<CardContentProgress>(values), CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.Ready));
+            Assert.That(values.Where(value => value.State == CardContentState.Downloading).Select(value => value.TotalBytes), Is.All.EqualTo(200));
+            Assert.That(values.Last(value => value.State == CardContentState.Downloading).DownloadedBytes, Is.EqualTo(200));
+        }
+
+        [TestCase(3, CardContentState.InsufficientSpace)]
+        [TestCase(4, CardContentState.Ready)]
+        public async Task EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up(long availableBytes, CardContentState expected)
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("a", 1), Bundle("b", 1));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], false);
+            backend.EnqueueCached(manifest.Bundles[1], false);
+            if (expected == CardContentState.Ready)
+            {
+                backend.EnqueueStage(CardContentBackendResult.Success());
+                backend.EnqueueStage(CardContentBackendResult.Success());
+                backend.EnqueueActivate(CardContentBackendResult.Success());
+            }
+
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment { AvailableBytes = availableBytes }).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_treats_overflowing_space_requirements_as_insufficient()
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("huge", long.MaxValue));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], false);
+
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.InsufficientSpace));
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_activates_an_empty_manifest_without_download_progress()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            var values = new List<CardContentProgress>();
+
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), new CollectingProgress<CardContentProgress>(values), CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.Ready));
+            Assert.That(values.Any(value => value.State == CardContentState.Downloading), Is.False);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task EnsureReadyAsync_stage_or_activation_cancellation_is_retryable(bool cancelDuringStage)
+        {
+            CardContentManifest manifest = Manifest("v2", Bundle("a", 1));
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+            backend.EnqueueCached(manifest.Bundles[0], false);
+            backend.EnqueueStage(cancelDuringStage ? Failure(CardContentBackendStatus.Cancelled) : CardContentBackendResult.Success());
+            if (!cancelDuringStage) backend.EnqueueActivate(Failure(CardContentBackendStatus.Cancelled));
+
+            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore(), new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+        }
+
         private static CardContentCoordinator Coordinator(FakeCardContentBackend backend, FakeActiveContentStore store, FakeRuntimeEnvironment environment)
         {
             return new CardContentCoordinator(backend, store, new FakeActiveManifestStore { Active = store.Active == null ? null : Manifest(store.Active.ContentVersion) }, environment);
@@ -388,6 +501,41 @@ namespace FYP.CardContent.Tests.EditMode
     public sealed class CardContentBootstrapperTests
     {
         [Test]
+        public async Task Retry_serializes_generations_and_disposes_each_operation_source_once()
+        {
+            CardContentManifest manifest = BootstrapManifest();
+            var backend = new FakeCardContentBackend();
+            for (int index = 0; index < 2; index++)
+            {
+                backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
+                backend.EnqueueCached(manifest.Bundles[0], false);
+                backend.EnqueueStage(CardContentBackendResult.Success());
+                backend.EnqueueActivate(CardContentBackendResult.Success());
+            }
+            var sources = new List<TrackingOperationCancellation>();
+            GameObject gameObject = new GameObject("card-content-bootstrapper-source-test");
+            try
+            {
+                CardContentBootstrapper bootstrapper = gameObject.AddComponent<CardContentBootstrapper>();
+                bootstrapper.ConfigureForTests(
+                    new CardContentCoordinator(backend, new BootstrapStore(), new BootstrapManifestStore(), new BootstrapEnvironment()),
+                    () => { var source = new TrackingOperationCancellation(); sources.Add(source); return source; });
+
+                bootstrapper.Retry();
+                await bootstrapper.CurrentOperation;
+                bootstrapper.Retry();
+                await bootstrapper.CurrentOperation;
+
+                Assert.That(sources, Has.Count.EqualTo(2));
+                Assert.That(sources.Select(source => source.DisposeCallCount), Is.All.EqualTo(1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public async Task ConfirmMobileData_retries_the_waiting_operation_with_consent()
         {
             CardContentManifest manifest = BootstrapManifest();
@@ -486,6 +634,16 @@ namespace FYP.CardContent.Tests.EditMode
             public Task<CardContentBackendResult> StageBundleAsync(CardBundleRecord record, IProgress<CardDownloadProgress> progress, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public void Dispose() { }
+        }
+
+        private sealed class TrackingOperationCancellation : IOperationCancellation
+        {
+            private readonly CancellationTokenSource source = new CancellationTokenSource();
+            public int DisposeCallCount { get; private set; }
+            public CancellationToken Token { get { return source.Token; } }
+            public bool IsCancellationRequested { get { return source.IsCancellationRequested; } }
+            public void Cancel() { source.Cancel(); }
+            public void Dispose() { DisposeCallCount++; source.Dispose(); }
         }
     }
 }

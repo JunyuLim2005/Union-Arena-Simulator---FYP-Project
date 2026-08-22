@@ -13,7 +13,8 @@ namespace FYP.CardContent
 
         private ICardContentBackend backend;
         private CardContentCoordinator coordinator;
-        private CancellationTokenSource operationCancellation;
+        private IOperationCancellation operationCancellation;
+        private Func<IOperationCancellation> cancellationFactory = () => new OperationCancellation();
         private Task runningOperation = Task.CompletedTask;
         private int requestedGeneration;
         private int activeGeneration;
@@ -48,18 +49,18 @@ namespace FYP.CardContent
 
         private async Task StartGenerationAsync(int generation)
         {
-            CancellationTokenSource previous = operationCancellation;
+            IOperationCancellation previous = operationCancellation;
             if (previous != null) previous.Cancel();
             await runningOperation;
             if (destroyed || generation != requestedGeneration) return;
 
-            operationCancellation = new CancellationTokenSource();
+            operationCancellation = cancellationFactory();
             activeGeneration = generation;
             runningOperation = RunAsync(generation, operationCancellation);
             await runningOperation;
         }
 
-        private async Task RunAsync(int generation, CancellationTokenSource source)
+        private async Task RunAsync(int generation, IOperationCancellation source)
         {
             try
             {
@@ -97,9 +98,10 @@ namespace FYP.CardContent
             return coordinator;
         }
 
-        internal void ConfigureForTests(CardContentCoordinator replacement)
+        internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null)
         {
             coordinator = replacement ?? throw new ArgumentNullException(nameof(replacement));
+            cancellationFactory = replacementCancellationFactory ?? (() => new OperationCancellation());
         }
 
         private void OnDestroy()
@@ -117,5 +119,21 @@ namespace FYP.CardContent
             public UnityProgress(UnityEvent<CardContentProgress> target, Func<bool> isCurrent) { this.target = target; this.isCurrent = isCurrent; }
             public void Report(CardContentProgress value) { if (isCurrent()) target.Invoke(value); }
         }
+    }
+
+    internal interface IOperationCancellation : IDisposable
+    {
+        CancellationToken Token { get; }
+        bool IsCancellationRequested { get; }
+        void Cancel();
+    }
+
+    internal sealed class OperationCancellation : IOperationCancellation
+    {
+        private readonly CancellationTokenSource source = new CancellationTokenSource();
+        public CancellationToken Token { get { return source.Token; } }
+        public bool IsCancellationRequested { get { return source.IsCancellationRequested; } }
+        public void Cancel() { source.Cancel(); }
+        public void Dispose() { source.Dispose(); }
     }
 }

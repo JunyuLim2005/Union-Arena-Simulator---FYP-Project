@@ -31,6 +31,12 @@ namespace FYP.CardContent
 
             ActiveContentVersion active = store.Load();
             CardContentManifest activeManifest = manifestStore.Load(environment.Platform);
+            if (active == null && activeManifest != null)
+            {
+                string orphanClearError;
+                if (!TryClearActiveRecords(out orphanClearError)) return Failure(progress, CardContentState.RetryableFailure, orphanClearError);
+                activeManifest = null;
+            }
             bool canUseOldVersion = IsCompleteActiveInstall(active, activeManifest);
             if (active != null && !canUseOldVersion)
             {

@@ -1,0 +1,121 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FYP.CardContent
+{
+    public sealed class CardArtBinder : MonoBehaviour
+    {
+        private static readonly CardSpriteProvider SharedProvider = new CardSpriteProvider();
+
+        [SerializeField] private Sprite placeholder;
+
+        private CardSpriteLease currentLease;
+        private CancellationTokenSource bindCancellation;
+        private CardSpriteProvider provider;
+        private int requestVersion;
+
+        public void Bind(Image image, string address)
+        {
+            if (image == null)
+            {
+                throw new ArgumentNullException(nameof(image));
+            }
+
+            image.sprite = placeholder;
+            int version = unchecked(++requestVersion);
+            CancelPendingRequest();
+            ReleaseCurrentLease();
+
+            if (string.IsNullOrWhiteSpace(address) || address == "-")
+            {
+                return;
+            }
+
+            var cancellation = new CancellationTokenSource();
+            bindCancellation = cancellation;
+            _ = BindLoadedSpriteAsync(image, address, version, cancellation);
+        }
+
+        private async Task BindLoadedSpriteAsync(
+            Image image,
+            string address,
+            int version,
+            CancellationTokenSource cancellation)
+        {
+            CardSpriteLease lease = null;
+            try
+            {
+                lease = await (provider ?? SharedProvider).AcquireAsync(address, cancellation.Token);
+                if (cancellation.IsCancellationRequested || version != requestVersion || image == null || this == null)
+                {
+                    return;
+                }
+
+                currentLease?.Dispose();
+                currentLease = lease;
+                image.sprite = lease.Sprite;
+                lease = null;
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+            finally
+            {
+                lease?.Dispose();
+                if (ReferenceEquals(bindCancellation, cancellation))
+                {
+                    bindCancellation = null;
+                    cancellation.Dispose();
+                }
+            }
+        }
+
+        private void OnDisable()
+        {
+            CancelAndRelease();
+        }
+
+        private void OnDestroy()
+        {
+            CancelAndRelease();
+        }
+
+        private void CancelAndRelease()
+        {
+            unchecked
+            {
+                requestVersion++;
+            }
+
+            CancelPendingRequest();
+            ReleaseCurrentLease();
+        }
+
+        private void CancelPendingRequest()
+        {
+            CancellationTokenSource cancellation = bindCancellation;
+            bindCancellation = null;
+            if (cancellation == null)
+            {
+                return;
+            }
+
+            cancellation.Cancel();
+            cancellation.Dispose();
+        }
+
+        private void ReleaseCurrentLease()
+        {
+            CardSpriteLease lease = currentLease;
+            currentLease = null;
+            lease?.Dispose();
+        }
+    }
+}

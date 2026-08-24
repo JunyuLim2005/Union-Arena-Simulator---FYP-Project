@@ -42,6 +42,17 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public void ParseAndValidate_RejectsBundleUrlWhoseFinalFileNameDiffersByCase()
+        {
+            string json = ManifestWithBundles(Bundle("cards-windows.bundle", 42))
+                .Replace("/cards-windows.bundle\"", "/CARDS-WINDOWS.BUNDLE\"");
+
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(json, RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains("Bundles[0].Url"));
+        }
+
+        [Test]
         public void ParseAndValidate_RejectsNegativeBundleSize()
         {
             string json = ManifestWithBundles(Bundle("cards.bundle", -1));

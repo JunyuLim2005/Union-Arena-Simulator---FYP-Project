@@ -79,6 +79,49 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(() => CardContentManifestBuilder.ValidateTag(tag), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("tag"));
         }
 
+        [Test]
+        public void RewriteRemoteBundleInternalIds_rewrites_every_catalog_bundle_to_a_platform_unique_release_name()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string catalog = Write(source, "catalog.json", System.Text.Encoding.UTF8.GetBytes(
+                "{\"m_InternalIds\":[\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP/releases/download/tag/shared.bundle\",\"{UnityEngine.AddressableAssets.Addressables.RuntimePath}/local.bundle\"]}"));
+            string cards = Write(source, "cards.bundle", new byte[] { 1 });
+            string shared = Write(source, "shared.bundle", new byte[] { 2 });
+
+            CardContentManifestBundleInput[] rewritten = CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
+                catalog,
+                "WindowsPlayer",
+                "https://github.com/JunyuLim2005/FYP/releases/download/tag/",
+                Inputs(cards, shared)).ToArray();
+
+            Assert.That(rewritten.Select(bundle => bundle.PublishedName), Is.EqualTo(new[] { "windows-cards.bundle", "windows-shared.bundle" }));
+            string json = File.ReadAllText(catalog);
+            Assert.That(json, Does.Contain("/windows-cards.bundle\""));
+            Assert.That(json, Does.Contain("/windows-shared.bundle\""));
+            Assert.That(json, Does.Contain("RuntimePath}/local.bundle"));
+        }
+
+        [Test]
+        public void RewriteRemoteBundleInternalIds_fails_closed_for_missing_ambiguous_or_local_catalog_references()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string bundle = Write(source, "cards.bundle", new byte[] { 1 });
+            string baseUrl = "https://github.com/JunyuLim2005/FYP/releases/download/tag/";
+
+            foreach (string internalIds in new[]
+            {
+                "[]",
+                "[\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\"]",
+                "[\"{UnityEngine.AddressableAssets.Addressables.RuntimePath}/cards.bundle\"]"
+            })
+            {
+                string catalog = Write(source, Guid.NewGuid().ToString("N") + ".json", System.Text.Encoding.UTF8.GetBytes("{\"m_InternalIds\":" + internalIds + "}"));
+                Assert.That(
+                    () => CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(catalog, "Android", baseUrl, Inputs(bundle)),
+                    Throws.TypeOf<InvalidOperationException>());
+            }
+        }
+
         private static string Write(string root, string name, byte[] bytes)
         {
             Directory.CreateDirectory(root);

@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository,
     [Parameter(Mandatory = $true)][string]$PublishRoot,
     [switch]$ValidateOnly,
-    [string]$GhExecutable = 'gh'
+    [string]$GhExecutable = 'gh',
+    [scriptblock]$PublicDownloadCommand
 )
 
 Set-StrictMode -Version Latest
@@ -72,6 +73,11 @@ function Assert-SafeFileName([string]$Name, [string]$Context) {
         $Name.EndsWith('.') -or $Name.EndsWith(' ') -or $Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
         Fail "$Context must be a safe single file name."
     }
+    foreach ($character in $Name.ToCharArray()) {
+        if ([int][char]$character -lt 32 -or '<>:"|?*'.IndexOf($character) -ge 0) { Fail "$Context must be a safe single file name." }
+    }
+    $baseName = $Name.Split('.')[0].ToUpperInvariant()
+    if ($baseName -in @('CON','PRN','AUX','NUL') -or $baseName -match '^(COM|LPT)[1-9¹²³]$') { Fail "$Context must be a safe single file name." }
 }
 
 function Assert-ReleaseUrl([string]$Url, [string]$AssetName, [string]$ExpectedTag, [string]$ExpectedRepository, [string]$Context) {
@@ -124,6 +130,22 @@ function Invoke-Gh([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "gh $($Arguments -join ' ') failed with exit code $LASTEXITCODE." }
 }
 
+function Invoke-PublicDownload([string]$Uri, [string]$OutFile) {
+    $lastFailure = $null
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+        try {
+            if ($null -ne $PublicDownloadCommand) { & $PublicDownloadCommand $Uri $OutFile }
+            else { Invoke-WebRequest -Uri $Uri -OutFile $OutFile }
+            return
+        }
+        catch {
+            $lastFailure = $_
+            if ($attempt -lt 4) { Start-Sleep -Milliseconds (250 * [Math]::Pow(2, $attempt - 1)) }
+        }
+    }
+    throw "Public release verification download failed after 4 attempts for ${Uri}: $($lastFailure.Exception.Message)"
+}
+
 $root = [IO.Path]::GetFullPath($PublishRoot)
 if (-not (Test-Path -LiteralPath $root -PathType Container)) { Fail "PublishRoot does not exist: $root" }
 $windowsManifestPath = Join-Path $root 'content-manifest-windows.json'
@@ -149,19 +171,18 @@ if ($assets.Count -ne $releaseNames.Count) { Fail 'PublishRoot contains unexpect
 foreach ($asset in $assets) { if (-not $releaseNames.Contains([IO.Path]::GetFileName($asset))) { Fail "Unexpected release asset $asset." } }
 if ($ValidateOnly) { Write-Output 'Card content publish validation passed (ValidateOnly).'; return }
 
-$draftCreated = $false
+$releaseCreated = $false
 try {
     Invoke-Gh @('release','create',$Tag,'--repo',$Repository,'--title',$Tag,'--generate-notes','--draft')
-    $draftCreated = $true
+    $releaseCreated = $true
     Invoke-Gh (@('release','upload',$Tag,'--repo',$Repository) + $assets)
     Invoke-Gh @('release','edit',$Tag,'--repo',$Repository,'--draft=false')
-    $draftCreated = $false
 }
 catch {
     $publishFailure = $_
-    if ($draftCreated) {
+    if ($releaseCreated) {
         try { Invoke-Gh @('release','delete',$Tag,'--repo',$Repository,'--yes') }
-        catch { Write-Warning "Failed to delete incomplete draft release ${Tag}: $($_.Exception.Message)" }
+        catch { throw "Release publish failed and automatic release deletion also failed. Run 'gh release delete $Tag --repo $Repository --yes' after investigating. Original failure: $($publishFailure.Exception.Message). Cleanup failure: $($_.Exception.Message)" }
     }
     throw $publishFailure
 }
@@ -172,20 +193,30 @@ try {
     foreach ($suffix in @('windows','android')) {
         $manifestName = "content-manifest-$suffix.json"
         $manifestPath = Join-Path $temporary $manifestName
-        Invoke-WebRequest -Uri "https://github.com/$Repository/releases/latest/download/$manifestName" -OutFile $manifestPath
+        Invoke-PublicDownload -Uri "https://github.com/$Repository/releases/latest/download/$manifestName" -OutFile $manifestPath
         $platform = if ($suffix -eq 'windows') { 'WindowsPlayer' } else { 'Android' }
         $manifest = Read-JsonObject $manifestPath "public $platform manifest"
         Assert-Manifest $manifest $platform $temporary $Tag $Repository
         $catalogName = "catalog-$suffix.json"
         $catalogPath = Join-Path $temporary $catalogName
-        Invoke-WebRequest -Uri "https://github.com/$Repository/releases/download/$Tag/$catalogName" -OutFile $catalogPath
+        Invoke-PublicDownload -Uri "https://github.com/$Repository/releases/download/$Tag/$catalogName" -OutFile $catalogPath
         if ((Get-CatalogHash $catalogPath) -cne [string]$manifest.CatalogHash) { Fail "Public $platform catalog bytes do not match CatalogHash." }
         $sample = @($manifest.Bundles | Select-Object -First 1)
         if ($sample.Count -eq 0) { Fail "Public $platform manifest has no bundle to verify." }
         $bundlePath = Join-Path $temporary ([string]$sample[0].Name)
-        Invoke-WebRequest -Uri ([string]$sample[0].Url) -OutFile $bundlePath
+        Invoke-PublicDownload -Uri ([string]$sample[0].Url) -OutFile $bundlePath
         if ((Get-Item -LiteralPath $bundlePath).Length -ne [Int64]$sample[0].SizeBytes -or (Get-Sha256Hex $bundlePath) -cne [string]$sample[0].Sha256) { Fail "Public $platform sample bundle failed integrity verification." }
     }
+}
+catch {
+    $verificationFailure = $_
+    try {
+        Invoke-Gh @('release','delete',$Tag,'--repo',$Repository,'--yes')
+    }
+    catch {
+        throw "Public release verification failed and automatic release deletion also failed. Run 'gh release delete $Tag --repo $Repository --yes' after investigating. Original failure: $($verificationFailure.Exception.Message). Cleanup failure: $($_.Exception.Message)"
+    }
+    throw "Public release verification failed; the newly created release $Tag was deleted. Correct the payload and publish a new immutable tag. Failure: $($verificationFailure.Exception.Message)"
 }
 finally {
     if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }

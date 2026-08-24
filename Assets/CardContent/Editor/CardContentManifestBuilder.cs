@@ -11,14 +11,16 @@ namespace FYP.CardContent.Editor
 {
     public sealed class CardContentManifestBundleInput
     {
-        public CardContentManifestBundleInput(string sourcePath, string hash128)
+        public CardContentManifestBundleInput(string sourcePath, string hash128, string publishedName = null)
         {
             SourcePath = sourcePath;
             Hash128 = hash128;
+            PublishedName = string.IsNullOrWhiteSpace(publishedName) ? Path.GetFileName(sourcePath) : publishedName;
         }
 
         public string SourcePath { get; }
         public string Hash128 { get; }
+        public string PublishedName { get; }
     }
 
     public sealed class CardContentManifestBuildRequest
@@ -54,7 +56,7 @@ namespace FYP.CardContent.Editor
             string sourceRoot = Path.GetDirectoryName(Path.GetFullPath(request.CatalogSourcePath));
             string catalogPath = Path.GetFullPath(request.CatalogSourcePath);
             CardContentManifestBundleInput[] bundles = request.Bundles
-                .OrderBy(input => Path.GetFileName(input.SourcePath), StringComparer.Ordinal)
+                .OrderBy(input => input.PublishedName, StringComparer.Ordinal)
                 .ToArray();
             ValidateBundleInputs(bundles, sourceRoot);
 
@@ -68,7 +70,7 @@ namespace FYP.CardContent.Editor
             long totalBytes = 0;
             foreach (CardContentManifestBundleInput input in bundles)
             {
-                string name = Path.GetFileName(input.SourcePath);
+                string name = input.PublishedName;
                 if (!reservedNames.Add(name))
                 {
                     throw new InvalidOperationException("duplicate publish asset name: " + name);
@@ -103,7 +105,7 @@ namespace FYP.CardContent.Editor
             File.WriteAllBytes(Path.Combine(outputDirectory, catalogAssetName), catalogBytes);
             foreach (CardContentManifestBundleInput input in bundles)
             {
-                File.Copy(input.SourcePath, Path.Combine(outputDirectory, Path.GetFileName(input.SourcePath)), false);
+                File.Copy(input.SourcePath, Path.Combine(outputDirectory, input.PublishedName), false);
             }
 
             string manifestJson = JsonConvert.SerializeObject(manifest, Formatting.None);
@@ -154,7 +156,7 @@ namespace FYP.CardContent.Editor
                 string fullPath = Path.GetFullPath(input.SourcePath);
                 if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("bundle source is outside the catalog build root: " + fullPath);
-                string name = Path.GetFileName(fullPath);
+                string name = input.PublishedName;
                 if (!IsSafeFileName(name)) throw new InvalidOperationException("bundle has an unsafe publish asset name: " + name);
                 if (!names.Add(name)) throw new InvalidOperationException("duplicate bundle publish asset name: " + name);
                 if (string.IsNullOrEmpty(input.Hash128) || !Hash128Pattern.IsMatch(input.Hash128))
@@ -179,13 +181,29 @@ namespace FYP.CardContent.Editor
             }
         }
 
-        private static bool IsSafeFileName(string name)
+        internal static bool IsSafeFileName(string name)
         {
             return !string.IsNullOrWhiteSpace(name) &&
                    !Path.IsPathRooted(name) &&
                    name.IndexOf('/') < 0 && name.IndexOf('\\') < 0 &&
                    name.IndexOf("..", StringComparison.Ordinal) < 0 &&
-                   name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+                   !name.EndsWith(".", StringComparison.Ordinal) &&
+                   !name.EndsWith(" ", StringComparison.Ordinal) &&
+                   name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+                   !IsWindowsReservedDeviceName(name.Split('.')[0]);
+        }
+
+        private static bool IsWindowsReservedDeviceName(string baseName)
+        {
+            string upper = baseName.ToUpperInvariant();
+            if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL") return true;
+            if ((upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal)) && upper.Length == 4)
+            {
+                char suffix = upper[3];
+                return (suffix >= '1' && suffix <= '9') || suffix == '¹' || suffix == '²' || suffix == '³';
+            }
+
+            return false;
         }
 
         private static string AppendDirectorySeparator(string path)

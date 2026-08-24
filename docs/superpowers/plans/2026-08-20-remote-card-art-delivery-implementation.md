@@ -39,7 +39,7 @@
 - `Assets/CardContent/Tests/EditMode/*`：纯逻辑、协调器、缓存与 Editor 测试。
 - `Assets/CardContent/Tests/PlayMode/*`：绑定器和启动场景测试。
 - `Assets/Scenes/Card Content Bootstrap.unity`：玩家第一场景。
-- `tools/publish-card-content.ps1`：创建并验证 GitHub Release。
+- `Tools/publish-card-content.ps1`：创建并验证 GitHub Release。
 
 ### Task 1：建立 Addressables 与可测试程序集边界
 
@@ -466,7 +466,7 @@ git commit -m "feat: add first-launch card download scene"
 - 创建：`Assets/CardContent/Editor/CardContentPublisher.cs`
 - 创建：`Assets/CardContent/Editor/CardContentManifestBuilder.cs`
 - 创建：`Assets/CardContent/Tests/EditMode/CardContentManifestBuilderTests.cs`
-- 创建：`tools/publish-card-content.ps1`
+- 创建：`Tools/publish-card-content.ps1`
 - 创建：`docs/card-content-publishing.md`
 
 **接口：**
@@ -489,13 +489,13 @@ git commit -m "feat: add first-launch card download scene"
 
 ```powershell
 & $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-v2026.08.20.1 -logFile Logs/card-content-build.log
-.\tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
 ```
 
 - [ ] **Step 5：运行测试并提交**
 
 ```powershell
-git add Assets/CardContent tools/publish-card-content.ps1 docs/card-content-publishing.md
+git add Assets/CardContent Tools/publish-card-content.ps1 docs/card-content-publishing.md
 git commit -m "feat: build and publish card content releases"
 ```
 

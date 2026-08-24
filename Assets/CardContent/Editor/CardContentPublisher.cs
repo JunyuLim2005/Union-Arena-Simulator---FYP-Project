@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
 using UnityEditor.AddressableAssets.Settings;
+using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEngine;
 
 namespace FYP.CardContent.Editor
@@ -37,9 +37,14 @@ namespace FYP.CardContent.Editor
             BuildTargetGroup originalTargetGroup = EditorUserBuildSettings.selectedBuildTargetGroup;
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
             string originalProfileId = settings.activeProfileId;
+            string originalRemoteBuildPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteBuildPath);
             string originalRemoteLoadPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteLoadPath);
+            bool originalBuildRemoteCatalog = settings.BuildRemoteCatalog;
+            ProfileValueReference originalRemoteCatalogBuildPath = settings.RemoteCatalogBuildPath;
+            ProfileValueReference originalRemoteCatalogLoadPath = settings.RemoteCatalogLoadPath;
             try
             {
+                ConfigureRemoteCatalog(settings);
                 CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
                 BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
                 BuildPlatform(settings, tag, BuildTarget.Android, BuildTargetGroup.Android, "Android", stagingRoot);
@@ -51,6 +56,10 @@ namespace FYP.CardContent.Editor
                 try
                 {
                     settings.activeProfileId = originalProfileId;
+                    settings.BuildRemoteCatalog = originalBuildRemoteCatalog;
+                    settings.RemoteCatalogBuildPath = originalRemoteCatalogBuildPath;
+                    settings.RemoteCatalogLoadPath = originalRemoteCatalogLoadPath;
+                    settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteBuildPath, originalRemoteBuildPath);
                     settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteLoadPath, originalRemoteLoadPath);
                     AssetDatabase.SaveAssets();
                     if (EditorUserBuildSettings.activeBuildTarget != originalTarget)
@@ -83,37 +92,49 @@ namespace FYP.CardContent.Editor
             if (string.IsNullOrWhiteSpace(result.RemoteCatalogJsonFilePath) || !File.Exists(result.RemoteCatalogJsonFilePath))
                 throw new InvalidOperationException("Addressables did not produce a remote catalog for " + platform + ".");
 
+            string releaseBaseUrl = ReleaseBaseUrl(tag);
             CardContentManifestBundleInput[] bundles = result.AssetBundleBuildResults
-                .Where(bundle => bundle != null && bundle.SourceAssetGroup != null &&
-                                 bundle.SourceAssetGroup.Name.StartsWith("cards-", StringComparison.OrdinalIgnoreCase))
+                .Where(bundle => IsRemoteBundle(settings, bundle, releaseBaseUrl))
                 .Select(bundle => new CardContentManifestBundleInput(bundle.FilePath, bundle.Hash))
                 .ToArray();
             if (bundles.Length == 0)
-                throw new InvalidOperationException("Addressables catalog has no card bundles for " + platform + ".");
-            EnsureCatalogReferencesAllBundles(result.RemoteCatalogJsonFilePath, bundles, platform);
+                throw new InvalidOperationException("Addressables build produced no remote bundle results for " + platform + ".");
+            bundles = CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
+                result.RemoteCatalogJsonFilePath,
+                platform,
+                releaseBaseUrl,
+                bundles).ToArray();
 
             string platformStage = Path.Combine(stagingRoot, platform);
             CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
                 tag, platform, result.RemoteCatalogJsonFilePath, bundles, platformStage));
         }
 
-        private static void EnsureCatalogReferencesAllBundles(string catalogPath, IEnumerable<CardContentManifestBundleInput> bundles, string platform)
+        private static void ConfigureRemoteCatalog(AddressableAssetSettings settings)
         {
-            string catalog = Encoding.UTF8.GetString(File.ReadAllBytes(catalogPath));
-            foreach (CardContentManifestBundleInput bundle in bundles)
-            {
-                string fileName = Path.GetFileName(bundle.SourcePath);
-                if (catalog.IndexOf(fileName, StringComparison.Ordinal) < 0)
-                    throw new InvalidOperationException("The " + platform + " catalog does not reference card bundle " + fileName + ".");
-            }
+            settings.BuildRemoteCatalog = true;
+            settings.RemoteCatalogBuildPath = new ProfileValueReference();
+            settings.RemoteCatalogBuildPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteBuildPath);
+            settings.RemoteCatalogLoadPath = new ProfileValueReference();
+            settings.RemoteCatalogLoadPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteLoadPath);
+        }
+
+        private static bool IsRemoteBundle(AddressableAssetSettings settings, AddressablesPlayerBuildResult.BundleBuildResult bundle, string releaseBaseUrl)
+        {
+            if (bundle == null || bundle.SourceAssetGroup == null || string.IsNullOrWhiteSpace(bundle.FilePath) || !File.Exists(bundle.FilePath)) return false;
+            BundledAssetGroupSchema schema = bundle.SourceAssetGroup.GetSchema<BundledAssetGroupSchema>();
+            if (schema == null) return false;
+            string loadPath = schema.LoadPath.GetValue(settings);
+            return loadPath != null && string.Equals(loadPath, releaseBaseUrl, StringComparison.Ordinal);
+        }
+
+        private static string ReleaseBaseUrl(string tag)
+        {
+            return "https://github.com/" + Repository + "/releases/download/" + tag + "/";
         }
 
         private static void PublishStagingAtomically(string stagingRoot, string publishRoot)
         {
-            string windowsCatalog = Path.Combine(stagingRoot, "WindowsPlayer", CardContentManifestBuilder.CatalogAssetName("WindowsPlayer"));
-            string androidCatalog = Path.Combine(stagingRoot, "Android", CardContentManifestBuilder.CatalogAssetName("Android"));
-            if (File.Exists(windowsCatalog) && File.Exists(androidCatalog) && File.ReadAllBytes(windowsCatalog).SequenceEqual(File.ReadAllBytes(androidCatalog)))
-                throw new InvalidOperationException("Windows and Android catalogs are byte-identical; refusing a cross-platform release.");
             string releaseStage = Path.Combine(stagingRoot, "release");
             Directory.CreateDirectory(releaseStage);
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -124,7 +145,7 @@ namespace FYP.CardContent.Editor
                 foreach (string source in Directory.GetFiles(platformStage, "*", SearchOption.TopDirectoryOnly).OrderBy(path => path, StringComparer.Ordinal))
                 {
                     string name = Path.GetFileName(source);
-                    if (!names.Add(name)) throw new InvalidOperationException("Windows and Android cannot share release asset name: " + name);
+                    if (!names.Add(name)) throw new InvalidOperationException("Release asset name collision: " + name);
                     File.Copy(source, Path.Combine(releaseStage, name), false);
                 }
             }

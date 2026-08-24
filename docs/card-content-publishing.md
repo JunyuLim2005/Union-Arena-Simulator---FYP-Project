@@ -10,7 +10,7 @@ Run this from the repository root after the card source images have been migrate
 & $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-v2026.08.20.1 -logFile Logs/card-content-build.log
 ```
 
-`BuildAll` builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It configures the remote card groups, sets the active Addressables profile's `RemoteLoadPath` to the immutable tag URL, runs a full Addressables content build for each platform, and restores the original Editor target and profile afterwards.
+`BuildAll` builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It temporarily enables Addressables remote-catalog output and binds both remote-catalog paths to the configured remote profile variables, then sets the active profile's `RemoteLoadPath` to the immutable tag URL. It restores the original target, active profile, remote profile values, and remote-catalog settings even when either build fails.
 
 The payload is written atomically to:
 
@@ -26,25 +26,25 @@ CardContentPublish/cards-v2026.08.20.1/
 
 The fixed manifest names are the only `releases/latest/download` discovery assets. Everything inside either manifest points to `releases/download/<tag>/…`, never to `latest`. `CatalogHash` is SHA-256 of the exact published catalog bytes, truncated to its first 16 bytes and written as 32 lowercase hexadecimal characters. It is deliberately not the Addressables `.hash` file value.
 
-The publisher stages both platforms first and moves the merged payload into place only after both builds succeed. A pre-existing `CardContentPublish/<tag>` is an error; do not remove it to reuse a tag.
+The publisher parses the actual remote Addressables catalog `m_InternalIds` and requires an exact one-to-one mapping to every remote build result, including shared bundles and dependencies. Unknown, missing, duplicate, or local/dynamic references fail closed. Before copying, it prefixes every published bundle name with `windows-` or `android-` and rewrites the corresponding catalog internal IDs, so the two platform payloads can be merged without changing card groups or addresses. A pre-existing `CardContentPublish/<tag>` is an error; do not remove it to reuse a tag.
 
 ## Validate and publish
 
 First validate the payload without creating a release. This still checks `gh auth status`; it is a useful dry run before the permanent operation.
 
 ```powershell
-.\tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1 -ValidateOnly
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1 -ValidateOnly
 ```
 
 Publish only after validation succeeds:
 
 ```powershell
-.\tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
 ```
 
 Before upload, the script strictly parses both manifests and checks every referenced local catalog and bundle: exact field set, platform and tag, immutable URL, safe/unique file name, size, SHA-256, Hash128 shape, checked total bytes, and catalog-byte hash. It also rejects a release root with unexpected files or a bundle asset name shared by Windows and Android.
 
-The script creates the release as a draft, uploads all assets, then publishes it. If creation or upload fails, it removes the incomplete draft rather than letting a partial release become `latest`. After publication it uses unauthenticated `Invoke-WebRequest` calls to download both `latest` manifests, both tag-pinned catalogs, and one bundle from each platform. It verifies catalog hash and sampled bundle size/SHA-256 again. Do not add authorization headers to this public-access check.
+The script creates the release as a draft, uploads all assets, then publishes it. If creation or upload fails, it removes the newly created release rather than letting a partial release become `latest`. After publication it uses unauthenticated public downloads, with bounded exponential retry for release propagation, to fetch both `latest` manifests, both tag-pinned catalogs, and one bundle from each platform. It verifies catalog hash and sampled bundle size/SHA-256 again. If that public verification exhausts its retries, the script deletes the new release and reports the manual deletion command if that cleanup also fails. Do not add authorization headers to this public-access check.
 
 The script contains no GitHub token. Authenticate `gh` independently (for example `gh auth login`) and use a repository secret only in CI configuration, never in this repository or command line history.
 
@@ -61,5 +61,5 @@ To roll back, create a **new** tag (for example `cards-v2026.08.20.2-rollback.1`
 The PowerShell test uses a fake `gh` command and `-ValidateOnly`; it makes no GitHub calls:
 
 ```powershell
-.\tools\tests\publish-card-content.tests.ps1
+.\Tools\tests\publish-card-content.tests.ps1
 ```

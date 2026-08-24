@@ -141,7 +141,7 @@ namespace FYP.CardContent
                     throw Invalid("Bundles", "contains duplicate bundle names under Windows/Android case-insensitive semantics.");
                 }
 
-                ValidateImmutableReleaseUrl(bundle.Url, prefix + "Url", manifest.ContentVersion);
+                ValidateImmutableReleaseUrl(bundle.Url, prefix + "Url", manifest.ContentVersion, bundle.Name);
                 if (bundle.SizeBytes < 0)
                 {
                     throw Invalid(prefix + "SizeBytes", "cannot be negative.");
@@ -290,7 +290,7 @@ namespace FYP.CardContent
             return bundleIndex.HasValue ? "Bundles[" + bundleIndex.Value + "]." + field : field;
         }
 
-        private static void ValidateImmutableReleaseUrl(string url, string field, string contentVersion)
+        private static void ValidateImmutableReleaseUrl(string url, string field, string contentVersion, string expectedFileName = null)
         {
             Uri uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
@@ -327,6 +327,15 @@ namespace FYP.CardContent
             if (!hasContentVersion)
             {
                 throw Invalid(field, "must contain ContentVersion as an exact path segment.");
+            }
+
+            if (expectedFileName != null)
+            {
+                string[] segments = escapedPath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+                if (segments.Length == 0 || !string.Equals(segments[segments.Length - 1], expectedFileName, StringComparison.Ordinal))
+                {
+                    throw Invalid(field, "must end with the exact case-sensitive bundle file name.");
+                }
             }
         }
 

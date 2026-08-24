@@ -172,8 +172,31 @@ namespace FYP.CardContent.Tests.PlayMode
                 Is.EqualTo(new[] { "UA Network Bootstrap" }));
         }
 
+        [UnityTest]
+        public IEnumerator ExitButtonInvokesInjectedHandlerOnceAndRespectsLifecycle()
+        {
+            int exitCount = 0;
+            ViewFixture fixture = CreateView(() => 1,
+                exitHandler: () => exitCount++);
+
+            fixture.Exit.onClick.Invoke();
+            Assert.That(exitCount, Is.EqualTo(1));
+
+            fixture.View.gameObject.SetActive(false);
+            fixture.Exit.onClick.Invoke();
+            Assert.That(exitCount, Is.EqualTo(1),
+                "A disabled view must not retain its Exit listener.");
+
+            fixture.View.gameObject.SetActive(true);
+            fixture.Exit.onClick.Invoke();
+            Assert.That(exitCount, Is.EqualTo(2),
+                "Re-enabling must register exactly one Exit listener.");
+
+            yield return null;
+        }
+
         private ViewFixture CreateView(Func<double> clock,
-            Action<string> sceneLoader = null)
+            Action<string> sceneLoader = null, Action exitHandler = null)
         {
             var bootstrapperHost = new GameObject("Bootstrapper");
             bootstrapperHost.SetActive(false);
@@ -206,10 +229,11 @@ namespace FYP.CardContent.Tests.PlayMode
             SetField(view, "confirmButton", confirm);
             SetField(view, "retryButton", retry);
             SetField(view, "exitButton", exit);
-            view.ConfigureForTests(sceneLoader ?? (_ => { }), () => { }, clock);
+            view.ConfigureForTests(sceneLoader ?? (_ => { }),
+                exitHandler ?? (() => { }), clock);
             root.SetActive(true);
             return new ViewFixture(view, bootstrapper, status, bundle, bytes,
-                speed, slider);
+                speed, slider, exit);
         }
 
         private static TMP_Text CreateText(Transform parent, string name)
@@ -249,7 +273,8 @@ namespace FYP.CardContent.Tests.PlayMode
         {
             public ViewFixture(CardDownloadView view,
                 CardContentBootstrapper bootstrapper, TMP_Text status,
-                TMP_Text bundle, TMP_Text bytes, TMP_Text speed, Slider slider)
+                TMP_Text bundle, TMP_Text bytes, TMP_Text speed, Slider slider,
+                Button exit)
             {
                 View = view;
                 Bootstrapper = bootstrapper;
@@ -258,6 +283,7 @@ namespace FYP.CardContent.Tests.PlayMode
                 Bytes = bytes;
                 Speed = speed;
                 Slider = slider;
+                Exit = exit;
             }
 
             public CardDownloadView View { get; }
@@ -267,6 +293,7 @@ namespace FYP.CardContent.Tests.PlayMode
             public TMP_Text Bytes { get; }
             public TMP_Text Speed { get; }
             public Slider Slider { get; }
+            public Button Exit { get; }
         }
     }
 }

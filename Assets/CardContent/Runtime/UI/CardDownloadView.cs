@@ -24,7 +24,7 @@ namespace FYP.CardContent
 
         private Action<string> sceneLoader =
             scene => SceneManager.LoadSceneAsync(scene);
-        private Action quitHandler = Application.Quit;
+        private Action quitHandler = QuitApplication;
         private Func<double> clock = () => Time.realtimeSinceStartupAsDouble;
         private bool subscribed;
         private bool sceneLoadRequested;
@@ -157,6 +157,15 @@ namespace FYP.CardContent
         private void Exit()
         {
             quitHandler();
+        }
+
+        private static void QuitApplication()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         internal void ConfigureForTests(Action<string> replacementSceneLoader,

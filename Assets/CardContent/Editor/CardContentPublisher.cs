@@ -40,6 +40,7 @@ namespace FYP.CardContent.Editor
             string originalRemoteBuildPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteBuildPath);
             string originalRemoteLoadPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteLoadPath);
             bool originalBuildRemoteCatalog = settings.BuildRemoteCatalog;
+            bool originalEnableJsonCatalog = settings.EnableJsonCatalog;
             ProfileValueReference originalRemoteCatalogBuildPath = settings.RemoteCatalogBuildPath;
             ProfileValueReference originalRemoteCatalogLoadPath = settings.RemoteCatalogLoadPath;
             try
@@ -56,7 +57,7 @@ namespace FYP.CardContent.Editor
                 try
                 {
                     settings.activeProfileId = originalProfileId;
-                    settings.BuildRemoteCatalog = originalBuildRemoteCatalog;
+                    RestoreCatalogOutputSettings(settings, originalBuildRemoteCatalog, originalEnableJsonCatalog);
                     settings.RemoteCatalogBuildPath = originalRemoteCatalogBuildPath;
                     settings.RemoteCatalogLoadPath = originalRemoteCatalogLoadPath;
                     settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteBuildPath, originalRemoteBuildPath);
@@ -113,10 +114,20 @@ namespace FYP.CardContent.Editor
         private static void ConfigureRemoteCatalog(AddressableAssetSettings settings)
         {
             settings.BuildRemoteCatalog = true;
+            settings.EnableJsonCatalog = true;
             settings.RemoteCatalogBuildPath = new ProfileValueReference();
             settings.RemoteCatalogBuildPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteBuildPath);
             settings.RemoteCatalogLoadPath = new ProfileValueReference();
             settings.RemoteCatalogLoadPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteLoadPath);
+        }
+
+        private static void RestoreCatalogOutputSettings(
+            AddressableAssetSettings settings,
+            bool buildRemoteCatalog,
+            bool enableJsonCatalog)
+        {
+            settings.BuildRemoteCatalog = buildRemoteCatalog;
+            settings.EnableJsonCatalog = enableJsonCatalog;
         }
 
         private static bool IsRemoteBundle(AddressableAssetSettings settings, AddressablesPlayerBuildResult.BundleBuildResult bundle, string releaseBaseUrl)

@@ -7,6 +7,7 @@ using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
+using UnityEditor.Build;
 using UnityEngine;
 
 namespace FYP.CardContent.Editor
@@ -15,6 +16,7 @@ namespace FYP.CardContent.Editor
     public static class CardContentPublisher
     {
         private const string Repository = "JunyuLim2005/FYP-CardContent";
+        private const string JsonCatalogDefine = "ENABLE_JSON_CATALOG";
 
         [MenuItem("Tools/Card Content/Build All Release Content")]
         public static void BuildAll()
@@ -43,7 +45,7 @@ namespace FYP.CardContent.Editor
             ProfileValueReference originalRemoteCatalogLoadPath = settings.RemoteCatalogLoadPath;
             try
             {
-                BuildAll(settings, () =>
+                BuildAll(settings, JsonCatalogCompiled, GetScriptingDefineSymbols, () =>
                 {
                     CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
                     BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
@@ -75,10 +77,14 @@ namespace FYP.CardContent.Editor
             }
         }
 
-        private static void BuildAll(AddressableAssetSettings settings, Action build)
+        private static void BuildAll(
+            AddressableAssetSettings settings,
+            bool jsonCatalogCompiled,
+            Func<NamedBuildTarget, string[]> getSymbols,
+            Action build)
         {
+            ValidateJsonCatalogConfiguration(settings, jsonCatalogCompiled, getSymbols);
             bool originalBuildRemoteCatalog = settings.BuildRemoteCatalog;
-            bool originalEnableJsonCatalog = settings.EnableJsonCatalog;
             try
             {
                 ConfigureRemoteCatalog(settings);
@@ -86,7 +92,32 @@ namespace FYP.CardContent.Editor
             }
             finally
             {
-                RestoreCatalogOutputSettings(settings, originalBuildRemoteCatalog, originalEnableJsonCatalog);
+                settings.BuildRemoteCatalog = originalBuildRemoteCatalog;
+            }
+        }
+
+        private static void ValidateJsonCatalogConfiguration(
+            AddressableAssetSettings settings,
+            bool jsonCatalogCompiled,
+            Func<NamedBuildTarget, string[]> getSymbols)
+        {
+            if (!settings.EnableJsonCatalog)
+                throw new InvalidOperationException(
+                    "Addressables EnableJsonCatalog must be enabled by Configure Groups before BuildAll.");
+            if (!jsonCatalogCompiled)
+                throw new InvalidOperationException(
+                    "The current Editor assembly was not compiled with ENABLE_JSON_CATALOG. Run Configure Groups and restart BuildAll after Unity recompiles.");
+
+            foreach (NamedBuildTarget target in new[]
+                     {
+                         NamedBuildTarget.Standalone,
+                         NamedBuildTarget.Android
+                     })
+            {
+                string[] symbols = getSymbols(target) ?? Array.Empty<string>();
+                if (!symbols.Contains(JsonCatalogDefine, StringComparer.Ordinal))
+                    throw new InvalidOperationException(
+                        target.TargetName + " PlayerSettings is missing ENABLE_JSON_CATALOG. Run Configure Groups before BuildAll.");
             }
         }
 
@@ -101,11 +132,11 @@ namespace FYP.CardContent.Editor
                 AddressableAssetSettings.kRemoteLoadPath,
                 "https://github.com/" + Repository + "/releases/download/" + tag + "/");
             AssetDatabase.SaveAssets();
+            string playerVersion = settings.PlayerBuildVersion;
             AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult result);
             if (result == null || !string.IsNullOrEmpty(result.Error))
                 throw new InvalidOperationException("Addressables content build failed for " + platform + ": " + (result == null ? "no result" : result.Error));
-            if (string.IsNullOrWhiteSpace(result.RemoteCatalogJsonFilePath) || !File.Exists(result.RemoteCatalogJsonFilePath))
-                throw new InvalidOperationException("Addressables did not produce a remote catalog for " + platform + ".");
+            string remoteCatalogJsonPath = RequireRemoteCatalogJsonPath(settings, playerVersion);
 
             string releaseBaseUrl = ReleaseBaseUrl(tag);
             CardContentManifestBundleInput[] bundles = result.AssetBundleBuildResults
@@ -115,33 +146,58 @@ namespace FYP.CardContent.Editor
             if (bundles.Length == 0)
                 throw new InvalidOperationException("Addressables build produced no remote bundle results for " + platform + ".");
             bundles = CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
-                result.RemoteCatalogJsonFilePath,
+                remoteCatalogJsonPath,
                 platform,
                 releaseBaseUrl,
                 bundles).ToArray();
 
             string platformStage = Path.Combine(stagingRoot, platform);
             CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
-                tag, platform, result.RemoteCatalogJsonFilePath, bundles, platformStage));
+                tag, platform, remoteCatalogJsonPath, bundles, platformStage));
+        }
+
+        private static string RequireRemoteCatalogJsonPath(
+            AddressableAssetSettings settings,
+            string playerVersion)
+        {
+            string remoteBuildRoot = settings.RemoteCatalogBuildPath.GetValue(settings);
+            if (string.IsNullOrWhiteSpace(remoteBuildRoot))
+                throw new InvalidOperationException("Addressables remote catalog build path is empty.");
+
+            string expectedPath = Path.Combine(
+                remoteBuildRoot,
+                "catalog_" + playerVersion + ".json");
+            if (!File.Exists(expectedPath))
+                throw new InvalidOperationException(
+                    "Addressables did not produce the required JSON remote catalog: " + expectedPath);
+            return expectedPath;
         }
 
         private static void ConfigureRemoteCatalog(AddressableAssetSettings settings)
         {
             settings.BuildRemoteCatalog = true;
-            settings.EnableJsonCatalog = true;
             settings.RemoteCatalogBuildPath = new ProfileValueReference();
             settings.RemoteCatalogBuildPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteBuildPath);
             settings.RemoteCatalogLoadPath = new ProfileValueReference();
             settings.RemoteCatalogLoadPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteLoadPath);
         }
 
-        private static void RestoreCatalogOutputSettings(
-            AddressableAssetSettings settings,
-            bool buildRemoteCatalog,
-            bool enableJsonCatalog)
+        private static string[] GetScriptingDefineSymbols(NamedBuildTarget target)
         {
-            settings.BuildRemoteCatalog = buildRemoteCatalog;
-            settings.EnableJsonCatalog = enableJsonCatalog;
+            PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
+            return symbols;
+        }
+
+        private static bool JsonCatalogCompiled
+        {
+            get
+            {
+#if ENABLE_JSON_CATALOG
+                return true;
+#else
+                return false;
+#endif
+            }
         }
 
         private static bool IsRemoteBundle(AddressableAssetSettings settings, AddressablesPlayerBuildResult.BundleBuildResult bundle, string releaseBaseUrl)

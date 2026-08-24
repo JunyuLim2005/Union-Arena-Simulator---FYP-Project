@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using FYP.CardContent.Editor;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
+using UnityEditor.Build;
 
 namespace FYP.CardContent.Tests.EditMode
 {
@@ -141,6 +143,32 @@ namespace FYP.CardContent.Tests.EditMode
                 Assert.That(schema.LoadPath.GetName(settings), Is.EqualTo(AddressableAssetSettings.kRemoteLoadPath));
                 Assert.That(group.entries.All(entry => entry.labels.SetEquals(new[] { CardContentNaming.Label })), Is.True);
             }
+        }
+
+        [Test]
+        public void ConfigureJsonCatalog_PersistsSettingAndRequiredPlayerSymbols()
+        {
+            var symbols = new Dictionary<string, string[]>
+            {
+                [NamedBuildTarget.Standalone.TargetName] = new[] { "EXISTING_SYMBOL" },
+                [NamedBuildTarget.Android.TargetName] = new[] { "ENABLE_JSON_CATALOG" }
+            };
+            Func<NamedBuildTarget, string[]> getSymbols = target => symbols[target.TargetName];
+            Action<NamedBuildTarget, string[]> setSymbols =
+                (target, values) => symbols[target.TargetName] = values;
+            MethodInfo configureJsonCatalog = typeof(CardContentGroupConfigurator).GetMethod(
+                "ConfigureJsonCatalog",
+                BindingFlags.NonPublic | BindingFlags.Static);
+
+            Assert.That(configureJsonCatalog, Is.Not.Null);
+            configureJsonCatalog.Invoke(null, new object[] { settings, getSymbols, setSymbols });
+            configureJsonCatalog.Invoke(null, new object[] { settings, getSymbols, setSymbols });
+
+            Assert.That(settings.EnableJsonCatalog, Is.True);
+            Assert.That(symbols[NamedBuildTarget.Standalone.TargetName],
+                Is.EqualTo(new[] { "EXISTING_SYMBOL", "ENABLE_JSON_CATALOG" }));
+            Assert.That(symbols[NamedBuildTarget.Android.TargetName],
+                Is.EqualTo(new[] { "ENABLE_JSON_CATALOG" }));
         }
 
         [Test]

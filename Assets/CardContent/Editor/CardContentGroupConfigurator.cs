@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
+using UnityEditor.Build;
 using UnityEngine;
 
 namespace FYP.CardContent.Editor
@@ -14,12 +15,46 @@ namespace FYP.CardContent.Editor
     public static class CardContentGroupConfigurator
     {
         public const string CardJsonPath = "Assets/Resources/UA-Cards/ua_cards_unity.json";
+        private const string JsonCatalogDefine = "ENABLE_JSON_CATALOG";
 
         [MenuItem("Tools/Card Content/Configure Groups")]
         public static void ConfigureGroups()
         {
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
+            ConfigureJsonCatalog(
+                settings,
+                GetScriptingDefineSymbols,
+                PlayerSettings.SetScriptingDefineSymbols);
+            AssetDatabase.SaveAssets();
             Configure(settings, CardContentNaming.SourceRoot, CardJsonPath);
+        }
+
+        private static void ConfigureJsonCatalog(
+            AddressableAssetSettings settings,
+            Func<NamedBuildTarget, string[]> getSymbols,
+            Action<NamedBuildTarget, string[]> setSymbols)
+        {
+            settings.EnableJsonCatalog = true;
+            foreach (NamedBuildTarget target in new[]
+                     {
+                         NamedBuildTarget.Standalone,
+                         NamedBuildTarget.Android
+                     })
+            {
+                string[] symbols = getSymbols(target) ?? Array.Empty<string>();
+                if (symbols.Contains(JsonCatalogDefine, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                setSymbols(target, symbols.Concat(new[] { JsonCatalogDefine }).ToArray());
+            }
+        }
+
+        private static string[] GetScriptingDefineSymbols(NamedBuildTarget target)
+        {
+            PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
+            return symbols;
         }
 
         public static void Configure(AddressableAssetSettings settings, string sourceRoot, string jsonPath)

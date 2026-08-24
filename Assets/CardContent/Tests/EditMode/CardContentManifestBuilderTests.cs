@@ -1,0 +1,95 @@
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using FYP.CardContent.Editor;
+
+namespace FYP.CardContent.Tests.EditMode
+{
+    public sealed class CardContentManifestBuilderTests
+    {
+        private string tempRoot;
+
+        [SetUp]
+        public void SetUp()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "card-content-manifest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempRoot);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+
+        [Test]
+        public void Build_copies_catalog_and_bundles_writes_deterministic_manifest_with_exact_hashes()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string output = Path.Combine(tempRoot, "output");
+            Directory.CreateDirectory(source);
+            string catalog = Write(source, "catalog-windows.json", new byte[] { 1, 2, 3, 4 });
+            string zeta = Write(source, "zeta.bundle", new byte[] { 9, 8, 7 });
+            string alpha = Write(source, "alpha.bundle", new byte[] { 5, 6 });
+
+            CardContentManifest manifest = CardContentManifestBuilder.BuildAndCopy(
+                new CardContentManifestBuildRequest("cards-v2026.08.20.1", "WindowsPlayer", catalog, new[]
+                {
+                    new CardContentManifestBundleInput(zeta, "0123456789abcdef0123456789abcdef"),
+                    new CardContentManifestBundleInput(alpha, "fedcba9876543210fedcba9876543210")
+                }, output));
+
+            Assert.That(manifest.CatalogHash, Is.EqualTo("9f64a747e1b97f131fabb6b447296c9b"));
+            Assert.That(manifest.CatalogUrl, Is.EqualTo("https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/catalog-windows.json"));
+            Assert.That(manifest.TotalBytes, Is.EqualTo(5));
+            Assert.That(manifest.Bundles.Select(bundle => bundle.Name), Is.EqualTo(new[] { "alpha.bundle", "zeta.bundle" }));
+            Assert.That(manifest.Bundles[0].SizeBytes, Is.EqualTo(2));
+            Assert.That(manifest.Bundles[0].Sha256, Is.EqualTo("c42522128b49193de8cd45d8f7589cd7e085e65f138640d57d4482e5f7189623"));
+            Assert.That(manifest.Bundles[0].Url, Is.EqualTo("https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/alpha.bundle"));
+            Assert.That(File.Exists(Path.Combine(output, "catalog-windows.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(output, "content-manifest-windows.json")), Is.True);
+            Assert.That(File.ReadAllBytes(Path.Combine(output, "alpha.bundle")), Is.EqualTo(new byte[] { 5, 6 }));
+            Assert.That(CardContentManifest.ParseAndValidate(File.ReadAllText(Path.Combine(output, "content-manifest-windows.json")), RuntimePlatform.WindowsPlayer).CatalogHash, Is.EqualTo(manifest.CatalogHash));
+        }
+
+        [Test]
+        public void Build_rejects_missing_catalog_duplicate_bundle_name_and_bundle_outside_build_root()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string outside = Path.Combine(tempRoot, "outside");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(outside);
+            string catalog = Write(source, "catalog-windows.json", new byte[] { 1 });
+            string first = Write(Path.Combine(source, "one"), "cards.bundle", new byte[] { 1 });
+            string duplicate = Write(Path.Combine(source, "two"), "cards.bundle", new byte[] { 2 });
+            string external = Write(outside, "external.bundle", new byte[] { 3 });
+
+            Assert.That(() => CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest("tag", "WindowsPlayer", Path.Combine(source, "missing.json"), Inputs(first), Path.Combine(tempRoot, "missing"))), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("catalog"));
+            Assert.That(() => CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest("tag", "WindowsPlayer", catalog, Inputs(first, duplicate), Path.Combine(tempRoot, "duplicate"))), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("duplicate"));
+            Assert.That(() => CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest("tag", "WindowsPlayer", catalog, Inputs(first, external), Path.Combine(tempRoot, "outside"))), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("outside"));
+        }
+
+        [TestCase("../escaped")]
+        [TestCase("tag/with-slash")]
+        [TestCase("tag with spaces")]
+        public void ValidateTag_rejects_values_that_cannot_be_immutable_release_path_segments(string tag)
+        {
+            Assert.That(() => CardContentManifestBuilder.ValidateTag(tag), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("tag"));
+        }
+
+        private static string Write(string root, string name, byte[] bytes)
+        {
+            Directory.CreateDirectory(root);
+            string path = Path.Combine(root, name);
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        private static CardContentManifestBundleInput[] Inputs(params string[] paths)
+        {
+            return paths.Select(path => new CardContentManifestBundleInput(path, "0123456789abcdef0123456789abcdef")).ToArray();
+        }
+    }
+}

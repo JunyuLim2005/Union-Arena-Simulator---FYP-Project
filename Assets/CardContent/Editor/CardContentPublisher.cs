@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Build;
+using UnityEditor.AddressableAssets.Settings;
+using UnityEngine;
+
+namespace FYP.CardContent.Editor
+{
+    /// <summary>Batch entry point for an immutable, two-platform GitHub Release payload.</summary>
+    public static class CardContentPublisher
+    {
+        private const string Repository = "JunyuLim2005/FYP";
+
+        [MenuItem("Tools/Card Content/Build All Release Content")]
+        public static void BuildAll()
+        {
+            string tag = RequiredCommandLineValue("-cardContentTag");
+            CardContentManifestBuilder.ValidateTag(tag);
+            string projectRoot = Directory.GetCurrentDirectory();
+            string publishRoot = Path.Combine(projectRoot, "CardContentPublish", tag);
+            if (Directory.Exists(publishRoot))
+                throw new InvalidOperationException("The immutable publish root already exists and cannot be overwritten: " + publishRoot);
+            if (!Directory.Exists(CardContentNaming.SourceRoot))
+                throw new InvalidOperationException("Card image source root is missing; refusing to publish empty content: " + CardContentNaming.SourceRoot);
+
+            string publishParent = Path.GetDirectoryName(publishRoot);
+            Directory.CreateDirectory(publishParent);
+            string stagingRoot = Path.Combine(publishParent, "." + tag + ".staging-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingRoot);
+
+            BuildTarget originalTarget = EditorUserBuildSettings.activeBuildTarget;
+            BuildTargetGroup originalTargetGroup = EditorUserBuildSettings.selectedBuildTargetGroup;
+            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
+            string originalProfileId = settings.activeProfileId;
+            string originalRemoteLoadPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteLoadPath);
+            try
+            {
+                CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
+                BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
+                BuildPlatform(settings, tag, BuildTarget.Android, BuildTargetGroup.Android, "Android", stagingRoot);
+                PublishStagingAtomically(stagingRoot, publishRoot);
+                Debug.Log("Card content release payload is ready: " + publishRoot);
+            }
+            finally
+            {
+                try
+                {
+                    settings.activeProfileId = originalProfileId;
+                    settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteLoadPath, originalRemoteLoadPath);
+                    AssetDatabase.SaveAssets();
+                    if (EditorUserBuildSettings.activeBuildTarget != originalTarget)
+                    {
+                        if (!EditorUserBuildSettings.SwitchActiveBuildTarget(originalTargetGroup, originalTarget))
+                            Debug.LogError("Failed to restore the original active build target: " + originalTarget);
+                    }
+                }
+                finally
+                {
+                    if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true);
+                }
+            }
+        }
+
+        private static void BuildPlatform(AddressableAssetSettings settings, string tag, BuildTarget target, BuildTargetGroup targetGroup, string platform, string stagingRoot)
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != target &&
+                !EditorUserBuildSettings.SwitchActiveBuildTarget(targetGroup, target))
+                throw new InvalidOperationException("Failed to switch active build target to " + target + ".");
+
+            settings.profileSettings.SetValue(
+                settings.activeProfileId,
+                AddressableAssetSettings.kRemoteLoadPath,
+                "https://github.com/" + Repository + "/releases/download/" + tag + "/");
+            AssetDatabase.SaveAssets();
+            AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult result);
+            if (result == null || !string.IsNullOrEmpty(result.Error))
+                throw new InvalidOperationException("Addressables content build failed for " + platform + ": " + (result == null ? "no result" : result.Error));
+            if (string.IsNullOrWhiteSpace(result.RemoteCatalogJsonFilePath) || !File.Exists(result.RemoteCatalogJsonFilePath))
+                throw new InvalidOperationException("Addressables did not produce a remote catalog for " + platform + ".");
+
+            CardContentManifestBundleInput[] bundles = result.AssetBundleBuildResults
+                .Where(bundle => bundle != null && bundle.SourceAssetGroup != null &&
+                                 bundle.SourceAssetGroup.Name.StartsWith("cards-", StringComparison.OrdinalIgnoreCase))
+                .Select(bundle => new CardContentManifestBundleInput(bundle.FilePath, bundle.Hash))
+                .ToArray();
+            if (bundles.Length == 0)
+                throw new InvalidOperationException("Addressables catalog has no card bundles for " + platform + ".");
+            EnsureCatalogReferencesAllBundles(result.RemoteCatalogJsonFilePath, bundles, platform);
+
+            string platformStage = Path.Combine(stagingRoot, platform);
+            CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
+                tag, platform, result.RemoteCatalogJsonFilePath, bundles, platformStage));
+        }
+
+        private static void EnsureCatalogReferencesAllBundles(string catalogPath, IEnumerable<CardContentManifestBundleInput> bundles, string platform)
+        {
+            string catalog = Encoding.UTF8.GetString(File.ReadAllBytes(catalogPath));
+            foreach (CardContentManifestBundleInput bundle in bundles)
+            {
+                string fileName = Path.GetFileName(bundle.SourcePath);
+                if (catalog.IndexOf(fileName, StringComparison.Ordinal) < 0)
+                    throw new InvalidOperationException("The " + platform + " catalog does not reference card bundle " + fileName + ".");
+            }
+        }
+
+        private static void PublishStagingAtomically(string stagingRoot, string publishRoot)
+        {
+            string windowsCatalog = Path.Combine(stagingRoot, "WindowsPlayer", CardContentManifestBuilder.CatalogAssetName("WindowsPlayer"));
+            string androidCatalog = Path.Combine(stagingRoot, "Android", CardContentManifestBuilder.CatalogAssetName("Android"));
+            if (File.Exists(windowsCatalog) && File.Exists(androidCatalog) && File.ReadAllBytes(windowsCatalog).SequenceEqual(File.ReadAllBytes(androidCatalog)))
+                throw new InvalidOperationException("Windows and Android catalogs are byte-identical; refusing a cross-platform release.");
+            string releaseStage = Path.Combine(stagingRoot, "release");
+            Directory.CreateDirectory(releaseStage);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string platform in new[] { "WindowsPlayer", "Android" })
+            {
+                string platformStage = Path.Combine(stagingRoot, platform);
+                if (!Directory.Exists(platformStage)) throw new InvalidOperationException("Missing platform staging output: " + platform);
+                foreach (string source in Directory.GetFiles(platformStage, "*", SearchOption.TopDirectoryOnly).OrderBy(path => path, StringComparer.Ordinal))
+                {
+                    string name = Path.GetFileName(source);
+                    if (!names.Add(name)) throw new InvalidOperationException("Windows and Android cannot share release asset name: " + name);
+                    File.Copy(source, Path.Combine(releaseStage, name), false);
+                }
+            }
+
+            if (Directory.Exists(publishRoot)) throw new InvalidOperationException("Immutable publish root appeared while building: " + publishRoot);
+            Directory.Move(releaseStage, publishRoot);
+        }
+
+        private static string RequiredCommandLineValue(string option)
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            for (int index = 0; index + 1 < arguments.Length; index++)
+            {
+                if (string.Equals(arguments[index], option, StringComparison.Ordinal)) return arguments[index + 1];
+            }
+
+            throw new InvalidOperationException("BuildAll requires " + option + " <immutable-release-tag>.");
+        }
+    }
+}

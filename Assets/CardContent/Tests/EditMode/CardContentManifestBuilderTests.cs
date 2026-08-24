@@ -42,12 +42,12 @@ namespace FYP.CardContent.Tests.EditMode
                 }, output));
 
             Assert.That(manifest.CatalogHash, Is.EqualTo("9f64a747e1b97f131fabb6b447296c9b"));
-            Assert.That(manifest.CatalogUrl, Is.EqualTo("https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/catalog-windows.json"));
+            Assert.That(manifest.CatalogUrl, Is.EqualTo("https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2026.08.20.1/catalog-windows.json"));
             Assert.That(manifest.TotalBytes, Is.EqualTo(5));
             Assert.That(manifest.Bundles.Select(bundle => bundle.Name), Is.EqualTo(new[] { "alpha.bundle", "zeta.bundle" }));
             Assert.That(manifest.Bundles[0].SizeBytes, Is.EqualTo(2));
             Assert.That(manifest.Bundles[0].Sha256, Is.EqualTo("c42522128b49193de8cd45d8f7589cd7e085e65f138640d57d4482e5f7189623"));
-            Assert.That(manifest.Bundles[0].Url, Is.EqualTo("https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/alpha.bundle"));
+            Assert.That(manifest.Bundles[0].Url, Is.EqualTo("https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2026.08.20.1/alpha.bundle"));
             Assert.That(File.Exists(Path.Combine(output, "catalog-windows.json")), Is.True);
             Assert.That(File.Exists(Path.Combine(output, "content-manifest-windows.json")), Is.True);
             Assert.That(File.ReadAllBytes(Path.Combine(output, "alpha.bundle")), Is.EqualTo(new byte[] { 5, 6 }));
@@ -109,14 +109,14 @@ namespace FYP.CardContent.Tests.EditMode
         {
             string source = Path.Combine(tempRoot, "source");
             string catalog = Write(source, "catalog.json", System.Text.Encoding.UTF8.GetBytes(
-                "{\"m_InternalIds\":[\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP/releases/download/tag/shared.bundle\",\"{UnityEngine.AddressableAssets.Addressables.RuntimePath}/local.bundle\"]}"));
+                "{\"m_InternalIds\":[\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/shared.bundle\",\"{UnityEngine.AddressableAssets.Addressables.RuntimePath}/local.bundle\"]}"));
             string cards = Write(source, "cards.bundle", new byte[] { 1 });
             string shared = Write(source, "shared.bundle", new byte[] { 2 });
 
             CardContentManifestBundleInput[] rewritten = CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
                 catalog,
                 "WindowsPlayer",
-                "https://github.com/JunyuLim2005/FYP/releases/download/tag/",
+                "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/",
                 Inputs(cards, shared)).ToArray();
 
             Assert.That(rewritten.Select(bundle => bundle.PublishedName), Is.EqualTo(new[] { "windows-cards.bundle", "windows-shared.bundle" }));
@@ -131,12 +131,12 @@ namespace FYP.CardContent.Tests.EditMode
         {
             string source = Path.Combine(tempRoot, "source");
             string bundle = Write(source, "cards.bundle", new byte[] { 1 });
-            string baseUrl = "https://github.com/JunyuLim2005/FYP/releases/download/tag/";
+            string baseUrl = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/";
 
             foreach (string internalIds in new[]
             {
                 "[]",
-                "[\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP/releases/download/tag/cards.bundle\"]",
+                "[\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/cards.bundle\",\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/cards.bundle\"]",
                 "[\"{UnityEngine.AddressableAssets.Addressables.RuntimePath}/cards.bundle\"]"
             })
             {

@@ -1,5 +1,7 @@
 # Card content release publishing
 
+Card content is published from the private game repository to the separate public repository `JunyuLim2005/FYP-CardContent`. Keep the game repository private; clients discover and download only the public repository's immutable Release assets.
+
 Card art content is published as immutable GitHub Release assets, separately from the player build. A release always contains both platform catalogs and every bundle referenced by each catalog.
 
 ## Build the release payload
@@ -33,13 +35,13 @@ The publisher parses the actual remote Addressables catalog `m_InternalIds` and 
 First validate the payload without creating a release. This still checks `gh auth status`; it is a useful dry run before the permanent operation.
 
 ```powershell
-.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1 -ValidateOnly
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-v2026.08.20.1 -ValidateOnly
 ```
 
 Publish only after validation succeeds:
 
 ```powershell
-.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
 ```
 
 Before upload, the script strictly parses both manifests and checks every referenced local catalog and bundle: exact field set, platform and tag, immutable URL, safe/unique file name, size, SHA-256, Hash128 shape, checked total bytes, and catalog-byte hash. It also rejects a release root with unexpected files or a bundle asset name shared by Windows and Android.

@@ -16,7 +16,8 @@
 - 已有完整缓存时，检查或下载更新失败必须继续使用旧版本。
 - 新 catalog 只能在全部新 Bundle 完成并通过校验后激活。
 - 卡图地址继续使用 JSON 中的 `images/<filename>`，全部加标签 `ua-card-images`。
-- 最新清单发现地址固定为 `https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json` 与 `https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-android.json`；清单内 catalog/Bundle URL 必须指向具体 tag。
+- 游戏代码仓库 `JunyuLim2005/FYP` 保持私有；所有玩家可下载的内容发布到独立公开仓库 `JunyuLim2005/FYP-CardContent`。
+- 最新清单发现地址固定为 `https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-windows.json` 与 `https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-android.json`；清单内 catalog/Bundle URL 必须指向具体 tag。
 - 原始 PNG 与生成的 ServerData 都不得进入普通 Git 提交。
 - 不修改或提交现有 `.plastic/*`、字体与 `network_implementation.md` 工作区改动。
 - 执行 Unity 批处理命令前，将 `FYP_UNITY_EDITOR` 设置为 Unity 6000.3.9f1 的 `Unity.exe` 绝对路径。
@@ -162,7 +163,7 @@ public static class CardContentNaming
     {
       "prefix": "UA44BT",
       "fileName": "source-ua44bt.zip",
-      "url": "https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/source-ua44bt.zip",
+      "url": "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2026.08.20.1/source-ua44bt.zip",
       "sha256": "64-lowercase-hex-characters"
     }
   ]
@@ -475,7 +476,7 @@ git commit -m "feat: add first-launch card download scene"
 
 - [ ] **Step 1：写 manifest builder 失败测试**
 
-使用临时 bundle/catalog 文件，断言按文件名排序、总 bytes 正确、SHA-256 正确、Windows/Android URL 指向 `https://github.com/JunyuLim2005/FYP/releases/download/<tag>/<asset>`，缺文件或重复文件名立即失败。
+使用临时 bundle/catalog 文件，断言按文件名排序、总 bytes 正确、SHA-256 正确、Windows/Android URL 指向 `https://github.com/JunyuLim2005/FYP-CardContent/releases/download/<tag>/<asset>`，缺文件或重复文件名立即失败。
 
 - [ ] **Step 2：实现双平台构建**
 
@@ -489,7 +490,7 @@ git commit -m "feat: add first-launch card download scene"
 
 ```powershell
 & $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-v2026.08.20.1 -logFile Logs/card-content-build.log
-.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
+.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
 ```
 
 - [ ] **Step 5：运行测试并提交**

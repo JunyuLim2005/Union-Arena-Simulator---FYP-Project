@@ -6,8 +6,8 @@ namespace FYP.CardContent
 {
     public sealed class UnityRuntimeEnvironment : IRuntimeEnvironment
     {
-        private const string WindowsManifest = "https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json";
-        private const string AndroidManifest = "https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-android.json";
+        private const string WindowsManifest = "https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-windows.json";
+        private const string AndroidManifest = "https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-android.json";
 
         public Uri GetManifestUri()
         {

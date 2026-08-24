@@ -44,7 +44,7 @@ namespace FYP.CardContent.Editor
     /// <summary>Creates the exact GitHub Release assets consumed by the runtime manifest contract.</summary>
     public static class CardContentManifestBuilder
     {
-        private const string Repository = "JunyuLim2005/FYP";
+        private const string Repository = "JunyuLim2005/FYP-CardContent";
         private static readonly Regex TagPattern = new Regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.CultureInvariant);
         private static readonly Regex Hash128Pattern = new Regex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant);
 

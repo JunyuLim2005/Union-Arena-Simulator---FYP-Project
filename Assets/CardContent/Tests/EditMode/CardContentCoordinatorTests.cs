@@ -536,7 +536,7 @@ namespace FYP.CardContent.Tests.EditMode
         {
             public bool CarrierDataNetwork { get; set; }
             public long? AvailableBytes { get; set; }
-            public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json"); }
+            public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-windows.json"); }
             public bool IsCarrierDataNetwork { get { return CarrierDataNetwork; } }
             public RuntimePlatform Platform { get { return RuntimePlatform.WindowsPlayer; } }
             public bool TryGetAvailableBytes(out long bytes) { bytes = AvailableBytes.GetValueOrDefault(); return AvailableBytes.HasValue; }
@@ -718,7 +718,7 @@ namespace FYP.CardContent.Tests.EditMode
         private sealed class BootstrapEnvironment : IRuntimeEnvironment
         {
             public bool Carrier { get; set; }
-            public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP/releases/latest/download/content-manifest-windows.json"); }
+            public Uri GetManifestUri() { return new Uri("https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-windows.json"); }
             public bool IsCarrierDataNetwork { get { return Carrier; } }
             public RuntimePlatform Platform { get { return RuntimePlatform.WindowsPlayer; } }
             public bool TryGetAvailableBytes(out long bytes) { bytes = 0; return false; }

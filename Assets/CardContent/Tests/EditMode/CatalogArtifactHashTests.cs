@@ -30,7 +30,9 @@ namespace FYP.CardContent.Tests.EditMode
         [TestCase(RuntimePlatform.Android, "content-manifest-android.json")]
         public void GetManifestUri_maps_each_supported_platform_to_its_release_artifact(RuntimePlatform platform, string expectedFile)
         {
-            Assert.That(UnityRuntimeEnvironment.GetManifestUri(platform).AbsoluteUri, Does.EndWith(expectedFile));
+            Assert.That(
+                UnityRuntimeEnvironment.GetManifestUri(platform).AbsoluteUri,
+                Is.EqualTo("https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/" + expectedFile));
         }
 
         [Test]

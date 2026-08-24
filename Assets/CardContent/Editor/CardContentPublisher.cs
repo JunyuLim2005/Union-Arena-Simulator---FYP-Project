@@ -14,7 +14,7 @@ namespace FYP.CardContent.Editor
     /// <summary>Batch entry point for an immutable, two-platform GitHub Release payload.</summary>
     public static class CardContentPublisher
     {
-        private const string Repository = "JunyuLim2005/FYP";
+        private const string Repository = "JunyuLim2005/FYP-CardContent";
 
         [MenuItem("Tools/Card Content/Build All Release Content")]
         public static void BuildAll()

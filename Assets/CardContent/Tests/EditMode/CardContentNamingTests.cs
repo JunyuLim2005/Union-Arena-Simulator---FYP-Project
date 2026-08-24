@@ -146,7 +146,7 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void ConfigureJsonCatalog_PersistsSettingAndRequiredPlayerSymbols()
+        public void ConfigureJsonCatalog_AddsRequiredPlayerSymbolsIdempotently()
         {
             var symbols = new Dictionary<string, string[]>
             {
@@ -169,6 +169,41 @@ namespace FYP.CardContent.Tests.EditMode
                 Is.EqualTo(new[] { "EXISTING_SYMBOL", "ENABLE_JSON_CATALOG" }));
             Assert.That(symbols[NamedBuildTarget.Android.TargetName],
                 Is.EqualTo(new[] { "ENABLE_JSON_CATALOG" }));
+        }
+
+        [Test]
+        public void ConfigureJsonCatalog_PersistsSettingBeforeWritingPlayerSymbols()
+        {
+            string settingsPath = AssetDatabase.GetAssetPath(settings);
+            var symbols = new Dictionary<string, string[]>
+            {
+                [NamedBuildTarget.Standalone.TargetName] = Array.Empty<string>(),
+                [NamedBuildTarget.Android.TargetName] = Array.Empty<string>()
+            };
+            bool settingWasPersistedBeforeEverySymbolWrite = true;
+            Func<NamedBuildTarget, string[]> getSymbols = target => symbols[target.TargetName];
+            Action<NamedBuildTarget, string[]> setSymbols = (target, values) =>
+            {
+                settingWasPersistedBeforeEverySymbolWrite &=
+                    File.ReadAllText(settingsPath).Contains("m_EnableJsonCatalog: 1");
+                symbols[target.TargetName] = values;
+            };
+            MethodInfo configureJsonCatalog = typeof(CardContentGroupConfigurator).GetMethod(
+                "ConfigureJsonCatalog",
+                BindingFlags.NonPublic | BindingFlags.Static);
+
+            Assert.That(configureJsonCatalog, Is.Not.Null);
+            configureJsonCatalog.Invoke(null, new object[] { settings, getSymbols, setSymbols });
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(
+                settingsPath,
+                ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            AddressableAssetSettings reloaded =
+                AssetDatabase.LoadAssetAtPath<AddressableAssetSettings>(settingsPath);
+
+            Assert.That(settingWasPersistedBeforeEverySymbolWrite, Is.True);
+            Assert.That(File.ReadAllText(settingsPath), Does.Contain("m_EnableJsonCatalog: 1"));
+            Assert.That(reloaded.EnableJsonCatalog, Is.True);
         }
 
         [Test]

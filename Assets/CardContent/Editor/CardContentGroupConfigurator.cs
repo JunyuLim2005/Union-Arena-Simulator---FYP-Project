@@ -25,7 +25,6 @@ namespace FYP.CardContent.Editor
                 settings,
                 GetScriptingDefineSymbols,
                 PlayerSettings.SetScriptingDefineSymbols);
-            AssetDatabase.SaveAssets();
             Configure(settings, CardContentNaming.SourceRoot, CardJsonPath);
         }
 
@@ -35,6 +34,12 @@ namespace FYP.CardContent.Editor
             Action<NamedBuildTarget, string[]> setSymbols)
         {
             settings.EnableJsonCatalog = true;
+            settings.SetDirty(
+                AddressableAssetSettings.ModificationEvent.BatchModification,
+                null,
+                false,
+                true);
+            AssetDatabase.SaveAssets();
             foreach (NamedBuildTarget target in new[]
                      {
                          NamedBuildTarget.Standalone,

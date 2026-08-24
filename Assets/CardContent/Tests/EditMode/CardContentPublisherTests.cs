@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Reflection;
 using FYP.CardContent.Editor;
@@ -38,24 +39,34 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(settings.EnableJsonCatalog, Is.True);
         }
 
-        [Test]
-        public void RestoreCatalogOutputSettings_RestoresBothCatalogFlags()
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(
+            bool originalBuildRemoteCatalog,
+            bool originalEnableJsonCatalog)
         {
             Directory.CreateDirectory(TempRoot);
             AddressableAssetSettings settings =
                 AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
-            settings.BuildRemoteCatalog = true;
-            settings.EnableJsonCatalog = true;
+            settings.BuildRemoteCatalog = originalBuildRemoteCatalog;
+            settings.EnableJsonCatalog = originalEnableJsonCatalog;
 
-            MethodInfo restore = typeof(CardContentPublisher).GetMethod(
-                "RestoreCatalogOutputSettings",
-                BindingFlags.NonPublic | BindingFlags.Static);
+            MethodInfo buildAll = typeof(CardContentPublisher).GetMethod(
+                "BuildAll",
+                BindingFlags.NonPublic | BindingFlags.Static,
+                null,
+                new[] { typeof(AddressableAssetSettings), typeof(Action) },
+                null);
+            Action failingBuild = () => throw new InvalidOperationException("expected build failure");
 
-            Assert.That(restore, Is.Not.Null);
-            restore.Invoke(null, new object[] { settings, false, false });
+            Assert.That(buildAll, Is.Not.Null);
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => buildAll.Invoke(null, new object[] { settings, failingBuild }));
 
-            Assert.That(settings.BuildRemoteCatalog, Is.False);
-            Assert.That(settings.EnableJsonCatalog, Is.False);
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Is.EqualTo("expected build failure"));
+            Assert.That(settings.BuildRemoteCatalog, Is.EqualTo(originalBuildRemoteCatalog));
+            Assert.That(settings.EnableJsonCatalog, Is.EqualTo(originalEnableJsonCatalog));
         }
     }
 }

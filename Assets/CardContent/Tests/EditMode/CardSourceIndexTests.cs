@@ -146,6 +146,59 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public void PackLegacySourceArchivesForMigration_OnlyPackagesTheFixedLegacyRoot()
+        {
+            string projectRoot = Path.Combine(tempRoot, "project");
+            string legacyRoot = Path.Combine(projectRoot, "Assets", "Resources", "UA-Cards", "images");
+            string outputRoot = Path.Combine(tempRoot, "archives");
+            string indexPath = Path.Combine(outputRoot, "source-index.json");
+            Directory.CreateDirectory(legacyRoot);
+            File.WriteAllBytes(Path.Combine(legacyRoot, "UA44BT_EVA-1-001C.png"), new byte[] { 7, 8, 9 });
+            File.WriteAllText(Path.Combine(legacyRoot, "UA44BT_EVA-1-001C.png.meta"), "fileFormatVersion: 2\nguid: 44444444444444444444444444444444\n");
+            string outsideImage = Path.Combine(tempRoot, "outside", "UAPR_EVA-1-001.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(outsideImage));
+            File.WriteAllBytes(outsideImage, new byte[] { 1, 2, 3 });
+
+            CardSourceIndex index = CardSourceArchiveTool.PackLegacySourceArchivesForMigration(
+                projectRoot,
+                outputRoot,
+                indexPath,
+                "https://example.invalid/releases/download/cards-test");
+
+            Assert.That(index.SchemaVersion, Is.EqualTo(2));
+            Assert.That(index.Archives.Select(archive => archive.Prefix), Is.EqualTo(new[] { "UA44BT" }));
+            Assert.That(index.Archives.Single().Assets.Select(asset => asset.PngPath), Is.EqualTo(new[] { "UA44BT_EVA-1-001C.png" }));
+            Assert.That(File.Exists(Path.Combine(outputRoot, "source-ua44bt.zip")), Is.True);
+        }
+
+        [Test]
+        public void RestoreLegacySourceArchivesForMigration_RestoresIntoAnEmptyVerificationRoot()
+        {
+            string projectRoot = Path.Combine(tempRoot, "project");
+            string legacyRoot = Path.Combine(projectRoot, "Assets", "Resources", "UA-Cards", "images");
+            string outputRoot = Path.Combine(tempRoot, "archives");
+            string indexPath = Path.Combine(outputRoot, "source-index.json");
+            string restoreRoot = Path.Combine(tempRoot, "restore");
+            Directory.CreateDirectory(legacyRoot);
+            File.WriteAllBytes(Path.Combine(legacyRoot, "UA44BT_EVA-1-001C.png"), new byte[] { 7, 8, 9 });
+            File.WriteAllText(Path.Combine(legacyRoot, "UA44BT_EVA-1-001C.png.meta"), "fileFormatVersion: 2\nguid: 44444444444444444444444444444444\n");
+            CardSourceArchiveTool.PackLegacySourceArchivesForMigration(
+                projectRoot,
+                outputRoot,
+                indexPath,
+                "https://example.invalid/releases/download/cards-test");
+
+            CardSourceArchiveTool.RestoreLegacySourceArchivesForMigration(
+                projectRoot,
+                outputRoot,
+                indexPath,
+                restoreRoot);
+
+            Assert.That(File.ReadAllBytes(Path.Combine(restoreRoot, "UA44BT_EVA-1-001C.png")), Is.EqualTo(new byte[] { 7, 8, 9 }));
+            Assert.That(File.ReadAllText(Path.Combine(restoreRoot, "UA44BT_EVA-1-001C.png.meta")), Does.Contain("guid: 44444444444444444444444444444444"));
+        }
+
+        [Test]
         public void Restore_RejectsAChangedMetaEvenWhenArchiveSha256MatchesTheIndex()
         {
             string outputRoot = Path.Combine(tempRoot, "archives");

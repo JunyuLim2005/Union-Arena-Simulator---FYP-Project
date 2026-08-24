@@ -63,6 +63,8 @@ namespace FYP.CardContent.Editor
         public const string DefaultIndexPath = "Assets/CardContent/Editor/card-source-index.json";
         public const string DefaultPublishRoot = "CardContentPublish/source-archives";
         public const string ReleaseBaseUrlEnvironmentVariable = "FYP_CARD_SOURCE_RELEASE_BASE_URL";
+        public const string LegacyMigrationSourceRelativePath = "Assets/Resources/UA-Cards/images";
+        public const string RestoreVerificationRootEnvironmentVariable = "FYP_CARD_SOURCE_RESTORE_VERIFY_ROOT";
 
         private static readonly DateTimeOffset DeterministicTimestamp =
             new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -90,6 +92,149 @@ namespace FYP.CardContent.Editor
                 releaseBaseUrl);
             AssetDatabase.Refresh();
             Debug.Log($"Packed {index.Archives.Length} deterministic card source archives.");
+        }
+
+        [MenuItem("Tools/Card Content/Pack Legacy Source Archives For Migration")]
+        public static void PackLegacySourceArchivesForMigration()
+        {
+            string releaseBaseUrl = Environment.GetEnvironmentVariable(ReleaseBaseUrlEnvironmentVariable);
+            if (string.IsNullOrWhiteSpace(releaseBaseUrl))
+            {
+                throw new InvalidOperationException(
+                    $"Set {ReleaseBaseUrlEnvironmentVariable} to the immutable or provisional release asset base URL before packing.");
+            }
+
+            string projectRoot = Directory.GetCurrentDirectory();
+            string publishRoot = Path.Combine(projectRoot, DefaultPublishRoot);
+            string indexPath = Path.Combine(publishRoot, "card-source-index.json");
+            CardSourceIndex index = PackLegacySourceArchivesForMigration(
+                projectRoot,
+                publishRoot,
+                indexPath,
+                releaseBaseUrl);
+            Debug.Log($"Packed {index.Archives.Length} legacy source archives into ignored migration staging.");
+        }
+
+        public static CardSourceIndex PackLegacySourceArchivesForMigration(
+            string projectRoot,
+            string outputRoot,
+            string indexPath,
+            string releaseBaseUrl)
+        {
+            if (string.IsNullOrWhiteSpace(projectRoot))
+            {
+                throw new ArgumentException("Project root is required.", nameof(projectRoot));
+            }
+
+            string fullProjectRoot = Path.GetFullPath(projectRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullAssetsRoot = Path.Combine(fullProjectRoot, "Assets");
+            string legacySourceRoot = Path.Combine(
+                fullProjectRoot,
+                LegacyMigrationSourceRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!legacySourceRoot.StartsWith(
+                    fullAssetsRoot + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    legacySourceRoot,
+                    Path.Combine(fullAssetsRoot, "Resources", "UA-Cards", "images"),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Legacy migration source must be the fixed Assets/Resources/UA-Cards/images directory.");
+            }
+
+            EnsureNoReparsePointInChain(legacySourceRoot);
+            return Pack(legacySourceRoot, outputRoot, indexPath, releaseBaseUrl);
+        }
+
+        [MenuItem("Tools/Card Content/Restore Legacy Source Archives For Migration")]
+        public static void RestoreLegacySourceArchivesForMigration()
+        {
+            string restoreRoot = Environment.GetEnvironmentVariable(RestoreVerificationRootEnvironmentVariable);
+            if (string.IsNullOrWhiteSpace(restoreRoot))
+            {
+                throw new InvalidOperationException(
+                    $"Set {RestoreVerificationRootEnvironmentVariable} to a new empty temporary directory before restoring.");
+            }
+
+            string projectRoot = Directory.GetCurrentDirectory();
+            string publishRoot = Path.Combine(projectRoot, DefaultPublishRoot);
+            RestoreLegacySourceArchivesForMigration(
+                projectRoot,
+                publishRoot,
+                Path.Combine(publishRoot, "card-source-index.json"),
+                restoreRoot);
+            Debug.Log($"Restored legacy source archives to verification root: {restoreRoot}");
+        }
+
+        public static void RestoreLegacySourceArchivesForMigration(
+            string projectRoot,
+            string archiveRoot,
+            string indexPath,
+            string restoreRoot)
+        {
+            if (string.IsNullOrWhiteSpace(projectRoot) ||
+                string.IsNullOrWhiteSpace(archiveRoot) ||
+                string.IsNullOrWhiteSpace(indexPath) ||
+                string.IsNullOrWhiteSpace(restoreRoot))
+            {
+                throw new ArgumentException("Project, archive, index, and restore roots are required.");
+            }
+
+            string legacySourceRoot = GetLegacyMigrationSourceRoot(projectRoot);
+            if (!Directory.Exists(legacySourceRoot))
+            {
+                throw new DirectoryNotFoundException($"Fixed legacy migration source root does not exist: {legacySourceRoot}");
+            }
+
+            string fullArchiveRoot = Path.GetFullPath(archiveRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullRestoreRoot = Path.GetFullPath(restoreRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (File.Exists(fullRestoreRoot) || Directory.Exists(fullRestoreRoot))
+            {
+                throw new InvalidOperationException($"Restore verification root must not already exist: {fullRestoreRoot}");
+            }
+
+            Restore(indexPath, fullRestoreRoot, archive =>
+            {
+                string archivePath = Path.GetFullPath(Path.Combine(fullArchiveRoot, archive.FileName));
+                if (!archivePath.StartsWith(
+                        fullArchiveRoot + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Source archive path escapes migration staging: {archive.FileName}");
+                }
+
+                return archivePath;
+            });
+        }
+
+        private static string GetLegacyMigrationSourceRoot(string projectRoot)
+        {
+            if (string.IsNullOrWhiteSpace(projectRoot))
+            {
+                throw new ArgumentException("Project root is required.", nameof(projectRoot));
+            }
+
+            string fullProjectRoot = Path.GetFullPath(projectRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullAssetsRoot = Path.Combine(fullProjectRoot, "Assets");
+            string legacySourceRoot = Path.Combine(
+                fullProjectRoot,
+                LegacyMigrationSourceRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!legacySourceRoot.StartsWith(
+                    fullAssetsRoot + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    legacySourceRoot,
+                    Path.Combine(fullAssetsRoot, "Resources", "UA-Cards", "images"),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Legacy migration source must be the fixed Assets/Resources/UA-Cards/images directory.");
+            }
+
+            return legacySourceRoot;
         }
 
         [MenuItem("Tools/Card Content/Restore Source Archives")]

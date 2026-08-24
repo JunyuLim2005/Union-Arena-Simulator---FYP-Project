@@ -3,7 +3,8 @@
   "rootNamespace": "FYP.CardContent.Editor",
   "references": [
     "FYP.CardContent.Runtime",
-    "Unity.Addressables.Editor"
+    "Unity.Addressables.Editor",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

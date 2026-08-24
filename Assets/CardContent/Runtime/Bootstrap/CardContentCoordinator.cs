@@ -128,12 +128,15 @@ namespace FYP.CardContent
                     return Failure(progress, CardContentState.RetryableFailure, "Bundle staging was cancelled.");
                 }
                 long bundleProgress = 0;
-                Report(progress, CardContentState.Downloading, completedBytes, missingBytes);
+                Report(progress, CardContentState.Downloading, completedBytes,
+                    missingBytes, currentBundleName: bundle.Name);
                 var aggregateProgress = new CallbackProgress<CardDownloadProgress>(value =>
                 {
                     long clamped = Clamp(value.DownloadedBytes, 0, bundle.SizeBytes);
                     bundleProgress = Math.Max(bundleProgress, clamped);
-                    Report(progress, CardContentState.Downloading, SafeAdd(completedBytes, bundleProgress), missingBytes);
+                    Report(progress, CardContentState.Downloading,
+                        SafeAdd(completedBytes, bundleProgress), missingBytes,
+                        currentBundleName: bundle.Name);
                 });
                 CardContentBackendResult staged = await backend.StageBundleAsync(bundle, aggregateProgress, cancellationToken);
                 if (cancellationToken.IsCancellationRequested || staged == null || staged.Status == CardContentBackendStatus.Cancelled)
@@ -147,7 +150,8 @@ namespace FYP.CardContent
                 }
 
                 completedBytes = SafeAdd(completedBytes, bundle.SizeBytes);
-                Report(progress, CardContentState.Downloading, completedBytes, missingBytes);
+                Report(progress, CardContentState.Downloading, completedBytes,
+                    missingBytes, currentBundleName: bundle.Name);
             }
 
             Report(progress, CardContentState.Validating, missingBytes, missingBytes);
@@ -283,9 +287,13 @@ namespace FYP.CardContent
             }
         }
 
-        private static void Report(IProgress<CardContentProgress> progress, CardContentState state, long downloadedBytes = 0, long totalBytes = 0, string message = null)
+        private static void Report(IProgress<CardContentProgress> progress,
+            CardContentState state, long downloadedBytes = 0,
+            long totalBytes = 0, string message = null,
+            string currentBundleName = null)
         {
-            progress?.Report(new CardContentProgress(state, downloadedBytes, totalBytes, message));
+            progress?.Report(new CardContentProgress(state, downloadedBytes,
+                totalBytes, message, currentBundleName));
         }
 
         private static long Clamp(long value, long minimum, long maximum)

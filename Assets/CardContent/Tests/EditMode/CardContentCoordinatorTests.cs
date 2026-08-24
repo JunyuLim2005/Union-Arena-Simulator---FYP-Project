@@ -88,6 +88,19 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(downloaded, Is.Ordered);
             Assert.That(downloaded.Last(), Is.EqualTo(300));
             Assert.That(values.Last(value => value.State == CardContentState.Downloading).TotalBytes, Is.EqualTo(300));
+            Assert.That(values.Where(value =>
+                    value.State == CardContentState.Downloading)
+                .Select(value => value.CurrentBundleName)
+                .Where(value => value != null),
+                Is.EqualTo(new[]
+                {
+                    "a", "a", "a", "a", "b", "b", "b", "b"
+                }));
+            Assert.That(values.Where(value =>
+                    value.State == CardContentState.Downloading)
+                .Select(value => value.Message),
+                Is.All.Null,
+                "Bundle identity must not overwrite diagnostic messages.");
         }
 
         [Test]
@@ -116,10 +129,21 @@ namespace FYP.CardContent.Tests.EditMode
             backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(manifest));
             backend.EnqueueCached(manifest.Bundles[0], false);
             backend.EnqueueStage(Failure(CardContentBackendStatus.NetworkFailure));
+            var progress = new List<CardContentProgress>();
 
-            CardContentResult result = await Coordinator(backend, new FakeActiveContentStore { Active = hasOldVersion ? Version("v1") : null }, new FakeRuntimeEnvironment()).EnsureReadyAsync(new CardContentRequest(), null, CancellationToken.None);
+            CardContentResult result = await Coordinator(backend,
+                new FakeActiveContentStore
+                {
+                    Active = hasOldVersion ? Version("v1") : null
+                }, new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(),
+                    new CollectingProgress<CardContentProgress>(progress),
+                    CancellationToken.None);
 
             Assert.That(result.State, Is.EqualTo(hasOldVersion ? CardContentState.ReadyWithOldVersion : CardContentState.FatalFirstInstallFailure));
+            Assert.That(progress.Last().Message, Is.EqualTo("failed"));
+            Assert.That(progress.Last().CurrentBundleName, Is.Null,
+                "Diagnostic failure progress must not retain bundle identity.");
         }
 
         [TestCase(false)]

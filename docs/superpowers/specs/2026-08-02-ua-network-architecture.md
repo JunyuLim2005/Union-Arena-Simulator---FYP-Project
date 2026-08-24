@@ -127,12 +127,13 @@ Assets/Scenes/UA/UA Network Bootstrap.unity
 Build Settings 最终顺序：
 
 ```text
-0  Assets/Scenes/UA/UA Network Bootstrap.unity
-1  Assets/Scenes/UA/UA Battle Zone.unity
-2  Assets/Scenes/UA/UA Deck Builder Scene.unity
+0  Assets/Scenes/Card Content Bootstrap.unity
+1  Assets/Scenes/UA/UA Network Bootstrap.unity
+2  Assets/Scenes/UA/UA Battle Zone.unity
+3  Assets/Scenes/UA/UA Deck Builder Scene.unity
 ```
 
-当前不存在的 `Assets/Scenes/SampleScene.unity` 必须从 Build Settings 移除。
+Card Content Bootstrap 在卡图内容 Ready 后进入 UA Network Bootstrap；当前不存在的 `Assets/Scenes/SampleScene.unity` 必须从 Build Settings 移除。
 
 ## 7. 协议模型
 

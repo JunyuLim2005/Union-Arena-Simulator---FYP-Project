@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -15,12 +16,6 @@ namespace FYP.UA.Editor
 {
     public static class UANetworkSceneBuilder
     {
-        private static readonly string[] BuildScenePaths =
-        {
-            "Assets/Scenes/UA/UA Network Bootstrap.unity",
-            "Assets/Scenes/UA/UA Battle Zone.unity",
-            "Assets/Scenes/UA/UA Deck Builder Scene.unity"
-        };
         private const string UiFontPath =
             "Assets/TextMesh Pro/Fonts/SimHei.ttf";
         private const string UiTmpFontPath =
@@ -93,10 +88,12 @@ namespace FYP.UA.Editor
             new GameObject("EventSystem", typeof(EventSystem),
                 typeof(StandaloneInputModule));
 
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save UA Network Bootstrap scene.");
-            EditorBuildSettings.scenes = BuildScenePaths.Select(path =>
+            EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths
+                .Select(path =>
                 new EditorBuildSettingsScene(path, true)).ToArray();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -119,7 +116,7 @@ namespace FYP.UA.Editor
                 "bootstrap UI");
             string[] actualPaths = EditorBuildSettings.scenes
                 .Select(item => item.path).ToArray();
-            if (!actualPaths.SequenceEqual(BuildScenePaths))
+            if (!actualPaths.SequenceEqual(CardContentBuildSceneOrder.Paths))
                 throw new InvalidOperationException(
                     "Build Settings are not in the required exact order.");
         }
@@ -150,7 +147,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Bootstrap Legacy Fonts")]
         public static void EnsureBootstrapLegacyFonts()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[1],
                 OpenSceneMode.Single);
             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
             if (font == null)
@@ -170,7 +168,8 @@ namespace FYP.UA.Editor
             if (changed == 0)
                 throw new InvalidOperationException(
                     "No legacy text found to convert.");
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save Bootstrap legacy fonts.");
             AssetDatabase.SaveAssets();
@@ -180,7 +179,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Bootstrap Status Font")]
         public static void EnsureBootstrapStatusFont()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[1],
                 OpenSceneMode.Single);
             UANetworkBootstrapUI ui = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<
@@ -215,7 +215,8 @@ namespace FYP.UA.Editor
             status.font = tmpFont;
             status.raycastTarget = false;
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save Bootstrap status font.");
             AssetDatabase.SaveAssets();
@@ -225,7 +226,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Battle Pass Block Button")]
         public static void EnsureBattlePassBlockButton()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[1],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[2],
                 OpenSceneMode.Single);
             GameObject[] roots = scene.GetRootGameObjects();
             UABattlePresenter presenter = roots.SelectMany(root =>
@@ -330,7 +332,8 @@ namespace FYP.UA.Editor
                 (RectTransform)battleField, roots);
             EnsureRelativeBattleLayout(presenter, (RectTransform)battleField,
                 opponentRect, (RectTransform)playerHand);
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[2]))
                 throw new InvalidOperationException(
                     "Failed to save Battle pass-block wiring.");
             AssetDatabase.SaveAssets();

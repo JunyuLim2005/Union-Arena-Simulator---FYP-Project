@@ -24,18 +24,22 @@ namespace FYP.CardContent
     [Serializable]
     public sealed class CardContentProgress
     {
-        public CardContentProgress(CardContentState state, long downloadedBytes = 0, long totalBytes = 0, string message = null)
+        public CardContentProgress(CardContentState state,
+            long downloadedBytes = 0, long totalBytes = 0,
+            string message = null, string currentBundleName = null)
         {
             State = state;
             DownloadedBytes = downloadedBytes;
             TotalBytes = totalBytes;
             Message = message;
+            CurrentBundleName = currentBundleName;
         }
 
         public CardContentState State { get; private set; }
         public long DownloadedBytes { get; private set; }
         public long TotalBytes { get; private set; }
         public string Message { get; private set; }
+        public string CurrentBundleName { get; private set; }
     }
 
     [Serializable]

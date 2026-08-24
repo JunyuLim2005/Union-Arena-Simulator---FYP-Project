@@ -495,6 +495,7 @@ namespace FYP.UA.Networking.Tests
 #if UNITY_EDITOR
             CollectionAssert.AreEqual(new[]
             {
+                "Assets/Scenes/Card Content Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"

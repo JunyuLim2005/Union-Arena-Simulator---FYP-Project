@@ -430,13 +430,16 @@ git commit -m "refactor: load all card art through addressables"
 
 **文件：**
 - 创建：`Assets/CardContent/Runtime/UI/CardDownloadView.cs`
+- 创建：`Assets/CardContent/Editor/CardContentBootstrapSceneBuilder.cs`
+- 创建：`Assets/CardContent/Editor/CardContentBuildSceneOrder.cs`
 - 创建：`Assets/Scenes/Card Content Bootstrap.unity`
 - 创建：`Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs`
 - 修改：`ProjectSettings/EditorBuildSettings.asset`
 
 **接口：**
 - 消费：`CardContentBootstrapper` progress/result 事件。
-- 产出：首场景在 Ready 后加载原首场景 `Assets/Scenes/SampleScene.unity`。
+- 产出：`CardContentProgress.CurrentBundleName` 独立承载当前 Bundle 身份，`Message` 继续只承载诊断文本。
+- 产出：首场景在 Ready 或 ReadyWithOldVersion 后加载 `Assets/Scenes/UA/UA Network Bootstrap.unity`，且同一 View 生命周期只请求一次场景切换。
 
 - [ ] **Step 1：写 ViewModel 映射测试**
 
@@ -448,7 +451,7 @@ git commit -m "refactor: load all card art through addressables"
 
 - [ ] **Step 3：创建场景并调整 Build Settings**
 
-场景包含 EventSystem、Canvas、进度条、状态/字节/速度文本、移动数据确认面板、重试和退出按钮。把它设为 build index 0，原 `SampleScene` 设为 index 1。
+使用确定性 Editor builder 创建场景；场景包含 EventSystem、Canvas、进度条、状态/当前 Bundle/字节/速度文本、移动数据确认面板、重试和退出按钮。Build Settings 固定为 Card Content Bootstrap index 0，UA Network Bootstrap/Battle Zone/Deck Builder 整体后移到 indexes 1-3；三个生产 Editor builder/verifier 共用一个不可变场景顺序契约，测试 expected 保持独立；不得重新加入 `SampleScene`。
 
 - [ ] **Step 4：运行 PlayMode 测试并提交**
 

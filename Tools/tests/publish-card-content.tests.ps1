@@ -34,6 +34,19 @@ function Write-Manifest([string]$Platform, [string]$Suffix, [string]$BundleName)
     $manifest | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath (Join-Path $root "content-manifest-$Suffix.json") -NoNewline
 }
 
+function Assert-StrictSchemaRejects([string]$Json, [string]$ExpectedMessage) {
+    Set-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -Value $Json -NoNewline
+    try {
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        throw "Strict schema validation unexpectedly accepted $ExpectedMessage."
+    }
+    catch {
+        if ($_.Exception.Message -match 'unexpectedly accepted') { throw }
+        if ($_.Exception.Message -notmatch $ExpectedMessage) { throw }
+    }
+    Write-Manifest 'Android' 'android' 'cards-android.bundle'
+}
+
 try {
     New-Item -ItemType Directory -Path $root | Out-Null
     New-Item -ItemType Directory -Path $fakeRoot | Out-Null
@@ -49,6 +62,14 @@ exit 0
 
     & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
     if ($LASTEXITCODE -ne 0) { throw 'ValidateOnly path returned a nonzero exit code.' }
+
+    $validAndroid = Get-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -Raw
+    Assert-StrictSchemaRejects ($validAndroid -replace '"SchemaVersion"', '"schemaversion"') 'unknown'
+    Assert-StrictSchemaRejects ($validAndroid -replace '"SchemaVersion":1', '"SchemaVersion":"1"') 'SchemaVersion'
+    Assert-StrictSchemaRejects ($validAndroid -replace '"SchemaVersion":1', '"SchemaVersion":1.0') 'SchemaVersion'
+    Assert-StrictSchemaRejects ($validAndroid -replace '"Bundles":\[', '"Bundles":' -replace '\]\}$', '}') 'Bundles'
+    Assert-StrictSchemaRejects ($validAndroid -replace '"SizeBytes":14', '"SizeBytes":"14"') 'SizeBytes'
+    Assert-StrictSchemaRejects ($validAndroid -replace '"Sha256"', '"sha256"') 'unknown'
 
     [IO.File]::AppendAllText((Join-Path $root 'catalog-android.json'), 'tamper')
     try {
@@ -107,7 +128,7 @@ exit 0
     }
     catch {
         if ($_.Exception.Message -match 'unexpectedly passed') { throw }
-        if ($_.Exception.Message -notmatch 'unknown fields') { throw }
+        if ($_.Exception.Message -notmatch 'unknown') { throw }
     }
 
     Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle'

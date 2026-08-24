@@ -183,14 +183,23 @@ namespace FYP.CardContent.Editor
 
         internal static bool IsSafeFileName(string name)
         {
-            return !string.IsNullOrWhiteSpace(name) &&
-                   !Path.IsPathRooted(name) &&
-                   name.IndexOf('/') < 0 && name.IndexOf('\\') < 0 &&
-                   name.IndexOf("..", StringComparison.Ordinal) < 0 &&
-                   !name.EndsWith(".", StringComparison.Ordinal) &&
-                   !name.EndsWith(" ", StringComparison.Ordinal) &&
-                   name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
-                   !IsWindowsReservedDeviceName(name.Split('.')[0]);
+            if (string.IsNullOrWhiteSpace(name) ||
+                name.IndexOf('/') >= 0 ||
+                name.IndexOf('\\') >= 0 ||
+                name.IndexOf("..", StringComparison.Ordinal) >= 0 ||
+                name.EndsWith(".", StringComparison.Ordinal) ||
+                name.EndsWith(" ", StringComparison.Ordinal) ||
+                IsWindowsReservedDeviceName(name.Split('.')[0]))
+            {
+                return false;
+            }
+
+            foreach (char character in name)
+            {
+                if (character < 32 || "<>:\"|?*".IndexOf(character) >= 0) return false;
+            }
+
+            return true;
         }
 
         private static bool IsWindowsReservedDeviceName(string baseName)

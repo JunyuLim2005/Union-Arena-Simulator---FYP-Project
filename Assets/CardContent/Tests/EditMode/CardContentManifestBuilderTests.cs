@@ -79,6 +79,31 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(() => CardContentManifestBuilder.ValidateTag(tag), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("tag"));
         }
 
+        [TestCase("bad<name.bundle")]
+        [TestCase("bad>name.bundle")]
+        [TestCase("bad:name.bundle")]
+        [TestCase("bad\"name.bundle")]
+        [TestCase("bad|name.bundle")]
+        [TestCase("bad?name.bundle")]
+        [TestCase("bad*name.bundle")]
+        [TestCase("bad\u0001name.bundle")]
+        [TestCase("trailing-dot.")]
+        [TestCase("trailing-space ")]
+        [TestCase("AUX.bundle")]
+        public void Build_rejects_platform_independent_unsafe_published_file_names(string publishedName)
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string catalog = Write(source, "catalog.json", new byte[] { 1 });
+            string bundle = Write(source, "cards.bundle", new byte[] { 2 });
+
+            Assert.That(
+                () => CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
+                    "tag", "WindowsPlayer", catalog,
+                    new[] { new CardContentManifestBundleInput(bundle, "0123456789abcdef0123456789abcdef", publishedName) },
+                    Path.Combine(tempRoot, "output"))),
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("unsafe"));
+        }
+
         [Test]
         public void RewriteRemoteBundleInternalIds_rewrites_every_catalog_bundle_to_a_platform_unique_release_name()
         {

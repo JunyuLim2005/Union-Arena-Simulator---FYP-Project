@@ -27,12 +27,6 @@ function Get-CatalogHash([string]$Path) {
     finally { $sha.Dispose() }
 }
 
-function Assert-ExactKeys([hashtable]$Value, [string[]]$Expected, [string]$Context) {
-    $actual = @($Value.Keys | Sort-Object)
-    $wanted = @($Expected | Sort-Object)
-    if (($actual -join "`0") -ne ($wanted -join "`0")) { Fail "$Context has missing or unknown fields." }
-}
-
 function Assert-NoDuplicateJsonObjectKeys([string]$Json, [string]$Context) {
     try { $document = [Text.Json.JsonDocument]::Parse($Json) }
     catch { Fail "$Context is not valid strict JSON: $($_.Exception.Message)" }
@@ -61,10 +55,53 @@ function Assert-NoDuplicateJsonObjectKeys([string]$Json, [string]$Context) {
 function Read-JsonObject([string]$Path, [string]$Context) {
     $json = Get-Content -LiteralPath $Path -Raw
     Assert-NoDuplicateJsonObjectKeys $json $Context
-    try { $value = $json | ConvertFrom-Json -AsHashtable -Depth 16 }
+    try { $document = [Text.Json.JsonDocument]::Parse($json) }
     catch { Fail "$Context is not valid JSON: $($_.Exception.Message)" }
-    if ($null -eq $value -or -not ($value -is [hashtable])) { Fail "$Context must be an object." }
-    return $value
+    try {
+        if ($document.RootElement.ValueKind -ne [Text.Json.JsonValueKind]::Object) { Fail "$Context must be an object." }
+        return $document.RootElement.Clone()
+    }
+    finally { $document.Dispose() }
+}
+
+function Assert-ExactKeys([Text.Json.JsonElement]$Value, [string[]]$Expected, [string]$Context) {
+    if ($Value.ValueKind -ne [Text.Json.JsonValueKind]::Object) { Fail "$Context must be an object." }
+    $wanted = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($name in $Expected) { $null = $wanted.Add($name) }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($property in $Value.EnumerateObject()) {
+        if (-not $wanted.Contains($property.Name)) { Fail "$Context.$($property.Name) is unknown." }
+        $null = $seen.Add($property.Name)
+    }
+    foreach ($name in $Expected) {
+        if (-not $seen.Contains($name)) { Fail "$Context.$name is required." }
+    }
+}
+
+function Get-RequiredJsonProperty([Text.Json.JsonElement]$Object, [string]$Name, [string]$Context) {
+    $property = [Text.Json.JsonElement]::new()
+    if (-not $Object.TryGetProperty($Name, [ref]$property) -or $property.ValueKind -eq [Text.Json.JsonValueKind]::Null) { Fail "$Context.$Name is required." }
+    return $property
+}
+
+function Require-JsonString([Text.Json.JsonElement]$Object, [string]$Name, [string]$Context) {
+    $property = Get-RequiredJsonProperty $Object $Name $Context
+    if ($property.ValueKind -ne [Text.Json.JsonValueKind]::String -or [string]::IsNullOrWhiteSpace($property.GetString())) { Fail "$Context.$Name must be a non-empty string." }
+    return $property.GetString()
+}
+
+function Require-JsonInt32([Text.Json.JsonElement]$Object, [string]$Name, [string]$Context) {
+    $property = Get-RequiredJsonProperty $Object $Name $Context
+    if ($property.ValueKind -ne [Text.Json.JsonValueKind]::Number) { Fail "$Context.$Name must be an integer." }
+    try { return $property.GetInt32() }
+    catch { Fail "$Context.$Name must be an Int32 integer." }
+}
+
+function Require-JsonInt64([Text.Json.JsonElement]$Object, [string]$Name, [string]$Context) {
+    $property = Get-RequiredJsonProperty $Object $Name $Context
+    if ($property.ValueKind -ne [Text.Json.JsonValueKind]::Number) { Fail "$Context.$Name must be an integer." }
+    try { return $property.GetInt64() }
+    catch { Fail "$Context.$Name must be an Int64 integer." }
 }
 
 function Assert-SafeFileName([string]$Name, [string]$Context) {
@@ -85,43 +122,51 @@ function Assert-ReleaseUrl([string]$Url, [string]$AssetName, [string]$ExpectedTa
     if ($Url -cne $expected) { Fail "$Context must equal immutable release URL $expected." }
 }
 
-function Assert-Manifest([hashtable]$Manifest, [string]$Platform, [string]$Root, [string]$ExpectedTag, [string]$ExpectedRepository, [switch]$VerifyLocalAssets) {
+function Assert-Manifest([Text.Json.JsonElement]$Manifest, [string]$Platform, [string]$Root, [string]$ExpectedTag, [string]$ExpectedRepository, [switch]$VerifyLocalAssets) {
     Assert-ExactKeys $Manifest @('SchemaVersion','ContentVersion','Platform','CatalogUrl','CatalogHash','TotalBytes','Bundles') "$Platform manifest"
-    if ($Manifest.SchemaVersion -ne 1) { Fail "$Platform manifest SchemaVersion must be 1." }
-    if ($Manifest.ContentVersion -cne $ExpectedTag) { Fail "$Platform manifest ContentVersion does not match -Tag." }
-    if ($Manifest.Platform -cne $Platform) { Fail "$Platform manifest Platform is incorrect." }
+    if ((Require-JsonInt32 $Manifest 'SchemaVersion' "$Platform manifest") -ne 1) { Fail "$Platform manifest SchemaVersion must be 1." }
+    if ((Require-JsonString $Manifest 'ContentVersion' "$Platform manifest") -cne $ExpectedTag) { Fail "$Platform manifest ContentVersion does not match -Tag." }
+    if ((Require-JsonString $Manifest 'Platform' "$Platform manifest") -cne $Platform) { Fail "$Platform manifest Platform is incorrect." }
     $suffix = if ($Platform -eq 'WindowsPlayer') { 'windows' } elseif ($Platform -eq 'Android') { 'android' } else { Fail "Unsupported platform $Platform." }
     $catalogName = "catalog-$suffix.json"
-    Assert-ReleaseUrl ([string]$Manifest.CatalogUrl) $catalogName $ExpectedTag $ExpectedRepository "$Platform CatalogUrl"
-    if ([string]$Manifest.CatalogHash -notmatch '^[0-9a-f]{32}$') { Fail "$Platform CatalogHash is not 32 lowercase hexadecimal characters." }
-    if ($null -eq $Manifest.Bundles -or -not ($Manifest.Bundles -is [Collections.IEnumerable])) { Fail "$Platform Bundles must be an array." }
+    $catalogUrl = Require-JsonString $Manifest 'CatalogUrl' "$Platform manifest"
+    Assert-ReleaseUrl $catalogUrl $catalogName $ExpectedTag $ExpectedRepository "$Platform CatalogUrl"
+    $catalogHash = Require-JsonString $Manifest 'CatalogHash' "$Platform manifest"
+    if ($catalogHash -notmatch '^[0-9a-f]{32}$') { Fail "$Platform manifest CatalogHash is not 32 lowercase hexadecimal characters." }
+    $bundles = Get-RequiredJsonProperty $Manifest 'Bundles' "$Platform manifest"
+    if ($bundles.ValueKind -ne [Text.Json.JsonValueKind]::Array) { Fail "$Platform manifest Bundles must be an array." }
 
     $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     [Int64]$total = 0
-    foreach ($bundle in @($Manifest.Bundles)) {
-        if (-not ($bundle -is [hashtable])) { Fail "$Platform bundle must be an object." }
-        Assert-ExactKeys $bundle @('Name','Url','SizeBytes','Hash128','Sha256') "$Platform bundle"
-        $name = [string]$bundle.Name
+    $index = 0
+    foreach ($bundle in $bundles.EnumerateArray()) {
+        $context = "$Platform manifest Bundles[$index]"
+        Assert-ExactKeys $bundle @('Name','Url','SizeBytes','Hash128','Sha256') $context
+        $name = Require-JsonString $bundle 'Name' $context
         Assert-SafeFileName $name "$Platform bundle Name"
         if (-not $names.Add($name)) { Fail "$Platform manifest contains duplicate bundle asset $name." }
-        Assert-ReleaseUrl ([string]$bundle.Url) $name $ExpectedTag $ExpectedRepository "$Platform bundle Url"
-        if ([string]$bundle.Hash128 -notmatch '^[0-9a-f]{32}$') { Fail "$Platform bundle $name Hash128 is invalid." }
-        if ([string]$bundle.Sha256 -notmatch '^[0-9a-f]{64}$') { Fail "$Platform bundle $name Sha256 is invalid." }
-        try { $total = $total + [Int64]$bundle.SizeBytes } catch { Fail "$Platform bundle $name SizeBytes overflows." }
-        if ($bundle.SizeBytes -lt 0) { Fail "$Platform bundle $name SizeBytes is negative." }
+        Assert-ReleaseUrl (Require-JsonString $bundle 'Url' $context) $name $ExpectedTag $ExpectedRepository "$Platform bundle Url"
+        $hash128 = Require-JsonString $bundle 'Hash128' $context
+        if ($hash128 -notmatch '^[0-9a-f]{32}$') { Fail "$Platform bundle $name Hash128 is invalid." }
+        $sha256 = Require-JsonString $bundle 'Sha256' $context
+        if ($sha256 -notmatch '^[0-9a-f]{64}$') { Fail "$Platform bundle $name Sha256 is invalid." }
+        $size = Require-JsonInt64 $bundle 'SizeBytes' $context
+        try { $total = $total + $size } catch { Fail "$Platform bundle $name SizeBytes overflows." }
+        if ($size -lt 0) { Fail "$Platform bundle $name SizeBytes is negative." }
         if ($VerifyLocalAssets) {
             $path = Join-Path $Root $name
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail "$Platform bundle asset is missing: $name" }
             $item = Get-Item -LiteralPath $path
-            if ($item.Length -ne [Int64]$bundle.SizeBytes) { Fail "$Platform bundle size does not match: $name" }
-            if ((Get-Sha256Hex $path) -cne [string]$bundle.Sha256) { Fail "$Platform bundle SHA-256 does not match: $name" }
+            if ($item.Length -ne $size) { Fail "$Platform bundle size does not match: $name" }
+            if ((Get-Sha256Hex $path) -cne $sha256) { Fail "$Platform bundle SHA-256 does not match: $name" }
         }
+        $index++
     }
-    if ($total -ne [Int64]$Manifest.TotalBytes) { Fail "$Platform TotalBytes is not the sum of bundle sizes." }
+    if ($total -ne (Require-JsonInt64 $Manifest 'TotalBytes' "$Platform manifest")) { Fail "$Platform manifest TotalBytes is not the sum of bundle sizes." }
     if ($VerifyLocalAssets) {
         $catalogPath = Join-Path $Root $catalogName
         if (-not (Test-Path -LiteralPath $catalogPath -PathType Leaf)) { Fail "$Platform catalog asset is missing: $catalogName" }
-        if ((Get-CatalogHash $catalogPath) -cne [string]$Manifest.CatalogHash) { Fail "$Platform catalog bytes do not match CatalogHash." }
+        if ((Get-CatalogHash $catalogPath) -cne $catalogHash) { Fail "$Platform catalog bytes do not match CatalogHash." }
     }
 }
 
@@ -162,8 +207,11 @@ $releaseNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ord
 foreach ($manifestName in @('content-manifest-windows.json','content-manifest-android.json','catalog-windows.json','catalog-android.json')) {
     if (-not $releaseNames.Add($manifestName)) { Fail "Duplicate release asset $manifestName." }
 }
-foreach ($bundle in @($windowsManifest.Bundles) + @($androidManifest.Bundles)) {
-    if (-not $releaseNames.Add([string]$bundle.Name)) { Fail "Windows and Android cannot share release asset name $($bundle.Name)." }
+foreach ($manifest in @($windowsManifest, $androidManifest)) {
+    foreach ($bundle in $manifest.GetProperty('Bundles').EnumerateArray()) {
+        $name = $bundle.GetProperty('Name').GetString()
+        if (-not $releaseNames.Add($name)) { Fail "Windows and Android cannot share release asset name $name." }
+    }
 }
 
 $assets = @(Get-ChildItem -LiteralPath $root -File | Sort-Object Name | ForEach-Object FullName)
@@ -200,12 +248,16 @@ try {
         $catalogName = "catalog-$suffix.json"
         $catalogPath = Join-Path $temporary $catalogName
         Invoke-PublicDownload -Uri "https://github.com/$Repository/releases/download/$Tag/$catalogName" -OutFile $catalogPath
-        if ((Get-CatalogHash $catalogPath) -cne [string]$manifest.CatalogHash) { Fail "Public $platform catalog bytes do not match CatalogHash." }
-        $sample = @($manifest.Bundles | Select-Object -First 1)
-        if ($sample.Count -eq 0) { Fail "Public $platform manifest has no bundle to verify." }
-        $bundlePath = Join-Path $temporary ([string]$sample[0].Name)
-        Invoke-PublicDownload -Uri ([string]$sample[0].Url) -OutFile $bundlePath
-        if ((Get-Item -LiteralPath $bundlePath).Length -ne [Int64]$sample[0].SizeBytes -or (Get-Sha256Hex $bundlePath) -cne [string]$sample[0].Sha256) { Fail "Public $platform sample bundle failed integrity verification." }
+        if ((Get-CatalogHash $catalogPath) -cne $manifest.GetProperty('CatalogHash').GetString()) { Fail "Public $platform catalog bytes do not match CatalogHash." }
+        $sampleFound = $false
+        foreach ($bundle in $manifest.GetProperty('Bundles').EnumerateArray()) { $sample = $bundle; $sampleFound = $true; break }
+        if (-not $sampleFound) { Fail "Public $platform manifest has no bundle to verify." }
+        $sampleName = $sample.GetProperty('Name').GetString()
+        $sampleSize = $sample.GetProperty('SizeBytes').GetInt64()
+        $sampleSha = $sample.GetProperty('Sha256').GetString()
+        $bundlePath = Join-Path $temporary $sampleName
+        Invoke-PublicDownload -Uri ($sample.GetProperty('Url').GetString()) -OutFile $bundlePath
+        if ((Get-Item -LiteralPath $bundlePath).Length -ne $sampleSize -or (Get-Sha256Hex $bundlePath) -cne $sampleSha) { Fail "Public $platform sample bundle failed integrity verification." }
     }
 }
 catch {

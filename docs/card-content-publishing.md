@@ -58,7 +58,10 @@ To roll back, create a **new** tag (for example `cards-v2026.08.20.2-rollback.1`
 
 ## Local script test
 
-The PowerShell test uses a fake `gh` command and `-ValidateOnly`; it makes no GitHub calls:
+The PowerShell test exercises both `-ValidateOnly` and a fully simulated
+draft-create → upload → publish flow. Its fake `gh` command and fake public
+downloader also cover retry and release-deletion cleanup, so it makes no real
+GitHub calls:
 
 ```powershell
 .\Tools\tests\publish-card-content.tests.ps1

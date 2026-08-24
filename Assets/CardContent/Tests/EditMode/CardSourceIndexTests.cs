@@ -25,6 +25,9 @@ namespace FYP.CardContent.Tests.EditMode
             File.WriteAllBytes(Path.Combine(sourceRoot, "UA44BT_EVA-1-002C.png"), new byte[] { 2, 4, 6, 8 });
             File.WriteAllBytes(Path.Combine(sourceRoot, "nested", "UA44BT_EVA-1-001C.png"), new byte[] { 1, 3, 5, 7 });
             File.WriteAllBytes(Path.Combine(sourceRoot, "UAPR_EVA-1-001.png"), new byte[] { 9, 8, 7, 6 });
+            WriteMeta("UA44BT_EVA-1-002C.png", "11111111111111111111111111111111");
+            WriteMeta("nested/UA44BT_EVA-1-001C.png", "22222222222222222222222222222222");
+            WriteMeta("UAPR_EVA-1-001.png", "33333333333333333333333333333333");
         }
 
         [TearDown]
@@ -59,7 +62,7 @@ namespace FYP.CardContent.Tests.EditMode
             CardSourceIndex second = CardSourceArchiveTool.Pack(
                 sourceRoot, secondOutput, secondIndexPath, releaseBaseUrl);
 
-            Assert.That(first.SchemaVersion, Is.EqualTo(1));
+            Assert.That(first.SchemaVersion, Is.EqualTo(2));
             Assert.That(first.Archives.Select(archive => archive.Prefix), Is.EqualTo(new[] { "UA44BT", "UAPR" }));
             Assert.That(second.Archives.Select(archive => archive.Prefix),
                 Is.EqualTo(first.Archives.Select(archive => archive.Prefix)));
@@ -72,6 +75,17 @@ namespace FYP.CardContent.Tests.EditMode
                 Assert.That(archive.Sha256, Is.EqualTo(ComputeSha256(firstZip)));
                 Assert.That(archive.Sha256, Does.Match("^[0-9a-f]{64}$"));
                 Assert.That(archive.Url, Is.EqualTo(releaseBaseUrl + "/" + archive.FileName));
+                Assert.That(archive.Assets, Is.Not.Empty);
+                Assert.That(
+                    archive.Assets.Select(asset => asset.PngPath),
+                    Is.EqualTo(archive.Assets.Select(asset => asset.PngPath).OrderBy(path => path, StringComparer.Ordinal)));
+                foreach (CardSourceAsset asset in archive.Assets)
+                {
+                    Assert.That(asset.MetaPath, Is.EqualTo(asset.PngPath + ".meta"));
+                    Assert.That(asset.PngSha256, Is.EqualTo(ComputeSha256(Path.Combine(sourceRoot, asset.PngPath.Replace('/', Path.DirectorySeparatorChar)))));
+                    Assert.That(asset.MetaSha256, Is.EqualTo(ComputeSha256(Path.Combine(sourceRoot, asset.MetaPath.Replace('/', Path.DirectorySeparatorChar)))));
+                    Assert.That(asset.Guid, Does.Match("^[0-9a-f]{32}$"));
+                }
             }
 
             string ua44btZip = Path.Combine(firstOutput, "source-ua44bt.zip");
@@ -81,6 +95,7 @@ namespace FYP.CardContent.Tests.EditMode
                 Assert.That(entries, Is.EqualTo(entries.OrderBy(entry => entry, StringComparer.Ordinal).ToArray()));
                 Assert.That(entries.All(entry => !entry.Contains("\\")), Is.True);
                 Assert.That(entries, Does.Contain("nested/UA44BT_EVA-1-001C.png"));
+                Assert.That(entries, Does.Contain("nested/UA44BT_EVA-1-001C.png.meta"));
             }
 
             Assert.That(File.ReadAllText(secondIndexPath), Is.EqualTo(File.ReadAllText(firstIndexPath)));
@@ -99,11 +114,11 @@ namespace FYP.CardContent.Tests.EditMode
                 restoreRoot,
                 archive => Path.Combine(outputRoot, archive.FileName));
 
-            string[] expected = Directory.GetFiles(sourceRoot, "*.png", SearchOption.AllDirectories)
+            string[] expected = Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(sourceRoot, path).Replace('\\', '/'))
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
-            string[] actual = Directory.GetFiles(restoreRoot, "*.png", SearchOption.AllDirectories)
+            string[] actual = Directory.GetFiles(restoreRoot, "*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(restoreRoot, path).Replace('\\', '/'))
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
@@ -115,6 +130,47 @@ namespace FYP.CardContent.Tests.EditMode
                     File.ReadAllBytes(Path.Combine(restoreRoot, relativePath)),
                     Is.EqualTo(File.ReadAllBytes(Path.Combine(sourceRoot, relativePath))));
             }
+        }
+
+        [Test]
+        public void Pack_RejectsPngWithoutMetaBeforeWritingAnIndex()
+        {
+            File.Delete(Path.Combine(sourceRoot, "UAPR_EVA-1-001.png.meta"));
+            string outputRoot = Path.Combine(tempRoot, "archives");
+            string indexPath = Path.Combine(tempRoot, "index.json");
+
+            Assert.That(
+                () => CardSourceArchiveTool.Pack(sourceRoot, outputRoot, indexPath, "https://example.invalid/cards"),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains(".meta"));
+            Assert.That(File.Exists(indexPath), Is.False);
+        }
+
+        [Test]
+        public void Restore_RejectsAChangedMetaEvenWhenArchiveSha256MatchesTheIndex()
+        {
+            string outputRoot = Path.Combine(tempRoot, "archives");
+            string indexPath = Path.Combine(tempRoot, "index.json");
+            string restoreRoot = Path.Combine(tempRoot, "restored");
+            CardSourceIndex index = CardSourceArchiveTool.Pack(sourceRoot, outputRoot, indexPath, "https://example.invalid/cards");
+            CardSourceArchive archive = index.Archives.Single(item => item.Prefix == "UAPR");
+            string archivePath = Path.Combine(outputRoot, archive.FileName);
+
+            using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update))
+            {
+                ZipArchiveEntry meta = zip.GetEntry("UAPR_EVA-1-001.png.meta");
+                using (Stream writer = meta.Open())
+                using (var text = new StreamWriter(writer))
+                {
+                    text.Write("fileFormatVersion: 2\\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n");
+                }
+            }
+            archive.Sha256 = ComputeSha256(archivePath);
+            CardSourceArchiveTool.SaveIndex(indexPath, index);
+
+            Assert.That(
+                () => CardSourceArchiveTool.Restore(indexPath, restoreRoot, item => Path.Combine(outputRoot, item.FileName)),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("metadata SHA-256"));
+            Assert.That(Directory.Exists(restoreRoot), Is.False);
         }
 
         [Test]
@@ -331,7 +387,7 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(
                 () => CardSourceArchiveTool.SaveIndex(indexPath, new CardSourceIndex
                 {
-                    SchemaVersion = 1,
+                    SchemaVersion = 2,
                     Archives = new[] { first, second }
                 }),
                 Throws.TypeOf<InvalidDataException>());
@@ -339,11 +395,11 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void CommittedIndex_IsSchemaVersionOneAndEmptyBeforeRealMigration()
+        public void CommittedIndex_IsSchemaVersionTwoAndEmptyBeforeRealMigration()
         {
             CardSourceIndex index = CardSourceArchiveTool.LoadIndex(CardSourceArchiveTool.DefaultIndexPath);
 
-            Assert.That(index.SchemaVersion, Is.EqualTo(1));
+            Assert.That(index.SchemaVersion, Is.EqualTo(2));
             Assert.That(index.Archives, Is.Empty);
         }
 
@@ -396,6 +452,12 @@ namespace FYP.CardContent.Tests.EditMode
                 Url = "https://example.invalid/" + fileName,
                 Sha256 = sha256
             };
+        }
+
+        private void WriteMeta(string relativePngPath, string guid)
+        {
+            string path = Path.Combine(sourceRoot, relativePngPath.Replace('/', Path.DirectorySeparatorChar)) + ".meta";
+            File.WriteAllText(path, "fileFormatVersion: 2\n" + "guid: " + guid + "\n");
         }
 
         private static KeyValuePair<string, byte[]> Entry(string name, byte value)

@@ -16,7 +16,7 @@ namespace FYP.CardContent.Editor
     public sealed class CardSourceIndex
     {
         [JsonProperty("schemaVersion")]
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 2;
 
         [JsonProperty("archives")]
         public CardSourceArchive[] Archives { get; set; } = Array.Empty<CardSourceArchive>();
@@ -35,6 +35,27 @@ namespace FYP.CardContent.Editor
 
         [JsonProperty("sha256")]
         public string Sha256 { get; set; }
+
+        [JsonProperty("assets")]
+        public CardSourceAsset[] Assets { get; set; } = Array.Empty<CardSourceAsset>();
+    }
+
+    public sealed class CardSourceAsset
+    {
+        [JsonProperty("pngPath")]
+        public string PngPath { get; set; }
+
+        [JsonProperty("pngSha256")]
+        public string PngSha256 { get; set; }
+
+        [JsonProperty("metaPath")]
+        public string MetaPath { get; set; }
+
+        [JsonProperty("metaSha256")]
+        public string MetaSha256 { get; set; }
+
+        [JsonProperty("guid")]
+        public string Guid { get; set; }
     }
 
     public static class CardSourceArchiveTool
@@ -113,32 +134,39 @@ namespace FYP.CardContent.Editor
                 throw new ArgumentException("Release base URL is required.", nameof(releaseBaseUrl));
             }
 
-            Directory.CreateDirectory(outputRoot);
             string[] files = Directory
                 .GetFiles(sourceRoot, "*.png", SearchOption.AllDirectories)
                 .OrderBy(path => GetRelativeEntryName(sourceRoot, path), StringComparer.Ordinal)
                 .ToArray();
+            CardSourceAsset[] assets = files
+                .Select(path => CreateAssetRecord(sourceRoot, path))
+                .ToArray();
+            Directory.CreateDirectory(outputRoot);
 
             var archives = new List<CardSourceArchive>();
-            foreach (IGrouping<string, string> prefixGroup in files
-                         .GroupBy(CardContentNaming.GetPrefix, StringComparer.Ordinal)
+            foreach (IGrouping<string, CardSourceAsset> prefixGroup in assets
+                         .GroupBy(asset => CardContentNaming.GetPrefix(asset.PngPath), StringComparer.Ordinal)
                          .OrderBy(group => group.Key, StringComparer.Ordinal))
             {
                 string fileName = "source-" + prefixGroup.Key.ToLowerInvariant() + ".zip";
                 string archivePath = Path.Combine(outputRoot, fileName);
-                WriteDeterministicZip(sourceRoot, archivePath, prefixGroup);
+                CardSourceAsset[] archiveAssets = prefixGroup
+                    .OrderBy(asset => asset.PngPath, StringComparer.Ordinal)
+                    .ToArray();
+                WriteDeterministicZip(sourceRoot, archivePath, archiveAssets);
                 archives.Add(new CardSourceArchive
                 {
                     Prefix = prefixGroup.Key,
                     FileName = fileName,
                     Url = releaseBaseUrl.TrimEnd('/') + "/" + fileName,
-                    Sha256 = ComputeSha256(archivePath)
+                    Sha256 = ComputeSha256(archivePath),
+                    Assets = archiveAssets
                 });
             }
 
             var index = new CardSourceIndex
             {
-                SchemaVersion = 1,
+                SchemaVersion = 2,
                 Archives = archives.ToArray()
             };
             SaveIndex(indexPath, index);
@@ -214,6 +242,10 @@ namespace FYP.CardContent.Editor
                 }
 
                 List<PlannedZipEntry> extractionPlan = BuildExtractionPlan(preparedArchives);
+                if (index.SchemaVersion == 2)
+                {
+                    VerifyArchiveAssetPairs(preparedArchives);
+                }
                 string stagingRoot = Path.Combine(workRoot, "content");
                 Directory.CreateDirectory(stagingRoot);
                 ExtractToStaging(extractionPlan, stagingRoot);
@@ -270,9 +302,9 @@ namespace FYP.CardContent.Editor
 
         private static void ValidateIndex(CardSourceIndex index)
         {
-            if (index == null || index.SchemaVersion != 1 || index.Archives == null)
+            if (index == null || (index.SchemaVersion != 1 && index.SchemaVersion != 2) || index.Archives == null)
             {
-                throw new InvalidDataException("Card source index must use schemaVersion 1 and contain archives.");
+                throw new InvalidDataException("Card source index must use schemaVersion 1 or 2 and contain archives.");
             }
 
             var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -298,22 +330,30 @@ namespace FYP.CardContent.Editor
                 {
                     throw new InvalidDataException($"Duplicate card source archive fileName: {archive.FileName}");
                 }
+
+                if (index.SchemaVersion == 2)
+                {
+                    ValidateArchiveAssets(archive, archive.Prefix);
+                }
             }
         }
 
         private static void WriteDeterministicZip(
             string sourceRoot,
             string archivePath,
-            IEnumerable<string> files)
+            IEnumerable<CardSourceAsset> assets)
         {
             using (var stream = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                foreach (string file in files.OrderBy(
-                             path => GetRelativeEntryName(sourceRoot, path),
-                             StringComparer.Ordinal))
+                IEnumerable<string> entries = assets
+                    .SelectMany(asset => new[] { asset.PngPath, asset.MetaPath })
+                    .OrderBy(path => path, StringComparer.Ordinal);
+                foreach (string entryName in entries)
                 {
-                    string entryName = GetRelativeEntryName(sourceRoot, file);
+                    string file = Path.Combine(
+                        sourceRoot,
+                        entryName.Replace('/', Path.DirectorySeparatorChar));
                     ZipArchiveEntry entry = zip.CreateEntry(
                         entryName,
                         System.IO.Compression.CompressionLevel.NoCompression);
@@ -323,6 +363,65 @@ namespace FYP.CardContent.Editor
                     {
                         input.CopyTo(output);
                     }
+                }
+            }
+        }
+
+        private static CardSourceAsset CreateAssetRecord(string sourceRoot, string pngPath)
+        {
+            string relativePngPath = GetRelativeEntryName(sourceRoot, pngPath);
+            string metaPath = pngPath + ".meta";
+            if (!File.Exists(metaPath))
+            {
+                throw new InvalidDataException($"Card image is missing its Unity .meta file: {relativePngPath}");
+            }
+
+            string relativeMetaPath = relativePngPath + ".meta";
+            return new CardSourceAsset
+            {
+                PngPath = relativePngPath,
+                PngSha256 = ComputeSha256(pngPath),
+                MetaPath = relativeMetaPath,
+                MetaSha256 = ComputeSha256(metaPath),
+                Guid = ReadMetaGuidFromFile(metaPath, relativeMetaPath)
+            };
+        }
+
+        private static void ValidateArchiveAssets(CardSourceArchive archive, string prefix)
+        {
+            if (archive.Assets == null || archive.Assets.Length == 0)
+            {
+                throw new InvalidDataException($"Card source archive {archive.FileName} must contain paired PNG and .meta records.");
+            }
+
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (CardSourceAsset asset in archive.Assets)
+            {
+                if (asset == null ||
+                    string.IsNullOrWhiteSpace(asset.PngPath) ||
+                    string.IsNullOrWhiteSpace(asset.MetaPath) ||
+                    string.IsNullOrWhiteSpace(asset.PngSha256) ||
+                    string.IsNullOrWhiteSpace(asset.MetaSha256) ||
+                    string.IsNullOrWhiteSpace(asset.Guid) ||
+                    !asset.PngPath.EndsWith(".png", StringComparison.Ordinal) ||
+                    !string.Equals(asset.MetaPath, asset.PngPath + ".meta", StringComparison.Ordinal) ||
+                    !Regex.IsMatch(asset.PngSha256, "^[0-9a-f]{64}$") ||
+                    !Regex.IsMatch(asset.MetaSha256, "^[0-9a-f]{64}$") ||
+                    !Regex.IsMatch(asset.Guid, "^[0-9a-f]{32}$"))
+                {
+                    throw new InvalidDataException($"Card source archive {archive.FileName} contains an invalid PNG/.meta record.");
+                }
+
+                bool ignored;
+                string normalizedPngPath = NormalizeZipEntryPath(asset.PngPath, out ignored);
+                string normalizedMetaPath = NormalizeZipEntryPath(asset.MetaPath, out ignored);
+                if (!string.Equals(normalizedPngPath, asset.PngPath, StringComparison.Ordinal) ||
+                    !string.Equals(normalizedMetaPath, asset.MetaPath, StringComparison.Ordinal) ||
+                    !paths.Add(asset.PngPath) ||
+                    !paths.Add(asset.MetaPath) ||
+                    !string.Equals(CardContentNaming.GetPrefix(asset.PngPath), prefix, StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException($"Card source archive {archive.FileName} contains an unsafe, duplicate, or wrong-prefix PNG/.meta record.");
                 }
             }
         }
@@ -400,6 +499,90 @@ namespace FYP.CardContent.Editor
             }
 
             return plan;
+        }
+
+        private static void VerifyArchiveAssetPairs(IEnumerable<PreparedArchive> preparedArchives)
+        {
+            foreach (PreparedArchive preparedArchive in preparedArchives)
+            {
+                var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+                foreach (ZipArchiveEntry entry in preparedArchive.Zip.Entries)
+                {
+                    bool isDirectory;
+                    string canonicalPath = NormalizeZipEntryPath(entry.FullName, out isDirectory);
+                    if (isDirectory || entries.ContainsKey(canonicalPath))
+                    {
+                        throw new InvalidDataException(
+                            $"Card source archive {preparedArchive.Archive.FileName} contains an unexpected ZIP entry: {entry.FullName}");
+                    }
+
+                    entries.Add(canonicalPath, entry);
+                }
+
+                int expectedEntryCount = preparedArchive.Archive.Assets.Length * 2;
+                if (entries.Count != expectedEntryCount)
+                {
+                    throw new InvalidDataException(
+                        $"Card source archive {preparedArchive.Archive.FileName} ZIP entries do not exactly match its PNG/.meta index.");
+                }
+
+                foreach (CardSourceAsset asset in preparedArchive.Archive.Assets)
+                {
+                    if (!entries.TryGetValue(asset.PngPath, out ZipArchiveEntry pngEntry) ||
+                        !entries.TryGetValue(asset.MetaPath, out ZipArchiveEntry metaEntry))
+                    {
+                        throw new InvalidDataException(
+                            $"Card source archive {preparedArchive.Archive.FileName} is missing an indexed PNG/.meta pair.");
+                    }
+
+                    VerifyEntrySha256(pngEntry, asset.PngSha256, "PNG");
+                    VerifyEntrySha256(metaEntry, asset.MetaSha256, "metadata");
+                    string actualGuid = ReadMetaGuid(metaEntry, asset.MetaPath);
+                    if (!string.Equals(actualGuid, asset.Guid, StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException(
+                            $"metadata GUID mismatch for {asset.MetaPath}: expected {asset.Guid}, got {actualGuid}.");
+                    }
+                }
+            }
+        }
+
+        private static void VerifyEntrySha256(ZipArchiveEntry entry, string expectedSha256, string kind)
+        {
+            using (Stream stream = entry.Open())
+            {
+                string actualSha256 = ComputeSha256(stream);
+                if (!string.Equals(actualSha256, expectedSha256, StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException(
+                        $"{kind} SHA-256 mismatch for {entry.FullName}: expected {expectedSha256}, got {actualSha256}.");
+                }
+            }
+        }
+
+        private static string ReadMetaGuidFromFile(string metaPath, string displayPath)
+        {
+            return ReadMetaGuid(File.ReadAllText(metaPath), displayPath);
+        }
+
+        private static string ReadMetaGuid(ZipArchiveEntry metaEntry, string displayPath)
+        {
+            using (Stream stream = metaEntry.Open())
+            using (var reader = new StreamReader(stream))
+            {
+                return ReadMetaGuid(reader.ReadToEnd(), displayPath);
+            }
+        }
+
+        private static string ReadMetaGuid(string metaText, string displayPath)
+        {
+            Match match = Regex.Match(metaText, "(?m)^guid:\\s*([0-9a-f]{32})\\s*$");
+            if (!match.Success)
+            {
+                throw new InvalidDataException($"Unity metadata GUID is invalid: {displayPath}");
+            }
+
+            return match.Groups[1].Value;
         }
 
         private static string NormalizeZipEntryPath(string entryName, out bool isDirectory)
@@ -628,12 +811,14 @@ namespace FYP.CardContent.Editor
 
         private sealed class PreparedArchive : IDisposable
         {
-            private PreparedArchive(FileStream stream, ZipArchive zip)
+            private PreparedArchive(CardSourceArchive archive, FileStream stream, ZipArchive zip)
             {
+                Archive = archive;
                 Stream = stream;
                 Zip = zip;
             }
 
+            public CardSourceArchive Archive { get; }
             private FileStream Stream { get; }
             public ZipArchive Zip { get; }
 
@@ -655,6 +840,7 @@ namespace FYP.CardContent.Editor
 
                     stream.Position = 0;
                     return new PreparedArchive(
+                        archive,
                         stream,
                         new ZipArchive(stream, ZipArchiveMode.Read, true));
                 }

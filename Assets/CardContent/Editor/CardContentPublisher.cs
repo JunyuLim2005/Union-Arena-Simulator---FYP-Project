@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Build;
@@ -17,6 +18,8 @@ namespace FYP.CardContent.Editor
     {
         private const string Repository = "JunyuLim2005/FYP-CardContent";
         private const string JsonCatalogDefine = "ENABLE_JSON_CATALOG";
+        private static readonly int[] PublishMoveBackoffMilliseconds =
+            { 100, 250, 500, 1000, 2000 };
 
         [MenuItem("Tools/Card Content/Build All Release Content")]
         public static void BuildAll()
@@ -231,8 +234,54 @@ namespace FYP.CardContent.Editor
                 }
             }
 
-            if (Directory.Exists(publishRoot)) throw new InvalidOperationException("Immutable publish root appeared while building: " + publishRoot);
-            Directory.Move(releaseStage, publishRoot);
+            MoveDirectoryAtomicallyWithRetry(
+                releaseStage,
+                publishRoot,
+                Directory.Move,
+                Thread.Sleep,
+                PublishMoveBackoffMilliseconds);
+        }
+
+        private static void MoveDirectoryAtomicallyWithRetry(
+            string source,
+            string destination,
+            Action<string, string> moveDirectory,
+            Action<int> delay,
+            int[] backoffMilliseconds)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                if (!Directory.Exists(source))
+                    throw new InvalidOperationException(
+                        "Atomic publish staging source is missing: " + source);
+                if (Directory.Exists(destination))
+                    throw new InvalidOperationException(
+                        "The immutable publish root appeared while building and will not be overwritten: " + destination);
+
+                try
+                {
+                    moveDirectory(source, destination);
+                    return;
+                }
+                catch (IOException exception)
+                {
+                    if (Directory.Exists(destination))
+                        throw new InvalidOperationException(
+                            "The immutable publish root appeared while building and will not be overwritten: " + destination,
+                            exception);
+                    if (!Directory.Exists(source))
+                        throw new InvalidOperationException(
+                            "Atomic publish staging source disappeared after a failed move: " + source,
+                            exception);
+                    if (attempt >= backoffMilliseconds.Length)
+                        throw new IOException(
+                            "Atomic publish directory move failed after " + (attempt + 1) +
+                            " attempts while the staging source remained and the immutable destination was absent.",
+                            exception);
+
+                    delay(backoffMilliseconds[attempt]);
+                }
+            }
         }
 
         private static string RequiredCommandLineValue(string option)

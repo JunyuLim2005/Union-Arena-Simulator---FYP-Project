@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using FYP.CardContent.Editor;
@@ -159,6 +160,143 @@ namespace FYP.CardContent.Tests.EditMode
                 new object[] { settings, "0.1.0" });
 
             Assert.That(Path.GetFullPath(resolvedPath), Is.EqualTo(Path.GetFullPath(expectedJsonPath)));
+        }
+
+        [Test]
+        public void MoveDirectoryAtomicallyWithRetry_RetriesIoExceptionsThenMoves()
+        {
+            string source = CreateMoveSource();
+            string destination = Path.Combine(TempRoot, "published");
+            int moveAttempts = 0;
+            var delays = new List<int>();
+            Action<string, string> move = (from, to) =>
+            {
+                moveAttempts++;
+                if (moveAttempts < 3) throw new IOException("temporarily locked");
+                Directory.Move(from, to);
+            };
+
+            InvokeMoveWithRetry(source, destination, move, delays.Add, new[] { 10, 20, 40 });
+
+            Assert.That(moveAttempts, Is.EqualTo(3));
+            Assert.That(delays, Is.EqualTo(new[] { 10, 20 }));
+            Assert.That(Directory.Exists(source), Is.False);
+            Assert.That(File.ReadAllText(Path.Combine(destination, "payload.txt")), Is.EqualTo("payload"));
+        }
+
+        [Test]
+        public void MoveDirectoryAtomicallyWithRetry_WhenDestinationAppears_NeverOverwrites()
+        {
+            string source = CreateMoveSource();
+            string destination = Path.Combine(TempRoot, "published");
+            int moveAttempts = 0;
+            int delayCount = 0;
+            Action<string, string> move = (from, to) =>
+            {
+                moveAttempts++;
+                Directory.CreateDirectory(to);
+                File.WriteAllText(Path.Combine(to, "owner.txt"), "existing immutable release");
+                throw new IOException("destination appeared while source was locked");
+            };
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => InvokeMoveWithRetry(
+                    source,
+                    destination,
+                    move,
+                    _ => delayCount++,
+                    new[] { 10, 20 }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Does.Contain("immutable publish root"));
+            Assert.That(moveAttempts, Is.EqualTo(1));
+            Assert.That(delayCount, Is.Zero);
+            Assert.That(Directory.Exists(source), Is.True);
+            Assert.That(File.ReadAllText(Path.Combine(destination, "owner.txt")),
+                Is.EqualTo("existing immutable release"));
+        }
+
+        [Test]
+        public void MoveDirectoryAtomicallyWithRetry_NonIoFailureIsNotRetried()
+        {
+            string source = CreateMoveSource();
+            string destination = Path.Combine(TempRoot, "published");
+            int moveAttempts = 0;
+            int delayCount = 0;
+            Action<string, string> move = (_, __) =>
+            {
+                moveAttempts++;
+                throw new UnauthorizedAccessException("permanent denial");
+            };
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => InvokeMoveWithRetry(
+                    source,
+                    destination,
+                    move,
+                    _ => delayCount++,
+                    new[] { 10, 20 }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<UnauthorizedAccessException>());
+            Assert.That(exception.InnerException.Message, Is.EqualTo("permanent denial"));
+            Assert.That(moveAttempts, Is.EqualTo(1));
+            Assert.That(delayCount, Is.Zero);
+            Assert.That(Directory.Exists(source), Is.True);
+            Assert.That(Directory.Exists(destination), Is.False);
+        }
+
+        [Test]
+        public void MoveDirectoryAtomicallyWithRetry_WhenRetriesExhausted_PreservesSource()
+        {
+            string source = CreateMoveSource();
+            string destination = Path.Combine(TempRoot, "published");
+            int moveAttempts = 0;
+            var delays = new List<int>();
+            Action<string, string> move = (_, __) =>
+            {
+                moveAttempts++;
+                throw new IOException("still locked");
+            };
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => InvokeMoveWithRetry(
+                    source,
+                    destination,
+                    move,
+                    delays.Add,
+                    new[] { 10, 20 }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<IOException>());
+            Assert.That(exception.InnerException.Message, Does.Contain("3 attempts"));
+            Assert.That(moveAttempts, Is.EqualTo(3));
+            Assert.That(delays, Is.EqualTo(new[] { 10, 20 }));
+            Assert.That(Directory.Exists(source), Is.True);
+            Assert.That(Directory.Exists(destination), Is.False);
+        }
+
+        private static string CreateMoveSource()
+        {
+            string source = Path.Combine(TempRoot, "release");
+            Directory.CreateDirectory(source);
+            File.WriteAllText(Path.Combine(source, "payload.txt"), "payload");
+            AssetDatabase.Refresh();
+            return source;
+        }
+
+        private static void InvokeMoveWithRetry(
+            string source,
+            string destination,
+            Action<string, string> move,
+            Action<int> delay,
+            int[] backoffMilliseconds)
+        {
+            MethodInfo moveWithRetry = typeof(CardContentPublisher).GetMethod(
+                "MoveDirectoryAtomicallyWithRetry",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(moveWithRetry, Is.Not.Null);
+            moveWithRetry.Invoke(
+                null,
+                new object[] { source, destination, move, delay, backoffMilliseconds });
         }
     }
 }

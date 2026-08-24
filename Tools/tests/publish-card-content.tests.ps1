@@ -10,26 +10,38 @@ function Get-CatalogHash([string]$Path) {
     finally { $sha.Dispose() }
 }
 
-function Write-Manifest([string]$Platform, [string]$Suffix, [string]$BundleName) {
+function Write-Manifest(
+    [string]$Platform,
+    [string]$Suffix,
+    [string[]]$BundleNames,
+    [string]$Repository = 'JunyuLim2005/FYP-CardContent'
+) {
     $catalog = Join-Path $root "catalog-$Suffix.json"
     [IO.File]::WriteAllBytes($catalog, [Text.Encoding]::UTF8.GetBytes("catalog-$Suffix"))
-    $bundle = Join-Path $root $BundleName
-    [IO.File]::WriteAllBytes($bundle, [Text.Encoding]::UTF8.GetBytes("bundle-$Suffix"))
-    $sha = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+    [Int64]$totalBytes = 0
+    $bundles = @(
+        foreach ($bundleName in $BundleNames) {
+            $bundle = Join-Path $root $bundleName
+            [IO.File]::WriteAllBytes($bundle, [Text.Encoding]::UTF8.GetBytes("bundle-$Suffix"))
+            $size = (Get-Item -LiteralPath $bundle).Length
+            $totalBytes += $size
+            [ordered]@{
+                Name = $bundleName
+                Url = "https://github.com/$Repository/releases/download/cards-test.1/$bundleName"
+                SizeBytes = $size
+                Hash128 = '0123456789abcdef0123456789abcdef'
+                Sha256 = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+        }
+    )
     $manifest = [ordered]@{
         SchemaVersion = 1
         ContentVersion = 'cards-test.1'
         Platform = $Platform
-        CatalogUrl = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-test.1/catalog-$Suffix.json"
+        CatalogUrl = "https://github.com/$Repository/releases/download/cards-test.1/catalog-$Suffix.json"
         CatalogHash = Get-CatalogHash $catalog
-        TotalBytes = (Get-Item -LiteralPath $bundle).Length
-        Bundles = @([ordered]@{
-            Name = $BundleName
-            Url = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-test.1/$BundleName"
-            SizeBytes = (Get-Item -LiteralPath $bundle).Length
-            Hash128 = '0123456789abcdef0123456789abcdef'
-            Sha256 = $sha
-        })
+        TotalBytes = $totalBytes
+        Bundles = $bundles
     }
     $manifest | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath (Join-Path $root "content-manifest-$Suffix.json") -NoNewline
 }
@@ -54,6 +66,12 @@ try {
     Set-Content -LiteralPath $fakeGh -NoNewline -Value @'
 param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
 if ($env:FYP_FAKE_GH_LOG) { Add-Content -LiteralPath $env:FYP_FAKE_GH_LOG -Value ($Arguments -join ' ') }
+if ($env:FYP_FAKE_GH_UPLOAD_COUNT -and $Arguments.Count -ge 2 -and $Arguments[0] -eq 'release' -and $Arguments[1] -eq 'upload') {
+    $uploadCount = if (Test-Path -LiteralPath $env:FYP_FAKE_GH_UPLOAD_COUNT) { [int](Get-Content -LiteralPath $env:FYP_FAKE_GH_UPLOAD_COUNT -Raw) } else { 0 }
+    $uploadCount++
+    Set-Content -LiteralPath $env:FYP_FAKE_GH_UPLOAD_COUNT -Value $uploadCount -NoNewline
+    if ($env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER -and $uploadCount -eq [int]$env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER) { exit 1 }
+}
 if ($env:FYP_FAKE_GH_FAIL -and (($Arguments -join ' ') -like "*$env:FYP_FAKE_GH_FAIL*")) { exit 1 }
 exit 0
 '@
@@ -144,6 +162,79 @@ exit 0
         $name = [IO.Path]::GetFileName(([Uri]$Uri).AbsolutePath)
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $OutFile
     }
+
+    Get-ChildItem -LiteralPath $root -File | Remove-Item -Force
+    $batchWindowsBundles = @(
+        1..56 | ForEach-Object { 'cards-windows-{0:D3}.bundle' -f $_ }
+        'I-1.bundle'
+        'i-2.bundle'
+        "`u{0130}-3.bundle"
+        "`u{0131}-4.bundle"
+    )
+    Write-Manifest 'WindowsPlayer' 'windows' $batchWindowsBundles
+    Write-Manifest 'Android' 'android' 'cards-android.bundle'
+    $previousCulture = [Threading.Thread]::CurrentThread.CurrentCulture
+    try {
+        [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+    }
+    finally { [Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture }
+    $uploadLines = @(Get-Content -LiteralPath $ghLog | Where-Object { $_ -like 'release upload *' })
+    if ($uploadLines.Count -lt 2) { throw 'A payload with more than 50 assets was not split across upload calls.' }
+    foreach ($uploadLine in $uploadLines) {
+        if (@($uploadLine -split ' ' | Select-Object -Skip 5).Count -gt 50) { throw 'An upload batch exceeded the 50-asset limit.' }
+    }
+    $uploadedNames = @(
+        foreach ($uploadLine in $uploadLines) {
+            foreach ($assetArgument in ($uploadLine -split ' ' | Select-Object -Skip 5)) { [IO.Path]::GetFileName($assetArgument) }
+        }
+    )
+    $expectedNames = [string[]]@(Get-ChildItem -LiteralPath $root -File | ForEach-Object Name)
+    [Array]::Sort($expectedNames, [StringComparer]::Ordinal)
+    if (($uploadedNames -join '|') -cne ($expectedNames -join '|')) { throw 'Upload batches did not preserve deterministic asset ordering.' }
+
+    Get-ChildItem -LiteralPath $root -File | Remove-Item -Force
+    $middleFailureBundles = @(1..106 | ForEach-Object { 'cards-windows-{0:D3}.bundle' -f $_ })
+    Write-Manifest 'WindowsPlayer' 'windows' $middleFailureBundles
+    Write-Manifest 'Android' 'android' 'cards-android.bundle'
+    Clear-Content -LiteralPath $ghLog
+    $uploadCountPath = Join-Path $fakeRoot 'upload-count.txt'
+    $env:FYP_FAKE_GH_UPLOAD_COUNT = $uploadCountPath
+    $env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER = '2'
+    try {
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+        throw 'Publish unexpectedly succeeded when the second upload batch failed.'
+    }
+    catch {
+        if ($_.Exception.Message -match 'unexpectedly succeeded') { throw }
+        if ($_.Exception.Message -notmatch 'gh release upload') { throw }
+    }
+    $middleFailureCalls = @(Get-Content -LiteralPath $ghLog)
+    if (@($middleFailureCalls | Where-Object { $_ -like 'release delete *' }).Count -ne 1) { throw 'A middle upload failure did not delete the draft exactly once.' }
+    if ($middleFailureCalls -match 'release edit') { throw 'A middle upload failure published the draft release.' }
+    Remove-Item Env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER
+    Remove-Item Env:FYP_FAKE_GH_UPLOAD_COUNT
+
+    Get-ChildItem -LiteralPath $root -File | Remove-Item -Force
+    Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle'
+    Write-Manifest 'Android' 'android' 'cards-android.bundle'
+    Clear-Content -LiteralPath $ghLog
+    $oversizedRepository = ('r' * 23900) + '/content'
+    Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle' $oversizedRepository
+    Write-Manifest 'Android' 'android' 'cards-android.bundle' $oversizedRepository
+    try {
+        & $scriptPath -Tag 'cards-test.1' -Repository $oversizedRepository -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+        throw 'Publish unexpectedly accepted an asset that cannot fit within the upload command-line budget.'
+    }
+    catch {
+        if ($_.Exception.Message -match 'unexpectedly accepted') { throw }
+        if ($_.Exception.Message -notmatch 'command-line budget') { throw }
+    }
+    if ((Get-Content -LiteralPath $ghLog -Raw) -match 'release create') { throw 'An oversized upload command created a release before rejecting the payload.' }
+
+    Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle'
+    Write-Manifest 'Android' 'android' 'cards-android.bundle'
+    Clear-Content -LiteralPath $ghLog
     & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
     if ($LASTEXITCODE -ne 0) { throw 'Publish with retrying public verification returned a nonzero exit code.' }
     if ([int]$env:FYP_PUBLIC_DOWNLOAD_ATTEMPTS -le 6) { throw 'Public verification did not retry after the simulated propagation delay.' }
@@ -185,6 +276,11 @@ exit 0
     Write-Output 'publish-card-content PowerShell tests passed.'
 }
 finally {
+    Remove-Item Env:FYP_FAKE_GH_FAIL -ErrorAction SilentlyContinue
+    Remove-Item Env:FYP_FAKE_GH_LOG -ErrorAction SilentlyContinue
+    Remove-Item Env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER -ErrorAction SilentlyContinue
+    Remove-Item Env:FYP_FAKE_GH_UPLOAD_COUNT -ErrorAction SilentlyContinue
+    Remove-Item Env:FYP_PUBLIC_DOWNLOAD_ATTEMPTS -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
     if (Test-Path -LiteralPath $fakeRoot) { Remove-Item -LiteralPath $fakeRoot -Recurse -Force }
 }

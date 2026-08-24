@@ -175,6 +175,33 @@ function Invoke-Gh([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "gh $($Arguments -join ' ') failed with exit code $LASTEXITCODE." }
 }
 
+function Get-UploadBatches(
+    [string[]]$Assets,
+    [string[]]$FixedArguments,
+    [int]$MaximumAssetCount = 50,
+    [int]$MaximumCommandLineLength = 24000
+) {
+    $baseLength = $GhExecutable.Length + 3
+    foreach ($argument in $FixedArguments) { $baseLength += $argument.Length + 3 }
+
+    $batch = [Collections.Generic.List[string]]::new()
+    $batchLength = $baseLength
+    foreach ($asset in $Assets) {
+        $assetLength = $asset.Length + 3
+        if ($baseLength + $assetLength -gt $MaximumCommandLineLength) {
+            Fail "Asset '$asset' cannot fit within the $MaximumCommandLineLength-character upload command-line budget."
+        }
+        if ($batch.Count -ge $MaximumAssetCount -or $batchLength + $assetLength -gt $MaximumCommandLineLength) {
+            Write-Output -NoEnumerate ([string[]]$batch.ToArray())
+            $batch = [Collections.Generic.List[string]]::new()
+            $batchLength = $baseLength
+        }
+        $batch.Add($asset)
+        $batchLength += $assetLength
+    }
+    if ($batch.Count -gt 0) { Write-Output -NoEnumerate ([string[]]$batch.ToArray()) }
+}
+
 function Invoke-PublicDownload([string]$Uri, [string]$OutFile) {
     $lastFailure = $null
     for ($attempt = 1; $attempt -le 4; $attempt++) {
@@ -214,16 +241,20 @@ foreach ($manifest in @($windowsManifest, $androidManifest)) {
     }
 }
 
-$assets = @(Get-ChildItem -LiteralPath $root -File | Sort-Object Name | ForEach-Object FullName)
+$assets = [string[]]@(Get-ChildItem -LiteralPath $root -File | ForEach-Object FullName)
+[Array]::Sort($assets, [StringComparer]::Ordinal)
 if ($assets.Count -ne $releaseNames.Count) { Fail 'PublishRoot contains unexpected or missing release assets.' }
 foreach ($asset in $assets) { if (-not $releaseNames.Contains([IO.Path]::GetFileName($asset))) { Fail "Unexpected release asset $asset." } }
 if ($ValidateOnly) { Write-Output 'Card content publish validation passed (ValidateOnly).'; return }
+
+$uploadArguments = @('release','upload',$Tag,'--repo',$Repository)
+$uploadBatches = @(Get-UploadBatches -Assets $assets -FixedArguments $uploadArguments)
 
 $releaseCreated = $false
 try {
     Invoke-Gh @('release','create',$Tag,'--repo',$Repository,'--title',$Tag,'--generate-notes','--draft')
     $releaseCreated = $true
-    Invoke-Gh (@('release','upload',$Tag,'--repo',$Repository) + $assets)
+    foreach ($uploadBatch in $uploadBatches) { Invoke-Gh ($uploadArguments + $uploadBatch) }
     Invoke-Gh @('release','edit',$Tag,'--repo',$Repository,'--draft=false')
 }
 catch {

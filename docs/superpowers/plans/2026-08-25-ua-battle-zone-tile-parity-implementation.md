@@ -161,7 +161,7 @@ if (-not $editor) {
     Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $editor) { throw 'Unity 6000.3.9f1 Unity.exe was not found.' }
-& $editor -batchmode -nographics -quit -projectPath $project -runTests -testPlatform EditMode -testFilter 'FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions' -testResults "$project\TestResults-BattleZoneTiles.xml" -logFile "$project\Logs\BattleZoneTiles-red.log"
+& $editor -batchmode -nographics -projectPath $project -runTests -testPlatform EditMode -testFilter 'FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions' -testResults "$project\TestResults-BattleZoneTiles.xml" -logFile "$project\Logs\BattleZoneTiles-red.log"
 ~~~
 
 预期：失败。当前玩家三区缺少对手 Tile 的 `Label` / `Count` 结构，且 Phase Section 位置仍为 `(591.82, -164)`，因此新契约尚未满足。

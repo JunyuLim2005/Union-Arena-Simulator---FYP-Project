@@ -11,6 +11,8 @@ namespace FYP.CardContent
         private readonly string path;
         private readonly string temporaryPath;
 
+        public ActiveManifestStore() : this(Path.Combine(Application.persistentDataPath, "CardContent", "active-manifest.json")) { }
+
         public ActiveManifestStore(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Storage path is required.", nameof(path));

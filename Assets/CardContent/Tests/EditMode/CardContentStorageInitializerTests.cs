@@ -73,6 +73,16 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(selector.SelectedPaths, Is.Empty);
         }
 
+        [Test]
+        public void StorageRootPath_preserves_the_injected_cards_directory()
+        {
+            string cardsPath = Path.GetFullPath(Path.Combine(temporaryRoot, "Cards"));
+
+            var environment = new UnityRuntimeEnvironment(cardsPath);
+
+            Assert.That(environment.StorageRootPath, Is.EqualTo(cardsPath));
+        }
+
         private CardContentPaths WindowsPaths()
         {
             return CardContentPaths.Resolve(

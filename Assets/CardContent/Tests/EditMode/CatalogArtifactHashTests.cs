@@ -41,14 +41,5 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(() => UnityRuntimeEnvironment.GetManifestUri(RuntimePlatform.LinuxPlayer), Throws.TypeOf<System.PlatformNotSupportedException>());
         }
 
-        [Test]
-        public void StorageRootPath_preserves_the_injected_cards_directory()
-        {
-            string cardsPath = System.IO.Path.GetFullPath("D:/Games/FYP/Cards");
-
-            var environment = new UnityRuntimeEnvironment(cardsPath);
-
-            Assert.That(environment.StorageRootPath, Is.EqualTo(cardsPath));
-        }
     }
 }

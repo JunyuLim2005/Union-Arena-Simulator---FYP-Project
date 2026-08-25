@@ -28,7 +28,7 @@
 
 ---
 
-### 任务 1：统一三区 Tile 并保存参考 Battle Screen UI
+### Task 1：统一三区 Tile 并保存参考 Battle Screen UI
 
 **文件：**
 

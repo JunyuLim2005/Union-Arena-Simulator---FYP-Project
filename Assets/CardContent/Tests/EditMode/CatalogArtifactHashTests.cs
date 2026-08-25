@@ -40,6 +40,5 @@ namespace FYP.CardContent.Tests.EditMode
         {
             Assert.That(() => UnityRuntimeEnvironment.GetManifestUri(RuntimePlatform.LinuxPlayer), Throws.TypeOf<System.PlatformNotSupportedException>());
         }
-
     }
 }

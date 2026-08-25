@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.3366617">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="516" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.336662" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1318" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.323213" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33040" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1319" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.319164" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1320" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.314441" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1321" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.310778" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1322" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.307120" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1256" name="CardContentPublisherTests" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="1.302628" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1260" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="0.896833" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1258" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(False,True)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(False,True)" methodname="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1554654569" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:02Z" duration="0.499100" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1259" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(True,False)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(True,False)" methodname="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1154528458" result="Passed" start-time="2026-08-24 10:22:02Z" end-time="2026-08-24 10:22:03Z" duration="0.390957" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1257" name="ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" methodname="ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1138430299" result="Passed" start-time="2026-08-24 10:22:03Z" end-time="2026-08-24 10:22:03Z" duration="0.396836" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

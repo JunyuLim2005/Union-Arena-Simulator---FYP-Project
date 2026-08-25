@@ -448,12 +448,30 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void CommittedIndex_IsSchemaVersionTwoAndEmptyBeforeRealMigration()
+        public void CommittedIndex_IsSchemaVersionTwoAndContainsCompleteMigrationRecords()
         {
             CardSourceIndex index = CardSourceArchiveTool.LoadIndex(CardSourceArchiveTool.DefaultIndexPath);
 
             Assert.That(index.SchemaVersion, Is.EqualTo(2));
-            Assert.That(index.Archives, Is.Empty);
+            Assert.That(index.Archives, Is.Not.Null.And.Not.Empty);
+
+            foreach (CardSourceArchive archive in index.Archives)
+            {
+                Assert.That(archive.Prefix, Is.Not.Null.And.Not.Empty);
+                Assert.That(archive.FileName, Is.Not.Null.And.Not.Empty);
+                Assert.That(archive.Url, Is.Not.Null.And.Not.Empty);
+                Assert.That(archive.Sha256, Does.Match("^[0-9a-f]{64}$"));
+                Assert.That(archive.Assets, Is.Not.Null.And.Not.Empty);
+
+                foreach (CardSourceAsset asset in archive.Assets)
+                {
+                    Assert.That(asset.PngPath, Is.Not.Null.And.Not.Empty);
+                    Assert.That(asset.PngSha256, Does.Match("^[0-9a-f]{64}$"));
+                    Assert.That(asset.MetaPath, Is.EqualTo(asset.PngPath + ".meta"));
+                    Assert.That(asset.MetaSha256, Does.Match("^[0-9a-f]{64}$"));
+                    Assert.That(asset.Guid, Does.Match("^[0-9a-f]{32}$"));
+                }
+            }
         }
 
         private string CreateZip(string entryName, byte[] content)

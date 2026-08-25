@@ -1,217 +1,103 @@
-﻿### Task 2: Implement the EVA-Only Wrapper
+### Task 2：实现确定性卡图分组与源图索引
 
-**Files:**
-- Create: `Assets/Resources/UA-Cards/eva_crawler.py`
-- Test: `Tests/UAData/test_eva_crawler.py`
+**文件：**
+- 创建：`Assets/CardContent/Editor/CardContentNaming.cs`
+- 创建：`Assets/CardContent/Editor/CardContentGroupConfigurator.cs`
+- 创建：`Assets/CardContent/Editor/CardSourceArchiveTool.cs`
+- 创建：`Assets/CardContent/Editor/card-source-index.json`
+- 创建：`Assets/CardContent/Tests/EditMode/CardContentNamingTests.cs`
+- 创建：`Assets/CardContent/Tests/EditMode/CardSourceIndexTests.cs`
+- 修改：`Assets/Editor/Cardtextureimporter.cs`
+- 修改：`.gitignore`
 
-**Interfaces:**
-- Consumes: shared UA crawler functions loaded from `ua-crawler.py`.
-- Produces: `find_eva_title(title_options) -> dict`, `load_base_crawler(script_directory=None) -> module`, and `crawl_eva_cards(base_crawler=None, session=None, output_path=None, sleep_func=time.sleep) -> list[dict]`.
+**接口：**
+- 产出：`CardContentNaming.GetPrefix(string fileName): string`、`GetAddress(string assetPath): string`、`GetGroupName(string prefix): string`。
+- 产出：Editor 菜单 `Tools/Card Content/Configure Groups`、`Pack Source Archives`、`Restore Source Archives`。
 
-- [ ] **Step 1: Create the complete EVA crawler**
+- [ ] **Step 1：先写命名失败测试**
 
-```python
-import importlib.util
-import os
-import time
-from pathlib import Path
+```csharp
+[TestCase("UA44BT_EVA-1-001C.png", "UA44BT")]
+[TestCase("UAPR_EVA-1-001.png", "UAPR")]
+public void GetPrefix_ReturnsTextBeforeFirstUnderscore(string file, string expected)
+    => Assert.That(CardContentNaming.GetPrefix(file), Is.EqualTo(expected));
 
-import requests
-
-
-TARGET_TITLE = "ヱヴァンゲリヲン新劇場版"
-BASE_CRAWLER_FILENAME = "ua-crawler.py"
-OUTPUT_FILENAME = "ua_cards_cloud.json"
-
-
-def load_base_crawler(script_directory=None):
-    directory = Path(
-        script_directory
-        if script_directory is not None
-        else Path(__file__).resolve().parent
-    )
-    crawler_path = directory / BASE_CRAWLER_FILENAME
-    spec = importlib.util.spec_from_file_location(
-        "ua_crawler_shared",
-        crawler_path,
-    )
-
-    if spec is None or spec.loader is None:
-        raise RuntimeError(
-            f"Cannot load base crawler: {crawler_path}"
-        )
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    return module
-
-
-def find_eva_title(title_options):
-    for title in title_options:
-        if title.get("name") == TARGET_TITLE:
-            return title
-
-    raise RuntimeError(
-        f"EVA title was not found: {TARGET_TITLE}"
-    )
-
-
-def create_session():
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/120.0.0.0 Safari/537.36"
-        ),
-        "Referer": (
-            "https://www.unionarena-tcg.com/"
-            "jp/cardlist/"
-        ),
-    })
-
-    return session
-
-
-def crawl_eva_cards(
-    base_crawler=None,
-    session=None,
-    output_path=None,
-    sleep_func=time.sleep,
-):
-    base = (
-        base_crawler
-        if base_crawler is not None
-        else load_base_crawler()
-    )
-    owns_session = session is None
-    active_session = (
-        session
-        if session is not None
-        else create_session()
-    )
-    final_output = Path(
-        output_path
-        if output_path is not None
-        else Path(__file__).resolve().parent
-        / OUTPUT_FILENAME
-    )
-    temporary_output = Path(
-        str(final_output) + ".tmp"
-    )
-
-    try:
-        title_options = base.get_title_options(
-            active_session
-        )
-        eva_title = find_eva_title(title_options)
-        card_links = base.get_card_links(
-            active_session,
-            eva_title,
-        )
-
-        if not card_links:
-            raise RuntimeError(
-                "No EVA card links were found."
-            )
-
-        cards = []
-
-        for index, detail_url in enumerate(
-            card_links,
-            start=1,
-        ):
-            print(
-                f"[{index}/{len(card_links)}] "
-                f"Fetching: {detail_url}"
-            )
-
-            detail_soup = base.request_soup(
-                active_session,
-                detail_url,
-            )
-            card = base.parse_card(
-                detail_soup,
-                eva_title["name"],
-            )
-
-            if card is None:
-                raise RuntimeError(
-                    "EVA card could not be parsed: "
-                    f"{detail_url}"
-                )
-
-            cards.append(card)
-            sleep_func(base.REQUEST_DELAY)
-
-        if len(cards) != len(card_links):
-            raise RuntimeError(
-                "EVA card count mismatch: "
-                f"links={len(card_links)}, "
-                f"cards={len(cards)}"
-            )
-
-        base.save_cards(
-            cards,
-            str(temporary_output),
-        )
-        os.replace(
-            temporary_output,
-            final_output,
-        )
-
-        print(
-            f"EVA crawl completed: {len(cards)} cards."
-        )
-        print(f"Output: {final_output}")
-
-        return cards
-
-    finally:
-        if temporary_output.exists():
-            temporary_output.unlink()
-
-        if owns_session:
-            active_session.close()
-
-
-def main():
-    try:
-        crawl_eva_cards()
-
-    except KeyboardInterrupt:
-        print("EVA crawl was cancelled.")
-        raise SystemExit(130)
-
-    except Exception as error:
-        print(f"EVA crawl failed: {error}")
-        raise SystemExit(1)
-
-
-if __name__ == "__main__":
-    main()
+[Test]
+public void GetAddress_PreservesExistingJsonContract()
+    => Assert.That(
+        CardContentNaming.GetAddress("Assets/RemoteContent/UA-Cards/images/UA44BT_EVA-1-001C.png"),
+        Is.EqualTo("images/UA44BT_EVA-1-001C"));
 ```
 
-- [ ] **Step 2: Run the focused test and verify GREEN**
+- [ ] **Step 2：运行测试确认失败**
 
-Run:
+运行 Task 1 的 EditMode 命令。预期：`CardContentNaming` 不存在导致编译失败。
+
+- [ ] **Step 3：实现命名规则**
+
+```csharp
+public static class CardContentNaming
+{
+    public const string SourceRoot = "Assets/RemoteContent/UA-Cards/images";
+    public const string Label = "ua-card-images";
+
+    public static string GetPrefix(string fileName)
+    {
+        int split = Path.GetFileNameWithoutExtension(fileName).IndexOf('_');
+        if (split <= 0) throw new ArgumentException($"Invalid card image name: {fileName}");
+        return Path.GetFileNameWithoutExtension(fileName)[..split].ToUpperInvariant();
+    }
+
+    public static string GetAddress(string assetPath)
+        => "images/" + Path.GetFileNameWithoutExtension(assetPath);
+
+    public static string GetGroupName(string prefix)
+        => "cards-" + prefix.ToLowerInvariant();
+}
+```
+
+- [ ] **Step 4：实现组配置器并测试幂等性**
+
+配置器枚举 `SourceRoot` 下 PNG，按 prefix 创建远程 group，设置 `BundleMode.PackTogether`，添加稳定 address 与 `ua-card-images` 标签。测试连续执行两次后 group、entry、label 数量不变，并验证所有 JSON `ImageUrl` 都存在对应 address。
+
+- [ ] **Step 5：实现源图分包和索引**
+
+索引格式固定为：
+
+```json
+{
+  "schemaVersion": 1,
+  "archives": [
+    {
+      "prefix": "UA44BT",
+      "fileName": "source-ua44bt.zip",
+      "url": "https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/source-ua44bt.zip",
+      "sha256": "64-lowercase-hex-characters"
+    }
+  ]
+}
+```
+
+打包必须按 prefix 排序、ZIP entry 使用正斜线；恢复先验证 SHA-256，再解压到 `SourceRoot`，拒绝包含 `..` 或绝对路径的 entry。
+
+- [ ] **Step 6：迁移导入规则与 ignore**
+
+让 `CardTextureImporter` 同时匹配新 `SourceRoot`；在 `.gitignore` 加入：
+
+```gitignore
+/Assets/RemoteContent/UA-Cards/images/
+/ServerData/
+/CardContentPublish/
+```
+
+此任务只准备目标目录和工具，不删除旧 `Resources` 图片。
+
+- [ ] **Step 7：运行测试并提交**
+
+预期：EditMode 全部通过；`Configure Groups` 第二次运行无 diff。
 
 ```powershell
-python -m unittest Tests.UAData.test_eva_crawler -v
+git add .gitignore Assets/CardContent Assets/Editor/Cardtextureimporter.cs
+git commit -m "feat: configure deterministic remote card groups"
 ```
-
-Expected: all five tests pass without network access and without changing project JSON files.
-
-- [ ] **Step 3: Verify Python syntax without creating bytecode**
-
-Run:
-
-```powershell
-python -c "import ast, pathlib; ast.parse(pathlib.Path(r'Assets/Resources/UA-Cards/eva_crawler.py').read_text(encoding='utf-8')); print('syntax: PASS')"
-```
-
-Expected: `syntax: PASS`.
-
----
 

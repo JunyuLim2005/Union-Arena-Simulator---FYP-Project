@@ -1,0 +1,616 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-ex04bt
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-ex04bt
+  m_GUID: 84ce3c59caf4a894eb6560fcd25fbcbf
+  m_SerializeEntries:
+  - m_GUID: 01803ef684fddab45b5189290bb283d8
+    m_Address: "images/EX04BT_JJK-3-057R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0673df372e37393489da0583dff9eabc
+    m_Address: images/EX04BT_JJK-3-027R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0ae33927de1d4b643bedb4a9eb821fd5
+    m_Address: images/EX04BT_JJK-3-042R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0b311abdc166b33478f9a641d9508521
+    m_Address: images/EX04BT_JJK-3-020C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0dfccef7e0135794cac7882fd1095440
+    m_Address: images/EX04BT_JJK-3-AP05
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0fa7be29c641a8c41a36a32cac2fb332
+    m_Address: images/EX04BT_JJK-3-066U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 101cbfb8865662a42b4d575297d12b19
+    m_Address: images/EX04BT_JJK-3-052SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 15500cbed1f002d4e9984ac23a875a6f
+    m_Address: images/EX04BT_JJK-3-046U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 182f2fbc93199e94cbee2b4221b9fe96
+    m_Address: images/EX04BT_JJK-3-065C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 183386c54d088a846bf077a62147b7e9
+    m_Address: images/EX04BT_JJK-3-029C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 22d9402037933e74eaae5d14ecd863f5
+    m_Address: images/EX04BT_JJK-3-050U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 265d30c880dd81a45bf9094e2c31e293
+    m_Address: images/EX04BT_JJK-3-017U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 26d688b91243d3246abe45eaed009568
+    m_Address: images/EX04BT_JJK-3-014C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 274edba3d866da54db640f29c1829390
+    m_Address: "images/EX04BT_JJK-3-062R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 27ad84f59472481498069bdb98b860e0
+    m_Address: images/EX04BT_JJK-3-013R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2a74164e0fdd71645a32806e6684fd5c
+    m_Address: "images/EX04BT_JJK-3-019SR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2d429e6365a105744aaf03542242e0a9
+    m_Address: images/EX04BT_JJK-3-002U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e1a3254f953da94694e570d8ef714bf
+    m_Address: "images/EX04BT_JJK-3-017U\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f71a823352fd4349b813a75cba99e53
+    m_Address: images/EX04BT_JJK-3-024U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 36942c23266136540acbbd69370cf047
+    m_Address: images/EX04BT_JJK-3-023C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 38fdb98f289d02f4a928e3b50b3a5f8a
+    m_Address: images/EX04BT_JJK-3-007SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b7b8660c475ba245ad72eab1c385a8b
+    m_Address: images/EX04BT_JJK-3-064R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3fcc61774d87bf142a027e7c66e02533
+    m_Address: "images/EX04BT_JJK-3-015SR\u2605\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3fd788668e75aaa49a93d162cc01953a
+    m_Address: images/EX04BT_JJK-3-026R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 42b10bcae3e818141b3cb0405452117b
+    m_Address: "images/EX04BT_JJK-3-006R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4b3c6e9fc726b294fb2ec7ab7a4e1776
+    m_Address: images/EX04BT_JJK-3-049SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4b82bc8593d1ef1438b440178b0c3046
+    m_Address: "images/EX04BT_JJK-3-015SR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 529a804bd969cbc44a9e7cb5dc0a9997
+    m_Address: images/EX04BT_JJK-3-034C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5415c248d7468424b8b4306ffb146f0b
+    m_Address: images/EX04BT_JJK-3-012C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5bdbece177fcc884282266f4f1768159
+    m_Address: images/EX04BT_JJK-3-021C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 60423629860dc9042ac76d38cf6fcf7b
+    m_Address: images/EX04BT_JJK-3-AP04
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 60d949dc7365ab14b95694baf00dfa5d
+    m_Address: "images/EX04BT_JJK-3-048U\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 61b622489990f5c4d834f2c1f378019e
+    m_Address: images/EX04BT_JJK-3-045C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 65b7d42b2e41c5345b1989bf2be71a1a
+    m_Address: images/EX04BT_JJK-3-015SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 66d62968a6920874c87d2e1d6288f95c
+    m_Address: images/EX04BT_JJK-3-022U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 69ef37738451a08439b43866d8903550
+    m_Address: "images/EX04BT_JJK-3-007SR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6b46dc9f02085a04ab3be9bd6ac53125
+    m_Address: images/EX04BT_JJK-3-030U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6b6d0b3b7e0055340bac64cf793486d5
+    m_Address: images/EX04BT_JJK-3-071C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 71f1f9f46c16907469236f184f090c3e
+    m_Address: images/EX04BT_JJK-3-028C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7453b765679948e4180077fd44147afc
+    m_Address: images/EX04BT_JJK-3-040C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 749a68c800894e44da41213e63548438
+    m_Address: images/EX04BT_JJK-3-060C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 784c58a04229ce34da8a60989399a606
+    m_Address: images/EX04BT_JJK-3-006R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 786a772baa930cb418fb424176417d96
+    m_Address: images/EX04BT_JJK-3-035SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 79067ce869cf97a478b9a3157788ef23
+    m_Address: images/EX04BT_JJK-3-072C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 79720d1ec882714449698f8634995e0f
+    m_Address: images/EX04BT_JJK-3-009U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7d6a2358376779c43b5e27adbcf66311
+    m_Address: "images/EX04BT_JJK-3-051U\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7f2f9406b4d25bc429f9fc74cbadf7b9
+    m_Address: images/EX04BT_JJK-3-AP03
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 886080483e707b94fb2cfc5e76a9e5ef
+    m_Address: images/EX04BT_JJK-3-051U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8a21a814c10872f46bf181f95169ea3b
+    m_Address: images/EX04BT_JJK-3-073U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8a5cab097c9ce0343b81fc351d333bc5
+    m_Address: images/EX04BT_JJK-3-019SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8ac1e0a466729e343b4e1b8a8ba2b390
+    m_Address: images/EX04BT_JJK-3-039SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8ec7bff29710489499c751d80ba1a8f6
+    m_Address: images/EX04BT_JJK-3-067R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8f4727e3d1e581d4488267a295116a0e
+    m_Address: images/EX04BT_JJK-3-005R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9141d0d78a3eff2478b9ffa4f6c31d7e
+    m_Address: images/EX04BT_JJK-3-003C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 946e076e6fa6bce488c2df975015a50c
+    m_Address: images/EX04BT_JJK-3-016C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 94abbe8fdfed0a24f86140876c8d0504
+    m_Address: images/EX04BT_JJK-3-057R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 977c0b45dd144f348b694baf6e5cf85a
+    m_Address: images/EX04BT_JJK-3-004C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 97a77ea7d4c724947ba78088a4d084de
+    m_Address: images/EX04BT_JJK-3-056R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9810eff0c2a25c147b581bfe6b9fee11
+    m_Address: images/EX04BT_JJK-3-038U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 98a3bf0f7fe00594e84c845ab193f7a5
+    m_Address: images/EX04BT_JJK-3-001U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a2cb770b8bd7f2e4fae5ab15084e1501
+    m_Address: "images/EX04BT_JJK-3-035SR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a6ebfb150c77245439b5438728c680b3
+    m_Address: images/EX04BT_JJK-3-037C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a7cf81678d96d1c42bf2241af06cf0e4
+    m_Address: "images/EX04BT_JJK-3-AP01\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ada01090e6377984b8ab2d92a8047c50
+    m_Address: images/EX04BT_JJK-3-041U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ae90b6f923335774196127bf4f032341
+    m_Address: images/EX04BT_JJK-3-053U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b185d7193c9938b4993e3c530de356b1
+    m_Address: images/EX04BT_JJK-3-AP02
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b2c39f116d32d434d8dc5ea517c97e8b
+    m_Address: images/EX04BT_JJK-3-043SR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b2ee02e86cbe81647925fc58362945ac
+    m_Address: "images/EX04BT_JJK-3-056R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b31b62d367aa4df4dbadc0d61d32c61b
+    m_Address: images/EX04BT_JJK-3-048U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: babb25a25a9e6284d84004ec480beabe
+    m_Address: "images/EX04BT_JJK-3-043SR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bd4080863dc9bac43986c5c222059ae6
+    m_Address: images/EX04BT_JJK-3-063C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bd5f54344f7771845b9d559ad5e2d8e0
+    m_Address: images/EX04BT_JJK-3-025C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bde33829ebb78404d9370d69d8d8410a
+    m_Address: images/EX04BT_JJK-3-054C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c0072c8857202fb4c9daf86000e0b106
+    m_Address: "images/EX04BT_JJK-3-005R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c46001f57a5d81244ba0cf0a82aac9f3
+    m_Address: images/EX04BT_JJK-3-070U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c9dd75be58e78d2478f54a58cb1813ce
+    m_Address: images/EX04BT_JJK-3-058C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: caca142aaf7876a4d87307c4824dc93e
+    m_Address: images/EX04BT_JJK-3-032C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cecdf88c3f8cf5c4b810a3c56c9bacac
+    m_Address: "images/EX04BT_JJK-3-026R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d143a9cb8386c62478d5409ce980a688
+    m_Address: images/EX04BT_JJK-3-047C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d4ac8f252e69258499e1bc2a93c417de
+    m_Address: images/EX04BT_JJK-3-018U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d50d9400a8a7f4b4caf8770f148c1d7f
+    m_Address: images/EX04BT_JJK-3-031U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d57011c147b18184abb688a3efbc1b09
+    m_Address: images/EX04BT_JJK-3-061U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d5af21775350bdb4b8e12986268bbf57
+    m_Address: images/EX04BT_JJK-3-068U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: db455bbd4880cfa43ab1bec22ae7d663
+    m_Address: "images/EX04BT_JJK-3-049SR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dc4213a2a01389e48b5f8aa1c276243c
+    m_Address: "images/EX04BT_JJK-3-042R\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dd1943500ec242f4c84cf6a232cf2cf4
+    m_Address: images/EX04BT_JJK-3-062R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: df9bac2c6ceedd14d970d3b19bec700e
+    m_Address: images/EX04BT_JJK-3-059C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e166f9887e4ae2441893fbed867faf2a
+    m_Address: "images/EX04BT_JJK-3-039SR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1f5b1176d6ff994fb93819a31bb1027
+    m_Address: images/EX04BT_JJK-3-069R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e3e7777662909974397d6f395619c089
+    m_Address: images/EX04BT_JJK-3-055C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e60bd3f4fb6e52e4181aa912a7197385
+    m_Address: "images/EX04BT_JJK-3-052SR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e8440e2c226ce134383795e964869728
+    m_Address: images/EX04BT_JJK-3-044U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec3e062976d44114fbfd2dc943583f63
+    m_Address: images/EX04BT_JJK-3-033U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef112c4e6ebce67458091c38eaf7eefb
+    m_Address: images/EX04BT_JJK-3-011C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f0ecb9aa6bc8d35478959b70c3bd5082
+    m_Address: images/EX04BT_JJK-3-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f72dc4b81cf579c429866b99a3052b1d
+    m_Address: "images/EX04BT_JJK-1-040SR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f8894905fc819b348ab8e936b840a018
+    m_Address: images/EX04BT_JJK-3-010U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fbc30b5efad19f5499b8472a17a72eb0
+    m_Address: images/EX04BT_JJK-3-036U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fbd0b19c1a19d06428e8fa905a461d20
+    m_Address: images/EX04BT_JJK-3-008C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: b9ec7de7799c9594fb8c8e82f5e3eb7b, type: 2}

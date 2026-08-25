@@ -8,6 +8,21 @@ namespace FYP.CardContent
     {
         private const string WindowsManifest = "https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-windows.json";
         private const string AndroidManifest = "https://github.com/JunyuLim2005/FYP-CardContent/releases/latest/download/content-manifest-android.json";
+        private readonly string storageRootPath;
+
+        public UnityRuntimeEnvironment() : this(Application.persistentDataPath) { }
+
+        internal UnityRuntimeEnvironment(string storageRootPath)
+        {
+            if (string.IsNullOrWhiteSpace(storageRootPath))
+            {
+                throw new ArgumentException("A storage root path is required.", nameof(storageRootPath));
+            }
+
+            this.storageRootPath = Path.GetFullPath(storageRootPath);
+        }
+
+        internal string StorageRootPath { get { return storageRootPath; } }
 
         public Uri GetManifestUri()
         {
@@ -48,7 +63,7 @@ namespace FYP.CardContent
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var stat = new AndroidJavaObject("android.os.StatFs", Application.persistentDataPath))
+                using (var stat = new AndroidJavaObject("android.os.StatFs", storageRootPath))
                 {
                     bytes = stat.Call<long>("getAvailableBytes");
                     return bytes >= 0;
@@ -61,7 +76,7 @@ namespace FYP.CardContent
 #elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             try
             {
-                string root = Path.GetPathRoot(Application.persistentDataPath);
+                string root = Path.GetPathRoot(storageRootPath);
                 if (string.IsNullOrEmpty(root))
                 {
                     return false;

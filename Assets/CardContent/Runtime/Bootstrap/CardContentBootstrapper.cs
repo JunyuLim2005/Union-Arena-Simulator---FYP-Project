@@ -13,6 +13,7 @@ namespace FYP.CardContent
 
         private ICardContentBackend backend;
         private CardContentCoordinator coordinator;
+        private Func<CardContentCoordinator> coordinatorFactory;
         private IOperationCancellation operationCancellation;
         private Func<IOperationCancellation> cancellationFactory = () => new OperationCancellation();
         private Task runningOperation = Task.CompletedTask;
@@ -90,19 +91,41 @@ namespace FYP.CardContent
 
         private CardContentCoordinator GetCoordinator()
         {
-            if (coordinator == null)
-            {
-                backend = new AddressablesCardContentBackend();
-                coordinator = new CardContentCoordinator(backend, new ActiveContentStore(), new ActiveManifestStore(), new UnityRuntimeEnvironment());
-            }
+            if (coordinator == null) coordinator = (coordinatorFactory ?? CreateRuntimeCoordinator)();
             return coordinator;
+        }
+
+        private CardContentCoordinator CreateRuntimeCoordinator()
+        {
+            CardContentPaths paths = CardContentPaths.Resolve(
+                Application.platform, Application.dataPath, Application.persistentDataPath);
+            new CardContentStorageInitializer().Initialize(paths);
+            backend = new AddressablesCardContentBackend(
+                paths.StagingPath,
+                UnityRuntimeEnvironment.NormalizePlatform(Application.platform),
+                new AddressablesCatalogLoader(),
+                null,
+                new ActiveCatalogArtifactStore(paths.CatalogsPath),
+                new UnityCatalogBytesDownloader());
+            return new CardContentCoordinator(
+                backend,
+                new ActiveContentStore(paths.ActiveVersionPath),
+                new ActiveManifestStore(paths.ActiveManifestPath),
+                new UnityRuntimeEnvironment(paths.RootPath));
         }
 
         internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null, ICardContentBackend ownedBackend = null)
         {
             coordinator = replacement ?? throw new ArgumentNullException(nameof(replacement));
+            coordinatorFactory = null;
             cancellationFactory = replacementCancellationFactory ?? (() => new OperationCancellation());
             backend = ownedBackend;
+        }
+
+        internal void ConfigureFactoryForTests(Func<CardContentCoordinator> factory)
+        {
+            coordinatorFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+            coordinator = null;
         }
 
         private void OnDestroy()

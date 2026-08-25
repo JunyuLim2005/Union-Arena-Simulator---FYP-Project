@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using UnityEngine;
 
 namespace FYP.CardContent
 {
@@ -23,11 +22,6 @@ namespace FYP.CardContent
         private readonly object gate = new object();
         private readonly string path;
         private readonly string temporaryPath;
-
-        public ActiveContentStore()
-            : this(Path.Combine(Application.persistentDataPath, "CardContent", "active-version.json"))
-        {
-        }
 
         public ActiveContentStore(string path)
         {

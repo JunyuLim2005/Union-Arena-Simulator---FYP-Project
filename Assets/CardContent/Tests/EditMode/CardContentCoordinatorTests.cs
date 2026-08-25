@@ -564,6 +564,30 @@ namespace FYP.CardContent.Tests.EditMode
     public sealed class CardContentBootstrapperTests
     {
         [Test]
+        public async Task StorageInitializationFailureIsReported()
+        {
+            var host = new GameObject("storage-failure");
+            try
+            {
+                CardContentBootstrapper bootstrapper = host.AddComponent<CardContentBootstrapper>();
+                bootstrapper.ConfigureFactoryForTests(() =>
+                    throw new InvalidOperationException("Card content storage initialization failed: denied"));
+                CardContentResult result = null;
+                bootstrapper.Completed.AddListener(value => result = value);
+
+                bootstrapper.Retry();
+                await bootstrapper.CurrentOperation;
+
+                Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+                Assert.That(result.ErrorMessage, Does.Contain("storage initialization failed"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public async Task Retry_waits_for_cancelled_generation_convergence_and_suppresses_its_late_progress_and_result()
         {
             var backend = new OverlapBackend(BootstrapManifest());

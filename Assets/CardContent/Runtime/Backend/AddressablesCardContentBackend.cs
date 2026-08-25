@@ -28,18 +28,13 @@ namespace FYP.CardContent
         private static readonly object stagingGate = new object();
         private static readonly HashSet<string> activeTemporaryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        public AddressablesCardContentBackend()
-            : this(Path.Combine(Application.persistentDataPath, "CardContent", "staging"), ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), new UnityCatalogBytesDownloader())
-        {
-        }
-
         internal AddressablesCardContentBackend(string stagingRoot)
-            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), new UnityCatalogBytesDownloader())
+            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, TestCatalogArtifacts(stagingRoot), new UnityCatalogBytesDownloader())
         {
         }
 
         internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem = null)
-            : this(stagingRoot, manifestPlatform, catalogLoader, stagingFileSystem, new ActiveCatalogArtifactStore(Path.Combine(Application.persistentDataPath, "CardContent", "catalogs")), null)
+            : this(stagingRoot, manifestPlatform, catalogLoader, stagingFileSystem, TestCatalogArtifacts(stagingRoot), null)
         {
         }
 
@@ -56,6 +51,12 @@ namespace FYP.CardContent
             this.stagingFileSystem = stagingFileSystem ?? new CardContentStagingFileSystem();
             this.catalogArtifacts = catalogArtifacts ?? throw new ArgumentNullException(nameof(catalogArtifacts));
             this.catalogDownloader = catalogDownloader;
+        }
+
+        private static IActiveCatalogArtifactStore TestCatalogArtifacts(string stagingRoot)
+        {
+            string parent = Path.GetDirectoryName(Path.GetFullPath(stagingRoot));
+            return new ActiveCatalogArtifactStore(Path.Combine(parent, "catalogs"));
         }
 
         public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)

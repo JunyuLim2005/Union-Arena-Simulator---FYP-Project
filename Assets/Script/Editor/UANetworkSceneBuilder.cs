@@ -330,6 +330,7 @@ namespace FYP.UA.Editor
             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal);
             EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
                 (RectTransform)battleField, roots);
+            EnsureReferenceBattleUi(roots, tmpFont);
             EnsureRelativeBattleLayout(presenter, (RectTransform)battleField,
                 opponentRect, (RectTransform)playerHand);
             if (!EditorSceneManager.SaveScene(scene,
@@ -382,6 +383,22 @@ namespace FYP.UA.Editor
                 "graveyardButton").objectReferenceValue as Button;
             Button localRemovedButton = legacyState.FindProperty(
                 "removeAreaButton").objectReferenceValue as Button;
+            UAAuthoritativeZonePanelUI existingPlayerPanel = legacy.GetComponent<
+                UAAuthoritativeZonePanelUI>();
+            if (existingPlayerPanel != null)
+            {
+                var playerState = new SerializedObject(existingPlayerPanel);
+                localDeck = playerState.FindProperty("deckCountText")
+                    .objectReferenceValue as TMP_Text;
+                localGraveyard = playerState.FindProperty("graveyardCountText")
+                    .objectReferenceValue as TMP_Text;
+                localRemoved = playerState.FindProperty("removeAreaCountText")
+                    .objectReferenceValue as TMP_Text;
+                localGraveyardButton = playerState.FindProperty(
+                    "graveyardButton").objectReferenceValue as Button;
+                localRemovedButton = playerState.FindProperty("removeAreaButton")
+                    .objectReferenceValue as Button;
+            }
             if (localDeck == null || localGraveyard == null ||
                 localRemoved == null || localGraveyardButton == null ||
                 localRemovedButton == null)
@@ -396,17 +413,23 @@ namespace FYP.UA.Editor
             RectTransform localDeckRect =
                 localDeck.rectTransform.parent as RectTransform;
             RectTransform localGraveyardRect =
-                localGraveyardButton.transform.parent as RectTransform;
+                localGraveyard.rectTransform.parent as RectTransform;
             RectTransform localRemovedRect =
-                localRemovedButton.transform.parent as RectTransform;
+                localRemoved.rectTransform.parent as RectTransform;
             SetZoneAnchor(localDeckRect, new Vector2(0.75f, 0.48f));
             SetZoneAnchor(localGraveyardRect, new Vector2(0.75f, 0.30f));
             SetZoneAnchor(localRemovedRect, new Vector2(0.25f, 0.30f));
+            TMP_Text playerDeck = EnsureZoneTile(localDeckRect, "Deck", font,
+                false, out _);
+            TMP_Text playerGraveyard = EnsureZoneTile(localGraveyardRect,
+                "Graveyard", font, true, out Button playerGraveyardButton);
+            TMP_Text playerRemoved = EnsureZoneTile(localRemovedRect, "Remove",
+                font, true, out Button playerRemovedButton);
             UAAuthoritativeZonePanelUI playerPanel =
                 GetOrAdd<UAAuthoritativeZonePanelUI>(legacy.gameObject);
-            BindZonePanel(playerPanel, "Player", selectionModal, localDeck,
-                localGraveyard, localRemoved, localGraveyardButton,
-                localRemovedButton);
+            BindZonePanel(playerPanel, "Player", selectionModal, playerDeck,
+                playerGraveyard, playerRemoved, playerGraveyardButton,
+                playerRemovedButton);
             legacy.enabled = false;
 
             RectTransform opponentRoot = FindOrCreateRect(battleField,
@@ -516,13 +539,26 @@ namespace FYP.UA.Editor
             state.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        private static void RemoveLegacyZoneChildren(RectTransform rect)
+        {
+            foreach (Transform child in rect.Cast<Transform>().ToArray())
+            {
+                if (child.name != "Label" && child.name != "Count")
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
         private static TMP_Text EnsureZoneTile(RectTransform rect,
             string title, TMP_FontAsset font, bool interactive,
             out Button button)
         {
+            RemoveLegacyZoneChildren(rect);
             rect.gameObject.layer = 5;
             Image image = GetOrAdd<Image>(rect.gameObject);
             image.color = new Color(0.12f, 0.17f, 0.24f, 0.9f);
+            Button existingButton = rect.GetComponent<Button>();
+            if (!interactive && existingButton != null)
+                UnityEngine.Object.DestroyImmediate(existingButton);
             button = interactive ? GetOrAdd<Button>(rect.gameObject) : null;
             TMP_Text label = FindOrCreateTmpText(rect, "Label", font);
             label.text = title;
@@ -562,6 +598,7 @@ namespace FYP.UA.Editor
                     existing.gameObject.AddComponent<TextMeshProUGUI>();
             }
             text.font = font;
+            text.fontSharedMaterial = font.material;
             text.color = Color.white;
             text.raycastTarget = false;
             return text;
@@ -638,6 +675,26 @@ namespace FYP.UA.Editor
             target.offsetMin = Vector2.zero;
             target.offsetMax = Vector2.zero;
             target.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private static void EnsureReferenceBattleUi(GameObject[] roots,
+            TMP_FontAsset font)
+        {
+            Transform phase = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Single(transform =>
+                transform.name == "Phase Section");
+            ((RectTransform)phase).anchoredPosition =
+                new Vector2(627.8f, -170f);
+            Transform opponent = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Single(transform =>
+                transform.name == "Opponent Zone Panel");
+            ((RectTransform)opponent).anchoredPosition = Vector2.zero;
+            foreach (TMP_Text text in roots.SelectMany(root =>
+                root.GetComponentsInChildren<TMP_Text>(true)))
+            {
+                if (text.font == font)
+                    text.fontSharedMaterial = font.material;
+            }
         }
 
         private static void SetFixedRowHeight(RectTransform target,

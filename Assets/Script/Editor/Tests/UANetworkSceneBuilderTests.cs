@@ -239,6 +239,103 @@ namespace FYP.UA.EditorTests
                 true).text, Is.EqualTo("Next Phase"));
         }
 
+        [Test]
+        public void BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions()
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+
+            GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+            UAAuthoritativeZonePanelUI[] panels = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                .ToArray();
+            var byKey = panels.ToDictionary(panel => new SerializedObject(panel)
+                .FindProperty("panelKey").stringValue);
+            Assert.That(byKey.Keys, Is.EquivalentTo(new[] { "Player", "Opponent" }));
+            UAAuthoritativeZonePanelUI player = byKey["Player"];
+            UAAuthoritativeZonePanelUI opponent = byKey["Opponent"];
+
+            Assert.That(GetZoneTileRect(player, "deckCountText").anchorMin,
+                Is.EqualTo(new Vector2(0.75f, 0.48f)));
+            Assert.That(GetZoneTileRect(player, "graveyardButton").anchorMin,
+                Is.EqualTo(new Vector2(0.75f, 0.30f)));
+            Assert.That(GetZoneTileRect(player, "removeAreaButton").anchorMin,
+                Is.EqualTo(new Vector2(0.25f, 0.30f)));
+            foreach (string fieldName in new[]
+            {
+                "deckCountText", "graveyardButton", "removeAreaButton"
+            })
+            {
+                Assert.That(GetZoneTileRect(player, fieldName).sizeDelta,
+                    Is.EqualTo(new Vector2(100f, 140f)), fieldName);
+            }
+
+            AssertZoneTile(GetZoneTileRect(player, "deckCountText"),
+                GetZoneTileRect(opponent, "deckCountText"), "Deck", false);
+            AssertZoneTile(GetZoneTileRect(player, "graveyardButton"),
+                GetZoneTileRect(opponent, "graveyardButton"), "Graveyard", true);
+            AssertZoneTile(GetZoneTileRect(player, "removeAreaButton"),
+                GetZoneTileRect(opponent, "removeAreaButton"), "Remove", true);
+
+            Assert.That((player.GetComponent<UABattleZonePanelUI>()).enabled,
+                Is.False);
+            UABattlePresenter presenter = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+            SerializedObject presenterState = new SerializedObject(presenter);
+            Assert.That(presenterState.FindProperty("localZonePanelProvider")
+                .objectReferenceValue, Is.EqualTo(player));
+            Assert.That(presenterState.FindProperty("opponentZonePanelProvider")
+                .objectReferenceValue, Is.EqualTo(opponent));
+
+            Transform phase = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Single(item =>
+                item.name == "Phase Section");
+            Assert.That(((RectTransform)phase).anchoredPosition,
+                Is.EqualTo(new Vector2(627.8f, -170f)));
+            Assert.That(((RectTransform)opponent.transform).anchoredPosition,
+                Is.EqualTo(Vector2.zero));
+            TMP_FontAsset simHei = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
+            Assert.That(simHei, Is.Not.Null);
+            foreach (TMP_Text text in roots.SelectMany(root =>
+                root.GetComponentsInChildren<TMP_Text>(true)))
+            {
+                if (text.font == simHei)
+                    Assert.That(text.fontSharedMaterial,
+                        Is.EqualTo(simHei.material), text.name);
+            }
+        }
+
+        private static RectTransform GetZoneTileRect(
+            UAAuthoritativeZonePanelUI panel, string fieldName)
+        {
+            Component control = new SerializedObject(panel).FindProperty(fieldName)
+                .objectReferenceValue as Component;
+            Assert.That(control, Is.Not.Null, fieldName);
+            return fieldName == "deckCountText"
+                ? control.transform.parent as RectTransform
+                : control.transform as RectTransform;
+        }
+
+        private static void AssertZoneTile(RectTransform player,
+            RectTransform opponent, string title, bool interactive)
+        {
+            foreach (RectTransform tile in new[] { player, opponent })
+            {
+                Image background = tile.GetComponent<Image>();
+                Assert.That(background, Is.Not.Null, title);
+                Assert.That(background.color, Is.EqualTo(
+                    new Color(0.12f, 0.17f, 0.24f, 0.9f)), title);
+                TMP_Text label = tile.Find("Label").GetComponent<TMP_Text>();
+                TMP_Text count = tile.Find("Count").GetComponent<TMP_Text>();
+                Assert.That(label.text, Is.EqualTo(title));
+                Assert.That(count, Is.Not.Null);
+                Assert.That(tile.GetComponents<Button>(), interactive
+                    ? Has.Length.EqualTo(1) : Is.Empty, title);
+                Assert.That(tile.childCount, Is.EqualTo(2), title);
+            }
+        }
+
         private static void AssertSingle<T>(GameObject[] roots)
             where T : Component
         {

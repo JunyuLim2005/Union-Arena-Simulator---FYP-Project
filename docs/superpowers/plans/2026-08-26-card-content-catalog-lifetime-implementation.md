@@ -66,6 +66,11 @@ namespace FYP.CardContent.Tests.PlayMode
         [UnityTest]
         public IEnumerator Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown()
         {
+            Scene original = SceneManager.GetActiveScene();
+            Scene transient = SceneManager.CreateScene(
+                "card-content-owner-transient-" + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(transient);
+
             var backend = new TrackingBackend();
             CardContentCoordinator coordinator = CreateCoordinator(backend);
             CardContentRuntimeOwner first = CardContentRuntimeOwner.GetOrCreate(
@@ -76,10 +81,10 @@ namespace FYP.CardContent.Tests.PlayMode
             Assert.That(second, Is.SameAs(first));
             Assert.That(second.Coordinator, Is.SameAs(coordinator));
 
-            Scene transient = SceneManager.CreateScene(
-                "card-content-owner-transient-" + Guid.NewGuid().ToString("N"));
-            SceneManager.SetActiveScene(transient);
-            yield return null;
+            SceneManager.SetActiveScene(original);
+            AsyncOperation unload = SceneManager.UnloadSceneAsync(transient);
+            while (!unload.isDone)
+                yield return null;
 
             Assert.That(CardContentRuntimeOwner.GetOrCreate(), Is.SameAs(first));
             Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
@@ -315,44 +320,62 @@ git commit -m "feat: retain card content catalog across scenes"
 
 **Files:**
 - Modify: `Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs`
-- Modify: `Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs`
-- Test: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs`
+- Modify: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs`
+- Verify: `Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs`
 
 **Interfaces:**
 - Consumes: `CardContentRuntimeOwner.GetOrCreate().Coordinator` from Task 1.
 - Produces: runtime Bootstrapper borrows the persistent coordinator; test-injected `ownedBackend` remains Bootstrapper-owned.
 
-- [ ] **Step 1: Add a failing Bootstrapper ownership test**
+- [ ] **Step 1: Add a failing Bootstrapper ownership behavior test**
 
-Add to `CardContentBootstrapperTests`:
+Add to `CardContentRuntimeOwnerTests`:
 
 ```csharp
-[Test]
-public void Runtime_factory_uses_persistent_owner_without_taking_backend_ownership()
+[UnityTest]
+public IEnumerator Destroying_bootstrapper_keeps_runtime_owner_backend_alive()
 {
-    string source = System.IO.File.ReadAllText(
-        "Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs");
-    StringAssert.Contains(
-        "CardContentRuntimeOwner.GetOrCreate().Coordinator", source);
-    StringAssert.DoesNotContain(
-        "new AddressablesCardContentBackend", source);
+    var backend = new TrackingBackend();
+    CardContentCoordinator coordinator = CreateCoordinator(backend);
+    CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
+        () => new CardContentRuntimeDependencies(backend, coordinator));
+    var bootstrapHost = new GameObject("bootstrap-lifetime-test");
+    CardContentBootstrapper bootstrapper =
+        bootstrapHost.AddComponent<CardContentBootstrapper>();
+
+    var factory = typeof(CardContentBootstrapper).GetMethod(
+        "CreateRuntimeCoordinator",
+        System.Reflection.BindingFlags.Instance |
+        System.Reflection.BindingFlags.NonPublic);
+    Assert.That(factory, Is.Not.Null);
+    var actual = (CardContentCoordinator)factory.Invoke(
+        bootstrapper, null);
+    Assert.That(actual, Is.SameAs(coordinator));
+
+    UnityEngine.Object.Destroy(bootstrapHost);
+    yield return null;
+    Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
+
+    UnityEngine.Object.Destroy(owner.gameObject);
+    yield return null;
+    Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
 }
 ```
 
-Keep the existing overlap test assertion `backend.DisposeCallCount == 1`; it protects explicit test ownership.
+Keep the existing EditMode overlap test assertion `backend.DisposeCallCount == 1`; it separately protects explicit test ownership.
 
 - [ ] **Step 2: Run the focused EditMode test and verify RED**
 
 ```powershell
 & 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -quit `
   -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' `
-  -runTests -testPlatform EditMode `
-  -testFilter 'FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests' `
+  -runTests -testPlatform PlayMode `
+  -testFilter 'FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests' `
   -testResults 'TestResults-BootstrapOwnership-Red.xml' `
   -logFile 'Logs/bootstrap-ownership-red.log'
 ```
 
-Expected: the new source contract test fails because Bootstrapper still creates `AddressablesCardContentBackend` directly.
+Expected: the new behavior test fails because Bootstrapper returns a separately-created coordinator instead of the persistent Owner coordinator.
 
 - [ ] **Step 3: Make Bootstrapper borrow the runtime coordinator**
 
@@ -393,7 +416,7 @@ Expected: both suites pass; explicit test backend disposal remains exactly once.
 ```powershell
 git add -- `
   Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs `
-  Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs
+  Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs
 git commit -m "fix: keep activated card catalog after bootstrap scene"
 ```
 
@@ -475,13 +498,27 @@ Run all `FYP.CardContent.EditModeTests` and `FYP.CardContent.PlayModeTests` into
 
 Expected: zero failures. Opt-in tests may be ignored only when their documented environment variables are absent; Step 2 supplies them and therefore must pass there.
 
-- [ ] **Step 4: Verify the four-scene contract and zero scene diff**
+- [ ] **Step 4: Verify the four-scene contract against the pre-task baseline**
 
 ```powershell
-git diff --exit-code 1cffdadc -- `
-  'Assets/Scenes/**/*.unity' `
-  'Assets/Scenes/**/*.unity.meta' `
-  'ProjectSettings/EditorBuildSettings.asset'
+$baseline = Get-Content -Raw `
+  '.superpowers/sdd/catalog-lifetime-scene-baseline.json' |
+  ConvertFrom-Json
+$current = foreach ($entry in $baseline.Files) {
+  $exists = Test-Path -LiteralPath $entry.Path -PathType Leaf
+  [pscustomobject]@{
+    Path = $entry.Path
+    Exists = $exists
+    Sha256 = if ($exists) {
+      (Get-FileHash -LiteralPath $entry.Path -Algorithm SHA256).Hash
+    } else { $null }
+  }
+}
+$currentJson = $current | ConvertTo-Json -Depth 4
+$expectedJson = $baseline.Files | ConvertTo-Json -Depth 4
+if ($currentJson -cne $expectedJson) {
+  throw 'A scene or EditorBuildSettings file changed after the implementation baseline.'
+}
 
 git diff --check -- `
   Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs `
@@ -489,7 +526,7 @@ git diff --check -- `
   Assets/CardContent/Tests
 ```
 
-Expected: the first command reports no new scene/Build Settings changes attributable to this implementation. Because pre-existing user scene dirt may already exist, compare both the pre-task status snapshot and `git diff 1cffdadc`; do not revert or overwrite pre-existing changes. `CardContentBuildSceneOrder.Paths` remains exactly four entries in the existing order.
+Expected: every tracked baseline path has the exact same existence state and SHA-256 as before Task 1. This preserves pre-existing user scene dirt without mistaking it for this task. `CardContentBuildSceneOrder.Paths` remains exactly four entries in the existing order.
 
 - [ ] **Step 5: Build a Windows Player without rebuilding scenes**
 

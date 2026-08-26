@@ -465,6 +465,14 @@ public sealed class UABattlePresenter : MonoBehaviour
             UAPresentedCardIntentRelay relay =
                 layerVisual.GetComponent<UAPresentedCardIntentRelay>();
             relay?.ResetHover();
+            if (previewVisuals.Remove(layerVisual))
+                RestoreNormalRectTransformGeometry(layerVisual);
+            CanvasGroup canvasGroup = layerVisual.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                canvasGroup.blocksRaycasts = true;
+                canvasGroup.interactable = true;
+            }
             layerVisual.transform.SetParent(group, false);
             ApplyIdentity(layerVisual, layer.DefinitionId);
             relay?.BindDetail(cardDetailPresenter, layer.DefinitionId, false);

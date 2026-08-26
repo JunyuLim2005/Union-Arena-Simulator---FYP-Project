@@ -141,6 +141,26 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void TopPreviewRetiresWhenZoneBecomesEmptyWhileCountRemainsAuthoritative()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var zonePanel = new RecordingZonePanel();
+            SetField(fixture.Presenter, "localZonePanel", zonePanel);
+            CardSnapshot top = Card("top", "DEF/TOP", null, 0,
+                CardZone.Outside, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(top)), Player(1)));
+            Transform preview = FindPresented(fixture.PlayerOutside, "top");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, outside: new ZoneSnapshot(4,
+                    Array.Empty<CardSnapshot>())), Player(1)));
+
+            Assert.That(preview.gameObject.activeSelf, Is.False);
+            Assert.That(zonePanel.Last.GraveyardCount, Is.EqualTo(4));
+        }
+
+        [Test]
         public void PreviewGeometryIsRestoredWhenCardReturnsToNormalZones()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -193,6 +213,45 @@ namespace FYP.UA.Networking.Tests
             Assert.That(visual.parent, Is.SameAs(layoutHand));
             Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
                 Is.True);
+        }
+
+        [Test]
+        public void PreviewVisualIsRestoredBeforeReuseAsRaidLayer()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject prefab = Track(new GameObject("RectCardPrefab",
+                typeof(RectTransform)));
+            RectTransform prefabRect = prefab.GetComponent<RectTransform>();
+            prefabRect.anchorMin = new Vector2(0.2f, 0.3f);
+            prefabRect.anchorMax = new Vector2(0.4f, 0.7f);
+            prefabRect.offsetMin = new Vector2(17f, 23f);
+            prefabRect.offsetMax = new Vector2(151f, 287f);
+            new GameObject("Front").transform.SetParent(prefab.transform);
+            new GameObject("Back").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+
+            CardSnapshot preview = Card("reused", "DEF/PREVIEW", null, 0,
+                CardZone.Outside, 0);
+            CardSnapshot host = Card("host", "DEF/HOST", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("reused", "DEF/RAID", null, 0) });
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(preview)), Player(1)));
+            Transform original = FindPresented(fixture.PlayerOutside, "reused");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(host)), Player(1)));
+
+            RectTransform layer = FindPresented(fixture.PlayerFront, "host")
+                .Find("RaidLayers/reused") as RectTransform;
+            Assert.That(layer, Is.SameAs(original));
+            Assert.That(layer.anchorMin, Is.EqualTo(prefabRect.anchorMin));
+            Assert.That(layer.anchorMax, Is.EqualTo(prefabRect.anchorMax));
+            Assert.That(layer.offsetMin, Is.EqualTo(prefabRect.offsetMin));
+            Assert.That(layer.offsetMax, Is.EqualTo(prefabRect.offsetMax));
+            CanvasGroup group = layer.GetComponent<CanvasGroup>();
+            Assert.That(group.blocksRaycasts, Is.True);
+            Assert.That(group.interactable, Is.True);
         }
 
         [Test]

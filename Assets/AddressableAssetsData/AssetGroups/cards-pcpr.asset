@@ -14,13 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: cards-pcpr
   m_GUID: 33f760d494f8e4741983caefd178f855
-  m_SerializeEntries:
-  - m_GUID: a55b44cde214d0e43bd095eb0da468bd
-    m_Address: images/PCPR_NIK-2-013PcC
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - ua-card-images
-    FlaggedDuringContentUpdateRestriction: 0
+  m_SerializeEntries: []
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
   m_SchemaSet:

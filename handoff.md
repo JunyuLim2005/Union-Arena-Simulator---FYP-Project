@@ -1,5 +1,52 @@
 # UNION ARENA Unity 项目交接总结
 
+## 2026-08-26 待实施目标：卡图抓取到 GitHub Release 的完整自动化
+
+### 状态
+
+- 当前仅完成需求确认与交接记录，**尚未修改或运行任何 Python 抓取、下载、Unity 构建或 GitHub 发布逻辑**。
+- 实施位置固定为 worktree：`C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl`。
+- 实施分支固定为：`codex/remote-card-art`。
+- 不要在主工作区 `C:\Users\Inori\Unity\FYP` 修改另一份同名脚本。
+
+### 已确认目标
+
+更新以下两个脚本并建立完整发布入口：
+
+- `Assets/Resources/UA-Cards/ua-crawler.py`
+- `Assets/Resources/UA-Cards/download_images.py`
+
+`download_images.py` 的菜单将新增“完整自动发布”选项，按以下顺序执行：
+
+1. 使用 `ua-crawler.py` 抓取全部 UA 卡牌，而不是只抓 EVA。
+2. 生成或安全更新 `ua_cards_cloud.json`。
+3. 下载新增或变化的卡图并生成 `ua_cards_unity.json`。
+4. 将卡图与数据同步到远程 Addressables 内容所需的位置，同时保护已有 Unity `.meta`/GUID。
+5. 调用 Unity 的 `FYP.CardContent.Editor.CardContentPublisher.BuildAll`，构建 Windows 与 Android 的完整远程内容。
+6. 调用现有 `Tools/publish-card-content.ps1` 先执行严格验证。
+7. 验证全部通过后，要求操作者输入大写 `PUBLISH` 二次确认。
+8. 二次确认后上传到公开仓库 `JunyuLim2005/FYP-CardContent` 的 GitHub Release，并执行现有匿名下载验证。
+
+### 已确认交互和安全规则
+
+- Release tag 由操作者每次手动输入，例如 `cards-v2026.09.01.1`。
+- tag 必须是从未使用过的不可变 tag；禁止覆盖、复用、重命名或重新上传旧 Release。
+- 自动流程不能在代码、配置、命令行历史或日志中保存 GitHub Token；继续使用独立完成认证的 GitHub CLI `gh`。
+- 任一步骤失败就立即停止，不能继续发布部分内容。
+- 抓取或下载失败时不能用不完整结果覆盖上一份可用 JSON。
+- GitHub 上传前必须先完成本地构建产物验证；没有输入 `PUBLISH` 时绝不能创建正式 Release。
+- 每次 Release 必须同时包含 Windows、Android catalog 及它们引用的全部 bundle。
+- 不移动或重建 `Assets/Scenes/UA/Card Content Bootstrap.unity`；该场景不属于这项自动化任务。
+- 不自动 merge、push、清理现有脏工作树或执行 Git 历史重写。
+
+### 恢复工作时的下一步
+
+1. 继续 brainstorming，补齐失败恢复、源图同步与重复卡号策略的设计细节。
+2. 提交设计文档给用户确认。
+3. 设计确认后编写实施计划。
+4. 使用测试优先方式修改 crawler/downloader，并以 fake `gh`/fake Unity 命令测试，避免测试阶段真实上传。
+5. 最后才执行一次由用户明确触发的真实完整发布验收。
+
 ## 1. 我们在做什么任务
 
 我们正在开发一个 Unity 的 UNION ARENA 卡牌战斗系统，主要分成三条线：

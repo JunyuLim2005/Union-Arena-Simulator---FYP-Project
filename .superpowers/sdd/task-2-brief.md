@@ -1,103 +1,104 @@
-### Task 2：实现确定性卡图分组与源图索引
+### Task 2: Transfer runtime ownership out of CardContentBootstrapper
 
-**文件：**
-- 创建：`Assets/CardContent/Editor/CardContentNaming.cs`
-- 创建：`Assets/CardContent/Editor/CardContentGroupConfigurator.cs`
-- 创建：`Assets/CardContent/Editor/CardSourceArchiveTool.cs`
-- 创建：`Assets/CardContent/Editor/card-source-index.json`
-- 创建：`Assets/CardContent/Tests/EditMode/CardContentNamingTests.cs`
-- 创建：`Assets/CardContent/Tests/EditMode/CardSourceIndexTests.cs`
-- 修改：`Assets/Editor/Cardtextureimporter.cs`
-- 修改：`.gitignore`
+**Files:**
+- Modify: `Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs`
+- Modify: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs`
+- Verify: `Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs`
 
-**接口：**
-- 产出：`CardContentNaming.GetPrefix(string fileName): string`、`GetAddress(string assetPath): string`、`GetGroupName(string prefix): string`。
-- 产出：Editor 菜单 `Tools/Card Content/Configure Groups`、`Pack Source Archives`、`Restore Source Archives`。
+**Interfaces:**
+- Consumes: `CardContentRuntimeOwner.GetOrCreate().Coordinator` from Task 1.
+- Produces: runtime Bootstrapper borrows the persistent coordinator; test-injected `ownedBackend` remains Bootstrapper-owned.
 
-- [ ] **Step 1：先写命名失败测试**
+- [ ] **Step 1: Add a failing Bootstrapper ownership behavior test**
+
+Add to `CardContentRuntimeOwnerTests`:
 
 ```csharp
-[TestCase("UA44BT_EVA-1-001C.png", "UA44BT")]
-[TestCase("UAPR_EVA-1-001.png", "UAPR")]
-public void GetPrefix_ReturnsTextBeforeFirstUnderscore(string file, string expected)
-    => Assert.That(CardContentNaming.GetPrefix(file), Is.EqualTo(expected));
-
-[Test]
-public void GetAddress_PreservesExistingJsonContract()
-    => Assert.That(
-        CardContentNaming.GetAddress("Assets/RemoteContent/UA-Cards/images/UA44BT_EVA-1-001C.png"),
-        Is.EqualTo("images/UA44BT_EVA-1-001C"));
-```
-
-- [ ] **Step 2：运行测试确认失败**
-
-运行 Task 1 的 EditMode 命令。预期：`CardContentNaming` 不存在导致编译失败。
-
-- [ ] **Step 3：实现命名规则**
-
-```csharp
-public static class CardContentNaming
+[UnityTest]
+public IEnumerator Destroying_bootstrapper_keeps_runtime_owner_backend_alive()
 {
-    public const string SourceRoot = "Assets/RemoteContent/UA-Cards/images";
-    public const string Label = "ua-card-images";
+    var backend = new TrackingBackend();
+    CardContentCoordinator coordinator = CreateCoordinator(backend);
+    CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
+        () => new CardContentRuntimeDependencies(backend, coordinator));
+    var bootstrapHost = new GameObject("bootstrap-lifetime-test");
+    CardContentBootstrapper bootstrapper =
+        bootstrapHost.AddComponent<CardContentBootstrapper>();
 
-    public static string GetPrefix(string fileName)
-    {
-        int split = Path.GetFileNameWithoutExtension(fileName).IndexOf('_');
-        if (split <= 0) throw new ArgumentException($"Invalid card image name: {fileName}");
-        return Path.GetFileNameWithoutExtension(fileName)[..split].ToUpperInvariant();
-    }
+    var factory = typeof(CardContentBootstrapper).GetMethod(
+        "CreateRuntimeCoordinator",
+        System.Reflection.BindingFlags.Instance |
+        System.Reflection.BindingFlags.NonPublic);
+    Assert.That(factory, Is.Not.Null);
+    var actual = (CardContentCoordinator)factory.Invoke(
+        bootstrapper, null);
+    Assert.That(actual, Is.SameAs(coordinator));
 
-    public static string GetAddress(string assetPath)
-        => "images/" + Path.GetFileNameWithoutExtension(assetPath);
+    UnityEngine.Object.Destroy(bootstrapHost);
+    yield return null;
+    Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
 
-    public static string GetGroupName(string prefix)
-        => "cards-" + prefix.ToLowerInvariant();
+    UnityEngine.Object.Destroy(owner.gameObject);
+    yield return null;
+    Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
 }
 ```
 
-- [ ] **Step 4：实现组配置器并测试幂等性**
+Keep the existing EditMode overlap test assertion `backend.DisposeCallCount == 1`; it separately protects explicit test ownership.
 
-配置器枚举 `SourceRoot` 下 PNG，按 prefix 创建远程 group，设置 `BundleMode.PackTogether`，添加稳定 address 与 `ua-card-images` 标签。测试连续执行两次后 group、entry、label 数量不变，并验证所有 JSON `ImageUrl` 都存在对应 address。
-
-- [ ] **Step 5：实现源图分包和索引**
-
-索引格式固定为：
-
-```json
-{
-  "schemaVersion": 1,
-  "archives": [
-    {
-      "prefix": "UA44BT",
-      "fileName": "source-ua44bt.zip",
-      "url": "https://github.com/JunyuLim2005/FYP/releases/download/cards-v2026.08.20.1/source-ua44bt.zip",
-      "sha256": "64-lowercase-hex-characters"
-    }
-  ]
-}
-```
-
-打包必须按 prefix 排序、ZIP entry 使用正斜线；恢复先验证 SHA-256，再解压到 `SourceRoot`，拒绝包含 `..` 或绝对路径的 entry。
-
-- [ ] **Step 6：迁移导入规则与 ignore**
-
-让 `CardTextureImporter` 同时匹配新 `SourceRoot`；在 `.gitignore` 加入：
-
-```gitignore
-/Assets/RemoteContent/UA-Cards/images/
-/ServerData/
-/CardContentPublish/
-```
-
-此任务只准备目标目录和工具，不删除旧 `Resources` 图片。
-
-- [ ] **Step 7：运行测试并提交**
-
-预期：EditMode 全部通过；`Configure Groups` 第二次运行无 diff。
+- [ ] **Step 2: Run the focused EditMode test and verify RED**
 
 ```powershell
-git add .gitignore Assets/CardContent Assets/Editor/Cardtextureimporter.cs
-git commit -m "feat: configure deterministic remote card groups"
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -quit `
+  -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' `
+  -runTests -testPlatform PlayMode `
+  -testFilter 'FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests' `
+  -testResults 'TestResults-BootstrapOwnership-Red.xml' `
+  -logFile 'Logs/bootstrap-ownership-red.log'
+```
+
+Expected: the new behavior test fails because Bootstrapper returns a separately-created coordinator instead of the persistent Owner coordinator.
+
+- [ ] **Step 3: Make Bootstrapper borrow the runtime coordinator**
+
+In `CardContentBootstrapper.cs`:
+
+```csharp
+private ICardContentBackend ownedBackend;
+
+private CardContentCoordinator CreateRuntimeCoordinator()
+{
+    return CardContentRuntimeOwner.GetOrCreate().Coordinator;
+}
+```
+
+In `ConfigureForTests`, retain explicit ownership:
+
+```csharp
+ownedBackend = ownedBackendForTests;
+```
+
+Use an unambiguous parameter name such as `ownedBackendForTests`. In `OnDestroy`, replace `backend?.Dispose()` with:
+
+```csharp
+ownedBackend?.Dispose();
+ownedBackend = null;
+```
+
+Remove the old runtime path/storage/backend construction from Bootstrapper. Do not change events, retry behavior, `CardDownloadView`, or any UI code.
+
+- [ ] **Step 4: Run focused EditMode and PlayMode tests**
+
+Run the Step 2 command with `TestResults-BootstrapOwnership-Green.xml` and `Logs/bootstrap-ownership-green.log`, then run Task 1 Step 3 with `TestResults-CatalogOwner-AfterBootstrap.xml` and `Logs/catalog-owner-after-bootstrap.log`.
+
+Expected: both suites pass; explicit test backend disposal remains exactly once.
+
+- [ ] **Step 5: Commit Task 2 only**
+
+```powershell
+git add -- `
+  Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs `
+  Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs
+git commit -m "fix: keep activated card catalog after bootstrap scene"
 ```
 

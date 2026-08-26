@@ -280,3 +280,107 @@ URL 迁移提交为 `c453eba6 fix: publish card content from public repository`�
 5. **不要擅自把 Private 仓库改为 Public。** 这是权限与代码公开范围决策，必须取得用户明确授权。
 6. **不要在公开恢复包验证前迁移源图。** 本地 ZIP 成功不等于远端匿名恢复链路成功。
 
+## 2026-08-26 Battle Zone Tile 统一完成检查点
+
+### 我们在做什么
+
+在独立 worktree `C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl` 的 `codex/remote-card-art` 分支上，让 Battle Screen 跟随 `codex/ua-eva-network-impl` 的 `abaafa47 (ui update)`，并在不改变玩家 Deck、Graveyard、Remove 位置的前提下，把它们统一成对手现有的深色 Tile、标题、数量及点击结构。Deck 不可点击，Graveyard 与 Remove 可点击。
+
+### 已经完成了什么
+
+- 设计与实施计划已经写入：
+  - `docs/superpowers/specs/2026-08-25-ua-battle-zone-tile-parity-design.md`
+  - `docs/superpowers/plans/2026-08-25-ua-battle-zone-tile-parity-implementation.md`
+- 实现提交为 `498ffb1e fix: unify authoritative battle zone tiles`，只包含：
+  - `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+  - `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+  - `Assets/Scenes/UA/UA Battle Zone.unity`
+- 玩家三区继续使用原锚点与 `(100, 140)` 尺寸；双方三区统一经 `EnsureZoneTile` 创建深色 Tile。
+- 玩家与对手的 Deck 均无 Button，Graveyard/Remove 均保留一个 Button；权威面板与 Presenter Provider 绑定保持不变。
+- 修复 Scene Builder 第二次运行时旧引用已被销毁的问题；重复构建会从现有 `UAAuthoritativeZonePanelUI` 恢复控制引用。
+- 同步 Phase Section、Opponent Zone Panel 与 SimHei TMP 默认材质，旧 `UABattleZonePanelUI` 保持停用。
+- 聚焦验证：BattleZoneTiles、BuildVerifier、CardBootstrap 均为 `1/1 PASS`。
+- 最终独立审查：Ready to merge，`0 Critical / 0 Important / 1 Minor`；Minor 仅是 legacy/authoritative 五个区域字段读取重复，不阻塞本次合并。
+
+### 当前卡在哪
+
+本 UI 任务没有实现阻塞，当前 HEAD 是 `498ffb1e`。完整 EditMode 两次均为 `528/530`：一个是已有响应式布局测试仍期望玩家行区 Y=0、实际约 190；另一个失败会在 BuildVerifier 与 Card Content Bootstrap 场景 YAML 测试之间随执行状态迁移，二者随后聚焦复跑都通过，判断为本任务范围外的测试状态污染。
+
+工作树仍包含大量 Addressables、字体、Build Settings、测试场景/XML/Logs 等测试或既有修改，全部受到保护且未纳入 `498ffb1e`。`UA Battle Zone.unity` 当前相对 HEAD 显示 9 行换行符差异；忽略行尾空白后内容无差异，不应为清理状态而覆盖整个脏工作树。
+
+### 下一步计划
+
+1. 如需集成，由用户明确选择后再把 `codex/remote-card-art` 合并回目标分支；当前尚未自动 merge 或 push。
+2. 单独修复完整 EditMode 的测试隔离：setup/teardown 必须恢复 Build Settings 与生成场景状态。
+3. 可选重构 `UANetworkSceneBuilder` 中 legacy/authoritative 的区域字段读取，提取统一 `ReadZoneControls`。
+4. 继续远程卡图 Task 10 时，仍遵守公开恢复包验证、真实内容发布、玩家构建验证和 Git 历史清理的既定顺序。
+
+### 绝对不要踩的坑
+
+1. 不要为了得到干净 `git status` 而还原或提交 Addressables、字体、Build Settings、测试 XML/Logs、生成场景或其他既有用户修改。
+2. 不要重新摆放玩家 Deck、Graveyard、Remove；本次需求只是样式与点击结构统一，位置必须保持。
+3. 不要给 Deck 添加 Button，也不要移除 Graveyard/Remove 的 Button 或权威 Presenter 绑定。
+4. 不要把完整 EditMode 的第二项漂移失败误报为 Battle UI 回归；必须结合聚焦复跑与状态隔离证据判断。
+5. 不要在用户未明确要求时自动合并、推送或执行 Git 历史重写。
+
+## 2026-08-26 Windows 便携式 Cards 存储完成检查点
+
+### 我们在做什么
+
+让 Windows Player 把全部新卡图下载内容放到 EXE 同级 `Cards`，用户删除整个游戏文件夹时 EXE 与卡图一起移除；Android 和 Editor 继续使用 `Application.persistentDataPath/CardContent`。Card Content Scene 保持在用户指定的 `Assets/Scenes/UA/Card Content Bootstrap.unity`。
+
+### 已完成
+
+- 设计提交 `3a17dbfe`，实施计划提交 `8709b27b`。
+- Task 1 提交 `e62111c3`：集中式 `CardContentPaths`，Windows Player 使用 `<EXE目录>/Cards`，Editor/Android 使用 persistent data；聚焦 EditMode `3/3`。
+- Task 2 提交 `10e35877`、`b478cf8e`、`ac26df7f`：Windows 注册 `Cards/cache` 为 Unity 写入 Cache；staging、catalogs、active JSON、磁盘空间检查统一消费同一组路径；初始化失败明确报错且不回退 AppData。聚焦 EditMode `6/6`、真实 Cache PlayMode `1/1`，独立复审通过。
+- Task 3 提交 `3c61b055`、`82592474`：Build Settings、场景顺序常量及全部 Assets/ProjectSettings 测试引用改到新路径。旧路径零匹配；scene/meta SHA-256 与用户移动后的基线完全一致，未调用 Scene Builder。
+- 最终回归：CardContent EditMode `251/251`；PlayMode `33 passed / 0 failed / 2 ignored`；Network Verifier `18/18`；真实 Unity Cache fixture `1/1`。
+- Windows Player 构建 exit 0，构建中没有源卡图 PNG、`cards-*.bundle` 或远程 manifest artifact。
+- 真实 Player 在约 4.6 秒创建 EXE 同级 `Cards/cache`、`Cards/catalogs`、`Cards/staging`。60 秒内没有完成远程 Bundle，因此此轮 Player 只证明便携式目录与 Cache 注册；正式 Cache 行为由真实 Unity Cache fixture `1/1` 覆盖。
+- 临时验收 build 的精确目录已通过路径、reparse-point、进程检查后发送到 Windows 回收站；原位置的 EXE 与 `Cards` 同时消失，操作可恢复。
+
+### 当前剩余情况
+
+- Network Builder fixture 为 `3/4`；唯一失败是已知响应式布局测试，期望展开后 Y=0，实际约 49.77。本任务没有修改 Battle Scene 或弱化测试掩盖它。
+- 旧版 `LocalLow/Unity/DefaultCompany_FYP` 在最终只读检查中只有 15-byte `__info`，但本轮启动前没有对这个精确旧路径做完整基线统计，因此不能声称其所有字节绝对未变化；没有观察到旧路径中的卡图 Bundle。
+- Task 4 标准审查只有两个非阻塞 Minor：测试辅助方法命名和 `bool portable` 的表达方式。
+- 尚未 merge 或 push。
+
+### 下一步
+
+1. 完成整个变更范围的最终代码审查。
+2. 如最终审查无 Critical/Important，由用户决定是否合并到目标分支。
+3. 后续单独修复响应式布局测试/实现，不与便携式存储提交混合。
+4. 如需完整真实远程下载证据，可在网络稳定时让 Player 完成至少一个 Bundle，再验证 `.tmp` 清除、`Cards/cache` 增长与断网重启。
+
+### 新增绝对不要踩的坑
+
+1. 不要在 Windows Editor 使用项目根目录旁的 `Cards`；只有 `RuntimePlatform.WindowsPlayer` 使用便携式目录。
+2. 不要在 `Cards` 初始化失败时静默回退 AppData，否则删除整个游戏文件夹无法清除下载内容。
+3. Cache 测试 teardown 必须先恢复原写入 Cache，再按预期测试路径移除自己的 Cache；不能删除共享 Cache。
+4. 不要格式化或重新保存 Card Content Scene/meta 来消除 trailing whitespace；它们必须保持用户移动后的原始 SHA-256。
+5. 不要把“Player 创建 Cards 目录”误报成“远程 Bundle 已下载完成”。两者是不同验收证据。
+6. 不要递归删除宽泛 Temp 或 AppData；只能对解析并严格核验的单一测试 build 根执行可恢复移除。
+
+### 最终整体审查补充
+
+- 最终审查范围：`3a17dbfe..82592474`。
+- 结论：代码与规格角度 Ready to merge，`0 Critical / 0 Important / 2 nonblocking Minor`。
+- 新鲜最终证据再次确认：CardContent EditMode `251/251`、PlayMode `33 passed / 0 failed / 2 ignored`、Network Verifier `18/18`、真实 Cache `1/1`；旧场景路径零匹配，Card Content scene/meta SHA-256 不变，mutable task diff check exit 0。
+- `UANetworkSceneBuilderTests` 仍为 `3/4`，所以不能声称整个 finishing gate 全绿。该失败是已有响应式布局 Y 位置问题，不属于便携式 Cards 存储实现。
+- 当前 HEAD：`82592474`；尚未自动 merge 或 push。
+
+## 2026-08-26 Card Content catalog 生命周期真实回归
+
+- 根因：bootstrap scene 销毁时曾释放其 Addressables backend，导致已安装 catalog locator 随场景切换消失；`5f4180c2` 引入跨场景 `CardContentRuntimeOwner`，`33374435` 让 bootstrapper 借用 owner coordinator 并只释放显式测试拥有的 backend。
+- 回归提交：`35894b5b test: cover card catalog lifetime regression`；公开 catalog 测试现在精确断言 `images/UA44BT_EVA-1-084C` 可按 `Sprite` 定位。
+- 新鲜匿名 fixture：公开 Windows catalog SHA-256 `DA12C67DFF61F8D5973EB6AD3AFFF8EF28FC7CD4F898C2101CBA1EBD0DD935E0`，manifest content version `cards-v2026.08.24.1`。
+- Unity 结果：公开 catalog 聚焦 `2/2`、Card Content EditMode `251/251`、带公开 fixture 的 Card Content PlayMode `38/38`，均为 0 failed / 0 skipped；日志明确记录精确 EVA regression Sprite address。
+- 四场景基线在测试前完全匹配；完整 EditMode 的既有 `CardContentBootstrapSceneBuilderTests.BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder` 曾生成原本缺失的 Card Content Bootstrap scene/meta 并改写 Build Settings。取得精确授权后仅清除了这三项测试污染，最终整个 baseline JSON 再次 `match=True`，Build Settings SHA-256 恢复为 `BFB9F20617617B4CADEDD980FDD9E5553FEDA765C95A58B936D1D3B8359CA37B`。
+- Windows `BuildAndVerifyWindows` 实际构建成功：0 errors、1 warning、audit `ForbiddenEntries=0`，source/packed/build paths 为 2958/11/363；构建后 scene baseline 仍完全匹配。无 `-quit` 的 executeMethod 完成后未自动退出，仅在 PID/名称/创建时间/worktree/method 全部匹配后终止本次自有 Unity PID，未碰其他进程。
+- 真实新 Player 使用 `D:\FYP\Cards` 的复制品，未启动旧 `D:\FYP\FYP.exe`。双端自动化确实进入 Battle Scene；client 截图显示 7 张手牌正面且其独立 log 对 `InvalidKeyException|No Location found for Key=images/|Failed to load card art` 为 0 匹配。host 与 client 共用同一复制 cache 时出现并发 cache move 竞争，host 因此有 `Failed to load card art`；最后一次独立-cache复跑因点击早于 Network UI 可交互而停留未连接。故 Player 证据为 **PARTIAL**，不能声称双端/field art 全绿。原始 `D:\FYP\Cards` 最终仍是 `cards-v2026.08.24.1`、224 files / 3,292,462,670 bytes。
+- Task 3 commit 只含公开 catalog 测试；没有提交 UI、Presenter、CardDownloadView、scene、Build Settings、Addressables group、生成 XML/log 或 Player artifact。`online_photo.md` 保留既有内容并继续不提交。
+- 最终审查范围 `132a6010..35894b5b`：Ready to merge，`0 Critical / 0 Important / 1 nonblocking Minor`。Minor 仅是 Owner PlayMode 测试可用 `try/finally` 或 `UnityTearDown` 加强断言失败路径的清理；不影响生产生命周期修复。组合 locator 生命周期测试不是计划硬性要求，现有三层证据分别覆盖 fake backend 跨 Scene/Dispose、public catalog 精确 Sprite key，以及真实 Player Bootstrap → Battle。
+- 收尾重新核验：测试 XML 为 public catalog `2/2`、CardContent EditMode `251/251`、PlayMode `38/38`；scene/build-settings baseline mismatch `0`；提交文件 `7`、越界 UI/Scene/Build Settings 文件 `0`、`git diff --check` exit `0`。Windows build audit 为 `Succeeded`、`0 errors / 1 warning`、`ForbiddenEntries=[]`；Client Player 三类卡图错误均为 `0`。
+

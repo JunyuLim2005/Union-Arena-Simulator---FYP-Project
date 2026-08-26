@@ -1,5 +1,29 @@
 目标：做一个 Union Arena / UA 卡牌游戏的牌组构筑器 + 对战模拟原型 （类Yugioh Master Duel）
 
+## 待实施：卡图完整自动发布
+
+工作位置：`C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl`
+
+工作分支：`codex/remote-card-art`
+
+计划更新 `Assets/Resources/UA-Cards/ua-crawler.py` 与 `download_images.py`。后者新增一个完整自动发布菜单选项，执行：
+
+```text
+抓取全部 UA 卡牌
+→ 安全生成 ua_cards_cloud.json
+→ 下载/更新卡图并生成 ua_cards_unity.json
+→ 同步远程 Addressables 源内容并保护 .meta/GUID
+→ Unity 构建 Windows + Android 内容
+→ 本地严格验证
+→ 要求输入 PUBLISH 二次确认
+→ 发布到 JunyuLim2005/FYP-CardContent GitHub Release
+→ 匿名下载复验
+```
+
+Release tag 每次由操作者手动输入，例如 `cards-v2026.09.01.1`。旧 tag 永远不能覆盖或复用。流程中不保存 GitHub Token，使用已经独立认证的 `gh`。任何一步失败都必须停止，不能发布不完整内容。
+
+**当前状态：目标已确定但尚未实施。** 详细约束和下一步见 `handoff.md` 的“2026-08-26 待实施目标”章节。
+
 1.双玩家系统
 现在核心还是玩家自己一侧。虽然有 opponent field area，但没有完整的对手牌库、手牌、生命、AP、回合、区域管理。
 

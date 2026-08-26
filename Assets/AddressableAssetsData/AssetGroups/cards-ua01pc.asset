@@ -14,31 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: cards-ua01pc
   m_GUID: 7a01c58c8c5a53048814bb44aff8eb06
-  m_SerializeEntries:
-  - m_GUID: 0620b36ae4f5fb14c85c90c50923263f
-    m_Address: images/UA01PC_WBK-AP01
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - ua-card-images
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1cf7964d700c48b47830355a9fef5317
-    m_Address: images/UA01PC_WBK-AP03
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - ua-card-images
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 97da6a460a8a9cd4ebcdd53cfa07b0ca
-    m_Address: images/UA01PC_WBK-1-001R
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - ua-card-images
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f4b92f01ecbc66145a187837a655d2d5
-    m_Address: images/UA01PC_WBK-AP02
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - ua-card-images
-    FlaggedDuringContentUpdateRestriction: 0
+  m_SerializeEntries: []
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
   m_SchemaSet:

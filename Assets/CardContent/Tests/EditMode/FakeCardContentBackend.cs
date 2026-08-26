@@ -15,6 +15,7 @@ namespace FYP.CardContent.Tests.EditMode
 
         public int FetchManifestCallCount { get; private set; }
         public int ActivateCallCount { get; private set; }
+        public int DisposeCallCount { get; private set; }
 
         public void EnqueueLoadActiveCatalog(CardContentBackendResult result)
         {
@@ -76,6 +77,7 @@ namespace FYP.CardContent.Tests.EditMode
 
         public void Dispose()
         {
+            DisposeCallCount++;
         }
 
         private sealed class StageOutcome

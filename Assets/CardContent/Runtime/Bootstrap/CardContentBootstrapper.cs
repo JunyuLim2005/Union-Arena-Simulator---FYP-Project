@@ -11,7 +11,7 @@ namespace FYP.CardContent
         [SerializeField] private UnityEvent<CardContentProgress> progressChanged = new UnityEvent<CardContentProgress>();
         [SerializeField] private UnityEvent<CardContentResult> completed = new UnityEvent<CardContentResult>();
 
-        private ICardContentBackend backend;
+        private ICardContentBackend ownedBackend;
         private CardContentCoordinator coordinator;
         private Func<CardContentCoordinator> coordinatorFactory;
         private IOperationCancellation operationCancellation;
@@ -97,29 +97,15 @@ namespace FYP.CardContent
 
         private CardContentCoordinator CreateRuntimeCoordinator()
         {
-            CardContentPaths paths = CardContentPaths.Resolve(
-                Application.platform, Application.dataPath, Application.persistentDataPath);
-            new CardContentStorageInitializer().Initialize(paths);
-            backend = new AddressablesCardContentBackend(
-                paths.StagingPath,
-                UnityRuntimeEnvironment.NormalizePlatform(Application.platform),
-                new AddressablesCatalogLoader(),
-                null,
-                new ActiveCatalogArtifactStore(paths.CatalogsPath),
-                new UnityCatalogBytesDownloader());
-            return new CardContentCoordinator(
-                backend,
-                new ActiveContentStore(paths.ActiveVersionPath),
-                new ActiveManifestStore(paths.ActiveManifestPath),
-                new UnityRuntimeEnvironment(paths.RootPath));
+            return CardContentRuntimeOwner.GetOrCreate().Coordinator;
         }
 
-        internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null, ICardContentBackend ownedBackend = null)
+        internal void ConfigureForTests(CardContentCoordinator replacement, Func<IOperationCancellation> replacementCancellationFactory = null, ICardContentBackend ownedBackendForTests = null)
         {
             coordinator = replacement ?? throw new ArgumentNullException(nameof(replacement));
             coordinatorFactory = null;
             cancellationFactory = replacementCancellationFactory ?? (() => new OperationCancellation());
-            backend = ownedBackend;
+            ownedBackend = ownedBackendForTests;
         }
 
         internal void ConfigureFactoryForTests(Func<CardContentCoordinator> factory)
@@ -132,8 +118,8 @@ namespace FYP.CardContent
         {
             destroyed = true;
             operationCancellation?.Cancel();
-            backend?.Dispose();
-            backend = null;
+            ownedBackend?.Dispose();
+            ownedBackend = null;
         }
 
         private sealed class UnityProgress : IProgress<CardContentProgress>

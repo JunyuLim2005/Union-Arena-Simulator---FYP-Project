@@ -41,6 +41,35 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Destroying_bootstrapper_keeps_runtime_owner_backend_alive()
+        {
+            var backend = new TrackingBackend();
+            CardContentCoordinator coordinator = CreateCoordinator(backend);
+            CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
+                () => new CardContentRuntimeDependencies(backend, coordinator));
+            var bootstrapHost = new GameObject("bootstrap-lifetime-test");
+            CardContentBootstrapper bootstrapper =
+                bootstrapHost.AddComponent<CardContentBootstrapper>();
+
+            var factory = typeof(CardContentBootstrapper).GetMethod(
+                "CreateRuntimeCoordinator",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic);
+            Assert.That(factory, Is.Not.Null);
+            var actual = (CardContentCoordinator)factory.Invoke(
+                bootstrapper, null);
+            Assert.That(actual, Is.SameAs(coordinator));
+
+            UnityEngine.Object.Destroy(bootstrapHost);
+            yield return null;
+            Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
+
+            UnityEngine.Object.Destroy(owner.gameObject);
+            yield return null;
+            Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator Failed_initialization_does_not_publish_a_half_initialized_singleton()
         {
             Assert.That(

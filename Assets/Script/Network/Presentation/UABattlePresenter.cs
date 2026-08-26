@@ -59,6 +59,9 @@ public sealed class UABattlePresenter : MonoBehaviour
     private readonly Dictionary<string, string> identityCache = new();
     private readonly Dictionary<string, string> artCache = new();
     private readonly Dictionary<Image, string> boundArtAddresses = new();
+    private readonly Dictionary<GameObject, RectTransformGeometry>
+        normalRectTransformGeometries = new();
+    private readonly HashSet<GameObject> previewVisuals = new();
     private readonly List<string> acceptedEventLines = new();
     private long snapshotRevision = -1;
     private long eventRevision = -1;
@@ -206,6 +209,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 DestroyImmediate(visual);
         }
         visuals.Clear();
+        normalRectTransformGeometries.Clear();
+        previewVisuals.Clear();
         identityCache.Clear();
         artCache.Clear();
         boundArtAddresses.Clear();
@@ -321,6 +326,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                     : card.Orientation == CardOrientation.Rested
                         ? Quaternion.Euler(0f, 0f, 90f)
                         : Quaternion.identity;
+            if (previewVisuals.Remove(visual))
+                RestoreNormalRectTransformGeometry(visual);
             CanvasGroup group = visual.GetComponent<CanvasGroup>();
             if (group != null)
             {
@@ -341,8 +348,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             desired);
     }
 
-    private static void PlaceZonePreview(GameObject visual, Transform root)
+    private void PlaceZonePreview(GameObject visual, Transform root)
     {
+        if (previewVisuals.Add(visual))
+            CaptureNormalRectTransformGeometry(visual);
         visual.transform.SetParent(root, false);
         if (visual.transform is RectTransform rect)
         {
@@ -377,6 +386,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             ? Instantiate(cardPrefab)
             : new GameObject("PresentedCard");
         visual.SetActive(true);
+        CaptureNormalRectTransformGeometry(visual);
         DisableLegacyMutationBehaviour(visual);
         UAPresentedCardIntentRelay relay =
             visual.GetComponent<UAPresentedCardIntentRelay>();
@@ -389,6 +399,21 @@ public sealed class UABattlePresenter : MonoBehaviour
         FindFace(visual.transform, "Back", "CardBack");
         visuals[safeKey] = visual;
         return visual;
+    }
+
+    private void CaptureNormalRectTransformGeometry(GameObject visual)
+    {
+        if (visual.transform is RectTransform rect)
+            normalRectTransformGeometries[visual] =
+                new RectTransformGeometry(rect);
+    }
+
+    private void RestoreNormalRectTransformGeometry(GameObject visual)
+    {
+        if (visual.transform is RectTransform rect &&
+            normalRectTransformGeometries.TryGetValue(visual,
+                out RectTransformGeometry geometry))
+            geometry.ApplyTo(rect);
     }
 
     private void ApplyIdentity(GameObject visual, string definitionId)
@@ -815,6 +840,33 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (property != null && property.CanWrite &&
             property.PropertyType == typeof(string))
             property.SetValue(target, value);
+    }
+
+    private readonly struct RectTransformGeometry
+    {
+        private readonly Vector2 anchorMin;
+        private readonly Vector2 anchorMax;
+        private readonly Vector2 pivot;
+        private readonly Vector2 offsetMin;
+        private readonly Vector2 offsetMax;
+
+        public RectTransformGeometry(RectTransform rect)
+        {
+            anchorMin = rect.anchorMin;
+            anchorMax = rect.anchorMax;
+            pivot = rect.pivot;
+            offsetMin = rect.offsetMin;
+            offsetMax = rect.offsetMax;
+        }
+
+        public void ApplyTo(RectTransform rect)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.pivot = pivot;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+        }
     }
 }
 

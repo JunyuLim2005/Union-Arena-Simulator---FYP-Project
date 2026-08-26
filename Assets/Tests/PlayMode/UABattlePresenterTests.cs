@@ -96,6 +96,15 @@ namespace FYP.UA.Networking.Tests
                 Player(1, deck: deck)));
 
             Assert.That(ActivePreviewCount(fixture.PlayerDeck), Is.EqualTo(1));
+            Transform playerDeckBack = FindPresented(fixture.PlayerDeck,
+                "deck-back:0");
+            Assert.That(playerDeckBack.Find("Front").gameObject.activeSelf,
+                Is.False);
+            Assert.That(playerDeckBack.Find("Back").gameObject.activeSelf,
+                Is.True);
+            CanvasGroup deckGroup = playerDeckBack.GetComponent<CanvasGroup>();
+            Assert.That(deckGroup.blocksRaycasts, Is.False);
+            Assert.That(deckGroup.interactable, Is.False);
             Assert.That(FindPresented(fixture.PlayerOutside, "grave-top"),
                 Is.Not.Null);
             Assert.That(FindPresented(fixture.PlayerOutside, "grave-bottom"),
@@ -129,6 +138,61 @@ namespace FYP.UA.Networking.Tests
             fixture.PlayerOutside.position += new Vector3(73f, 41f, 0f);
             Assert.That(preview.position - before,
                 Is.EqualTo(new Vector3(73f, 41f, 0f)));
+        }
+
+        [Test]
+        public void PreviewGeometryIsRestoredWhenCardReturnsToNormalZones()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            RectTransform layoutHand = RectChild(fixture.Presenter.gameObject,
+                "LayoutHand");
+            layoutHand.gameObject.AddComponent<HorizontalLayoutGroup>();
+            SetField(fixture.Presenter, "playerHand", layoutHand);
+            GameObject prefab = Track(new GameObject("RectCardPrefab",
+                typeof(RectTransform)));
+            RectTransform prefabRect = prefab.GetComponent<RectTransform>();
+            prefabRect.anchorMin = new Vector2(0.2f, 0.3f);
+            prefabRect.anchorMax = new Vector2(0.4f, 0.7f);
+            prefabRect.offsetMin = new Vector2(17f, 23f);
+            prefabRect.offsetMax = new Vector2(151f, 287f);
+            new GameObject("Front").transform.SetParent(prefab.transform);
+            new GameObject("Back").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+
+            CardSnapshot outside = Card("returning", "DEF/RETURN", null, 0,
+                CardZone.Outside, 0);
+            CardSnapshot front = Card("returning", "DEF/RETURN", null, 0,
+                CardZone.FrontLine, 0);
+            CardSnapshot hand = Card("returning", "DEF/RETURN", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(outside)), Player(1)));
+
+            RectTransform visual = FindPresented(fixture.PlayerOutside,
+                "returning") as RectTransform;
+            Assert.That(visual.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(visual.anchorMax, Is.EqualTo(Vector2.one));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(front)), Player(1)));
+
+            Assert.That(visual.parent,
+                Is.SameAs(fixture.PlayerFront.GetChild(0)));
+            Assert.That(visual.anchorMin, Is.EqualTo(prefabRect.anchorMin));
+            Assert.That(visual.anchorMax, Is.EqualTo(prefabRect.anchorMax));
+            Assert.That(visual.offsetMin, Is.EqualTo(prefabRect.offsetMin));
+            Assert.That(visual.offsetMax, Is.EqualTo(prefabRect.offsetMax));
+            Assert.That(visual.sizeDelta, Is.EqualTo(prefabRect.sizeDelta));
+            Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
+                Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: Zone(hand)), Player(1)));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(layoutHand);
+
+            Assert.That(visual.parent, Is.SameAs(layoutHand));
+            Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
+                Is.True);
         }
 
         [Test]

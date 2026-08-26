@@ -77,6 +77,61 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            ZoneSnapshot deck = new ZoneSnapshot(34, Array.Empty<CardSnapshot>());
+            CardSnapshot graveBottom = Card("grave-bottom", "DEF/GB", null, 0,
+                CardZone.Outside, 0);
+            CardSnapshot graveTop = Card("grave-top", "DEF/GT", null, 0,
+                CardZone.Outside, 1);
+            CardSnapshot removeBottom = Card("remove-bottom", "DEF/RB", null, 0,
+                CardZone.Removed, 0);
+            CardSnapshot removeTop = Card("remove-top", "DEF/RT", null, 0,
+                CardZone.Removed, 1);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: deck, outside: Zone(graveBottom, graveTop),
+                    removed: Zone(removeBottom, removeTop)),
+                Player(1, deck: deck)));
+
+            Assert.That(ActivePreviewCount(fixture.PlayerDeck), Is.EqualTo(1));
+            Assert.That(FindPresented(fixture.PlayerOutside, "grave-top"),
+                Is.Not.Null);
+            Assert.That(FindPresented(fixture.PlayerOutside, "grave-bottom"),
+                Is.Null);
+            Assert.That(FindPresented(fixture.PlayerRemoved, "remove-top"),
+                Is.Not.Null);
+            Assert.That(FindPresented(fixture.PlayerRemoved, "remove-bottom"),
+                Is.Null);
+            Assert.That(ActivePreviewCount(fixture.OpponentDeck), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            Transform label = Child(fixture.PlayerOutside.gameObject, "Label");
+            Transform count = Child(fixture.PlayerOutside.gameObject, "Count");
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(Card("top", "DEF/TOP", null, 0,
+                    CardZone.Outside, 0))), Player(1)));
+
+            Transform preview = FindPresented(fixture.PlayerOutside, "top");
+            Assert.That(preview.parent, Is.SameAs(fixture.PlayerOutside));
+            Assert.That(preview.GetSiblingIndex(),
+                Is.LessThan(label.GetSiblingIndex()));
+            Assert.That(preview.GetSiblingIndex(),
+                Is.LessThan(count.GetSiblingIndex()));
+            Assert.That(preview.GetComponent<CanvasGroup>().blocksRaycasts,
+                Is.False);
+            Vector3 before = preview.position;
+            fixture.PlayerOutside.position += new Vector3(73f, 41f, 0f);
+            Assert.That(preview.position - before,
+                Is.EqualTo(new Vector3(73f, 41f, 0f)));
+        }
+
+        [Test]
         public void SameAndOlderRevisionsAreIdempotentlyIgnored()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -1896,15 +1951,17 @@ namespace FYP.UA.Networking.Tests
                 PlayerRevealed = Child(root, "PlayerRevealed"),
                 PlayerFront = Child(root, "PlayerFront", 4),
                 PlayerEnergy = Child(root, "PlayerEnergy", 4),
-                PlayerOutside = Child(root, "PlayerOutside"),
-                PlayerRemoved = Child(root, "PlayerRemoved"),
+                PlayerDeck = RectChild(root, "PlayerDeck"),
+                PlayerOutside = RectChild(root, "PlayerOutside"),
+                PlayerRemoved = RectChild(root, "PlayerRemoved"),
                 OpponentHand = Child(root, "OpponentHand"),
                 OpponentLife = Child(root, "OpponentLife"),
                 OpponentRevealed = Child(root, "OpponentRevealed"),
                 OpponentFront = Child(root, "OpponentFront", 4),
                 OpponentEnergy = Child(root, "OpponentEnergy", 4),
-                OpponentOutside = Child(root, "OpponentOutside"),
-                OpponentRemoved = Child(root, "OpponentRemoved"),
+                OpponentDeck = RectChild(root, "OpponentDeck"),
+                OpponentOutside = RectChild(root, "OpponentOutside"),
+                OpponentRemoved = RectChild(root, "OpponentRemoved"),
                 LocalAp = TextChild(root, "LocalAP"),
                 OpponentAp = TextChild(root, "OpponentAP"),
                 Status = TextChild(root, "Status"),
@@ -1937,6 +1994,13 @@ namespace FYP.UA.Networking.Tests
                 slot.transform.SetParent(child.transform);
             }
             return child.transform;
+        }
+
+        private static RectTransform RectChild(GameObject parent, string name)
+        {
+            var child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(parent.transform, false);
+            return child.GetComponent<RectTransform>();
         }
 
         private static Text TextChild(GameObject parent, string name)
@@ -1974,6 +2038,13 @@ namespace FYP.UA.Networking.Tests
             return root.GetComponentsInChildren<Transform>(true)
                 .Count(item => item.gameObject.activeSelf &&
                     item.name.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
+        private static int ActivePreviewCount(Transform root)
+        {
+            return root.Cast<Transform>().Count(item =>
+                item.gameObject.activeSelf && item.name != "Label" &&
+                item.name != "Count");
         }
 
         private static void PointerClick(GraphicRaycaster raycaster,
@@ -2282,6 +2353,7 @@ namespace FYP.UA.Networking.Tests
             public Transform PlayerRevealed;
             public Transform PlayerFront;
             public Transform PlayerEnergy;
+            public Transform PlayerDeck;
             public Transform PlayerOutside;
             public Transform PlayerRemoved;
             public Transform OpponentHand;
@@ -2289,6 +2361,7 @@ namespace FYP.UA.Networking.Tests
             public Transform OpponentRevealed;
             public Transform OpponentFront;
             public Transform OpponentEnergy;
+            public Transform OpponentDeck;
             public Transform OpponentOutside;
             public Transform OpponentRemoved;
             public Text LocalAp;
@@ -2303,6 +2376,7 @@ namespace FYP.UA.Networking.Tests
                 yield return ("playerRevealedLife", PlayerRevealed);
                 yield return ("playerFrontLine", PlayerFront);
                 yield return ("playerEnergyLine", PlayerEnergy);
+                yield return ("playerDeck", PlayerDeck);
                 yield return ("playerOutside", PlayerOutside);
                 yield return ("playerRemoved", PlayerRemoved);
                 yield return ("opponentHand", OpponentHand);
@@ -2310,6 +2384,7 @@ namespace FYP.UA.Networking.Tests
                 yield return ("opponentRevealedLife", OpponentRevealed);
                 yield return ("opponentFrontLine", OpponentFront);
                 yield return ("opponentEnergyLine", OpponentEnergy);
+                yield return ("opponentDeck", OpponentDeck);
                 yield return ("opponentOutside", OpponentOutside);
                 yield return ("opponentRemoved", OpponentRemoved);
                 yield return ("localActionPointsText", LocalAp);

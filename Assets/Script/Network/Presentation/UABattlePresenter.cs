@@ -29,6 +29,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private Transform playerRevealedLife;
     [SerializeField] private Transform playerFrontLine;
     [SerializeField] private Transform playerEnergyLine;
+    [SerializeField] private Transform playerDeck;
     [SerializeField] private Transform playerOutside;
     [SerializeField] private Transform playerRemoved;
 
@@ -38,6 +39,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private Transform opponentRevealedLife;
     [SerializeField] private Transform opponentFrontLine;
     [SerializeField] private Transform opponentEnergyLine;
+    [SerializeField] private Transform opponentDeck;
     [SerializeField] private Transform opponentOutside;
     [SerializeField] private Transform opponentRemoved;
 
@@ -250,10 +252,13 @@ public sealed class UABattlePresenter : MonoBehaviour
             local ? playerFrontLine : opponentFrontLine, desired, false);
         ReconcileZone(player.EnergyLine,
             local ? playerEnergyLine : opponentEnergyLine, desired, false);
-        ReconcileZone(player.Outside,
-            local ? playerOutside : opponentOutside, desired, false);
-        ReconcileZone(player.Removed,
-            local ? playerRemoved : opponentRemoved, desired, false);
+        string side = player.Id.Value.ToString();
+        ReconcileTopPreview(player.Deck,
+            local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
+        ReconcileTopPreview(player.Outside,
+            local ? playerOutside : opponentOutside, desired, null);
+        ReconcileTopPreview(player.Removed,
+            local ? playerRemoved : opponentRemoved, desired, null);
     }
 
     private void ReconcileZone(ZoneSnapshot zone, Transform root,
@@ -262,14 +267,45 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (zone == null || root == null)
             return;
         foreach (CardSnapshot card in zone.Cards)
+            ReconcileCard(card, root, desired, liftOnHover, false);
+    }
+
+    private void ReconcileTopPreview(ZoneSnapshot zone, Transform root,
+        ISet<string> desired, string deckBackKey)
+    {
+        if (zone == null || root == null || zone.Count <= 0)
+            return;
+        if (deckBackKey != null)
         {
-            string safeKey = SafeKey(card.InstanceId, card.BackToken);
-            if (safeKey == null || !desired.Add(safeKey))
-                continue;
-            GameObject visual = GetOrCreateVisual(safeKey);
-            UAPresentedCardIntentRelay relay =
-                visual.GetComponent<UAPresentedCardIntentRelay>();
-            relay?.ResetHover();
+            if (!desired.Add(deckBackKey))
+                return;
+            GameObject back = GetOrCreateVisual(deckBackKey);
+            back.name = deckBackKey;
+            PlaceZonePreview(back, root);
+            ApplyIdentity(back, null);
+            return;
+        }
+        CardSnapshot top = zone.Cards.LastOrDefault();
+        if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
+            ReconcileCard(top, root, desired, false, true);
+    }
+
+    private void ReconcileCard(CardSnapshot card, Transform root,
+        ISet<string> desired, bool liftOnHover, bool preview)
+    {
+        string safeKey = SafeKey(card.InstanceId, card.BackToken);
+        if (safeKey == null || !desired.Add(safeKey))
+            return;
+        GameObject visual = GetOrCreateVisual(safeKey);
+        UAPresentedCardIntentRelay relay =
+            visual.GetComponent<UAPresentedCardIntentRelay>();
+        relay?.ResetHover();
+        if (preview)
+        {
+            PlaceZonePreview(visual, root);
+        }
+        else
+        {
             Transform parent = ResolveParent(root, card.Slot,
                 card.Zone == CardZone.FrontLine ||
                 card.Zone == CardZone.EnergyLine);
@@ -285,19 +321,48 @@ public sealed class UABattlePresenter : MonoBehaviour
                     : card.Orientation == CardOrientation.Rested
                         ? Quaternion.Euler(0f, 0f, 90f)
                         : Quaternion.identity;
-            visual.name = DisplayKey(card.InstanceId, card.BackToken);
-
-            string visibleDefinition = card.DefinitionId;
-            if (string.IsNullOrWhiteSpace(visibleDefinition) &&
-                !string.IsNullOrWhiteSpace(card.BackToken))
-                identityCache.TryGetValue(card.BackToken, out visibleDefinition);
-            ApplyIdentity(visual, visibleDefinition);
-            relay?.BindDetail(cardDetailPresenter, visibleDefinition,
-                liftOnHover);
-            ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
-            ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-                desired);
+            CanvasGroup group = visual.GetComponent<CanvasGroup>();
+            if (group != null)
+            {
+                group.blocksRaycasts = true;
+                group.interactable = true;
+            }
         }
+        visual.name = DisplayKey(card.InstanceId, card.BackToken);
+
+        string visibleDefinition = card.DefinitionId;
+        if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+            !string.IsNullOrWhiteSpace(card.BackToken))
+            identityCache.TryGetValue(card.BackToken, out visibleDefinition);
+        ApplyIdentity(visual, visibleDefinition);
+        relay?.BindDetail(cardDetailPresenter, visibleDefinition, liftOnHover);
+        ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
+        ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
+            desired);
+    }
+
+    private static void PlaceZonePreview(GameObject visual, Transform root)
+    {
+        visual.transform.SetParent(root, false);
+        if (visual.transform is RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+        else
+        {
+            visual.transform.localPosition = Vector3.zero;
+        }
+        visual.transform.localScale = Vector3.one;
+        visual.transform.localRotation = Quaternion.identity;
+        visual.transform.SetAsFirstSibling();
+        CanvasGroup group = visual.GetComponent<CanvasGroup>();
+        if (group == null)
+            group = visual.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
     }
 
     private GameObject GetOrCreateVisual(string safeKey)
@@ -710,9 +775,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         Transform[] roots =
         {
             playerHand, playerLife, playerRevealedLife, playerFrontLine,
-            playerEnergyLine, playerOutside, playerRemoved, opponentHand,
+            playerEnergyLine, playerDeck, playerOutside, playerRemoved,
+            opponentHand,
             opponentLife, opponentRevealedLife, opponentFrontLine,
-            opponentEnergyLine, opponentOutside, opponentRemoved
+            opponentEnergyLine, opponentDeck, opponentOutside, opponentRemoved
         };
         foreach (Transform root in roots.Where(item => item != null).Distinct())
         {

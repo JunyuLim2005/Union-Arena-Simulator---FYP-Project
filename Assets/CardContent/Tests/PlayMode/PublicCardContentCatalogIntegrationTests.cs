@@ -19,6 +19,8 @@ namespace FYP.CardContent.Tests.PlayMode
     {
         private const string CatalogEnvironmentVariable = "FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG";
         private const string ManifestEnvironmentVariable = "FYP_CARD_CONTENT_PUBLIC_WINDOWS_MANIFEST";
+        private const string RegressionAddress =
+            "images/UA44BT_EVA-1-084C";
 
         [UnityTest]
         public IEnumerator Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location()
@@ -34,9 +36,19 @@ namespace FYP.CardContent.Tests.PlayMode
                 locator = operation.Result;
                 Assert.That(locator, Is.Not.Null);
 
+                IList<IResourceLocation> locations;
+                Assert.That(
+                    locator.Locate(RegressionAddress, typeof(Sprite), out locations),
+                    Is.True,
+                    RegressionAddress + " is not a Sprite location in the public catalog.");
+                Assert.That(locations, Is.Not.Null.And.Not.Empty);
+
                 string address = FindSpriteAddress(new[] { locator });
                 Assert.That(address, Is.Not.Null, "The public Windows catalog contains no locatable images/... Sprite address.");
-                Debug.Log("[CardContentPublicCatalog] file catalog locator=" + locator.LocatorId + ", spriteAddress=" + address);
+                Debug.Log(
+                    "[CardContentPublicCatalog] file catalog locator=" + locator.LocatorId +
+                    ", regressionSpriteAddress=" + RegressionAddress +
+                    ", spriteAddress=" + address);
             }
             finally
             {

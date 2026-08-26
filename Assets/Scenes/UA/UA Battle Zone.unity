@@ -6986,6 +6986,7 @@ MonoBehaviour:
   playerRevealedLife: {fileID: 367761902}
   playerFrontLine: {fileID: 1843272166}
   playerEnergyLine: {fileID: 335691035}
+  playerDeck: {fileID: 1470720104}
   playerOutside: {fileID: 221811786}
   playerRemoved: {fileID: 1476452185}
   opponentHand: {fileID: 420555276}
@@ -6993,8 +6994,9 @@ MonoBehaviour:
   opponentRevealedLife: {fileID: 1445914933}
   opponentFrontLine: {fileID: 1801900168}
   opponentEnergyLine: {fileID: 1583046690}
-  opponentOutside: {fileID: 2100000101}
-  opponentRemoved: {fileID: 2100000201}
+  opponentDeck: {fileID: 388752800}
+  opponentOutside: {fileID: 1080793101}
+  opponentRemoved: {fileID: 1826596403}
   localActionPointsText: {fileID: 818627255}
   opponentActionPointsText: {fileID: 1461014159}
   matchStatusText: {fileID: 1427418195}

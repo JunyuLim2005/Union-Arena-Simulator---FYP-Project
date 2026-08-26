@@ -585,9 +585,10 @@ namespace FYP.UA.Editor
                 "localZonePanelProvider", "opponentZonePanelProvider",
                 "playerHand", "playerLife",
                 "playerRevealedLife", "playerFrontLine", "playerEnergyLine",
-                "playerOutside", "playerRemoved", "opponentHand",
+                "playerDeck", "playerOutside", "playerRemoved", "opponentHand",
                 "opponentLife", "opponentRevealedLife", "opponentFrontLine",
-                "opponentEnergyLine", "opponentOutside", "opponentRemoved",
+                "opponentEnergyLine", "opponentDeck", "opponentOutside",
+                "opponentRemoved",
                 "localActionPointsText", "opponentActionPointsText",
                 "matchStatusText", "eventLogText", "passBlockButton");
             AddSerializedReferences(references, input,

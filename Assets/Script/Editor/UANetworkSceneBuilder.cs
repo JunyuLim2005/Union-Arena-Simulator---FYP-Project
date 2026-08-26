@@ -461,6 +461,15 @@ namespace FYP.UA.Editor
                 playerPanel);
             SetSerializedReference(presenter, "opponentZonePanelProvider",
                 opponentPanel);
+            SetSerializedReference(presenter, "playerDeck", localDeckRect);
+            SetSerializedReference(presenter, "playerOutside",
+                localGraveyardRect);
+            SetSerializedReference(presenter, "playerRemoved", localRemovedRect);
+            SetSerializedReference(presenter, "opponentDeck", opponentDeckRect);
+            SetSerializedReference(presenter, "opponentOutside",
+                opponentGraveyardRect);
+            SetSerializedReference(presenter, "opponentRemoved",
+                opponentRemovedRect);
         }
 
         private static void EnsureRelativeBattleLayout(

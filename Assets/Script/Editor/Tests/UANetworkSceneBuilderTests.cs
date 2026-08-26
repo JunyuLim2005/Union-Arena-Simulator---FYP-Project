@@ -286,6 +286,24 @@ namespace FYP.UA.EditorTests
                 .objectReferenceValue, Is.EqualTo(player));
             Assert.That(presenterState.FindProperty("opponentZonePanelProvider")
                 .objectReferenceValue, Is.EqualTo(opponent));
+            Assert.That(presenterState.FindProperty("playerDeck")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(player, "deckCountText")));
+            Assert.That(presenterState.FindProperty("playerOutside")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(player, "graveyardButton")));
+            Assert.That(presenterState.FindProperty("playerRemoved")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(player, "removeAreaButton")));
+            Assert.That(presenterState.FindProperty("opponentDeck")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(opponent, "deckCountText")));
+            Assert.That(presenterState.FindProperty("opponentOutside")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(opponent, "graveyardButton")));
+            Assert.That(presenterState.FindProperty("opponentRemoved")
+                .objectReferenceValue,
+                Is.EqualTo(GetZoneTileRect(opponent, "removeAreaButton")));
 
             Transform phase = roots.SelectMany(root =>
                 root.GetComponentsInChildren<Transform>(true)).Single(item =>

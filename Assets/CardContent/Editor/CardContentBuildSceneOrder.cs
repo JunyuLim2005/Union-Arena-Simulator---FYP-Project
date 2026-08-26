@@ -7,7 +7,7 @@ namespace FYP.CardContent.Editor
     public static class CardContentBuildSceneOrder
     {
         public const string CardContentBootstrapScenePath =
-            "Assets/Scenes/Card Content Bootstrap.unity";
+            "Assets/Scenes/UA/Card Content Bootstrap.unity";
         public const string NetworkBootstrapScenePath =
             "Assets/Scenes/UA/UA Network Bootstrap.unity";
         public const string BattleScenePath =

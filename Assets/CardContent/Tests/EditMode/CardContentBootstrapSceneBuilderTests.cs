@@ -16,7 +16,7 @@ namespace FYP.CardContent.Tests.EditMode
         {
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/Card Content Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
@@ -62,7 +62,7 @@ namespace FYP.CardContent.Tests.EditMode
                 .BuildTwiceAndValidate();
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/Card Content Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"

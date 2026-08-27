@@ -1,104 +1,68 @@
-### Task 2: Transfer runtime ownership out of CardContentBootstrapper
+### Task 2: Wire the six real visible zone components
 
 **Files:**
-- Modify: `Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs`
-- Modify: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs`
-- Verify: `Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs`
+- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `Assets/Scenes/UA/UA Battle Zone.unity`
 
 **Interfaces:**
-- Consumes: `CardContentRuntimeOwner.GetOrCreate().Coordinator` from Task 1.
-- Produces: runtime Bootstrapper borrows the persistent coordinator; test-injected `ownedBackend` remains Bootstrapper-owned.
+- Consumes: Task 1 presenter fields.
+- Produces: exact references from presenter fields to all six visible tile RectTransforms.
 
-- [ ] **Step 1: Add a failing Bootstrapper ownership behavior test**
+- [ ] **Step 1: Add failing exact-reference assertions**
 
-Add to `CardContentRuntimeOwnerTests`:
+In `BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions`, assert:
 
 ```csharp
-[UnityTest]
-public IEnumerator Destroying_bootstrapper_keeps_runtime_owner_backend_alive()
-{
-    var backend = new TrackingBackend();
-    CardContentCoordinator coordinator = CreateCoordinator(backend);
-    CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
-        () => new CardContentRuntimeDependencies(backend, coordinator));
-    var bootstrapHost = new GameObject("bootstrap-lifetime-test");
-    CardContentBootstrapper bootstrapper =
-        bootstrapHost.AddComponent<CardContentBootstrapper>();
-
-    var factory = typeof(CardContentBootstrapper).GetMethod(
-        "CreateRuntimeCoordinator",
-        System.Reflection.BindingFlags.Instance |
-        System.Reflection.BindingFlags.NonPublic);
-    Assert.That(factory, Is.Not.Null);
-    var actual = (CardContentCoordinator)factory.Invoke(
-        bootstrapper, null);
-    Assert.That(actual, Is.SameAs(coordinator));
-
-    UnityEngine.Object.Destroy(bootstrapHost);
-    yield return null;
-    Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
-
-    UnityEngine.Object.Destroy(owner.gameObject);
-    yield return null;
-    Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
-}
+Assert.That(presenterState.FindProperty("playerDeck").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(player, "deckCountText")));
+Assert.That(presenterState.FindProperty("playerOutside").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(player, "graveyardButton")));
+Assert.That(presenterState.FindProperty("playerRemoved").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(player, "removeAreaButton")));
+Assert.That(presenterState.FindProperty("opponentDeck").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(opponent, "deckCountText")));
+Assert.That(presenterState.FindProperty("opponentOutside").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(opponent, "graveyardButton")));
+Assert.That(presenterState.FindProperty("opponentRemoved").objectReferenceValue,
+    Is.EqualTo(GetZoneTileRect(opponent, "removeAreaButton")));
 ```
 
-Keep the existing EditMode overlap test assertion `backend.DisposeCallCount == 1`; it separately protects explicit test ownership.
+Extend build-verifier required presenter fields with `playerDeck` and `opponentDeck`.
 
-- [ ] **Step 2: Run the focused EditMode test and verify RED**
+- [ ] **Step 2: Run focused builder test and verify RED**
+
+Record SHA-256 for all four enabled Scenes and `EditorBuildSettings.asset`. Run the focused builder test to `TestResults-ZoneComponentWiring-Red.xml`. Expected: stale opponent Outside/Removed roots and unwired Deck roots. Restore test-generated state to the recorded baseline before implementation.
+
+- [ ] **Step 3: Bind existing tile variables, not positions**
+
+At the end of `EnsureAuthoritativeZonePanels`, add:
+
+```csharp
+SetSerializedReference(presenter, "playerDeck", localDeckRect);
+SetSerializedReference(presenter, "playerOutside", localGraveyardRect);
+SetSerializedReference(presenter, "playerRemoved", localRemovedRect);
+SetSerializedReference(presenter, "opponentDeck", opponentDeckRect);
+SetSerializedReference(presenter, "opponentOutside", opponentGraveyardRect);
+SetSerializedReference(presenter, "opponentRemoved", opponentRemovedRect);
+```
+
+Run `EnsureBattlePassBlockButton` once against the worktree to serialize only these references. Do not invoke Card Content Scene builders. Reject positional, font, or unrelated Scene YAML changes.
+
+- [ ] **Step 4: Verify idempotency and exact wiring**
+
+Run the builder a second time and confirm no additional diff. Run the focused scene-builder test and all `UANetworkBuildVerifierTests` to `TestResults-ZoneComponentWiring-Green.xml`. Expected: pass; other Scene and Build Settings hashes remain unchanged.
+
+- [ ] **Step 5: Commit Task 2**
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -quit `
-  -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' `
-  -runTests -testPlatform PlayMode `
-  -testFilter 'FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests' `
-  -testResults 'TestResults-BootstrapOwnership-Red.xml' `
-  -logFile 'Logs/bootstrap-ownership-red.log'
+git add -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' `
+  'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' `
+  'Assets/Script/Editor/UANetworkBuildVerifier.cs' `
+  'Assets/Scenes/UA/UA Battle Zone.unity'
+git commit -m 'fix: wire card previews to visible zone tiles'
 ```
 
-Expected: the new behavior test fails because Bootstrapper returns a separately-created coordinator instead of the persistent Owner coordinator.
-
-- [ ] **Step 3: Make Bootstrapper borrow the runtime coordinator**
-
-In `CardContentBootstrapper.cs`:
-
-```csharp
-private ICardContentBackend ownedBackend;
-
-private CardContentCoordinator CreateRuntimeCoordinator()
-{
-    return CardContentRuntimeOwner.GetOrCreate().Coordinator;
-}
-```
-
-In `ConfigureForTests`, retain explicit ownership:
-
-```csharp
-ownedBackend = ownedBackendForTests;
-```
-
-Use an unambiguous parameter name such as `ownedBackendForTests`. In `OnDestroy`, replace `backend?.Dispose()` with:
-
-```csharp
-ownedBackend?.Dispose();
-ownedBackend = null;
-```
-
-Remove the old runtime path/storage/backend construction from Bootstrapper. Do not change events, retry behavior, `CardDownloadView`, or any UI code.
-
-- [ ] **Step 4: Run focused EditMode and PlayMode tests**
-
-Run the Step 2 command with `TestResults-BootstrapOwnership-Green.xml` and `Logs/bootstrap-ownership-green.log`, then run Task 1 Step 3 with `TestResults-CatalogOwner-AfterBootstrap.xml` and `Logs/catalog-owner-after-bootstrap.log`.
-
-Expected: both suites pass; explicit test backend disposal remains exactly once.
-
-- [ ] **Step 5: Commit Task 2 only**
-
-```powershell
-git add -- `
-  Assets/CardContent/Runtime/Bootstrap/CardContentBootstrapper.cs `
-  Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs
-git commit -m "fix: keep activated card catalog after bootstrap scene"
-```
+---
 

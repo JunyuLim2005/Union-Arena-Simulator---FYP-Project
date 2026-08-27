@@ -371,6 +371,37 @@ URL 迁移提交为 `c453eba6 fix: publish card content from public repository`�
 - `UANetworkSceneBuilderTests` 仍为 `3/4`，所以不能声称整个 finishing gate 全绿。该失败是已有响应式布局 Y 位置问题，不属于便携式 Cards 存储实现。
 - 当前 HEAD：`82592474`；尚未自动 merge 或 push。
 
+## 2026-08-27 Task 4 Zone Preview final validation / safe Player deployment
+
+- Final EditMode command used Unity `6000.3.9f1` without `-quit`: `541 total / 539 passed / 2 failed / 0 skipped`. Existing failures were the disabled-scene invariant and the known authored-row Y drift (`49.769989` vs `0±0.5`); no production code was changed.
+- Final `FYP.UA.Networking.Tests` PlayMode: `246 total / 243 passed / 3 failed / 0 skipped`. The two Presenter key failures for `images/UA44BT_EVA-1-084C` have focused-suite evidence in Task 3; `images/UA44BT_EVA-1-001C` appeared in this full Networking run, but the current materials have no complete historical baseline, so it remains an unwaived automated gate.
+- Exact allowed verifier invocation `FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows` passed after moving stale staging output to `Build/CardContentVerification/Windows-preverify-backup-20260827-023022`: `Succeeded`, `0 errors`, `0 warnings`, source `2959`, packed `11`, build files `362`, forbidden `0`; no Scene Builder was called.
+- Safe deployment backup retained at `D:\FYP-player-backup-20260827-024119263`. Fresh `FYP.exe` SHA-256 is `C7E054EDF3CD28B374E29139288D6D3CB0077A75F677EBD0DEA5EBDD91C53607`; fresh `UnityPlayer.dll` SHA-256 is `AACEAFD390EA6835CA3E687599A4CA8E02F8692C48EA1EAC3661086F2DA129A2`.
+- `D:\FYP\Cards` before/after: `230 files / 3,508,435,605 bytes`; `active-version.json` SHA-256 before/after `D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7`. `FYP.zip` SHA-256 before/after `DCE2B04D536CFDF52C76BFCDAA2ED5706DD4EA916E38F9B69B049A7C063AE125`. Cards and zip stayed in place.
+- Real Player PID `268` launched with 1920x1080 arguments and was stopped exactly after startup log scan. Player.log had 0 `InvalidKeyException`, 0 missing `images/` key, and 0 card-art load failures; this does not prove card database loading. Exclusive fullscreen was rejected by DXGI and fell back to `FullscreenWindow`. No passing screenshot was captured or can be claimed; real screenshots must be added after manual two-person acceptance. Two-person Graveyard/Remove visual interaction remains an explicit manual gate.
+- Four-scene/build-settings hashes were recorded in `.superpowers/sdd/task-4-report.md`; generated test scene/meta and Addressables/link side effects were restored. No commit/merge/push; original font/SDD dirty files remain protected.
+
+### Focused diagnosis of the un-baselined `...001C` failure
+
+- `TestResults-ZonePreview-001C-Focused.xml`: `1 total / 0 passed / 1 failed`; `ProductionServicesRoomClientCoordinatorAndRuntimeOwnerRecover` again fails on `InvalidKeyException` for `images/UA44BT_EVA-1-001C`, so it is not a full-suite-only flake. Unity PID `30360` was terminated by exact PID; `link.xml.meta` was restored to HEAD.
+- Historical `TestResults-PlayMode.xml` (2026-08-25) records the same test `Passed` in a 277-test PlayMode run (`275 passed / 0 failed / 2 skipped`), but that run was not Networking-assembly-isolated. Scoped `git diff --name-only 5b765722..HEAD --` for `UANetworkCoordinatorTests.cs`, `AddressableSpriteLoader.cs`, `UANetworkBootstrapRuntimeOwner.cs`, and `UANetworkBattleBinding.cs` was empty (exit 0); unrelated `UABattlePresenterTests.cs` changes are outside that scoped claim.
+- The test directly loads Battle Scene and manually calls `UANetworkBootstrapRuntimeOwner.HandleSceneLoaded`, bypassing Card Content Bootstrap/runtime catalog initialization; BattleBinding then applies a snapshot and CardArtBinder requests the real key. The historical pass may have inherited catalog/locator state from prior PlayMode tests. Classification: existing test-isolation debt exposed by isolated execution, not a Task 1–3 code regression. The gate remains non-green and is not claimed passed.
+- This is a documentation/evidence follow-up only; build, deployment, backup, Player, Cards, and screenshot/manual-acceptance evidence are unchanged.
+
+### Task 1–3 implementation commits referenced by this handoff
+
+- `fc834ba7`: bind public zone top previews to their visible components.
+- `2731931b`: restore card geometry after zone previews.
+- `fd9d16c3`: wire card previews to visible zone tiles.
+- `8312b2fd`: enforce Windows exclusive 1080p resolution.
+
+## 2026-08-27 Final HEAD `fc114801` rebuild/deploy
+
+- Final HEAD verified as `fc114801e38e7f04d24109067a85797a811b518c`. Final focused evidence: preview reuse `1/1`, `...001C` `1/1`, Presenter `44/46` (two `084C` failures), Networking `245/248` (two `084C` failures plus build-scene-order mismatch). Review found no code-level Important issue; CanvasGroup future-prefab concern is a deferred Minor.
+- Fresh allowed `FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows` passed without Scene Builder: `Succeeded`, `0 errors`, `0 warnings`, source `2959`, packed `11`, build files `363`, forbidden `0`. Fresh `FYP.exe` SHA-256: `C7E054EDF3CD28B374E29139288D6D3CB0077A75F677EBD0DEA5EBDD91C53607`.
+- New deployment backup: `D:\FYP-player-backup-20260827-033651625`; old `D:\FYP-player-backup-20260827-024119263` retained. `D:\FYP\Cards` before/after remained `230 files / 3,508,435,605 bytes`; active-version SHA-256 remained `D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7`; FYP.zip SHA-256 remained `DCE2B04D536CFDF52C76BFCDAA2ED5706DD4EA916E38F9B69B049A7C063AE125`.
+- Final Player PID `34408` launched with 1920x1080 arguments and was stopped by exact PID. Player.log scan found `0 InvalidKeyException`, `0 missing images/ key`, and `0 card-art load-failure` matches. No passing screenshot exists and no visual/two-player acceptance is claimed; screenshot evidence must be added only after manual acceptance. Test-generated link.xml/meta side effects were restored to HEAD. No code/font/Scene/Cards changes, commit, merge, or push.
+
 ## 2026-08-26 Card Content catalog 生命周期真实回归
 
 - 根因：bootstrap scene 销毁时曾释放其 Addressables backend，导致已安装 catalog locator 随场景切换消失；`5f4180c2` 引入跨场景 `CardContentRuntimeOwner`，`33374435` 让 bootstrapper 借用 owner coordinator 并只释放显式测试拥有的 backend。

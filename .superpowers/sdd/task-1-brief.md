@@ -1,295 +1,174 @@
-### Task 1: Add the application-lifetime Card Content owner
+### Task 1: Reconcile one component-bound preview per zone
 
 **Files:**
-- Create: `Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs`
-- Create by Unity import: `Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs.meta`
-- Modify: `Assets/CardContent/Tests/EditMode/FakeCardContentBackend.cs`
-- Create: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs`
-- Create by Unity import: `Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs.meta`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
 
 **Interfaces:**
-- Consumes: `CardContentPaths.Resolve(RuntimePlatform, string, string)`, `CardContentStorageInitializer.Initialize(CardContentPaths)`, `AddressablesCardContentBackend`, and `CardContentCoordinator`.
-- Produces: `internal static CardContentRuntimeOwner GetOrCreate(Func<CardContentRuntimeDependencies> factory = null)`, `internal CardContentCoordinator Coordinator`, and `internal sealed CardContentRuntimeDependencies`.
+- Consumes: `PlayerStateSnapshot.Deck`, `.Outside`, `.Removed`, `GetOrCreateVisual(string)`, `ApplyIdentity(GameObject,string)`, and real zone `Transform`s.
+- Produces: serialized `playerDeck`, `opponentDeck`; `ReconcileTopPreview(ZoneSnapshot, Transform, ISet<string>, string)`; parent-relative preview placement.
 
-- [ ] **Step 1: Make the existing fake backend observable**
+- [ ] **Step 1: Add fixture roots and failing top-preview tests**
 
-Add a counter to `FakeCardContentBackend` and increment it in `Dispose()`:
+Add `PlayerDeck` and `OpponentDeck` to `PresenterFixture`, create them in `CreatePresenterFixture`, and bind them as `playerDeck` and `opponentDeck`. Create all six Deck/Outside/Removed fixture roots with this helper so the tests exercise UI parenting rather than plain Transforms:
 
 ```csharp
-public int DisposeCallCount { get; private set; }
-
-public void Dispose()
+private static RectTransform RectChild(GameObject parent, string name)
 {
-    DisposeCallCount++;
+    var child = new GameObject(name, typeof(RectTransform));
+    child.transform.SetParent(parent.transform, false);
+    return child.GetComponent<RectTransform>();
 }
 ```
 
-- [ ] **Step 2: Write the failing owner lifetime tests**
-
-Create `CardContentRuntimeOwnerTests.cs` with these tests and local store/environment stubs:
+Add this behavioral test:
 
 ```csharp
-using System;
-using System.Collections;
-using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.SceneManagement;
-using UnityEngine.TestTools;
-
-namespace FYP.CardContent.Tests.PlayMode
+[Test]
+public void PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack()
 {
-    public sealed class CardContentRuntimeOwnerTests
-    {
-        [UnityTest]
-        public IEnumerator Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown()
-        {
-            Scene original = SceneManager.GetActiveScene();
-            Scene transient = SceneManager.CreateScene(
-                "card-content-owner-transient-" + Guid.NewGuid().ToString("N"));
-            SceneManager.SetActiveScene(transient);
+    PresenterFixture fixture = CreatePresenterFixture();
+    ZoneSnapshot deck = new ZoneSnapshot(34, Array.Empty<CardSnapshot>());
+    CardSnapshot graveBottom = Card("grave-bottom", "DEF/GB", null, 0,
+        CardZone.Outside, 0);
+    CardSnapshot graveTop = Card("grave-top", "DEF/GT", null, 0,
+        CardZone.Outside, 1);
+    CardSnapshot removeBottom = Card("remove-bottom", "DEF/RB", null, 0,
+        CardZone.Removed, 0);
+    CardSnapshot removeTop = Card("remove-top", "DEF/RT", null, 0,
+        CardZone.Removed, 1);
 
-            var backend = new TrackingBackend();
-            CardContentCoordinator coordinator = CreateCoordinator(backend);
-            CardContentRuntimeOwner first = CardContentRuntimeOwner.GetOrCreate(
-                () => new CardContentRuntimeDependencies(backend, coordinator));
-            CardContentRuntimeOwner second = CardContentRuntimeOwner.GetOrCreate(
-                () => throw new InvalidOperationException("duplicate factory must not run"));
+    fixture.Presenter.ApplySnapshot(Snapshot(1,
+        Player(0, deck: deck, outside: Zone(graveBottom, graveTop),
+            removed: Zone(removeBottom, removeTop)),
+        Player(1, deck: deck)));
 
-            Assert.That(second, Is.SameAs(first));
-            Assert.That(second.Coordinator, Is.SameAs(coordinator));
-
-            SceneManager.SetActiveScene(original);
-            AsyncOperation unload = SceneManager.UnloadSceneAsync(transient);
-            while (!unload.isDone)
-                yield return null;
-
-            Assert.That(CardContentRuntimeOwner.GetOrCreate(), Is.SameAs(first));
-            Assert.That(backend.DisposeCallCount, Is.EqualTo(0));
-
-            UnityEngine.Object.Destroy(first.gameObject);
-            yield return null;
-            Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
-        }
-
-        [UnityTest]
-        public IEnumerator Failed_initialization_does_not_publish_a_half_initialized_singleton()
-        {
-            Assert.That(
-                () => CardContentRuntimeOwner.GetOrCreate(() =>
-                    throw new InvalidOperationException("owner init failed")),
-                Throws.InvalidOperationException.With.Message.EqualTo("owner init failed"));
-
-            var backend = new TrackingBackend();
-            CardContentRuntimeOwner recovered = CardContentRuntimeOwner.GetOrCreate(
-                () => new CardContentRuntimeDependencies(
-                    backend, CreateCoordinator(backend)));
-            Assert.That(recovered, Is.Not.Null);
-
-            UnityEngine.Object.Destroy(recovered.gameObject);
-            yield return null;
-            Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
-        }
-
-        private static CardContentCoordinator CreateCoordinator(
-            ICardContentBackend backend)
-        {
-            return new CardContentCoordinator(
-                backend,
-                new EmptyVersionStore(),
-                new EmptyManifestStore(),
-                new TestEnvironment());
-        }
-
-        private sealed class TrackingBackend : ICardContentBackend
-        {
-            public int DisposeCallCount { get; private set; }
-            public System.Threading.Tasks.Task<CardContentBackendResult>
-                LoadActiveCatalogAsync(ActiveContentVersion value,
-                    System.Threading.CancellationToken token) =>
-                    throw new NotSupportedException();
-            public System.Threading.Tasks.Task<CardContentBackendResult<CardContentManifest>>
-                FetchManifestAsync(Uri value,
-                    System.Threading.CancellationToken token) =>
-                    throw new NotSupportedException();
-            public bool IsBundleCached(CardBundleRecord value) => false;
-            public System.Threading.Tasks.Task<CardContentBackendResult>
-                StageBundleAsync(CardBundleRecord value,
-                    IProgress<CardDownloadProgress> progress,
-                    System.Threading.CancellationToken token) =>
-                    throw new NotSupportedException();
-            public System.Threading.Tasks.Task<CardContentBackendResult>
-                ActivateCatalogAsync(CardContentManifest value,
-                    System.Threading.CancellationToken token) =>
-                    throw new NotSupportedException();
-            public void Dispose() { DisposeCallCount++; }
-        }
-
-        private sealed class EmptyVersionStore : IActiveContentStore
-        {
-            public ActiveContentVersion Load() => null;
-            public void Save(ActiveContentVersion value) { }
-            public void Clear() { }
-        }
-
-        private sealed class EmptyManifestStore : IActiveManifestStore
-        {
-            public CardContentManifest Load(RuntimePlatform platform) => null;
-            public void Save(
-                CardContentManifest value,
-                RuntimePlatform platform) { }
-            public void Clear() { }
-        }
-
-        private sealed class TestEnvironment : IRuntimeEnvironment
-        {
-            public RuntimePlatform Platform => RuntimePlatform.WindowsPlayer;
-            public bool IsCarrierDataNetwork => false;
-            public Uri GetManifestUri() => new Uri("https://example.invalid/manifest.json");
-            public bool TryGetAvailableBytes(out long bytes)
-            {
-                bytes = long.MaxValue;
-                return true;
-            }
-        }
-    }
+    Assert.That(ActivePreviewCount(fixture.PlayerDeck), Is.EqualTo(1));
+    Assert.That(FindPresented(fixture.PlayerOutside, "grave-top"), Is.Not.Null);
+    Assert.That(FindPresented(fixture.PlayerOutside, "grave-bottom"), Is.Null);
+    Assert.That(FindPresented(fixture.PlayerRemoved, "remove-top"), Is.Not.Null);
+    Assert.That(FindPresented(fixture.PlayerRemoved, "remove-bottom"), Is.Null);
+    Assert.That(ActivePreviewCount(fixture.OpponentDeck), Is.EqualTo(1));
 }
 ```
 
-- [ ] **Step 3: Run the new PlayMode test and verify RED**
+Add a second test using RectTransform roots with Label and Count children:
 
-Run from the worktree after the interactive Unity Editor has released the project lock:
+```csharp
+[Test]
+public void TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks()
+{
+    PresenterFixture fixture = CreatePresenterFixture();
+    Transform label = Child(fixture.PlayerOutside.gameObject, "Label");
+    Transform count = Child(fixture.PlayerOutside.gameObject, "Count");
+    fixture.Presenter.ApplySnapshot(Snapshot(1,
+        Player(0, outside: Zone(Card("top", "DEF/TOP", null, 0,
+            CardZone.Outside, 0))), Player(1)));
+
+    Transform preview = FindPresented(fixture.PlayerOutside, "top");
+    Assert.That(preview.parent, Is.SameAs(fixture.PlayerOutside));
+    Assert.That(preview.GetSiblingIndex(), Is.LessThan(label.GetSiblingIndex()));
+    Assert.That(preview.GetSiblingIndex(), Is.LessThan(count.GetSiblingIndex()));
+    Assert.That(preview.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+    Vector3 before = preview.position;
+    fixture.PlayerOutside.position += new Vector3(73f, 41f, 0f);
+    Assert.That(preview.position - before,
+        Is.EqualTo(new Vector3(73f, 41f, 0f)));
+}
+```
+
+`ActivePreviewCount` counts active direct children excluding Label and Count.
+
+- [ ] **Step 2: Run focused tests and verify RED**
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -quit `
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics `
   -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' `
   -runTests -testPlatform PlayMode `
-  -testFilter 'FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests' `
-  -testResults 'TestResults-CatalogOwner-Red.xml' `
-  -logFile 'Logs/catalog-owner-red.log'
+  -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' `
+  -testResults 'TestResults-ZoneTopPreview-Red.xml' `
+  -logFile 'Logs/zone-top-preview-red.log'
 ```
 
-Expected: FAIL to compile because `CardContentRuntimeOwner` and `CardContentRuntimeDependencies` do not exist.
+Expected: RED because Deck roots do not exist and all Outside/Removed cards are currently reconciled.
 
-- [ ] **Step 4: Implement the minimal non-UI owner**
+- [ ] **Step 3: Implement top-only reconciliation**
 
-Create `CardContentRuntimeOwner.cs`:
+Add:
 
 ```csharp
-using System;
-using UnityEngine;
+[SerializeField] private Transform playerDeck;
+[SerializeField] private Transform opponentDeck;
+```
 
-namespace FYP.CardContent
+Keep Hand/Life/field calls unchanged. Replace the Outside/Removed calls in `ReconcilePlayer` with:
+
+```csharp
+string side = player.Id.Value.ToString();
+ReconcileTopPreview(player.Deck,
+    local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
+ReconcileTopPreview(player.Outside,
+    local ? playerOutside : opponentOutside, desired, null);
+ReconcileTopPreview(player.Removed,
+    local ? playerRemoved : opponentRemoved, desired, null);
+```
+
+Extract the current loop body into `ReconcileCard(CardSnapshot, Transform, ISet<string>, bool, bool)`, where the final flag selects preview placement. Implement:
+
+```csharp
+private void ReconcileTopPreview(ZoneSnapshot zone, Transform root,
+    ISet<string> desired, string deckBackKey)
 {
-    internal sealed class CardContentRuntimeDependencies
+    if (zone == null || root == null || zone.Count <= 0)
+        return;
+    if (deckBackKey != null)
     {
-        internal CardContentRuntimeDependencies(
-            ICardContentBackend backend,
-            CardContentCoordinator coordinator)
-        {
-            Backend = backend ?? throw new ArgumentNullException(nameof(backend));
-            Coordinator = coordinator ??
-                throw new ArgumentNullException(nameof(coordinator));
-        }
-
-        internal ICardContentBackend Backend { get; }
-        internal CardContentCoordinator Coordinator { get; }
+        if (!desired.Add(deckBackKey)) return;
+        GameObject back = GetOrCreateVisual(deckBackKey);
+        back.name = deckBackKey;
+        PlaceZonePreview(back, root);
+        ApplyIdentity(back, null);
+        return;
     }
+    CardSnapshot top = zone.Cards.LastOrDefault();
+    if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
+        ReconcileCard(top, root, desired, false, true);
+}
 
-    internal sealed class CardContentRuntimeOwner : MonoBehaviour
+private static void PlaceZonePreview(GameObject visual, Transform root)
+{
+    visual.transform.SetParent(root, false);
+    if (visual.transform is RectTransform rect)
     {
-        private static CardContentRuntimeOwner instance;
-        private ICardContentBackend backend;
-
-        internal CardContentCoordinator Coordinator { get; private set; }
-
-        internal static CardContentRuntimeOwner GetOrCreate(
-            Func<CardContentRuntimeDependencies> factory = null)
-        {
-            if (instance != null)
-                return instance;
-
-            CardContentRuntimeDependencies dependencies =
-                (factory ?? CreateRuntimeDependencies)();
-            var host = new GameObject("Card Content Runtime Owner");
-            try
-            {
-                CardContentRuntimeOwner owner =
-                    host.AddComponent<CardContentRuntimeOwner>();
-                owner.backend = dependencies.Backend;
-                owner.Coordinator = dependencies.Coordinator;
-                instance = owner;
-                DontDestroyOnLoad(host);
-                return owner;
-            }
-            catch
-            {
-                dependencies.Backend.Dispose();
-                Destroy(host);
-                throw;
-            }
-        }
-
-        private static CardContentRuntimeDependencies
-            CreateRuntimeDependencies()
-        {
-            CardContentPaths paths = CardContentPaths.Resolve(
-                Application.platform,
-                Application.dataPath,
-                Application.persistentDataPath);
-            new CardContentStorageInitializer().Initialize(paths);
-
-            var backend = new AddressablesCardContentBackend(
-                paths.StagingPath,
-                UnityRuntimeEnvironment.NormalizePlatform(
-                    Application.platform),
-                new AddressablesCatalogLoader(),
-                null,
-                new ActiveCatalogArtifactStore(paths.CatalogsPath),
-                new UnityCatalogBytesDownloader());
-            try
-            {
-                var coordinator = new CardContentCoordinator(
-                    backend,
-                    new ActiveContentStore(paths.ActiveVersionPath),
-                    new ActiveManifestStore(paths.ActiveManifestPath),
-                    new UnityRuntimeEnvironment(paths.RootPath));
-                return new CardContentRuntimeDependencies(
-                    backend, coordinator);
-            }
-            catch
-            {
-                backend.Dispose();
-                throw;
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (instance == this)
-                instance = null;
-            backend?.Dispose();
-            backend = null;
-            Coordinator = null;
-        }
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
     }
+    else visual.transform.localPosition = Vector3.zero;
+    visual.transform.localScale = Vector3.one;
+    visual.transform.localRotation = Quaternion.identity;
+    visual.transform.SetAsFirstSibling();
+    CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
+        visual.AddComponent<CanvasGroup>();
+    group.blocksRaycasts = false;
+    group.interactable = false;
 }
 ```
 
-- [ ] **Step 5: Run the focused PlayMode test and verify GREEN**
+Normal non-preview reconciliation must restore `CanvasGroup.blocksRaycasts = true`. Include both Deck roots in `RetireLegacyVisuals`. Do not add coordinates.
 
-Run the Step 3 command with output files `TestResults-CatalogOwner-Green.xml` and `Logs/catalog-owner-green.log`.
+- [ ] **Step 4: Verify GREEN and full presenter regression**
 
-Expected: all `CardContentRuntimeOwnerTests` pass; no scene asset is created or modified.
+Run Step 2 with `TestResults-ZoneTopPreview-Green.xml`, then run all `UABattlePresenterTests` to `TestResults-ZoneTopPreview-Presenter.xml`. Update old Outside/Removed assertions to expect only the final card, without weakening hand/field/recovery assertions.
 
-- [ ] **Step 6: Commit Task 1 only**
+- [ ] **Step 5: Commit Task 1**
 
 ```powershell
-git add -- `
-  Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs `
-  Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs.meta `
-  Assets/CardContent/Tests/EditMode/FakeCardContentBackend.cs `
-  Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs `
-  Assets/CardContent/Tests/PlayMode/CardContentRuntimeOwnerTests.cs.meta
-git commit -m "feat: retain card content catalog across scenes"
+git add -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' `
+  'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m 'fix: bind public zone top previews to components'
 ```
+
+---
 

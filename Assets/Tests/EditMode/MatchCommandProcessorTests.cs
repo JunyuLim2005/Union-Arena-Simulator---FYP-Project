@@ -157,7 +157,12 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Revision, Is.EqualTo(2));
             Assert.That(state.ProcessedActionIds,
                 Is.EqualTo(new[] { "mulligan-p0", "mulligan-p1" }));
-            Assert.That(state.PendingDecision, Is.Null);
+            Assert.That(state.PendingDecision, Is.Not.Null);
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
             Assert.That(state.Player(0).Life, Has.Count.EqualTo(7));
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(7));
         }
@@ -166,17 +171,11 @@ namespace FYP.UA.MatchCore.Tests
         public void AcceptedExtraDrawCommitsPaymentAndDrawOnlyOnce()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(
-                processor.Process(
-                    state,
-                    state.ActivePlayer,
-                    Advance(state, "open-extra-draw", 0)).Accepted,
-                Is.True);
             int handBefore = state.Player(0).Hand.Count;
             var command = new MatchCommandEnvelope(
                 state.MatchId,
                 "take-extra-draw",
-                1,
+                0,
                 new DecideExtraDrawCommand(true));
 
             CommandResult accepted = processor.Process(
@@ -199,10 +198,10 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(accepted.Events.Select(item => item.EventIndex),
                 Is.EqualTo(new[] { 0, 1 }));
             Assert.That(accepted.Events.Select(item => item.Revision),
-                Is.EqualTo(new long[] { 2, 2 }));
+                Is.EqualTo(new long[] { 1, 1 }));
             Assert.That(accepted.Events.Select(item => item.Payload),
                 Is.EqualTo(new[] { "DecideExtraDraw", "draw=1" }));
-            Assert.That(state.Revision, Is.EqualTo(2));
+            Assert.That(state.Revision, Is.EqualTo(1));
             Assert.That(state.Player(0).Hand, Has.Count.EqualTo(handBefore + 1));
             Assert.That(state.Player(0).AvailableActionPoints, Is.Zero);
             Assert.That(state.PendingDecision, Is.Null);
@@ -217,10 +216,6 @@ namespace FYP.UA.MatchCore.Tests
         public void DeclinedExtraDrawCommitsThroughProcessorWithoutPayment()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(processor.Process(
-                state,
-                state.ActivePlayer,
-                Advance(state, "open-decline", 0)).Accepted, Is.True);
             int handBefore = state.Player(0).Hand.Count;
             int apBefore = state.Player(0).AvailableActionPoints;
 
@@ -250,17 +245,11 @@ namespace FYP.UA.MatchCore.Tests
         public void WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(
-                processor.Process(
-                    state,
-                    state.ActivePlayer,
-                    Advance(state, "open-extra-draw", 0)).Accepted,
-                Is.True);
             string before = CanonicalStateWriter.Write(state);
             var command = new MatchCommandEnvelope(
                 state.MatchId,
                 "wrong-extra-draw-player",
-                1,
+                0,
                 new DecideExtraDrawCommand(true));
 
             CommandResult result = processor.Process(
@@ -279,12 +268,6 @@ namespace FYP.UA.MatchCore.Tests
         public void RejectedExtraDrawLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(
-                processor.Process(
-                    state,
-                    state.ActivePlayer,
-                    Advance(state, "open-extra-draw", 0)).Accepted,
-                Is.True);
             PropertyInfo availableApProperty = typeof(PlayerMatchState)
                 .GetProperty(nameof(PlayerMatchState.AvailableActionPoints));
             availableApProperty.SetValue(state.Player(0), 0);
@@ -292,7 +275,7 @@ namespace FYP.UA.MatchCore.Tests
             var command = new MatchCommandEnvelope(
                 state.MatchId,
                 "unaffordable-extra-draw",
-                1,
+                0,
                 new DecideExtraDrawCommand(true));
 
             CommandResult result = processor.Process(
@@ -417,9 +400,6 @@ namespace FYP.UA.MatchCore.Tests
         public void RuleRejectionLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(
-                UAPhaseEngine.Advance(state, state.ActivePlayer).Accepted,
-                Is.True);
             string before = CanonicalStateWriter.Write(state);
 
             CommandResult result = processor.Process(
@@ -494,6 +474,13 @@ namespace FYP.UA.MatchCore.Tests
         public void MutateThenThrowRuleErrorLeavesCanonicalStateByteEquivalent()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(
+                state,
+                state.ActivePlayer,
+                false);
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
             PlayerMatchState player = state.Player(0);
             CardState character = player.Hand
                 .Concat(player.Deck)
@@ -507,9 +494,10 @@ namespace FYP.UA.MatchCore.Tests
                 "must-survive-rule-error",
                 new PlayerId(0),
                 EffectExpiry.NextTurnStart));
+            PlayerMatchState nextPlayer = state.Player(1);
             PropertyInfo turnsProperty = typeof(PlayerMatchState).GetProperty(
                 nameof(PlayerMatchState.TurnsStarted));
-            turnsProperty.SetValue(player, 0);
+            turnsProperty.SetValue(nextPlayer, -1);
             string before = CanonicalStateWriter.Write(state);
 
             CommandResult result = processor.Process(
@@ -526,7 +514,7 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(CardOrientation.Rested));
             Assert.That(state.TimedEffects.Select(effect => effect.Id),
                 Does.Contain("must-survive-rule-error"));
-            Assert.That(player.TurnsStarted, Is.Zero);
+            Assert.That(nextPlayer.TurnsStarted, Is.EqualTo(-1));
             Assert.That(state.Revision, Is.Zero);
             Assert.That(state.ProcessedActionIds, Is.Empty);
         }
@@ -547,9 +535,6 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
             Assert.That(
-                UAPhaseEngine.Advance(state, state.ActivePlayer).Accepted,
-                Is.True);
-            Assert.That(
                 UAPhaseEngine.DecideExtraDraw(
                     state,
                     state.ActivePlayer,
@@ -566,7 +551,6 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
             PlayerMatchState player = state.Player(0);
-            UAPhaseEngine.Advance(state, state.ActivePlayer);
             UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
             UAPhaseEngine.Advance(state, state.ActivePlayer);
             UAPhaseEngine.Advance(state, state.ActivePlayer);

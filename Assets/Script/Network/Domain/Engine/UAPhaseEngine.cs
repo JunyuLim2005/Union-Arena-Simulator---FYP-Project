@@ -41,8 +41,9 @@ namespace FYP.UA.MatchCore
             switch (state.Phase)
             {
                 case UAPhase.Start:
-                    RunStartPhase(state);
-                    break;
+                case UAPhase.Draw:
+                    return PhaseAdvanceResult.Reject(
+                        RejectReason.InvalidState);
                 case UAPhase.Move:
                     state.Phase = UAPhase.Main;
                     break;
@@ -82,6 +83,12 @@ namespace FYP.UA.MatchCore
             if (state == null)
             {
                 throw new ArgumentNullException(nameof(state));
+            }
+
+            if (state.Phase != UAPhase.Draw)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.InvalidState);
             }
 
             PendingDecisionState pending = state.PendingDecision;
@@ -182,7 +189,7 @@ namespace FYP.UA.MatchCore
             return PhaseAdvanceResult.Accept();
         }
 
-        private static void RunStartPhase(MatchState state)
+        internal static void BeginTurn(MatchState state)
         {
             PlayerId activePlayer = state.ActivePlayer;
             PlayerMatchState player = state.Player(activePlayer);
@@ -195,6 +202,7 @@ namespace FYP.UA.MatchCore
                 activePlayer,
                 player.TurnsStarted);
             player.AvailableActionPoints = player.MaximumActionPoints;
+            state.Phase = UAPhase.Draw;
 
             bool isFirstPlayerFirstTurn =
                 activePlayer.Value == 0 && player.TurnsStarted == 1;
@@ -209,7 +217,7 @@ namespace FYP.UA.MatchCore
                 }
             }
 
-            if (player.Deck.Count > 0)
+            if (player.AvailableActionPoints >= 1 && player.Deck.Count > 0)
             {
                 state.PendingDecision = new PendingDecisionState(
                     DecisionKind.ExtraDraw,
@@ -272,8 +280,8 @@ namespace FYP.UA.MatchCore
             state.ActivePlayer = nextPlayer;
             state.Player(nextPlayer).TurnsStarted++;
             state.TurnNumber++;
-            state.Phase = UAPhase.Start;
             state.AttackStep = AttackStep.None;
+            BeginTurn(state);
         }
 
         private static void RemoveCardModifiers(

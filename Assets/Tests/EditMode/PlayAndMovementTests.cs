@@ -439,7 +439,6 @@ namespace FYP.UA.MatchCore.Tests
         public static MatchState CreateMainPhaseState(int actionPoints)
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            UAPhaseEngine.Advance(state, state.ActivePlayer);
             UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
             UAPhaseEngine.Advance(state, state.ActivePlayer);
             ClearPlayer(state.Player(0));
@@ -450,7 +449,6 @@ namespace FYP.UA.MatchCore.Tests
         public static MatchState CreateMovePhaseState()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            UAPhaseEngine.Advance(state, state.ActivePlayer);
             UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
             ClearPlayer(state.Player(0));
             return state;

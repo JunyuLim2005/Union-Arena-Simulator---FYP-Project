@@ -325,6 +325,10 @@ namespace FYP.UA.MatchCore.Tests
         private static MatchState CreateAttackMatch()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(
+                state,
+                state.ActivePlayer,
+                false);
             ClearForCombat(state.Player(0));
             ClearForCombat(state.Player(1));
             SetProperty(state, nameof(MatchState.Phase), UAPhase.Attack);

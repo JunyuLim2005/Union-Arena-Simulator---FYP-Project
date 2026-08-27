@@ -115,13 +115,26 @@ namespace FYP.UA.MatchCore.Tests
         [Test]
         public void MandatoryStartDrawFailureLosesButTriggerDrawFailureDoesNot()
         {
-            MatchState start = EvaRedFixture.CreateStartedMatch();
-            start.Player(0).Deck.Clear();
+            MatchState start = EvaRedFixture.CreateUnstartedMatch();
+            MatchSetupEngine.DecideMulligan(
+                start,
+                new PlayerId(0),
+                false);
+            while (start.Player(0).Deck.Count > 7)
+            {
+                CardState card = start.Player(0).Deck[
+                    start.Player(0).Deck.Count - 1];
+                start.Player(0).Deck.RemoveAt(
+                    start.Player(0).Deck.Count - 1);
+                card.Zone = CardZone.Removed;
+                start.Player(0).Removed.Add(card);
+            }
             SetProperty(start.Player(0), nameof(PlayerMatchState.TurnsStarted), 2);
 
-            PhaseAdvanceResult startResult = UAPhaseEngine.Advance(
+            SetupResult startResult = MatchSetupEngine.DecideMulligan(
                 start,
-                new PlayerId(0));
+                new PlayerId(1),
+                false);
 
             Assert.That(startResult.Accepted, Is.True);
             Assert.That(start.Outcome, Is.EqualTo(MatchOutcome.PlayerOneWon));
@@ -688,6 +701,10 @@ namespace FYP.UA.MatchCore.Tests
         private static MatchState CreateDirectDamageMatch(int damage)
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(
+                state,
+                state.ActivePlayer,
+                false);
             state.Player(0).Hand.Clear();
             state.Player(0).FrontLine.Clear();
             state.Player(0).EnergyLine.Clear();

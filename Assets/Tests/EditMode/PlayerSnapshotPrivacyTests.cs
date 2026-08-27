@@ -247,6 +247,10 @@ namespace FYP.UA.MatchCore.Tests
         public void OwnerSessionStillRedactsItsFaceDownLifeSource()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(
+                state,
+                state.ActivePlayer,
+                false);
             CardState hiddenSource = state.Player(0).Life[0];
             CardState candidate = state.Player(0).Hand[0];
             var request = new EffectChoiceRequest(

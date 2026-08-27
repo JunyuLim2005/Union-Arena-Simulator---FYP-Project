@@ -54,11 +54,12 @@ namespace FYP.UA.MatchCore
 
     public enum UAPhase
     {
-        Start,
-        Move,
-        Main,
-        Attack,
-        End
+        Start = 0,
+        Move = 1,
+        Main = 2,
+        Attack = 3,
+        End = 4,
+        Draw = 5
     }
 
     public enum AttackStep

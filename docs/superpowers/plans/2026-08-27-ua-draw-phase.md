@@ -51,7 +51,7 @@
 - Consumes: `MatchSetupEngine.DecideMulligan(MatchState, PlayerId, bool)` and `PendingDecisionState`.
 - Produces: `UAPhase.Draw = 5` and `internal static void UAPhaseEngine.BeginTurn(MatchState state)`.
 
-- [ ] **Step 1: Write failing one-time-Start tests**
+- [x] **Step 1: Write failing one-time-Start tests**
 
 Change the final assertions in `SetupDealsLifeOnlyAfterOrderedMulligans`:
 
@@ -97,7 +97,7 @@ public void StartedMatchIsAlreadyInPlayerZeroDrawWithExtraDrawChoice()
 }
 ```
 
-- [ ] **Step 2: Run EditMode and verify RED**
+- [x] **Step 2: Run EditMode and verify RED**
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform EditMode -AssemblyNames FYP.UA.MatchCore.Tests
@@ -105,7 +105,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps
 
 Expected: compilation/test failure because `UAPhase.Draw` is absent and completed setup remains in `Start`.
 
-- [ ] **Step 3: Add Draw without renumbering existing phases**
+- [x] **Step 3: Add Draw without renumbering existing phases**
 
 ```csharp
 public enum UAPhase
@@ -119,7 +119,7 @@ public enum UAPhase
 }
 ```
 
-- [ ] **Step 4: Convert RunStartPhase into automatic BeginTurn**
+- [x] **Step 4: Convert RunStartPhase into automatic BeginTurn**
 
 In `UAPhaseEngine.Advance`, replace manual Start handling with:
 
@@ -180,7 +180,7 @@ state.Phase = UAPhase.Move;
 return PhaseAdvanceResult.Accept();
 ```
 
-- [ ] **Step 5: Begin the first turn only after Player 1 Mulligan**
+- [x] **Step 5: Begin the first turn only after Player 1 Mulligan**
 
 At the end of Player 1's success path in `MatchSetupEngine.DecideMulligan`, after dealing both life zones:
 
@@ -191,7 +191,7 @@ return SetupResult.Accept();
 
 Do not call `BeginTurn` after Player 0 decides; Player 1 must still receive the only remaining Mulligan decision.
 
-- [ ] **Step 6: Make End enter opponent Draw automatically**
+- [x] **Step 6: Make End enter opponent Draw automatically**
 
 At the end of `FinishEndPhase`, keep the active-player and turn-counter changes, delete `state.Phase = UAPhase.Start`, and finish with:
 
@@ -200,7 +200,7 @@ state.AttackStep = AttackStep.None;
 BeginTurn(state);
 ```
 
-- [ ] **Step 7: Update progression and hand-limit tests**
+- [x] **Step 7: Update progression and hand-limit tests**
 
 Remove initial `Advance` calls that previously opened ExtraDraw. In the two-player test, assert this exact transition after Player 0 advances End:
 
@@ -264,11 +264,11 @@ public void NormalDrawOfLastCardSkipsExtraDrawAndEntersMove()
 }
 ```
 
-- [ ] **Step 8: Run EditMode and verify GREEN**
+- [x] **Step 8: Run EditMode and verify GREEN**
 
 Run the Step 2 command. Expected: `FYP.UA.MatchCore.Tests` passes with zero failures.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```powershell
 git add -- Assets/Script/Network/Domain/Model/MatchState.cs Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs Assets/Tests/EditMode/MatchSetupTests.cs Assets/Tests/EditMode/PhaseProgressionTests.cs

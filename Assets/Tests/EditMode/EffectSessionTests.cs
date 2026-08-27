@@ -448,9 +448,6 @@ namespace FYP.UA.MatchCore.Tests
         private MatchState CreateReadyState()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(UAPhaseEngine.Advance(
-                state,
-                new PlayerId(0)).Accepted, Is.True);
             Assert.That(UAPhaseEngine.DecideExtraDraw(
                 state,
                 new PlayerId(0),

@@ -305,6 +305,11 @@ namespace FYP.UA.Editor
                 button;
             serialized.FindProperty("apDrawCardButton").objectReferenceValue =
                 drawButton;
+            UABattleInfoUI info = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattleInfoUI>(true))
+                .Single();
+            serialized.FindProperty("localEnergyText").objectReferenceValue =
+                info.energyText;
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             if (opponentAp == null)
@@ -313,16 +318,10 @@ namespace FYP.UA.Editor
             Transform battleField = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Right_Battle_Field");
-            opponentAp.transform.SetParent(battleField, false);
-            RectTransform opponentRect = opponentAp.rectTransform;
-            opponentRect.sizeDelta = new Vector2(280f, 52f);
             opponentAp.alignment = TextAlignmentOptions.Center;
             opponentAp.font = tmpFont;
             opponentAp.fontSize = 28f;
             opponentAp.text = "对手 AP 0/0";
-            Transform playerHand = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .Single(transform => transform.name == "Player_Hand_Area");
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
@@ -331,8 +330,6 @@ namespace FYP.UA.Editor
             EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
                 (RectTransform)battleField, roots);
             EnsureReferenceBattleUi(roots, tmpFont);
-            EnsureRelativeBattleLayout(presenter, (RectTransform)battleField,
-                opponentRect, (RectTransform)playerHand);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.Paths[2]))
                 throw new InvalidOperationException(
@@ -470,62 +467,6 @@ namespace FYP.UA.Editor
                 opponentGraveyardRect);
             SetSerializedReference(presenter, "opponentRemoved",
                 opponentRemovedRect);
-        }
-
-        private static void EnsureRelativeBattleLayout(
-            UABattlePresenter presenter, RectTransform battleField,
-            RectTransform opponentAp, RectTransform playerHand)
-        {
-            RectTransform rootLayout = battleField.parent as RectTransform;
-            if (rootLayout == null)
-                throw new InvalidOperationException(
-                    "Battle field layout root is missing.");
-            StretchToParent(rootLayout);
-            HorizontalLayoutGroup rootGroup =
-                rootLayout.GetComponent<HorizontalLayoutGroup>();
-            if (rootGroup == null)
-                throw new InvalidOperationException(
-                    "Battle field root horizontal layout is missing.");
-            rootGroup.childControlHeight = true;
-            rootGroup.childForceExpandHeight = true;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
-            Canvas.ForceUpdateCanvases();
-            var presenterState = new SerializedObject(presenter);
-            RectTransform opponentEnergy = presenterState.FindProperty(
-                "opponentEnergyLine").objectReferenceValue as RectTransform;
-            RectTransform playerFront = presenterState.FindProperty(
-                "playerFrontLine").objectReferenceValue as RectTransform;
-            RectTransform playerEnergy = presenterState.FindProperty(
-                "playerEnergyLine").objectReferenceValue as RectTransform;
-            if (opponentEnergy == null || playerFront == null ||
-                playerEnergy == null)
-            {
-                throw new InvalidOperationException(
-                    "Battle row RectTransforms are incomplete.");
-            }
-            RectTransform playerRowsRoot = playerFront.parent as RectTransform;
-            if (playerRowsRoot == null ||
-                playerEnergy.parent != playerRowsRoot)
-            {
-                throw new InvalidOperationException(
-                    "Player battle rows do not share one layout root.");
-            }
-            playerRowsRoot.anchoredPosition = Vector2.zero;
-            SetFixedRowHeight(opponentEnergy, 140f);
-            SetFixedRowHeight(playerFront, 140f);
-            SetFixedRowHeight(playerEnergy, 140f);
-            opponentAp.SetParent(battleField, false);
-            playerHand.SetParent(battleField, false);
-            UABattleRelativeLayout layout =
-                GetOrAdd<UABattleRelativeLayout>(presenter.gameObject);
-            SetSerializedReference(layout, "battleField", battleField);
-            SetSerializedReference(layout, "opponentEnergy", opponentEnergy);
-            SetSerializedReference(layout, "opponentAp", opponentAp);
-            SetSerializedReference(layout, "playerFront", playerFront);
-            SetSerializedReference(layout, "playerEnergy", playerEnergy);
-            SetSerializedReference(layout, "playerHand", playerHand);
-            Canvas.ForceUpdateCanvases();
-            layout.ApplyAuthoredLayout();
         }
 
         private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,
@@ -704,15 +645,6 @@ namespace FYP.UA.Editor
                 if (text.font == font)
                     text.fontSharedMaterial = font.material;
             }
-        }
-
-        private static void SetFixedRowHeight(RectTransform target,
-            float height)
-        {
-            target.anchorMin = new Vector2(target.anchorMin.x, 1f);
-            target.anchorMax = new Vector2(target.anchorMax.x, 1f);
-            target.sizeDelta = new Vector2(target.sizeDelta.x, height);
-            target.pivot = new Vector2(target.pivot.x, 0.5f);
         }
 
         private static Canvas CreateCanvas()

@@ -156,6 +156,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(decoded, Is.True);
             Assert.That(snapshot.MatchId, Is.EqualTo("match-☄"));
             Assert.That(snapshot.Revision, Is.EqualTo(12));
+            Assert.That(snapshot.Players[0].GeneratedEnergyTotal,
+                Is.EqualTo(7));
             Assert.That(snapshot.Players[0].Hand.Cards.Single().DefinitionId,
                 Is.EqualTo("UA44BT/EVA-☄"));
             CardSnapshot opaque = snapshot.Players[1].Hand.Cards.Single();
@@ -409,10 +411,10 @@ namespace FYP.UA.Networking.Tests
             });
             var players = new[]
             {
-                new PlayerStateSnapshot(new PlayerId(0), 3, 2, 2,
+                new PlayerStateSnapshot(new PlayerId(0), 3, 2, 7, 2,
                     new ZoneSnapshot(22, Array.Empty<CardSnapshot>()), ownHand,
                     ownLife, empty, front, empty, empty, empty),
-                new PlayerStateSnapshot(new PlayerId(1), 2, 1, 1,
+                new PlayerStateSnapshot(new PlayerId(1), 2, 1, 4, 1,
                     new ZoneSnapshot(23, Array.Empty<CardSnapshot>()),
                     opponentHand, opponentLife, empty, empty, empty, empty,
                     empty)

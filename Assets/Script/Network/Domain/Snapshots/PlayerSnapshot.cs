@@ -96,6 +96,7 @@ namespace FYP.UA.MatchCore
             PlayerId id,
             int maximumActionPoints,
             int availableActionPoints,
+            int generatedEnergyTotal,
             int turnsStarted,
             ZoneSnapshot deck,
             ZoneSnapshot hand,
@@ -109,6 +110,7 @@ namespace FYP.UA.MatchCore
             Id = id;
             MaximumActionPoints = maximumActionPoints;
             AvailableActionPoints = availableActionPoints;
+            GeneratedEnergyTotal = generatedEnergyTotal;
             TurnsStarted = turnsStarted;
             Deck = deck ?? throw new ArgumentNullException(nameof(deck));
             Hand = hand ?? throw new ArgumentNullException(nameof(hand));
@@ -128,6 +130,8 @@ namespace FYP.UA.MatchCore
         public int MaximumActionPoints { get; }
 
         public int AvailableActionPoints { get; }
+
+        public int GeneratedEnergyTotal { get; }
 
         public int TurnsStarted { get; }
 

@@ -489,6 +489,7 @@ namespace FYP.UA.Networking
                 Seat = source.Id.Value,
                 MaximumActionPoints = source.MaximumActionPoints,
                 AvailableActionPoints = source.AvailableActionPoints,
+                GeneratedEnergyTotal = source.GeneratedEnergyTotal,
                 TurnsStarted = source.TurnsStarted,
                 Deck = ToZoneDto(source.Deck),
                 Hand = ToZoneDto(source.Hand),
@@ -662,7 +663,8 @@ namespace FYP.UA.Networking
         {
             return new PlayerStateSnapshot(new PlayerId(dto.Seat),
                 dto.MaximumActionPoints, dto.AvailableActionPoints,
-                dto.TurnsStarted, ToZone(dto.Deck), ToZone(dto.Hand),
+                dto.GeneratedEnergyTotal, dto.TurnsStarted,
+                ToZone(dto.Deck), ToZone(dto.Hand),
                 ToZone(dto.Life), ToZone(dto.RevealedLife),
                 ToZone(dto.FrontLine), ToZone(dto.EnergyLine),
                 ToZone(dto.Outside), ToZone(dto.Removed));

@@ -28,6 +28,29 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PlayerSnapshotCarriesAuthoritativeGeneratedEnergyTotal()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            CardState energy = PlayRuleFixture.AddEnergy(
+                player, "snapshot-energy", "UA44BT/EVA-1-085R");
+            energy.Modifiers.Add(new CardModifierState(
+                "snapshot-energy-plus-two",
+                0,
+                new EnergyRequirement(
+                    2,
+                    new Dictionary<UAColor, int> { [UAColor.Red] = 2 }),
+                Array.Empty<Keyword>(),
+                EffectExpiry.EndOfTurn));
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(snapshot.Players[0].GeneratedEnergyTotal,
+                Is.EqualTo(UAEnergyCalculator.Calculate(player).Total));
+        }
+
+        [Test]
         public void BothViewersSeeOnlyTheirOwnHandIdentities()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();

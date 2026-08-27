@@ -53,6 +53,7 @@ namespace FYP.UA.MatchCore
                 player.Id,
                 player.MaximumActionPoints,
                 player.AvailableActionPoints,
+                UAEnergyCalculator.Calculate(player).Total,
                 player.TurnsStarted,
                 new ZoneSnapshot(player.Deck.Count,
                     Array.Empty<CardSnapshot>()),

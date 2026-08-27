@@ -641,7 +641,7 @@ namespace FYP.UA.Networking.Tests
                     outside: Zone(Card("outside", "DEF/OUTSIDE", null, 0,
                         CardZone.Outside, 0)),
                     removed: Zone(Card("removed", "DEF/REMOVED", null, 0,
-                        CardZone.Removed, 0))),
+                        CardZone.Removed, 0)), generatedEnergyTotal: 5),
                 Player(1, 4, 1,
                     hand: Zone(Card(null, null, "enemy-hand", 1,
                         CardZone.Hand, 0)),
@@ -671,6 +671,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(frontVisual.Find("Attachments/attachment-back"),
                 Is.Not.Null);
             Assert.That(fixture.LocalAp.text, Is.EqualTo("AP 2/5"));
+            Assert.That(fixture.LocalEnergy.text, Is.EqualTo("ENERGY: 5"));
             Assert.That(fixture.OpponentAp.text, Is.EqualTo("对手 AP 1/4"));
             Assert.That(fixture.Status.text, Does.Contain("Attack"));
             Assert.That(fixture.Status.text, Does.Contain("Player 1"));
@@ -1889,72 +1890,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(opponentApComponent.transform.parent.name,
                 Is.EqualTo("Right_Battle_Field"),
                 "Opponent AP belongs above the opponent hand on the field.");
-            RectTransform opponentRect =
-                opponentApComponent.GetComponent<RectTransform>();
-            Transform playerHand = GetField<Transform>(presenter,
-                "playerHand");
-            RectTransform handRect = playerHand.GetComponent<RectTransform>();
             Type layoutType = Type.GetType(
                 "UABattleRelativeLayout, Assembly-CSharp");
-            Component layout = SceneManager.GetActiveScene()
-                .GetRootGameObjects().SelectMany(root =>
-                    root.GetComponentsInChildren(layoutType, true)).Single();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            Canvas.ForceUpdateCanvases();
-            RectTransform battleField = GetField<RectTransform>(layout,
-                "battleField");
-            RectTransform opponentEnergy = GetField<RectTransform>(layout,
-                "opponentEnergy");
-            Bounds opponentEnergyBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    battleField, opponentEnergy);
-            Bounds opponentApBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    battleField, opponentRect);
-            Assert.That(opponentApBounds.max.y,
-                Is.LessThan(opponentEnergyBounds.min.y));
-            Assert.That(opponentApBounds.center.x,
-                Is.EqualTo(opponentEnergyBounds.center.x).Within(0.5f));
-            Bounds handBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(battleField, handRect);
-            RectTransform playerFront = GetField<RectTransform>(layout,
-                "playerFront");
-            RectTransform playerEnergy = GetField<RectTransform>(layout,
-                "playerEnergy");
-            float rowsBottom = Mathf.Min(
-                RectTransformUtility.CalculateRelativeRectTransformBounds(
-                    battleField, playerFront).min.y,
-                RectTransformUtility.CalculateRelativeRectTransformBounds(
-                    battleField, playerEnergy).min.y);
-            Assert.That(handBounds.max.y, Is.LessThan(rowsBottom));
-            Assert.That(handBounds.min.y,
-                Is.GreaterThanOrEqualTo(battleField.rect.yMin));
-
-            HorizontalLayoutGroup handLayout =
-                handRect.GetComponent<HorizontalLayoutGroup>();
-            GameObject[] hiddenCards = Enumerable.Range(0, 5).Select(index =>
-            {
-                var card = new GameObject("Runtime Hand Card " + index,
-                    typeof(RectTransform), typeof(LayoutElement));
-                RectTransform rect = card.GetComponent<RectTransform>();
-                rect.SetParent(handRect, false);
-                RectTransform reference = handRect.GetChild(0)
-                    as RectTransform;
-                rect.sizeDelta = reference.sizeDelta;
-                card.GetComponent<LayoutElement>().preferredWidth =
-                    LayoutUtility.GetPreferredWidth(reference);
-                card.SetActive(false);
-                return card;
-            }).ToArray();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            float visibleSevenSpacing = handLayout.spacing;
-            foreach (GameObject hiddenCard in hiddenCards)
-                hiddenCard.SetActive(true);
-            yield return null;
-            Assert.That(handLayout.spacing, Is.LessThan(visibleSevenSpacing),
-                "Changing only the visible hand count must trigger a refit.");
-            foreach (GameObject hiddenCard in hiddenCards)
-                UnityEngine.Object.Destroy(hiddenCard);
+            Assert.That(layoutType, Is.Not.Null);
+            Assert.That(SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren(
+                    layoutType, true)), Is.Empty);
 
             Type infoType = Type.GetType("UABattleInfoUI, Assembly-CSharp");
             Component info = SceneManager.GetActiveScene().GetRootGameObjects()
@@ -2086,6 +2027,7 @@ namespace FYP.UA.Networking.Tests
                 OpponentOutside = RectChild(root, "OpponentOutside"),
                 OpponentRemoved = RectChild(root, "OpponentRemoved"),
                 LocalAp = TextChild(root, "LocalAP"),
+                LocalEnergy = TextChild(root, "LocalEnergy"),
                 OpponentAp = TextChild(root, "OpponentAP"),
                 Status = TextChild(root, "Status"),
                 EventLog = TextChild(root, "Events")
@@ -2229,10 +2171,10 @@ namespace FYP.UA.Networking.Tests
             ZoneSnapshot hand = null, ZoneSnapshot life = null,
             ZoneSnapshot revealed = null, ZoneSnapshot front = null,
             ZoneSnapshot energy = null, ZoneSnapshot outside = null,
-            ZoneSnapshot removed = null)
+            ZoneSnapshot removed = null, int generatedEnergyTotal = 0)
         {
             return new PlayerStateSnapshot(new PlayerId(id), maxAp, availableAp,
-                1, deck ?? EmptyZone(), hand ?? EmptyZone(),
+                generatedEnergyTotal, 1, deck ?? EmptyZone(), hand ?? EmptyZone(),
                 life ?? EmptyZone(), revealed ?? EmptyZone(),
                 front ?? EmptyZone(), energy ?? EmptyZone(),
                 outside ?? EmptyZone(), removed ?? EmptyZone());
@@ -2488,6 +2430,7 @@ namespace FYP.UA.Networking.Tests
             public Transform OpponentOutside;
             public Transform OpponentRemoved;
             public Text LocalAp;
+            public Text LocalEnergy;
             public Text OpponentAp;
             public Text Status;
             public Text EventLog;
@@ -2511,6 +2454,7 @@ namespace FYP.UA.Networking.Tests
                 yield return ("opponentOutside", OpponentOutside);
                 yield return ("opponentRemoved", OpponentRemoved);
                 yield return ("localActionPointsText", LocalAp);
+                yield return ("localEnergyText", LocalEnergy);
                 yield return ("opponentActionPointsText", OpponentAp);
                 yield return ("matchStatusText", Status);
                 yield return ("eventLogText", EventLog);

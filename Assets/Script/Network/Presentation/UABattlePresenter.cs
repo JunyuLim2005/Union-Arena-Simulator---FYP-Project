@@ -45,6 +45,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     [Header("Authoritative Status")]
     [SerializeField] private UnityEngine.Object localActionPointsText;
+    [SerializeField] private UnityEngine.Object localEnergyText;
     [SerializeField] private UnityEngine.Object opponentActionPointsText;
     [SerializeField] private UnityEngine.Object matchStatusText;
     [SerializeField] private UnityEngine.Object eventLogText;
@@ -505,8 +506,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         PlayerStateSnapshot opponent = snapshot.Players.FirstOrDefault(item =>
             item.Id.Value != localPlayerSeat);
         if (local != null)
+        {
             SetText(localActionPointsText,
                 $"AP {local.AvailableActionPoints}/{local.MaximumActionPoints}");
+            SetText(localEnergyText, $"ENERGY: {local.GeneratedEnergyTotal}");
+        }
         if (opponent != null)
             SetText(opponentActionPointsText,
                 $"对手 AP {opponent.AvailableActionPoints}/" +

@@ -1,11 +1,13 @@
 using System;
 using System.Linq;
+using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -56,7 +58,46 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
-        public void BattleButtonAndLayoutBuilderRunsTwiceWithoutDuplicates()
+        public void BattleSceneUsesOnlyAuthoredRectTransformPositions()
+        {
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[2], OpenSceneMode.Single);
+            Type layoutType = Type.GetType(
+                "UABattleRelativeLayout, Assembly-CSharp");
+
+            Assert.That(layoutType, Is.Not.Null);
+            Assert.That(scene.GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren(layoutType, true)),
+                Is.Empty,
+                "Battle UI positions must come only from scene components.");
+        }
+
+        [Test]
+        public void LeftDetailPanelContainsVisibleScrollableEffectText()
+        {
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[2], OpenSceneMode.Single);
+            Transform leftPanel = scene.GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Transform>(true))
+                .Single(item => item.name == "Left_Detail_Panel");
+            ScrollRect scrollRect = leftPanel.GetComponentInChildren<ScrollRect>(
+                true);
+
+            Assert.That(scrollRect, Is.Not.Null);
+            Assert.That(scrollRect.viewport, Is.Not.Null);
+            Assert.That(scrollRect.content, Is.Not.Null);
+            Assert.That(scrollRect.GetComponent<RectTransform>().rect.width,
+                Is.GreaterThan(0f));
+            Assert.That(scrollRect.GetComponent<RectTransform>().rect.height,
+                Is.GreaterThan(0f));
+            Assert.That(scrollRect.viewport.rect.width, Is.GreaterThan(0f));
+            Assert.That(scrollRect.viewport.rect.height, Is.GreaterThan(0f));
+            Assert.That(scrollRect.content.GetComponentInChildren<TMP_Text>(true),
+                Is.Not.Null);
+        }
+
+        [Test]
+        public void BattleButtonBuilderRunsTwiceWithoutDuplicates()
         {
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
@@ -102,108 +143,20 @@ namespace FYP.UA.EditorTests
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             Assert.That(opponentAp, Is.Not.Null);
+            UABattleInfoUI info = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattleInfoUI>(true))
+                .Single();
+            Assert.That(serialized.FindProperty("localEnergyText")
+                .objectReferenceValue, Is.SameAs(info.energyText));
             Type layoutType = Type.GetType(
                 "UABattleRelativeLayout, Assembly-CSharp");
             Assert.That(layoutType, Is.Not.Null);
-            Component layout = allTransforms.Select(item =>
+            Assert.That(allTransforms.Select(item =>
                     item.GetComponent(layoutType))
-                .FirstOrDefault(item => item != null);
-            Assert.That(layout, Is.Not.Null);
+                .Where(item => item != null), Is.Empty);
 
-            RectTransform opponentEnergy = GetSerializedRect(layout,
-                "opponentEnergy");
-            RectTransform opponentApRect = GetSerializedRect(layout,
-                "opponentAp");
-            RectTransform playerHand = GetSerializedRect(layout,
-                "playerHand");
-            RectTransform playerFront = GetSerializedRect(layout,
-                "playerFront");
-            RectTransform playerEnergy = GetSerializedRect(layout,
-                "playerEnergy");
-            RectTransform battleField = GetSerializedRect(layout,
-                "battleField");
-            RectTransform rootLayout = battleField.parent as RectTransform;
-            rootLayout.anchorMin = rootLayout.anchorMax =
-                new Vector2(0.5f, 0.5f);
-            rootLayout.anchoredPosition = Vector2.zero;
-            rootLayout.sizeDelta = new Vector2(1920f, 1080f);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
-            Canvas.ForceUpdateCanvases();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            Canvas.ForceUpdateCanvases();
-            Bounds opponentEnergyBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    battleField, opponentEnergy);
-            Bounds opponentApBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    battleField, opponentApRect);
-            Assert.That(opponentApBounds.max.y,
-                Is.LessThan(opponentEnergyBounds.min.y));
-            Assert.That(opponentApBounds.center.x,
-                Is.EqualTo(opponentEnergyBounds.center.x).Within(0.5f));
-
-            Bounds handBounds = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(battleField, playerHand);
-            float playerRowsBottom = Mathf.Min(
-                RectTransformUtility.CalculateRelativeRectTransformBounds(
-                    battleField, playerFront).min.y,
-                RectTransformUtility.CalculateRelativeRectTransformBounds(
-                    battleField, playerEnergy).min.y);
-            Assert.That(handBounds.max.y, Is.LessThan(playerRowsBottom));
-            Assert.That(handBounds.min.y,
-                Is.GreaterThanOrEqualTo(battleField.rect.yMin));
-
-            RectTransform playerRowsRoot = playerFront.parent as RectTransform;
-            rootLayout.sizeDelta = new Vector2(640f, 480f);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
-            Canvas.ForceUpdateCanvases();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            Assert.That(playerRowsRoot.anchoredPosition.y,
-                Is.GreaterThan(0f),
-                "Compact layouts must lift the player rows above the hand.");
-            Bounds compactOpponentAp = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    rootLayout, opponentApRect);
-            Bounds compactOpponentEnergy = RectTransformUtility
-                .CalculateRelativeRectTransformBounds(
-                    rootLayout, opponentEnergy);
-            Assert.That(compactOpponentAp.center.x,
-                Is.EqualTo(compactOpponentEnergy.center.x).Within(0.5f));
-            Assert.That(compactOpponentAp.min.y,
-                Is.GreaterThanOrEqualTo(rootLayout.rect.yMin),
-                "Opponent AP must remain visible on compact layouts.");
-            Assert.That(compactOpponentAp.max.y,
-                Is.LessThanOrEqualTo(rootLayout.rect.yMax));
-            HorizontalLayoutGroup handLayout =
-                playerHand.GetComponent<HorizontalLayoutGroup>();
-            rootLayout.sizeDelta = new Vector2(1920f, 1080f);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
-            Canvas.ForceUpdateCanvases();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            Assert.That(playerRowsRoot.anchoredPosition.y,
-                Is.EqualTo(0f).Within(0.5f),
-                "Expanding again must restore the authored row position.");
-            Assert.That(handLayout.spacing, Is.LessThanOrEqualTo(20f),
-                "Responsive spacing must not exceed the authored spacing.");
-            float sevenCardSpacing = handLayout.spacing;
-            RectTransform referenceCard =
-                playerHand.GetChild(0) as RectTransform;
-            GameObject[] extraCards = Enumerable.Range(0, 5).Select(index =>
-            {
-                var card = new GameObject("Extra Hand Card " + index,
-                    typeof(RectTransform), typeof(LayoutElement));
-                RectTransform rect = card.GetComponent<RectTransform>();
-                rect.SetParent(playerHand, false);
-                rect.sizeDelta = referenceCard.sizeDelta;
-                card.GetComponent<LayoutElement>().preferredWidth =
-                    LayoutUtility.GetPreferredWidth(referenceCard);
-                return card;
-            }).ToArray();
-            layoutType.GetMethod("ApplyLayout")?.Invoke(layout, null);
-            Assert.That(handLayout.spacing, Is.LessThan(sevenCardSpacing),
-                "Adding a card at the same resolution must refit the hand.");
-            foreach (GameObject extraCard in extraCards)
-                UnityEngine.Object.DestroyImmediate(extraCard);
+            RectTransform battleField = allTransforms.Single(item =>
+                item.name == "Right_Battle_Field") as RectTransform;
 
             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
@@ -359,14 +312,6 @@ namespace FYP.UA.EditorTests
         {
             Assert.That(roots.SelectMany(root =>
                 root.GetComponentsInChildren<T>(true)).Count(), Is.EqualTo(1));
-        }
-
-        private static RectTransform GetSerializedRect(Component component,
-            string propertyName)
-        {
-            var state = new SerializedObject(component);
-            return state.FindProperty(propertyName).objectReferenceValue
-                as RectTransform;
         }
 
         private static void AssertMirroredZoneCenters(RectTransform battleField,

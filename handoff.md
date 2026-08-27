@@ -36,7 +36,7 @@
 - 抓取或下载失败时不能用不完整结果覆盖上一份可用 JSON。
 - GitHub 上传前必须先完成本地构建产物验证；没有输入 `PUBLISH` 时绝不能创建正式 Release。
 - 每次 Release 必须同时包含 Windows、Android catalog 及它们引用的全部 bundle。
-- 不移动或重建 `Assets/Scenes/UA/Card Content Bootstrap.unity`；该场景不属于这项自动化任务。
+- Card Content 启动 Scene 固定为 `Assets/Scenes/UA/Card Content Download Bootstrap.unity`；不要移动、复制或重建已废弃的旧 Bootstrap Scene，也不要新增第五个 Build Scene。
 - 不自动 merge、push、清理现有脏工作树或执行 Git 历史重写。
 
 ### 恢复工作时的下一步

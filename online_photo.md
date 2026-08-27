@@ -327,7 +327,7 @@ URL 迁移提交为 `c453eba6 fix: publish card content from public repository`�
 
 ### 我们在做什么
 
-让 Windows Player 把全部新卡图下载内容放到 EXE 同级 `Cards`，用户删除整个游戏文件夹时 EXE 与卡图一起移除；Android 和 Editor 继续使用 `Application.persistentDataPath/CardContent`。Card Content Scene 保持在用户指定的 `Assets/Scenes/UA/Card Content Bootstrap.unity`。
+让 Windows Player 把全部新卡图下载内容放到 EXE 同级 `Cards`，用户删除整个游戏文件夹时 EXE 与卡图一起移除；Android 和 Editor 继续使用 `Application.persistentDataPath/CardContent`。Card Content 启动 Scene 固定为 `Assets/Scenes/UA/Card Content Download Bootstrap.unity`。
 
 ### 已完成
 
@@ -414,4 +414,14 @@ URL 迁移提交为 `c453eba6 fix: publish card content from public repository`�
 - Task 3 commit 只含公开 catalog 测试；没有提交 UI、Presenter、CardDownloadView、scene、Build Settings、Addressables group、生成 XML/log 或 Player artifact。`online_photo.md` 保留既有内容并继续不提交。
 - 最终审查范围 `132a6010..35894b5b`：Ready to merge，`0 Critical / 0 Important / 1 nonblocking Minor`。Minor 仅是 Owner PlayMode 测试可用 `try/finally` 或 `UnityTearDown` 加强断言失败路径的清理；不影响生产生命周期修复。组合 locator 生命周期测试不是计划硬性要求，现有三层证据分别覆盖 fake backend 跨 Scene/Dispose、public catalog 精确 Sprite key，以及真实 Player Bootstrap → Battle。
 - 收尾重新核验：测试 XML 为 public catalog `2/2`、CardContent EditMode `251/251`、PlayMode `38/38`；scene/build-settings baseline mismatch `0`；提交文件 `7`、越界 UI/Scene/Build Settings 文件 `0`、`git diff --check` exit `0`。Windows build audit 为 `Succeeded`、`0 errors / 1 warning`、`ForbiddenEntries=[]`；Client Player 三类卡图错误均为 `0`。
+
+## 2026-08-27 Card Content Bootstrap Scene 清理
+
+- 已确认旧 Bootstrap Scene 文件及 `.meta` 均不存在，不进行恢复或重建。
+- Build Settings 已收口为现有四个 enabled Scene，index 0 为 `Assets/Scenes/UA/Card Content Download Bootstrap.unity`。
+- `CardContentBuildSceneOrder`、Scene Builder、Build Verifier 与相关测试共享同一四场景顺序。
+- 测试契约提交为 `95a2371c`，生产配置迁移提交为 `9b1d1b61`。
+- 本次未新增、移动或修改任何 Scene，也未处理 Zone Tile 或 Legacy Zone Component。
+- 新鲜最终验证：Card Content EditMode `252/252`、Network Build Verifier `18/18`、Bootstrap PlayMode `110/110`，全部 0 failed / 0 skipped。
+- Unity 测试生成器曾改写 Download Bootstrap Scene、删除 Addressables `link.xml/.meta` 并重新序列化 `AddressableAssetSettings.asset`；这些测试副作用均已按测试前基线精确恢复，未进入提交。
 

@@ -62,41 +62,14 @@
 
 | Build 状态 | 实际顺序 | Scene | 主要职责 |
 |---|---:|---|---|
-| Disabled | 不进入 Player index | `Assets/Scenes/UA/Card Content Bootstrap.unity` | 旧/残留的卡图 Bootstrap 条目；当前被禁用 |
-| Enabled | 0 | `Assets/Scenes/UA/Card Content Download Bootstrap.unity` | 当前真正的启动 Scene；检查、下载、验证和激活卡图 |
+| Enabled | 0 | `Assets/Scenes/UA/Card Content Download Bootstrap.unity` | 唯一卡图启动 Scene；检查、下载、验证和激活卡图 |
 | Enabled | 1 | `Assets/Scenes/UA/UA Network Bootstrap.unity` | LAN Host/Client、IP/Port、Ready、网络运行时对象 |
 | Enabled | 2 | `Assets/Scenes/UA/UA Battle Zone.unity` | 网络 Battle UI、卡牌区域、效果选择、Snapshot 表现 |
 | Enabled | 3 | `Assets/Scenes/UA/UA Deck Builder Scene.unity` | 牌组浏览、筛选、编辑与保存 |
 
-### 2.2 必须注意的 Scene 顺序不一致
+### 2.2 Scene 顺序的唯一来源
 
-`Assets/CardContent/Editor/CardContentBuildSceneOrder.cs` 仍然把以下旧路径定义为 index 0：
-
-```text
-Assets/Scenes/UA/Card Content Bootstrap.unity
-```
-
-但当前真实启用的 index 0 是：
-
-```text
-Assets/Scenes/UA/Card Content Download Bootstrap.unity
-```
-
-因此目前会出现两类已知验证问题：
-
-- Build Settings 中有一个 disabled Scene，严格 verifier 不接受。
-- 某些测试按照旧的 `CardContentBuildSceneOrder.Paths` 期待 `UA Network Bootstrap` 在另一位置，产生顺序失败。
-
-后续修复时必须先决定哪个名称是最终标准，再同步修改：
-
-- `EditorBuildSettings.asset`
-- `CardContentBuildSceneOrder.cs`
-- Bootstrap Scene Builder
-- Network Scene Builder
-- Build Verifier
-- 相关 EditMode/PlayMode Tests
-
-不要只改其中一个文件。
+`Assets/CardContent/Editor/CardContentBuildSceneOrder.cs` 是 Editor 自动化、Scene Builder 和 Build Verifier 的唯一顺序来源，并与 `EditorBuildSettings.asset` 保持一致。当前不存在 disabled Scene，也不得恢复已废弃的旧卡图 Bootstrap 条目。Card Content Scene 不得再次移动；后续调整必须同时更新规范常量、Build Settings 和独立测试期望。
 
 ### 2.3 正常 Player 启动流程
 

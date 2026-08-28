@@ -736,7 +736,7 @@ git commit -m "feat: confirm manual phase advances"
 - Consumes: automatic `Start -> Draw` and unchanged command DTO types.
 - Produces: deterministic drivers that send ExtraDraw immediately after setup and after each End.
 
-- [ ] **Step 1: Add a failing Draw DTO assertion**
+- [x] **Step 1: Add a failing Draw DTO assertion**
 
 Round-trip a PlayerSnapshot with `UAPhase.Draw` and an ExtraDraw decision, then assert:
 
@@ -746,7 +746,7 @@ Assert.That(roundTripped.PendingDecision.Kind,
     Is.EqualTo(DecisionKind.ExtraDraw));
 ```
 
-- [ ] **Step 2: Run both focused suites and capture RED**
+- [x] **Step 2: Run both focused suites and capture RED**
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform EditMode -AssemblyNames FYP.UA.MatchCore.Tests
@@ -755,7 +755,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps
 
 Expected: drivers with explicit `p0-start` / `p1-start` commands fail because Draw already has a pending decision.
 
-- [ ] **Step 3: Remove obsolete Start advances**
+- [x] **Step 3: Remove obsolete Start advances**
 
 In `UALanFullMatchAcceptanceTests.cs` delete:
 
@@ -782,11 +782,11 @@ UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
 
 Do not alter tests intentionally constructing raw Start state.
 
-- [ ] **Step 4: Run focused suites and verify GREEN**
+- [x] **Step 4: Run focused suites and verify GREEN**
 
 Run the Step 2 commands. Expected: both assemblies pass with zero failures. Update only assertions encoding repeated Start; do not loosen privacy, reconnect, duplicate-command, card-rule, or combat assertions.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Stage only changed files from this task:
 

@@ -645,7 +645,6 @@ namespace FYP.UA.EditorTests
                 4401);
             MatchSetupEngine.DecideMulligan(state, new PlayerId(0), false);
             MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false);
-            UAPhaseEngine.Advance(state, state.ActivePlayer);
             UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
             UAPhaseEngine.Advance(state, state.ActivePlayer);
             return state;

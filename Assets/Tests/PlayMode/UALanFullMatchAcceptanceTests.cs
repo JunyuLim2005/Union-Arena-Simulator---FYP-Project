@@ -102,7 +102,6 @@ namespace FYP.UA.Networking.Tests
             FlushClientCommandAndHostOutput(FirstClientId);
             Assert.That(state.Revision, Is.EqualTo(2));
 
-            SubmitHost(new AdvancePhaseCommand(), "p0-start");
             SubmitHost(new DecideExtraDrawCommand(false), "p0-no-draw");
             SubmitHost(new AdvancePhaseCommand(), "p0-move-to-main");
             string baseId = HandId(0, "ACCEPT/RAID-BASE");
@@ -118,9 +117,18 @@ namespace FYP.UA.Networking.Tests
                 CardZone.EnergyLine), "p0-damage-one-energy");
             SubmitHost(new AdvancePhaseCommand(), "p0-main-to-attack");
             SubmitHost(new AdvancePhaseCommand(), "p0-skip-attack");
+            int playerOneHandBeforeDraw = state.Player(1).Hand.Count;
             SubmitHost(new AdvancePhaseCommand(), "p0-end-turn");
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.Player(1).Hand,
+                Has.Count.EqualTo(playerOneHandBeforeDraw + 1));
+            Assert.That(state.PendingDecision, Is.Not.Null);
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(1)));
 
-            SubmitClient(new AdvancePhaseCommand(), "p1-start");
             SubmitClient(new DecideExtraDrawCommand(false), "p1-no-draw");
             SubmitClient(new AdvancePhaseCommand(), "p1-move-to-main");
             string blockerId = HandId(1, "ACCEPT/NULLIFY-BLOCKER");
@@ -148,8 +156,17 @@ namespace FYP.UA.Networking.Tests
 
             SubmitClient(new AdvancePhaseCommand(), "p1-main-to-attack");
             SubmitClient(new AdvancePhaseCommand(), "p1-skip-attack");
+            int playerZeroHandBeforeDraw = state.Player(0).Hand.Count;
             SubmitClient(new AdvancePhaseCommand(), "p1-end-turn");
-            SubmitHost(new AdvancePhaseCommand(), "p0-second-start");
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.Player(0).Hand,
+                Has.Count.EqualTo(playerZeroHandBeforeDraw + 1));
+            Assert.That(state.PendingDecision, Is.Not.Null);
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(0)));
             SubmitHost(new DecideExtraDrawCommand(false),
                 "p0-second-no-draw");
             SubmitHost(new MoveCardsCommand(new[]

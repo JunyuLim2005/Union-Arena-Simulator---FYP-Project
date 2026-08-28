@@ -156,6 +156,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(decoded, Is.True);
             Assert.That(snapshot.MatchId, Is.EqualTo("match-☄"));
             Assert.That(snapshot.Revision, Is.EqualTo(12));
+            Assert.That(snapshot.Phase, Is.EqualTo(UAPhase.Draw));
             Assert.That(snapshot.Players[0].GeneratedEnergyTotal,
                 Is.EqualTo(7));
             Assert.That(snapshot.Players[0].Hand.Cards.Single().DefinitionId,
@@ -432,7 +433,7 @@ namespace FYP.UA.Networking.Tests
                         item.DefinitionId, item.DisplayText)));
 
             return new PlayerSnapshot("match-☄", 12, 3,
-                new PlayerId(0), UAPhase.Main, AttackStep.None,
+                new PlayerId(0), UAPhase.Draw, AttackStep.None,
                 MatchOutcome.InProgress, null, players,
                 new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
                     new PlayerId(0)), null, null, sessionSnapshot,

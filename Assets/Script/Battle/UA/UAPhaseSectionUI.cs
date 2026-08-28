@@ -7,6 +7,7 @@ public class UAPhaseSectionUI : MonoBehaviour
 {
     [SerializeField] private TMP_Text phaseText;
     [SerializeField] private Button nextPhaseButton;
+    private UAYesNoConfirmationDialog phaseConfirmationDialog;
 
     private void Start()
     {
@@ -37,12 +38,28 @@ public class UAPhaseSectionUI : MonoBehaviour
 
     private void OnNextPhaseClicked()
     {
-        var battleManager = FindFirstObjectByType<UABattleManager>();
+        if (phaseConfirmationDialog == null)
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            phaseConfirmationDialog = UAYesNoConfirmationDialog.Create(
+                host, "Phase Advance Confirmation");
+        }
+
+        phaseConfirmationDialog.Show(
+            "阶段确认", "是否前往下一个阶段？", "是", "否",
+            AdvanceConfirmed, null);
+    }
+
+    private void AdvanceConfirmed()
+    {
+        UABattleManager battleManager =
+            FindFirstObjectByType<UABattleManager>();
         if (battleManager != null &&
             battleManager.IsAuthoritativePresentation)
         {
-            battleManager.InputCommandAdapter
-                .RequestAdvancePhase();
+            battleManager.InputCommandAdapter.RequestAdvancePhase();
             return;
         }
 
@@ -50,19 +67,12 @@ public class UAPhaseSectionUI : MonoBehaviour
             return;
 
         UARuleManager.Instance.NextPhase();
-
         if (battleManager == null)
             return;
-
         if (UARuleManager.Instance.CurrentPhase == UAPhase.Draw)
-        {
             battleManager.DrawSingleCard();
-        }
-
         if (UARuleManager.Instance.CurrentPhase == UAPhase.End)
-        {
             battleManager.RefreshAllFieldCardsAtEndPhase();
-        }
     }
 
     private void Refresh(UAPhase phase)

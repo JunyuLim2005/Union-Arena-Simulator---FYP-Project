@@ -624,7 +624,7 @@ git commit -m "feat: prompt for ap draw during draw phase"
 - Consumes: `UAYesNoConfirmationDialog` and existing advance methods.
 - Produces: no new public API; a no choice emits no command and performs no legacy advance.
 
-- [ ] **Step 1: Write failing yes/no phase tests**
+- [x] **Step 1: Write failing yes/no phase tests**
 
 Rename the authoritative test to `AuthoritativePhaseButtonSendsOnlyAfterYesConfirmation`. Immediately after invoking `OnNextPhaseClicked`, assert `commands` is empty; then retrieve `phaseConfirmationDialog`, click yes, and expect one `AdvancePhaseCommand`.
 
@@ -649,11 +649,11 @@ public void PhaseAdvanceNoClosesDialogWithoutSendingCommand()
 }
 ```
 
-- [ ] **Step 2: Run PlayMode and verify RED**
+- [x] **Step 2: Run PlayMode and verify RED**
 
 Run Task 2 Step 2. Expected: advance is emitted immediately and the dialog field is absent.
 
-- [ ] **Step 3: Guard the unchanged advance body**
+- [x] **Step 3: Guard the unchanged advance body**
 
 Add:
 
@@ -709,11 +709,11 @@ private void AdvanceConfirmed()
 
 Do not create a server Pending Decision.
 
-- [ ] **Step 4: Run PlayMode and verify GREEN**
+- [x] **Step 4: Run PlayMode and verify GREEN**
 
 Run Task 2 Step 2. Expected: yes emits exactly one command; no emits none; existing UI tests pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add -- Assets/Script/Battle/UA/UAPhaseSectionUI.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs

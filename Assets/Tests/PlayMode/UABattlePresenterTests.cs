@@ -1835,7 +1835,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void AuthoritativePhaseButtonEmitsCommandWithoutLegacyAdvance()
+        public void AuthoritativePhaseButtonSendsOnlyAfterYesConfirmation()
         {
             Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
@@ -1862,6 +1862,12 @@ namespace FYP.UA.Networking.Tests
                 BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
                 phaseUi, null);
 
+            Assert.That(commands, Is.Empty);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(phaseUi,
+                    "phaseConfirmationDialog");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+
             Assert.That(commands, Has.Count.EqualTo(1));
             Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
             Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
@@ -1869,12 +1875,14 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void AuthoritativePhaseButtonEmitsAdvanceCommand()
+        public void PhaseAdvanceNoClosesDialogWithoutSendingCommand()
         {
             Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
             Assert.That(managerType, Is.Not.Null);
             Assert.That(phaseType, Is.Not.Null);
+            Assert.That(ruleType, Is.Not.Null);
             GameObject adapterObject = Track(new GameObject("phase-skip-adapter"));
             UAInputCommandAdapter adapter =
                 adapterObject.AddComponent<UAInputCommandAdapter>();
@@ -1883,12 +1891,10 @@ namespace FYP.UA.Networking.Tests
             GameObject managerObject = Track(new GameObject("battle-manager-skip"));
             Component manager = managerObject.AddComponent(managerType);
             SetField(manager, "inputCommandAdapter", adapter);
-            var extraDraw = new PendingDecisionSnapshot(
-                DecisionKind.ExtraDraw, new PlayerId(0));
-            var deck = new ZoneSnapshot(1, Array.Empty<CardSnapshot>());
-            adapter.ApplySnapshot(Snapshot(1,
-                Player(0, 3, 2, deck), Player(1),
-                UAPhase.Start, decision: extraDraw));
+            GameObject ruleObject = Track(new GameObject("rule-manager-skip"));
+            Component rule = ruleObject.AddComponent(ruleType);
+            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+                ?.GetValue(rule);
             GameObject phaseObject = Track(new GameObject("phase-ui-skip"));
             Component phaseUi = phaseObject.AddComponent(phaseType);
 
@@ -1896,8 +1902,15 @@ namespace FYP.UA.Networking.Tests
                 BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
                 phaseUi, null);
 
-            Assert.That(commands, Has.Count.EqualTo(1));
-            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(phaseUi,
+                    "phaseConfirmationDialog");
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+                Is.EqualTo(phaseBefore));
         }
 
         [UnityTest]

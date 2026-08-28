@@ -119,6 +119,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void BeginRecovery()
     {
+        extraDrawDialog?.Hide();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
     }

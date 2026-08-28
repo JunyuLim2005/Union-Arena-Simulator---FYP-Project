@@ -667,6 +667,39 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.gameObject.activeSelf, Is.True);
         }
 
+        [Test]
+        public void BeginRecoveryHidesExtraDrawPromptUntilRecoverySnapshot()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            PlayerSnapshot snapshot = Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw);
+            fixture.Presenter.ApplySnapshot(snapshot);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            fixture.Presenter.BeginRecovery();
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(snapshot);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
         {

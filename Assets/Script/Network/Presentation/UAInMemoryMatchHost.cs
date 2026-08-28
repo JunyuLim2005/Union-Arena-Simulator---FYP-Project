@@ -73,7 +73,7 @@ public sealed class UAInMemoryMatchHost : MonoBehaviour
             return Failure(commandFailure);
 
         if (!Local(() => inputAdapter.RequestAdvancePhase()) ||
-            !Local(() => inputAdapter.RequestDraw()) ||
+            !Local(() => inputAdapter.RequestExtraDraw(true)) ||
             !Local(() => inputAdapter.RequestAdvancePhase()))
             return Failure(commandFailure);
 
@@ -101,7 +101,7 @@ public sealed class UAInMemoryMatchHost : MonoBehaviour
             return Failure(commandFailure);
 
         if (!Local(() => inputAdapter.RequestAdvancePhase()) ||
-            !Local(() => inputAdapter.RequestDraw()))
+            !Local(() => inputAdapter.RequestExtraDraw(true)))
             return Failure(commandFailure);
         if (!Local(() => inputAdapter.ReportDropIntent(
                 "instance:" + opening[0], CardZone.EnergyLine)) ||

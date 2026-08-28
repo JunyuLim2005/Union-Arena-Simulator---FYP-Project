@@ -71,8 +71,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
-    private bool canApDrawCard;
-    private Button wiredApDrawCardButton;
+    private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
@@ -98,15 +97,14 @@ public sealed class UABattlePresenter : MonoBehaviour
             opponentZonePanel =
                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
         UpdatePassBlock(snapshot: null);
-        UpdateApDrawCardButton(snapshot: null);
+        if (apDrawCardButton != null)
+            apDrawCardButton.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
     {
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
-        if (wiredApDrawCardButton != null)
-            wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
     }
 
     public void ApplySnapshot(PlayerSnapshot snapshot)
@@ -186,7 +184,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
         UpdatePassBlock(snapshot);
-        UpdateApDrawCardButton(snapshot);
+        UpdateExtraDrawDialog(snapshot);
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
@@ -200,6 +198,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ResetForNewMatch()
     {
         effectSessionPresenter?.ResetForNewMatch();
+        extraDrawDialog?.Hide();
         foreach (GameObject visual in visuals.Values
             .Where(item => item != null).Distinct())
         {
@@ -579,37 +578,40 @@ public sealed class UABattlePresenter : MonoBehaviour
             inputAdapter?.RequestPassBlock();
     }
 
-    private void UpdateApDrawCardButton(PlayerSnapshot snapshot)
+    private void UpdateExtraDrawDialog(PlayerSnapshot snapshot)
     {
-        if (wiredApDrawCardButton != apDrawCardButton)
-        {
-            if (wiredApDrawCardButton != null)
-                wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
-            wiredApDrawCardButton = apDrawCardButton;
-            if (wiredApDrawCardButton != null)
-                wiredApDrawCardButton.onClick.AddListener(HandleApDrawCard);
-        }
+        if (apDrawCardButton != null)
+            apDrawCardButton.gameObject.SetActive(false);
 
-        PlayerStateSnapshot local = snapshot == null
-            ? null
-            : snapshot.Players.FirstOrDefault(item =>
-                item.Id.Value == localPlayerSeat);
-        canApDrawCard = snapshot != null &&
+        bool shouldShow = snapshot != null &&
             snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.Phase == UAPhase.Draw &&
             snapshot.PendingDecision != null &&
             snapshot.PendingDecision.Kind == DecisionKind.ExtraDraw &&
-            snapshot.PendingDecision.Player.Value == localPlayerSeat &&
-            local != null &&
-            local.AvailableActionPoints >= 1 &&
-            local.Deck.Count > 0;
-        if (apDrawCardButton != null)
-            apDrawCardButton.interactable = canApDrawCard;
-    }
+            snapshot.PendingDecision.Player.Value == localPlayerSeat;
+        if (!shouldShow)
+        {
+            extraDrawDialog?.Hide();
+            return;
+        }
 
-    private void HandleApDrawCard()
-    {
-        if (canApDrawCard)
-            inputAdapter?.RequestDraw();
+        if (extraDrawDialog == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ??
+                GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            extraDrawDialog = UAYesNoConfirmationDialog.Create(
+                host, "AP Draw Confirmation");
+        }
+
+        extraDrawDialog.Show(
+            "AP 抽卡",
+            "是否要支付 1 AP 额外抽 1 张牌？",
+            "是", "否",
+            () => inputAdapter?.RequestExtraDraw(true),
+            () => inputAdapter?.RequestExtraDraw(false));
     }
 
     private void UpdateMulliganDialog(PlayerSnapshot snapshot)

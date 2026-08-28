@@ -42,7 +42,7 @@ public class UAPhaseSectionUI : MonoBehaviour
             battleManager.IsAuthoritativePresentation)
         {
             battleManager.InputCommandAdapter
-                .RequestAdvancePhaseSkippingExtraDraw();
+                .RequestAdvancePhase();
             return;
         }
 

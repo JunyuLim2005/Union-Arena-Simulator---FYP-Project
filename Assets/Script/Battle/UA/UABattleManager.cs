@@ -41,7 +41,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             if (Input.GetKeyDown(KeyCode.Return))
                 inputCommandAdapter.RequestInitialization();
             if (Input.GetKeyDown(KeyCode.Space))
-                inputCommandAdapter.RequestDraw();
+                inputCommandAdapter.RequestExtraDraw(true);
             return;
         }
 
@@ -201,7 +201,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     {
         if (IsAuthoritativePresentation)
         {
-            inputCommandAdapter.RequestDraw();
+            inputCommandAdapter.RequestExtraDraw(true);
             return;
         }
 

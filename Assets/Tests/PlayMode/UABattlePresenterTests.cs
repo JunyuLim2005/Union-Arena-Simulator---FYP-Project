@@ -565,54 +565,106 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void ApDrawCardButtonEmitsOnlyDuringLocalExtraDrawWindow()
+        public void LocalExtraDrawShowsPromptAndYesEmitsDrawCommand()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             GameObject buttonObject = Track(new GameObject("AP Draw Button",
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
                 typeof(Button)));
-            Button drawButton = buttonObject.GetComponent<Button>();
+            Button legacyButton = buttonObject.GetComponent<Button>();
             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
                 .AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
             adapter.Configure(commands.Add, 0);
             SetField(fixture.Presenter, "inputAdapter", adapter);
-            SetField(fixture.Presenter, "apDrawCardButton", drawButton);
+            SetField(fixture.Presenter, "apDrawCardButton", legacyButton);
 
             var extraDraw = new PendingDecisionSnapshot(
                 DecisionKind.ExtraDraw, new PlayerId(0));
-            var deck = new ZoneSnapshot(20, Array.Empty<CardSnapshot>());
             fixture.Presenter.ApplySnapshot(Snapshot(1,
-                Player(0, 3, 2, deck), Player(1), UAPhase.Start,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
                 decision: extraDraw));
-            Assert.That(drawButton.interactable, Is.True);
-            drawButton.onClick.Invoke();
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(legacyButton.gameObject.activeSelf, Is.False);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
             Assert.That(commands, Has.Count.EqualTo(1));
             Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
             Assert.That(((DecideExtraDrawCommand)commands[0]).Draw, Is.True);
-            commands.Clear();
+        }
 
-            fixture.Presenter.ApplySnapshot(Snapshot(2,
-                Player(0, 3, 2, deck), Player(1), UAPhase.Main));
-            Assert.That(drawButton.interactable, Is.False);
-            drawButton.onClick.Invoke();
-            Assert.That(commands, Is.Empty);
+        [Test]
+        public void LocalExtraDrawPromptNoEmitsSkipCommand()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
 
-            fixture.Presenter.ApplySnapshot(Snapshot(3,
-                Player(0, 3, 0, deck), Player(1), UAPhase.Start,
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
                 decision: extraDraw));
-            Assert.That(drawButton.interactable, Is.False,
-                "Extra draw must be disabled without 1 AP.");
 
-            var emptyDeck = new ZoneSnapshot(0,
-                Array.Empty<CardSnapshot>());
-            fixture.Presenter.ApplySnapshot(Snapshot(4,
-                Player(0, 3, 2, emptyDeck), Player(1), UAPhase.Start,
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw, Is.False);
+        }
+
+        [Test]
+        public void OpponentExtraDrawDoesNotShowActionablePrompt()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var localDecision = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: localDecision));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+
+            var opponentDecision = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(1));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1), UAPhase.Draw, decision: opponentDecision));
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void RecoverySnapshotRestoresLocalExtraDrawPrompt()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Move));
+            fixture.Presenter.BeginRecovery();
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
                 decision: extraDraw));
-            Assert.That(drawButton.interactable, Is.False,
-                "Extra draw must be disabled when the deck is empty.");
-            drawButton.onClick.Invoke();
-            Assert.That(commands, Is.Empty);
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
         }
 
         [UnityTest]
@@ -951,7 +1003,7 @@ namespace FYP.UA.Networking.Tests
             adapter.ApplySnapshot(canonical);
 
             adapter.RequestInitialization();
-            adapter.RequestDraw();
+            adapter.RequestExtraDraw(true);
             adapter.RequestPlayCharacter("hand-1", CardZone.FrontLine);
             adapter.RequestRaid("raid-1", "target-1");
             adapter.RequestMove("move-1", CardZone.EnergyLine);
@@ -988,28 +1040,24 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void NextPhaseSkipsLocalExtraDrawWithSingleCommand()
+        public void InputAdapterEmitsBothExtraDrawChoices()
         {
-            GameObject owner = Track(new GameObject("adapter-skip-extra"));
+            GameObject owner = Track(new GameObject("adapter-extra-draw"));
             UAInputCommandAdapter adapter =
                 owner.AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
             adapter.Configure(commands.Add, configuredLocalSeat: 1);
-            var extraDraw = new PendingDecisionSnapshot(
-                DecisionKind.ExtraDraw, new PlayerId(1));
-            var deck = new ZoneSnapshot(1, Array.Empty<CardSnapshot>());
-            adapter.ApplySnapshot(Snapshot(8,
-                Player(0, 3, 2),
-                Player(1, 4, 3, deck),
-                UAPhase.Start,
-                decision: extraDraw));
 
-            adapter.RequestAdvancePhaseSkippingExtraDraw();
+            adapter.RequestExtraDraw(true);
+            adapter.RequestExtraDraw(false);
 
-            Assert.That(commands, Has.Count.EqualTo(1));
-            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
-            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw,
-                Is.False);
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(commands.OfType<DecideExtraDrawCommand>()
+                .Select(command => command.Draw), Is.EqualTo(new[]
+                {
+                    true,
+                    false
+                }));
         }
 
         [Test]
@@ -1788,7 +1836,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void AuthoritativePhaseButtonSkipsLocalExtraDrawWithoutLegacyAdvance()
+        public void AuthoritativePhaseButtonEmitsAdvanceCommand()
         {
             Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
@@ -1816,9 +1864,7 @@ namespace FYP.UA.Networking.Tests
                 phaseUi, null);
 
             Assert.That(commands, Has.Count.EqualTo(1));
-            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
-            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw,
-                Is.False);
+            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
         }
 
         [UnityTest]

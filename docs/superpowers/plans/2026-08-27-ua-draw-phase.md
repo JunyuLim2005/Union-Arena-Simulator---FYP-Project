@@ -499,7 +499,7 @@ Unity must generate the `.meta` during test import; do not hand-author a GUID.
 - Consumes: `UAYesNoConfirmationDialog` and `PlayerSnapshot.PendingDecision`.
 - Produces: `public void UAInputCommandAdapter.RequestExtraDraw(bool draw)`.
 
-- [ ] **Step 1: Write failing prompt tests**
+- [x] **Step 1: Write failing prompt tests**
 
 Replace `ApDrawCardButtonEmitsOnlyDuringLocalExtraDrawWindow` with a test that applies a local `UAPhase.Draw` snapshot and asserts the legacy button is inactive and `extraDrawDialog` is visible:
 
@@ -534,11 +534,11 @@ adapter.RequestExtraDraw(false);
 
 Assert the two command payloads contain true and false.
 
-- [ ] **Step 2: Run PlayMode and verify RED**
+- [x] **Step 2: Run PlayMode and verify RED**
 
 Run Task 2 Step 2. Expected: `RequestExtraDraw(bool)` and `extraDrawDialog` are absent, and the button is not hidden.
 
-- [ ] **Step 3: Simplify the adapter API**
+- [x] **Step 3: Simplify the adapter API**
 
 Replace the old AP draw methods with:
 
@@ -551,7 +551,7 @@ public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
 
 Keep only one `RequestAdvancePhase` declaration.
 
-- [ ] **Step 4: Drive the prompt from snapshots**
+- [x] **Step 4: Drive the prompt from snapshots**
 
 In `UABattlePresenter`, remove `canApDrawCard`, `wiredApDrawCardButton`, listener cleanup, and `HandleApDrawCard`. Keep the serialized button field for scene compatibility and add:
 
@@ -601,11 +601,11 @@ private void UpdateExtraDrawDialog(PlayerSnapshot snapshot)
 
 Call it from `ApplySnapshot` and call `extraDrawDialog?.Hide()` in `ResetForNewMatch`.
 
-- [ ] **Step 5: Run PlayMode and verify GREEN**
+- [x] **Step 5: Run PlayMode and verify GREEN**
 
 Run Task 2 Step 2. Expected: AP prompt, adapter, and recovery tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add -- Assets/Script/Network/Presentation/UAInputCommandAdapter.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs

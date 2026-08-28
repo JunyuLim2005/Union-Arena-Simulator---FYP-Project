@@ -96,7 +96,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void RequestInitialization(bool redraw = false) =>
         Emit(new DecideMulliganCommand(redraw));
 
-    public void RequestDraw() => Emit(new DecideExtraDrawCommand(true));
+    public void RequestExtraDraw(bool draw) =>
+        Emit(new DecideExtraDrawCommand(draw));
 
     public void RequestPlayCharacter(string instanceId, CardZone targetZone,
         string replacementInstanceId = null, int targetSlot = -1) =>
@@ -124,20 +125,6 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             replacementInstanceIds));
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
-
-    public void RequestAdvancePhaseSkippingExtraDraw()
-    {
-        PendingDecisionSnapshot decision = currentSnapshot?.PendingDecision;
-        if (decision != null &&
-            decision.Kind == DecisionKind.ExtraDraw &&
-            decision.Player == LocalPlayer)
-        {
-            Emit(new DecideExtraDrawCommand(false));
-            return;
-        }
-
-        Emit(new AdvancePhaseCommand());
-    }
 
     public void RequestAttack(string instanceId) =>
         Emit(new DeclareAttackCommand(instanceId));

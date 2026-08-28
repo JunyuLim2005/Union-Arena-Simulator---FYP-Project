@@ -70,7 +70,10 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (disposed)
             return;
         presenter.ApplyEvents(events ?? Array.Empty<MatchEvent>());
-        presenter.ApplySnapshot(snapshot);
+        if (hasSnapshot)
+            presenter.ApplySnapshot(snapshot);
+        else
+            presenter.ApplyRecoverySnapshot(snapshot);
         hasSnapshot = true;
         if (!coordinator.IsMatchPaused &&
             !coordinator.IsMatchEndedSafely)

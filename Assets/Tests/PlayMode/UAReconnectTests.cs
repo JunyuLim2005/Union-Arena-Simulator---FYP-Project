@@ -650,6 +650,73 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BattleBindingInitialHydrationPreservesLaterRecoveryLatch()
+        {
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.StartClient("127.0.0.1", 7777);
+            GameObject canvasObject = Track(new GameObject(
+                "binding-hydration-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            GameObject owner = Track(new GameObject("binding-hydration"));
+            owner.transform.SetParent(canvasObject.transform, false);
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            FieldInfo presenterAdapter = typeof(UABattlePresenter).GetField(
+                "inputAdapter", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(presenterAdapter, Is.Not.Null);
+            presenterAdapter.SetValue(presenter, adapter);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), presenter, adapter, effect, null, _ => { });
+            PlayerSnapshot initial = ExtraDrawSnapshot(1);
+
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                initial, new PlayerId(0), Array.Empty<MatchEvent>()));
+
+            UAYesNoConfirmationDialog dialog = canvasObject
+                .GetComponentInChildren<UAYesNoConfirmationDialog>(true);
+            Assert.That(dialog, Is.Not.Null);
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "The first ordinary snapshot must complete initial hydration.");
+            Assert.That(adapter.InputEnabled, Is.True);
+            YesButton(dialog).onClick.Invoke();
+            AssertExtraDrawCommand(transport.ClientCommands);
+            transport.ClientCommands.Clear();
+
+            PlayerSnapshot beforePause = ExtraDrawSnapshot(2);
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                beforePause, new PlayerId(0), Array.Empty<MatchEvent>()));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Grant(new string('f', 32)));
+            transport.Disconnect(0);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            PlayerSnapshot duringPause = ExtraDrawSnapshot(3);
+            byte[] duringPausePayload = NetworkDtoMapper.SerializeSnapshot(
+                duringPause, new PlayerId(0), Array.Empty<MatchEvent>());
+            transport.ReceiveSnapshot(duringPausePayload);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Ordinary snapshots after hydration cannot end recovery.");
+            YesButton(dialog).onClick.Invoke();
+            Assert.That(transport.ClientCommands, Is.Empty);
+
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Recovery(duringPausePayload));
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(adapter.InputEnabled, Is.True);
+            YesButton(dialog).onClick.Invoke();
+            AssertExtraDrawCommand(transport.ClientCommands);
+        }
+
+        [Test]
         public void BattleBindingIgnoresCoordinatorCallbacksAfterDispose()
         {
             MatchState state = CreateState();
@@ -694,6 +761,42 @@ namespace FYP.UA.Networking.Tests
                     [definition.CardId] = definition
                 }, "reconnect-test");
             return MatchSetupEngine.Create("reconnect-match", deck, deck, 1515);
+        }
+
+        private static PlayerSnapshot ExtraDrawSnapshot(long revision)
+        {
+            var empty = new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+            PlayerStateSnapshot Player(int seat) => new PlayerStateSnapshot(
+                new PlayerId(seat), 3, 2, 0, 1, empty, empty, empty, empty,
+                empty, empty, empty, empty);
+            return new PlayerSnapshot("binding-hydration", revision, 1,
+                new PlayerId(0), UAPhase.Draw, AttackStep.None,
+                MatchOutcome.InProgress, null,
+                new[] { Player(0), Player(1) },
+                new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(0)), null, null, null,
+                Array.Empty<TimedEffectSnapshot>(),
+                Array.Empty<RevealedIdentitySnapshot>(),
+                Array.Empty<PlayerSnapshotEvent>());
+        }
+
+        private static UnityEngine.UI.Button YesButton(
+            UAYesNoConfirmationDialog dialog)
+        {
+            return dialog.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+                .Single(button => button.name == "Yes Button");
+        }
+
+        private static void AssertExtraDrawCommand(
+            IReadOnlyList<byte[]> commands)
+        {
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(commands[0],
+                out MatchCommandEnvelope envelope), Is.True);
+            Assert.That(envelope.Command,
+                Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)envelope.Command).Draw,
+                Is.True);
         }
 
         private static byte[] Command(MatchState state, string actionId,
@@ -800,6 +903,8 @@ namespace FYP.UA.Networking.Tests
                 ClientDisconnected?.Invoke(clientId);
             public void ReceiveCommand(ulong clientId, byte[] payload) =>
                 CommandReceived?.Invoke(clientId, payload);
+            public void ReceiveSnapshot(byte[] payload) =>
+                SnapshotReceived?.Invoke(ServerClientId, payload);
             public void ReceiveReconnect(ulong clientId,
                 UAReconnectMessage message) =>
                 ReconnectMessageReceived?.Invoke(clientId, message);

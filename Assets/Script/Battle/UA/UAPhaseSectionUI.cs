@@ -34,6 +34,27 @@ public class UAPhaseSectionUI : MonoBehaviour
         {
             nextPhaseButton.onClick.RemoveListener(OnNextPhaseClicked);
         }
+
+        DestroyPhaseConfirmationDialog();
+    }
+
+    private void OnDisable()
+    {
+        phaseConfirmationDialog?.Hide();
+    }
+
+    private void DestroyPhaseConfirmationDialog()
+    {
+        if (phaseConfirmationDialog == null)
+            return;
+
+        phaseConfirmationDialog.Hide();
+        GameObject ownedDialog = phaseConfirmationDialog.gameObject;
+        phaseConfirmationDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
     }
 
     private void OnNextPhaseClicked()

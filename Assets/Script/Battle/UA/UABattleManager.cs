@@ -40,8 +40,6 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         {
             if (Input.GetKeyDown(KeyCode.Return))
                 inputCommandAdapter.RequestInitialization();
-            if (Input.GetKeyDown(KeyCode.Space))
-                inputCommandAdapter.RequestExtraDraw(true);
             return;
         }
 
@@ -200,10 +198,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     public void DrawSingleCard()
     {
         if (IsAuthoritativePresentation)
-        {
-            inputCommandAdapter.RequestExtraDraw(true);
             return;
-        }
 
         if (topDeckTransaction != null &&
             topDeckTransaction.HasActiveSession)

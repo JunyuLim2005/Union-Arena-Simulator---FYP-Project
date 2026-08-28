@@ -701,6 +701,66 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator PersistentCanvasExtraDrawDialogFollowsPresenterLifecycle()
+        {
+            GameObject canvasObject = Track(new GameObject("persistent-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            GameObject unrelated = new GameObject("unrelated-canvas-ui");
+            unrelated.transform.SetParent(canvasObject.transform, false);
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.transform.SetParent(canvasObject.transform, false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.transform.parent,
+                Is.SameAs(canvasObject.transform));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            fixture.Presenter.gameObject.SetActive(false);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty,
+                "Disabling the owner must clear the detached dialog callback.");
+
+            fixture.Presenter.gameObject.SetActive(true);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw));
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "A later authoritative snapshot must restore the prompt.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            UnityEngine.Object.Destroy(fixture.Presenter.gameObject);
+            yield return null;
+
+            Assert.That(dialog == null, Is.True,
+                "Destroying the owner must destroy its detached dialog only.");
+            Assert.That(unrelated, Is.Not.Null);
+            Assert.That(unrelated.activeSelf, Is.True);
+            Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -1911,6 +1971,89 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.gameObject.activeSelf, Is.False);
             Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
                 Is.EqualTo(phaseBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator PersistentCanvasPhaseDialogFollowsSectionLifecycle()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            Assert.That(phaseType, Is.Not.Null);
+            GameObject canvasObject = Track(new GameObject("phase-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            GameObject unrelated = new GameObject("unrelated-phase-ui");
+            unrelated.transform.SetParent(canvasObject.transform, false);
+            GameObject adapterObject = Track(new GameObject("lifecycle-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            GameObject managerObject = Track(new GameObject("lifecycle-manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            GameObject phaseObject = new GameObject("lifecycle-phase-ui");
+            phaseObject.transform.SetParent(canvasObject.transform, false);
+            Component phaseUi = phaseObject.AddComponent(phaseType);
+
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(phaseUi,
+                    "phaseConfirmationDialog");
+            Assert.That(dialog.transform.parent,
+                Is.SameAs(canvasObject.transform));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            phaseObject.SetActive(false);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty,
+                "Disabling the section must clear the detached dialog callback.");
+
+            phaseObject.SetActive(true);
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "Re-enabling the section must allow a fresh prompt.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            UnityEngine.Object.Destroy(phaseObject);
+            yield return null;
+
+            Assert.That(dialog == null, Is.True,
+                "Destroying the section must destroy its detached dialog only.");
+            Assert.That(unrelated, Is.Not.Null);
+            Assert.That(unrelated.activeSelf, Is.True);
+            Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void AuthoritativeDrawSingleCardDoesNotEmitCommand()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            GameObject adapterObject = Track(new GameObject("draw-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            GameObject managerObject = Track(new GameObject("draw-manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+
+            managerType.GetMethod("DrawSingleCard")?.Invoke(manager, null);
+
+            Assert.That(commands, Is.Empty,
+                "Authoritative draw requires an explicit dialog decision.");
         }
 
         [UnityTest]

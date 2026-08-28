@@ -105,6 +105,26 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+        DestroyExtraDrawDialog();
+    }
+
+    private void OnDisable()
+    {
+        extraDrawDialog?.Hide();
+    }
+
+    private void DestroyExtraDrawDialog()
+    {
+        if (extraDrawDialog == null)
+            return;
+
+        extraDrawDialog.Hide();
+        GameObject ownedDialog = extraDrawDialog.gameObject;
+        extraDrawDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
     }
 
     public void ApplySnapshot(PlayerSnapshot snapshot)

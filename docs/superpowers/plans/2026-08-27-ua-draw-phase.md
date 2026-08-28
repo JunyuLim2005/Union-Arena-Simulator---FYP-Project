@@ -758,6 +758,10 @@ Expected: drivers with explicit `p0-start` / `p1-start` commands fail because Dr
 Task 5 execution note: per user instruction, the broad assembly commands above
 were deferred to final verification. Exact affected filters produced LAN RED
 0/1; the Draw DTO assertion passed 1/1 on existing generic codec support.
+The RED filter was
+`FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests.AllowedInjectedSocketSeamCompletesFaultedLanMatch`;
+the DTO filter was
+`FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.SnapshotRoundTripPreservesSafePublicAndOpaqueData`.
 
 - [x] **Step 3: Remove obsolete Start advances**
 
@@ -793,6 +797,10 @@ Run the Step 2 commands. Expected: both assemblies pass with zero failures. Upda
 Task 5 execution note: GREEN used exact affected filters only: PlayMode 2/2
 and relevant EditMode fixtures 43/43. The full MatchCore and Networking
 assemblies remain deferred to final verification.
+The GREEN PlayMode filter was
+`FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.SnapshotRoundTripPreservesSafePublicAndOpaqueData;FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests.AllowedInjectedSocketSeamCompletesFaultedLanMatch`;
+the GREEN EditMode filter was
+`FYP.UA.MatchCore.Tests.MatchCommandProcessorTests;FYP.UA.MatchCore.Tests.PlayAndMovementTests;FYP.UA.EditorTests.UACardCatalogAdapterIntegrationTests`.
 
 - [x] **Step 5: Commit**
 

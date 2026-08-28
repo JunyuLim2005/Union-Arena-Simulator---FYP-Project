@@ -69,6 +69,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private int eventIndex = -1;
     private string currentMatchId;
     private PlayerSnapshot latestAcceptedSnapshot;
+    private bool recoveryInProgress;
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
@@ -116,7 +117,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnEnable()
     {
-        if (latestAcceptedSnapshot != null)
+        if (!recoveryInProgress && latestAcceptedSnapshot != null)
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
     }
 
@@ -146,6 +147,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void BeginRecovery()
     {
+        recoveryInProgress = true;
         extraDrawDialog?.Hide();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
@@ -212,6 +214,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
         UpdatePassBlock(snapshot);
+        if (recovery)
+            recoveryInProgress = false;
         UpdateExtraDrawDialog(snapshot);
         inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
@@ -248,6 +252,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         eventRevision = -1;
         eventIndex = -1;
         latestAcceptedSnapshot = null;
+        recoveryInProgress = false;
         SetText(eventLogText, string.Empty);
         SetText(matchStatusText, string.Empty);
     }
@@ -612,7 +617,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (apDrawCardButton != null)
             apDrawCardButton.gameObject.SetActive(false);
-        if (!isActiveAndEnabled)
+        if (!isActiveAndEnabled || recoveryInProgress)
         {
             extraDrawDialog?.Hide();
             return;

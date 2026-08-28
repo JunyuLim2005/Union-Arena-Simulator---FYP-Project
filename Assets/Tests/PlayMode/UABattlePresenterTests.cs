@@ -700,6 +700,73 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.gameObject.activeSelf, Is.True);
         }
 
+        [Test]
+        public void RecoveryKeepsPromptHiddenUntilAcceptedRecoverySnapshot()
+        {
+            GameObject canvasObject = Track(new GameObject(
+                "recovery-presenter-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.transform.SetParent(canvasObject.transform, false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            PlayerSnapshot initial = Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw);
+            PlayerSnapshot latest = Snapshot(3,
+                Player(0, 3, 2, new ZoneSnapshot(19,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw);
+            PlayerSnapshot older = Snapshot(2,
+                Player(0), Player(1), UAPhase.Move);
+
+            fixture.Presenter.ApplySnapshot(initial);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            fixture.Presenter.BeginRecovery();
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            fixture.Presenter.enabled = false;
+            fixture.Presenter.enabled = true;
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Re-enabling the presenter must not end recovery.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplySnapshot(latest);
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Ordinary snapshots may be retained but cannot end recovery.");
+            Assert.That(adapter.InputEnabled, Is.False);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplySnapshot(older);
+            fixture.Presenter.ApplyRecoverySnapshot(older);
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "A rejected recovery snapshot must not end recovery.");
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(latest);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(adapter.InputEnabled, Is.True);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator PersistentCanvasExtraDrawDialogFollowsPresenterLifecycle()
         {

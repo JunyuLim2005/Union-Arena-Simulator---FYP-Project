@@ -760,6 +760,58 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands, Has.Count.EqualTo(1));
         }
 
+        [Test]
+        public void DisabledPresenterRetainsLatestExtraDrawUntilReenabled()
+        {
+            GameObject canvasObject = Track(new GameObject(
+                "disabled-presenter-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.transform.SetParent(canvasObject.transform, false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var extraDraw = new PendingDecisionSnapshot(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, 3, 2, new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            fixture.Presenter.enabled = false;
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, 3, 2, new ZoneSnapshot(19,
+                    Array.Empty<CardSnapshot>())), Player(1), UAPhase.Draw,
+                decision: extraDraw));
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "A disabled component must not show its detached dialog.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty,
+                "A disabled update must not restore a stale callback.");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0), Player(1), UAPhase.Move));
+            fixture.Presenter.enabled = true;
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "OnEnable must restore the latest accepted pending decision.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)commands[0]).Draw, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator NewMatchResetsSnapshotEventAndVisualCursors()
         {
@@ -2034,6 +2086,64 @@ namespace FYP.UA.Networking.Tests
             Assert.That(unrelated, Is.Not.Null);
             Assert.That(unrelated.activeSelf, Is.True);
             Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void DisabledPhaseSectionIgnoresConfirmationIntentUntilReenabled()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            Assert.That(phaseType, Is.Not.Null);
+            Assert.That(ruleType, Is.Not.Null);
+            GameObject canvasObject = Track(new GameObject(
+                "disabled-phase-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            GameObject adapterObject = Track(new GameObject(
+                "disabled-phase-adapter"));
+            UAInputCommandAdapter adapter =
+                adapterObject.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            GameObject managerObject = Track(new GameObject(
+                "disabled-phase-manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            GameObject ruleObject = Track(new GameObject(
+                "disabled-phase-rule"));
+            Component rule = ruleObject.AddComponent(ruleType);
+            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+                ?.GetValue(rule);
+            GameObject phaseObject = new GameObject("disabled-phase-ui");
+            phaseObject.transform.SetParent(canvasObject.transform, false);
+            Component phaseUi = phaseObject.AddComponent(phaseType);
+
+            ((Behaviour)phaseUi).enabled = false;
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+
+            Assert.That(GetField<UAYesNoConfirmationDialog>(phaseUi,
+                "phaseConfirmationDialog"), Is.Null);
+            Assert.That(commands, Is.Empty);
+            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+                Is.EqualTo(phaseBefore));
+
+            ((Behaviour)phaseUi).enabled = true;
+            phaseType.GetMethod("OnNextPhaseClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                phaseUi, null);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(phaseUi,
+                    "phaseConfirmationDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
+            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+                Is.EqualTo(phaseBefore));
         }
 
         [Test]

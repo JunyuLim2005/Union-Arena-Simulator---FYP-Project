@@ -68,6 +68,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private long eventRevision = -1;
     private int eventIndex = -1;
     private string currentMatchId;
+    private PlayerSnapshot latestAcceptedSnapshot;
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
@@ -111,6 +112,12 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void OnDisable()
     {
         extraDrawDialog?.Hide();
+    }
+
+    private void OnEnable()
+    {
+        if (latestAcceptedSnapshot != null)
+            UpdateExtraDrawDialog(latestAcceptedSnapshot);
     }
 
     private void DestroyExtraDrawDialog()
@@ -214,6 +221,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             effectSessionPresenter?.SetInteractionEnabled(true);
             inputAdapter?.SetInputEnabled(true);
         }
+        latestAcceptedSnapshot = snapshot;
     }
 
     private void ResetForNewMatch()
@@ -239,6 +247,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         snapshotRevision = -1;
         eventRevision = -1;
         eventIndex = -1;
+        latestAcceptedSnapshot = null;
         SetText(eventLogText, string.Empty);
         SetText(matchStatusText, string.Empty);
     }
@@ -603,6 +612,11 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (apDrawCardButton != null)
             apDrawCardButton.gameObject.SetActive(false);
+        if (!isActiveAndEnabled)
+        {
+            extraDrawDialog?.Hide();
+            return;
+        }
 
         bool shouldShow = snapshot != null &&
             snapshot.Outcome == MatchOutcome.InProgress &&

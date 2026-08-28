@@ -59,6 +59,9 @@ public class UAPhaseSectionUI : MonoBehaviour
 
     private void OnNextPhaseClicked()
     {
+        if (!isActiveAndEnabled)
+            return;
+
         if (phaseConfirmationDialog == null)
         {
             Canvas canvas = GetComponentInParent<Canvas>() ??

@@ -286,7 +286,7 @@ git commit -m "feat: make draw the playable turn start"
 **Interfaces:**
 - Produces: `Create(Transform host, string objectName)`, `Show(string title, string description, string yesCaption, string noCaption, Action onYes, Action onNo)`, and `Hide()`.
 
-- [ ] **Step 1: Write the failing dialog test**
+- [x] **Step 1: Write the failing dialog test**
 
 ```csharp
 [Test]
@@ -317,7 +317,7 @@ public void YesNoDialogInvokesOnlyTheChosenCallbackAndCloses()
 }
 ```
 
-- [ ] **Step 2: Run PlayMode and verify RED**
+- [x] **Step 2: Run PlayMode and verify RED**
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests
@@ -325,7 +325,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps
 
 Expected: compilation failure because `UAYesNoConfirmationDialog` does not exist.
 
-- [ ] **Step 3: Implement the dialog lifecycle**
+- [x] **Step 3: Implement the dialog lifecycle**
 
 Create `UAYesNoConfirmationDialog.cs` with:
 
@@ -473,11 +473,11 @@ private static Button CreateButton(Transform parent, string name,
 }
 ```
 
-- [ ] **Step 4: Run PlayMode and verify GREEN**
+- [x] **Step 4: Run PlayMode and verify GREEN**
 
 Run the Step 2 command. Expected: dialog test and existing networking tests pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add -- Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs.meta Assets/Tests/PlayMode/UABattlePresenterTests.cs

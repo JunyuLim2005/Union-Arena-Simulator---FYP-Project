@@ -46,6 +46,33 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void YesNoDialogInvokesOnlyTheChosenCallbackAndCloses()
+        {
+            GameObject host = Track(new GameObject("dialog-host",
+                typeof(RectTransform)));
+            UAYesNoConfirmationDialog dialog =
+                UAYesNoConfirmationDialog.Create(host.transform, "Confirmation");
+            int yesCount = 0;
+            int noCount = 0;
+
+            dialog.Show("阶段确认", "是否前往下一个阶段？", "是", "否",
+                () => yesCount++, () => noCount++);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+
+            Assert.That(yesCount, Is.EqualTo(1));
+            Assert.That(noCount, Is.Zero);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            dialog.Show("阶段确认", "是否前往下一个阶段？", "是", "否",
+                () => yesCount++, () => noCount++);
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+
+            Assert.That(yesCount, Is.EqualTo(1));
+            Assert.That(noCount, Is.EqualTo(1));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
         public void NewRevisionReusesMovesAndRemovesVisualCards()
         {
             PresenterFixture fixture = CreatePresenterFixture();

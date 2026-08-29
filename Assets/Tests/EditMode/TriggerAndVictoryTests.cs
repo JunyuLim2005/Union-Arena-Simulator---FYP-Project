@@ -169,10 +169,8 @@ namespace FYP.UA.MatchCore.Tests
             AddFrontCharacter(state, 1, "friendly-target", 1000);
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "reveal-sequence",
-                new SelectLifeCardsCommand(
-                    selection.Id,
-                    selection.CandidateTokens));
+            RevealSelectedLife(
+                state, "reveal-sequence", selection.CandidateTokens);
             EffectSessionState order = state.PendingEffectSession;
             string draw = state.Player(1).RevealedLife.Single(card =>
                 card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
@@ -368,10 +366,10 @@ namespace FYP.UA.MatchCore.Tests
                 card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
             string active = state.Player(1).Life.Single(card =>
                 card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
-            Process(state, new PlayerId(0), "sequence-reveal",
-                new SelectLifeCardsCommand(
-                    lifeSelection.Id,
-                    lifeSelection.TokensFor(new[] { draw, active })));
+            RevealSelectedLife(
+                state,
+                "sequence-reveal",
+                lifeSelection.TokensFor(new[] { draw, active }));
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "sequence-order",
                 new OrderLifeTriggersCommand(
@@ -411,10 +409,10 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState firstSelection = state.PendingEffectSession;
             string triggerId = state.Player(1).Life.Single(card =>
                 card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
-            Process(state, new PlayerId(0), "first-reused-reveal",
-                new SelectLifeCardsCommand(
-                    firstSelection.Id,
-                    new[] { firstSelection.TokenFor(triggerId) }));
+            RevealSelectedLife(
+                state,
+                "first-reused-reveal",
+                new[] { firstSelection.TokenFor(triggerId) });
             EffectSessionState firstOrder = state.PendingEffectSession;
             Process(state, new PlayerId(1), "first-reused-order",
                 new OrderLifeTriggersCommand(
@@ -436,10 +434,10 @@ namespace FYP.UA.MatchCore.Tests
                 CardOrientation.Active;
             OpenLifeSelection(state, "-reused-2");
             EffectSessionState secondSelection = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "second-reused-reveal",
-                new SelectLifeCardsCommand(
-                    secondSelection.Id,
-                    new[] { secondSelection.TokenFor(triggerId) }));
+            RevealSelectedLife(
+                state,
+                "second-reused-reveal",
+                new[] { secondSelection.TokenFor(triggerId) });
             EffectSessionState secondOrder = state.PendingEffectSession;
             Process(state, new PlayerId(1), "second-reused-order",
                 new OrderLifeTriggersCommand(
@@ -477,10 +475,10 @@ namespace FYP.UA.MatchCore.Tests
             AddNamedFrontCharacter(state, 1, "wrong-name", "碇 シンジ");
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "reveal-raid-base-check",
-                new SelectLifeCardsCommand(
-                    selection.Id,
-                    new[] { selection.TokenFor(raidTriggerId) }));
+            RevealSelectedLife(
+                state,
+                "reveal-raid-base-check",
+                new[] { selection.TokenFor(raidTriggerId) });
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-raid-base-check",
                 new OrderLifeTriggersCommand(
@@ -674,10 +672,8 @@ namespace FYP.UA.MatchCore.Tests
 
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "reveal-" + trigger,
-                new SelectLifeCardsCommand(
-                    selection.Id,
-                    selection.CandidateTokens));
+            RevealSelectedLife(
+                state, "reveal-" + trigger, selection.CandidateTokens);
             EffectSessionState order = state.PendingEffectSession;
             string triggerId = state.Player(1).RevealedLife.Single().TopInstanceId;
 
@@ -730,12 +726,32 @@ namespace FYP.UA.MatchCore.Tests
                 "attack" + actionSuffix,
                 new DeclareAttackCommand(attacker.TopInstanceId));
             Assert.That(attack.Accepted, Is.True, attack.Reason.ToString());
-            CommandResult pass = Process(
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
+        }
+
+        private void RevealSelectedLife(
+            MatchState state,
+            string actionId,
+            System.Collections.Generic.IEnumerable<string> tokens)
+        {
+            EffectSessionState selection = state.PendingEffectSession;
+            CommandResult selected = Process(
                 state,
-                new PlayerId(1),
-                "pass" + actionSuffix,
-                new PassBlockCommand());
-            Assert.That(pass.Accepted, Is.True, pass.Reason.ToString());
+                new PlayerId(0),
+                actionId,
+                new SelectLifeCardsCommand(selection.Id, tokens));
+            Assert.That(selected.Accepted, Is.True,
+                selected.Reason.ToString());
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+            {
+                CommandResult pass = Process(
+                    state,
+                    new PlayerId(1),
+                    actionId + "-pass",
+                    new PassBlockCommand());
+                Assert.That(pass.Accepted, Is.True, pass.Reason.ToString());
+            }
         }
 
         private static void ReplaceLifeWithTriggers(
@@ -831,10 +847,10 @@ namespace FYP.UA.MatchCore.Tests
         {
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "reveal-" + raidTriggerId,
-                new SelectLifeCardsCommand(
-                    selection.Id,
-                    new[] { selection.TokenFor(raidTriggerId) }));
+            RevealSelectedLife(
+                state,
+                "reveal-" + raidTriggerId,
+                new[] { selection.TokenFor(raidTriggerId) });
             EffectSessionState order = state.PendingEffectSession;
             Process(state, new PlayerId(1), "order-" + raidTriggerId,
                 new OrderLifeTriggersCommand(

@@ -6,6 +6,19 @@ namespace FYP.UA.MatchCore
 {
     public sealed class UAAttackEngine
     {
+        private readonly EvaRedRuleRegistry rules;
+
+        public UAAttackEngine()
+            : this(EvaRedRuleRegistry.Shared)
+        {
+        }
+
+        internal UAAttackEngine(EvaRedRuleRegistry rules)
+        {
+            this.rules = rules ?? throw new ArgumentNullException(
+                nameof(rules));
+        }
+
         public RuleResult DeclareAttack(
             MatchState state,
             PlayerId actor,
@@ -43,7 +56,57 @@ namespace FYP.UA.MatchCore
             // Card-specific When Attacking effects are introduced by the EVA
             // rule registry. With none queued, advance to the next stable input.
             state.AttackStep = AttackStep.WhenAttacking;
-            state.AttackStep = AttackStep.AwaitingBlock;
+            return AdvancePendingAttack(state);
+        }
+
+        internal RuleResult AdvancePendingAttack(MatchState state)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            while (state.PendingAttack != null &&
+                state.PendingEffectSession == null &&
+                state.PendingTriggerCheck == null)
+            {
+                switch (state.AttackStep)
+                {
+                    case AttackStep.WhenAttacking:
+                    {
+                        CardState attacker = FindAttacker(state);
+                        if (attacker == null)
+                        {
+                            FinishAttackUsingRules(state);
+                            return RuleResult.Accept();
+                        }
+
+                        RuleResult result = rules.OnWhenAttacking(
+                            state, attacker);
+                        if (!result.Accepted ||
+                            state.PendingEffectSession != null)
+                        {
+                            return result;
+                        }
+
+                        attacker = FindAttacker(state);
+                        if (attacker == null)
+                        {
+                            FinishAttackUsingRules(state);
+                            return RuleResult.Accept();
+                        }
+
+                        BeginInitialLifeSelection(state, attacker);
+                        return RuleResult.Accept();
+                    }
+                    case AttackStep.ResolveBattleOrDamage:
+                        ResolveBattle(state);
+                        return RuleResult.Accept();
+                    default:
+                        return RuleResult.Accept();
+                }
+            }
+
             return RuleResult.Accept();
         }
 
@@ -78,31 +141,37 @@ namespace FYP.UA.MatchCore
             }
 
             state.AttackStep = AttackStep.ResolveBattleOrDamage;
-            ResolveBattle(state);
+            return AdvancePendingAttack(state);
+        }
+
+        public RuleResult BeginBlockSelection(
+            MatchState state,
+            PlayerId actor)
+        {
+            RuleResult valid = ValidateBlockDecision(
+                state, actor, AttackStep.AwaitingBlockDecision);
+            if (!valid.Accepted)
+            {
+                return valid;
+            }
+
+            state.AttackStep = AttackStep.SelectingBlocker;
             return RuleResult.Accept();
         }
 
         public RuleResult PassBlock(MatchState state, PlayerId actor)
         {
-            RuleResult common = ValidateBlockAction(state, actor);
+            RuleResult common = ValidateBlockDecision(
+                state,
+                actor,
+                AttackStep.AwaitingBlockDecision,
+                AttackStep.SelectingBlocker);
             if (!common.Accepted)
             {
                 return common;
             }
 
-            state.AttackStep = AttackStep.ResolveBattleOrDamage;
-            CardState attacker = FindAttacker(state);
-            if (attacker == null)
-            {
-                return RuleResult.Reject(RejectReason.InvalidState);
-            }
-
-            int damage = HasKeyword(attacker, Keyword.Damage) &&
-                attacker.TopDefinition.DirectDamage > 0
-                ? attacker.TopDefinition.DirectDamage
-                : 1;
-            BeginLifeDamage(state, damage);
-            return RuleResult.Accept();
+            return ResolveUnblockedAttack(state);
         }
 
         internal RuleResult SelectLifeCards(
@@ -163,6 +232,19 @@ namespace FYP.UA.MatchCore
                 cards.Add(card);
             }
 
+            if (state.AttackStep == AttackStep.SelectingInitialLife)
+            {
+                attack.SetReservedLife(selected);
+                state.PendingEffectSession = null;
+                if (HasEligibleBlocker(state))
+                {
+                    state.AttackStep = AttackStep.AwaitingBlockDecision;
+                    return RuleResult.Accept();
+                }
+
+                return ResolveUnblockedAttack(state);
+            }
+
             // Remove every chosen card before exposing any trigger. This is the
             // authoritative simultaneous reveal point for multi-damage.
             foreach (CardState card in cards)
@@ -179,6 +261,7 @@ namespace FYP.UA.MatchCore
                 attack.DefendingPlayer,
                 cards.Select(card => card.TopInstanceId));
             UATriggerEngine.BeginTriggerCheck(state);
+            ResolvePostAttackEffectsIfReady(state);
             return RuleResult.Accept();
         }
 
@@ -200,11 +283,10 @@ namespace FYP.UA.MatchCore
 
             if (CurrentBp(state, attacker) >= CurrentBp(state, blocker))
             {
-                Sideline(state, blocker);
+                Sideline(state, blocker, rules);
                 int impact = HasKeyword(attacker, Keyword.Impact) &&
                     !HasKeyword(blocker, Keyword.NullifyImpact)
-                    ? EvaRedRuleRegistry.Shared.CurrentImpactDamage(
-                        state, attacker)
+                    ? rules.CurrentImpactDamage(state, attacker)
                     : 0;
                 if (impact > 0)
                 {
@@ -213,7 +295,7 @@ namespace FYP.UA.MatchCore
                 }
             }
 
-            FinishAttack(state);
+            FinishAttackUsingRules(state);
         }
 
         internal static void FinishAttack(MatchState state)
@@ -233,9 +315,20 @@ namespace FYP.UA.MatchCore
             {
                 state.PendingEffectSession = deferred;
             }
-            else
+        }
+
+        private void FinishAttackUsingRules(MatchState state)
+        {
+            FinishAttack(state);
+            ResolvePostAttackEffectsIfReady(state);
+        }
+
+        internal void ResolvePostAttackEffectsIfReady(MatchState state)
+        {
+            if (state.PendingAttack != null &&
+                state.AttackStep == AttackStep.AttackEnd)
             {
-                EvaRedRuleRegistry.Shared.ResolvePostAttackEffects(state);
+                rules.ResolvePostAttackEffects(state);
             }
         }
 
@@ -284,7 +377,7 @@ namespace FYP.UA.MatchCore
 
             PendingAttackState attack = state.PendingAttack;
             if (state.Phase != UAPhase.Attack ||
-                state.AttackStep != AttackStep.AwaitingBlock ||
+                state.AttackStep != AttackStep.SelectingBlocker ||
                 attack == null)
             {
                 return RuleResult.Reject(RejectReason.WrongPhase);
@@ -295,7 +388,70 @@ namespace FYP.UA.MatchCore
                 : RuleResult.Reject(RejectReason.WrongPlayer);
         }
 
-        private static void BeginLifeDamage(MatchState state, int amount)
+        private static RuleResult ValidateBlockDecision(
+            MatchState state,
+            PlayerId actor,
+            params AttackStep[] expectedSteps)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            PendingAttackState attack = state.PendingAttack;
+            if (state.Phase != UAPhase.Attack ||
+                attack == null ||
+                !expectedSteps.Contains(state.AttackStep))
+            {
+                return RuleResult.Reject(RejectReason.WrongPhase);
+            }
+
+            return actor == attack.DefendingPlayer
+                ? RuleResult.Accept()
+                : RuleResult.Reject(RejectReason.WrongPlayer);
+        }
+
+        private static bool HasEligibleBlocker(MatchState state)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            return state.Player(attack.DefendingPlayer).FrontLine.Any(card =>
+                card.TopDefinition.CardType == CardType.Character &&
+                card.Orientation == CardOrientation.Active);
+        }
+
+        private RuleResult ResolveUnblockedAttack(MatchState state)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
+            CardState[] cards = attack.ReservedLifeInstanceIds.Select(id =>
+                    defender.Life.FirstOrDefault(card => string.Equals(
+                        card.TopInstanceId, id, StringComparison.Ordinal)))
+                .ToArray();
+            if (cards.Length == 0 || cards.Any(card => card == null))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            foreach (CardState card in cards)
+            {
+                defender.Life.Remove(card);
+                card.Zone = CardZone.RevealedLife;
+                card.Slot = -1;
+                defender.RevealedLife.Add(card);
+            }
+
+            attack.ClearReservedLife();
+            state.AttackStep = AttackStep.TriggerCheck;
+            state.PendingTriggerCheck = new TriggerCheckState(
+                attack.AttackingPlayer,
+                attack.DefendingPlayer,
+                cards.Select(card => card.TopInstanceId));
+            UATriggerEngine.BeginTriggerCheck(state);
+            ResolvePostAttackEffectsIfReady(state);
+            return RuleResult.Accept();
+        }
+
+        private void BeginLifeDamage(MatchState state, int amount)
         {
             PendingAttackState attack = state.PendingAttack;
             PlayerMatchState defender = state.Player(attack.DefendingPlayer);
@@ -305,7 +461,7 @@ namespace FYP.UA.MatchCore
             if (revealCount == 0)
             {
                 SetWinner(state, attack.AttackingPlayer);
-                FinishAttack(state);
+                FinishAttackUsingRules(state);
                 return;
             }
 
@@ -313,6 +469,34 @@ namespace FYP.UA.MatchCore
                 state.NextSessionId("life-select"),
                 attack.AttackingPlayer,
                 revealCount,
+                defender.Life.Select(card => card.TopInstanceId),
+                EffectSessionKind.LifeDamageSelection);
+        }
+
+        private void BeginInitialLifeSelection(
+            MatchState state,
+            CardState attacker)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
+            int damage = HasKeyword(attacker, Keyword.Damage) &&
+                attacker.TopDefinition.DirectDamage > 0
+                ? attacker.TopDefinition.DirectDamage
+                : 1;
+            int targetCount = Math.Min(damage, defender.Life.Count);
+            attack.DirectHitTargetCount = targetCount;
+            if (targetCount == 0)
+            {
+                SetWinner(state, attack.AttackingPlayer);
+                FinishAttackUsingRules(state);
+                return;
+            }
+
+            state.AttackStep = AttackStep.SelectingInitialLife;
+            state.PendingEffectSession = new EffectSessionState(
+                state.NextSessionId("initial-life"),
+                attack.AttackingPlayer,
+                targetCount,
                 defender.Life.Select(card => card.TopInstanceId),
                 EffectSessionKind.LifeDamageSelection);
         }
@@ -325,14 +509,14 @@ namespace FYP.UA.MatchCore
                 : MatchOutcome.PlayerOneWon;
         }
 
-        private static int CurrentBp(MatchState state, CardState card)
+        private int CurrentBp(MatchState state, CardState card)
         {
-            return EvaRedRuleRegistry.Shared.CurrentBp(state, card);
+            return rules.CurrentBp(state, card);
         }
 
-        private static bool HasKeyword(CardState card, Keyword keyword)
+        private bool HasKeyword(CardState card, Keyword keyword)
         {
-            return EvaRedRuleRegistry.Shared.HasKeyword(card, keyword);
+            return rules.HasKeyword(card, keyword);
         }
 
         private static CardState FindAttacker(MatchState state)
@@ -356,6 +540,14 @@ namespace FYP.UA.MatchCore
         }
 
         internal static void Sideline(MatchState state, CardState card)
+        {
+            Sideline(state, card, EvaRedRuleRegistry.Shared);
+        }
+
+        internal static void Sideline(
+            MatchState state,
+            CardState card,
+            EvaRedRuleRegistry rules)
         {
             PlayerMatchState controller = state.Player(card.Controller);
             if (card.Zone == CardZone.FrontLine)
@@ -387,7 +579,7 @@ namespace FYP.UA.MatchCore
                 controller.EnergyLine[index].Slot = index;
             }
 
-            EvaRedRuleRegistry.Shared.OnSidelined(state, card);
+            rules.OnSidelined(state, card);
         }
     }
 }

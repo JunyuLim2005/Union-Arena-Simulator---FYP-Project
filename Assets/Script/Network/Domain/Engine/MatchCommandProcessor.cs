@@ -8,12 +8,22 @@ namespace FYP.UA.MatchCore
     public sealed class MatchCommandProcessor
     {
         private static readonly UAPlayEngine PlayEngine = new UAPlayEngine();
-        private static readonly UAAttackEngine AttackEngine =
-            new UAAttackEngine();
         private static readonly EffectSessionEngine EffectEngine =
             new EffectSessionEngine();
-        private static readonly EvaRedRuleRegistry Rules =
-            EvaRedRuleRegistry.Shared;
+        private readonly UAAttackEngine attackEngine;
+        private readonly EvaRedRuleRegistry rules;
+
+        public MatchCommandProcessor()
+            : this(EvaRedRuleRegistry.Shared)
+        {
+        }
+
+        internal MatchCommandProcessor(EvaRedRuleRegistry rules)
+        {
+            this.rules = rules ?? throw new ArgumentNullException(
+                nameof(rules));
+            attackEngine = new UAAttackEngine(rules);
+        }
 
         public CommandResult Process(
             MatchState state,
@@ -79,6 +89,10 @@ namespace FYP.UA.MatchCore
                     working,
                     authenticatedPlayer,
                     command.Command);
+                if (dispatch.Accepted)
+                {
+                    attackEngine.ResolvePostAttackEffectsIfReady(working);
+                }
             }
             catch (Exception)
             {
@@ -127,7 +141,9 @@ namespace FYP.UA.MatchCore
             }
 
             if (state.PendingAttack != null &&
-                state.AttackStep == AttackStep.AwaitingBlock)
+                (state.AttackStep == AttackStep.AwaitingBlock ||
+                 state.AttackStep == AttackStep.AwaitingBlockDecision ||
+                 state.AttackStep == AttackStep.SelectingBlocker))
             {
                 return state.PendingAttack.DefendingPlayer;
             }
@@ -160,7 +176,7 @@ namespace FYP.UA.MatchCore
                 state.PendingDecision.Kind == expected.Value;
         }
 
-        private static DispatchResult Dispatch(
+        private DispatchResult Dispatch(
             MatchState state,
             PlayerId actor,
             MatchCommand command)
@@ -267,7 +283,7 @@ namespace FYP.UA.MatchCore
 
             if (command is DeclareAttackCommand attack)
             {
-                RuleResult result = AttackEngine.DeclareAttack(
+                RuleResult result = attackEngine.DeclareAttack(
                     state,
                     actor,
                     attack.AttackerInstanceId);
@@ -276,7 +292,7 @@ namespace FYP.UA.MatchCore
 
             if (command is DeclareBlockCommand block)
             {
-                RuleResult result = AttackEngine.DeclareBlock(
+                RuleResult result = attackEngine.DeclareBlock(
                     state,
                     actor,
                     block.BlockerInstanceId);
@@ -285,7 +301,14 @@ namespace FYP.UA.MatchCore
 
             if (command is PassBlockCommand)
             {
-                RuleResult result = AttackEngine.PassBlock(state, actor);
+                RuleResult result = attackEngine.PassBlock(state, actor);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
+            if (command is BeginBlockSelectionCommand)
+            {
+                RuleResult result = attackEngine.BeginBlockSelection(
+                    state, actor);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
@@ -300,7 +323,7 @@ namespace FYP.UA.MatchCore
                         RejectReason.InvalidSelection);
                 }
 
-                RuleResult result = AttackEngine.SelectLifeCards(
+                RuleResult result = attackEngine.SelectLifeCards(
                     state,
                     actor,
                     selectLife.EffectSessionId,
@@ -367,7 +390,7 @@ namespace FYP.UA.MatchCore
 
             if (command is ActivateMainCommand activateMain)
             {
-                RuleResult result = Rules.ActivateMain(
+                RuleResult result = rules.ActivateMain(
                     state, actor, activateMain.SourceInstanceId);
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
@@ -381,7 +404,7 @@ namespace FYP.UA.MatchCore
                     chooseOption.OptionToken);
                 if (result.Accepted)
                 {
-                    result = Rules.ResolveCompletedEffect(state);
+                    result = ResolveCompletedEffect(state);
                 }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
@@ -395,7 +418,7 @@ namespace FYP.UA.MatchCore
                     chooseCards.CandidateTokens);
                 if (result.Accepted)
                 {
-                    result = Rules.ResolveCompletedEffect(state);
+                    result = ResolveCompletedEffect(state);
                 }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
@@ -409,7 +432,7 @@ namespace FYP.UA.MatchCore
                     orderCards.CandidateTokens);
                 if (result.Accepted)
                 {
-                    result = Rules.ResolveCompletedEffect(state);
+                    result = ResolveCompletedEffect(state);
                 }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
@@ -422,12 +445,25 @@ namespace FYP.UA.MatchCore
                     cancelChoice.EffectSessionId);
                 if (result.Accepted)
                 {
-                    result = Rules.ResolveCompletedEffect(state);
+                    result = ResolveCompletedEffect(state);
                 }
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
             return DispatchResult.Reject(RejectReason.InvalidCommand);
+        }
+
+        private RuleResult ResolveCompletedEffect(MatchState state)
+        {
+            RuleResult result = rules.ResolveCompletedEffect(state);
+            if (!result.Accepted ||
+                state.CompletedEffectSession != null ||
+                state.PendingEffectSession != null)
+            {
+                return result;
+            }
+
+            return attackEngine.AdvancePendingAttack(state);
         }
 
         private static bool TryResolveCandidateTokens(
@@ -455,8 +491,9 @@ namespace FYP.UA.MatchCore
                     command.CommandType.ToString())
             };
 
-            MatchEventType eventType;
-            string payload;
+            MatchEventType eventType = MatchEventType.CommandApplied;
+            string payload = string.Empty;
+            bool hasSpecificEvent = true;
             if (command is AdvancePhaseCommand)
             {
                 eventType = MatchEventType.PhaseAdvanced;
@@ -520,6 +557,10 @@ namespace FYP.UA.MatchCore
                 eventType = MatchEventType.BlockPassed;
                 payload = string.Empty;
             }
+            else if (command is BeginBlockSelectionCommand)
+            {
+                hasSpecificEvent = false;
+            }
             else if (command is SelectLifeCardsCommand selectLife)
             {
                 eventType = MatchEventType.LifeCardsSelected;
@@ -575,11 +616,14 @@ namespace FYP.UA.MatchCore
                     "An accepted command must have a known event type.");
             }
 
-            events.Add(new MatchEvent(
-                after.Revision,
-                1,
-                eventType,
-                payload));
+            if (hasSpecificEvent)
+            {
+                events.Add(new MatchEvent(
+                    after.Revision,
+                    1,
+                    eventType,
+                    payload));
+            }
             foreach (PublicCardRevealState reveal in after.PublicCardReveals
                 .Skip(before.PublicCardReveals.Count))
             {

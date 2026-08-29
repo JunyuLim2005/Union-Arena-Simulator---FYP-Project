@@ -37,6 +37,16 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BeginBlockSelectionUsesAppendOnlyWireValueAndRoundTrips()
+        {
+            Assert.That((int)MatchCommandWireType.CancelOptionalChoice,
+                Is.EqualTo(21));
+            Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+                Is.EqualTo(22));
+            AssertCommandRoundTrip(new BeginBlockSelectionCommand());
+        }
+
+        [Test]
         public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
         {
             const string cardId = "UA44BT/EVA-1-080SR★";
@@ -262,6 +272,7 @@ namespace FYP.UA.Networking.Tests
             yield return new TestCaseData(new DeclareAttackCommand("attack"));
             yield return new TestCaseData(new DeclareBlockCommand("block"));
             yield return new TestCaseData(new PassBlockCommand());
+            yield return new TestCaseData(new BeginBlockSelectionCommand());
             yield return new TestCaseData(new SelectLifeCardsCommand(
                 "session", new[] { "life-a" }));
             yield return new TestCaseData(new OrderLifeTriggersCommand(
@@ -281,12 +292,25 @@ namespace FYP.UA.Networking.Tests
                 "session"));
         }
 
+        private static void AssertCommandRoundTrip(MatchCommand command)
+        {
+            var original = new MatchCommandEnvelope(
+                "match", "action", 42, command);
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                NetworkDtoMapper.SerializeCommand(original),
+                out MatchCommandEnvelope roundTripped), Is.True);
+            Assert.That(roundTripped.Command.GetType(),
+                Is.EqualTo(command.GetType()));
+        }
+
         private static IReadOnlyList<string> CommandFields(MatchCommand command)
         {
             switch (command)
             {
                 case AdvancePhaseCommand _:
                 case PassBlockCommand _:
+                case BeginBlockSelectionCommand _:
                     return Array.Empty<string>();
                 case DecideMulliganCommand item:
                     return new[] { "redraw:" + item.Redraw };

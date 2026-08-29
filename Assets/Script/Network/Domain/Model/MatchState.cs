@@ -64,14 +64,18 @@ namespace FYP.UA.MatchCore
 
     public enum AttackStep
     {
-        None,
-        Declared,
-        WhenAttacking,
-        AwaitingBlock,
-        WhenBlocking,
-        ResolveBattleOrDamage,
-        TriggerCheck,
-        AttackEnd
+        None = 0,
+        Declared = 1,
+        WhenAttacking = 2,
+        AwaitingBlock = 3,
+        WhenBlocking = 4,
+        ResolveBattleOrDamage = 5,
+        TriggerCheck = 6,
+        AttackEnd = 7,
+        SelectingInitialLife = 8,
+        AwaitingBlockDecision = 9,
+        SelectingBlocker = 10,
+        AdjustingImpactLife = 11
     }
 
     public enum DecisionKind

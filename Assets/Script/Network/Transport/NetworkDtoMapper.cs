@@ -202,6 +202,9 @@ namespace FYP.UA.Networking
                 case PassBlockCommand _:
                     type = MatchCommandWireType.PassBlock;
                     break;
+                case BeginBlockSelectionCommand _:
+                    type = MatchCommandWireType.BeginBlockSelection;
+                    break;
                 case SelectLifeCardsCommand command:
                     type = MatchCommandWireType.SelectLifeCards;
                     SessionTokens(payload, command.EffectSessionId,
@@ -310,6 +313,8 @@ namespace FYP.UA.Networking
                     return new DeclareBlockCommand(payload.BlockerInstanceId);
                 case MatchCommandWireType.PassBlock:
                     return new PassBlockCommand();
+                case MatchCommandWireType.BeginBlockSelection:
+                    return new BeginBlockSelectionCommand();
                 case MatchCommandWireType.SelectLifeCards:
                     return new SelectLifeCardsCommand(payload.EffectSessionId,
                         payload.Tokens);
@@ -361,6 +366,7 @@ namespace FYP.UA.Networking
             {
                 case MatchCommandWireType.AdvancePhase:
                 case MatchCommandWireType.PassBlock:
+                case MatchCommandWireType.BeginBlockSelection:
                     return true;
                 case MatchCommandWireType.DecideMulligan:
                 case MatchCommandWireType.DecideExtraDraw:

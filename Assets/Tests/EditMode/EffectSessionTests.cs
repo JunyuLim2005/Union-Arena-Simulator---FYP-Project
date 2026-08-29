@@ -14,6 +14,17 @@ namespace FYP.UA.MatchCore.Tests
             new MatchCommandProcessor();
 
         [Test]
+        public void NewAttackStatesAppendWithoutRenumberingExistingValues()
+        {
+            Assert.That((int)AttackStep.None, Is.EqualTo(0));
+            Assert.That((int)AttackStep.AttackEnd, Is.EqualTo(7));
+            Assert.That((int)AttackStep.SelectingInitialLife, Is.EqualTo(8));
+            Assert.That((int)AttackStep.AwaitingBlockDecision, Is.EqualTo(9));
+            Assert.That((int)AttackStep.SelectingBlocker, Is.EqualTo(10));
+            Assert.That((int)AttackStep.AdjustingImpactLife, Is.EqualTo(11));
+        }
+
+        [Test]
         public void OpenChoiceCreatesStableOpaqueOwnerOnlyCandidateView()
         {
             MatchState state = CreateReadyState();

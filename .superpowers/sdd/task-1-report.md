@@ -1,109 +1,104 @@
-# Task 1 report: component-bound public zone previews
+# Task 1 Report: Stable Attack States and Block-Yes Command
 
-## Implementation
+## Implementation summary
 
-- Added serialized `playerDeck` and `opponentDeck` roots.
-- Reconciled decks as one opaque, non-interactive card back per non-empty deck.
-- Reconciled Outside and Removed zones as only their snapshot's final card.
-- Added parent-relative preview placement, first-sibling ordering, stretched `RectTransform` support, and disabled preview raycasts.
-- Kept ordinary Hand/Life/field reconciliation intact and restored a recycled preview's `CanvasGroup` interaction when it returns to a normal zone.
-- Included both deck roots when retiring legacy visuals.
+- Assigned explicit, append-only integer values to every `AttackStep`, preserving
+  `None = 0` through `AttackEnd = 7` and adding the four required attack-flow
+  states at 8 through 11.
+- Appended `MatchCommandType.BeginBlockSelection` and added the payload-free
+  `BeginBlockSelectionCommand`.
+- Added stable protocol value `MatchCommandWireType.BeginBlockSelection = 22`.
+- Mapped the command in domain-to-wire and wire-to-domain switches, and accepted
+  its no-payload wire shape using the existing `AdvancePhase`/`PassBlock` pattern.
+- Added stability and serialization round-trip regression tests, including the
+  command in the complete supported-command round-trip matrix.
 
-## Changed files
+## Files changed
 
-- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
-- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Script/Network/Domain/Model/MatchState.cs`
+- `Assets/Script/Network/Domain/Commands/MatchCommand.cs`
+- `Assets/Script/Network/Transport/NetworkDtos.cs`
+- `Assets/Script/Network/Transport/NetworkDtoMapper.cs`
+- `Assets/Tests/EditMode/EffectSessionTests.cs`
+- `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`
+- `.superpowers/sdd/task-1-report.md`
 
-## TDD evidence
+## RED evidence
 
-### RED
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' -testResults 'TestResults-ZoneTopPreview-Red.xml' -logFile 'Logs/zone-top-preview-red.log'
-```
-
-Result: 2/2 failed as expected. Both tests failed at fixture binding with `Missing field playerDeck`, proving the new behavior was absent.
-
-### GREEN
-
-Command:
+The tests were written before production changes. The required commands were
+run immediately afterwards:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' -testResults 'TestResults-ZoneTopPreview-Green.xml' -logFile 'Logs/zone-top-preview-green.log'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
-Result: 2/2 passed, 0 failed.
+Exact command output for both invocations was empty; each process returned
+exit code `1`. The first EditMode log recorded a successful Unity test-run
+exit but no `TestResults-EditMode.xml` was left for the wrapper to read. The
+PlayMode log reached the known baseline failures: two `UA44BT/EVA-1-084C`
+Addressables-key failures and the destroyed `UAYesNoConfirmationDialog`
+order-dependent failure.
 
-## Full presenter regression
+The expected RED condition was compilation failure because the tests referenced
+the four absent `AttackStep` values, `BeginBlockSelectionCommand`, and
+`MatchCommandWireType.BeginBlockSelection`. The Unity runner/result-file fault
+prevented a valid compiler diagnostic from being captured, so RED is not
+verified by executable evidence.
 
-Command:
+## GREEN evidence
+
+The same required focused commands were attempted after the implementation.
+They again produced no stdout and exited with code `1` before creating fresh
+Unity result files. To isolate the runner failure, both suites were invoked
+directly with explicit result and log paths:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests' -testResults 'TestResults-ZoneTopPreview-Presenter.xml' -logFile 'Logs/zone-top-preview-presenter.log'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform EditMode -assemblyNames 'FYP.UA.MatchCore.Tests' -testResults 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\TestResults-Task1-EditMode-Green.xml' -logFile 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\Logs\UnityTests-Task1-EditMode-Green.log'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -assemblyNames 'FYP.UA.Networking.Tests' -testResults 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\TestResults-Task1-PlayMode-Green.xml' -logFile 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\Logs\UnityTests-Task1-PlayMode-Green.log'
 ```
 
-Result: 41/43 passed; 2 failed because Addressables cannot resolve the unrelated key `images/UA44BT_EVA-1-084C`:
+Exact output from each direct command (both returned exit code `0`, but neither
+created its result XML) was:
 
-- `AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel`
-- `CachedPresenterAddressDoesNotBlockBinderReenableRecovery`
+```text
+unable to open database file
+unable to open database file
+Failed to delete database file C:/Users/Inori/AppData/Local/Unity/Caches/CurlRequestCache.db
+windows exception 0x80000003 at address 0x00007FFB2A153F94
+Obtained 20 stack frames
+...
+0x00007ffb2b6bc501 (Unity) CurlFileCache::Instance
+0x00007ffb2b6ba583 (Unity) CurlFileCacheCleanup
+0x00007ffb2ac6c699 (Unity) CurlRequestInitialize
+0x00007ffb2affc4bc (Unity) UnityMain
+```
+
+Thus no fresh GREEN pass count is available. The original focused PlayMode
+baseline remains 259/262, with only the three documented unrelated failures.
 
 ## Self-review
 
-- Only the two requested implementation/test files are staged for the Task 1 commit.
-- Deck previews use one side-keyed generic back and `ApplyIdentity(..., null)`.
-- Outside/Removed use `LastOrDefault()` and never use fixed screen coordinates.
-- Preview visuals are direct children of the supplied component root, precede Label/Count via `SetAsFirstSibling()`, and do not block raycasts.
-- Non-preview reconciliation restores any existing preview `CanvasGroup` to raycast/interactable.
-- The out-of-scope `Assets/AddressableAssetsData/link.xml` and `.meta` deletions were restored exactly to baseline; the user's NotoSans font modification was not modified.
+- Confirmed all prior `AttackStep` values remain their original numeric values
+  and the four new states have the exact required values.
+- Confirmed the new domain command has no payload fields and is appended rather
+  than inserted into `MatchCommandType`.
+- Confirmed wire value 21 remains `CancelOptionalChoice`, new value 22 is
+  `BeginBlockSelection`, and all three mapper seams are present.
+- Confirmed the tests assert the protocol-value boundary and exercise command
+  serialization/deserialization.
+- `git diff --check` reported no whitespace errors.
 
 ## Concerns
 
-The focused Task 1 tests pass. The full presenter suite has two environment/content failures due the missing Addressables key above; no non-Task-1 source/configuration changes were made to address them.
+Fresh Unity verification is blocked by the external shared Unity Curl cache
+database at `C:/Users/Inori/AppData/Local/Unity/Caches/CurlRequestCache.db`.
+The failure occurs during Unity startup before test execution/results. I did
+not alter that user-profile cache. The test runner also deleted the two tracked
+default `TestResults-*.xml` files; I restored exactly those two files from
+`HEAD`.
 
-## Review fix: preview-to-normal RectTransform restoration
+## Commit
 
-### Implementation
-
-- Cached each RectTransform visual's most recent normal geometry (anchors, pivot, and offsets) before it enters preview mode.
-- Restored that geometry only when a previously previewed visual returns to ordinary reconciliation, after the normal parent is selected.
-- Cleared the preview/geometry caches when changing matches.
-- Extended the deck test to verify the Front/Back face state and non-interactive CanvasGroup state.
-
-### RED
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks;FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewGeometryIsRestoredWhenCardReturnsToNormalZones' -testResults 'TestResults-ZoneTopPreview-Geometry-Red.xml' -logFile 'Logs/zone-top-preview-geometry-red.log'
-```
-
-Result: 2/3 passed, 1/3 failed as expected. `PreviewGeometryIsRestoredWhenCardReturnsToNormalZones` expected the prefab anchor minimum `(0.20, 0.30)` after moving Outside → FrontLine but got `(0.00, 0.00)`.
-
-### GREEN
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks;FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewGeometryIsRestoredWhenCardReturnsToNormalZones' -testResults 'TestResults-ZoneTopPreview-Geometry-Green.xml' -logFile 'Logs/zone-top-preview-geometry-green.log'
-```
-
-Result: 3/3 passed, 0 failed. The regression test covers Outside → non-layout FrontLine (anchor, offset, and size restoration) and then normal layout-controlled Hand parenting.
-
-### Full presenter regression after review fix
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests' -testResults 'TestResults-ZoneTopPreview-Geometry-Presenter.xml' -logFile 'Logs/zone-top-preview-geometry-presenter.log'
-```
-
-Result: 42/44 passed; the only failures remain `AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel` and `CachedPresenterAddressDoesNotBlockBinderReenableRecovery`, both due the known missing Addressables key `images/UA44BT_EVA-1-084C`.
-
-### Review self-check
-
-- Geometry is captured only when a visual first enters preview, so a persistent preview does not overwrite its normal state.
-- Geometry is restored only when that preview visual re-enters normal reconciliation, preserving normal-to-normal layout-controlled placement.
-- The deck front/back and CanvasGroup requirements have direct assertions.
-- Unity's range-external `link.xml` deletions were restored to baseline after testing; no scene, builder, ProjectSettings, font, or card files were modified.
+`feat: add authoritative block decision protocol` (final SHA recorded in the
+task delivery message).

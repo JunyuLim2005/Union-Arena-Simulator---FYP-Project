@@ -25,7 +25,8 @@ namespace FYP.UA.Networking
         ChooseOption = 18,
         ChooseCards = 19,
         OrderCards = 20,
-        CancelOptionalChoice = 21
+        CancelOptionalChoice = 21,
+        BeginBlockSelection = 22
     }
 
     [JsonObject(MemberSerialization.OptIn)]

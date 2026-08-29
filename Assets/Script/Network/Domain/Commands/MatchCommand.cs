@@ -27,7 +27,8 @@ namespace FYP.UA.MatchCore
         ChooseOption,
         ChooseCards,
         OrderCards,
-        CancelOptionalChoice
+        CancelOptionalChoice,
+        BeginBlockSelection
     }
 
     public abstract class MatchCommand
@@ -317,6 +318,14 @@ namespace FYP.UA.MatchCore
     {
         public PassBlockCommand()
             : base(MatchCommandType.PassBlock)
+        {
+        }
+    }
+
+    public sealed class BeginBlockSelectionCommand : MatchCommand
+    {
+        public BeginBlockSelectionCommand()
+            : base(MatchCommandType.BeginBlockSelection)
         {
         }
     }

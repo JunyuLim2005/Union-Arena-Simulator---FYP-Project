@@ -72,7 +72,7 @@ public class UAPhaseSectionUI : MonoBehaviour
         }
 
         phaseConfirmationDialog.Show(
-            "阶段确认", "是否前往下一个阶段？", "是", "否",
+            "Phase Confirmation", "Proceed to the next phase?", "Yes", "No",
             AdvanceConfirmed, null);
     }
 

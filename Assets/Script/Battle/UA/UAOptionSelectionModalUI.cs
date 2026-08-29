@@ -4,7 +4,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class UAOptionSelectionModalUI : MonoBehaviour
+public class UAOptionSelectionModalUI : MonoBehaviour,
+    IUAEffectOptionSelectionView
 {
     public static UAOptionSelectionModalUI Instance { get; private set; }
 
@@ -25,8 +26,12 @@ public class UAOptionSelectionModalUI : MonoBehaviour
 
     private readonly List<UAEffectOptionTabUI> spawnedTabs = new();
     private IReadOnlyList<UAEffectRule> currentOptions;
+    private UAEffectOptionSelectionRequest authoritativeRequest;
     private Action<UAEffectRule> onSelected;
+    private Action<string> onAuthoritativeSelected;
+    private Action onAuthoritativeCancel;
     private int selectedIndex = 0;
+    private bool allowCancel;
 
     private void Awake()
     {
@@ -42,16 +47,20 @@ public class UAOptionSelectionModalUI : MonoBehaviour
             okButton.onClick.AddListener(Confirm);
 
         if (cancelButton != null)
-            cancelButton.onClick.AddListener(Close);
+            cancelButton.onClick.AddListener(Cancel);
 
         Hide();
     }
 
     public void Open(string title, IReadOnlyList<UAEffectRule> options, Action<UAEffectRule> onOptionSelected, bool allowCancel = false)
     {
+        authoritativeRequest = null;
+        onAuthoritativeSelected = null;
+        onAuthoritativeCancel = null;
         currentOptions = options;
         onSelected = onOptionSelected;
         selectedIndex = 0;
+        this.allowCancel = allowCancel;
 
         ClearTabs();
 
@@ -73,28 +82,84 @@ public class UAOptionSelectionModalUI : MonoBehaviour
 
         SelectTab(0);
         Show();
+        SetInteractionEnabled(true);
+    }
+
+    public void Open(UAEffectOptionSelectionRequest request,
+        Action<string> onSelected, Action onCancel)
+    {
+        if (request == null)
+            throw new ArgumentNullException(nameof(request));
+
+        currentOptions = null;
+        this.onSelected = null;
+        authoritativeRequest = request;
+        onAuthoritativeSelected = onSelected;
+        onAuthoritativeCancel = onCancel;
+        selectedIndex = 0;
+        allowCancel = request.AllowCancel;
+        ClearTabs();
+
+        if (titleText != null)
+            titleText.text = string.IsNullOrEmpty(request.Title)
+                ? "Select effect"
+                : request.Title;
+        if (cancelButton != null)
+            cancelButton.gameObject.SetActive(request.AllowCancel);
+
+        for (int index = 0; index < request.Options.Count; index++)
+        {
+            UAEffectOptionTabUI tab = Instantiate(tabPrefab, tabContent);
+            tab.Init(index, SelectTab);
+            spawnedTabs.Add(tab);
+        }
+
+        SelectTab(0);
+        Show();
+        SetInteractionEnabled(true);
     }
 
     private void SelectTab(int index)
     {
-        if (currentOptions == null || currentOptions.Count == 0)
+        int optionCount = authoritativeRequest?.Options.Count ??
+            currentOptions?.Count ?? 0;
+        if (optionCount == 0)
             return;
 
-        selectedIndex = Mathf.Clamp(index, 0, currentOptions.Count - 1);
+        selectedIndex = Mathf.Clamp(index, 0, optionCount - 1);
 
         for (int i = 0; i < spawnedTabs.Count; i++)
             spawnedTabs[i].SetSelected(i == selectedIndex);
 
-        UAEffectRule selectedRule = currentOptions[selectedIndex];
-
         if (effectText != null)
-            effectText.text = string.IsNullOrEmpty(selectedRule.DisplayText)
-                ? selectedRule.RuleId
-                : selectedRule.DisplayText;
+        {
+            if (authoritativeRequest != null)
+            {
+                effectText.text =
+                    authoritativeRequest.Options[selectedIndex].Text;
+            }
+            else
+            {
+                UAEffectRule selectedRule = currentOptions[selectedIndex];
+                effectText.text = string.IsNullOrEmpty(selectedRule.DisplayText)
+                    ? selectedRule.RuleId
+                    : selectedRule.DisplayText;
+            }
+        }
     }
 
     private void Confirm()
     {
+        if (authoritativeRequest != null)
+        {
+            if (authoritativeRequest.Options.Count == 0)
+                return;
+            string token = authoritativeRequest.Options[selectedIndex].Token;
+            Action<string> authoritativeCallback = onAuthoritativeSelected;
+            authoritativeCallback?.Invoke(token);
+            return;
+        }
+
         if (currentOptions == null || currentOptions.Count == 0)
             return;
 
@@ -105,12 +170,41 @@ public class UAOptionSelectionModalUI : MonoBehaviour
 
         callback?.Invoke(selectedRule);
     }
-    private void Close()
+
+    private void Cancel()
+    {
+        if (authoritativeRequest != null)
+        {
+            onAuthoritativeCancel?.Invoke();
+            return;
+        }
+
+        Close();
+    }
+
+    public void Close()
     {
         ClearTabs();
         currentOptions = null;
+        authoritativeRequest = null;
         onSelected = null;
+        onAuthoritativeSelected = null;
+        onAuthoritativeCancel = null;
+        allowCancel = false;
         Hide();
+    }
+
+    public void SetInteractionEnabled(bool enabled)
+    {
+        if (okButton != null)
+            okButton.interactable = enabled;
+        if (cancelButton != null)
+            cancelButton.interactable = enabled &&
+                allowCancel;
+        foreach (UAEffectOptionTabUI tab in spawnedTabs)
+            tab.SetInteractionEnabled(enabled);
+        if (canvasGroup != null)
+            canvasGroup.interactable = enabled;
     }
 
     private void Show()

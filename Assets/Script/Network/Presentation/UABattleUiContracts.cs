@@ -57,6 +57,42 @@ public interface IUAEffectCardSelectionView
     void Close();
 }
 
+public readonly struct UAEffectOptionSelectionItem
+{
+    public UAEffectOptionSelectionItem(string token, string text)
+    {
+        Token = token ?? string.Empty;
+        Text = text ?? string.Empty;
+    }
+
+    public string Token { get; }
+    public string Text { get; }
+}
+
+public sealed class UAEffectOptionSelectionRequest
+{
+    public UAEffectOptionSelectionRequest(string title,
+        IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel)
+    {
+        Title = title ?? string.Empty;
+        Options = new ReadOnlyCollection<UAEffectOptionSelectionItem>(
+            (options ?? Array.Empty<UAEffectOptionSelectionItem>()).ToArray());
+        AllowCancel = allowCancel;
+    }
+
+    public string Title { get; }
+    public IReadOnlyList<UAEffectOptionSelectionItem> Options { get; }
+    public bool AllowCancel { get; }
+}
+
+public interface IUAEffectOptionSelectionView
+{
+    void Open(UAEffectOptionSelectionRequest request,
+        Action<string> onSelected, Action onCancel);
+    void SetInteractionEnabled(bool enabled);
+    void Close();
+}
+
 public sealed class UAPublicZonePanelView
 {
     public UAPublicZonePanelView(int deckCount, int graveyardCount,

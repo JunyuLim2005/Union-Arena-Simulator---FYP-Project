@@ -647,9 +647,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
 
         extraDrawDialog.Show(
-            "AP 抽卡",
-            "是否要支付 1 AP 额外抽 1 张牌？",
-            "是", "否",
+            "AP Draw",
+            "Pay 1 AP to draw 1 extra card?",
+            "Yes", "No",
             () => inputAdapter?.RequestExtraDraw(true),
             () => inputAdapter?.RequestExtraDraw(false));
     }

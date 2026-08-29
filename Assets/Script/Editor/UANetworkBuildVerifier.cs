@@ -596,7 +596,7 @@ namespace FYP.UA.Editor
             AddSerializedReferences(references, effect,
                 "sessionRoot", "sessionSummaryText", "inputAdapter",
                 "candidateRoot", "submitButton", "cancelButton",
-                "cardSelectionViewProvider");
+                "cardSelectionViewProvider", "optionSelectionViewProvider");
             AddSerializedReferences(references, layout,
                 "battleField", "opponentEnergy", "opponentAp",
                 "playerFront", "playerEnergy", "playerHand");

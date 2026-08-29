@@ -40,4 +40,10 @@ public class UAEffectOptionTabUI : MonoBehaviour
         if (background != null)
             background.color = selected ? selectedColor : normalColor;
     }
+
+    public void SetInteractionEnabled(bool enabled)
+    {
+        if (button != null)
+            button.interactable = enabled;
+    }
 }

@@ -591,6 +591,14 @@ namespace FYP.UA.Networking.Tests
                     "extraDrawDialog");
             Assert.That(legacyButton.gameObject.activeSelf, Is.False);
             Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo("AP Draw"));
+            Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
+                Is.EqualTo("Pay 1 AP to draw 1 extra card?"));
+            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
+                Is.EqualTo("Yes"));
+            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
+                Is.EqualTo("No"));
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
             Assert.That(commands, Has.Count.EqualTo(1));
             Assert.That(commands[0], Is.TypeOf<DecideExtraDrawCommand>());
@@ -1504,6 +1512,84 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void Eva085OptionSessionUsesOptionModalAndEmitsChosenToken()
+        {
+            GameObject owner = Track(new GameObject("eva-085-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var optionView = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "optionSelectionView", optionView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "eva-085-options", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("opaque-buff", string.Empty,
+                    "buff"),
+                new EffectSessionCandidateSnapshot("opaque-move", string.Empty,
+                    "move"));
+            SetAutoProperty(session, "RuleId", "eva.085.on-play.option");
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(optionView.Request.Title,
+                Is.EqualTo("Choose EVA-1-085 Effect"));
+            Assert.That(optionView.Request.Options.Select(item => item.Text),
+                Is.EqualTo(new[]
+                {
+                    "Effect 1: Give another character +1000 BP until end of turn.",
+                    "Effect 2: Move a character between the Front Line and Energy Line."
+                }));
+            optionView.Choose("opaque-buff");
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
+            Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
+                Is.EqualTo("opaque-buff"));
+            Assert.That(optionView.InteractionEnabled, Is.False);
+
+            presenter.SetInteractionEnabled(true);
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(optionView.OpenCount, Is.EqualTo(1),
+                "An unchanged recovery snapshot must reuse the visible modal.");
+            Assert.That(optionView.CloseCount, Is.Zero);
+            Assert.That(optionView.InteractionEnabled, Is.True);
+            optionView.Choose("opaque-move");
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(((ChooseOptionCommand)commands[1]).OptionToken,
+                Is.EqualTo("opaque-move"));
+        }
+
+        [Test]
+        public void NonEva085OptionSessionKeepsLegacyCandidateUi()
+        {
+            GameObject owner = Track(new GameObject("other-option-presenter"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject candidatesRoot = Track(new GameObject("candidates"));
+            var optionView = new RecordingEffectOptionView();
+            SetField(presenter, "candidateRoot", candidatesRoot.transform);
+            SetField(presenter, "optionSelectionView", optionView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "other-options", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("front-token", string.Empty,
+                    "front"),
+                new EffectSessionCandidateSnapshot("energy-token", string.Empty,
+                    "energy"));
+            SetAutoProperty(session, "RuleId", "eva.other.option");
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(optionView.OpenCount, Is.Zero);
+            Assert.That(candidatesRoot.transform.childCount, Is.EqualTo(2));
+        }
+
+        [Test]
         public void CardEffectUsesImageSelectionViewAndSubmitsOnlyOnce()
         {
             GameObject owner = Track(new GameObject("effect-card-view"));
@@ -2045,6 +2131,14 @@ namespace FYP.UA.Networking.Tests
             UAYesNoConfirmationDialog dialog =
                 GetField<UAYesNoConfirmationDialog>(phaseUi,
                     "phaseConfirmationDialog");
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo("Phase Confirmation"));
+            Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
+                Is.EqualTo("Proceed to the next phase?"));
+            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
+                Is.EqualTo("Yes"));
+            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
+                Is.EqualTo("No"));
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
 
             Assert.That(commands, Has.Count.EqualTo(1));
@@ -2305,6 +2399,43 @@ namespace FYP.UA.Networking.Tests
                 "opponentZonePanelProvider"), Is.Not.Null);
             Assert.That(GetField<MonoBehaviour>(effect,
                 "cardSelectionViewProvider"), Is.Not.Null);
+            MonoBehaviour optionProvider = GetField<MonoBehaviour>(effect,
+                "optionSelectionViewProvider");
+            Assert.That(optionProvider,
+                Is.AssignableTo<IUAEffectOptionSelectionView>());
+            Assert.That(GetField<IUAEffectOptionSelectionView>(effect,
+                "optionSelectionView"), Is.SameAs(optionProvider));
+            EffectSessionSnapshot optionSession = CreateCardSession(
+                "scene-eva-085-options", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("scene-buff", string.Empty,
+                    "buff"),
+                new EffectSessionCandidateSnapshot("scene-move", string.Empty,
+                    "move"));
+            SetAutoProperty(optionSession, "RuleId",
+                "eva.085.on-play.option");
+            effect.ApplySnapshot(optionSession, new PlayerId(0));
+            Assert.That(optionProvider.gameObject.activeSelf, Is.True);
+            Assert.That(GetField<TMP_Text>(optionProvider, "effectText").text,
+                Does.StartWith("Effect 1:"));
+            Transform tabContent = GetField<Transform>(optionProvider,
+                "tabContent");
+            Assert.That(tabContent.childCount, Is.EqualTo(2));
+            tabContent.GetChild(1).GetComponent<Button>().onClick.Invoke();
+            Assert.That(GetField<TMP_Text>(optionProvider, "effectText").text,
+                Does.StartWith("Effect 2:"));
+            var optionCommands = new List<MatchCommand>();
+            adapter.Configure(optionCommands.Add, 0);
+            GetField<Button>(optionProvider, "okButton").onClick.Invoke();
+            Assert.That(optionCommands, Has.Count.EqualTo(1));
+            Assert.That(((ChooseOptionCommand)optionCommands[0]).OptionToken,
+                Is.EqualTo("scene-move"));
+            Assert.That(GetField<CanvasGroup>(optionProvider,
+                "canvasGroup").alpha, Is.EqualTo(1f));
+            Assert.That(GetField<Button>(optionProvider, "okButton").interactable,
+                Is.False,
+                "The modal stays visible but disabled until the snapshot advances.");
+            effect.ApplySnapshot(null, new PlayerId(0));
             string smokeAddress = sceneArtResolver.GetType().GetMethod("Resolve")
                 ?.Invoke(sceneArtResolver, new object[] { "UA44BT/EVA-1-001C" })
                 as string;
@@ -2825,6 +2956,32 @@ namespace FYP.UA.Networking.Tests
                 InteractionEnabled = enabled;
 
             public void Close() => CloseCount++;
+        }
+
+        private sealed class RecordingEffectOptionView :
+            IUAEffectOptionSelectionView
+        {
+            private Action<string> choose;
+
+            public UAEffectOptionSelectionRequest Request { get; private set; }
+            public bool InteractionEnabled { get; private set; } = true;
+            public int CloseCount { get; private set; }
+            public int OpenCount { get; private set; }
+
+            public void Open(UAEffectOptionSelectionRequest request,
+                Action<string> onSelected, Action onCancel)
+            {
+                OpenCount++;
+                Request = request;
+                choose = onSelected;
+            }
+
+            public void SetInteractionEnabled(bool enabled) =>
+                InteractionEnabled = enabled;
+
+            public void Close() => CloseCount++;
+
+            public void Choose(string token) => choose?.Invoke(token);
         }
 
         private sealed class RecordingZonePanel :

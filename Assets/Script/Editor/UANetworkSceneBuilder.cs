@@ -326,7 +326,11 @@ namespace FYP.UA.Editor
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
                 .Single();
-            EnsureAuthoritativeSelectionAdapter(presenter, selectionModal);
+            UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
+                .Single();
+            EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
+                optionModal);
             EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
                 (RectTransform)battleField, roots);
             EnsureReferenceBattleUi(roots, tmpFont);
@@ -339,7 +343,8 @@ namespace FYP.UA.Editor
         }
 
         private static void EnsureAuthoritativeSelectionAdapter(
-            UABattlePresenter presenter, UACardSelectionModalUI selectionModal)
+            UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+            UAOptionSelectionModalUI optionModal)
         {
             GameObject runtime = presenter.gameObject;
             UACardDefinitionArtResolverAdapter detailAdapter =
@@ -360,6 +365,8 @@ namespace FYP.UA.Editor
                     "Battle runtime is missing UAEffectSessionPresenter.");
             SetSerializedReference(effectPresenter,
                 "cardSelectionViewProvider", selectionAdapter);
+            SetSerializedReference(effectPresenter,
+                "optionSelectionViewProvider", optionModal);
         }
 
         private static void EnsureAuthoritativeZonePanels(

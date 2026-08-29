@@ -628,11 +628,14 @@ namespace FYP.UA.MatchCore
                     state.PendingAttack.BlockerInstanceId,
                     StringComparison.Ordinal) ||
                   snapshot.PendingAttack.DamageAmount !=
-                    state.PendingAttack.DamageAmount)))
+                    state.PendingAttack.DamageAmount ||
+                  !ReservationTokensMatch(snapshot, state))))
             {
                 AddMismatch(violations, "PendingAttack",
                     "Pending attack differs.");
             }
+
+            ValidateReservationTokenPrivacy(snapshot, state, violations);
 
             TriggerCheckSnapshot trigger = snapshot.PendingTriggerCheck;
             TriggerCheckState expectedTrigger = state.PendingTriggerCheck;
@@ -672,6 +675,59 @@ namespace FYP.UA.MatchCore
             {
                 AddMismatch(violations, "TimedEffects",
                     "Timed effects differ.");
+            }
+        }
+
+        private static bool ReservationTokensMatch(
+            PlayerSnapshot snapshot,
+            MatchState state)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
+            ZoneSnapshot redactedLife = snapshot.Players[
+                attack.DefendingPlayer.Value].Life;
+            var expected = new List<string>();
+            foreach (string instanceId in attack.ReservedLifeInstanceIds)
+            {
+                int index = defender.Life.FindIndex(card =>
+                    string.Equals(card.TopInstanceId, instanceId,
+                        StringComparison.Ordinal));
+                if (index < 0 || index >= redactedLife.Cards.Count)
+                {
+                    return false;
+                }
+
+                expected.Add(redactedLife.Cards[index].BackToken);
+            }
+
+            return snapshot.PendingAttack.ReservedLifeBackTokens.SequenceEqual(
+                expected, StringComparer.Ordinal);
+        }
+
+        private static void ValidateReservationTokenPrivacy(
+            PlayerSnapshot snapshot,
+            MatchState state,
+            ICollection<PrivacyViolation> violations)
+        {
+            if (snapshot.PendingAttack == null || state.PendingAttack == null)
+            {
+                return;
+            }
+
+            PlayerMatchState defender = state.Player(
+                state.PendingAttack.DefendingPlayer);
+            bool exposesHiddenIdentity = snapshot.PendingAttack
+                .ReservedLifeBackTokens.Any(token =>
+                    string.IsNullOrWhiteSpace(token) ||
+                    defender.Life.Any(card =>
+                        ContainsRawIdentity(token, card.TopInstanceId) ||
+                        ContainsRawIdentity(token, card.DefinitionId)));
+            if (exposesHiddenIdentity)
+            {
+                violations.Add(new PrivacyViolation(
+                    PrivacyViolationCode.OpaqueTokenInvalid,
+                    "PendingAttack.ReservedLifeBackTokens",
+                    "A reserved Life marker exposed a hidden identity."));
             }
         }
 

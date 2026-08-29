@@ -324,6 +324,64 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [Test]
+        public void RecoveryRestoresOpaqueLifeReservationsForBothSeats()
+        {
+            MatchState state = CreateState();
+            MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(0), false);
+            MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(1), false);
+            UAPhaseEngine.DecideExtraDraw(
+                state, state.ActivePlayer, false);
+            CardState attacker = state.Player(0).Hand[0];
+            state.Player(0).Hand.RemoveAt(0);
+            attacker.Zone = CardZone.FrontLine;
+            attacker.Slot = 0;
+            state.Player(0).FrontLine.Add(attacker);
+            CardState reserved = state.Player(1).Life[0];
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1),
+                attacker.TopInstanceId);
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.AwaitingBlockDecision;
+            state.PendingAttack.SetReservedLife(
+                new[] { reserved.TopInstanceId });
+
+            foreach (PlayerId viewer in new[]
+            {
+                new PlayerId(0),
+                new PlayerId(1)
+            })
+            {
+                PlayerSnapshot original = PlayerSnapshotBuilder.Build(
+                    state, viewer);
+                byte[] recoveryWire = UAReconnectMessageCodec.Serialize(
+                    UAReconnectMessage.Recovery(
+                        NetworkDtoMapper.SerializeSnapshot(original, viewer,
+                            Array.Empty<MatchEvent>())));
+                Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                    recoveryWire, out UAReconnectMessage recovery), Is.True);
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                    recovery.SnapshotPayload, out PlayerSnapshot restored,
+                    out _), Is.True);
+
+                Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
+                    Is.EqualTo(original.PendingAttack.ReservedLifeBackTokens));
+                Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
+                    Is.EqualTo(new[]
+                    {
+                        restored.Players[1].Life.Cards[0].BackToken
+                    }));
+                Assert.That(restored.Players.SelectMany(player =>
+                        player.Life.Cards).All(card =>
+                        card.InstanceId == null &&
+                        card.DefinitionId == null), Is.True);
+                Assert.That(SnapshotPrivacyScanner.Scan(
+                    restored, state, viewer), Is.Empty);
+            }
+        }
+
         [TestCase(4, false)]
         [TestCase(3, true)]
         public void RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(

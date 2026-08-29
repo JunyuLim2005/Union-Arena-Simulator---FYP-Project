@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using FYP.UA.MatchCore.Tests.Fixtures;
@@ -9,6 +10,97 @@ namespace FYP.UA.MatchCore.Tests
     {
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
+
+        [Test]
+        public void PendingAttackCloneCopiesReservationWithoutSharingItsList()
+        {
+            MatchState state = BattleState();
+            state.PendingAttack.SetReservedLife(new[] { "life-a", "life-b" });
+            state.PendingAttack.DirectHitTargetCount = 2;
+            state.PendingAttack.EffectiveImpactTargetCount = 1;
+
+            MatchState clone = state.DeepClone();
+            clone.PendingAttack.SetReservedLife(new[] { "life-a" });
+
+            CollectionAssert.AreEqual(new[] { "life-a", "life-b" },
+                state.PendingAttack.ReservedLifeInstanceIds);
+            CollectionAssert.AreEqual(new[] { "life-a" },
+                clone.PendingAttack.ReservedLifeInstanceIds);
+            Assert.That(clone.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(clone.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReservationSnapshotContainsOnlyOpaqueLifeBackTokens()
+        {
+            MatchState state = BattleState();
+            CardState reserved = state.Player(1).Life[0];
+            state.PendingAttack.SetReservedLife(new[] { reserved.TopInstanceId });
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0));
+
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(new[] { snapshot.Players[1].Life.Cards[0].BackToken }));
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Has.None.EqualTo(reserved.TopInstanceId));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
+                new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
+        public void ReservedLifeRejectsInvalidIdsAndCanBeCleared()
+        {
+            MatchState state = BattleState();
+
+            Assert.Throws<ArgumentNullException>(() =>
+                state.PendingAttack.SetReservedLife(null));
+            Assert.Throws<ArgumentException>(() =>
+                state.PendingAttack.SetReservedLife(
+                    new[] { "life-a", "life-a" }));
+            Assert.Throws<ArgumentException>(() =>
+                state.PendingAttack.SetReservedLife(
+                    new[] { "life-a", " " }));
+
+            state.PendingAttack.SetReservedLife(new[] { "life-a" });
+            state.PendingAttack.ClearReservedLife();
+
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
+        }
+
+        [Test]
+        public void ReservedLifeAndCountsMustRemainCanonical()
+        {
+            MatchState missingLife = BattleState();
+            missingLife.PendingAttack.SetReservedLife(new[] { "missing-life" });
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(missingLife));
+
+            MatchState negativeDirect = BattleState();
+            negativeDirect.PendingAttack.DirectHitTargetCount = -1;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(negativeDirect));
+
+            MatchState negativeImpact = BattleState();
+            negativeImpact.PendingAttack.EffectiveImpactTargetCount = -1;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(negativeImpact));
+        }
+
+        [TestCase(AttackStep.SelectingInitialLife)]
+        [TestCase(AttackStep.AwaitingBlockDecision)]
+        [TestCase(AttackStep.SelectingBlocker)]
+        [TestCase(AttackStep.AdjustingImpactLife)]
+        public void StableAttackSubstepsRequirePendingAttack(AttackStep step)
+        {
+            MatchState state = CreateAttackMatch();
+            SetProperty(state, nameof(MatchState.AttackStep), step);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(state));
+        }
 
         [Test]
         public void DeclareAttackRestsActiveFrontLineCharacterAndOpensBlockWindow()
@@ -333,6 +425,18 @@ namespace FYP.UA.MatchCore.Tests
             ClearForCombat(state.Player(1));
             SetProperty(state, nameof(MatchState.Phase), UAPhase.Attack);
             SetProperty(state, nameof(MatchState.AttackStep), AttackStep.None);
+            return state;
+        }
+
+        private static MatchState BattleState()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "reservation-attacker", 3000);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            SetProperty(state, nameof(MatchState.AttackStep),
+                AttackStep.AwaitingBlockDecision);
             return state;
         }
 

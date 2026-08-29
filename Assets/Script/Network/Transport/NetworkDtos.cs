@@ -345,6 +345,9 @@ namespace FYP.UA.Networking
         [JsonProperty("damageAmount", Order = 4,
             Required = Required.Always)]
         public int DamageAmount;
+        [JsonProperty("reservedLifeBackTokens", Order = 5,
+            Required = Required.Always)]
+        public List<string> ReservedLifeBackTokens;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

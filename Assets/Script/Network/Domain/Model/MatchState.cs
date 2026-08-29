@@ -165,6 +165,8 @@ namespace FYP.UA.MatchCore
 
     public sealed class PendingAttackState
     {
+        private readonly List<string> reservedLifeInstanceIds = new();
+
         public PendingAttackState(
             PlayerId attackingPlayer,
             PlayerId defendingPlayer,
@@ -192,16 +194,40 @@ namespace FYP.UA.MatchCore
 
         public int DamageAmount { get; internal set; }
 
+        public int DirectHitTargetCount { get; internal set; }
+
+        public int EffectiveImpactTargetCount { get; internal set; }
+
+        internal IReadOnlyList<string> ReservedLifeInstanceIds =>
+            reservedLifeInstanceIds;
+
+        internal void SetReservedLife(IEnumerable<string> instanceIds)
+        {
+            string[] ids = (instanceIds ?? throw new ArgumentNullException(
+                nameof(instanceIds))).ToArray();
+            if (ids.Any(string.IsNullOrWhiteSpace) ||
+                ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+                throw new ArgumentException("Reserved Life ids must be unique.");
+            reservedLifeInstanceIds.Clear();
+            reservedLifeInstanceIds.AddRange(ids);
+        }
+
+        internal void ClearReservedLife() => reservedLifeInstanceIds.Clear();
+
         internal PendingAttackState DeepClone()
         {
-            return new PendingAttackState(
+            var clone = new PendingAttackState(
                 AttackingPlayer,
                 DefendingPlayer,
                 AttackerInstanceId)
             {
                 BlockerInstanceId = BlockerInstanceId,
-                DamageAmount = DamageAmount
+                DamageAmount = DamageAmount,
+                DirectHitTargetCount = DirectHitTargetCount,
+                EffectiveImpactTargetCount = EffectiveImpactTargetCount
             };
+            clone.SetReservedLife(reservedLifeInstanceIds);
+            return clone;
         }
     }
 

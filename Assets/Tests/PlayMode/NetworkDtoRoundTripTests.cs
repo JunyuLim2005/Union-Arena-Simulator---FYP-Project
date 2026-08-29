@@ -177,6 +177,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(opaque.BackToken, Is.EqualTo("opaque-hand-1"));
             Assert.That(snapshot.PendingDecision.Kind,
                 Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(new[] { "opaque-life-1" }));
             Assert.That(snapshot.PendingEffectSession.Id,
                 Is.EqualTo("session-☄"));
             Assert.That(snapshot.PendingEffectSession.Candidates,
@@ -457,10 +459,14 @@ namespace FYP.UA.Networking.Tests
                         item.DefinitionId, item.DisplayText)));
 
             return new PlayerSnapshot("match-☄", 12, 3,
-                new PlayerId(0), UAPhase.Draw, AttackStep.None,
+                new PlayerId(0), UAPhase.Draw,
+                AttackStep.AwaitingBlockDecision,
                 MatchOutcome.InProgress, null, players,
                 new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
-                    new PlayerId(0)), null, null, sessionSnapshot,
+                    new PlayerId(0)),
+                new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                    "front-0", null, 0, new[] { "opaque-life-1" }),
+                null, sessionSnapshot,
                 new[]
                 {
                     new TimedEffectSnapshot("timed-1", new PlayerId(0),

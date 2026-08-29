@@ -34,7 +34,7 @@ namespace FYP.UA.MatchCore
                 state.WinnerPlayer,
                 players,
                 BuildDecision(state.PendingDecision),
-                BuildAttack(state.PendingAttack),
+                BuildAttack(state, players),
                 BuildTriggerCheck(state.PendingTriggerCheck),
                 BuildEffectSession(state, viewer),
                 state.TimedEffects.Select(effect =>
@@ -157,16 +157,41 @@ namespace FYP.UA.MatchCore
         }
 
         private static PendingAttackSnapshot BuildAttack(
-            PendingAttackState attack)
+            MatchState state,
+            IReadOnlyList<PlayerStateSnapshot> players)
         {
-            return attack == null
-                ? null
-                : new PendingAttackSnapshot(
-                    attack.AttackingPlayer,
-                    attack.DefendingPlayer,
-                    attack.AttackerInstanceId,
-                    attack.BlockerInstanceId,
-                    attack.DamageAmount);
+            PendingAttackState attack = state.PendingAttack;
+            if (attack == null)
+            {
+                return null;
+            }
+
+            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
+            ZoneSnapshot redactedLife = players[
+                attack.DefendingPlayer.Value].Life;
+            string[] reservedBackTokens = attack.ReservedLifeInstanceIds
+                .Select(instanceId =>
+                {
+                    int index = defender.Life.FindIndex(card =>
+                        string.Equals(card.TopInstanceId, instanceId,
+                            StringComparison.Ordinal));
+                    if (index < 0 || index >= redactedLife.Cards.Count)
+                    {
+                        throw new InvalidOperationException(
+                            "Reserved Life must remain in the defending Life zone.");
+                    }
+
+                    return redactedLife.Cards[index].BackToken;
+                })
+                .ToArray();
+
+            return new PendingAttackSnapshot(
+                attack.AttackingPlayer,
+                attack.DefendingPlayer,
+                attack.AttackerInstanceId,
+                attack.BlockerInstanceId,
+                attack.DamageAmount,
+                reservedBackTokens);
         }
 
         private static TriggerCheckSnapshot BuildTriggerCheck(

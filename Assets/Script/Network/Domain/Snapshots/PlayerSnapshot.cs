@@ -430,13 +430,17 @@ namespace FYP.UA.MatchCore
             PlayerId defendingPlayer,
             string attackerInstanceId,
             string blockerInstanceId,
-            int damageAmount)
+            int damageAmount,
+            IEnumerable<string> reservedLifeBackTokens = null)
         {
             AttackingPlayer = attackingPlayer;
             DefendingPlayer = defendingPlayer;
             AttackerInstanceId = attackerInstanceId;
             BlockerInstanceId = blockerInstanceId;
             DamageAmount = damageAmount;
+            ReservedLifeBackTokens = new ReadOnlyCollection<string>(
+                (reservedLifeBackTokens ?? Enumerable.Empty<string>())
+                    .ToArray());
         }
 
         public PlayerId AttackingPlayer { get; }
@@ -448,6 +452,8 @@ namespace FYP.UA.MatchCore
         public string BlockerInstanceId { get; }
 
         public int DamageAmount { get; }
+
+        public IReadOnlyList<string> ReservedLifeBackTokens { get; }
     }
 
     public sealed class TriggerCheckSnapshot

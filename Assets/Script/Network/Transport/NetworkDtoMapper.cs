@@ -578,7 +578,8 @@ namespace FYP.UA.Networking
                 DefendingSeat = source.DefendingPlayer.Value,
                 AttackerInstanceId = source.AttackerInstanceId,
                 BlockerInstanceId = source.BlockerInstanceId,
-                DamageAmount = source.DamageAmount
+                DamageAmount = source.DamageAmount,
+                ReservedLifeBackTokens = source.ReservedLifeBackTokens.ToList()
             };
         }
 
@@ -715,7 +716,8 @@ namespace FYP.UA.Networking
             return dto == null ? null : new PendingAttackSnapshot(
                 new PlayerId(dto.AttackingSeat),
                 new PlayerId(dto.DefendingSeat), dto.AttackerInstanceId,
-                dto.BlockerInstanceId, dto.DamageAmount);
+                dto.BlockerInstanceId, dto.DamageAmount,
+                dto.ReservedLifeBackTokens);
         }
 
         private static TriggerCheckSnapshot ToTrigger(TriggerCheckDto dto)
@@ -923,7 +925,11 @@ namespace FYP.UA.Networking
                     dto.AttackingSeat > 1 || dto.DefendingSeat < 0 ||
                     dto.DefendingSeat > 1 ||
                     !Required(dto.AttackerInstanceId) ||
-                    !Optional(dto.BlockerInstanceId) || dto.DamageAmount < 0))
+                    !Optional(dto.BlockerInstanceId) || dto.DamageAmount < 0 ||
+                    !ValidStrings(dto.ReservedLifeBackTokens, true) ||
+                    dto.ReservedLifeBackTokens
+                        .Distinct(StringComparer.Ordinal).Count() !=
+                        dto.ReservedLifeBackTokens.Count))
                 throw new FormatException("Invalid pending attack.");
         }
 

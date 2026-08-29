@@ -905,6 +905,17 @@ namespace FYP.UA.MatchCore
                     attack.DefendingPlayer ||
                 string.IsNullOrWhiteSpace(attack.AttackerInstanceId) ||
                 attack.DamageAmount < 0 ||
+                attack.DirectHitTargetCount < 0 ||
+                attack.EffectiveImpactTargetCount < 0 ||
+                attack.ReservedLifeInstanceIds.Any(
+                    string.IsNullOrWhiteSpace) ||
+                attack.ReservedLifeInstanceIds
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                    attack.ReservedLifeInstanceIds.Count ||
+                attack.ReservedLifeInstanceIds.Any(id =>
+                    !state.Player(attack.DefendingPlayer).Life.Any(card =>
+                        string.Equals(card.TopInstanceId, id,
+                            StringComparison.Ordinal))) ||
                 state.AttackStep == AttackStep.None)
             {
                 throw new InvalidOperationException(

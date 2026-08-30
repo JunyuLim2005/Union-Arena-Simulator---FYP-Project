@@ -40,6 +40,54 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ComposedRegistryKeepsEva080NestedSideliningOnItsOwningRegistry()
+        {
+            var sidelinedRule = new OwningRegistrySidelinedProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { new Eva080Rule(), sidelinedRule });
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateReadyState();
+            SetMatchProperty(state, nameof(MatchState.Phase), UAPhase.Main);
+            CardState source = AddProbeFrontCharacter(
+                state,
+                new PlayerId(0),
+                "composed-eva-080",
+                "UA44BT/EVA-1-080SR★");
+            CardState target = AddProbeFrontCharacter(
+                state,
+                new PlayerId(1),
+                "composed-sideline-target",
+                OwningRegistrySidelinedProbeRule.ProbeCardId);
+
+            Assert.That(commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "composed-eva-080-activate",
+                    state.Revision,
+                    new ActivateMainCommand(source.TopInstanceId))).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+
+            Assert.That(commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "composed-eva-080-target",
+                    state.Revision,
+                    new ChooseCardsCommand(
+                        session.Id,
+                        new[] { session.TokenFor(target.TopInstanceId) })))
+                .Accepted, Is.True);
+
+            Assert.That(sidelinedRule.InvocationCount, Is.EqualTo(1),
+                "the real EVA-080 rule must dispatch its nested OnSidelined " +
+                "through the injected registry, not Shared");
+        }
+
+        [Test]
         public void CompletingWhenAttackingReadsUpdatedDamageThenSelectsLife()
         {
             var rule = new WhenAttackingProbeRule(grantDamage: true);
@@ -868,6 +916,24 @@ namespace FYP.UA.MatchCore.Tests
                         "resolve",
                         false,
                         new[] { "continue" })));
+        }
+    }
+
+    internal sealed class OwningRegistrySidelinedProbeRule : EvaRedCardRule
+    {
+        internal const string ProbeCardId = "TEST/OWNING-REGISTRY-SIDELINED";
+
+        internal OwningRegistrySidelinedProbeRule() : base(ProbeCardId)
+        {
+        }
+
+        internal int InvocationCount { get; private set; }
+
+        internal override void OnSidelined(
+            MatchState state,
+            CardState source)
+        {
+            InvocationCount++;
         }
     }
 }

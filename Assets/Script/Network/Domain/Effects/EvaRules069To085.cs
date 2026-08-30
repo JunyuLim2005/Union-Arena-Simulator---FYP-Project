@@ -273,7 +273,7 @@ namespace FYP.UA.MatchCore
             if (source.Modifiers.Any(modifier =>
                     modifier.Id == ActiveModifier))
             {
-                UAAttackEngine.Sideline(state, source);
+                SidelineWithOwningRegistry(state, source);
             }
         }
     }
@@ -564,7 +564,7 @@ namespace FYP.UA.MatchCore
             CardState target,
             string modifierId)
         {
-            UAAttackEngine.Sideline(state, target);
+            SidelineWithOwningRegistry(state, target);
             return RuleResult.Accept();
         }
 
@@ -675,7 +675,7 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            UAAttackEngine.Sideline(state, source);
+            SidelineWithOwningRegistry(state, source);
             state.TimedEffects.Add(new TimedEffectState(
                 DiscountPrefix + source.TopInstanceId + ":" +
                     state.TurnNumber + ":" + state.Revision,
@@ -731,7 +731,7 @@ namespace FYP.UA.MatchCore
                     return RuleResult.Reject(RejectReason.InvalidSelection);
                 }
 
-                UAAttackEngine.Sideline(state, target);
+                SidelineWithOwningRegistry(state, target);
             }
 
             state.CompletedEffectSession = null;

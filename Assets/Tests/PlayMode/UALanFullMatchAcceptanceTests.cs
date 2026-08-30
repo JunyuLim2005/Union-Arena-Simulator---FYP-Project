@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 using FYP.UA.Presentation;
@@ -12,6 +13,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -41,9 +43,14 @@ namespace FYP.UA.Networking.Tests
         private PlayerSnapshot recoverySnapshot;
         private UANetworkBattleBinding battleBinding;
         private UABattlePresenter boundPresenter;
+        private UAInputCommandAdapter boundInput;
+        private UAEffectSessionPresenter boundEffectPresenter;
         private readonly List<RejectReason> clientRejections = new();
         private string reconnectToken;
         private readonly List<ulong> observedHostConnections = new();
+        private string acceptanceAttackerId;
+        private string acceptanceBlockerId;
+        private string[] acceptanceDefenderLifeIds;
 
         [TearDown]
         public void TearDown()
@@ -57,7 +64,13 @@ namespace FYP.UA.Networking.Tests
             latestHostSnapshot = null;
             latestClientSnapshot = null;
             recoverySnapshot = null;
+            boundPresenter = null;
+            boundInput = null;
+            boundEffectPresenter = null;
             reconnectToken = null;
+            acceptanceAttackerId = null;
+            acceptanceBlockerId = null;
+            acceptanceDefenderLifeIds = null;
             clientRejections.Clear();
             observedHostConnections.Clear();
             foreach (GameObject item in objects)
@@ -66,6 +79,141 @@ namespace FYP.UA.Networking.Tests
                     UnityEngine.Object.DestroyImmediate(item);
             }
             objects.Clear();
+        }
+
+        [UnityTest]
+        public IEnumerator ImpactThreeKeepsInitialLifeAndAddsTwoAfterWonBlock()
+        {
+            yield return StartAttackAcceptanceBattle(
+                attackerSeat: 0,
+                attackerImpact: 3,
+                attackerDamage: 1);
+
+            SubmitHost(new DeclareAttackCommand(acceptanceAttackerId),
+                "impact-three-attack");
+            SelectLifeThroughHost(new[] { 0 }, "impact-three-initial-life");
+            AssertOpaqueLifeReservation(1, 0);
+            Assert.That(latestHostSnapshot.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
+
+            yield return DisconnectAndReconnect();
+            AssertRecoveryPreservesOpaqueLifeReservation(1, 0);
+
+            UAYesNoConfirmationDialog dialog = BlockDecisionDialog();
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Button yesButton = (Button)typeof(UAYesNoConfirmationDialog)
+                .GetField("yesButton", BindingFlags.Instance |
+                    BindingFlags.NonPublic).GetValue(dialog);
+            long resumeRevision = state.Revision;
+            int processedBefore = state.ProcessedActionIds.Count;
+
+            yesButton.onClick.Invoke();
+            FlushClientCommandAndHostOutput(CurrentClientId());
+
+            Assert.That(state.Revision, Is.EqualTo(resumeRevision + 1));
+            Assert.That(state.ProcessedActionIds,
+                Has.Count.EqualTo(processedBefore + 1));
+            string resumeActionId = state.ProcessedActionIds.Last();
+            SubmitClientExpectReject(new BeginBlockSelectionCommand(),
+                resumeActionId, resumeRevision, RejectReason.DuplicateAction);
+            Assert.That(state.ProcessedActionIds,
+                Has.Count.EqualTo(processedBefore + 1),
+                "The resumed block decision must apply exactly once.");
+
+            long blockRevision = state.Revision;
+            GameObject blockerVisual = PresentedCardVisual(
+                acceptanceBlockerId);
+            Assert.That(blockerVisual.GetComponent<CanvasGroup>()
+                    .interactable,
+                Is.True);
+            Assert.That(blockerVisual.GetComponentsInChildren<Outline>(true)
+                    .Any(outline => outline.enabled),
+                Is.True);
+            ExecuteEvents.Execute(blockerVisual,
+                new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            FlushClientCommandAndHostOutput(CurrentClientId());
+            Assert.That(state.Revision, Is.EqualTo(blockRevision + 1));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AdjustingImpactLife));
+            AssertOpaqueLifeReservation(1, 0);
+
+            SelectLifeThroughHost(new[] { 0, 1 },
+                "impact-three-additional-life");
+
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 },
+                RevealedLifeOriginalIndices(1));
+            AssertPresenterAtLatestClientRevision();
+        }
+
+        [UnityTest]
+        public IEnumerator DamageTwoThenImpactOneChoosesOneOriginalLifeAfterWonBlock()
+        {
+            yield return StartAttackAcceptanceBattle(
+                attackerSeat: 1,
+                attackerImpact: 1,
+                attackerDamage: 2);
+
+            long attackRevision = state.Revision;
+            boundInput.RequestAttack(acceptanceAttackerId);
+            FlushClientCommandAndHostOutput(CurrentClientId());
+            Assert.That(state.Revision, Is.EqualTo(attackRevision + 1));
+            EffectSessionSnapshot initialSession =
+                latestClientSnapshot.PendingEffectSession;
+            Assert.That(initialSession, Is.Not.Null);
+            string[] initialTokens = initialSession.Candidates.Take(2)
+                .Select(candidate => candidate.Token).ToArray();
+
+            long initialLifeRevision = state.Revision;
+            boundEffectPresenter.SelectLifeCards(initialTokens);
+            FlushClientCommandAndHostOutput(CurrentClientId());
+            Assert.That(state.Revision,
+                Is.EqualTo(initialLifeRevision + 1));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
+            AssertOpaqueLifeReservation(0, 0, 1);
+
+            SubmitHost(new BeginBlockSelectionCommand(),
+                "damage-two-impact-one-begin-block");
+            SubmitHost(new DeclareBlockCommand(acceptanceBlockerId),
+                "damage-two-impact-one-block");
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AdjustingImpactLife));
+            Assert.That(latestClientSnapshot.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(latestClientSnapshot.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(2));
+            AssertOpaqueLifeReservation(0, 0, 1);
+
+            yield return DisconnectAndReconnect();
+            AssertRecoveryPreservesOpaqueLifeReservation(0, 0, 1);
+            Assert.That(recoverySnapshot.AttackStep,
+                Is.EqualTo(AttackStep.AdjustingImpactLife));
+            EffectSessionSnapshot resumedSession =
+                recoverySnapshot.PendingEffectSession;
+            string[] finalTokens =
+                { resumedSession.Candidates[1].Token };
+            var resumedCommand = new SelectLifeCardsCommand(
+                resumedSession.Id, finalTokens);
+            long resumeRevision = state.Revision;
+            int processedBefore = state.ProcessedActionIds.Count;
+
+            boundEffectPresenter.SelectLifeCards(finalTokens);
+            FlushClientCommandAndHostOutput(CurrentClientId());
+
+            Assert.That(state.Revision, Is.EqualTo(resumeRevision + 1));
+            Assert.That(state.ProcessedActionIds,
+                Has.Count.EqualTo(processedBefore + 1));
+            string resumeActionId = state.ProcessedActionIds.Last();
+            SubmitClientExpectReject(resumedCommand, resumeActionId,
+                resumeRevision, RejectReason.DuplicateAction);
+            Assert.That(state.ProcessedActionIds,
+                Has.Count.EqualTo(processedBefore + 1),
+                "The resumed Impact reduction must apply exactly once.");
+
+            CollectionAssert.AreEqual(new[] { 1 },
+                RevealedLifeOriginalIndices(0));
+            AssertPresenterAtLatestClientRevision();
         }
 
         [UnityTest]
@@ -417,6 +565,8 @@ namespace FYP.UA.Networking.Tests
                 clientRoom.Coordinator, new PlayerId(1), presenter, input,
                 effect, inMemory, _ => { });
             boundPresenter = presenter;
+            boundInput = input;
+            boundEffectPresenter = effect;
             hostRoom.Coordinator.PublishCurrentSnapshots();
             FlushHostOutput(FirstClientId);
         }
@@ -488,6 +638,18 @@ namespace FYP.UA.Networking.Tests
                 .Select(candidate => candidate.Token).ToArray();
             Assert.That(tokens, Has.Length.EqualTo(
                 latestHostSnapshot.PendingAttack.DirectHitTargetCount), stage);
+            SubmitHost(new SelectLifeCardsCommand(session.Id, tokens), stage);
+        }
+
+        private void SelectLifeThroughHost(int[] candidateIndices,
+            string stage)
+        {
+            Assert.That(latestHostSnapshot.PendingEffectSession,
+                Is.Not.Null, stage);
+            EffectSessionSnapshot session =
+                latestHostSnapshot.PendingEffectSession;
+            string[] tokens = candidateIndices.Select(index =>
+                session.Candidates[index].Token).ToArray();
             SubmitHost(new SelectLifeCardsCommand(session.Id, tokens), stage);
         }
 
@@ -607,6 +769,341 @@ namespace FYP.UA.Networking.Tests
                 card.DefinitionId == definitionId).TopInstanceId;
         }
 
+        private IEnumerator StartAttackAcceptanceBattle(int attackerSeat,
+            int attackerImpact, int attackerDamage)
+        {
+            yield return SceneManager.LoadSceneAsync(
+                "UA Network Bootstrap", LoadSceneMode.Single);
+            Type runtimeOwnerType = Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+            foreach (UnityEngine.Object staleOwner in
+                UnityEngine.Object.FindObjectsByType(runtimeOwnerType,
+                    FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                UnityEngine.Object.DestroyImmediate(
+                    ((Component)staleOwner).gameObject);
+            }
+
+            CardDefinition attacker = AttackDefinition(
+                "ACCEPT/APPROVED-ATTACKER", attackerImpact,
+                attackerDamage);
+            CardDefinition blocker = Definition(
+                "ACCEPT/APPROVED-BLOCKER", 1000);
+            CardDefinition warmup = Definition(
+                "ACCEPT/WARMUP-DAMAGE-THREE", 4000,
+                keywords: new[] { Keyword.Damage }, damage: 3);
+            CardDefinition seatZero = attackerSeat == 0 ? attacker : blocker;
+            CardDefinition seatOne = attackerSeat == 1 ? attacker : blocker;
+            EvaRedDeckDefinition deck = CreateAttackAcceptanceDeck(
+                seatZero, seatOne, warmup);
+            state = MatchSetupEngine.Create(
+                $"ua-approved-attack-{attackerImpact}-{attackerDamage}",
+                deck, deck, Seed);
+            int defenderSeat = 1 - attackerSeat;
+
+            BuildProductionPeerSeam(deck);
+            yield return CompleteRoomHandshake();
+            BindClientRuntimeOwnerAndPublish();
+            SetField(boundInput, "localCardTypeResolver",
+                new DeckCardTypeResolver(deck));
+
+            SubmitHost(new DecideMulliganCommand(false),
+                "approved-p0-mulligan");
+            SubmitClient(new DecideMulliganCommand(false),
+                "approved-p1-mulligan");
+            acceptanceAttackerId = HandId(attackerSeat, attacker.CardId);
+            acceptanceBlockerId = HandId(defenderSeat, blocker.CardId);
+            string warmupAttackerId = HandId(attackerSeat, warmup.CardId);
+
+            if (attackerSeat == 0)
+            {
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-to-main");
+                SubmitHost(new PlayCharacterCommand(warmupAttackerId,
+                    CardZone.FrontLine), "approved-p0-warmup-attacker");
+                SubmitHost(new PlayCharacterCommand(acceptanceAttackerId,
+                    CardZone.FrontLine), "approved-p0-attacker");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-to-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-skip-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-end");
+
+                SubmitClient(new DecideExtraDrawCommand(false),
+                    "approved-p1-no-draw");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-to-main");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-to-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-skip-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-end");
+
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-second-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-to-main");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-to-attack");
+                DealThreeLifeThroughLan(0, warmupAttackerId);
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-warmup-to-end");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-warmup-end");
+
+                SubmitClient(new DecideExtraDrawCommand(false),
+                    "approved-p1-second-no-draw");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-to-main");
+                SubmitClient(new PlayCharacterCommand(acceptanceBlockerId,
+                    CardZone.FrontLine), "approved-p1-blocker");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-to-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-skip-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-end");
+
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-third-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-to-main");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-to-attack");
+            }
+            else
+            {
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-to-main");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-to-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-skip-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-end");
+
+                SubmitClient(new DecideExtraDrawCommand(false),
+                    "approved-p1-no-draw");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-to-main");
+                SubmitClient(new PlayCharacterCommand(warmupAttackerId,
+                    CardZone.FrontLine), "approved-p1-warmup-attacker");
+                SubmitClient(new PlayCharacterCommand(acceptanceAttackerId,
+                    CardZone.FrontLine), "approved-p1-attacker");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-to-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-skip-attack");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-end");
+
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-second-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-to-main");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-to-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-skip-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-second-end");
+
+                SubmitClient(new DecideExtraDrawCommand(false),
+                    "approved-p1-second-no-draw");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-to-main");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-second-to-attack");
+                DealThreeLifeThroughLan(1, warmupAttackerId);
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-warmup-to-end");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-warmup-end");
+
+                SubmitHost(new DecideExtraDrawCommand(false),
+                    "approved-p0-third-no-draw");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-to-main");
+                SubmitHost(new PlayCharacterCommand(acceptanceBlockerId,
+                    CardZone.FrontLine), "approved-p0-blocker");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-to-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-skip-attack");
+                SubmitHost(new AdvancePhaseCommand(),
+                    "approved-p0-third-end");
+
+                SubmitClient(new DecideExtraDrawCommand(false),
+                    "approved-p1-third-no-draw");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-third-to-main");
+                SubmitClient(new AdvancePhaseCommand(),
+                    "approved-p1-third-to-attack");
+            }
+
+            acceptanceDefenderLifeIds = state.Player(defenderSeat).Life
+                .Select(card => card.TopInstanceId).ToArray();
+
+            Assert.That(state.ActivePlayer,
+                Is.EqualTo(new PlayerId(attackerSeat)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.Player(defenderSeat).Life,
+                Has.Count.EqualTo(4));
+        }
+
+        private void AssertOpaqueLifeReservation(int defenderSeat,
+            params int[] originalIndices)
+        {
+            Assert.That(latestHostSnapshot.Revision,
+                Is.EqualTo(state.Revision));
+            Assert.That(latestClientSnapshot.Revision,
+                Is.EqualTo(state.Revision));
+            string[] hostPositions = originalIndices.Select(index =>
+                latestHostSnapshot.Players[defenderSeat]
+                    .Life.Cards[index].BackToken).ToArray();
+            string[] clientPositions = originalIndices.Select(index =>
+                latestClientSnapshot.Players[defenderSeat]
+                    .Life.Cards[index].BackToken).ToArray();
+            Assert.That(latestHostSnapshot.PendingAttack
+                    .ReservedLifeBackTokens,
+                Is.EqualTo(hostPositions));
+            Assert.That(latestClientSnapshot.PendingAttack
+                    .ReservedLifeBackTokens,
+                Is.EqualTo(clientPositions));
+            Assert.That(hostPositions, Is.EqualTo(clientPositions));
+
+            AssertSnapshotHidesReservedLife(latestHostSnapshot,
+                new PlayerId(0), defenderSeat, originalIndices);
+            AssertSnapshotHidesReservedLife(latestClientSnapshot,
+                new PlayerId(1), defenderSeat, originalIndices);
+            AssertPresenterAtLatestClientRevision();
+        }
+
+        private void AssertSnapshotHidesReservedLife(PlayerSnapshot snapshot,
+            PlayerId viewer, int defenderSeat, IEnumerable<int> indices)
+        {
+            string json = Encoding.UTF8.GetString(
+                NetworkDtoMapper.SerializeSnapshot(snapshot, viewer,
+                    Array.Empty<MatchEvent>()));
+            foreach (int index in indices)
+            {
+                CardSnapshot opaque =
+                    snapshot.Players[defenderSeat].Life.Cards[index];
+                Assert.That(opaque.InstanceId, Is.Null);
+                Assert.That(opaque.DefinitionId, Is.Null);
+                Assert.That(json, Does.Not.Contain(
+                    acceptanceDefenderLifeIds[index]));
+            }
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state, viewer),
+                Is.Empty);
+        }
+
+        private void AssertRecoveryPreservesOpaqueLifeReservation(
+            int defenderSeat, params int[] originalIndices)
+        {
+            Assert.That(recoverySnapshot, Is.Not.Null);
+            Assert.That(recoverySnapshot.Revision, Is.EqualTo(state.Revision));
+            string[] positions = originalIndices.Select(index =>
+                recoverySnapshot.Players[defenderSeat]
+                    .Life.Cards[index].BackToken).ToArray();
+            Assert.That(recoverySnapshot.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(positions));
+            AssertSnapshotHidesReservedLife(recoverySnapshot,
+                new PlayerId(1), defenderSeat, originalIndices);
+            AssertPresenterAtLatestClientRevision();
+        }
+
+        private void AssertPresenterAtLatestClientRevision()
+        {
+            FieldInfo latest = typeof(UABattlePresenter).GetField(
+                "latestAcceptedSnapshot", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(latest, Is.Not.Null);
+            PlayerSnapshot presented =
+                (PlayerSnapshot)latest.GetValue(boundPresenter);
+            Assert.That(presented, Is.Not.Null);
+            Assert.That(presented.Revision,
+                Is.EqualTo(latestClientSnapshot.Revision));
+        }
+
+        private UAYesNoConfirmationDialog BlockDecisionDialog()
+        {
+            UAYesNoConfirmationDialog dialog =
+                (UAYesNoConfirmationDialog)typeof(UABattlePresenter).GetField(
+                    "blockDecisionDialog", BindingFlags.Instance |
+                    BindingFlags.NonPublic).GetValue(boundPresenter);
+            Assert.That(dialog, Is.Not.Null);
+            return dialog;
+        }
+
+        private GameObject PresentedCardVisual(string instanceId)
+        {
+            FieldInfo field = typeof(UABattlePresenter).GetField(
+                "visuals", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            var visuals = (Dictionary<string, GameObject>)field.GetValue(
+                boundPresenter);
+            Assert.That(visuals.TryGetValue("instance:" + instanceId,
+                out GameObject visual), Is.True);
+            Assert.That(visual, Is.Not.Null);
+            return visual;
+        }
+
+        private int[] RevealedLifeOriginalIndices(int defenderSeat)
+        {
+            HashSet<string> revealed = state.Player(defenderSeat).Outside
+                .Select(card => card.TopInstanceId).ToHashSet(
+                    StringComparer.Ordinal);
+            return acceptanceDefenderLifeIds.Select((id, index) =>
+                    (id, index))
+                .Where(item => revealed.Contains(item.id))
+                .Select(item => item.index)
+                .ToArray();
+        }
+
+        private void DealThreeLifeThroughLan(int attackerSeat,
+            string attackerInstanceId)
+        {
+            int defenderSeat = 1 - attackerSeat;
+            string[] selectedLifeIds = state.Player(defenderSeat).Life
+                .Take(3).Select(card => card.TopInstanceId).ToArray();
+            if (attackerSeat == 0)
+            {
+                SubmitHost(new DeclareAttackCommand(attackerInstanceId),
+                    "approved-p0-warmup-damage-three");
+                SelectLifeThroughHost(new[] { 0, 1, 2 },
+                    "approved-p0-warmup-life");
+            }
+            else
+            {
+                long attackRevision = state.Revision;
+                boundInput.RequestAttack(attackerInstanceId);
+                FlushClientCommandAndHostOutput(CurrentClientId());
+                Assert.That(state.Revision, Is.EqualTo(attackRevision + 1));
+                EffectSessionSnapshot session =
+                    latestClientSnapshot.PendingEffectSession;
+                string[] tokens = session.Candidates.Take(3)
+                    .Select(candidate => candidate.Token).ToArray();
+                long selectionRevision = state.Revision;
+                boundEffectPresenter.SelectLifeCards(tokens);
+                FlushClientCommandAndHostOutput(CurrentClientId());
+                Assert.That(state.Revision,
+                    Is.EqualTo(selectionRevision + 1));
+            }
+            Assert.That(state.Player(defenderSeat).Life,
+                Has.Count.EqualTo(4));
+            CollectionAssert.IsSubsetOf(selectedLifeIds,
+                state.Player(defenderSeat).Outside.Select(card =>
+                    card.TopInstanceId));
+        }
+
         private static void DecodeSnapshot(byte[] payload,
             out PlayerSnapshot snapshot)
         {
@@ -669,6 +1166,47 @@ namespace FYP.UA.Networking.Tests
             return EvaRedDeckCanonicalizer.Create(ids, catalog);
         }
 
+        private static EvaRedDeckDefinition CreateAttackAcceptanceDeck(
+            CardDefinition seatZeroHandCard,
+            CardDefinition seatOneHandCard,
+            CardDefinition warmupAttacker)
+        {
+            var catalog = new Dictionary<string, CardDefinition>();
+            string[] ids = new string[30];
+            for (int index = 0; index < ids.Length; index++)
+            {
+                string id = $"ACCEPT/OPAQUE-LIFE-{index:00}";
+                var definition = new CardDefinition(id, CardType.Character,
+                    1000, 0, EnergyRequirement.None,
+                    EnergyRequirement.None, "-", "-", TriggerKind.None,
+                    string.Empty, name: id);
+                catalog.Add(id, definition);
+                ids[index] = id;
+            }
+            catalog.Add(seatZeroHandCard.CardId, seatZeroHandCard);
+            catalog.Add(seatOneHandCard.CardId, seatOneHandCard);
+            catalog.Add(warmupAttacker.CardId, warmupAttacker);
+            ids[8] = seatZeroHandCard.CardId;
+            ids[0] = seatOneHandCard.CardId;
+            ids[1] = warmupAttacker.CardId;
+            ids[15] = warmupAttacker.CardId;
+            return EvaRedDeckCanonicalizer.Create(ids, catalog);
+        }
+
+        private static CardDefinition AttackDefinition(string id, int impact,
+            int damage)
+        {
+            var keywords = new List<Keyword> { Keyword.Impact };
+            int directDamage = 0;
+            if (damage > 1)
+            {
+                keywords.Add(Keyword.Damage);
+                directDamage = damage;
+            }
+            return Definition(id, 4000, keywords: keywords,
+                impact: impact, damage: directDamage);
+        }
+
         private static CardDefinition Definition(string id, int bp,
             int ap = 0, IEnumerable<Keyword> keywords = null,
             string name = "", RaidRequirement raid = null, int impact = 0,
@@ -678,6 +1216,24 @@ namespace FYP.UA.Networking.Tests
                 EnergyRequirement.None, EnergyRequirement.None, "-", "-",
                 TriggerKind.None, string.Empty, keywords, name, raid, impact,
                 damage);
+        }
+
+        private sealed class DeckCardTypeResolver : IUALocalCardTypeResolver
+        {
+            private readonly IReadOnlyDictionary<string, CardDefinition>
+                catalog;
+
+            public DeckCardTypeResolver(EvaRedDeckDefinition deck)
+            {
+                catalog = deck?.Catalog ??
+                    throw new ArgumentNullException(nameof(deck));
+            }
+
+            public CardType ResolveCardType(string definitionId) =>
+                catalog.TryGetValue(definitionId ?? string.Empty,
+                    out CardDefinition definition)
+                    ? definition.CardType
+                    : CardType.Unknown;
         }
 
         private sealed class DeterministicClock : IUAReconnectClock

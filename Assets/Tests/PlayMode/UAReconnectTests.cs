@@ -324,8 +324,13 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
-        [Test]
-        public void RecoveryRestoresOpaqueLifeReservationsForBothSeats()
+        [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
+        [TestCase(AttackStep.AdjustingImpactLife, 2, 2, 1)]
+        public void RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(
+            AttackStep attackStep,
+            int reservedCount,
+            int directHitTargetCount,
+            int effectiveImpactTargetCount)
         {
             MatchState state = CreateState();
             MatchSetupEngine.DecideMulligan(
@@ -339,14 +344,25 @@ namespace FYP.UA.Networking.Tests
             attacker.Zone = CardZone.FrontLine;
             attacker.Slot = 0;
             state.Player(0).FrontLine.Add(attacker);
-            CardState reserved = state.Player(1).Life[0];
+            CardState[] reserved = state.Player(1).Life
+                .Take(reservedCount).ToArray();
             state.PendingAttack = new PendingAttackState(
                 new PlayerId(0), new PlayerId(1),
                 attacker.TopInstanceId);
             state.Phase = UAPhase.Attack;
-            state.AttackStep = AttackStep.AwaitingBlockDecision;
+            state.AttackStep = attackStep;
             state.PendingAttack.SetReservedLife(
-                new[] { reserved.TopInstanceId });
+                reserved.Select(card => card.TopInstanceId));
+            state.PendingAttack.DirectHitTargetCount = directHitTargetCount;
+            state.PendingAttack.EffectiveImpactTargetCount =
+                effectiveImpactTargetCount;
+            if (attackStep == AttackStep.AdjustingImpactLife)
+            {
+                state.PendingEffectSession = new EffectSessionState(
+                    "recovery-impact-adjustment", new PlayerId(0), 1,
+                    reserved.Select(card => card.TopInstanceId),
+                    EffectSessionKind.LifeDamageSelection);
+            }
 
             foreach (PlayerId viewer in new[]
             {
@@ -369,10 +385,15 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
                     Is.EqualTo(original.PendingAttack.ReservedLifeBackTokens));
                 Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
-                    Is.EqualTo(new[]
-                    {
-                        restored.Players[1].Life.Cards[0].BackToken
-                    }));
+                    Is.EqualTo(restored.Players[1].Life.Cards
+                        .Take(reservedCount)
+                        .Select(card => card.BackToken)));
+                Assert.That(restored.AttackStep, Is.EqualTo(attackStep));
+                Assert.That(restored.PendingAttack.DirectHitTargetCount,
+                    Is.EqualTo(directHitTargetCount));
+                Assert.That(restored.PendingAttack
+                        .EffectiveImpactTargetCount,
+                    Is.EqualTo(effectiveImpactTargetCount));
                 Assert.That(restored.Players.SelectMany(player =>
                         player.Life.Cards).All(card =>
                         card.InstanceId == null &&

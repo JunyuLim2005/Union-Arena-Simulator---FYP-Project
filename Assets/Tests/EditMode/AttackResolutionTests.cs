@@ -600,6 +600,8 @@ namespace FYP.UA.MatchCore.Tests
                 impact,
                 reservedCount,
                 useTriggerLife: true);
+            string[] originalLife = state.Player(1).Life
+                .Select(card => card.TopInstanceId).ToArray();
             var attackEngine = new UAAttackEngine();
             attackEngine.ResolveBattle(state);
             EffectSessionState session = state.PendingEffectSession;
@@ -609,9 +611,9 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.AttackStep,
                 Is.EqualTo(AttackStep.AdjustingImpactLife));
             Assert.That(session.RequiredSelectionCount, Is.EqualTo(required));
-            string[] selected = session.CandidateInstanceIds
-                .Take(required)
-                .ToArray();
+            string[] selected = impact > reservedCount
+                ? session.CandidateInstanceIds.Take(required).ToArray()
+                : session.CandidateInstanceIds.Skip(1).Take(required).ToArray();
             string[] expected = impact > reservedCount
                 ? state.PendingAttack.ReservedLifeInstanceIds
                     .Concat(selected)
@@ -633,6 +635,12 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Player(1).RevealedLife.Select(card =>
                     card.TopInstanceId),
                 Is.EqualTo(expected));
+            int[] revealedOriginalIndices = expected.Select(id =>
+                Array.IndexOf(originalLife, id)).ToArray();
+            Assert.That(revealedOriginalIndices,
+                Is.EqualTo(impact > reservedCount
+                    ? new[] { 0, 1, 2 }
+                    : new[] { 1 }));
             Assert.That(state.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
             Assert.That(state.PendingEffectSession.Kind,

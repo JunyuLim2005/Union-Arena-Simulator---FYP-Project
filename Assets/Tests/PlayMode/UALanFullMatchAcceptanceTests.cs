@@ -177,6 +177,9 @@ namespace FYP.UA.Networking.Tests
             SubmitHost(new AdvancePhaseCommand(), "p0-second-attack");
 
             SubmitHost(new DeclareAttackCommand(raidId), "impact-attack");
+            SelectInitialLifeThroughHost("impact-reserve-life");
+            SubmitClient(new BeginBlockSelectionCommand(),
+                "begin-nullify-block");
             SubmitClient(new DeclareBlockCommand(blockerId), "nullify-block");
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(7),
                 "Nullify Impact must suppress Impact life damage.");
@@ -184,12 +187,6 @@ namespace FYP.UA.Networking.Tests
             SubmitHost(new DeclareAttackCommand(damageSevenId),
                 "multi-life-attack");
             PassBlockThroughClientUi("multi-life-pass");
-            string[] allLifeTokens = latestHostSnapshot.PendingEffectSession
-                .Candidates.Select(candidate => candidate.Token).ToArray();
-            Assert.That(allLifeTokens, Has.Length.EqualTo(7));
-            SubmitHost(new SelectLifeCardsCommand(
-                latestHostSnapshot.PendingEffectSession.Id, allLifeTokens),
-                "select-seven-life");
             EffectSessionSnapshot finalSession =
                 latestClientSnapshot.PendingEffectSession;
             Assert.That(finalSession, Is.Not.Null);
@@ -204,11 +201,6 @@ namespace FYP.UA.Networking.Tests
             SubmitHost(new DeclareAttackCommand(damageOneId),
                 "finishing-attack");
             PassBlockThroughClientUi("finishing-pass");
-            EffectSessionSnapshot finalLife =
-                latestHostSnapshot.PendingEffectSession;
-            SubmitHost(new SelectLifeCardsCommand(finalLife.Id,
-                    finalLife.Candidates.Select(item => item.Token)),
-                "select-final-life");
 
             Assert.That(state.Outcome,
                 Is.EqualTo(MatchOutcome.PlayerZeroWon));
@@ -449,22 +441,54 @@ namespace FYP.UA.Networking.Tests
 
         private void PassBlockThroughClientUi(string stage)
         {
-            Button button = (Button)typeof(UABattlePresenter).GetField(
-                    "passBlockButton", BindingFlags.Instance |
+            SelectInitialLifeThroughHost(stage + "-reserve-life");
+            UAYesNoConfirmationDialog dialog =
+                (UAYesNoConfirmationDialog)typeof(UABattlePresenter).GetField(
+                    "blockDecisionDialog", BindingFlags.Instance |
                     BindingFlags.NonPublic).GetValue(boundPresenter);
             int localSeat = (int)typeof(UABattlePresenter).GetField(
                     "localPlayerSeat", BindingFlags.Instance |
                     BindingFlags.NonPublic).GetValue(boundPresenter);
-            Assert.That(button, Is.Not.Null, stage);
-            Assert.That(button.interactable, Is.True,
+            if (latestClientSnapshot.AttackStep !=
+                AttackStep.AwaitingBlockDecision)
+            {
+                Assert.That(latestClientSnapshot.AttackStep,
+                    Is.EqualTo(AttackStep.TriggerCheck).Or.EqualTo(
+                        AttackStep.AttackEnd),
+                    $"{stage}: expected automatic no-block resolution.");
+                Assert.That(dialog == null || !dialog.gameObject.activeSelf,
+                    Is.True, stage);
+                return;
+            }
+            Assert.That(dialog, Is.Not.Null, stage);
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
                 $"{stage}: snapshot phase={latestClientSnapshot?.Phase}, " +
                 $"step={latestClientSnapshot?.AttackStep}, defender=" +
                 $"{latestClientSnapshot?.PendingAttack?.DefendingPlayer.Value}, " +
                 $"boundSeat={localSeat}, active={boundPresenter.isActiveAndEnabled}");
+            Button noButton = (Button)typeof(UAYesNoConfirmationDialog)
+                .GetField("noButton", BindingFlags.Instance |
+                    BindingFlags.NonPublic).GetValue(dialog);
+            Assert.That(noButton, Is.Not.Null, stage);
             long before = state.Revision;
-            button.onClick.Invoke();
+            noButton.onClick.Invoke();
             FlushClientCommandAndHostOutput(CurrentClientId());
             Assert.That(state.Revision, Is.EqualTo(before + 1), stage);
+        }
+
+        private void SelectInitialLifeThroughHost(string stage)
+        {
+            Assert.That(latestHostSnapshot.AttackStep,
+                Is.EqualTo(AttackStep.SelectingInitialLife), stage);
+            EffectSessionSnapshot session =
+                latestHostSnapshot.PendingEffectSession;
+            Assert.That(session, Is.Not.Null, stage);
+            string[] tokens = session.Candidates
+                .Take(session.MaximumSelections)
+                .Select(candidate => candidate.Token).ToArray();
+            Assert.That(tokens, Has.Length.EqualTo(
+                latestHostSnapshot.PendingAttack.DirectHitTargetCount), stage);
+            SubmitHost(new SelectLifeCardsCommand(session.Id, tokens), stage);
         }
 
         private void SubmitClientExpectReject(MatchCommand command,

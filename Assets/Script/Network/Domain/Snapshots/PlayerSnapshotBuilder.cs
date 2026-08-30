@@ -191,7 +191,9 @@ namespace FYP.UA.MatchCore
                 attack.AttackerInstanceId,
                 attack.BlockerInstanceId,
                 attack.DamageAmount,
-                reservedBackTokens);
+                reservedBackTokens,
+                attack.DirectHitTargetCount,
+                attack.EffectiveImpactTargetCount);
         }
 
         private static TriggerCheckSnapshot BuildTriggerCheck(

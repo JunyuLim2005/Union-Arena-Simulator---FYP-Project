@@ -579,7 +579,10 @@ namespace FYP.UA.Networking
                 AttackerInstanceId = source.AttackerInstanceId,
                 BlockerInstanceId = source.BlockerInstanceId,
                 DamageAmount = source.DamageAmount,
-                ReservedLifeBackTokens = source.ReservedLifeBackTokens.ToList()
+                ReservedLifeBackTokens = source.ReservedLifeBackTokens.ToList(),
+                DirectHitTargetCount = source.DirectHitTargetCount,
+                EffectiveImpactTargetCount =
+                    source.EffectiveImpactTargetCount
             };
         }
 
@@ -717,7 +720,8 @@ namespace FYP.UA.Networking
                 new PlayerId(dto.AttackingSeat),
                 new PlayerId(dto.DefendingSeat), dto.AttackerInstanceId,
                 dto.BlockerInstanceId, dto.DamageAmount,
-                dto.ReservedLifeBackTokens);
+                dto.ReservedLifeBackTokens, dto.DirectHitTargetCount,
+                dto.EffectiveImpactTargetCount);
         }
 
         private static TriggerCheckSnapshot ToTrigger(TriggerCheckDto dto)
@@ -926,6 +930,8 @@ namespace FYP.UA.Networking
                     dto.DefendingSeat > 1 ||
                     !Required(dto.AttackerInstanceId) ||
                     !Optional(dto.BlockerInstanceId) || dto.DamageAmount < 0 ||
+                    dto.DirectHitTargetCount < 0 ||
+                    dto.EffectiveImpactTargetCount < 0 ||
                     !ValidStrings(dto.ReservedLifeBackTokens, true) ||
                     dto.ReservedLifeBackTokens
                         .Distinct(StringComparer.Ordinal).Count() !=

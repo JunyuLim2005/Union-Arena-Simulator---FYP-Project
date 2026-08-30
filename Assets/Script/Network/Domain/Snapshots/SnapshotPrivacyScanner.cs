@@ -629,6 +629,10 @@ namespace FYP.UA.MatchCore
                     StringComparison.Ordinal) ||
                   snapshot.PendingAttack.DamageAmount !=
                     state.PendingAttack.DamageAmount ||
+                  snapshot.PendingAttack.DirectHitTargetCount !=
+                    state.PendingAttack.DirectHitTargetCount ||
+                  snapshot.PendingAttack.EffectiveImpactTargetCount !=
+                    state.PendingAttack.EffectiveImpactTargetCount ||
                   !ReservationTokensMatch(snapshot, state))))
             {
                 AddMismatch(violations, "PendingAttack",

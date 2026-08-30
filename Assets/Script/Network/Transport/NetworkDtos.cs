@@ -348,6 +348,12 @@ namespace FYP.UA.Networking
         [JsonProperty("reservedLifeBackTokens", Order = 5,
             Required = Required.Always)]
         public List<string> ReservedLifeBackTokens;
+        [JsonProperty("directHitTargetCount", Order = 6,
+            Required = Required.Always)]
+        public int DirectHitTargetCount;
+        [JsonProperty("effectiveImpactTargetCount", Order = 7,
+            Required = Required.Always)]
+        public int EffectiveImpactTargetCount;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

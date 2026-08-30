@@ -179,6 +179,10 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(DecisionKind.ExtraDraw));
             Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
                 Is.EqualTo(new[] { "opaque-life-1" }));
+            Assert.That(snapshot.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(snapshot.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(3));
             Assert.That(snapshot.PendingEffectSession.Id,
                 Is.EqualTo("session-☄"));
             Assert.That(snapshot.PendingEffectSession.Candidates,
@@ -218,6 +222,27 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
                     out _, out _), Is.False);
             }
+        }
+
+        [Test]
+        public void SnapshotRejectsNegativeAttackPresentationCounts()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeSnapshot(
+                RichSnapshot(), new PlayerId(0), Array.Empty<MatchEvent>());
+            string json = Encoding.UTF8.GetString(valid);
+            string negativeDirect = json.Replace(
+                "\"directHitTargetCount\":2",
+                "\"directHitTargetCount\":-1");
+            string negativeImpact = json.Replace(
+                "\"effectiveImpactTargetCount\":3",
+                "\"effectiveImpactTargetCount\":-1");
+
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(negativeDirect), out _, out _),
+                Is.False);
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(negativeImpact), out _, out _),
+                Is.False);
         }
 
         [Test]
@@ -465,7 +490,9 @@ namespace FYP.UA.Networking.Tests
                 new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
                     new PlayerId(0)),
                 new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
-                    "front-0", null, 0, new[] { "opaque-life-1" }),
+                    "front-0", null, 0, new[] { "opaque-life-1" },
+                    directHitTargetCount: 2,
+                    effectiveImpactTargetCount: 3),
                 null, sessionSnapshot,
                 new[]
                 {

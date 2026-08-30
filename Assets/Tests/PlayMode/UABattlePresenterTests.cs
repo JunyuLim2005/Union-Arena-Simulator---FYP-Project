@@ -15,6 +15,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 #if UNITY_EDITOR
+using UnityEditor;
 using UnityEditor.SceneManagement;
 #endif
 
@@ -1229,6 +1230,7 @@ namespace FYP.UA.Networking.Tests
             adapter.RequestMove("move-1", CardZone.EnergyLine);
             adapter.RequestAdvancePhase();
             adapter.RequestAttack("attacker-1");
+            adapter.RequestBeginBlockSelection();
             adapter.RequestBlock("blocker-1");
             adapter.RequestPassBlock();
             adapter.RequestSelectLifeCards("session-life", new[] { "life-1" });
@@ -1247,6 +1249,7 @@ namespace FYP.UA.Networking.Tests
                     MatchCommandType.MoveCards,
                     MatchCommandType.AdvancePhase,
                     MatchCommandType.DeclareAttack,
+                    MatchCommandType.BeginBlockSelection,
                     MatchCommandType.DeclareBlock,
                     MatchCommandType.PassBlock,
                     MatchCommandType.SelectLifeCards,
@@ -1281,77 +1284,432 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void CardClickUsesSnapshotToEmitAttackBlockOrMainIntent()
+        public void CharacterClickCannotBlockBeforeYesAndOnlyActiveCharacterBlocks()
         {
             GameObject owner = Track(new GameObject("adapter-click"));
             UAInputCommandAdapter adapter =
                 owner.AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
-            adapter.Configure(commands.Add, 0);
-            CardSnapshot front = Card("front", "DEF/FRONT", null, 0,
-                CardZone.FrontLine, 0);
-
-            adapter.ApplySnapshot(Snapshot(1,
-                Player(0, front: Zone(front)), Player(1),
-                UAPhase.Attack, new PlayerId(0)));
-            adapter.ReportCardClick("instance:front");
-
-            var pending = new PendingAttackSnapshot(new PlayerId(1),
-                new PlayerId(0), "enemy-attacker", null, 1);
-            adapter.ApplySnapshot(Snapshot(2,
-                Player(0, front: Zone(front)), Player(1),
-                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
-                attackStep: AttackStep.AwaitingBlock));
-            adapter.ReportCardClick("instance:front");
-
-            adapter.ApplySnapshot(Snapshot(3,
-                Player(0, front: Zone(front)), Player(1),
-                UAPhase.Main, new PlayerId(0)));
-            adapter.ReportCardClick("instance:front");
-
-            Assert.That(commands.Select(item => item.CommandType),
-                Is.EqualTo(new[]
+            adapter.Configure(commands.Add, 1);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
                 {
-                    MatchCommandType.DeclareAttack,
-                    MatchCommandType.DeclareBlock,
-                    MatchCommandType.ActivateMain
+                    ["DEF/ACTIVE"] = CardType.Character,
+                    ["DEF/RESTED"] = CardType.Character,
+                    ["DEF/FIELD"] = CardType.Field
                 }));
+            CardSnapshot active = Card("active", "DEF/ACTIVE", null, 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot rested = Card("rested", "DEF/RESTED", null, 1,
+                CardZone.FrontLine, 1, CardOrientation.Rested);
+            CardSnapshot field = Card("field", "DEF/FIELD", null, 1,
+                CardZone.FrontLine, 2);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "enemy-attacker", null, 1);
+
+            adapter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(active, rested, field)),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+            adapter.ReportCardClick("instance:active");
+
+            adapter.ApplySnapshot(Snapshot(2,
+                Player(0), Player(1, front: Zone(active, rested, field)),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker));
+            adapter.ReportCardClick("instance:rested");
+            adapter.ReportCardClick("instance:field");
+            adapter.ReportCardClick("instance:active");
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands.Single(), Is.TypeOf<DeclareBlockCommand>());
+            Assert.That(((DeclareBlockCommand)commands.Single()).BlockerInstanceId,
+                Is.EqualTo("active"));
         }
 
         [Test]
-        public void PassBlockButtonOnlyEmitsDuringLocalAwaitingBlockWindow()
+        public void SynchronousAcceptedBlockIntentKeepsNewerSnapshotActionable()
+        {
+            GameObject owner = Track(new GameObject("adapter-sync-block"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "enemy-attacker", null, 1);
+            PlayerSnapshot decision = Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision);
+            PlayerSnapshot selecting = Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker);
+            adapter.Configure(_ => adapter.ApplySnapshot(selecting), 1);
+            adapter.ApplySnapshot(decision);
+
+            adapter.RequestBeginBlockSelection();
+
+            Assert.That(adapter.AttackIntentPending, Is.False,
+                "The synchronous newer snapshot must win over the old submit latch.");
+        }
+
+        [Test]
+        public void OrdinaryEqualSnapshotAndInputEnableDoNotClearAttackIntent()
+        {
+            GameObject owner = Track(new GameObject("adapter-equal-block"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 1);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "enemy-attacker", null, 1);
+            PlayerSnapshot decision = Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision);
+            adapter.ApplySnapshot(decision);
+            adapter.RequestBeginBlockSelection();
+
+            adapter.ApplySnapshot(decision);
+            adapter.SetInputEnabled(true);
+
+            Assert.That(adapter.AttackIntentPending, Is.True,
+                "Only a newer snapshot or explicit equal recovery may retry.");
+        }
+
+        [Test]
+        public void ThrownBlockIntentSinkRestoresControlsForRetry()
+        {
+            GameObject owner = Track(new GameObject("adapter-thrown-block"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => throw new InvalidOperationException(
+                "simulated transport failure"), 1);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "enemy-attacker", null, 1);
+            adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+
+            Assert.Throws<InvalidOperationException>(() =>
+                adapter.RequestBeginBlockSelection());
+
+            Assert.That(adapter.AttackIntentPending, Is.False);
+        }
+
+        [Test]
+        public void DefenderSeesEnglishBlockDialogAndYesNoEmitExactCommands()
         {
             PresenterFixture fixture = CreatePresenterFixture();
-            GameObject adapterObject = Track(new GameObject("pass-adapter"));
-            UAInputCommandAdapter adapter =
-                adapterObject.AddComponent<UAInputCommandAdapter>();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
-            adapter.Configure(commands.Add, 0);
-            Button button = Track(new GameObject("pass-block")
-                .AddComponent<Button>());
+            adapter.Configure(commands.Add, 1);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
             SetField(fixture.Presenter, "inputAdapter", adapter);
-            SetField(fixture.Presenter, "passBlockButton", button);
+
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "blockDecisionDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo("Block"));
+            Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
+                Is.EqualTo("Block this attack?"));
+            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
+                Is.EqualTo("Yes"));
+            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
+                Is.EqualTo("No"));
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+
+            Assert.That(commands.Single(),
+                Is.TypeOf<BeginBlockSelectionCommand>());
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "A newer unchanged authoritative state must allow retry.");
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+
+            Assert.That(commands.Last(), Is.TypeOf<PassBlockCommand>());
+        }
+
+        [Test]
+        public void AttackerDoesNotSeeBlockDecisionDialog()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
 
             fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
-                UAPhase.Attack, new PlayerId(0)));
-            Assert.That(button.interactable, Is.False);
-            button.onClick.Invoke();
-            Assert.That(commands, Is.Empty);
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
 
-            var pending = new PendingAttackSnapshot(new PlayerId(1),
-                new PlayerId(0), "enemy-attacker", null, 1);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "blockDecisionDialog");
+            Assert.That(dialog == null || !dialog.gameObject.activeSelf,
+                Is.True);
+        }
+
+        [Test]
+        public void DestroyedCanvasBlockDialogDoesNotThrowWhenPresenterDisables()
+        {
+            GameObject canvasObject = Track(new GameObject(
+                "block-dialog-lifecycle-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.transform.SetParent(canvasObject.transform,
+                false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 1);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "blockDecisionDialog");
+            Assert.That(dialog.transform.parent,
+                Is.SameAs(canvasObject.transform));
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+
+            Assert.DoesNotThrow(() =>
+                fixture.Presenter.gameObject.SetActive(false));
+        }
+
+        [Test]
+        public void DestroyedCanvasExtraDrawDialogDoesNotThrowWhenPresenterDisables()
+        {
+            GameObject canvasObject = Track(new GameObject(
+                "extra-draw-dialog-lifecycle-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.transform.SetParent(canvasObject.transform,
+                false);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Draw, decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(0))));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "extraDrawDialog");
+            Assert.That(dialog.transform.parent,
+                Is.SameAs(canvasObject.transform));
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+
+            Assert.DoesNotThrow(() =>
+                fixture.Presenter.gameObject.SetActive(false));
+        }
+
+        [Test]
+        public void SelectingBlockerMarksOnlyActiveCharactersAndCancelPasses()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 1);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/ACTIVE"] = CardType.Character,
+                    ["DEF/RESTED"] = CardType.Character,
+                    ["DEF/FIELD"] = CardType.Field
+                }));
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            Button cancel = ButtonChild(fixture.Presenter.gameObject,
+                "Cancel Blocking");
+            Text caption = TextChild(cancel.gameObject, "Label");
+            SetField(fixture.Presenter, "passBlockButton", cancel);
+            CardSnapshot active = Card("active", "DEF/ACTIVE", null, 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot rested = Card("rested", "DEF/RESTED", null, 1,
+                CardZone.FrontLine, 1, CardOrientation.Rested);
+            CardSnapshot field = Card("field", "DEF/FIELD", null, 1,
+                CardZone.FrontLine, 2);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(active, rested, field)), UAPhase.Attack,
+                new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker));
+
+            Transform activeVisual = FindPresented(fixture.PlayerFront,
+                "active");
+            Transform restedVisual = FindPresented(fixture.PlayerFront,
+                "rested");
+            Transform fieldVisual = FindPresented(fixture.PlayerFront,
+                "field");
+            Assert.That(activeVisual.GetComponent<Outline>(), Is.Null,
+                "A root without a Graphic cannot render an Outline.");
+            Assert.That(activeVisual.Find("Image").GetComponent<Outline>()
+                ?.enabled ?? false, Is.True);
+            Assert.That(activeVisual.GetComponent<CanvasGroup>().interactable,
+                Is.True);
+            Assert.That(restedVisual.Find("Image").GetComponent<Outline>()
+                ?.enabled ?? false, Is.False);
+            Assert.That(restedVisual.GetComponent<CanvasGroup>().interactable,
+                Is.False);
+            Assert.That(fieldVisual.Find("Image").GetComponent<Outline>()
+                ?.enabled ?? false, Is.False);
+            Assert.That(fieldVisual.GetComponent<CanvasGroup>().interactable,
+                Is.False);
+            Assert.That(caption.text, Is.EqualTo("Cancel Blocking"));
+            Assert.That(cancel.interactable, Is.True);
+            cancel.onClick.Invoke();
+
+            Assert.That(commands.Single(), Is.TypeOf<PassBlockCommand>());
+            Assert.That(cancel.interactable, Is.False);
+            Assert.That(activeVisual.GetComponent<CanvasGroup>().interactable,
+                Is.False);
+        }
+
+        [Test]
+        public void RecoveryAtSameRevisionRebuildsBlockDialogAndSelectionMode()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 1);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/ACTIVE"] = CardType.Character
+                }));
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot active = Card("active", "DEF/ACTIVE", null, 1,
+                CardZone.FrontLine, 0);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            PlayerSnapshot decision = Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision);
+            fixture.Presenter.ApplySnapshot(decision);
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    "blockDecisionDialog");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(decision);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands.OfType<BeginBlockSelectionCommand>().Count(),
+                Is.EqualTo(2));
+
+            PlayerSnapshot selecting = Snapshot(2, Player(0),
+                Player(1, front: Zone(active)), UAPhase.Attack,
+                new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker);
+            fixture.Presenter.ApplySnapshot(selecting);
+            adapter.ReportCardClick("instance:active");
+            Transform visual = FindPresented(fixture.PlayerFront, "active");
+            Assert.That(visual.GetComponent<CanvasGroup>().interactable,
+                Is.False);
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(selecting);
+            Assert.That(visual.Find("Image").GetComponent<Outline>()
+                ?.enabled ?? false, Is.True);
+            Assert.That(visual.GetComponent<CanvasGroup>().interactable,
+                Is.True);
+        }
+
+        [Test]
+        public void LifeInstructionsAreExactAndSnapshotDerived()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var initial = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 0,
+                directHitTargetCount: 2);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), pendingAttack: initial,
+                effectSession: CreateCardSession("initial",
+                    EffectSessionKind.LifeDamageSelection,
+                    new EffectSessionCandidateSnapshot("a", null, null),
+                    new EffectSessionCandidateSnapshot("b", null, null)),
+                attackStep: AttackStep.SelectingInitialLife));
+            Assert.That(fixture.Status.text,
+                Does.Contain("Choose 2 Life Cards"));
+
+            var expanding = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 0,
+                new[] { "reserved-a" }, directHitTargetCount: 1,
+                effectiveImpactTargetCount: 3);
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
-                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
-                attackStep: AttackStep.AwaitingBlock));
-            Assert.That(button.interactable, Is.True);
-            button.onClick.Invoke();
-            Assert.That(commands.Select(item => item.CommandType),
-                Is.EqualTo(new[] { MatchCommandType.PassBlock }));
+                UAPhase.Attack, new PlayerId(0), pendingAttack: expanding,
+                effectSession: CreateCardSession("expand",
+                    EffectSessionKind.LifeDamageSelection,
+                    new EffectSessionCandidateSnapshot("a", null, null),
+                    new EffectSessionCandidateSnapshot("b", null, null)),
+                attackStep: AttackStep.AdjustingImpactLife));
+            Assert.That(fixture.Status.text,
+                Does.Contain("Choose 2 more Life Cards for Impact (3)"));
 
+            var reducing = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 0,
+                new[] { "reserved-a", "reserved-b" },
+                directHitTargetCount: 2, effectiveImpactTargetCount: 1);
             fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
-                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
-                attackStep: AttackStep.WhenBlocking));
-            Assert.That(button.interactable, Is.False);
+                UAPhase.Attack, new PlayerId(0), pendingAttack: reducing,
+                effectSession: CreateCardSession("reduce",
+                    EffectSessionKind.LifeDamageSelection,
+                    new EffectSessionCandidateSnapshot("a", null, null)),
+                attackStep: AttackStep.AdjustingImpactLife));
+            Assert.That(fixture.Status.text, Does.Contain(
+                "Choose 1 of the previously selected Life Cards for Impact (1)"));
+        }
+
+        [Test]
+        public void ReservationOutlinesUseOpaqueBackTokensForEitherSeat()
+        {
+            PresenterFixture attackerView = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(attackerView.Presenter);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 0,
+                new[] { "reserved-back" }, directHitTargetCount: 1);
+            PlayerStateSnapshot defender = Player(1, life: Zone(
+                Card(null, null, "reserved-back", 1, CardZone.Life, 0)));
+            PlayerSnapshot snapshot = Snapshot(1, Player(0), defender,
+                UAPhase.Attack, new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision);
+
+            attackerView.Presenter.ApplySnapshot(snapshot);
+            Transform opponentBack = FindPresented(attackerView.OpponentLife,
+                "reserved-back");
+            Assert.That(opponentBack.GetComponent<Outline>(), Is.Null);
+            Assert.That(opponentBack.Find("CardBack").GetComponent<Outline>()
+                ?.enabled ?? false, Is.True);
+            Assert.That(opponentBack.Find("CardBack").gameObject.activeSelf,
+                Is.True);
+            Assert.That(opponentBack.Find("Image").gameObject.activeSelf,
+                Is.False);
+
+            PresenterFixture defenderView = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(defenderView.Presenter);
+            defenderView.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            defenderView.Presenter.ApplySnapshot(snapshot);
+            Transform localBack = FindPresented(defenderView.PlayerLife,
+                "reserved-back");
+            Assert.That(localBack.Find("CardBack").GetComponent<Outline>()
+                ?.enabled ?? false, Is.True);
+            Assert.That(localBack.Find("CardBack").gameObject.activeSelf,
+                Is.True);
+            Assert.That(localBack.Find("Image").gameObject.activeSelf,
+                Is.False);
         }
 
         [Test]
@@ -2610,6 +2968,20 @@ namespace FYP.UA.Networking.Tests
             foreach ((string name, object value) in fixture.Bindings())
                 SetField(presenter, name, value);
             return fixture;
+        }
+
+        private static void UseProductionBattleCardPrefab(
+            UABattlePresenter presenter)
+        {
+#if UNITY_EDITOR
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefab/CardPrefab in BattleZone.prefab");
+            Assert.That(prefab, Is.Not.Null,
+                "The production Battle Zone card prefab must be loadable.");
+            SetField(presenter, "cardPrefab", prefab);
+#else
+            Assert.Ignore("Production prefab validation requires Unity Editor.");
+#endif
         }
 
         private T Track<T>(T item) where T : UnityEngine.Object

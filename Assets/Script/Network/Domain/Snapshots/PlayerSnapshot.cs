@@ -431,13 +431,28 @@ namespace FYP.UA.MatchCore
             string attackerInstanceId,
             string blockerInstanceId,
             int damageAmount,
-            IEnumerable<string> reservedLifeBackTokens = null)
+            IEnumerable<string> reservedLifeBackTokens = null,
+            int directHitTargetCount = 0,
+            int effectiveImpactTargetCount = 0)
         {
+            if (directHitTargetCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(directHitTargetCount));
+            }
+            if (effectiveImpactTargetCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(effectiveImpactTargetCount));
+            }
+
             AttackingPlayer = attackingPlayer;
             DefendingPlayer = defendingPlayer;
             AttackerInstanceId = attackerInstanceId;
             BlockerInstanceId = blockerInstanceId;
             DamageAmount = damageAmount;
+            DirectHitTargetCount = directHitTargetCount;
+            EffectiveImpactTargetCount = effectiveImpactTargetCount;
             ReservedLifeBackTokens = new ReadOnlyCollection<string>(
                 (reservedLifeBackTokens ?? Enumerable.Empty<string>())
                     .ToArray());
@@ -452,6 +467,10 @@ namespace FYP.UA.MatchCore
         public string BlockerInstanceId { get; }
 
         public int DamageAmount { get; }
+
+        public int DirectHitTargetCount { get; }
+
+        public int EffectiveImpactTargetCount { get; }
 
         public IReadOnlyList<string> ReservedLifeBackTokens { get; }
     }

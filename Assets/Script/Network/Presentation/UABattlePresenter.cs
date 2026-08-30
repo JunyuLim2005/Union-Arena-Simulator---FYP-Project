@@ -73,6 +73,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
+    private UAInputCommandAdapter wiredInputAdapter;
+    private UAYesNoConfirmationDialog blockDecisionDialog;
     private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
@@ -98,7 +100,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (opponentZonePanelProvider != null)
             opponentZonePanel =
                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
-        UpdatePassBlock(snapshot: null);
+        UpdateAttackPresentation(snapshot: null);
         if (apDrawCardButton != null)
             apDrawCardButton.gameObject.SetActive(false);
     }
@@ -107,18 +109,27 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+        if (wiredInputAdapter != null)
+            wiredInputAdapter.AttackIntentStateChanged -=
+                HandleAttackIntentStateChanged;
+        DestroyBlockDecisionDialog();
         DestroyExtraDrawDialog();
     }
 
     private void OnDisable()
     {
-        extraDrawDialog?.Hide();
+        if (extraDrawDialog != null)
+            extraDrawDialog.Hide();
+        HideBlockDecisionDialog();
     }
 
     private void OnEnable()
     {
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
+        {
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
+            UpdateAttackPresentation(latestAcceptedSnapshot);
+        }
     }
 
     private void DestroyExtraDrawDialog()
@@ -135,6 +146,26 @@ public sealed class UABattlePresenter : MonoBehaviour
             DestroyImmediate(ownedDialog);
     }
 
+    private void DestroyBlockDecisionDialog()
+    {
+        if (blockDecisionDialog == null)
+            return;
+
+        blockDecisionDialog.Hide();
+        GameObject ownedDialog = blockDecisionDialog.gameObject;
+        blockDecisionDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
+    }
+
+    private void HideBlockDecisionDialog()
+    {
+        if (blockDecisionDialog != null)
+            blockDecisionDialog.Hide();
+    }
+
     public void ApplySnapshot(PlayerSnapshot snapshot)
     {
         ApplySnapshot(snapshot, false);
@@ -149,6 +180,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         recoveryInProgress = true;
         extraDrawDialog?.Hide();
+        HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
     }
@@ -177,6 +209,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
 
         RetireLegacyVisuals();
+        inputAdapter?.ApplySnapshot(snapshot, recovery);
         ProcessSnapshotEvents(snapshot.Events);
         foreach (RevealedIdentitySnapshot revealed in
             snapshot.RevealedIdentities)
@@ -213,25 +246,25 @@ public sealed class UABattlePresenter : MonoBehaviour
             snapshot.Players.FirstOrDefault(item =>
                 item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
-        UpdatePassBlock(snapshot);
         if (recovery)
             recoveryInProgress = false;
         UpdateExtraDrawDialog(snapshot);
-        inputAdapter?.ApplySnapshot(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+        latestAcceptedSnapshot = snapshot;
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(true);
             inputAdapter?.SetInputEnabled(true);
         }
-        latestAcceptedSnapshot = snapshot;
+        UpdateAttackPresentation(snapshot);
     }
 
     private void ResetForNewMatch()
     {
         effectSessionPresenter?.ResetForNewMatch();
         extraDrawDialog?.Hide();
+        HideBlockDecisionDialog();
         foreach (GameObject visual in visuals.Values
             .Where(item => item != null).Distinct())
         {
@@ -561,6 +594,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             parts.Add(snapshot.AttackStep.ToString());
         if (snapshot.PendingEffectSession != null)
             parts.Add(snapshot.PendingEffectSession.StepId);
+        string lifeInstruction = BuildLifeSelectionInstruction(snapshot,
+            new PlayerId(localPlayerSeat));
+        if (!string.IsNullOrWhiteSpace(lifeInstruction))
+            parts.Add(lifeInstruction);
         if (snapshot.Outcome != MatchOutcome.InProgress)
         {
             parts.Add(snapshot.WinnerPlayer.HasValue
@@ -587,8 +624,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             player.Outside.Cards.Select(card => card.DefinitionId),
             player.Removed.Cards.Select(card => card.DefinitionId));
 
-    private void UpdatePassBlock(PlayerSnapshot snapshot)
+    private void UpdateAttackPresentation(PlayerSnapshot snapshot)
     {
+        WireInputAdapter();
         if (wiredPassBlockButton != passBlockButton)
         {
             if (wiredPassBlockButton != null)
@@ -597,20 +635,209 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (wiredPassBlockButton != null)
                 wiredPassBlockButton.onClick.AddListener(HandlePassBlock);
         }
-        canPassBlock = snapshot != null &&
+
+        bool localDefender = snapshot != null &&
             snapshot.Outcome == MatchOutcome.InProgress &&
             snapshot.Phase == UAPhase.Attack &&
-            snapshot.AttackStep == AttackStep.AwaitingBlock &&
             snapshot.PendingAttack != null &&
             snapshot.PendingAttack.DefendingPlayer.Value == localPlayerSeat;
+        bool inputAvailable = !recoveryInProgress &&
+            (inputAdapter == null || inputAdapter.InputEnabled &&
+             !inputAdapter.AttackIntentPending);
+        bool awaitingDecision = localDefender &&
+            snapshot.AttackStep == AttackStep.AwaitingBlockDecision;
+        bool selectingBlocker = localDefender &&
+            snapshot.AttackStep == AttackStep.SelectingBlocker;
+
+        UpdateBlockDecisionDialog(snapshot,
+            awaitingDecision && inputAvailable);
+        canPassBlock = selectingBlocker && inputAvailable;
         if (passBlockButton != null)
+        {
+            passBlockButton.gameObject.SetActive(selectingBlocker);
             passBlockButton.interactable = canPassBlock;
+            if (selectingBlocker)
+                SetButtonText(passBlockButton, "Cancel Blocking");
+        }
+
+        UpdateAttackOutlinesAndCardIntents(snapshot, selectingBlocker,
+            inputAvailable);
     }
 
     private void HandlePassBlock()
     {
         if (canPassBlock)
             inputAdapter?.RequestPassBlock();
+    }
+
+    private void HandleAttackIntentStateChanged()
+    {
+        if (latestAcceptedSnapshot != null)
+            UpdateAttackPresentation(latestAcceptedSnapshot);
+    }
+
+    private void WireInputAdapter()
+    {
+        if (wiredInputAdapter == inputAdapter)
+            return;
+        if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.AttackIntentStateChanged -=
+                HandleAttackIntentStateChanged;
+        }
+        wiredInputAdapter = inputAdapter;
+        if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.AttackIntentStateChanged +=
+                HandleAttackIntentStateChanged;
+        }
+    }
+
+    private void UpdateBlockDecisionDialog(PlayerSnapshot snapshot,
+        bool shouldShow)
+    {
+        if (!isActiveAndEnabled || !shouldShow)
+        {
+            HideBlockDecisionDialog();
+            return;
+        }
+
+        if (blockDecisionDialog == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ??
+                GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            blockDecisionDialog = UAYesNoConfirmationDialog.Create(
+                host, "Block Confirmation");
+        }
+
+        blockDecisionDialog.Show(
+            "Block", "Block this attack?", "Yes", "No",
+            () => inputAdapter?.RequestBeginBlockSelection(),
+            () => inputAdapter?.RequestPassBlock());
+    }
+
+    private void UpdateAttackOutlinesAndCardIntents(PlayerSnapshot snapshot,
+        bool selectingBlocker, bool inputAvailable)
+    {
+        foreach (GameObject visual in visuals.Values.Where(item => item != null))
+        {
+            foreach (Outline outline in
+                visual.GetComponentsInChildren<Outline>(true))
+            {
+                outline.enabled = false;
+            }
+            if (selectingBlocker)
+                SetCardInteraction(visual, false);
+        }
+
+        PendingAttackSnapshot attack = snapshot?.PendingAttack;
+        if (attack == null)
+            return;
+
+        foreach (string token in attack.ReservedLifeBackTokens)
+        {
+            if (visuals.TryGetValue("back:" + token,
+                out GameObject reserved) && reserved != null)
+            {
+                SetSelectionOutline(reserved, true);
+            }
+        }
+
+        if (!selectingBlocker)
+            return;
+        PlayerStateSnapshot local = snapshot.Players.FirstOrDefault(player =>
+            player.Id.Value == localPlayerSeat);
+        if (local == null)
+            return;
+        foreach (CardSnapshot card in local.FrontLine.Cards)
+        {
+            string key = SafeKey(card.InstanceId, card.BackToken);
+            if (key == null || !visuals.TryGetValue(key, out GameObject visual) ||
+                visual == null || inputAdapter == null ||
+                !inputAdapter.CanSelectBlocker(card))
+                continue;
+            SetSelectionOutline(visual, true);
+            SetCardInteraction(visual, inputAvailable);
+        }
+    }
+
+    private static void SetSelectionOutline(GameObject visual, bool selected)
+    {
+        SetFaceSelectionOutline(FindFace(visual.transform, "Front", "Image"),
+            selected);
+        SetFaceSelectionOutline(FindFace(visual.transform, "Back", "CardBack"),
+            selected);
+    }
+
+    private static void SetFaceSelectionOutline(Transform face, bool selected)
+    {
+        if (face.GetComponent<Graphic>() == null)
+            return;
+        Outline outline = face.GetComponent<Outline>();
+        if (outline == null)
+            outline = face.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(1f, 0.74f, 0.12f, 1f);
+        outline.effectDistance = new Vector2(5f, -5f);
+        outline.enabled = selected && face.gameObject.activeSelf;
+    }
+
+    private static void SetCardInteraction(GameObject visual, bool enabled)
+    {
+        CanvasGroup group = visual.GetComponent<CanvasGroup>();
+        if (group == null)
+            group = visual.AddComponent<CanvasGroup>();
+        group.interactable = enabled;
+        group.blocksRaycasts = enabled;
+    }
+
+    private static void SetButtonText(Button button, string value)
+    {
+        TMP_Text tmp = button.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            tmp.text = value;
+            return;
+        }
+        Text text = button.GetComponentInChildren<Text>(true);
+        if (text != null)
+            text.text = value;
+    }
+
+    private static string BuildLifeSelectionInstruction(
+        PlayerSnapshot snapshot, PlayerId localPlayer)
+    {
+        PendingAttackSnapshot attack = snapshot?.PendingAttack;
+        EffectSessionSnapshot session = snapshot?.PendingEffectSession;
+        if (attack == null || session == null || session.Owner != localPlayer ||
+            session.RuleId != EffectSessionKind.LifeDamageSelection.ToString())
+            return null;
+
+        if (snapshot.AttackStep == AttackStep.SelectingInitialLife)
+        {
+            int count = attack.DirectHitTargetCount;
+            return count == 1
+                ? "Choose 1 Life Card"
+                : $"Choose {count} Life Cards";
+        }
+
+        if (snapshot.AttackStep != AttackStep.AdjustingImpactLife)
+            return null;
+        int reserved = attack.ReservedLifeBackTokens.Count;
+        int impact = attack.EffectiveImpactTargetCount;
+        if (impact > reserved)
+        {
+            return $"Choose {impact - reserved} more Life Cards for " +
+                $"Impact ({impact})";
+        }
+        if (impact < reserved)
+        {
+            return $"Choose {impact} of the previously selected Life Cards " +
+                $"for Impact ({impact})";
+        }
+        return null;
     }
 
     private void UpdateExtraDrawDialog(PlayerSnapshot snapshot)

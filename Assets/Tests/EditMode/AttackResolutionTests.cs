@@ -38,10 +38,16 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = BattleState();
             CardState reserved = state.Player(1).Life[0];
             state.PendingAttack.SetReservedLife(new[] { reserved.TopInstanceId });
+            state.PendingAttack.DirectHitTargetCount = 2;
+            state.PendingAttack.EffectiveImpactTargetCount = 3;
 
             PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state,
                 new PlayerId(0));
 
+            Assert.That(snapshot.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(snapshot.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(3));
             Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
                 Is.EqualTo(new[] { snapshot.Players[1].Life.Cards[0].BackToken }));
             Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,

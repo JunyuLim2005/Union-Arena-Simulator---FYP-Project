@@ -245,24 +245,20 @@ namespace FYP.UA.MatchCore
                 return ResolveUnblockedAttack(state);
             }
 
-            // Remove every chosen card before exposing any trigger. This is the
-            // authoritative simultaneous reveal point for multi-damage.
-            foreach (CardState card in cards)
+            if (state.AttackStep == AttackStep.AdjustingImpactLife)
             {
-                defender.Life.Remove(card);
-                card.Zone = CardZone.RevealedLife;
-                card.Slot = -1;
-                defender.RevealedLife.Add(card);
+                bool expanding = attack.EffectiveImpactTargetCount >
+                    attack.ReservedLifeInstanceIds.Count;
+                attack.SetReservedLife(expanding
+                    ? attack.ReservedLifeInstanceIds.Concat(selected)
+                    : selected);
+                state.PendingEffectSession = null;
+                return RevealReservedLife(state);
             }
 
+            attack.SetReservedLife(selected);
             state.PendingEffectSession = null;
-            state.PendingTriggerCheck = new TriggerCheckState(
-                attack.AttackingPlayer,
-                attack.DefendingPlayer,
-                cards.Select(card => card.TopInstanceId));
-            UATriggerEngine.BeginTriggerCheck(state);
-            ResolvePostAttackEffectsIfReady(state);
-            return RuleResult.Accept();
+            return RevealReservedLife(state);
         }
 
         public void ResolveBattle(MatchState state)
@@ -281,21 +277,15 @@ namespace FYP.UA.MatchCore
                 attack.BlockerInstanceId) ??
                 throw new InvalidOperationException("The blocker is absent.");
 
-            if (CurrentBp(state, attacker) >= CurrentBp(state, blocker))
+            if (CurrentBp(state, attacker) < CurrentBp(state, blocker))
             {
-                Sideline(state, blocker, rules);
-                int impact = HasKeyword(attacker, Keyword.Impact) &&
-                    !HasKeyword(blocker, Keyword.NullifyImpact)
-                    ? rules.CurrentImpactDamage(state, attacker)
-                    : 0;
-                if (impact > 0)
-                {
-                    BeginLifeDamage(state, impact);
-                    return;
-                }
+                DiscardLifeReservation(state);
+                FinishAttackUsingRules(state);
+                return;
             }
 
-            FinishAttackUsingRules(state);
+            Sideline(state, blocker, rules);
+            BeginImpactReconciliation(state, attacker, blocker);
         }
 
         internal static void FinishAttack(MatchState state)
@@ -421,6 +411,57 @@ namespace FYP.UA.MatchCore
 
         private RuleResult ResolveUnblockedAttack(MatchState state)
         {
+            return RevealReservedLife(state);
+        }
+
+        private void BeginImpactReconciliation(
+            MatchState state,
+            CardState attacker,
+            CardState blocker)
+        {
+            PendingAttackState attack = state.PendingAttack;
+            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
+            int impact = HasKeyword(attacker, Keyword.Impact) &&
+                !HasKeyword(blocker, Keyword.NullifyImpact)
+                ? Math.Max(0, rules.CurrentImpactDamage(state, attacker))
+                : 0;
+            impact = Math.Min(impact, defender.Life.Count);
+            attack.EffectiveImpactTargetCount = impact;
+
+            if (impact == 0)
+            {
+                DiscardLifeReservation(state);
+                FinishAttackUsingRules(state);
+                return;
+            }
+
+            if (impact == attack.ReservedLifeInstanceIds.Count)
+            {
+                RevealReservedLife(state);
+                return;
+            }
+
+            bool expanding = impact > attack.ReservedLifeInstanceIds.Count;
+            IEnumerable<string> candidates = expanding
+                ? defender.Life.Select(card => card.TopInstanceId)
+                    .Except(
+                        attack.ReservedLifeInstanceIds,
+                        StringComparer.Ordinal)
+                : attack.ReservedLifeInstanceIds;
+            int required = expanding
+                ? impact - attack.ReservedLifeInstanceIds.Count
+                : impact;
+            state.AttackStep = AttackStep.AdjustingImpactLife;
+            state.PendingEffectSession = new EffectSessionState(
+                state.NextSessionId("impact-life"),
+                attack.AttackingPlayer,
+                required,
+                candidates,
+                EffectSessionKind.LifeDamageSelection);
+        }
+
+        private RuleResult RevealReservedLife(MatchState state)
+        {
             PendingAttackState attack = state.PendingAttack;
             PlayerMatchState defender = state.Player(attack.DefendingPlayer);
             CardState[] cards = attack.ReservedLifeInstanceIds.Select(id =>
@@ -451,26 +492,9 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        private void BeginLifeDamage(MatchState state, int amount)
+        private static void DiscardLifeReservation(MatchState state)
         {
-            PendingAttackState attack = state.PendingAttack;
-            PlayerMatchState defender = state.Player(attack.DefendingPlayer);
-            int revealCount = Math.Min(amount, defender.Life.Count);
-            attack.DamageAmount = amount;
-            state.AttackStep = AttackStep.TriggerCheck;
-            if (revealCount == 0)
-            {
-                SetWinner(state, attack.AttackingPlayer);
-                FinishAttackUsingRules(state);
-                return;
-            }
-
-            state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId("life-select"),
-                attack.AttackingPlayer,
-                revealCount,
-                defender.Life.Select(card => card.TopInstanceId),
-                EffectSessionKind.LifeDamageSelection);
+            state.PendingAttack.ClearReservedLife();
         }
 
         private void BeginInitialLifeSelection(

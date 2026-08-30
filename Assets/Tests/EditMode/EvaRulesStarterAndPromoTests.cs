@@ -367,18 +367,11 @@ namespace FYP.UA.MatchCore.Tests
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
             Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
-            EffectSessionState life = state.PendingEffectSession;
-            string impactToken = life.CandidateTokens.First(token =>
-                life.TryResolveTokens(new[] { token }, out string[] ids) &&
-                !state.PendingAttack.ReservedLifeInstanceIds.Contains(ids[0],
-                    StringComparer.Ordinal));
-            Assert.That(Process(state, 0, "105-impact-life",
-                new SelectLifeCardsCommand(life.Id,
-                    new[] { impactToken })).Accepted, Is.True);
-
+                Is.EqualTo(EffectSessionKind.Generic),
+                "Impact equality reuses the reservation without a second choice");
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
             Assert.That(defender.Hand, Has.Count.EqualTo(2));
         }
 
@@ -487,8 +480,15 @@ namespace FYP.UA.MatchCore.Tests
                 Is.True);
             Assert.That(state.Player(1).FrontLine, Is.Empty,
                 "zero under-cards gives 10000 BP during its owner's turn");
-            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
                 Is.EqualTo(3), "winning battle applies Impact (3)");
+            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(2),
+                "one reserved Life leaves two additional cards to select");
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Has.None.Matches<string>(id =>
+                    state.PendingAttack.ReservedLifeInstanceIds.Contains(
+                        id, StringComparer.Ordinal)));
         }
 
         [Test]

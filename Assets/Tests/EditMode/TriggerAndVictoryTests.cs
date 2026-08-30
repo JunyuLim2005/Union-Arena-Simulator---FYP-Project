@@ -96,6 +96,52 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void BlockedImpactRevealsTogetherBeforeDefenderOrdersTriggers()
+        {
+            MatchState state = CreateBlockedImpactMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
+
+            EffectSessionState order = OpenBlockedImpactTriggerOrder(
+                state,
+                "blocked-impact-order");
+
+            Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
+            Assert.That(state.PendingTriggerCheck.RevealedInstanceIds,
+                Is.EqualTo(state.Player(1).RevealedLife.Select(card =>
+                    card.TopInstanceId)));
+            Assert.That(order.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(order.Owner, Is.EqualTo(new PlayerId(1)));
+            Assert.That(order.CandidateInstanceIds, Has.Count.EqualTo(2));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+        }
+
+        [Test]
+        public void BlockedImpactWaitsForTriggerCompletionBeforeZeroLifeVictory()
+        {
+            MatchState state = CreateBlockedImpactMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
+            EffectSessionState order = OpenBlockedImpactTriggerOrder(
+                state,
+                "blocked-impact-victory");
+
+            Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "blocked-impact-decline",
+                new OrderLifeTriggersCommand(order.Id, new string[0]));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+            Assert.That(state.WinnerPlayer, Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+        }
+
+        [Test]
         public void ActiveColorSpecialAndRaidTriggersPauseInSerializableSessions()
         {
             AssertTriggerChoiceSession(
@@ -716,6 +762,69 @@ namespace FYP.UA.MatchCore.Tests
             return state;
         }
 
+        private static MatchState CreateBlockedImpactMatch(int impact)
+        {
+            MatchState state = CreateDirectDamageMatch(0);
+            state.Player(0).FrontLine.Clear();
+            AddFrontCharacter(
+                state,
+                0,
+                "impact-attacker",
+                4000,
+                impactDamage: impact);
+            AddFrontCharacter(state, 1, "impact-blocker", 3000);
+            return state;
+        }
+
+        private EffectSessionState OpenBlockedImpactTriggerOrder(
+            MatchState state,
+            string actionPrefix)
+        {
+            CardState attacker = state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "impact-attacker");
+            CardState blocker = state.Player(1).FrontLine.Single(card =>
+                card.TopInstanceId == "impact-blocker");
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState initial = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-reserve",
+                new SelectLifeCardsCommand(
+                    initial.Id,
+                    new[] { initial.CandidateTokens[0] })).Accepted,
+                Is.True);
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                actionPrefix + "-yes",
+                new BeginBlockSelectionCommand()).Accepted,
+                Is.True);
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                actionPrefix + "-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState adjustment = state.PendingEffectSession;
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AdjustingImpactLife));
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-adjust",
+                new SelectLifeCardsCommand(
+                    adjustment.Id,
+                    adjustment.CandidateTokens)).Accepted,
+                Is.True);
+            return state.PendingEffectSession;
+        }
+
         private void OpenLifeSelection(MatchState state, string actionSuffix = "")
         {
             CardState attacker = state.Player(0).FrontLine.Single(card =>
@@ -934,9 +1043,13 @@ namespace FYP.UA.MatchCore.Tests
             int playerIndex,
             string instanceId,
             int bp,
-            int directDamage = 0)
+            int directDamage = 0,
+            int impactDamage = 0)
         {
             PlayerMatchState player = state.Player(playerIndex);
+            var keywords = new System.Collections.Generic.List<Keyword>();
+            if (directDamage > 0) keywords.Add(Keyword.Damage);
+            if (impactDamage > 0) keywords.Add(Keyword.Impact);
             var definition = new CardDefinition(
                 "TEST/" + instanceId,
                 CardType.Character,
@@ -948,10 +1061,10 @@ namespace FYP.UA.MatchCore.Tests
                 string.Empty,
                 TriggerKind.None,
                 string.Empty,
-                directDamage > 0 ? new[] { Keyword.Damage } : null,
+                keywords,
                 instanceId,
                 null,
-                0,
+                impactDamage,
                 directDamage);
             var card = new CardState(
                 instanceId,

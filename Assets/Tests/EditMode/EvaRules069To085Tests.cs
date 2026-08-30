@@ -113,9 +113,13 @@ namespace FYP.UA.MatchCore.Tests
                 new DeclareBlockCommand(blocker.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
-            Assert.That(state.PendingEffectSession, Is.Not.Null);
-            Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(1));
+            Assert.That(state.Player(1).Life, Is.Empty,
+                "Impact equality reveals the existing reservation");
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "Impact equality does not open another Life selection");
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
         }
 
         [Test]

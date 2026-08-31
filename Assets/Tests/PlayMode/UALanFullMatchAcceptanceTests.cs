@@ -184,6 +184,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(latestClientSnapshot.PendingEffectSession.Candidates,
                 Has.Count.EqualTo(2));
             AssertOpaqueLifeReservation(0, 0, 1);
+            EffectSessionSnapshot preReconnectSession =
+                BoundEffectSession();
+            Assert.That(preReconnectSession, Is.Not.Null);
+            Assert.That(EffectSessionFingerprint(preReconnectSession),
+                Is.EqualTo(EffectSessionFingerprint(
+                    latestClientSnapshot.PendingEffectSession)));
 
             yield return DisconnectAndReconnect();
             AssertRecoveryPreservesOpaqueLifeReservation(0, 0, 1);
@@ -191,6 +197,11 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(AttackStep.AdjustingImpactLife));
             EffectSessionSnapshot resumedSession =
                 recoverySnapshot.PendingEffectSession;
+            EffectSessionSnapshot reboundSession = BoundEffectSession();
+            Assert.That(reboundSession,
+                Is.Not.SameAs(preReconnectSession));
+            Assert.That(EffectSessionFingerprint(reboundSession),
+                Is.EqualTo(EffectSessionFingerprint(resumedSession)));
             string[] finalTokens =
                 { resumedSession.Candidates[1].Token };
             var resumedCommand = new SelectLifeCardsCommand(
@@ -1054,6 +1065,45 @@ namespace FYP.UA.Networking.Tests
                 out GameObject visual), Is.True);
             Assert.That(visual, Is.Not.Null);
             return visual;
+        }
+
+        private EffectSessionSnapshot BoundEffectSession()
+        {
+            FieldInfo field = typeof(UAEffectSessionPresenter).GetField(
+                "currentSession", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            return (EffectSessionSnapshot)field.GetValue(
+                boundEffectPresenter);
+        }
+
+        private static object[] EffectSessionFingerprint(
+            EffectSessionSnapshot session)
+        {
+            Assert.That(session, Is.Not.Null);
+            var fingerprint = new List<object>
+            {
+                session.Id,
+                session.Owner,
+                session.RuleId,
+                session.Step,
+                session.StepId,
+                session.ChoiceKind,
+                session.MinimumSelections,
+                session.MaximumSelections,
+                session.IsOptional,
+                session.SourceInstanceId,
+                session.DeadlineUtcTicks,
+                session.Candidates.Count
+            };
+            foreach (EffectSessionCandidateSnapshot candidate in
+                session.Candidates)
+            {
+                fingerprint.Add(candidate.Token);
+                fingerprint.Add(candidate.DefinitionId);
+                fingerprint.Add(candidate.DisplayText);
+            }
+            return fingerprint.ToArray();
         }
 
         private int[] RevealedLifeOriginalIndices(int defenderSeat)

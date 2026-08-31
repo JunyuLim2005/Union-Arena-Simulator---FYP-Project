@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using FYP.UA.MatchCore.Tests.Fixtures;
@@ -11,7 +12,104 @@ namespace FYP.UA.MatchCore.Tests
             new MatchCommandProcessor();
 
         [Test]
-        public void DeclareAttackRestsActiveFrontLineCharacterAndOpensBlockWindow()
+        public void PendingAttackCloneCopiesReservationWithoutSharingItsList()
+        {
+            MatchState state = BattleState();
+            state.PendingAttack.SetReservedLife(new[] { "life-a", "life-b" });
+            state.PendingAttack.DirectHitTargetCount = 2;
+            state.PendingAttack.EffectiveImpactTargetCount = 1;
+
+            MatchState clone = state.DeepClone();
+            clone.PendingAttack.SetReservedLife(new[] { "life-a" });
+
+            CollectionAssert.AreEqual(new[] { "life-a", "life-b" },
+                state.PendingAttack.ReservedLifeInstanceIds);
+            CollectionAssert.AreEqual(new[] { "life-a" },
+                clone.PendingAttack.ReservedLifeInstanceIds);
+            Assert.That(clone.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(clone.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReservationSnapshotContainsOnlyOpaqueLifeBackTokens()
+        {
+            MatchState state = BattleState();
+            CardState reserved = state.Player(1).Life[0];
+            state.PendingAttack.SetReservedLife(new[] { reserved.TopInstanceId });
+            state.PendingAttack.DirectHitTargetCount = 2;
+            state.PendingAttack.EffectiveImpactTargetCount = 3;
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0));
+
+            Assert.That(snapshot.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(snapshot.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(3));
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(new[] { snapshot.Players[1].Life.Cards[0].BackToken }));
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Has.None.EqualTo(reserved.TopInstanceId));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
+                new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
+        public void ReservedLifeRejectsInvalidIdsAndCanBeCleared()
+        {
+            MatchState state = BattleState();
+
+            Assert.Throws<ArgumentNullException>(() =>
+                state.PendingAttack.SetReservedLife(null));
+            Assert.Throws<ArgumentException>(() =>
+                state.PendingAttack.SetReservedLife(
+                    new[] { "life-a", "life-a" }));
+            Assert.Throws<ArgumentException>(() =>
+                state.PendingAttack.SetReservedLife(
+                    new[] { "life-a", " " }));
+
+            state.PendingAttack.SetReservedLife(new[] { "life-a" });
+            state.PendingAttack.ClearReservedLife();
+
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
+        }
+
+        [Test]
+        public void ReservedLifeAndCountsMustRemainCanonical()
+        {
+            MatchState missingLife = BattleState();
+            missingLife.PendingAttack.SetReservedLife(new[] { "missing-life" });
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(missingLife));
+
+            MatchState negativeDirect = BattleState();
+            negativeDirect.PendingAttack.DirectHitTargetCount = -1;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(negativeDirect));
+
+            MatchState negativeImpact = BattleState();
+            negativeImpact.PendingAttack.EffectiveImpactTargetCount = -1;
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(negativeImpact));
+        }
+
+        [TestCase(AttackStep.SelectingInitialLife)]
+        [TestCase(AttackStep.AwaitingBlockDecision)]
+        [TestCase(AttackStep.SelectingBlocker)]
+        [TestCase(AttackStep.AdjustingImpactLife)]
+        public void StableAttackSubstepsRequirePendingAttack(AttackStep step)
+        {
+            MatchState state = CreateAttackMatch();
+            SetProperty(state, nameof(MatchState.AttackStep), step);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(state));
+        }
+
+        [Test]
+        public void DeclareAttackRestsActiveFrontLineCharacterAndOpensLifeSelection()
         {
             MatchState state = CreateAttackMatch();
             CardState attacker = AddFrontCharacter(state, 0, "attacker", 3000);
@@ -25,11 +123,353 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(0).FrontLine.Single().Orientation,
                 Is.EqualTo(CardOrientation.Rested));
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AwaitingBlock));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.SelectingInitialLife));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
             Assert.That(state.PendingAttack.AttackerInstanceId,
                 Is.EqualTo(attacker.TopInstanceId));
             Assert.That(state.PendingAttack.DefendingPlayer,
                 Is.EqualTo(new PlayerId(1)));
+        }
+
+        [Test]
+        public void DeclareAttackRestsBeforeWhenAttackingAndPausesForItsSession()
+        {
+            var rule = new WhenAttackingProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var attackEngine = new UAAttackEngine(registry);
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state,
+                0,
+                "when-attacking-probe",
+                3000,
+                cardId: WhenAttackingProbeRule.ProbeCardId);
+
+            RuleResult result = attackEngine.DeclareAttack(
+                state,
+                new PlayerId(0),
+                attacker.TopInstanceId);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(attacker.Orientation,
+                Is.EqualTo(CardOrientation.Rested));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.WhenAttacking));
+            Assert.That(state.PendingEffectSession, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(WhenAttackingProbeRule.ProbeRuleId));
+        }
+
+        [Test]
+        public void AttackTimeSessionRejectsLifeAndBlockCommands()
+        {
+            var rule = new WhenAttackingProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var attackEngine = new UAAttackEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state,
+                0,
+                "gated-attacker",
+                3000,
+                cardId: WhenAttackingProbeRule.ProbeCardId);
+            CardState blocker = AddFrontCharacter(
+                state, 1, "gated-blocker", 3000);
+            Assert.That(attackEngine.DeclareAttack(
+                state,
+                new PlayerId(0),
+                attacker.TopInstanceId).Accepted, Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(session, Is.Not.Null,
+                "When Attacking must pause on the probe choice.");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult life = commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "life-during-when-attacking",
+                    state.Revision,
+                    new SelectLifeCardsCommand(
+                        session.Id,
+                        new[] { session.CandidateTokens[0] })));
+            CommandResult block = commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "block-during-when-attacking",
+                    state.Revision,
+                    new DeclareBlockCommand(blocker.TopInstanceId)));
+
+            Assert.That(life.Accepted, Is.False);
+            Assert.That(block.Accepted, Is.False);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void WhenAttackingHookRemovingAttackerFinishesWithoutLifeSession()
+        {
+            var rule = new WhenAttackingProbeRule(removeAttacker: true);
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var attackEngine = new UAAttackEngine(registry);
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state,
+                0,
+                "removed-attacker",
+                3000,
+                cardId: WhenAttackingProbeRule.ProbeCardId);
+
+            RuleResult result = attackEngine.DeclareAttack(
+                state,
+                new PlayerId(0),
+                attacker.TopInstanceId);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Player(0).FrontLine, Is.Empty);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.PendingEffectSession, Is.Null);
+        }
+
+        [Test]
+        public void InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision()
+        {
+            MatchState state = CreateAttackMatch();
+            ReplaceLifeWithNoTriggers(state, 1, 4);
+            CardState attacker = AddFrontCharacter(
+                state, 0, "reservation-source", 3000);
+            AddFrontCharacter(state, 1, "active-blocker", 3000);
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                "reserve-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+            string selectedId = session.CandidateInstanceIds[0];
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(0),
+                "reserve-life",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    new[] { session.CandidateTokens[0] }));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(4));
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds,
+                Is.EqualTo(new[] { selectedId }));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
+            Assert.That(state.PendingEffectSession, Is.Null);
+        }
+
+        [Test]
+        public void NoEligibleActiveBlockerAutomaticallyResolvesNoBlock()
+        {
+            MatchState state = CreateAttackMatch();
+            ReplaceLifeWithTrigger(state, 1, TriggerKind.Active);
+            CardState attacker = AddFrontCharacter(
+                state, 0, "automatic-pass-attacker", 3000);
+            AddFrontCharacter(state, 1, "rested-only", 3000)
+                .Orientation = CardOrientation.Rested;
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                "automatic-pass-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+
+            CommandResult selected = Process(
+                state,
+                new PlayerId(0),
+                "automatic-pass-life",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    new[] { session.CandidateTokens[0] }));
+
+            Assert.That(selected.Accepted, Is.True);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(1));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+        }
+
+        [Test]
+        public void DeclareBlockIsRejectedUntilDefenderAnswersYes()
+        {
+            MatchState state = CreateAwaitingBlockDecision("yes-gate");
+            CardState blocker = state.Player(1).FrontLine.Single();
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult earlyBlock = Process(
+                state,
+                new PlayerId(1),
+                "block-before-yes",
+                new DeclareBlockCommand(blocker.TopInstanceId));
+
+            Assert.That(earlyBlock.Reason, Is.EqualTo(RejectReason.WrongPhase));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult begin = Process(
+                state,
+                new PlayerId(1),
+                "answer-yes",
+                new BeginBlockSelectionCommand());
+
+            Assert.That(begin.Accepted, Is.True);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.SelectingBlocker));
+        }
+
+        [Test]
+        public void BeginningBlockSelectionDoesNotEmitBlockDeclared()
+        {
+            MatchState state = CreateAwaitingBlockDecision("event-semantics");
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "event-semantics-yes",
+                new BeginBlockSelectionCommand());
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Events.Select(matchEvent =>
+                    matchEvent.EventType),
+                Is.EqualTo(new[] { MatchEventType.CommandApplied }));
+            Assert.That(result.Events[0].Payload,
+                Is.EqualTo(MatchCommandType.BeginBlockSelection.ToString()));
+        }
+
+        [Test]
+        public void BlockDecisionRejectsWrongPlayerWithoutMutation()
+        {
+            MatchState state = CreateAwaitingBlockDecision("wrong-player");
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(0),
+                "wrong-player-yes",
+                new BeginBlockSelectionCommand());
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.WrongPlayer));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void SelectingBlockerRejectsRestedCharacterWithoutMutation()
+        {
+            MatchState state = CreateAwaitingBlockDecision("rested-blocker");
+            CardState rested = AddFrontCharacter(
+                state, 1, "rested-candidate", 4000);
+            rested.Orientation = CardOrientation.Rested;
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                "rested-answer-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "choose-rested-blocker",
+                new DeclareBlockCommand(rested.TopInstanceId));
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void BlockDecisionRejectsStaleAndDuplicateCommandsWithoutMutation()
+        {
+            MatchState state = CreateAwaitingBlockDecision("replay-safe");
+            long revision = state.Revision;
+            string beforeStale = CanonicalStateWriter.Write(state);
+
+            CommandResult stale = processor.Process(
+                state,
+                new PlayerId(1),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "stale-yes",
+                    revision - 1,
+                    new BeginBlockSelectionCommand()));
+
+            Assert.That(stale.Reason, Is.EqualTo(RejectReason.StaleRevision));
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(beforeStale));
+
+            CommandResult accepted = processor.Process(
+                state,
+                new PlayerId(1),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "yes-once",
+                    revision,
+                    new BeginBlockSelectionCommand()));
+            Assert.That(accepted.Accepted, Is.True);
+            string beforeDuplicate = CanonicalStateWriter.Write(state);
+
+            CommandResult duplicate = processor.Process(
+                state,
+                new PlayerId(1),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "yes-once",
+                    state.Revision,
+                    new BeginBlockSelectionCommand()));
+
+            Assert.That(duplicate.Reason,
+                Is.EqualTo(RejectReason.DuplicateAction));
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(beforeDuplicate));
+        }
+
+        [Test]
+        public void NoAndCancelBlockingShareUnblockedResolution()
+        {
+            MatchState noState = CreateAwaitingBlockDecision(
+                "answer-no", TriggerKind.Active);
+            MatchState cancelState = CreateAwaitingBlockDecision(
+                "cancel-block", TriggerKind.Active);
+
+            CommandResult no = Process(
+                noState,
+                new PlayerId(1),
+                "answer-no-pass",
+                new PassBlockCommand());
+            Assert.That(Process(
+                cancelState,
+                new PlayerId(1),
+                "cancel-answer-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
+            CommandResult cancel = Process(
+                cancelState,
+                new PlayerId(1),
+                "cancel-pass",
+                new PassBlockCommand());
+
+            Assert.That(no.Accepted, Is.True);
+            Assert.That(cancel.Accepted, Is.True);
+            Assert.That(noState.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(cancelState.AttackStep,
+                Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(noState.Player(1).RevealedLife, Has.Count.EqualTo(1));
+            Assert.That(cancelState.Player(1).RevealedLife,
+                Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -38,9 +478,7 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateAttackMatch();
             CardState attacker = AddFrontCharacter(state, 0, "attacker", 3000);
             CardState blocker = AddFrontCharacter(state, 1, "blocker", 3000);
-            Assert.That(Process(state, new PlayerId(0), "attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "equal");
 
             CommandResult result = Process(
                 state,
@@ -64,8 +502,7 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateAttackMatch();
             CardState attacker = AddFrontCharacter(state, 0, "attacker", 2500);
             CardState blocker = AddFrontCharacter(state, 1, "blocker", 3000);
-            Process(state, new PlayerId(0), "attack",
-                new DeclareAttackCommand(attacker.TopInstanceId));
+            OpenBlockerSelection(state, attacker, "lower");
 
             CommandResult result = Process(state, new PlayerId(1), "block",
                 new DeclareBlockCommand(blocker.TopInstanceId));
@@ -77,37 +514,137 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Player(1).Outside, Is.Empty);
         }
 
-        [Test]
-        public void WinningImpactDealsLifeDamageButNullifyImpactSuppressesIt()
+        [TestCase(false, 0)]
+        [TestCase(true, 0)]
+        public void LostBattleOrWonBattleWithoutImpactDiscardsReservation(
+            bool attackerWins,
+            int impact)
         {
-            MatchState impact = CreateAttackMatch();
-            CardState impactAttacker = AddFrontCharacter(
-                impact, 0, "impact-attacker", 4000, impactDamage: 3);
-            CardState weakBlocker = AddFrontCharacter(
-                impact, 1, "weak-blocker", 3000);
-            Process(impact, new PlayerId(0), "impact-attack",
-                new DeclareAttackCommand(impactAttacker.TopInstanceId));
-            Process(impact, new PlayerId(1), "impact-block",
-                new DeclareBlockCommand(weakBlocker.TopInstanceId));
+            MatchState state = BlockedState(attackerWins, impact);
+            string reserved = state.PendingAttack.ReservedLifeInstanceIds.Single();
 
-            Assert.That(impact.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
-            Assert.That(impact.PendingEffectSession.RequiredSelectionCount,
-                Is.EqualTo(3));
+            new UAAttackEngine().ResolveBattle(state);
 
-            MatchState nullified = CreateAttackMatch();
-            CardState secondAttacker = AddFrontCharacter(
-                nullified, 0, "impact-attacker", 4000, impactDamage: 3);
-            CardState nullifier = AddFrontCharacter(
-                nullified, 1, "nullifier", 3000, nullifyImpact: true);
-            Process(nullified, new PlayerId(0), "nullified-attack",
-                new DeclareAttackCommand(secondAttacker.TopInstanceId));
-            Process(nullified, new PlayerId(1), "nullified-block",
-                new DeclareBlockCommand(nullifier.TopInstanceId));
+            Assert.That(state.Player(1).Life.Any(card =>
+                card.TopInstanceId == reserved), Is.True);
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+        }
 
-            Assert.That(nullified.PendingEffectSession, Is.Null);
-            Assert.That(nullified.Player(1).Life, Has.Count.EqualTo(7));
-            Assert.That(nullified.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+        [Test]
+        public void NullifiedImpactDiscardsReservationWithoutReveal()
+        {
+            MatchState state = BlockedWinningState(
+                impact: 3,
+                reservedCount: 1,
+                nullifyImpact: true);
+            string reserved = state.PendingAttack.ReservedLifeInstanceIds.Single();
+
+            new UAAttackEngine().ResolveBattle(state);
+
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(0));
+            Assert.That(state.Player(1).Life.Any(card =>
+                card.TopInstanceId == reserved), Is.True);
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+        }
+
+        [TestCase(3, 1, AttackStep.AdjustingImpactLife, 2)]
+        [TestCase(1, 1, AttackStep.TriggerCheck, 0)]
+        [TestCase(1, 2, AttackStep.AdjustingImpactLife, 1)]
+        public void WonBattleReconcilesImpactAgainstInitialReservation(
+            int impact,
+            int reservedCount,
+            AttackStep expectedStep,
+            int expectedSelectionCount)
+        {
+            MatchState state = BlockedWinningState(impact, reservedCount);
+            string[] reserved = state.PendingAttack.ReservedLifeInstanceIds
+                .ToArray();
+
+            new UAAttackEngine().ResolveBattle(state);
+
+            Assert.That(state.AttackStep, Is.EqualTo(expectedStep));
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(impact));
+            Assert.That(state.PendingEffectSession?.RequiredSelectionCount ?? 0,
+                Is.EqualTo(expectedSelectionCount));
+            if (expectedStep != AttackStep.AdjustingImpactLife)
+            {
+                return;
+            }
+
+            string[] candidates = state.PendingEffectSession
+                .CandidateInstanceIds.ToArray();
+            if (impact > reservedCount)
+            {
+                Assert.That(candidates, Has.None.Matches<string>(id =>
+                    reserved.Contains(id)));
+            }
+            else
+            {
+                Assert.That(candidates, Is.EqualTo(reserved));
+            }
+        }
+
+        [TestCase(3, 1)]
+        [TestCase(1, 2)]
+        public void ImpactAdjustmentRevealsOnlyFinalReservationTogether(
+            int impact,
+            int reservedCount)
+        {
+            MatchState state = BlockedWinningState(
+                impact,
+                reservedCount,
+                useTriggerLife: true);
+            string[] originalLife = state.Player(1).Life
+                .Select(card => card.TopInstanceId).ToArray();
+            var attackEngine = new UAAttackEngine();
+            attackEngine.ResolveBattle(state);
+            EffectSessionState session = state.PendingEffectSession;
+            int required = impact > reservedCount
+                ? impact - reservedCount
+                : impact;
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AdjustingImpactLife));
+            Assert.That(session.RequiredSelectionCount, Is.EqualTo(required));
+            string[] selected = impact > reservedCount
+                ? session.CandidateInstanceIds.Take(required).ToArray()
+                : session.CandidateInstanceIds.Skip(1).Take(required).ToArray();
+            string[] expected = impact > reservedCount
+                ? state.PendingAttack.ReservedLifeInstanceIds
+                    .Concat(selected)
+                    .ToArray()
+                : selected;
+
+            RuleResult result = attackEngine.SelectLifeCards(
+                state,
+                new PlayerId(0),
+                session.Id,
+                selected);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
+            Assert.That(state.PendingTriggerCheck.RevealedInstanceIds,
+                Is.EqualTo(expected));
+            Assert.That(state.Player(1).Life.Select(card => card.TopInstanceId),
+                Has.None.Matches<string>(id => expected.Contains(id)));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                    card.TopInstanceId),
+                Is.EqualTo(expected));
+            int[] revealedOriginalIndices = expected.Select(id =>
+                Array.IndexOf(originalLife, id)).ToArray();
+            Assert.That(revealedOriginalIndices,
+                Is.EqualTo(impact > reservedCount
+                    ? new[] { 0, 1, 2 }
+                    : new[] { 1 }));
+            Assert.That(state.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
         }
 
         [Test]
@@ -119,10 +656,6 @@ namespace FYP.UA.MatchCore.Tests
             ReplaceLifeWithNoTriggers(state, 1, 2);
             Process(state, new PlayerId(0), "attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            CommandResult pass = Process(state, new PlayerId(1), "pass",
-                new PassBlockCommand());
-
-            Assert.That(pass.Accepted, Is.True);
             EffectSessionState session = state.PendingEffectSession;
             Assert.That(session.Owner, Is.EqualTo(new PlayerId(0)));
             Assert.That(session.RequiredSelectionCount, Is.EqualTo(2));
@@ -151,8 +684,6 @@ namespace FYP.UA.MatchCore.Tests
             ReplaceLifeWithNoTriggers(state, 1, 2);
             Process(state, new PlayerId(0), "private-life-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            Process(state, new PlayerId(1), "private-life-pass",
-                new PassBlockCommand());
 
             EffectSessionState session = state.PendingEffectSession;
             var engine = new EffectSessionEngine();
@@ -183,8 +714,6 @@ namespace FYP.UA.MatchCore.Tests
             ReplaceLifeWithNoTriggers(state, 1, 2);
             Process(state, new PlayerId(0), "opaque-life-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            Process(state, new PlayerId(1), "opaque-life-pass",
-                new PassBlockCommand());
             EffectSessionState session = state.PendingEffectSession;
             EffectSessionView view = new EffectSessionEngine().CreateView(
                 state,
@@ -225,8 +754,6 @@ namespace FYP.UA.MatchCore.Tests
             ReplaceLifeWithNoTriggers(state, 1, 2);
             Process(state, new PlayerId(0), "safe-event-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            Process(state, new PlayerId(1), "safe-event-pass",
-                new PassBlockCommand());
             EffectSessionState session = state.PendingEffectSession;
             string[] tokens = session.CandidateTokens.Take(2).ToArray();
             string[] hiddenIds = session.CandidateInstanceIds.ToArray();
@@ -256,15 +783,13 @@ namespace FYP.UA.MatchCore.Tests
             CardState blocker = AddFrontCharacter(
                 state, 1, "double-blocker", 4000, doubleBlock: true);
 
-            Process(state, new PlayerId(0), "attack-1",
-                new DeclareAttackCommand(first.TopInstanceId));
+            OpenBlockerSelection(state, first, "double-1");
             Process(state, new PlayerId(1), "block-1",
                 new DeclareBlockCommand(blocker.TopInstanceId));
             Assert.That(state.Player(1).FrontLine.Single().Orientation,
                 Is.EqualTo(CardOrientation.Active));
 
-            Process(state, new PlayerId(0), "attack-2",
-                new DeclareAttackCommand(second.TopInstanceId));
+            OpenBlockerSelection(state, second, "double-2");
             Process(state, new PlayerId(1), "block-2",
                 new DeclareBlockCommand(blocker.TopInstanceId));
 
@@ -279,8 +804,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackMatch();
             CardState attacker = AddFrontCharacter(state, 0, "attacker", 3000);
-            Process(state, new PlayerId(0), "attack",
-                new DeclareAttackCommand(attacker.TopInstanceId));
+            AddFrontCharacter(state, 1, "phase-blocker", 3000);
+            OpenBlockDecision(state, attacker, "phase");
 
             CommandResult result = Process(
                 state,
@@ -292,7 +817,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(result.Reason, Is.EqualTo(RejectReason.WrongPlayer),
                 "the defender owns only the block/pass window, not phase control");
             Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AwaitingBlock));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
         }
 
         [Test]
@@ -304,8 +830,6 @@ namespace FYP.UA.MatchCore.Tests
             ReplaceLifeWithNoTriggers(state, 1, 4);
             Process(state, new PlayerId(0), "first-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            Process(state, new PlayerId(1), "first-pass",
-                new PassBlockCommand());
             EffectSessionState first = state.PendingEffectSession;
             Process(state, new PlayerId(0), "first-life",
                 new SelectLifeCardsCommand(
@@ -316,8 +840,6 @@ namespace FYP.UA.MatchCore.Tests
 
             Process(state, new PlayerId(0), "second-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId));
-            Process(state, new PlayerId(1), "second-pass",
-                new PassBlockCommand());
 
             Assert.That(state.PendingEffectSession.Id, Is.Not.EqualTo(first.Id));
         }
@@ -325,11 +847,180 @@ namespace FYP.UA.MatchCore.Tests
         private static MatchState CreateAttackMatch()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(
+                state,
+                state.ActivePlayer,
+                false);
             ClearForCombat(state.Player(0));
             ClearForCombat(state.Player(1));
             SetProperty(state, nameof(MatchState.Phase), UAPhase.Attack);
             SetProperty(state, nameof(MatchState.AttackStep), AttackStep.None);
             return state;
+        }
+
+        private static MatchState BattleState()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "reservation-attacker", 3000);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            SetProperty(state, nameof(MatchState.AttackStep),
+                AttackStep.AwaitingBlockDecision);
+            return state;
+        }
+
+        private static MatchState BlockedState(
+            bool attackerWins,
+            int impact)
+        {
+            return BlockedState(
+                attackerWins,
+                impact,
+                reservedCount: 1,
+                nullifyImpact: false,
+                useTriggerLife: false);
+        }
+
+        private static MatchState BlockedWinningState(
+            int impact,
+            int reservedCount,
+            bool nullifyImpact = false,
+            bool useTriggerLife = false)
+        {
+            return BlockedState(
+                attackerWins: true,
+                impact,
+                reservedCount,
+                nullifyImpact,
+                useTriggerLife);
+        }
+
+        private static MatchState BlockedState(
+            bool attackerWins,
+            int impact,
+            int reservedCount,
+            bool nullifyImpact,
+            bool useTriggerLife)
+        {
+            MatchState state = CreateAttackMatch();
+            int lifeCount = Math.Max(4, reservedCount);
+            if (useTriggerLife ||
+                (attackerWins && impact == reservedCount))
+            {
+                ReplaceLifeWithTriggers(
+                    state,
+                    1,
+                    lifeCount,
+                    TriggerKind.Draw);
+            }
+            else
+            {
+                ReplaceLifeWithNoTriggers(state, 1, lifeCount);
+            }
+
+            CardState attacker = AddFrontCharacter(
+                state,
+                0,
+                "blocked-attacker",
+                attackerWins ? 4000 : 2000,
+                impactDamage: impact);
+            CardState blocker = AddFrontCharacter(
+                state,
+                1,
+                "blocked-blocker",
+                3000,
+                nullifyImpact: nullifyImpact);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0),
+                new PlayerId(1),
+                attacker.TopInstanceId)
+            {
+                BlockerInstanceId = blocker.TopInstanceId
+            };
+            state.PendingAttack.SetReservedLife(state.Player(1).Life
+                .Take(reservedCount)
+                .Select(card => card.TopInstanceId));
+            SetProperty(state, nameof(MatchState.AttackStep),
+                AttackStep.ResolveBattleOrDamage);
+            return state;
+        }
+
+        private MatchState CreateAwaitingBlockDecision(
+            string actionPrefix,
+            TriggerKind lifeTrigger = TriggerKind.None)
+        {
+            MatchState state = CreateAttackMatch();
+            if (lifeTrigger == TriggerKind.None)
+            {
+                ReplaceLifeWithNoTriggers(state, 1, 4);
+            }
+            else
+            {
+                ReplaceLifeWithTrigger(state, 1, lifeTrigger);
+            }
+
+            CardState attacker = AddFrontCharacter(
+                state, 0, actionPrefix + "-attacker", 3000);
+            AddFrontCharacter(state, 1, actionPrefix + "-blocker", 3000);
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-life",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    new[] { session.CandidateTokens[0] })).Accepted,
+                Is.True);
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
+            return state;
+        }
+
+        private void OpenBlockDecision(
+            MatchState state,
+            CardState attacker,
+            string actionPrefix)
+        {
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                new PlayerId(0),
+                actionPrefix + "-life",
+                new SelectLifeCardsCommand(
+                    session.Id,
+                    session.CandidateTokens.Take(
+                        session.RequiredSelectionCount))).Accepted,
+                Is.True);
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.AwaitingBlockDecision));
+        }
+
+        private void OpenBlockerSelection(
+            MatchState state,
+            CardState attacker,
+            string actionPrefix)
+        {
+            OpenBlockDecision(state, attacker, actionPrefix);
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                actionPrefix + "-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.SelectingBlocker));
         }
 
         private static CardState AddFrontCharacter(
@@ -340,7 +1031,8 @@ namespace FYP.UA.MatchCore.Tests
             int impactDamage = 0,
             int directDamage = 0,
             bool nullifyImpact = false,
-            bool doubleBlock = false)
+            bool doubleBlock = false,
+            string cardId = null)
         {
             PlayerMatchState player = state.Player(playerIndex);
             var keywords = new System.Collections.Generic.List<Keyword>();
@@ -349,7 +1041,7 @@ namespace FYP.UA.MatchCore.Tests
             if (nullifyImpact) keywords.Add(Keyword.NullifyImpact);
             if (doubleBlock) keywords.Add(Keyword.DoubleBlock);
             var definition = new CardDefinition(
-                "TEST/" + instanceId,
+                cardId ?? "TEST/" + instanceId,
                 CardType.Character,
                 bp,
                 0,
@@ -429,6 +1121,60 @@ namespace FYP.UA.MatchCore.Tests
                     player.Id,
                     CardZone.Life));
             }
+        }
+
+        private static void ReplaceLifeWithTriggers(
+            MatchState state,
+            int playerIndex,
+            int count,
+            TriggerKind trigger)
+        {
+            PlayerMatchState player = state.Player(playerIndex);
+            player.Life.Clear();
+            for (int index = 0; index < count; index++)
+            {
+                var definition = new CardDefinition(
+                    "TEST/TRIGGER/" + trigger + "/" + index,
+                    CardType.Event,
+                    0,
+                    0,
+                    EnergyRequirement.None,
+                    EnergyRequirement.None,
+                    string.Empty,
+                    string.Empty,
+                    trigger,
+                    trigger.ToString());
+                player.Life.Add(new CardState(
+                    "trigger-life-" + index,
+                    definition,
+                    player.Id,
+                    CardZone.Life));
+            }
+        }
+
+        private static void ReplaceLifeWithTrigger(
+            MatchState state,
+            int playerIndex,
+            TriggerKind trigger)
+        {
+            PlayerMatchState player = state.Player(playerIndex);
+            player.Life.Clear();
+            var definition = new CardDefinition(
+                "TEST/TRIGGER/" + trigger,
+                CardType.Event,
+                0,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                trigger,
+                trigger.ToString());
+            player.Life.Add(new CardState(
+                "trigger-life-" + trigger,
+                definition,
+                player.Id,
+                CardZone.Life));
         }
 
         private static void SetProperty<T>(object target, string name, T value)

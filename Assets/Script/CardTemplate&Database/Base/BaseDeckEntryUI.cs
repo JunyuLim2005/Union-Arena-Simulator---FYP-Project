@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -15,16 +16,18 @@ public abstract class BaseDeckEntryUI<T> : MonoBehaviour, IPointerClickHandler
     protected T currentData;
     protected BaseDeckBuilderUI<T> deckBuilderUI;
 
-    public virtual void Setup(T data, int count, Sprite sprite, BaseDeckBuilderUI<T> ui)
+    public virtual void Setup(T data, int count, BaseDeckBuilderUI<T> ui)
     {
         cardId = data.CardId;
         currentData = data;                     // ÐÂÔö
         deckBuilderUI = ui;
 
-        if (cardImage != null && sprite != null)
+        if (cardImage != null)
         {
-            cardImage.sprite = sprite;
             cardImage.color = Color.white;
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(cardImage, data.ImageUrl);
         }
 
         if (cardNameText != null) cardNameText.text = data.Name;

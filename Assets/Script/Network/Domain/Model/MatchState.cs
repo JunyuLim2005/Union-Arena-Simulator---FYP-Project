@@ -54,23 +54,28 @@ namespace FYP.UA.MatchCore
 
     public enum UAPhase
     {
-        Start,
-        Move,
-        Main,
-        Attack,
-        End
+        Start = 0,
+        Move = 1,
+        Main = 2,
+        Attack = 3,
+        End = 4,
+        Draw = 5
     }
 
     public enum AttackStep
     {
-        None,
-        Declared,
-        WhenAttacking,
-        AwaitingBlock,
-        WhenBlocking,
-        ResolveBattleOrDamage,
-        TriggerCheck,
-        AttackEnd
+        None = 0,
+        Declared = 1,
+        WhenAttacking = 2,
+        AwaitingBlock = 3,
+        WhenBlocking = 4,
+        ResolveBattleOrDamage = 5,
+        TriggerCheck = 6,
+        AttackEnd = 7,
+        SelectingInitialLife = 8,
+        AwaitingBlockDecision = 9,
+        SelectingBlocker = 10,
+        AdjustingImpactLife = 11
     }
 
     public enum DecisionKind
@@ -160,6 +165,8 @@ namespace FYP.UA.MatchCore
 
     public sealed class PendingAttackState
     {
+        private readonly List<string> reservedLifeInstanceIds = new();
+
         public PendingAttackState(
             PlayerId attackingPlayer,
             PlayerId defendingPlayer,
@@ -187,16 +194,40 @@ namespace FYP.UA.MatchCore
 
         public int DamageAmount { get; internal set; }
 
+        public int DirectHitTargetCount { get; internal set; }
+
+        public int EffectiveImpactTargetCount { get; internal set; }
+
+        internal IReadOnlyList<string> ReservedLifeInstanceIds =>
+            reservedLifeInstanceIds;
+
+        internal void SetReservedLife(IEnumerable<string> instanceIds)
+        {
+            string[] ids = (instanceIds ?? throw new ArgumentNullException(
+                nameof(instanceIds))).ToArray();
+            if (ids.Any(string.IsNullOrWhiteSpace) ||
+                ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+                throw new ArgumentException("Reserved Life ids must be unique.");
+            reservedLifeInstanceIds.Clear();
+            reservedLifeInstanceIds.AddRange(ids);
+        }
+
+        internal void ClearReservedLife() => reservedLifeInstanceIds.Clear();
+
         internal PendingAttackState DeepClone()
         {
-            return new PendingAttackState(
+            var clone = new PendingAttackState(
                 AttackingPlayer,
                 DefendingPlayer,
                 AttackerInstanceId)
             {
                 BlockerInstanceId = BlockerInstanceId,
-                DamageAmount = DamageAmount
+                DamageAmount = DamageAmount,
+                DirectHitTargetCount = DirectHitTargetCount,
+                EffectiveImpactTargetCount = EffectiveImpactTargetCount
             };
+            clone.SetReservedLife(reservedLifeInstanceIds);
+            return clone;
         }
     }
 

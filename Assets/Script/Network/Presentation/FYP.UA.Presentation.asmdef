@@ -1,6 +1,12 @@
 {
   "name": "FYP.UA.Presentation",
   "rootNamespace": "FYP.UA.Presentation",
-  "references": ["FYP.UA.MatchCore", "FYP.UA.Networking", "Unity.ugui", "Unity.TextMeshPro"],
+  "references": [
+    "FYP.CardContent.Runtime",
+    "FYP.UA.MatchCore",
+    "FYP.UA.Networking",
+    "Unity.ugui",
+    "Unity.TextMeshPro"
+  ],
   "autoReferenced": true
 }

@@ -46,10 +46,23 @@ namespace FYP.UA.MatchCore.Tests
                     new PlayerId(1),
                     false).Accepted,
                 Is.True);
-            Assert.That(state.PendingDecision, Is.Null);
+            Assert.That(state.PendingDecision, Is.Not.Null);
+            Assert.That(
+                state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(
+                state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(0)));
             Assert.That(state.Player(0).Life, Has.Count.EqualTo(7));
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(7));
-            Assert.That(state.Phase, Is.EqualTo(UAPhase.Start));
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.Player(0).MaximumActionPoints, Is.EqualTo(1));
+            Assert.That(state.Player(0).AvailableActionPoints, Is.EqualTo(1));
+            Assert.That(
+                state.Player(0).Hand,
+                Has.Count.EqualTo(7),
+                "Player 0 skips the normal draw on the first turn.");
         }
 
         [Test]

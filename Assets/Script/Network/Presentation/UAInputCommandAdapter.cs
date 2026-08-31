@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FYP.UA.MatchCore;
 using UnityEngine;
 
@@ -25,6 +26,7 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     private Action<MatchCommand> commandSink;
     private PlayerSnapshot currentSnapshot;
     private bool inputEnabled = true;
+    private bool attackIntentPending;
     [NonSerialized] private IUALocalCardTypeResolver localCardTypeResolver;
 
     public static bool IsAuthoritativeScene { get; private set; }
@@ -32,6 +34,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public bool AuthoritativeMode => authoritativeMode;
 
     public bool InputEnabled => inputEnabled;
+
+    public bool AttackIntentPending => attackIntentPending;
 
     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
 
@@ -42,6 +46,7 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public event Action<string> CardDragged;
     public event Action<string> CardDragEnded;
     public event Action<string> IntentRejected;
+    public event Action AttackIntentStateChanged;
 
     private void Awake()
     {
@@ -69,10 +74,20 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         this.configuredLocalSeat = configuredLocalSeat;
     }
 
-    public void ApplySnapshot(PlayerSnapshot snapshot)
+    public void ApplySnapshot(PlayerSnapshot snapshot,
+        bool authoritativeRecovery = false)
     {
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
+        if (currentSnapshot == null ||
+            !string.Equals(currentSnapshot.MatchId, snapshot.MatchId,
+                StringComparison.Ordinal) ||
+            snapshot.Revision > currentSnapshot.Revision ||
+            authoritativeRecovery &&
+            snapshot.Revision == currentSnapshot.Revision)
+        {
+            attackIntentPending = false;
+        }
         currentSnapshot = snapshot;
         localCards.Clear();
         foreach (PlayerStateSnapshot player in snapshot.Players)
@@ -91,12 +106,23 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void SetInputEnabled(bool enabled)
     {
         inputEnabled = enabled;
+        AttackIntentStateChanged?.Invoke();
+    }
+
+    public void NotifyCommandRejected(RejectReason reason)
+    {
+        bool wasPending = attackIntentPending;
+        attackIntentPending = false;
+        RejectIntent(reason.ToString());
+        if (wasPending)
+            AttackIntentStateChanged?.Invoke();
     }
 
     public void RequestInitialization(bool redraw = false) =>
         Emit(new DecideMulliganCommand(redraw));
 
-    public void RequestDraw() => Emit(new DecideExtraDrawCommand(true));
+    public void RequestExtraDraw(bool draw) =>
+        Emit(new DecideExtraDrawCommand(draw));
 
     public void RequestPlayCharacter(string instanceId, CardZone targetZone,
         string replacementInstanceId = null, int targetSlot = -1) =>
@@ -125,27 +151,19 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
 
-    public void RequestAdvancePhaseSkippingExtraDraw()
-    {
-        PendingDecisionSnapshot decision = currentSnapshot?.PendingDecision;
-        if (decision != null &&
-            decision.Kind == DecisionKind.ExtraDraw &&
-            decision.Player == LocalPlayer)
-        {
-            Emit(new DecideExtraDrawCommand(false));
-            return;
-        }
-
-        Emit(new AdvancePhaseCommand());
-    }
-
     public void RequestAttack(string instanceId) =>
         Emit(new DeclareAttackCommand(instanceId));
 
-    public void RequestBlock(string instanceId) =>
-        Emit(new DeclareBlockCommand(instanceId));
+    public void RequestBeginBlockSelection() =>
+        EmitAttackIntent(new BeginBlockSelectionCommand(),
+            AttackStep.AwaitingBlockDecision);
 
-    public void RequestPassBlock() => Emit(new PassBlockCommand());
+    public void RequestBlock(string instanceId) => EmitAttackIntent(
+        new DeclareBlockCommand(instanceId), AttackStep.SelectingBlocker);
+
+    public void RequestPassBlock() => EmitAttackIntent(
+        new PassBlockCommand(), AttackStep.AwaitingBlockDecision,
+        AttackStep.SelectingBlocker);
 
     public void RequestSelectLifeCards(string sessionId,
         IEnumerable<string> candidateTokens) =>
@@ -191,12 +209,13 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             return;
 
         PendingAttackSnapshot attack = currentSnapshot.PendingAttack;
-        if (attack != null && attack.DefendingPlayer == LocalPlayer &&
-            currentSnapshot.AttackStep == AttackStep.AwaitingBlock)
+        if (currentSnapshot.AttackStep == AttackStep.SelectingBlocker)
         {
-            RequestBlock(instanceId);
+            if (CanSelectBlocker(card))
+                RequestBlock(instanceId);
+            return;
         }
-        else if (currentSnapshot.ActivePlayer == LocalPlayer &&
+        if (currentSnapshot.ActivePlayer == LocalPlayer &&
             currentSnapshot.Phase == UAPhase.Attack)
         {
             RequestAttack(instanceId);
@@ -226,6 +245,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void ReportDropIntent(string presentationKey, CardZone targetZone,
         string occupiedPresentationKey = null, int targetSlot = -1)
     {
+        if (currentSnapshot?.AttackStep == AttackStep.SelectingBlocker)
+            return;
         string instanceId = InstanceIdFromKey(presentationKey);
         string occupiedId = InstanceIdFromKey(occupiedPresentationKey);
         if (instanceId == null || !localCards.TryGetValue(instanceId,
@@ -264,10 +285,53 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             RequestMove(instanceId, targetZone, targetSlot: targetSlot);
     }
 
-    private void Emit(MatchCommand command)
+    public bool CanSelectBlocker(CardSnapshot card)
     {
-        if (inputEnabled)
-            commandSink?.Invoke(command);
+        PendingAttackSnapshot attack = currentSnapshot?.PendingAttack;
+        return inputEnabled && !attackIntentPending && card != null &&
+            attack != null && attack.DefendingPlayer == LocalPlayer &&
+            currentSnapshot.AttackStep == AttackStep.SelectingBlocker &&
+            card.Controller == LocalPlayer &&
+            card.Zone == CardZone.FrontLine &&
+            card.Orientation == CardOrientation.Active &&
+            ResolveLocalCardType(card) == CardType.Character;
+    }
+
+    private void EmitAttackIntent(MatchCommand command,
+        params AttackStep[] authoritativeSteps)
+    {
+        PendingAttackSnapshot attack = currentSnapshot?.PendingAttack;
+        bool authoritativeWindow = currentSnapshot != null &&
+            currentSnapshot.Phase == UAPhase.Attack && attack != null &&
+            attack.DefendingPlayer == LocalPlayer &&
+            authoritativeSteps.Contains(currentSnapshot.AttackStep);
+        if (!authoritativeWindow)
+        {
+            Emit(command);
+            return;
+        }
+        if (attackIntentPending || !inputEnabled || commandSink == null)
+            return;
+        attackIntentPending = true;
+        AttackIntentStateChanged?.Invoke();
+        try
+        {
+            commandSink.Invoke(command);
+        }
+        catch
+        {
+            attackIntentPending = false;
+            AttackIntentStateChanged?.Invoke();
+            throw;
+        }
+    }
+
+    private bool Emit(MatchCommand command)
+    {
+        if (!inputEnabled || commandSink == null)
+            return false;
+        commandSink.Invoke(command);
+        return true;
     }
 
     private void Index(ZoneSnapshot zone)

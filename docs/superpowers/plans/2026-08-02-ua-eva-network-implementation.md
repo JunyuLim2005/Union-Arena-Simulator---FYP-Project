@@ -772,12 +772,13 @@ Run: `powershell -ExecutionPolicy Bypass -File Tools/RunUnityEditor.ps1 -Execute
 Expected: batchmode exits 0. Assert exact build order:
 
 ```text
-0 Assets/Scenes/UA/UA Network Bootstrap.unity
-1 Assets/Scenes/UA/UA Battle Zone.unity
-2 Assets/Scenes/UA/UA Deck Builder Scene.unity
+0 Assets/Scenes/Card Content Bootstrap.unity
+1 Assets/Scenes/UA/UA Network Bootstrap.unity
+2 Assets/Scenes/UA/UA Battle Zone.unity
+3 Assets/Scenes/UA/UA Deck Builder Scene.unity
 ```
 
-`Assets/Scenes/SampleScene.unity` must not remain in `EditorBuildSettings.asset`.
+`Assets/Scenes/SampleScene.unity` must not remain in `EditorBuildSettings.asset`; the card-content scene loads UA Network Bootstrap after it is ready.
 
 - [ ] **Step 4: Run tests and commit**
 

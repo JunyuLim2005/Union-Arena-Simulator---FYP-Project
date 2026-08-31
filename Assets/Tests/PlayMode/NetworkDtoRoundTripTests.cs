@@ -37,6 +37,16 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BeginBlockSelectionUsesAppendOnlyWireValueAndRoundTrips()
+        {
+            Assert.That((int)MatchCommandWireType.CancelOptionalChoice,
+                Is.EqualTo(21));
+            Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+                Is.EqualTo(22));
+            AssertCommandRoundTrip(new BeginBlockSelectionCommand());
+        }
+
+        [Test]
         public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
         {
             const string cardId = "UA44BT/EVA-1-080SR★";
@@ -156,6 +166,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(decoded, Is.True);
             Assert.That(snapshot.MatchId, Is.EqualTo("match-☄"));
             Assert.That(snapshot.Revision, Is.EqualTo(12));
+            Assert.That(snapshot.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(snapshot.Players[0].GeneratedEnergyTotal,
+                Is.EqualTo(7));
             Assert.That(snapshot.Players[0].Hand.Cards.Single().DefinitionId,
                 Is.EqualTo("UA44BT/EVA-☄"));
             CardSnapshot opaque = snapshot.Players[1].Hand.Cards.Single();
@@ -164,6 +177,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(opaque.BackToken, Is.EqualTo("opaque-hand-1"));
             Assert.That(snapshot.PendingDecision.Kind,
                 Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(snapshot.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(new[] { "opaque-life-1" }));
+            Assert.That(snapshot.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(snapshot.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(3));
             Assert.That(snapshot.PendingEffectSession.Id,
                 Is.EqualTo("session-☄"));
             Assert.That(snapshot.PendingEffectSession.Candidates,
@@ -182,6 +201,41 @@ namespace FYP.UA.Networking.Tests
             CollectionAssert.AreEqual(payload,
                 NetworkDtoMapper.SerializeSnapshot(snapshot,
                     new PlayerId(0), decodedEvents));
+        }
+
+        [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
+        [TestCase(AttackStep.AdjustingImpactLife, 2, 2, 1)]
+        public void ApprovedAttackReservationShapesRoundTripWithoutLifeIdentity(
+            AttackStep attackStep,
+            int reservedCount,
+            int directHitTargetCount,
+            int effectiveImpactTargetCount)
+        {
+            PlayerSnapshot original = ApprovedAttackSnapshot(attackStep,
+                reservedCount, directHitTargetCount,
+                effectiveImpactTargetCount);
+
+            byte[] payload = NetworkDtoMapper.SerializeSnapshot(original,
+                new PlayerId(0), Array.Empty<MatchEvent>());
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                out PlayerSnapshot restored, out IReadOnlyList<MatchEvent> events),
+                Is.True);
+
+            Assert.That(restored.AttackStep, Is.EqualTo(attackStep));
+            Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
+                Is.EqualTo(Enumerable.Range(0, reservedCount)
+                    .Select(index => $"approved-life-back-{index}")));
+            Assert.That(restored.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(directHitTargetCount));
+            Assert.That(restored.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(effectiveImpactTargetCount));
+            Assert.That(restored.Players[1].Life.Cards.All(card =>
+                card.InstanceId == null && card.DefinitionId == null),
+                Is.True);
+            string json = Encoding.UTF8.GetString(payload);
+            Assert.That(json, Does.Not.Contain("secret-life-instance"));
+            Assert.That(json, Does.Not.Contain("SECRET/LIFE-DEFINITION"));
+            Assert.That(events, Is.Empty);
         }
 
         [Test]
@@ -203,6 +257,27 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
                     out _, out _), Is.False);
             }
+        }
+
+        [Test]
+        public void SnapshotRejectsNegativeAttackPresentationCounts()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeSnapshot(
+                RichSnapshot(), new PlayerId(0), Array.Empty<MatchEvent>());
+            string json = Encoding.UTF8.GetString(valid);
+            string negativeDirect = json.Replace(
+                "\"directHitTargetCount\":2",
+                "\"directHitTargetCount\":-1");
+            string negativeImpact = json.Replace(
+                "\"effectiveImpactTargetCount\":3",
+                "\"effectiveImpactTargetCount\":-1");
+
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(negativeDirect), out _, out _),
+                Is.False);
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(negativeImpact), out _, out _),
+                Is.False);
         }
 
         [Test]
@@ -259,6 +334,7 @@ namespace FYP.UA.Networking.Tests
             yield return new TestCaseData(new DeclareAttackCommand("attack"));
             yield return new TestCaseData(new DeclareBlockCommand("block"));
             yield return new TestCaseData(new PassBlockCommand());
+            yield return new TestCaseData(new BeginBlockSelectionCommand());
             yield return new TestCaseData(new SelectLifeCardsCommand(
                 "session", new[] { "life-a" }));
             yield return new TestCaseData(new OrderLifeTriggersCommand(
@@ -278,12 +354,25 @@ namespace FYP.UA.Networking.Tests
                 "session"));
         }
 
+        private static void AssertCommandRoundTrip(MatchCommand command)
+        {
+            var original = new MatchCommandEnvelope(
+                "match", "action", 42, command);
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                NetworkDtoMapper.SerializeCommand(original),
+                out MatchCommandEnvelope roundTripped), Is.True);
+            Assert.That(roundTripped.Command.GetType(),
+                Is.EqualTo(command.GetType()));
+        }
+
         private static IReadOnlyList<string> CommandFields(MatchCommand command)
         {
             switch (command)
             {
                 case AdvancePhaseCommand _:
                 case PassBlockCommand _:
+                case BeginBlockSelectionCommand _:
                     return Array.Empty<string>();
                 case DecideMulliganCommand item:
                     return new[] { "redraw:" + item.Redraw };
@@ -409,10 +498,10 @@ namespace FYP.UA.Networking.Tests
             });
             var players = new[]
             {
-                new PlayerStateSnapshot(new PlayerId(0), 3, 2, 2,
+                new PlayerStateSnapshot(new PlayerId(0), 3, 2, 7, 2,
                     new ZoneSnapshot(22, Array.Empty<CardSnapshot>()), ownHand,
                     ownLife, empty, front, empty, empty, empty),
-                new PlayerStateSnapshot(new PlayerId(1), 2, 1, 1,
+                new PlayerStateSnapshot(new PlayerId(1), 2, 1, 4, 1,
                     new ZoneSnapshot(23, Array.Empty<CardSnapshot>()),
                     opponentHand, opponentLife, empty, empty, empty, empty,
                     empty)
@@ -430,10 +519,16 @@ namespace FYP.UA.Networking.Tests
                         item.DefinitionId, item.DisplayText)));
 
             return new PlayerSnapshot("match-☄", 12, 3,
-                new PlayerId(0), UAPhase.Main, AttackStep.None,
+                new PlayerId(0), UAPhase.Draw,
+                AttackStep.AwaitingBlockDecision,
                 MatchOutcome.InProgress, null, players,
                 new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
-                    new PlayerId(0)), null, null, sessionSnapshot,
+                    new PlayerId(0)),
+                new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                    "front-0", null, 0, new[] { "opaque-life-1" },
+                    directHitTargetCount: 2,
+                    effectiveImpactTargetCount: 3),
+                null, sessionSnapshot,
                 new[]
                 {
                     new TimedEffectSnapshot("timed-1", new PlayerId(0),
@@ -452,6 +547,59 @@ namespace FYP.UA.Networking.Tests
                         PlayerSnapshotEventType.ForgetRevealedIdentity,
                         "forgotten-☄", RevealAudience.AllPlayers)
                 });
+        }
+
+        private static PlayerSnapshot ApprovedAttackSnapshot(
+            AttackStep attackStep,
+            int reservedCount,
+            int directHitTargetCount,
+            int effectiveImpactTargetCount)
+        {
+            ZoneSnapshot empty = new ZoneSnapshot(0,
+                Array.Empty<CardSnapshot>());
+            var life = new ZoneSnapshot(4, Enumerable.Range(0, 4)
+                .Select(index => HiddenCard($"approved-life-back-{index}",
+                    new PlayerId(1), CardZone.Life)));
+            var front = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("approved-attacker", "APPROVED/ATTACKER",
+                    new PlayerId(0), CardZone.FrontLine, 0)
+            });
+            var players = new[]
+            {
+                new PlayerStateSnapshot(new PlayerId(0), 2, 2, 0, 1,
+                    empty, empty, empty, empty, front, empty, empty, empty),
+                new PlayerStateSnapshot(new PlayerId(1), 2, 2, 0, 1,
+                    empty, empty, life, empty, empty, empty, empty, empty)
+            };
+            EffectSessionSnapshot session = null;
+            if (attackStep == AttackStep.AdjustingImpactLife)
+            {
+                var state = new EffectSessionState("approved-adjustment",
+                    new PlayerId(0), 1,
+                    Enumerable.Range(0, reservedCount)
+                        .Select(index => "secret-life-instance-" + index),
+                    EffectSessionKind.LifeDamageSelection);
+                var view = new EffectSessionView(state,
+                    state.CandidateTokens.Select(token =>
+                        new EffectSessionCandidateView(token, null, null)));
+                session = new EffectSessionSnapshot(view, null,
+                    view.Candidates.Select(candidate =>
+                        new EffectSessionCandidateSnapshot(candidate.Token,
+                            null, null)));
+            }
+
+            return new PlayerSnapshot("approved-attack-shape", 9, 3,
+                new PlayerId(0), UAPhase.Attack, attackStep,
+                MatchOutcome.InProgress, null, players, null,
+                new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                    "approved-attacker", null, 0,
+                    Enumerable.Range(0, reservedCount)
+                        .Select(index => $"approved-life-back-{index}"),
+                    directHitTargetCount, effectiveImpactTargetCount),
+                null, session, Array.Empty<TimedEffectSnapshot>(),
+                Array.Empty<RevealedIdentitySnapshot>(),
+                Array.Empty<PlayerSnapshotEvent>());
         }
 
         private static CardSnapshot VisibleCard(string instanceId,

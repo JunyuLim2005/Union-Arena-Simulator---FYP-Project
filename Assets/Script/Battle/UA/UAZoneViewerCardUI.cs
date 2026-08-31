@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -14,7 +15,9 @@ public class UAZoneViewerCardUI : MonoBehaviour, IPointerEnterHandler
 
         if (cardImage != null && data != null)
         {
-            cardImage.sprite = UACardDatabase.Instance.GetCardSprite(data.ImageUrl);
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(cardImage, data.ImageUrl);
         }
     }
 

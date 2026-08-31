@@ -169,18 +169,14 @@ namespace FYP.UA.MatchCore.Tests
                 "105-blocker", Eva105, new PlayerId(1),
                 CardZone.FrontLine));
 
-            Assert.That(Process(state, 0, "105-attack-one",
-                new DeclareAttackCommand(first.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, first, "105-one");
             Assert.That(Process(state, 1, "105-block-one",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
             Assert.That(state.Player(1).FrontLine.Single().Orientation,
                 Is.EqualTo(CardOrientation.Active));
 
-            Assert.That(Process(state, 0, "105-attack-two",
-                new DeclareAttackCommand(second.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, second, "105-two");
             Assert.That(Process(state, 1, "105-block-two",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
@@ -208,9 +204,7 @@ namespace FYP.UA.MatchCore.Tests
             CardState attacker = AddFront(state.Player(0),
                 Synthetic("105-big", "big", 6000));
 
-            Assert.That(Process(state, 0, "105-death-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "105-death");
             Assert.That(Process(state, 1, "105-death-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
@@ -368,21 +362,16 @@ namespace FYP.UA.MatchCore.Tests
                 ImpactCharacter("105-impact-attacker", new PlayerId(0),
                     6000, 1));
 
-            Assert.That(Process(state, 0, "105-impact-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "105-impact");
             Assert.That(Process(state, 1, "105-impact-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
             Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
-            EffectSessionState life = state.PendingEffectSession;
-            Assert.That(Process(state, 0, "105-impact-life",
-                new SelectLifeCardsCommand(life.Id,
-                    new[] { life.CandidateTokens[0] })).Accepted, Is.True);
-
+                Is.EqualTo(EffectSessionKind.Generic),
+                "Impact equality reuses the reservation without a second choice");
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.105.when-sidelined.discard"));
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
             Assert.That(defender.Hand, Has.Count.EqualTo(2));
         }
 
@@ -405,9 +394,7 @@ namespace FYP.UA.MatchCore.Tests
             AddDeckTop(defending, SyntheticOwned(
                 "105-sequence-draw-two", "two", defending.Id));
 
-            Assert.That(Process(state, 0, "sequence-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "sequence");
             Assert.That(Process(state, 1, "sequence-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
@@ -487,16 +474,21 @@ namespace FYP.UA.MatchCore.Tests
                 SyntheticOwned("079-9000", "blocker", new PlayerId(1),
                     9000));
 
-            Assert.That(Process(state, 0, "079-dynamic-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "079-dynamic");
             Assert.That(Process(state, 1, "079-dynamic-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
             Assert.That(state.Player(1).FrontLine, Is.Empty,
                 "zero under-cards gives 10000 BP during its owner's turn");
-            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
                 Is.EqualTo(3), "winning battle applies Impact (3)");
+            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(2),
+                "one reserved Life leaves two additional cards to select");
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Has.None.Matches<string>(id =>
+                    state.PendingAttack.ReservedLifeInstanceIds.Contains(
+                        id, StringComparer.Ordinal)));
         }
 
         [Test]
@@ -513,9 +505,7 @@ namespace FYP.UA.MatchCore.Tests
                 SyntheticOwned("079-6000", "blocker", new PlayerId(1),
                     6000));
 
-            Assert.That(Process(state, 0, "079-no-bonus-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "079-no-bonus");
             Assert.That(Process(state, 1, "079-no-bonus-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
@@ -572,8 +562,6 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(Process(state, 0, "079-return-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
                 Is.True);
-            Assert.That(Process(state, 1, "079-return-pass",
-                new PassBlockCommand()).Accepted, Is.True);
             EffectSessionState life = state.PendingEffectSession;
             Assert.That(Process(state, 0, "079-return-life",
                 new SelectLifeCardsCommand(life.Id,
@@ -795,6 +783,7 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateAttackState();
             CardState attacker = AddFront(state.Player(0),
                 Synthetic("attack-end-atomic", "attacker", 1000));
+            AddLife(state.Player(1), 1);
             state.PendingAttackEndEffectInstanceId = attacker.TopInstanceId;
             string before = CanonicalStateWriter.Write(state);
 
@@ -855,9 +844,6 @@ namespace FYP.UA.MatchCore.Tests
                 attacker.TopInstanceId,
                 new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
                 Is.True);
-            Assert.That(Process(state, 1, "079-open-pass-" +
-                attacker.TopInstanceId, new PassBlockCommand()).Accepted,
-                Is.True);
             EffectSessionState life = state.PendingEffectSession;
             Assert.That(Process(state, 0, "079-open-life-" +
                 attacker.TopInstanceId,
@@ -865,6 +851,39 @@ namespace FYP.UA.MatchCore.Tests
                     new[] { life.CandidateTokens[0] })).Accepted, Is.True);
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.079.attack-end.return"));
+        }
+
+        private static void OpenBlockerSelection(
+            MatchState state,
+            CardState attacker,
+            string actionPrefix)
+        {
+            if (state.Player(1).Life.Count == 0)
+            {
+                AddLife(state.Player(1), 1);
+            }
+
+            Assert.That(Process(
+                state,
+                0,
+                actionPrefix + "-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                0,
+                actionPrefix + "-initial-life",
+                new SelectLifeCardsCommand(
+                    life.Id,
+                    life.CandidateTokens.Take(
+                        life.RequiredSelectionCount))).Accepted,
+                Is.True);
+            Assert.That(Process(
+                state,
+                1,
+                actionPrefix + "-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
         }
 
         private static void ResolveTriggerOrder(

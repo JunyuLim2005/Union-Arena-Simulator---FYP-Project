@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="18" result="Passed" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.1090315">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="522" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.109032" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1325" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.092949" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32452" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1326" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.088927" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1327" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.085202" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1328" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.081838" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1329" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:55Z" duration="10.078017" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1245" name="CardContentGroupConfiguratorTests" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:52Z" duration="6.875283" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1250" name="Configure_AllowsSourceRootToBeAbsentBeforeMigration" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_AllowsSourceRootToBeAbsentBeforeMigration" methodname="Configure_AllowsSourceRootToBeAbsentBeforeMigration" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="667305507" result="Passed" start-time="2026-08-24 10:34:45Z" end-time="2026-08-24 10:34:46Z" duration="0.604497" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Card image source root does not exist yet: Assets/__CardContentGroupConfiguratorTests/not-yet-migrated
+]]></output>
+                </test-case>
+                <test-case id="1246" name="Configure_IsIdempotentAndCreatesStableEntries" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_IsIdempotentAndCreatesStableEntries" methodname="Configure_IsIdempotentAndCreatesStableEntries" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="2032271691" result="Passed" start-time="2026-08-24 10:34:46Z" end-time="2026-08-24 10:34:47Z" duration="0.924071" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1251" name="Configure_RecursivelyConfiguresNestedSourceImages" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RecursivelyConfiguresNestedSourceImages" methodname="Configure_RecursivelyConfiguresNestedSourceImages" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="1698980852" result="Passed" start-time="2026-08-24 10:34:47Z" end-time="2026-08-24 10:34:48Z" duration="1.126901" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1252" name="Configure_RejectsDuplicateNestedAddressBeforeMutation" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsDuplicateNestedAddressBeforeMutation" methodname="Configure_RejectsDuplicateNestedAddressBeforeMutation" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="1614480037" result="Passed" start-time="2026-08-24 10:34:48Z" end-time="2026-08-24 10:34:48Z" duration="0.563164" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1253" name="Configure_RejectsExistingAddressConflictBeforeMutation" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsExistingAddressConflictBeforeMutation" methodname="Configure_RejectsExistingAddressConflictBeforeMutation" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="684109725" result="Passed" start-time="2026-08-24 10:34:48Z" end-time="2026-08-24 10:34:49Z" duration="0.683497" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1249" name="Configure_RejectsJsonAddressWithoutSourceAsset" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsJsonAddressWithoutSourceAsset" methodname="Configure_RejectsJsonAddressWithoutSourceAsset" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="1838919564" result="Passed" start-time="2026-08-24 10:34:49Z" end-time="2026-08-24 10:34:49Z" duration="0.495761" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1256" name="Configure_RejectsMissingRemoteProfileVariableBeforeMutation" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsMissingRemoteProfileVariableBeforeMutation" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-24 10:34:49Z" end-time="2026-08-24 10:34:51Z" duration="1.109101" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1254" name="Configure_RejectsMissingRemoteProfileVariableBeforeMutation(&quot;Remote.BuildPath&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsMissingRemoteProfileVariableBeforeMutation(&quot;Remote.BuildPath&quot;)" methodname="Configure_RejectsMissingRemoteProfileVariableBeforeMutation" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="373643097" result="Passed" start-time="2026-08-24 10:34:49Z" end-time="2026-08-24 10:34:50Z" duration="0.550975" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1255" name="Configure_RejectsMissingRemoteProfileVariableBeforeMutation(&quot;Remote.LoadPath&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_RejectsMissingRemoteProfileVariableBeforeMutation(&quot;Remote.LoadPath&quot;)" methodname="Configure_RejectsMissingRemoteProfileVariableBeforeMutation" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="257407067" result="Passed" start-time="2026-08-24 10:34:50Z" end-time="2026-08-24 10:34:51Z" duration="0.553750" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1247" name="Configure_UsesPackTogetherAndRemotePaths" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.Configure_UsesPackTogetherAndRemotePaths" methodname="Configure_UsesPackTogetherAndRemotePaths" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="1259311116" result="Passed" start-time="2026-08-24 10:34:51Z" end-time="2026-08-24 10:34:51Z" duration="0.868906" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1248" name="ConfigureJsonCatalog_PersistsSettingAndRequiredPlayerSymbols" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.ConfigureJsonCatalog_PersistsSettingAndRequiredPlayerSymbols" methodname="ConfigureJsonCatalog_PersistsSettingAndRequiredPlayerSymbols" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="247694912" result="Passed" start-time="2026-08-24 10:34:51Z" end-time="2026-08-24 10:34:52Z" duration="0.484309" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1257" name="CardContentPublisherTests" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-08-24 10:34:52Z" end-time="2026-08-24 10:34:55Z" duration="3.195330" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1261" name="BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-24 10:34:52Z" end-time="2026-08-24 10:34:53Z" duration="0.799408" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1259" name="BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag(False)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag(False)" methodname="BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="639396440" result="Passed" start-time="2026-08-24 10:34:52Z" end-time="2026-08-24 10:34:52Z" duration="0.401798" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1260" name="BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag(True)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag(True)" methodname="BuildAll_WhenBuildThrows_RestoresOnlyTemporaryRemoteCatalogFlag" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1365243125" result="Passed" start-time="2026-08-24 10:34:52Z" end-time="2026-08-24 10:34:53Z" duration="0.396868" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1266" name="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-08-24 10:34:53Z" end-time="2026-08-24 10:34:54Z" duration="1.576609" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1262" name="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(False,True,True,True,&quot;EnableJsonCatalog&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(False,True,True,True,&quot;EnableJsonCatalog&quot;)" methodname="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1699612673" result="Passed" start-time="2026-08-24 10:34:53Z" end-time="2026-08-24 10:34:53Z" duration="0.390199" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1263" name="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,False,True,True,&quot;current Editor assembly&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,False,True,True,&quot;current Editor assembly&quot;)" methodname="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="956345369" result="Passed" start-time="2026-08-24 10:34:53Z" end-time="2026-08-24 10:34:54Z" duration="0.405524" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1264" name="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,True,False,True,&quot;Standalone&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,True,False,True,&quot;Standalone&quot;)" methodname="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1887758011" result="Passed" start-time="2026-08-24 10:34:54Z" end-time="2026-08-24 10:34:54Z" duration="0.390501" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1265" name="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,True,True,False,&quot;Android&quot;)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild(True,True,True,False,&quot;Android&quot;)" methodname="BuildAll_WhenJsonCatalogContractIsMissing_RejectsBeforeBuild" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="2118846542" result="Passed" start-time="2026-08-24 10:34:54Z" end-time="2026-08-24 10:34:54Z" duration="0.388487" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1258" name="ConfigureRemoteCatalog_EnablesRemoteCatalogWithoutChangingJsonFormat" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.ConfigureRemoteCatalog_EnablesRemoteCatalogWithoutChangingJsonFormat" methodname="ConfigureRemoteCatalog_EnablesRemoteCatalogWithoutChangingJsonFormat" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1246883701" result="Passed" start-time="2026-08-24 10:34:54Z" end-time="2026-08-24 10:34:55Z" duration="0.411198" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1267" name="RequireRemoteCatalogJsonPath_RejectsBinaryFallbackAndReturnsExpectedJson" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.RequireRemoteCatalogJsonPath_RejectsBinaryFallbackAndReturnsExpectedJson" methodname="RequireRemoteCatalogJsonPath_RejectsBinaryFallbackAndReturnsExpectedJson" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1815531457" result="Passed" start-time="2026-08-24 10:34:55Z" end-time="2026-08-24 10:34:55Z" duration="0.406372" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

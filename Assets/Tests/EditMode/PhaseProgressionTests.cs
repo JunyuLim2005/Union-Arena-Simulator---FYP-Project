@@ -8,41 +8,31 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class PhaseProgressionTests
     {
         [Test]
-        public void MatchUsesExactlyTheFiveOfficialPhases()
+        public void AuthoritativePhasesPreserveWireValuesAndAddDraw()
         {
-            Assert.That(
-                Enum.GetNames(typeof(UAPhase)),
-                Is.EqualTo(new[] { "Start", "Move", "Main", "Attack", "End" }));
+            Assert.That((int)UAPhase.Start, Is.EqualTo(0));
+            Assert.That((int)UAPhase.Move, Is.EqualTo(1));
+            Assert.That((int)UAPhase.Main, Is.EqualTo(2));
+            Assert.That((int)UAPhase.Attack, Is.EqualTo(3));
+            Assert.That((int)UAPhase.End, Is.EqualTo(4));
+            Assert.That((int)UAPhase.Draw, Is.EqualTo(5));
         }
 
         [Test]
-        public void FirstPlayerFirstStartSkipsNormalDrawAndWaitsForExtraDrawChoice()
+        public void StartedMatchIsAlreadyInPlayerZeroDrawWithExtraDrawChoice()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
             PlayerMatchState player = state.Player(0);
-            CardState character = MoveToLine(
-                player,
-                CardType.Character,
-                player.FrontLine);
-            CardState field = MoveToLine(
-                player,
-                CardType.Field,
-                player.EnergyLine);
-            int handCount = player.Hand.Count;
 
-            PhaseAdvanceResult result = UAPhaseEngine.Advance(
-                state,
-                new PlayerId(0));
-
-            Assert.That(result.Accepted, Is.True);
-            Assert.That(player.Hand, Has.Count.EqualTo(handCount));
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(0)));
+            Assert.That(player.Hand, Has.Count.EqualTo(7));
             Assert.That(player.MaximumActionPoints, Is.EqualTo(1));
             Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
-            Assert.That(character.Orientation, Is.EqualTo(CardOrientation.Active));
-            Assert.That(field.Orientation, Is.EqualTo(CardOrientation.Active));
-            Assert.That(state.Phase, Is.EqualTo(UAPhase.Start));
-            Assert.That(state.PendingDecision.Kind, Is.EqualTo(DecisionKind.ExtraDraw));
-            Assert.That(state.PendingDecision.Player, Is.EqualTo(new PlayerId(0)));
         }
 
         [Test]
@@ -50,7 +40,6 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
             int before = state.Player(0).Hand.Count;
-            UAPhaseEngine.Advance(state, new PlayerId(0));
 
             Assert.That(
                 UAPhaseEngine.DecideExtraDraw(
@@ -78,7 +67,6 @@ namespace FYP.UA.MatchCore.Tests
             PlayerMatchState second = state.Player(1);
             int secondHandBeforeStart = second.Hand.Count;
 
-            UAPhaseEngine.Advance(state, new PlayerId(0));
             UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), false);
             Assert.That(state.Phase, Is.EqualTo(UAPhase.Move));
             Assert.That(UAPhaseEngine.Advance(state, new PlayerId(0)).Accepted, Is.True);
@@ -90,10 +78,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(UAPhaseEngine.Advance(state, new PlayerId(0)).Accepted, Is.True);
 
             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
-            Assert.That(state.Phase, Is.EqualTo(UAPhase.Start));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
             Assert.That(second.TurnsStarted, Is.EqualTo(1));
-
-            Assert.That(UAPhaseEngine.Advance(state, new PlayerId(1)).Accepted, Is.True);
             Assert.That(second.Hand, Has.Count.EqualTo(secondHandBeforeStart + 1));
             Assert.That(second.MaximumActionPoints, Is.EqualTo(2));
             Assert.That(second.AvailableActionPoints, Is.EqualTo(2));
@@ -105,7 +91,6 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
             PlayerMatchState player = state.Player(0);
-            UAPhaseEngine.Advance(state, new PlayerId(0));
             UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), true);
             Assert.That(player.AvailableActionPoints, Is.Zero);
             UAPhaseEngine.Advance(state, new PlayerId(0));
@@ -179,13 +164,22 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.TimedEffects, Is.Empty);
             Assert.That(state.PendingEffectSession, Is.Null);
             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
-            Assert.That(state.Phase, Is.EqualTo(UAPhase.Start));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.PendingDecision, Is.Not.Null);
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+            Assert.That(state.PendingDecision.Player,
+                Is.EqualTo(new PlayerId(1)));
         }
 
         [Test]
-        public void StartExpiresOnlyNextTurnStartEffectsOwnedByActivePlayer()
+        public void BeginTurnExpiresOnlyNextTurnStartEffectsOwnedByActivePlayer()
         {
-            MatchState state = EvaRedFixture.CreateStartedMatch();
+            MatchState state = EvaRedFixture.CreateUnstartedMatch();
+            MatchSetupEngine.DecideMulligan(
+                state,
+                new PlayerId(0),
+                false);
             state.TimedEffects.Add(new TimedEffectState(
                 "active-next-start",
                 new PlayerId(0),
@@ -199,11 +193,42 @@ namespace FYP.UA.MatchCore.Tests
                 new PlayerId(0),
                 EffectExpiry.EndOfTurn));
 
-            UAPhaseEngine.Advance(state, new PlayerId(0));
+            MatchSetupEngine.DecideMulligan(
+                state,
+                new PlayerId(1),
+                false);
 
             Assert.That(
                 state.TimedEffects.Select(effect => effect.Id),
                 Is.EquivalentTo(new[] { "opponent-next-start", "active-end" }));
+        }
+
+        [Test]
+        public void NormalDrawOfLastCardSkipsExtraDrawAndEntersMove()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), false);
+            UAPhaseEngine.Advance(state, new PlayerId(0));
+            UAPhaseEngine.Advance(state, new PlayerId(0));
+            UAPhaseEngine.Advance(state, new PlayerId(0));
+            PlayerMatchState second = state.Player(1);
+            while (second.Deck.Count > 1)
+            {
+                CardState card = second.Deck[second.Deck.Count - 1];
+                second.Deck.RemoveAt(second.Deck.Count - 1);
+                card.Zone = CardZone.Removed;
+                second.Removed.Add(card);
+            }
+
+            int handBefore = second.Hand.Count;
+
+            UAPhaseEngine.Advance(state, new PlayerId(0));
+
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+            Assert.That(second.Hand, Has.Count.EqualTo(handBefore + 1));
+            Assert.That(second.Deck, Is.Empty);
+            Assert.That(state.PendingDecision, Is.Null);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Move));
         }
 
         private static CardState MoveToLine(

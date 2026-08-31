@@ -202,6 +202,9 @@ namespace FYP.UA.Networking
                 case PassBlockCommand _:
                     type = MatchCommandWireType.PassBlock;
                     break;
+                case BeginBlockSelectionCommand _:
+                    type = MatchCommandWireType.BeginBlockSelection;
+                    break;
                 case SelectLifeCardsCommand command:
                     type = MatchCommandWireType.SelectLifeCards;
                     SessionTokens(payload, command.EffectSessionId,
@@ -310,6 +313,8 @@ namespace FYP.UA.Networking
                     return new DeclareBlockCommand(payload.BlockerInstanceId);
                 case MatchCommandWireType.PassBlock:
                     return new PassBlockCommand();
+                case MatchCommandWireType.BeginBlockSelection:
+                    return new BeginBlockSelectionCommand();
                 case MatchCommandWireType.SelectLifeCards:
                     return new SelectLifeCardsCommand(payload.EffectSessionId,
                         payload.Tokens);
@@ -361,6 +366,7 @@ namespace FYP.UA.Networking
             {
                 case MatchCommandWireType.AdvancePhase:
                 case MatchCommandWireType.PassBlock:
+                case MatchCommandWireType.BeginBlockSelection:
                     return true;
                 case MatchCommandWireType.DecideMulligan:
                 case MatchCommandWireType.DecideExtraDraw:
@@ -489,6 +495,7 @@ namespace FYP.UA.Networking
                 Seat = source.Id.Value,
                 MaximumActionPoints = source.MaximumActionPoints,
                 AvailableActionPoints = source.AvailableActionPoints,
+                GeneratedEnergyTotal = source.GeneratedEnergyTotal,
                 TurnsStarted = source.TurnsStarted,
                 Deck = ToZoneDto(source.Deck),
                 Hand = ToZoneDto(source.Hand),
@@ -571,7 +578,11 @@ namespace FYP.UA.Networking
                 DefendingSeat = source.DefendingPlayer.Value,
                 AttackerInstanceId = source.AttackerInstanceId,
                 BlockerInstanceId = source.BlockerInstanceId,
-                DamageAmount = source.DamageAmount
+                DamageAmount = source.DamageAmount,
+                ReservedLifeBackTokens = source.ReservedLifeBackTokens.ToList(),
+                DirectHitTargetCount = source.DirectHitTargetCount,
+                EffectiveImpactTargetCount =
+                    source.EffectiveImpactTargetCount
             };
         }
 
@@ -662,7 +673,8 @@ namespace FYP.UA.Networking
         {
             return new PlayerStateSnapshot(new PlayerId(dto.Seat),
                 dto.MaximumActionPoints, dto.AvailableActionPoints,
-                dto.TurnsStarted, ToZone(dto.Deck), ToZone(dto.Hand),
+                dto.GeneratedEnergyTotal, dto.TurnsStarted,
+                ToZone(dto.Deck), ToZone(dto.Hand),
                 ToZone(dto.Life), ToZone(dto.RevealedLife),
                 ToZone(dto.FrontLine), ToZone(dto.EnergyLine),
                 ToZone(dto.Outside), ToZone(dto.Removed));
@@ -707,7 +719,9 @@ namespace FYP.UA.Networking
             return dto == null ? null : new PendingAttackSnapshot(
                 new PlayerId(dto.AttackingSeat),
                 new PlayerId(dto.DefendingSeat), dto.AttackerInstanceId,
-                dto.BlockerInstanceId, dto.DamageAmount);
+                dto.BlockerInstanceId, dto.DamageAmount,
+                dto.ReservedLifeBackTokens, dto.DirectHitTargetCount,
+                dto.EffectiveImpactTargetCount);
         }
 
         private static TriggerCheckSnapshot ToTrigger(TriggerCheckDto dto)
@@ -915,7 +929,13 @@ namespace FYP.UA.Networking
                     dto.AttackingSeat > 1 || dto.DefendingSeat < 0 ||
                     dto.DefendingSeat > 1 ||
                     !Required(dto.AttackerInstanceId) ||
-                    !Optional(dto.BlockerInstanceId) || dto.DamageAmount < 0))
+                    !Optional(dto.BlockerInstanceId) || dto.DamageAmount < 0 ||
+                    dto.DirectHitTargetCount < 0 ||
+                    dto.EffectiveImpactTargetCount < 0 ||
+                    !ValidStrings(dto.ReservedLifeBackTokens, true) ||
+                    dto.ReservedLifeBackTokens
+                        .Distinct(StringComparer.Ordinal).Count() !=
+                        dto.ReservedLifeBackTokens.Count))
                 throw new FormatException("Invalid pending attack.");
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using TMPro;
 using UnityEngine;
@@ -9,7 +10,7 @@ using UnityEngine.UI;
 
 public interface IUACardDefinitionArtResolver
 {
-    Sprite Resolve(string definitionId);
+    string Resolve(string definitionId);
 }
 
 public sealed class UABattlePresenter : MonoBehaviour
@@ -28,6 +29,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private Transform playerRevealedLife;
     [SerializeField] private Transform playerFrontLine;
     [SerializeField] private Transform playerEnergyLine;
+    [SerializeField] private Transform playerDeck;
     [SerializeField] private Transform playerOutside;
     [SerializeField] private Transform playerRemoved;
 
@@ -37,11 +39,13 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private Transform opponentRevealedLife;
     [SerializeField] private Transform opponentFrontLine;
     [SerializeField] private Transform opponentEnergyLine;
+    [SerializeField] private Transform opponentDeck;
     [SerializeField] private Transform opponentOutside;
     [SerializeField] private Transform opponentRemoved;
 
     [Header("Authoritative Status")]
     [SerializeField] private UnityEngine.Object localActionPointsText;
+    [SerializeField] private UnityEngine.Object localEnergyText;
     [SerializeField] private UnityEngine.Object opponentActionPointsText;
     [SerializeField] private UnityEngine.Object matchStatusText;
     [SerializeField] private UnityEngine.Object eventLogText;
@@ -54,17 +58,24 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private readonly Dictionary<string, GameObject> visuals = new();
     private readonly Dictionary<string, string> identityCache = new();
-    private readonly Dictionary<string, Sprite> artCache = new();
+    private readonly Dictionary<string, string> artCache = new();
+    private readonly Dictionary<Image, string> boundArtAddresses = new();
+    private readonly Dictionary<GameObject, RectTransformGeometry>
+        normalRectTransformGeometries = new();
+    private readonly HashSet<GameObject> previewVisuals = new();
     private readonly List<string> acceptedEventLines = new();
     private long snapshotRevision = -1;
     private long eventRevision = -1;
     private int eventIndex = -1;
     private string currentMatchId;
+    private PlayerSnapshot latestAcceptedSnapshot;
+    private bool recoveryInProgress;
     private bool legacyVisualsRetired;
     private bool canPassBlock;
     private Button wiredPassBlockButton;
-    private bool canApDrawCard;
-    private Button wiredApDrawCardButton;
+    private UAInputCommandAdapter wiredInputAdapter;
+    private UAYesNoConfirmationDialog blockDecisionDialog;
+    private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
@@ -89,16 +100,70 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (opponentZonePanelProvider != null)
             opponentZonePanel =
                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
-        UpdatePassBlock(snapshot: null);
-        UpdateApDrawCardButton(snapshot: null);
+        UpdateAttackPresentation(snapshot: null);
+        if (apDrawCardButton != null)
+            apDrawCardButton.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
     {
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
-        if (wiredApDrawCardButton != null)
-            wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
+        if (wiredInputAdapter != null)
+            wiredInputAdapter.AttackIntentStateChanged -=
+                HandleAttackIntentStateChanged;
+        DestroyBlockDecisionDialog();
+        DestroyExtraDrawDialog();
+    }
+
+    private void OnDisable()
+    {
+        if (extraDrawDialog != null)
+            extraDrawDialog.Hide();
+        HideBlockDecisionDialog();
+    }
+
+    private void OnEnable()
+    {
+        if (!recoveryInProgress && latestAcceptedSnapshot != null)
+        {
+            UpdateExtraDrawDialog(latestAcceptedSnapshot);
+            UpdateAttackPresentation(latestAcceptedSnapshot);
+        }
+    }
+
+    private void DestroyExtraDrawDialog()
+    {
+        if (extraDrawDialog == null)
+            return;
+
+        extraDrawDialog.Hide();
+        GameObject ownedDialog = extraDrawDialog.gameObject;
+        extraDrawDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
+    }
+
+    private void DestroyBlockDecisionDialog()
+    {
+        if (blockDecisionDialog == null)
+            return;
+
+        blockDecisionDialog.Hide();
+        GameObject ownedDialog = blockDecisionDialog.gameObject;
+        blockDecisionDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
+    }
+
+    private void HideBlockDecisionDialog()
+    {
+        if (blockDecisionDialog != null)
+            blockDecisionDialog.Hide();
     }
 
     public void ApplySnapshot(PlayerSnapshot snapshot)
@@ -113,6 +178,9 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void BeginRecovery()
     {
+        recoveryInProgress = true;
+        extraDrawDialog?.Hide();
+        HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
     }
@@ -141,6 +209,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
 
         RetireLegacyVisuals();
+        inputAdapter?.ApplySnapshot(snapshot, recovery);
         ProcessSnapshotEvents(snapshot.Events);
         foreach (RevealedIdentitySnapshot revealed in
             snapshot.RevealedIdentities)
@@ -177,21 +246,25 @@ public sealed class UABattlePresenter : MonoBehaviour
             snapshot.Players.FirstOrDefault(item =>
                 item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
-        UpdatePassBlock(snapshot);
-        UpdateApDrawCardButton(snapshot);
-        inputAdapter?.ApplySnapshot(snapshot);
+        if (recovery)
+            recoveryInProgress = false;
+        UpdateExtraDrawDialog(snapshot);
         effectSessionPresenter?.ApplySnapshot(
             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+        latestAcceptedSnapshot = snapshot;
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(true);
             inputAdapter?.SetInputEnabled(true);
         }
+        UpdateAttackPresentation(snapshot);
     }
 
     private void ResetForNewMatch()
     {
         effectSessionPresenter?.ResetForNewMatch();
+        extraDrawDialog?.Hide();
+        HideBlockDecisionDialog();
         foreach (GameObject visual in visuals.Values
             .Where(item => item != null).Distinct())
         {
@@ -202,12 +275,17 @@ public sealed class UABattlePresenter : MonoBehaviour
                 DestroyImmediate(visual);
         }
         visuals.Clear();
+        normalRectTransformGeometries.Clear();
+        previewVisuals.Clear();
         identityCache.Clear();
         artCache.Clear();
+        boundArtAddresses.Clear();
         acceptedEventLines.Clear();
         snapshotRevision = -1;
         eventRevision = -1;
         eventIndex = -1;
+        latestAcceptedSnapshot = null;
+        recoveryInProgress = false;
         SetText(eventLogText, string.Empty);
         SetText(matchStatusText, string.Empty);
     }
@@ -247,10 +325,13 @@ public sealed class UABattlePresenter : MonoBehaviour
             local ? playerFrontLine : opponentFrontLine, desired, false);
         ReconcileZone(player.EnergyLine,
             local ? playerEnergyLine : opponentEnergyLine, desired, false);
-        ReconcileZone(player.Outside,
-            local ? playerOutside : opponentOutside, desired, false);
-        ReconcileZone(player.Removed,
-            local ? playerRemoved : opponentRemoved, desired, false);
+        string side = player.Id.Value.ToString();
+        ReconcileTopPreview(player.Deck,
+            local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
+        ReconcileTopPreview(player.Outside,
+            local ? playerOutside : opponentOutside, desired, null);
+        ReconcileTopPreview(player.Removed,
+            local ? playerRemoved : opponentRemoved, desired, null);
     }
 
     private void ReconcileZone(ZoneSnapshot zone, Transform root,
@@ -259,14 +340,45 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (zone == null || root == null)
             return;
         foreach (CardSnapshot card in zone.Cards)
+            ReconcileCard(card, root, desired, liftOnHover, false);
+    }
+
+    private void ReconcileTopPreview(ZoneSnapshot zone, Transform root,
+        ISet<string> desired, string deckBackKey)
+    {
+        if (zone == null || root == null || zone.Count <= 0)
+            return;
+        if (deckBackKey != null)
         {
-            string safeKey = SafeKey(card.InstanceId, card.BackToken);
-            if (safeKey == null || !desired.Add(safeKey))
-                continue;
-            GameObject visual = GetOrCreateVisual(safeKey);
-            UAPresentedCardIntentRelay relay =
-                visual.GetComponent<UAPresentedCardIntentRelay>();
-            relay?.ResetHover();
+            if (!desired.Add(deckBackKey))
+                return;
+            GameObject back = GetOrCreateVisual(deckBackKey);
+            back.name = deckBackKey;
+            PlaceZonePreview(back, root);
+            ApplyIdentity(back, null);
+            return;
+        }
+        CardSnapshot top = zone.Cards.LastOrDefault();
+        if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
+            ReconcileCard(top, root, desired, false, true);
+    }
+
+    private void ReconcileCard(CardSnapshot card, Transform root,
+        ISet<string> desired, bool liftOnHover, bool preview)
+    {
+        string safeKey = SafeKey(card.InstanceId, card.BackToken);
+        if (safeKey == null || !desired.Add(safeKey))
+            return;
+        GameObject visual = GetOrCreateVisual(safeKey);
+        UAPresentedCardIntentRelay relay =
+            visual.GetComponent<UAPresentedCardIntentRelay>();
+        relay?.ResetHover();
+        if (preview)
+        {
+            PlaceZonePreview(visual, root);
+        }
+        else
+        {
             Transform parent = ResolveParent(root, card.Slot,
                 card.Zone == CardZone.FrontLine ||
                 card.Zone == CardZone.EnergyLine);
@@ -282,19 +394,52 @@ public sealed class UABattlePresenter : MonoBehaviour
                     : card.Orientation == CardOrientation.Rested
                         ? Quaternion.Euler(0f, 0f, 90f)
                         : Quaternion.identity;
-            visual.name = DisplayKey(card.InstanceId, card.BackToken);
-
-            string visibleDefinition = card.DefinitionId;
-            if (string.IsNullOrWhiteSpace(visibleDefinition) &&
-                !string.IsNullOrWhiteSpace(card.BackToken))
-                identityCache.TryGetValue(card.BackToken, out visibleDefinition);
-            ApplyIdentity(visual, visibleDefinition);
-            relay?.BindDetail(cardDetailPresenter, visibleDefinition,
-                liftOnHover);
-            ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
-            ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-                desired);
+            if (previewVisuals.Remove(visual))
+                RestoreNormalRectTransformGeometry(visual);
+            CanvasGroup group = visual.GetComponent<CanvasGroup>();
+            if (group != null)
+            {
+                group.blocksRaycasts = true;
+                group.interactable = true;
+            }
         }
+        visual.name = DisplayKey(card.InstanceId, card.BackToken);
+
+        string visibleDefinition = card.DefinitionId;
+        if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+            !string.IsNullOrWhiteSpace(card.BackToken))
+            identityCache.TryGetValue(card.BackToken, out visibleDefinition);
+        ApplyIdentity(visual, visibleDefinition);
+        relay?.BindDetail(cardDetailPresenter, visibleDefinition, liftOnHover);
+        ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
+        ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
+            desired);
+    }
+
+    private void PlaceZonePreview(GameObject visual, Transform root)
+    {
+        if (previewVisuals.Add(visual))
+            CaptureNormalRectTransformGeometry(visual);
+        visual.transform.SetParent(root, false);
+        if (visual.transform is RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+        else
+        {
+            visual.transform.localPosition = Vector3.zero;
+        }
+        visual.transform.localScale = Vector3.one;
+        visual.transform.localRotation = Quaternion.identity;
+        visual.transform.SetAsFirstSibling();
+        CanvasGroup group = visual.GetComponent<CanvasGroup>();
+        if (group == null)
+            group = visual.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
     }
 
     private GameObject GetOrCreateVisual(string safeKey)
@@ -309,6 +454,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             ? Instantiate(cardPrefab)
             : new GameObject("PresentedCard");
         visual.SetActive(true);
+        CaptureNormalRectTransformGeometry(visual);
         DisableLegacyMutationBehaviour(visual);
         UAPresentedCardIntentRelay relay =
             visual.GetComponent<UAPresentedCardIntentRelay>();
@@ -323,6 +469,21 @@ public sealed class UABattlePresenter : MonoBehaviour
         return visual;
     }
 
+    private void CaptureNormalRectTransformGeometry(GameObject visual)
+    {
+        if (visual.transform is RectTransform rect)
+            normalRectTransformGeometries[visual] =
+                new RectTransformGeometry(rect);
+    }
+
+    private void RestoreNormalRectTransformGeometry(GameObject visual)
+    {
+        if (visual.transform is RectTransform rect &&
+            normalRectTransformGeometries.TryGetValue(visual,
+                out RectTransformGeometry geometry))
+            geometry.ApplyTo(rect);
+    }
+
     private void ApplyIdentity(GameObject visual, string definitionId)
     {
         bool faceUp = !string.IsNullOrWhiteSpace(definitionId);
@@ -330,18 +491,31 @@ public sealed class UABattlePresenter : MonoBehaviour
         Transform back = FindFace(visual.transform, "Back", "CardBack");
         front.gameObject.SetActive(faceUp);
         back.gameObject.SetActive(!faceUp);
-        if (!faceUp || definitionArtResolver == null)
-            return;
-        if (!artCache.TryGetValue(definitionId, out Sprite sprite) ||
-            sprite == null)
-        {
-            sprite = definitionArtResolver.Resolve(definitionId);
-            if (sprite != null)
-                artCache[definitionId] = sprite;
-        }
         Image image = front.GetComponent<Image>();
-        if (image != null)
-            image.sprite = sprite;
+        if (!faceUp)
+        {
+            if (image != null)
+                boundArtAddresses.Remove(image);
+            return;
+        }
+        if (definitionArtResolver == null)
+            return;
+        if (!artCache.TryGetValue(definitionId, out string address) ||
+            string.IsNullOrWhiteSpace(address))
+        {
+            address = definitionArtResolver.Resolve(definitionId);
+            if (!string.IsNullOrWhiteSpace(address))
+                artCache[definitionId] = address;
+        }
+        if (image != null &&
+            (!boundArtAddresses.TryGetValue(image, out string boundAddress) ||
+             !string.Equals(boundAddress, address, StringComparison.Ordinal)))
+        {
+            CardArtBinder binder = front.GetComponent<CardArtBinder>() ??
+                front.gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(image, address);
+            boundArtAddresses[image] = address;
+        }
     }
 
     private void ReconcileLayers(GameObject visual, string groupName,
@@ -359,6 +533,14 @@ public sealed class UABattlePresenter : MonoBehaviour
             UAPresentedCardIntentRelay relay =
                 layerVisual.GetComponent<UAPresentedCardIntentRelay>();
             relay?.ResetHover();
+            if (previewVisuals.Remove(layerVisual))
+                RestoreNormalRectTransformGeometry(layerVisual);
+            CanvasGroup canvasGroup = layerVisual.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                canvasGroup.blocksRaycasts = true;
+                canvasGroup.interactable = true;
+            }
             layerVisual.transform.SetParent(group, false);
             ApplyIdentity(layerVisual, layer.DefinitionId);
             relay?.BindDetail(cardDetailPresenter, layer.DefinitionId, false);
@@ -391,8 +573,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         PlayerStateSnapshot opponent = snapshot.Players.FirstOrDefault(item =>
             item.Id.Value != localPlayerSeat);
         if (local != null)
+        {
             SetText(localActionPointsText,
                 $"AP {local.AvailableActionPoints}/{local.MaximumActionPoints}");
+            SetText(localEnergyText, $"ENERGY: {local.GeneratedEnergyTotal}");
+        }
         if (opponent != null)
             SetText(opponentActionPointsText,
                 $"对手 AP {opponent.AvailableActionPoints}/" +
@@ -409,6 +594,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             parts.Add(snapshot.AttackStep.ToString());
         if (snapshot.PendingEffectSession != null)
             parts.Add(snapshot.PendingEffectSession.StepId);
+        string lifeInstruction = BuildLifeSelectionInstruction(snapshot,
+            new PlayerId(localPlayerSeat));
+        if (!string.IsNullOrWhiteSpace(lifeInstruction))
+            parts.Add(lifeInstruction);
         if (snapshot.Outcome != MatchOutcome.InProgress)
         {
             parts.Add(snapshot.WinnerPlayer.HasValue
@@ -435,8 +624,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             player.Outside.Cards.Select(card => card.DefinitionId),
             player.Removed.Cards.Select(card => card.DefinitionId));
 
-    private void UpdatePassBlock(PlayerSnapshot snapshot)
+    private void UpdateAttackPresentation(PlayerSnapshot snapshot)
     {
+        WireInputAdapter();
         if (wiredPassBlockButton != passBlockButton)
         {
             if (wiredPassBlockButton != null)
@@ -445,14 +635,33 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (wiredPassBlockButton != null)
                 wiredPassBlockButton.onClick.AddListener(HandlePassBlock);
         }
-        canPassBlock = snapshot != null &&
+
+        bool localDefender = snapshot != null &&
             snapshot.Outcome == MatchOutcome.InProgress &&
             snapshot.Phase == UAPhase.Attack &&
-            snapshot.AttackStep == AttackStep.AwaitingBlock &&
             snapshot.PendingAttack != null &&
             snapshot.PendingAttack.DefendingPlayer.Value == localPlayerSeat;
+        bool inputAvailable = !recoveryInProgress &&
+            (inputAdapter == null || inputAdapter.InputEnabled &&
+             !inputAdapter.AttackIntentPending);
+        bool awaitingDecision = localDefender &&
+            snapshot.AttackStep == AttackStep.AwaitingBlockDecision;
+        bool selectingBlocker = localDefender &&
+            snapshot.AttackStep == AttackStep.SelectingBlocker;
+
+        UpdateBlockDecisionDialog(snapshot,
+            awaitingDecision && inputAvailable);
+        canPassBlock = selectingBlocker && inputAvailable;
         if (passBlockButton != null)
+        {
+            passBlockButton.gameObject.SetActive(selectingBlocker);
             passBlockButton.interactable = canPassBlock;
+            if (selectingBlocker)
+                SetButtonText(passBlockButton, "Cancel Blocking");
+        }
+
+        UpdateAttackOutlinesAndCardIntents(snapshot, selectingBlocker,
+            inputAvailable);
     }
 
     private void HandlePassBlock()
@@ -461,37 +670,215 @@ public sealed class UABattlePresenter : MonoBehaviour
             inputAdapter?.RequestPassBlock();
     }
 
-    private void UpdateApDrawCardButton(PlayerSnapshot snapshot)
+    private void HandleAttackIntentStateChanged()
     {
-        if (wiredApDrawCardButton != apDrawCardButton)
-        {
-            if (wiredApDrawCardButton != null)
-                wiredApDrawCardButton.onClick.RemoveListener(HandleApDrawCard);
-            wiredApDrawCardButton = apDrawCardButton;
-            if (wiredApDrawCardButton != null)
-                wiredApDrawCardButton.onClick.AddListener(HandleApDrawCard);
-        }
-
-        PlayerStateSnapshot local = snapshot == null
-            ? null
-            : snapshot.Players.FirstOrDefault(item =>
-                item.Id.Value == localPlayerSeat);
-        canApDrawCard = snapshot != null &&
-            snapshot.Outcome == MatchOutcome.InProgress &&
-            snapshot.PendingDecision != null &&
-            snapshot.PendingDecision.Kind == DecisionKind.ExtraDraw &&
-            snapshot.PendingDecision.Player.Value == localPlayerSeat &&
-            local != null &&
-            local.AvailableActionPoints >= 1 &&
-            local.Deck.Count > 0;
-        if (apDrawCardButton != null)
-            apDrawCardButton.interactable = canApDrawCard;
+        if (latestAcceptedSnapshot != null)
+            UpdateAttackPresentation(latestAcceptedSnapshot);
     }
 
-    private void HandleApDrawCard()
+    private void WireInputAdapter()
     {
-        if (canApDrawCard)
-            inputAdapter?.RequestDraw();
+        if (wiredInputAdapter == inputAdapter)
+            return;
+        if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.AttackIntentStateChanged -=
+                HandleAttackIntentStateChanged;
+        }
+        wiredInputAdapter = inputAdapter;
+        if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.AttackIntentStateChanged +=
+                HandleAttackIntentStateChanged;
+        }
+    }
+
+    private void UpdateBlockDecisionDialog(PlayerSnapshot snapshot,
+        bool shouldShow)
+    {
+        if (!isActiveAndEnabled || !shouldShow)
+        {
+            HideBlockDecisionDialog();
+            return;
+        }
+
+        if (blockDecisionDialog == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ??
+                GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            blockDecisionDialog = UAYesNoConfirmationDialog.Create(
+                host, "Block Confirmation");
+        }
+
+        blockDecisionDialog.Show(
+            "Block", "Block this attack?", "Yes", "No",
+            () => inputAdapter?.RequestBeginBlockSelection(),
+            () => inputAdapter?.RequestPassBlock());
+    }
+
+    private void UpdateAttackOutlinesAndCardIntents(PlayerSnapshot snapshot,
+        bool selectingBlocker, bool inputAvailable)
+    {
+        foreach (GameObject visual in visuals.Values.Where(item => item != null))
+        {
+            foreach (Outline outline in
+                visual.GetComponentsInChildren<Outline>(true))
+            {
+                outline.enabled = false;
+            }
+            if (selectingBlocker)
+                SetCardInteraction(visual, false);
+        }
+
+        PendingAttackSnapshot attack = snapshot?.PendingAttack;
+        if (attack == null)
+            return;
+
+        foreach (string token in attack.ReservedLifeBackTokens)
+        {
+            if (visuals.TryGetValue("back:" + token,
+                out GameObject reserved) && reserved != null)
+            {
+                SetSelectionOutline(reserved, true);
+            }
+        }
+
+        if (!selectingBlocker)
+            return;
+        PlayerStateSnapshot local = snapshot.Players.FirstOrDefault(player =>
+            player.Id.Value == localPlayerSeat);
+        if (local == null)
+            return;
+        foreach (CardSnapshot card in local.FrontLine.Cards)
+        {
+            string key = SafeKey(card.InstanceId, card.BackToken);
+            if (key == null || !visuals.TryGetValue(key, out GameObject visual) ||
+                visual == null || inputAdapter == null ||
+                !inputAdapter.CanSelectBlocker(card))
+                continue;
+            SetSelectionOutline(visual, true);
+            SetCardInteraction(visual, inputAvailable);
+        }
+    }
+
+    private static void SetSelectionOutline(GameObject visual, bool selected)
+    {
+        SetFaceSelectionOutline(FindFace(visual.transform, "Front", "Image"),
+            selected);
+        SetFaceSelectionOutline(FindFace(visual.transform, "Back", "CardBack"),
+            selected);
+    }
+
+    private static void SetFaceSelectionOutline(Transform face, bool selected)
+    {
+        if (face.GetComponent<Graphic>() == null)
+            return;
+        Outline outline = face.GetComponent<Outline>();
+        if (outline == null)
+            outline = face.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(1f, 0.74f, 0.12f, 1f);
+        outline.effectDistance = new Vector2(5f, -5f);
+        outline.enabled = selected && face.gameObject.activeSelf;
+    }
+
+    private static void SetCardInteraction(GameObject visual, bool enabled)
+    {
+        CanvasGroup group = visual.GetComponent<CanvasGroup>();
+        if (group == null)
+            group = visual.AddComponent<CanvasGroup>();
+        group.interactable = enabled;
+        group.blocksRaycasts = enabled;
+    }
+
+    private static void SetButtonText(Button button, string value)
+    {
+        TMP_Text tmp = button.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            tmp.text = value;
+            return;
+        }
+        Text text = button.GetComponentInChildren<Text>(true);
+        if (text != null)
+            text.text = value;
+    }
+
+    private static string BuildLifeSelectionInstruction(
+        PlayerSnapshot snapshot, PlayerId localPlayer)
+    {
+        PendingAttackSnapshot attack = snapshot?.PendingAttack;
+        EffectSessionSnapshot session = snapshot?.PendingEffectSession;
+        if (attack == null || session == null || session.Owner != localPlayer ||
+            session.RuleId != EffectSessionKind.LifeDamageSelection.ToString())
+            return null;
+
+        if (snapshot.AttackStep == AttackStep.SelectingInitialLife)
+        {
+            int count = attack.DirectHitTargetCount;
+            return count == 1
+                ? "Choose 1 Life Card"
+                : $"Choose {count} Life Cards";
+        }
+
+        if (snapshot.AttackStep != AttackStep.AdjustingImpactLife)
+            return null;
+        int reserved = attack.ReservedLifeBackTokens.Count;
+        int impact = attack.EffectiveImpactTargetCount;
+        if (impact > reserved)
+        {
+            return $"Choose {impact - reserved} more Life Cards for " +
+                $"Impact ({impact})";
+        }
+        if (impact < reserved)
+        {
+            return $"Choose {impact} of the previously selected Life Cards " +
+                $"for Impact ({impact})";
+        }
+        return null;
+    }
+
+    private void UpdateExtraDrawDialog(PlayerSnapshot snapshot)
+    {
+        if (apDrawCardButton != null)
+            apDrawCardButton.gameObject.SetActive(false);
+        if (!isActiveAndEnabled || recoveryInProgress)
+        {
+            extraDrawDialog?.Hide();
+            return;
+        }
+
+        bool shouldShow = snapshot != null &&
+            snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.Phase == UAPhase.Draw &&
+            snapshot.PendingDecision != null &&
+            snapshot.PendingDecision.Kind == DecisionKind.ExtraDraw &&
+            snapshot.PendingDecision.Player.Value == localPlayerSeat;
+        if (!shouldShow)
+        {
+            extraDrawDialog?.Hide();
+            return;
+        }
+
+        if (extraDrawDialog == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ??
+                GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            extraDrawDialog = UAYesNoConfirmationDialog.Create(
+                host, "AP Draw Confirmation");
+        }
+
+        extraDrawDialog.Show(
+            "AP Draw",
+            "Pay 1 AP to draw 1 extra card?",
+            "Yes", "No",
+            () => inputAdapter?.RequestExtraDraw(true),
+            () => inputAdapter?.RequestExtraDraw(false));
     }
 
     private void UpdateMulliganDialog(PlayerSnapshot snapshot)
@@ -694,9 +1081,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         Transform[] roots =
         {
             playerHand, playerLife, playerRevealedLife, playerFrontLine,
-            playerEnergyLine, playerOutside, playerRemoved, opponentHand,
+            playerEnergyLine, playerDeck, playerOutside, playerRemoved,
+            opponentHand,
             opponentLife, opponentRevealedLife, opponentFrontLine,
-            opponentEnergyLine, opponentOutside, opponentRemoved
+            opponentEnergyLine, opponentDeck, opponentOutside, opponentRemoved
         };
         foreach (Transform root in roots.Where(item => item != null).Distinct())
         {
@@ -710,7 +1098,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private static void ResetVisual(GameObject visual)
+    private void ResetVisual(GameObject visual)
     {
         Transform front = visual.transform.Find("Front") ??
             visual.transform.Find("Image");
@@ -718,7 +1106,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         Image image = front.GetComponent<Image>();
         if (image != null)
+        {
+            boundArtAddresses.Remove(image);
             image.sprite = null;
+        }
     }
 
     private static void SetText(UnityEngine.Object target, string value)
@@ -730,6 +1121,33 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (property != null && property.CanWrite &&
             property.PropertyType == typeof(string))
             property.SetValue(target, value);
+    }
+
+    private readonly struct RectTransformGeometry
+    {
+        private readonly Vector2 anchorMin;
+        private readonly Vector2 anchorMax;
+        private readonly Vector2 pivot;
+        private readonly Vector2 offsetMin;
+        private readonly Vector2 offsetMax;
+
+        public RectTransformGeometry(RectTransform rect)
+        {
+            anchorMin = rect.anchorMin;
+            anchorMax = rect.anchorMax;
+            pivot = rect.pivot;
+            offsetMin = rect.offsetMin;
+            offsetMax = rect.offsetMax;
+        }
+
+        public void ApplyTo(RectTransform rect)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.pivot = pivot;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+        }
     }
 }
 

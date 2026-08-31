@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using FYP.CardContent;
+using FYP.CardContent.Editor;
 using FYP.UA.MatchCore;
 using FYP.UA.Network.Adapters;
 using FYP.UA.Networking;
@@ -34,12 +36,6 @@ namespace FYP.UA.Editor
                 ["com.unity.multiplayer.tools"] = "2.2.6"
             };
 
-        private static readonly string[] RequiredBuildScenes =
-        {
-            "Assets/Scenes/UA/UA Network Bootstrap.unity",
-            "Assets/Scenes/UA/UA Battle Zone.unity",
-            "Assets/Scenes/UA/UA Deck Builder Scene.unity"
-        };
 
         private static readonly string[] RequiredStrictTests =
         {
@@ -173,7 +169,7 @@ namespace FYP.UA.Editor
             IEnumerable<string> scenePaths)
         {
             string[] actual = scenePaths?.ToArray() ?? Array.Empty<string>();
-            if (!actual.SequenceEqual(RequiredBuildScenes,
+            if (!actual.SequenceEqual(CardContentBuildSceneOrder.Paths,
                     StringComparer.Ordinal))
                 throw new InvalidOperationException(
                     "Build Settings do not contain only the exact enabled " +
@@ -433,10 +429,10 @@ namespace FYP.UA.Editor
             EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
             if (settings.Any(scene => !scene.enabled))
                 throw new InvalidOperationException(
-                    "Build Settings contain a disabled scene; only the three " +
+                    "Build Settings contain a disabled scene; only the four " +
                     "required enabled scenes are allowed.");
             ValidateBuildScenePaths(settings.Select(scene => scene.path));
-            foreach (string path in RequiredBuildScenes)
+            foreach (string path in CardContentBuildSceneOrder.Paths)
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
                     throw new InvalidOperationException(
@@ -447,9 +443,10 @@ namespace FYP.UA.Editor
                 .GetSceneManagerSetup();
             try
             {
+                ValidateCardContentScene();
                 ValidateBootstrapScene();
                 ValidateBattleScene();
-                ValidateMissingScripts(RequiredBuildScenes[2]);
+                ValidateMissingScripts(CardContentBuildSceneOrder.Paths[3]);
             }
             finally
             {
@@ -461,11 +458,42 @@ namespace FYP.UA.Editor
             }
         }
 
+        private static void ValidateCardContentScene()
+        {
+            Scene scene = OpenScene(CardContentBuildSceneOrder.Paths[0]);
+            GameObject[] roots = scene.GetRootGameObjects();
+            ValidateMissingScripts(scene,
+                CardContentBuildSceneOrder.Paths[0]);
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(CardContentBootstrapper)] =
+                    Count<CardContentBootstrapper>(roots),
+                [nameof(CardDownloadView)] = Count<CardDownloadView>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots),
+                [nameof(Slider)] = Count<Slider>(roots)
+            }, "Card Content Bootstrap scene");
+
+            CardDownloadView view = FindSingle<CardDownloadView>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, view,
+                "bootstrapper", "statusText", "bundleText", "bytesText",
+                "speedText", "progressSlider", "mobileConsentPanel",
+                "confirmButton", "retryButton", "exitButton");
+            SerializedProperty nextScene = new SerializedObject(view)
+                .FindProperty("nextScene");
+            references["CardDownloadView.nextScene"] = nextScene != null &&
+                nextScene.stringValue == CardDownloadView.NextSceneName;
+            ValidateSerializedReferences(references,
+                "Card Content Bootstrap scene");
+        }
+
         private static void ValidateBootstrapScene()
         {
-            Scene scene = OpenScene(RequiredBuildScenes[0]);
+            Scene scene = OpenScene(CardContentBuildSceneOrder.Paths[1]);
             GameObject[] roots = scene.GetRootGameObjects();
-            ValidateMissingScripts(scene, RequiredBuildScenes[0]);
+            ValidateMissingScripts(scene,
+                CardContentBuildSceneOrder.Paths[1]);
             ValidateRequiredComponentCounts(new Dictionary<string, int>
             {
                 [nameof(NetworkManager)] = Count<NetworkManager>(roots),
@@ -508,9 +536,10 @@ namespace FYP.UA.Editor
 
         private static void ValidateBattleScene()
         {
-            Scene scene = OpenScene(RequiredBuildScenes[1]);
+            Scene scene = OpenScene(CardContentBuildSceneOrder.Paths[2]);
             GameObject[] roots = scene.GetRootGameObjects();
-            ValidateMissingScripts(scene, RequiredBuildScenes[1]);
+            ValidateMissingScripts(scene,
+                CardContentBuildSceneOrder.Paths[2]);
             ValidateRequiredComponentCounts(new Dictionary<string, int>
             {
                 [nameof(UABattlePresenter)] = Count<UABattlePresenter>(roots),
@@ -556,9 +585,10 @@ namespace FYP.UA.Editor
                 "localZonePanelProvider", "opponentZonePanelProvider",
                 "playerHand", "playerLife",
                 "playerRevealedLife", "playerFrontLine", "playerEnergyLine",
-                "playerOutside", "playerRemoved", "opponentHand",
+                "playerDeck", "playerOutside", "playerRemoved", "opponentHand",
                 "opponentLife", "opponentRevealedLife", "opponentFrontLine",
-                "opponentEnergyLine", "opponentOutside", "opponentRemoved",
+                "opponentEnergyLine", "opponentDeck", "opponentOutside",
+                "opponentRemoved",
                 "localActionPointsText", "opponentActionPointsText",
                 "matchStatusText", "eventLogText", "passBlockButton");
             AddSerializedReferences(references, input,
@@ -566,7 +596,7 @@ namespace FYP.UA.Editor
             AddSerializedReferences(references, effect,
                 "sessionRoot", "sessionSummaryText", "inputAdapter",
                 "candidateRoot", "submitButton", "cancelButton",
-                "cardSelectionViewProvider");
+                "cardSelectionViewProvider", "optionSelectionViewProvider");
             AddSerializedReferences(references, layout,
                 "battleField", "opponentEnergy", "opponentAp",
                 "playerFront", "playerEnergy", "playerHand");

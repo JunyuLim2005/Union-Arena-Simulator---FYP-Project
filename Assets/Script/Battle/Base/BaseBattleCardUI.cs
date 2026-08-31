@@ -1,3 +1,4 @@
+using FYP.CardContent;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -8,12 +9,14 @@ public abstract class BaseBattleCardUI<T> : MonoBehaviour, IPointerEnterHandler,
     public Image cardImage;
     protected T currentData;
 
-    public virtual void Init(T data, Sprite sprite)
+    public virtual void Init(T data)
     {
         currentData = data;
-        if (sprite != null && cardImage != null)
+        if (cardImage != null)
         {
-            cardImage.sprite = sprite;
+            CardArtBinder binder = GetComponent<CardArtBinder>() ??
+                gameObject.AddComponent<CardArtBinder>();
+            binder.Bind(cardImage, data.ImageUrl);
         }
         OnCustomInit(data);
     }

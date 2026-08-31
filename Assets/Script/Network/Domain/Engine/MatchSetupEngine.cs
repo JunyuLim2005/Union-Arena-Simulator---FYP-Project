@@ -98,6 +98,7 @@ namespace FYP.UA.MatchCore
                 state.Player(1).Life,
                 StartingLifeSize,
                 CardZone.Life);
+            UAPhaseEngine.BeginTurn(state);
             return SetupResult.Accept();
         }
 

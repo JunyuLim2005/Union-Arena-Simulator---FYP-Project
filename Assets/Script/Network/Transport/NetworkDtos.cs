@@ -25,7 +25,8 @@ namespace FYP.UA.Networking
         ChooseOption = 18,
         ChooseCards = 19,
         OrderCards = 20,
-        CancelOptionalChoice = 21
+        CancelOptionalChoice = 21,
+        BeginBlockSelection = 22
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -202,23 +203,26 @@ namespace FYP.UA.Networking
         [JsonProperty("availableActionPoints", Order = 2,
             Required = Required.Always)]
         public int AvailableActionPoints;
-        [JsonProperty("turnsStarted", Order = 3, Required = Required.Always)]
+        [JsonProperty("generatedEnergyTotal", Order = 3,
+            Required = Required.Always)]
+        public int GeneratedEnergyTotal;
+        [JsonProperty("turnsStarted", Order = 4, Required = Required.Always)]
         public int TurnsStarted;
-        [JsonProperty("deck", Order = 4, Required = Required.Always)]
+        [JsonProperty("deck", Order = 5, Required = Required.Always)]
         public ZoneDto Deck;
-        [JsonProperty("hand", Order = 5, Required = Required.Always)]
+        [JsonProperty("hand", Order = 6, Required = Required.Always)]
         public ZoneDto Hand;
-        [JsonProperty("life", Order = 6, Required = Required.Always)]
+        [JsonProperty("life", Order = 7, Required = Required.Always)]
         public ZoneDto Life;
-        [JsonProperty("revealedLife", Order = 7, Required = Required.Always)]
+        [JsonProperty("revealedLife", Order = 8, Required = Required.Always)]
         public ZoneDto RevealedLife;
-        [JsonProperty("frontLine", Order = 8, Required = Required.Always)]
+        [JsonProperty("frontLine", Order = 9, Required = Required.Always)]
         public ZoneDto FrontLine;
-        [JsonProperty("energyLine", Order = 9, Required = Required.Always)]
+        [JsonProperty("energyLine", Order = 10, Required = Required.Always)]
         public ZoneDto EnergyLine;
-        [JsonProperty("outside", Order = 10, Required = Required.Always)]
+        [JsonProperty("outside", Order = 11, Required = Required.Always)]
         public ZoneDto Outside;
-        [JsonProperty("removed", Order = 11, Required = Required.Always)]
+        [JsonProperty("removed", Order = 12, Required = Required.Always)]
         public ZoneDto Removed;
     }
 
@@ -341,6 +345,15 @@ namespace FYP.UA.Networking
         [JsonProperty("damageAmount", Order = 4,
             Required = Required.Always)]
         public int DamageAmount;
+        [JsonProperty("reservedLifeBackTokens", Order = 5,
+            Required = Required.Always)]
+        public List<string> ReservedLifeBackTokens;
+        [JsonProperty("directHitTargetCount", Order = 6,
+            Required = Required.Always)]
+        public int DirectHitTargetCount;
+        [JsonProperty("effectiveImpactTargetCount", Order = 7,
+            Required = Required.Always)]
+        public int EffectiveImpactTargetCount;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

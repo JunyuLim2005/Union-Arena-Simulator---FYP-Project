@@ -10,12 +10,6 @@ public class UABattleDetailPanel : BaseBattleDetailPanel<UACardTemplate>
         Instance = this;
     }
 
-    protected override Sprite GetCardSprite(UACardTemplate data)
-    {
-        // 对接你已有的完美 Database
-        return UACardDatabase.Instance.GetCardSprite(data.ImageUrl);
-    }
-
     // UABattleDetailPanel 
     // UABattleDetailPanel 
     // UABattleDetailPanel 

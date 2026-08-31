@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -15,12 +16,6 @@ namespace FYP.UA.Editor
 {
     public static class UANetworkSceneBuilder
     {
-        private static readonly string[] BuildScenePaths =
-        {
-            "Assets/Scenes/UA/UA Network Bootstrap.unity",
-            "Assets/Scenes/UA/UA Battle Zone.unity",
-            "Assets/Scenes/UA/UA Deck Builder Scene.unity"
-        };
         private const string UiFontPath =
             "Assets/TextMesh Pro/Fonts/SimHei.ttf";
         private const string UiTmpFontPath =
@@ -93,10 +88,12 @@ namespace FYP.UA.Editor
             new GameObject("EventSystem", typeof(EventSystem),
                 typeof(StandaloneInputModule));
 
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save UA Network Bootstrap scene.");
-            EditorBuildSettings.scenes = BuildScenePaths.Select(path =>
+            EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths
+                .Select(path =>
                 new EditorBuildSettingsScene(path, true)).ToArray();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -119,7 +116,7 @@ namespace FYP.UA.Editor
                 "bootstrap UI");
             string[] actualPaths = EditorBuildSettings.scenes
                 .Select(item => item.path).ToArray();
-            if (!actualPaths.SequenceEqual(BuildScenePaths))
+            if (!actualPaths.SequenceEqual(CardContentBuildSceneOrder.Paths))
                 throw new InvalidOperationException(
                     "Build Settings are not in the required exact order.");
         }
@@ -150,7 +147,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Bootstrap Legacy Fonts")]
         public static void EnsureBootstrapLegacyFonts()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[1],
                 OpenSceneMode.Single);
             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
             if (font == null)
@@ -170,7 +168,8 @@ namespace FYP.UA.Editor
             if (changed == 0)
                 throw new InvalidOperationException(
                     "No legacy text found to convert.");
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save Bootstrap legacy fonts.");
             AssetDatabase.SaveAssets();
@@ -180,7 +179,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Bootstrap Status Font")]
         public static void EnsureBootstrapStatusFont()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[0],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[1],
                 OpenSceneMode.Single);
             UANetworkBootstrapUI ui = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<
@@ -215,7 +215,8 @@ namespace FYP.UA.Editor
             status.font = tmpFont;
             status.raycastTarget = false;
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[0]))
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[1]))
                 throw new InvalidOperationException(
                     "Failed to save Bootstrap status font.");
             AssetDatabase.SaveAssets();
@@ -225,7 +226,8 @@ namespace FYP.UA.Editor
         [MenuItem("FYP/UA/Ensure Battle Pass Block Button")]
         public static void EnsureBattlePassBlockButton()
         {
-            Scene scene = EditorSceneManager.OpenScene(BuildScenePaths[1],
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.Paths[2],
                 OpenSceneMode.Single);
             GameObject[] roots = scene.GetRootGameObjects();
             UABattlePresenter presenter = roots.SelectMany(root =>
@@ -303,6 +305,11 @@ namespace FYP.UA.Editor
                 button;
             serialized.FindProperty("apDrawCardButton").objectReferenceValue =
                 drawButton;
+            UABattleInfoUI info = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattleInfoUI>(true))
+                .Single();
+            serialized.FindProperty("localEnergyText").objectReferenceValue =
+                info.energyText;
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             if (opponentAp == null)
@@ -311,26 +318,24 @@ namespace FYP.UA.Editor
             Transform battleField = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Right_Battle_Field");
-            opponentAp.transform.SetParent(battleField, false);
-            RectTransform opponentRect = opponentAp.rectTransform;
-            opponentRect.sizeDelta = new Vector2(280f, 52f);
             opponentAp.alignment = TextAlignmentOptions.Center;
             opponentAp.font = tmpFont;
             opponentAp.fontSize = 28f;
             opponentAp.text = "对手 AP 0/0";
-            Transform playerHand = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .Single(transform => transform.name == "Player_Hand_Area");
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
                 .Single();
-            EnsureAuthoritativeSelectionAdapter(presenter, selectionModal);
+            UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
+                .Single();
+            EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
+                optionModal);
             EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
                 (RectTransform)battleField, roots);
-            EnsureRelativeBattleLayout(presenter, (RectTransform)battleField,
-                opponentRect, (RectTransform)playerHand);
-            if (!EditorSceneManager.SaveScene(scene, BuildScenePaths[1]))
+            EnsureReferenceBattleUi(roots, tmpFont);
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.Paths[2]))
                 throw new InvalidOperationException(
                     "Failed to save Battle pass-block wiring.");
             AssetDatabase.SaveAssets();
@@ -338,7 +343,8 @@ namespace FYP.UA.Editor
         }
 
         private static void EnsureAuthoritativeSelectionAdapter(
-            UABattlePresenter presenter, UACardSelectionModalUI selectionModal)
+            UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+            UAOptionSelectionModalUI optionModal)
         {
             GameObject runtime = presenter.gameObject;
             UACardDefinitionArtResolverAdapter detailAdapter =
@@ -359,6 +365,8 @@ namespace FYP.UA.Editor
                     "Battle runtime is missing UAEffectSessionPresenter.");
             SetSerializedReference(effectPresenter,
                 "cardSelectionViewProvider", selectionAdapter);
+            SetSerializedReference(effectPresenter,
+                "optionSelectionViewProvider", optionModal);
         }
 
         private static void EnsureAuthoritativeZonePanels(
@@ -379,6 +387,22 @@ namespace FYP.UA.Editor
                 "graveyardButton").objectReferenceValue as Button;
             Button localRemovedButton = legacyState.FindProperty(
                 "removeAreaButton").objectReferenceValue as Button;
+            UAAuthoritativeZonePanelUI existingPlayerPanel = legacy.GetComponent<
+                UAAuthoritativeZonePanelUI>();
+            if (existingPlayerPanel != null)
+            {
+                var playerState = new SerializedObject(existingPlayerPanel);
+                localDeck = playerState.FindProperty("deckCountText")
+                    .objectReferenceValue as TMP_Text;
+                localGraveyard = playerState.FindProperty("graveyardCountText")
+                    .objectReferenceValue as TMP_Text;
+                localRemoved = playerState.FindProperty("removeAreaCountText")
+                    .objectReferenceValue as TMP_Text;
+                localGraveyardButton = playerState.FindProperty(
+                    "graveyardButton").objectReferenceValue as Button;
+                localRemovedButton = playerState.FindProperty("removeAreaButton")
+                    .objectReferenceValue as Button;
+            }
             if (localDeck == null || localGraveyard == null ||
                 localRemoved == null || localGraveyardButton == null ||
                 localRemovedButton == null)
@@ -393,17 +417,23 @@ namespace FYP.UA.Editor
             RectTransform localDeckRect =
                 localDeck.rectTransform.parent as RectTransform;
             RectTransform localGraveyardRect =
-                localGraveyardButton.transform.parent as RectTransform;
+                localGraveyard.rectTransform.parent as RectTransform;
             RectTransform localRemovedRect =
-                localRemovedButton.transform.parent as RectTransform;
+                localRemoved.rectTransform.parent as RectTransform;
             SetZoneAnchor(localDeckRect, new Vector2(0.75f, 0.48f));
             SetZoneAnchor(localGraveyardRect, new Vector2(0.75f, 0.30f));
             SetZoneAnchor(localRemovedRect, new Vector2(0.25f, 0.30f));
+            TMP_Text playerDeck = EnsureZoneTile(localDeckRect, "Deck", font,
+                false, out _);
+            TMP_Text playerGraveyard = EnsureZoneTile(localGraveyardRect,
+                "Graveyard", font, true, out Button playerGraveyardButton);
+            TMP_Text playerRemoved = EnsureZoneTile(localRemovedRect, "Remove",
+                font, true, out Button playerRemovedButton);
             UAAuthoritativeZonePanelUI playerPanel =
                 GetOrAdd<UAAuthoritativeZonePanelUI>(legacy.gameObject);
-            BindZonePanel(playerPanel, "Player", selectionModal, localDeck,
-                localGraveyard, localRemoved, localGraveyardButton,
-                localRemovedButton);
+            BindZonePanel(playerPanel, "Player", selectionModal, playerDeck,
+                playerGraveyard, playerRemoved, playerGraveyardButton,
+                playerRemovedButton);
             legacy.enabled = false;
 
             RectTransform opponentRoot = FindOrCreateRect(battleField,
@@ -435,62 +465,15 @@ namespace FYP.UA.Editor
                 playerPanel);
             SetSerializedReference(presenter, "opponentZonePanelProvider",
                 opponentPanel);
-        }
-
-        private static void EnsureRelativeBattleLayout(
-            UABattlePresenter presenter, RectTransform battleField,
-            RectTransform opponentAp, RectTransform playerHand)
-        {
-            RectTransform rootLayout = battleField.parent as RectTransform;
-            if (rootLayout == null)
-                throw new InvalidOperationException(
-                    "Battle field layout root is missing.");
-            StretchToParent(rootLayout);
-            HorizontalLayoutGroup rootGroup =
-                rootLayout.GetComponent<HorizontalLayoutGroup>();
-            if (rootGroup == null)
-                throw new InvalidOperationException(
-                    "Battle field root horizontal layout is missing.");
-            rootGroup.childControlHeight = true;
-            rootGroup.childForceExpandHeight = true;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rootLayout);
-            Canvas.ForceUpdateCanvases();
-            var presenterState = new SerializedObject(presenter);
-            RectTransform opponentEnergy = presenterState.FindProperty(
-                "opponentEnergyLine").objectReferenceValue as RectTransform;
-            RectTransform playerFront = presenterState.FindProperty(
-                "playerFrontLine").objectReferenceValue as RectTransform;
-            RectTransform playerEnergy = presenterState.FindProperty(
-                "playerEnergyLine").objectReferenceValue as RectTransform;
-            if (opponentEnergy == null || playerFront == null ||
-                playerEnergy == null)
-            {
-                throw new InvalidOperationException(
-                    "Battle row RectTransforms are incomplete.");
-            }
-            RectTransform playerRowsRoot = playerFront.parent as RectTransform;
-            if (playerRowsRoot == null ||
-                playerEnergy.parent != playerRowsRoot)
-            {
-                throw new InvalidOperationException(
-                    "Player battle rows do not share one layout root.");
-            }
-            playerRowsRoot.anchoredPosition = Vector2.zero;
-            SetFixedRowHeight(opponentEnergy, 140f);
-            SetFixedRowHeight(playerFront, 140f);
-            SetFixedRowHeight(playerEnergy, 140f);
-            opponentAp.SetParent(battleField, false);
-            playerHand.SetParent(battleField, false);
-            UABattleRelativeLayout layout =
-                GetOrAdd<UABattleRelativeLayout>(presenter.gameObject);
-            SetSerializedReference(layout, "battleField", battleField);
-            SetSerializedReference(layout, "opponentEnergy", opponentEnergy);
-            SetSerializedReference(layout, "opponentAp", opponentAp);
-            SetSerializedReference(layout, "playerFront", playerFront);
-            SetSerializedReference(layout, "playerEnergy", playerEnergy);
-            SetSerializedReference(layout, "playerHand", playerHand);
-            Canvas.ForceUpdateCanvases();
-            layout.ApplyAuthoredLayout();
+            SetSerializedReference(presenter, "playerDeck", localDeckRect);
+            SetSerializedReference(presenter, "playerOutside",
+                localGraveyardRect);
+            SetSerializedReference(presenter, "playerRemoved", localRemovedRect);
+            SetSerializedReference(presenter, "opponentDeck", opponentDeckRect);
+            SetSerializedReference(presenter, "opponentOutside",
+                opponentGraveyardRect);
+            SetSerializedReference(presenter, "opponentRemoved",
+                opponentRemovedRect);
         }
 
         private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,
@@ -513,13 +496,26 @@ namespace FYP.UA.Editor
             state.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        private static void RemoveLegacyZoneChildren(RectTransform rect)
+        {
+            foreach (Transform child in rect.Cast<Transform>().ToArray())
+            {
+                if (child.name != "Label" && child.name != "Count")
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
         private static TMP_Text EnsureZoneTile(RectTransform rect,
             string title, TMP_FontAsset font, bool interactive,
             out Button button)
         {
+            RemoveLegacyZoneChildren(rect);
             rect.gameObject.layer = 5;
             Image image = GetOrAdd<Image>(rect.gameObject);
             image.color = new Color(0.12f, 0.17f, 0.24f, 0.9f);
+            Button existingButton = rect.GetComponent<Button>();
+            if (!interactive && existingButton != null)
+                UnityEngine.Object.DestroyImmediate(existingButton);
             button = interactive ? GetOrAdd<Button>(rect.gameObject) : null;
             TMP_Text label = FindOrCreateTmpText(rect, "Label", font);
             label.text = title;
@@ -559,6 +555,7 @@ namespace FYP.UA.Editor
                     existing.gameObject.AddComponent<TextMeshProUGUI>();
             }
             text.font = font;
+            text.fontSharedMaterial = font.material;
             text.color = Color.white;
             text.raycastTarget = false;
             return text;
@@ -637,13 +634,24 @@ namespace FYP.UA.Editor
             target.pivot = new Vector2(0.5f, 0.5f);
         }
 
-        private static void SetFixedRowHeight(RectTransform target,
-            float height)
+        private static void EnsureReferenceBattleUi(GameObject[] roots,
+            TMP_FontAsset font)
         {
-            target.anchorMin = new Vector2(target.anchorMin.x, 1f);
-            target.anchorMax = new Vector2(target.anchorMax.x, 1f);
-            target.sizeDelta = new Vector2(target.sizeDelta.x, height);
-            target.pivot = new Vector2(target.pivot.x, 0.5f);
+            Transform phase = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Single(transform =>
+                transform.name == "Phase Section");
+            ((RectTransform)phase).anchoredPosition =
+                new Vector2(627.8f, -170f);
+            Transform opponent = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Single(transform =>
+                transform.name == "Opponent Zone Panel");
+            ((RectTransform)opponent).anchoredPosition = Vector2.zero;
+            foreach (TMP_Text text in roots.SelectMany(root =>
+                root.GetComponentsInChildren<TMP_Text>(true)))
+            {
+                if (text.font == font)
+                    text.fontSharedMaterial = font.material;
+            }
         }
 
         private static Canvas CreateCanvas()

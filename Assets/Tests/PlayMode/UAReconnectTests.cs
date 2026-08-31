@@ -324,6 +324,94 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [TestCase(AttackStep.SelectingInitialLife, 0, 1, 0)]
+        [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
+        [TestCase(AttackStep.SelectingBlocker, 1, 1, 0)]
+        [TestCase(AttackStep.AdjustingImpactLife, 2, 2, 1)]
+        public void RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(
+            AttackStep attackStep,
+            int reservedCount,
+            int directHitTargetCount,
+            int effectiveImpactTargetCount)
+        {
+            MatchState state = CreateState();
+            MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(0), false);
+            MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(1), false);
+            UAPhaseEngine.DecideExtraDraw(
+                state, state.ActivePlayer, false);
+            CardState attacker = state.Player(0).Hand[0];
+            state.Player(0).Hand.RemoveAt(0);
+            attacker.Zone = CardZone.FrontLine;
+            attacker.Slot = 0;
+            state.Player(0).FrontLine.Add(attacker);
+            CardState[] reserved = state.Player(1).Life
+                .Take(reservedCount).ToArray();
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1),
+                attacker.TopInstanceId);
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = attackStep;
+            state.PendingAttack.SetReservedLife(
+                reserved.Select(card => card.TopInstanceId));
+            state.PendingAttack.DirectHitTargetCount = directHitTargetCount;
+            state.PendingAttack.EffectiveImpactTargetCount =
+                effectiveImpactTargetCount;
+            if (attackStep == AttackStep.SelectingInitialLife)
+            {
+                state.PendingEffectSession = new EffectSessionState(
+                    "recovery-initial-life", new PlayerId(0), 1,
+                    state.Player(1).Life.Select(card => card.TopInstanceId),
+                    EffectSessionKind.LifeDamageSelection);
+            }
+            else if (attackStep == AttackStep.AdjustingImpactLife)
+            {
+                state.PendingEffectSession = new EffectSessionState(
+                    "recovery-impact-adjustment", new PlayerId(0), 1,
+                    reserved.Select(card => card.TopInstanceId),
+                    EffectSessionKind.LifeDamageSelection);
+            }
+
+            foreach (PlayerId viewer in new[]
+            {
+                new PlayerId(0),
+                new PlayerId(1)
+            })
+            {
+                PlayerSnapshot original = PlayerSnapshotBuilder.Build(
+                    state, viewer);
+                byte[] recoveryWire = UAReconnectMessageCodec.Serialize(
+                    UAReconnectMessage.Recovery(
+                        NetworkDtoMapper.SerializeSnapshot(original, viewer,
+                            Array.Empty<MatchEvent>())));
+                Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                    recoveryWire, out UAReconnectMessage recovery), Is.True);
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                    recovery.SnapshotPayload, out PlayerSnapshot restored,
+                    out _), Is.True);
+
+                Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
+                    Is.EqualTo(original.PendingAttack.ReservedLifeBackTokens));
+                Assert.That(restored.PendingAttack.ReservedLifeBackTokens,
+                    Is.EqualTo(restored.Players[1].Life.Cards
+                        .Take(reservedCount)
+                        .Select(card => card.BackToken)));
+                Assert.That(restored.AttackStep, Is.EqualTo(attackStep));
+                Assert.That(restored.PendingAttack.DirectHitTargetCount,
+                    Is.EqualTo(directHitTargetCount));
+                Assert.That(restored.PendingAttack
+                        .EffectiveImpactTargetCount,
+                    Is.EqualTo(effectiveImpactTargetCount));
+                Assert.That(restored.Players.SelectMany(player =>
+                        player.Life.Cards).All(card =>
+                        card.InstanceId == null &&
+                        card.DefinitionId == null), Is.True);
+                Assert.That(SnapshotPrivacyScanner.Scan(
+                    restored, state, viewer), Is.Empty);
+            }
+        }
+
         [TestCase(4, false)]
         [TestCase(3, true)]
         public void RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(
@@ -627,6 +715,60 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BattleBindingAllowsAttackIntentRetryAfterCommandRejection()
+        {
+            MatchState state = CreateState();
+            MatchSetupEngine.DecideMulligan(state, new PlayerId(0), false);
+            MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false);
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            CardState attacker = state.Player(0).Hand[0];
+            state.Player(0).Hand.RemoveAt(0);
+            attacker.Zone = CardZone.FrontLine;
+            attacker.Slot = 0;
+            state.Player(0).FrontLine.Add(attacker);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            state.PendingAttack.SetReservedLife(new[]
+            {
+                state.Player(1).Life[0].TopInstanceId
+            });
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.AwaitingBlockDecision;
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.StartClient("127.0.0.1", 7777);
+            GameObject owner = Track(new GameObject("rejection-retry-binding"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            FieldInfo presenterAdapter = typeof(UABattlePresenter).GetField(
+                "inputAdapter", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(presenterAdapter, Is.Not.Null);
+            presenterAdapter.SetValue(presenter, adapter);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(1), presenter, adapter, effect, null, _ => { });
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                snapshot, new PlayerId(1), Array.Empty<MatchEvent>()));
+
+            adapter.RequestBeginBlockSelection();
+            Assert.That(adapter.AttackIntentPending, Is.True);
+            Assert.That(transport.ClientCommands, Has.Count.EqualTo(1));
+
+            transport.ReceiveRejection(NetworkDtoMapper.SerializeRejection(
+                RejectReason.InvalidTarget));
+
+            Assert.That(adapter.AttackIntentPending, Is.False);
+            adapter.RequestBeginBlockSelection();
+            Assert.That(transport.ClientCommands, Has.Count.EqualTo(2));
+        }
+
+        [Test]
         public void BattleBindingHydratesSnapshotReceivedBeforeSceneBinding()
         {
             MatchState state = CreateState();
@@ -647,6 +789,73 @@ namespace FYP.UA.Networking.Tests
                 new PlayerId(0), presenter, adapter, effect, null, _ => { });
 
             Assert.That(adapter.InputEnabled, Is.True);
+        }
+
+        [Test]
+        public void BattleBindingInitialHydrationPreservesLaterRecoveryLatch()
+        {
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.StartClient("127.0.0.1", 7777);
+            GameObject canvasObject = Track(new GameObject(
+                "binding-hydration-canvas", typeof(RectTransform),
+                typeof(Canvas)));
+            GameObject owner = Track(new GameObject("binding-hydration"));
+            owner.transform.SetParent(canvasObject.transform, false);
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            FieldInfo presenterAdapter = typeof(UABattlePresenter).GetField(
+                "inputAdapter", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(presenterAdapter, Is.Not.Null);
+            presenterAdapter.SetValue(presenter, adapter);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), presenter, adapter, effect, null, _ => { });
+            PlayerSnapshot initial = ExtraDrawSnapshot(1);
+
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                initial, new PlayerId(0), Array.Empty<MatchEvent>()));
+
+            UAYesNoConfirmationDialog dialog = canvasObject
+                .GetComponentInChildren<UAYesNoConfirmationDialog>(true);
+            Assert.That(dialog, Is.Not.Null);
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "The first ordinary snapshot must complete initial hydration.");
+            Assert.That(adapter.InputEnabled, Is.True);
+            YesButton(dialog).onClick.Invoke();
+            AssertExtraDrawCommand(transport.ClientCommands);
+            transport.ClientCommands.Clear();
+
+            PlayerSnapshot beforePause = ExtraDrawSnapshot(2);
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                beforePause, new PlayerId(0), Array.Empty<MatchEvent>()));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Grant(new string('f', 32)));
+            transport.Disconnect(0);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            PlayerSnapshot duringPause = ExtraDrawSnapshot(3);
+            byte[] duringPausePayload = NetworkDtoMapper.SerializeSnapshot(
+                duringPause, new PlayerId(0), Array.Empty<MatchEvent>());
+            transport.ReceiveSnapshot(duringPausePayload);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Ordinary snapshots after hydration cannot end recovery.");
+            YesButton(dialog).onClick.Invoke();
+            Assert.That(transport.ClientCommands, Is.Empty);
+
+            transport.ReceiveReconnect(0,
+                UAReconnectMessage.Recovery(duringPausePayload));
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(adapter.InputEnabled, Is.True);
+            YesButton(dialog).onClick.Invoke();
+            AssertExtraDrawCommand(transport.ClientCommands);
         }
 
         [Test]
@@ -694,6 +903,42 @@ namespace FYP.UA.Networking.Tests
                     [definition.CardId] = definition
                 }, "reconnect-test");
             return MatchSetupEngine.Create("reconnect-match", deck, deck, 1515);
+        }
+
+        private static PlayerSnapshot ExtraDrawSnapshot(long revision)
+        {
+            var empty = new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+            PlayerStateSnapshot Player(int seat) => new PlayerStateSnapshot(
+                new PlayerId(seat), 3, 2, 0, 1, empty, empty, empty, empty,
+                empty, empty, empty, empty);
+            return new PlayerSnapshot("binding-hydration", revision, 1,
+                new PlayerId(0), UAPhase.Draw, AttackStep.None,
+                MatchOutcome.InProgress, null,
+                new[] { Player(0), Player(1) },
+                new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(0)), null, null, null,
+                Array.Empty<TimedEffectSnapshot>(),
+                Array.Empty<RevealedIdentitySnapshot>(),
+                Array.Empty<PlayerSnapshotEvent>());
+        }
+
+        private static UnityEngine.UI.Button YesButton(
+            UAYesNoConfirmationDialog dialog)
+        {
+            return dialog.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+                .Single(button => button.name == "Yes Button");
+        }
+
+        private static void AssertExtraDrawCommand(
+            IReadOnlyList<byte[]> commands)
+        {
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(commands[0],
+                out MatchCommandEnvelope envelope), Is.True);
+            Assert.That(envelope.Command,
+                Is.TypeOf<DecideExtraDrawCommand>());
+            Assert.That(((DecideExtraDrawCommand)envelope.Command).Draw,
+                Is.True);
         }
 
         private static byte[] Command(MatchState state, string actionId,
@@ -767,6 +1012,9 @@ namespace FYP.UA.Networking.Tests
             public void SendRejection(ulong clientId, byte[] payload) =>
                 Rejections.Add(clientId);
 
+            public void ReceiveRejection(byte[] payload) =>
+                RejectionReceived?.Invoke(ServerClientId, payload);
+
             public bool SendReconnectToServer(UAReconnectMessage message)
             {
                 ReconnectToServer.Add(message);
@@ -800,6 +1048,8 @@ namespace FYP.UA.Networking.Tests
                 ClientDisconnected?.Invoke(clientId);
             public void ReceiveCommand(ulong clientId, byte[] payload) =>
                 CommandReceived?.Invoke(clientId, payload);
+            public void ReceiveSnapshot(byte[] payload) =>
+                SnapshotReceived?.Invoke(ServerClientId, payload);
             public void ReceiveReconnect(ulong clientId,
                 UAReconnectMessage message) =>
                 ReconnectMessageReceived?.Invoke(clientId, message);

@@ -230,7 +230,7 @@ namespace FYP.UA.MatchCore
                     return RuleResult.Reject(RejectReason.InvalidTarget);
                 }
 
-                UAAttackEngine.Sideline(state, target);
+                SidelineWithOwningRegistry(state, target);
                 return OpenAttachmentChoice(
                     state, resolution.Owner, resolution.SourceInstanceId);
             }

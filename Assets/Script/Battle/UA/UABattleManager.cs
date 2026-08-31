@@ -40,8 +40,6 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
         {
             if (Input.GetKeyDown(KeyCode.Return))
                 inputCommandAdapter.RequestInitialization();
-            if (Input.GetKeyDown(KeyCode.Space))
-                inputCommandAdapter.RequestDraw();
             return;
         }
 
@@ -157,10 +155,8 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
             UABattleCardUI cardUI = newCardObj.GetComponent<UABattleCardUI>();
             if (cardUI != null)
             {
-                Sprite cardSprite = GetCardSprite(data);
-
                 // --- 修改在这里 ---
-                cardUI.Init(data, cardSprite);
+                cardUI.Init(data);
                 cardUI.UAInit(data); // 【核心新增】：把真实数据喂给卡牌的截留变量
                                      // ------------------
 
@@ -202,10 +198,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     public void DrawSingleCard()
     {
         if (IsAuthoritativePresentation)
-        {
-            inputCommandAdapter.RequestDraw();
             return;
-        }
 
         if (topDeckTransaction != null &&
             topDeckTransaction.HasActiveSession)
@@ -276,8 +269,7 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
                 return false;
             }
 
-            Sprite cardSprite = GetCardSprite(data);
-            cardUI.Init(data, cardSprite);
+            cardUI.Init(data);
             cardUI.UAInit(data);
             return true;
         }
@@ -452,11 +444,6 @@ public class UABattleManager : BaseBattleManager<UACardTemplate>
     {
         if (topDeckTransaction == null)
             topDeckTransaction = new UATopDeckTransaction(runtimeDeck);
-    }
-
-    protected override Sprite GetCardSprite(UACardTemplate data)
-    {
-        return UACardDatabase.Instance.GetCardSprite(data.ImageUrl);
     }
 
     public List<UABattleCardUI> GetHandCards()

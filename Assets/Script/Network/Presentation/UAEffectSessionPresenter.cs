@@ -7,6 +7,8 @@ using UnityEngine.UI;
 
 public sealed class UAEffectSessionPresenter : MonoBehaviour
 {
+    private const string Eva085OptionRule = "eva.085.on-play.option";
+
     [SerializeField] private GameObject sessionRoot;
     [SerializeField] private UnityEngine.Object sessionSummaryText;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
@@ -14,6 +16,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     [SerializeField] private Button submitButton;
     [SerializeField] private Button cancelButton;
     [SerializeField] private MonoBehaviour cardSelectionViewProvider;
+    [SerializeField] private MonoBehaviour optionSelectionViewProvider;
 
     private EffectSessionSnapshot currentSession;
     private readonly List<string> selectedTokens = new();
@@ -22,15 +25,22 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private Button wiredCancelButton;
     private bool interactionEnabled = true;
     [NonSerialized] internal IUAEffectCardSelectionView cardSelectionView;
+    [NonSerialized] internal IUAEffectOptionSelectionView optionSelectionView;
     private string presentedCardFingerprint;
+    private string presentedOptionFingerprint;
     private long cardPresentationVersion;
+    private long optionPresentationVersion;
     private bool awaitingCardSelectionSnapshot;
+    private bool awaitingOptionSelectionSnapshot;
 
     private void Awake()
     {
         if (cardSelectionViewProvider != null)
             cardSelectionView =
                 cardSelectionViewProvider as IUAEffectCardSelectionView;
+        if (optionSelectionViewProvider != null)
+            optionSelectionView =
+                optionSelectionViewProvider as IUAEffectOptionSelectionView;
     }
 
     internal void ApplySnapshot(EffectSessionSnapshot session,
@@ -41,7 +51,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             : null;
         selectedTokens.Clear();
         if (sessionRoot != null)
-            sessionRoot.SetActive(currentSession != null);
+            sessionRoot.SetActive(currentSession != null &&
+                !UsesOptionSelectionView());
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
@@ -51,6 +62,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
               $"({currentSession.MinimumSelections}-" +
               $"{currentSession.MaximumSelections})");
         ReconcileCardSelectionView();
+        ReconcileOptionSelectionView();
     }
 
     internal void ResetForNewMatch()
@@ -58,18 +70,27 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         currentSession = null;
         selectedTokens.Clear();
         presentedCardFingerprint = null;
+        presentedOptionFingerprint = null;
         cardPresentationVersion++;
+        optionPresentationVersion++;
         awaitingCardSelectionSnapshot = false;
+        awaitingOptionSelectionSnapshot = false;
         cardSelectionView?.Close();
+        optionSelectionView?.Close();
     }
 
     public void SetInteractionEnabled(bool enabled)
     {
         interactionEnabled = enabled;
         if (enabled)
+        {
             awaitingCardSelectionSnapshot = false;
+            awaitingOptionSelectionSnapshot = false;
+        }
         cardSelectionView?.SetInteractionEnabled(
             enabled && !awaitingCardSelectionSnapshot);
+        optionSelectionView?.SetInteractionEnabled(
+            enabled && !awaitingOptionSelectionSnapshot);
         foreach (GameObject candidate in candidateViews.Values)
         {
             Button button = candidate != null
@@ -196,7 +217,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EnsureCandidateLayout();
         var desired = new HashSet<string>(StringComparer.Ordinal);
         IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
-            UsesCardSelectionView()
+            UsesCardSelectionView() || UsesOptionSelectionView()
             ? Array.Empty<EffectSessionCandidateSnapshot>()
             : currentSession?.Candidates ??
             (IReadOnlyList<EffectSessionCandidateSnapshot>)
@@ -372,6 +393,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private bool UsesCardSelectionView() => currentSession != null &&
         currentSession.ChoiceKind != EffectChoiceKind.Option;
 
+    private bool UsesOptionSelectionView() => currentSession != null &&
+        currentSession.ChoiceKind == EffectChoiceKind.Option &&
+        currentSession.RuleId == Eva085OptionRule &&
+        optionSelectionView != null;
+
     private void ReconcileCardSelectionView()
     {
         if (!UsesCardSelectionView())
@@ -421,6 +447,112 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             () => CancelCardViewSelection(request.SessionId,
                 presentationVersion));
         cardSelectionView?.SetInteractionEnabled(interactionEnabled);
+    }
+
+    private void ReconcileOptionSelectionView()
+    {
+        if (!UsesOptionSelectionView())
+        {
+            if (presentedOptionFingerprint != null)
+                optionSelectionView?.Close();
+            presentedOptionFingerprint = null;
+            optionPresentationVersion++;
+            awaitingOptionSelectionSnapshot = false;
+            return;
+        }
+
+        string fingerprint = BuildOptionPresentationFingerprint(currentSession);
+        if (presentedOptionFingerprint == fingerprint)
+            return;
+
+        presentedOptionFingerprint = fingerprint;
+        long presentationVersion = ++optionPresentationVersion;
+        awaitingOptionSelectionSnapshot = false;
+        UAEffectOptionSelectionItem[] options = currentSession.Candidates
+            .Select((candidate, index) => new UAEffectOptionSelectionItem(
+                candidate.Token,
+                BuildOptionDisplayText(currentSession, candidate, index)))
+            .ToArray();
+        var request = new UAEffectOptionSelectionRequest(
+            BuildOptionTitle(currentSession), options,
+            currentSession.IsOptional);
+        optionSelectionView.Open(request,
+            token => SubmitOptionViewSelection(request, presentationVersion,
+                token),
+            () => CancelOptionViewSelection(request, presentationVersion));
+        optionSelectionView.SetInteractionEnabled(interactionEnabled);
+    }
+
+    private static string BuildOptionPresentationFingerprint(
+        EffectSessionSnapshot session)
+    {
+        string candidates = string.Join("\u001e", session.Candidates.Select(
+            candidate => string.Join("\u001f", candidate.Token ?? string.Empty,
+                candidate.DefinitionId ?? string.Empty,
+                candidate.DisplayText ?? string.Empty)));
+        return string.Join("\u001d", session.Id ?? string.Empty,
+            session.RuleId ?? string.Empty, session.Step.ToString(),
+            session.StepId ?? string.Empty, session.IsOptional.ToString(),
+            candidates);
+    }
+
+    private static string BuildOptionTitle(EffectSessionSnapshot session) =>
+        session.RuleId == Eva085OptionRule
+            ? "Choose EVA-1-085 Effect"
+            : "Choose Effect";
+
+    private static string BuildOptionDisplayText(
+        EffectSessionSnapshot session,
+        EffectSessionCandidateSnapshot candidate, int index)
+    {
+        if (session.RuleId == Eva085OptionRule)
+        {
+            if (candidate.DefinitionId == "buff" ||
+                candidate.DisplayText == "buff")
+            {
+                return "Effect 1: Give another character +1000 BP until " +
+                    "end of turn.";
+            }
+            if (candidate.DefinitionId == "move" ||
+                candidate.DisplayText == "move")
+            {
+                return "Effect 2: Move a character between the Front Line " +
+                    "and Energy Line.";
+            }
+        }
+
+        string text = string.IsNullOrWhiteSpace(candidate.DisplayText)
+            ? candidate.DefinitionId
+            : candidate.DisplayText;
+        return string.IsNullOrWhiteSpace(text)
+            ? $"Effect {index + 1}"
+            : text;
+    }
+
+    private void SubmitOptionViewSelection(
+        UAEffectOptionSelectionRequest request, long presentationVersion,
+        string token)
+    {
+        if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
+            presentationVersion != optionPresentationVersion ||
+            currentSession == null ||
+            request.Options.All(option => option.Token != token))
+            return;
+        awaitingOptionSelectionSnapshot = true;
+        optionSelectionView?.SetInteractionEnabled(false);
+        ChooseOption(token);
+    }
+
+    private void CancelOptionViewSelection(
+        UAEffectOptionSelectionRequest request, long presentationVersion)
+    {
+        if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
+            presentationVersion != optionPresentationVersion ||
+            currentSession == null || !request.AllowCancel)
+            return;
+        awaitingOptionSelectionSnapshot = true;
+        optionSelectionView?.SetInteractionEnabled(false);
+        CancelOptional();
     }
 
     private static string BuildCardPresentationFingerprint(

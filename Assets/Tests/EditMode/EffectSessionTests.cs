@@ -14,6 +14,183 @@ namespace FYP.UA.MatchCore.Tests
             new MatchCommandProcessor();
 
         [Test]
+        public void NewAttackStatesAppendWithoutRenumberingExistingValues()
+        {
+            Assert.That((int)AttackStep.None, Is.EqualTo(0));
+            Assert.That((int)AttackStep.AttackEnd, Is.EqualTo(7));
+            Assert.That((int)AttackStep.SelectingInitialLife, Is.EqualTo(8));
+            Assert.That((int)AttackStep.AwaitingBlockDecision, Is.EqualTo(9));
+            Assert.That((int)AttackStep.SelectingBlocker, Is.EqualTo(10));
+            Assert.That((int)AttackStep.AdjustingImpactLife, Is.EqualTo(11));
+        }
+
+        [Test]
+        public void RuleRegistryCompositionRejectsNullAndDuplicateRules()
+        {
+            Assert.Throws<ArgumentNullException>(() =>
+                new EvaRedRuleRegistry(null));
+            Assert.Throws<ArgumentException>(() =>
+                new EvaRedRuleRegistry(new EvaRedCardRule[] { null }));
+            Assert.Throws<ArgumentException>(() =>
+                new EvaRedRuleRegistry(new EvaRedCardRule[]
+                {
+                    new WhenAttackingProbeRule(),
+                    new WhenAttackingProbeRule()
+                }));
+        }
+
+        [Test]
+        public void ComposedRegistryKeepsEva080NestedSideliningOnItsOwningRegistry()
+        {
+            var sidelinedRule = new OwningRegistrySidelinedProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { new Eva080Rule(), sidelinedRule });
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateReadyState();
+            SetMatchProperty(state, nameof(MatchState.Phase), UAPhase.Main);
+            CardState source = AddProbeFrontCharacter(
+                state,
+                new PlayerId(0),
+                "composed-eva-080",
+                "UA44BT/EVA-1-080SR★");
+            CardState target = AddProbeFrontCharacter(
+                state,
+                new PlayerId(1),
+                "composed-sideline-target",
+                OwningRegistrySidelinedProbeRule.ProbeCardId);
+
+            Assert.That(commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "composed-eva-080-activate",
+                    state.Revision,
+                    new ActivateMainCommand(source.TopInstanceId))).Accepted,
+                Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+
+            Assert.That(commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "composed-eva-080-target",
+                    state.Revision,
+                    new ChooseCardsCommand(
+                        session.Id,
+                        new[] { session.TokenFor(target.TopInstanceId) })))
+                .Accepted, Is.True);
+
+            Assert.That(sidelinedRule.InvocationCount, Is.EqualTo(1),
+                "the real EVA-080 rule must dispatch its nested OnSidelined " +
+                "through the injected registry, not Shared");
+        }
+
+        [Test]
+        public void CompletingWhenAttackingReadsUpdatedDamageThenSelectsLife()
+        {
+            var rule = new WhenAttackingProbeRule(grantDamage: true);
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var attackEngine = new UAAttackEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateAttackState();
+            CardState attacker = AddProbeAttacker(state, directDamage: 2);
+            ReplaceLife(state, 3);
+            Assert.That(attackEngine.DeclareAttack(
+                state,
+                new PlayerId(0),
+                attacker.TopInstanceId).Accepted, Is.True);
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(session, Is.Not.Null,
+                "When Attacking must pause before Life selection.");
+
+            CommandResult result = commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "complete-when-attacking",
+                    state.Revision,
+                    new ChooseOptionCommand(
+                        session.Id,
+                        session.CandidateTokens[0])));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.SelectingInitialLife));
+            Assert.That(state.PendingAttack.DirectHitTargetCount,
+                Is.EqualTo(2));
+            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(2));
+        }
+
+        [Test]
+        public void CompletingWhenAttackingDefersSidelinedEffectUntilAttackEnd()
+        {
+            var deferredRule = new DeferredSidelinedProbeRule();
+            var attackingRule = new WhenAttackingProbeRule(
+                sidelineCardId: DeferredSidelinedProbeRule.ProbeCardId);
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { attackingRule, deferredRule });
+            var attackEngine = new UAAttackEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateAttackState();
+            CardState attacker = AddProbeAttacker(state, directDamage: 0);
+            CardState sidelined = AddProbeFrontCharacter(
+                state,
+                new PlayerId(1),
+                "deferred-sidelined-probe",
+                DeferredSidelinedProbeRule.ProbeCardId);
+            ReplaceLife(state, 1);
+            Assert.That(attackEngine.DeclareAttack(
+                state,
+                new PlayerId(0),
+                attacker.TopInstanceId).Accepted, Is.True);
+            EffectSessionState whenAttacking = state.PendingEffectSession;
+
+            CommandResult completed = commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "complete-when-attacking-with-sideline",
+                    state.Revision,
+                    new ChooseOptionCommand(
+                        whenAttacking.Id,
+                        whenAttacking.CandidateTokens[0])));
+
+            Assert.That(completed.Accepted, Is.True);
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.SelectingInitialLife));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
+            Assert.That(state.PendingSidelinedEffectInstanceIds,
+                Is.EqualTo(new[] { sidelined.TopInstanceId }));
+            Assert.That(deferredRule.InvocationCount, Is.Zero);
+
+            EffectSessionState life = state.PendingEffectSession;
+            CommandResult selected = commandProcessor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "resolve-initial-life-after-sideline",
+                    state.Revision,
+                    new SelectLifeCardsCommand(
+                        life.Id,
+                        new[] { life.CandidateTokens[0] })));
+
+            Assert.That(selected.Accepted, Is.True);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(DeferredSidelinedProbeRule.ProbeRuleId));
+            Assert.That(deferredRule.InvocationCount, Is.EqualTo(1));
+            Assert.That(state.PendingSidelinedEffectInstanceIds, Is.Empty);
+        }
+
+        [Test]
         public void OpenChoiceCreatesStableOpaqueOwnerOnlyCandidateView()
         {
             MatchState state = CreateReadyState();
@@ -448,14 +625,135 @@ namespace FYP.UA.MatchCore.Tests
         private MatchState CreateReadyState()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();
-            Assert.That(UAPhaseEngine.Advance(
-                state,
-                new PlayerId(0)).Accepted, Is.True);
             Assert.That(UAPhaseEngine.DecideExtraDraw(
                 state,
                 new PlayerId(0),
                 false).Accepted, Is.True);
             return state;
+        }
+
+        private static MatchState CreateAttackState()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(UAPhaseEngine.DecideExtraDraw(
+                state,
+                new PlayerId(0),
+                false).Accepted, Is.True);
+            foreach (PlayerMatchState player in state.Players)
+            {
+                player.Hand.Clear();
+                player.FrontLine.Clear();
+                player.EnergyLine.Clear();
+                player.Outside.Clear();
+                player.Removed.Clear();
+                player.RevealedLife.Clear();
+            }
+
+            SetMatchProperty(state, nameof(MatchState.Phase), UAPhase.Attack);
+            SetMatchProperty(
+                state, nameof(MatchState.AttackStep), AttackStep.None);
+            return state;
+        }
+
+        private static CardState AddProbeAttacker(
+            MatchState state,
+            int directDamage)
+        {
+            PlayerMatchState player = state.Player(0);
+            var definition = new CardDefinition(
+                WhenAttackingProbeRule.ProbeCardId,
+                CardType.Character,
+                3000,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty,
+                null,
+                "When Attacking Probe",
+                null,
+                0,
+                directDamage);
+            var attacker = new CardState(
+                "when-attacking-attacker",
+                definition,
+                player.Id,
+                CardZone.FrontLine)
+            {
+                Slot = 0,
+                Orientation = CardOrientation.Active
+            };
+            player.FrontLine.Add(attacker);
+            return attacker;
+        }
+
+        private static CardState AddProbeFrontCharacter(
+            MatchState state,
+            PlayerId playerId,
+            string instanceId,
+            string cardId)
+        {
+            PlayerMatchState player = state.Player(playerId);
+            var definition = new CardDefinition(
+                cardId,
+                CardType.Character,
+                1000,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty);
+            var card = new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.FrontLine)
+            {
+                Slot = player.FrontLine.Count,
+                Orientation = CardOrientation.Active
+            };
+            player.FrontLine.Add(card);
+            return card;
+        }
+
+        private static void ReplaceLife(MatchState state, int count)
+        {
+            PlayerMatchState player = state.Player(1);
+            player.Life.Clear();
+            for (int index = 0; index < count; index++)
+            {
+                var definition = new CardDefinition(
+                    "TEST/LIFE/" + index,
+                    CardType.Event,
+                    0,
+                    0,
+                    EnergyRequirement.None,
+                    EnergyRequirement.None,
+                    string.Empty,
+                    string.Empty,
+                    TriggerKind.None,
+                    string.Empty);
+                player.Life.Add(new CardState(
+                    "when-attacking-life-" + index,
+                    definition,
+                    player.Id,
+                    CardZone.Life));
+            }
+        }
+
+        private static void SetMatchProperty<T>(
+            MatchState state,
+            string name,
+            T value)
+        {
+            typeof(MatchState).GetProperty(
+                    name,
+                    BindingFlags.Instance | BindingFlags.Public)
+                .SetValue(state, value);
         }
 
         private void OpenHandChoice(
@@ -492,6 +790,150 @@ namespace FYP.UA.MatchCore.Tests
                     actionId,
                     state.Revision,
                     command));
+        }
+    }
+
+    internal sealed class WhenAttackingProbeRule : EvaRedCardRule
+    {
+        internal const string ProbeCardId = "TEST/WHEN-ATTACKING";
+        internal const string ProbeRuleId = "test-when-attacking";
+        private const string CompletedModifierId =
+            "test-when-attacking-completed";
+
+        private readonly bool removeAttacker;
+        private readonly bool grantDamage;
+        private readonly string sidelineCardId;
+
+        internal WhenAttackingProbeRule(
+            bool removeAttacker = false,
+            bool grantDamage = false,
+            string sidelineCardId = null)
+            : base(ProbeCardId)
+        {
+            this.removeAttacker = removeAttacker;
+            this.grantDamage = grantDamage;
+            this.sidelineCardId = sidelineCardId;
+        }
+
+        internal override RuleResult OnWhenAttacking(
+            MatchState state,
+            CardState attacker)
+        {
+            if (removeAttacker)
+            {
+                UAAttackEngine.Sideline(state, attacker);
+                return RuleResult.Accept();
+            }
+
+            if (attacker.Modifiers.Any(modifier =>
+                modifier.Id == CompletedModifierId))
+            {
+                return RuleResult.Accept();
+            }
+
+            return EvaRuleCards.OpenChoice(
+                state,
+                new EffectChoiceRequest(
+                    ProbeRuleId,
+                    attacker.TopInstanceId,
+                    attacker.Controller,
+                    EffectChoiceStepDefinition.ChooseOption(
+                        "resolve",
+                        false,
+                        new[] { "continue" })));
+        }
+
+        internal override RuleResult ResolveCompletedEffect(
+            MatchState state,
+            EffectSessionResolutionState resolution,
+            out bool handled)
+        {
+            handled = resolution.RuleId == ProbeRuleId;
+            if (!handled)
+            {
+                return RuleResult.Accept();
+            }
+
+            CardState attacker = EvaRuleCards.FindAny(
+                state, resolution.SourceInstanceId);
+            if (attacker == null)
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            if (!string.IsNullOrEmpty(sidelineCardId))
+            {
+                CardState target = state.Players
+                    .SelectMany(player => player.FrontLine)
+                    .FirstOrDefault(card => string.Equals(
+                        card.TopDefinition.CardId,
+                        sidelineCardId,
+                        StringComparison.Ordinal));
+                if (target == null)
+                {
+                    return RuleResult.Reject(RejectReason.InvalidTarget);
+                }
+
+                SidelineWithOwningRegistry(state, target);
+            }
+
+            attacker.Modifiers.Add(new CardModifierState(
+                CompletedModifierId,
+                0,
+                EnergyRequirement.None,
+                grantDamage ? new[] { Keyword.Damage } : Array.Empty<Keyword>(),
+                EffectExpiry.EndOfTurn));
+            state.CompletedEffectSession = null;
+            return RuleResult.Accept();
+        }
+    }
+
+    internal sealed class DeferredSidelinedProbeRule : EvaRedCardRule
+    {
+        internal const string ProbeCardId = "TEST/DEFERRED-SIDELINED";
+        internal const string ProbeRuleId = "test-deferred-sidelined";
+
+        internal DeferredSidelinedProbeRule() : base(ProbeCardId)
+        {
+        }
+
+        internal int InvocationCount { get; private set; }
+
+        internal override bool DeferWhenNestedSidelined => true;
+
+        internal override void OnSidelined(
+            MatchState state,
+            CardState source)
+        {
+            InvocationCount++;
+            EvaRuleCards.OpenChoice(
+                state,
+                new EffectChoiceRequest(
+                    ProbeRuleId,
+                    source.TopInstanceId,
+                    source.Controller,
+                    EffectChoiceStepDefinition.ChooseOption(
+                        "resolve",
+                        false,
+                        new[] { "continue" })));
+        }
+    }
+
+    internal sealed class OwningRegistrySidelinedProbeRule : EvaRedCardRule
+    {
+        internal const string ProbeCardId = "TEST/OWNING-REGISTRY-SIDELINED";
+
+        internal OwningRegistrySidelinedProbeRule() : base(ProbeCardId)
+        {
+        }
+
+        internal int InvocationCount { get; private set; }
+
+        internal override void OnSidelined(
+            MatchState state,
+            CardState source)
+        {
+            InvocationCount++;
         }
     }
 }

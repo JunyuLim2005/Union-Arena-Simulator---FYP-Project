@@ -20,10 +20,14 @@ namespace FYP.UA.Networking.Tests
     public sealed class UANetworkCoordinatorTests
     {
         private readonly List<GameObject> objects = new List<GameObject>();
+        private readonly List<Action> restorations = new List<Action>();
 
         [TearDown]
         public void TearDown()
         {
+            foreach (Action restore in restorations)
+                restore();
+            restorations.Clear();
             foreach (GameObject item in objects)
             {
                 if (item != null)
@@ -668,6 +672,7 @@ namespace FYP.UA.Networking.Tests
         {
             yield return SceneManager.LoadSceneAsync(
                 UANetworkRoomSession.BattleSceneName, LoadSceneMode.Single);
+            ReplaceSceneCatalogArtWithDash("UA44BT/EVA-1-001C");
             var hostObject = NewObject("production-reconnect-host");
             var clientObject = NewObject("production-reconnect-client");
             NetworkManager hostManager = hostObject.AddComponent<NetworkManager>();
@@ -743,6 +748,17 @@ namespace FYP.UA.Networking.Tests
             {
                 SceneManager.GetActiveScene(), LoadSceneMode.Single
             });
+            Component sceneArtResolver = GameObject
+                .Find("UABattleManager")?.GetComponent(
+                    "UACardDefinitionArtResolverAdapter");
+            Assert.That(sceneArtResolver, Is.Not.Null);
+            Assert.That(sceneArtResolver.GetType().GetMethod("Resolve")
+                ?.Invoke(sceneArtResolver, new object[]
+                {
+                    "UA44BT/EVA-1-001C"
+                }),
+                Is.EqualTo("-"),
+                "The production scene resolver must use this test's isolated catalog entry.");
             UAInputCommandAdapter input = UnityEngine.Object
                 .FindFirstObjectByType<UAInputCommandAdapter>();
             Assert.That(input.InputEnabled, Is.True);
@@ -936,6 +952,42 @@ namespace FYP.UA.Networking.Tests
                     [definition.CardId] = definition
                 }, "network-test");
             return MatchSetupEngine.Create("network-match", deck, deck, 1313);
+        }
+
+        private void ReplaceSceneCatalogArtWithDash(string definitionId)
+        {
+            Component database = GameObject.Find("UACardDatabase")
+                ?.GetComponent("UACardDatabase");
+            Assert.That(database, Is.Not.Null,
+                "Battle scene must provide the production card catalog.");
+            FieldInfo templatesField = database.GetType().BaseType?.GetField(
+                "Templates", BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(templatesField, Is.Not.Null);
+            var templates = templatesField.GetValue(database) as IDictionary;
+            Assert.That(templates, Is.Not.Null);
+            object original = templates[definitionId];
+            Assert.That(original, Is.Not.Null,
+                "The test deck definition must be present in the scene catalog.");
+            Type templateType = original.GetType();
+            object isolated = Activator.CreateInstance(templateType);
+            for (Type current = templateType; current != null;
+                 current = current.BaseType)
+            {
+                foreach (FieldInfo field in current.GetFields(
+                    BindingFlags.DeclaredOnly | BindingFlags.Instance |
+                    BindingFlags.Public))
+                    field.SetValue(isolated, field.GetValue(original));
+            }
+            FieldInfo imageUrl = templateType.GetField("ImageUrl",
+                BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(imageUrl, Is.Not.Null);
+            imageUrl.SetValue(isolated, "-");
+            templates[definitionId] = isolated;
+            restorations.Add(() =>
+            {
+                if (database != null)
+                    templates[definitionId] = original;
+            });
         }
 
         internal sealed class FakeNetworkStarter : IUANetworkStarter,

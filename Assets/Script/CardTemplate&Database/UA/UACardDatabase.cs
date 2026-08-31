@@ -54,14 +54,6 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
         catch (System.Exception e) { Debug.LogError($"[Union Arena] 解析失败: {e.Message}"); }
     }
 
-    public override Sprite GetCardSprite(string resourcePath)
-    {
-        if (string.IsNullOrEmpty(resourcePath) || resourcePath == "-") return null;
-        string cleanPath = resourcePath.Replace(".png", "").Replace(".jpg", "");
-
-        return Resources.Load<Sprite>("UA-Cards/" + cleanPath);
-    }
-
     // 测试用的印卡方法
     public void PrintCardOnScreen(string targetCardId)
     {
@@ -74,7 +66,7 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
         if (uiScript != null)
         {
             var manager = FindFirstObjectByType<UADeckBuilderUI>();
-            uiScript.SetupCard(data, GetCardSprite(data.ImageUrl), manager);
+            uiScript.SetupCard(data, manager);
         }
     }
 }

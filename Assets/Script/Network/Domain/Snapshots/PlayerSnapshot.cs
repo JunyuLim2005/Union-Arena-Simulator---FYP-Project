@@ -96,6 +96,7 @@ namespace FYP.UA.MatchCore
             PlayerId id,
             int maximumActionPoints,
             int availableActionPoints,
+            int generatedEnergyTotal,
             int turnsStarted,
             ZoneSnapshot deck,
             ZoneSnapshot hand,
@@ -109,6 +110,7 @@ namespace FYP.UA.MatchCore
             Id = id;
             MaximumActionPoints = maximumActionPoints;
             AvailableActionPoints = availableActionPoints;
+            GeneratedEnergyTotal = generatedEnergyTotal;
             TurnsStarted = turnsStarted;
             Deck = deck ?? throw new ArgumentNullException(nameof(deck));
             Hand = hand ?? throw new ArgumentNullException(nameof(hand));
@@ -128,6 +130,8 @@ namespace FYP.UA.MatchCore
         public int MaximumActionPoints { get; }
 
         public int AvailableActionPoints { get; }
+
+        public int GeneratedEnergyTotal { get; }
 
         public int TurnsStarted { get; }
 
@@ -426,13 +430,32 @@ namespace FYP.UA.MatchCore
             PlayerId defendingPlayer,
             string attackerInstanceId,
             string blockerInstanceId,
-            int damageAmount)
+            int damageAmount,
+            IEnumerable<string> reservedLifeBackTokens = null,
+            int directHitTargetCount = 0,
+            int effectiveImpactTargetCount = 0)
         {
+            if (directHitTargetCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(directHitTargetCount));
+            }
+            if (effectiveImpactTargetCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(effectiveImpactTargetCount));
+            }
+
             AttackingPlayer = attackingPlayer;
             DefendingPlayer = defendingPlayer;
             AttackerInstanceId = attackerInstanceId;
             BlockerInstanceId = blockerInstanceId;
             DamageAmount = damageAmount;
+            DirectHitTargetCount = directHitTargetCount;
+            EffectiveImpactTargetCount = effectiveImpactTargetCount;
+            ReservedLifeBackTokens = new ReadOnlyCollection<string>(
+                (reservedLifeBackTokens ?? Enumerable.Empty<string>())
+                    .ToArray());
         }
 
         public PlayerId AttackingPlayer { get; }
@@ -444,6 +467,12 @@ namespace FYP.UA.MatchCore
         public string BlockerInstanceId { get; }
 
         public int DamageAmount { get; }
+
+        public int DirectHitTargetCount { get; }
+
+        public int EffectiveImpactTargetCount { get; }
+
+        public IReadOnlyList<string> ReservedLifeBackTokens { get; }
     }
 
     public sealed class TriggerCheckSnapshot

@@ -85,9 +85,7 @@ namespace FYP.UA.MatchCore.Tests
                 CardZone.FrontLine, CardOrientation.Active);
             AddLife(state.Player(1), 1);
 
-            Assert.That(Process(state, 0, "071-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
-                Is.True);
+            OpenBlockerSelection(state, attacker, "071");
             CommandResult block = Process(state, 1, "071-block",
                 new DeclareBlockCommand(blocker.TopInstanceId));
 
@@ -110,15 +108,18 @@ namespace FYP.UA.MatchCore.Tests
                 CardZone.FrontLine);
             AddLife(state.Player(1), 1);
 
-            Process(state, 0, "071-boundary-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId));
+            OpenBlockerSelection(state, attacker, "071-boundary");
             CommandResult result = Process(state, 1, "071-boundary-block",
                 new DeclareBlockCommand(blocker.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
-            Assert.That(state.PendingEffectSession, Is.Not.Null);
-            Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeDamageSelection));
+            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
+                Is.EqualTo(1));
+            Assert.That(state.Player(1).Life, Is.Empty,
+                "Impact equality reveals the existing reservation");
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "Impact equality does not open another Life selection");
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
         }
 
         [Test]
@@ -792,6 +793,34 @@ namespace FYP.UA.MatchCore.Tests
                 new ChooseOptionCommand(session.Id,
                     OptionToken(session, option)));
             Assert.That(result.Accepted, Is.True);
+        }
+
+        private static void OpenBlockerSelection(
+            MatchState state,
+            CardState attacker,
+            string actionPrefix)
+        {
+            Assert.That(Process(
+                state,
+                0,
+                actionPrefix + "-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                0,
+                actionPrefix + "-life",
+                new SelectLifeCardsCommand(
+                    life.Id,
+                    life.CandidateTokens.Take(
+                        life.RequiredSelectionCount))).Accepted,
+                Is.True);
+            Assert.That(Process(
+                state,
+                1,
+                actionPrefix + "-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
         }
 
         private static string OptionToken(

@@ -7,6 +7,7 @@ public class UAPhaseSectionUI : MonoBehaviour
 {
     [SerializeField] private TMP_Text phaseText;
     [SerializeField] private Button nextPhaseButton;
+    private UAYesNoConfirmationDialog phaseConfirmationDialog;
 
     private void Start()
     {
@@ -33,16 +34,56 @@ public class UAPhaseSectionUI : MonoBehaviour
         {
             nextPhaseButton.onClick.RemoveListener(OnNextPhaseClicked);
         }
+
+        DestroyPhaseConfirmationDialog();
+    }
+
+    private void OnDisable()
+    {
+        phaseConfirmationDialog?.Hide();
+    }
+
+    private void DestroyPhaseConfirmationDialog()
+    {
+        if (phaseConfirmationDialog == null)
+            return;
+
+        phaseConfirmationDialog.Hide();
+        GameObject ownedDialog = phaseConfirmationDialog.gameObject;
+        phaseConfirmationDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
     }
 
     private void OnNextPhaseClicked()
     {
-        var battleManager = FindFirstObjectByType<UABattleManager>();
+        if (!isActiveAndEnabled)
+            return;
+
+        if (phaseConfirmationDialog == null)
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            phaseConfirmationDialog = UAYesNoConfirmationDialog.Create(
+                host, "Phase Advance Confirmation");
+        }
+
+        phaseConfirmationDialog.Show(
+            "Phase Confirmation", "Proceed to the next phase?", "Yes", "No",
+            AdvanceConfirmed, null);
+    }
+
+    private void AdvanceConfirmed()
+    {
+        UABattleManager battleManager =
+            FindFirstObjectByType<UABattleManager>();
         if (battleManager != null &&
             battleManager.IsAuthoritativePresentation)
         {
-            battleManager.InputCommandAdapter
-                .RequestAdvancePhaseSkippingExtraDraw();
+            battleManager.InputCommandAdapter.RequestAdvancePhase();
             return;
         }
 
@@ -50,19 +91,12 @@ public class UAPhaseSectionUI : MonoBehaviour
             return;
 
         UARuleManager.Instance.NextPhase();
-
         if (battleManager == null)
             return;
-
         if (UARuleManager.Instance.CurrentPhase == UAPhase.Draw)
-        {
             battleManager.DrawSingleCard();
-        }
-
         if (UARuleManager.Instance.CurrentPhase == UAPhase.End)
-        {
             battleManager.RefreshAllFieldCardsAtEndPhase();
-        }
     }
 
     private void Refresh(UAPhase phase)

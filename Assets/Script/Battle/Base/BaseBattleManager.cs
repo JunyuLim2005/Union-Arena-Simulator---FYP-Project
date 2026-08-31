@@ -36,13 +36,11 @@ public abstract class BaseBattleManager<T> : MonoBehaviour where T : CardTemplat
 
             if (cardUI != null)
             {
-                Sprite cardSprite = GetCardSprite(data);
-                cardUI.Init(data, cardSprite);
+                cardUI.Init(data);
             }
         }
     }
 
     // 抽象方法：从对应游戏的 Database 获取数据
     protected abstract T GetCardData(string cardId);
-    protected abstract Sprite GetCardSprite(T data);
 }

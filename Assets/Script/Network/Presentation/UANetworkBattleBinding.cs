@@ -39,6 +39,7 @@ public sealed class UANetworkBattleBinding : IDisposable
         effectPresenter.SetInteractionEnabled(false);
         coordinator.SnapshotReceived += HandleSnapshot;
         coordinator.RecoverySnapshotReceived += HandleRecoverySnapshot;
+        coordinator.CommandRejected += HandleCommandRejected;
         coordinator.ConnectionStatusChanged += HandleConnectionStatus;
         if (coordinator.TryGetLatestSnapshot(out PlayerSnapshot snapshot,
                 out IReadOnlyList<MatchEvent> events, out bool isRecovery))
@@ -58,6 +59,7 @@ public sealed class UANetworkBattleBinding : IDisposable
         disposed = true;
         coordinator.SnapshotReceived -= HandleSnapshot;
         coordinator.RecoverySnapshotReceived -= HandleRecoverySnapshot;
+        coordinator.CommandRejected -= HandleCommandRejected;
         coordinator.ConnectionStatusChanged -= HandleConnectionStatus;
         presenter.BeginRecovery();
         effectPresenter.SetInteractionEnabled(false);
@@ -70,7 +72,10 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (disposed)
             return;
         presenter.ApplyEvents(events ?? Array.Empty<MatchEvent>());
-        presenter.ApplySnapshot(snapshot);
+        if (hasSnapshot)
+            presenter.ApplySnapshot(snapshot);
+        else
+            presenter.ApplyRecoverySnapshot(snapshot);
         hasSnapshot = true;
         if (!coordinator.IsMatchPaused &&
             !coordinator.IsMatchEndedSafely)
@@ -87,6 +92,12 @@ public sealed class UANetworkBattleBinding : IDisposable
             presenter.ApplyRecoverySnapshot(snapshot);
             hasSnapshot = true;
         }
+    }
+
+    private void HandleCommandRejected(RejectReason reason)
+    {
+        if (!disposed)
+            inputAdapter.NotifyCommandRejected(reason);
     }
 
     private void HandleConnectionStatus(string status)

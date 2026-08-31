@@ -16,6 +16,8 @@ namespace FYP.UA.MatchCore
 
     public abstract class EvaRedCardRule
     {
+        private EvaRedRuleRegistry owningRegistry;
+
         protected EvaRedCardRule(string cardId)
         {
             if (string.IsNullOrWhiteSpace(cardId))
@@ -31,6 +33,36 @@ namespace FYP.UA.MatchCore
 
         public virtual EvaRedTriggerMode TriggerMode =>
             EvaRedTriggerMode.None;
+
+        internal void BindTo(EvaRedRuleRegistry registry)
+        {
+            if (registry == null)
+            {
+                throw new ArgumentNullException(nameof(registry));
+            }
+
+            if (owningRegistry != null &&
+                !ReferenceEquals(owningRegistry, registry))
+            {
+                throw new InvalidOperationException(
+                    "A card rule cannot belong to multiple registries.");
+            }
+
+            owningRegistry = registry;
+        }
+
+        protected void SidelineWithOwningRegistry(
+            MatchState state,
+            CardState card)
+        {
+            if (owningRegistry == null)
+            {
+                throw new InvalidOperationException(
+                    "The card rule is not bound to a registry.");
+            }
+
+            UAAttackEngine.Sideline(state, card, owningRegistry);
+        }
 
         internal virtual bool GrantsKeyword(Keyword keyword)
         {
@@ -92,6 +124,13 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
+        internal virtual RuleResult OnWhenAttacking(
+            MatchState state,
+            CardState attacker)
+        {
+            return RuleResult.Accept();
+        }
+
         internal virtual RuleResult ResolveCompletedEffect(
             MatchState state,
             EffectSessionResolutionState resolution,
@@ -147,9 +186,34 @@ namespace FYP.UA.MatchCore
     {
         private readonly IReadOnlyDictionary<string, EvaRedCardRule> rules;
 
-        private EvaRedRuleRegistry(IEnumerable<EvaRedCardRule> cardRules)
+        internal EvaRedRuleRegistry(IEnumerable<EvaRedCardRule> cardRules)
         {
+            if (cardRules == null)
+            {
+                throw new ArgumentNullException(nameof(cardRules));
+            }
+
             EvaRedCardRule[] copy = cardRules.ToArray();
+            if (copy.Any(rule => rule == null))
+            {
+                throw new ArgumentException(
+                    "A rule registry cannot contain null rules.",
+                    nameof(cardRules));
+            }
+
+            if (copy.GroupBy(rule => rule.CardId, StringComparer.Ordinal)
+                .Any(group => group.Count() > 1))
+            {
+                throw new ArgumentException(
+                    "A rule registry cannot contain duplicate CardIds.",
+                    nameof(cardRules));
+            }
+
+            foreach (EvaRedCardRule rule in copy)
+            {
+                rule.BindTo(this);
+            }
+
             rules = new ReadOnlyDictionary<string, EvaRedCardRule>(
                 copy.ToDictionary(rule => rule.CardId,
                     StringComparer.Ordinal));
@@ -280,6 +344,16 @@ namespace FYP.UA.MatchCore
                 : RuleResult.Accept();
         }
 
+        internal RuleResult OnWhenAttacking(
+            MatchState state,
+            CardState attacker)
+        {
+            return TryGetRule(attacker.TopDefinition.CardId,
+                    out EvaRedCardRule rule)
+                ? rule.OnWhenAttacking(state, attacker)
+                : RuleResult.Accept();
+        }
+
         internal RuleResult ResolveCompletedEffect(MatchState state)
         {
             EffectSessionResolutionState resolution =
@@ -300,7 +374,9 @@ namespace FYP.UA.MatchCore
 
                 if (result.Accepted &&
                     state.CompletedEffectSession == null &&
-                    state.PendingEffectSession == null)
+                    state.PendingEffectSession == null &&
+                    (state.PendingAttack == null ||
+                     state.AttackStep == AttackStep.AttackEnd))
                 {
                     ResolvePostAttackEffects(state);
                 }

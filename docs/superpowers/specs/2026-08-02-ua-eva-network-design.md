@@ -222,12 +222,13 @@ LAN 首发断线策略：
 Build Settings 目标顺序：
 
 ```text
-0  Assets/Scenes/UA/UA Network Bootstrap.unity
-1  Assets/Scenes/UA/UA Battle Zone.unity
-2  Assets/Scenes/UA/UA Deck Builder Scene.unity
+0  Assets/Scenes/Card Content Bootstrap.unity
+1  Assets/Scenes/UA/UA Network Bootstrap.unity
+2  Assets/Scenes/UA/UA Battle Zone.unity
+3  Assets/Scenes/UA/UA Deck Builder Scene.unity
 ```
 
-移除当前不存在的 `Assets/Scenes/SampleScene.unity` 引用。Bootstrap 持有唯一 NetworkManager、UnityTransport 和网络协调器；Battle Zone 保留现有视觉资产，并由 Presenter 驱动。
+移除当前不存在的 `Assets/Scenes/SampleScene.unity` 引用。Card Content Bootstrap 完成卡图准备后加载 UA Network Bootstrap；后者持有唯一 NetworkManager、UnityTransport 和网络协调器。Battle Zone 保留现有视觉资产，并由 Presenter 驱动。
 
 第一阶段通过 Unity 6000.3.9f1 Package Manager 选择兼容 Released 版本并锁定：
 

@@ -324,7 +324,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [TestCase(AttackStep.SelectingInitialLife, 0, 1, 0)]
         [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
+        [TestCase(AttackStep.SelectingBlocker, 1, 1, 0)]
         [TestCase(AttackStep.AdjustingImpactLife, 2, 2, 1)]
         public void RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(
             AttackStep attackStep,
@@ -356,7 +358,14 @@ namespace FYP.UA.Networking.Tests
             state.PendingAttack.DirectHitTargetCount = directHitTargetCount;
             state.PendingAttack.EffectiveImpactTargetCount =
                 effectiveImpactTargetCount;
-            if (attackStep == AttackStep.AdjustingImpactLife)
+            if (attackStep == AttackStep.SelectingInitialLife)
+            {
+                state.PendingEffectSession = new EffectSessionState(
+                    "recovery-initial-life", new PlayerId(0), 1,
+                    state.Player(1).Life.Select(card => card.TopInstanceId),
+                    EffectSessionKind.LifeDamageSelection);
+            }
+            else if (attackStep == AttackStep.AdjustingImpactLife)
             {
                 state.PendingEffectSession = new EffectSessionState(
                     "recovery-impact-adjustment", new PlayerId(0), 1,
@@ -706,6 +715,60 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BattleBindingAllowsAttackIntentRetryAfterCommandRejection()
+        {
+            MatchState state = CreateState();
+            MatchSetupEngine.DecideMulligan(state, new PlayerId(0), false);
+            MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false);
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            CardState attacker = state.Player(0).Hand[0];
+            state.Player(0).Hand.RemoveAt(0);
+            attacker.Zone = CardZone.FrontLine;
+            attacker.Slot = 0;
+            state.Player(0).FrontLine.Add(attacker);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            state.PendingAttack.SetReservedLife(new[]
+            {
+                state.Player(1).Life[0].TopInstanceId
+            });
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.AwaitingBlockDecision;
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            coordinator.StartClient("127.0.0.1", 7777);
+            GameObject owner = Track(new GameObject("rejection-retry-binding"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            FieldInfo presenterAdapter = typeof(UABattlePresenter).GetField(
+                "inputAdapter", BindingFlags.Instance |
+                BindingFlags.NonPublic);
+            Assert.That(presenterAdapter, Is.Not.Null);
+            presenterAdapter.SetValue(presenter, adapter);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(1), presenter, adapter, effect, null, _ => { });
+            transport.ReceiveSnapshot(NetworkDtoMapper.SerializeSnapshot(
+                snapshot, new PlayerId(1), Array.Empty<MatchEvent>()));
+
+            adapter.RequestBeginBlockSelection();
+            Assert.That(adapter.AttackIntentPending, Is.True);
+            Assert.That(transport.ClientCommands, Has.Count.EqualTo(1));
+
+            transport.ReceiveRejection(NetworkDtoMapper.SerializeRejection(
+                RejectReason.InvalidTarget));
+
+            Assert.That(adapter.AttackIntentPending, Is.False);
+            adapter.RequestBeginBlockSelection();
+            Assert.That(transport.ClientCommands, Has.Count.EqualTo(2));
+        }
+
+        [Test]
         public void BattleBindingHydratesSnapshotReceivedBeforeSceneBinding()
         {
             MatchState state = CreateState();
@@ -948,6 +1011,9 @@ namespace FYP.UA.Networking.Tests
             }
             public void SendRejection(ulong clientId, byte[] payload) =>
                 Rejections.Add(clientId);
+
+            public void ReceiveRejection(byte[] payload) =>
+                RejectionReceived?.Invoke(ServerClientId, payload);
 
             public bool SendReconnectToServer(UAReconnectMessage message)
             {

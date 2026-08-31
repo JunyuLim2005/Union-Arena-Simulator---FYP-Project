@@ -109,6 +109,15 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         AttackIntentStateChanged?.Invoke();
     }
 
+    public void NotifyCommandRejected(RejectReason reason)
+    {
+        bool wasPending = attackIntentPending;
+        attackIntentPending = false;
+        RejectIntent(reason.ToString());
+        if (wasPending)
+            AttackIntentStateChanged?.Invoke();
+    }
+
     public void RequestInitialization(bool redraw = false) =>
         Emit(new DecideMulliganCommand(redraw));
 

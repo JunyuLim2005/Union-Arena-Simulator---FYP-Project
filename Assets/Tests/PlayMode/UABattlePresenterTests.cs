@@ -1577,6 +1577,56 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LeavingBlockerSelectionRestoresCardInteractions()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 1);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/ACTIVE"] = CardType.Character,
+                    ["DEF/RESTED"] = CardType.Character
+                }));
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot active = Card("active", "DEF/ACTIVE", null, 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot rested = Card("rested", "DEF/RESTED", null, 1,
+                CardZone.FrontLine, 1, CardOrientation.Rested);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(active, rested)), UAPhase.Attack,
+                new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker));
+            Transform activeVisual = FindPresented(fixture.PlayerFront,
+                "active");
+            Transform restedVisual = FindPresented(fixture.PlayerFront,
+                "rested");
+            Assert.That(activeVisual.GetComponent<CanvasGroup>().interactable,
+                Is.True);
+            Assert.That(restedVisual.GetComponent<CanvasGroup>().interactable,
+                Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1, front: Zone(active, rested)), UAPhase.Attack,
+                new PlayerId(0), attackStep: AttackStep.AttackEnd));
+
+            Assert.That(activeVisual.GetComponent<CanvasGroup>().interactable,
+                Is.True);
+            Assert.That(activeVisual.GetComponent<CanvasGroup>().blocksRaycasts,
+                Is.True);
+            Assert.That(restedVisual.GetComponent<CanvasGroup>().interactable,
+                Is.True);
+            Assert.That(restedVisual.GetComponent<CanvasGroup>().blocksRaycasts,
+                Is.True);
+        }
+
+        [Test]
         public void RecoveryAtSameRevisionRebuildsBlockDialogAndSelectionMode()
         {
             PresenterFixture fixture = CreatePresenterFixture();

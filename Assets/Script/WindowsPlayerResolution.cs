@@ -5,7 +5,7 @@ internal static class WindowsPlayerResolution
     internal const int Width = 1920;
     internal const int Height = 1080;
     internal static readonly FullScreenMode Mode =
-        FullScreenMode.ExclusiveFullScreen;
+        FullScreenMode.FullScreenWindow;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Apply()

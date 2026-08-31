@@ -9,7 +9,7 @@ namespace FYP.UA.Editor.Tests
     public sealed class WindowsPlayerResolutionTests
     {
         [Test]
-        public void WindowsResolutionPolicyIsExclusive1920By1080()
+        public void WindowsResolutionPolicyIsBorderless1920By1080()
         {
             Type policy = Type.GetType(
                 "WindowsPlayerResolution, Assembly-CSharp");
@@ -23,7 +23,7 @@ namespace FYP.UA.Editor.Tests
                 .GetRawConstantValue(), Is.EqualTo(1080));
             Assert.That((FullScreenMode)policy.GetField("Mode",
                 BindingFlags.Static | BindingFlags.NonPublic).GetValue(null),
-                Is.EqualTo(FullScreenMode.ExclusiveFullScreen));
+                Is.EqualTo(FullScreenMode.FullScreenWindow));
         }
 
         [Test]
@@ -32,7 +32,7 @@ namespace FYP.UA.Editor.Tests
             Assert.That(PlayerSettings.defaultScreenWidth, Is.EqualTo(1920));
             Assert.That(PlayerSettings.defaultScreenHeight, Is.EqualTo(1080));
             Assert.That(PlayerSettings.fullScreenMode,
-                Is.EqualTo(FullScreenMode.ExclusiveFullScreen));
+                Is.EqualTo(FullScreenMode.FullScreenWindow));
             Assert.That(PlayerSettings.resizableWindow, Is.False);
         }
     }

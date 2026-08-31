@@ -820,6 +820,7 @@ namespace FYP.UA.MatchCore
                  attackEndQueue.RemainingSources.Any(item =>
                     item == null ||
                     string.IsNullOrWhiteSpace(item.SourceInstanceId) ||
+                    item.FieldResidencyGeneration < 0 ||
                     (item.Owner != attackEndQueue.AttackingPlayer &&
                      item.Owner != attackEndQueue.DefendingPlayer)) ||
                  attackEndQueue.RemainingSources.Select(item =>

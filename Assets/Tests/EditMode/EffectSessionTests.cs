@@ -183,10 +183,12 @@ namespace FYP.UA.MatchCore.Tests
                         new[] { life.CandidateTokens[0] })));
 
             Assert.That(selected.Accepted, Is.True);
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
-            Assert.That(state.PendingEffectSession.RuleId,
-                Is.EqualTo(DeferredSidelinedProbeRule.ProbeRuleId));
-            Assert.That(deferredRule.InvocationCount, Is.EqualTo(1));
+            Assert.That(state.Outcome,
+                Is.EqualTo(MatchOutcome.PlayerZeroWon));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(deferredRule.InvocationCount, Is.Zero);
             Assert.That(state.PendingSidelinedEffectInstanceIds, Is.Empty);
         }
 

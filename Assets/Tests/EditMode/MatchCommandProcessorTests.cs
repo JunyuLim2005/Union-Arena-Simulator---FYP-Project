@@ -682,6 +682,7 @@ namespace FYP.UA.MatchCore.Tests
                 {
                     Add(writer, source.SourceInstanceId);
                     Add(writer, source.Owner.Value);
+                    Add(writer, source.FieldResidencyGeneration);
                 }
             }
 

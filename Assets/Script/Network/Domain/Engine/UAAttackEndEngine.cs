@@ -207,7 +207,9 @@ namespace FYP.UA.MatchCore
                 string.Equals(
                     card.TopInstanceId,
                     source.SourceInstanceId,
-                    StringComparison.Ordinal));
+                    StringComparison.Ordinal) &&
+                card.FieldResidencyGeneration ==
+                    source.FieldResidencyGeneration);
         }
 
         private static RuleResult OpenSourceSelection(

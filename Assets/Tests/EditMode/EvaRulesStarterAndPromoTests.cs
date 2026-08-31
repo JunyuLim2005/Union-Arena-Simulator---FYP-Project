@@ -851,7 +851,7 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(result.Accepted, Is.False);
             Assert.That(result.Reason,
-                Is.EqualTo(RejectReason.PendingDecision));
+                Is.EqualTo(RejectReason.InvalidState));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 

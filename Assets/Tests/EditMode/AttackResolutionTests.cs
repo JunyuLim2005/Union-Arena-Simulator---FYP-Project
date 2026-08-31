@@ -259,6 +259,70 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void FrozenSourceThatLeavesAndReentersDuringNestedEffectIsSkipped()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                (AttackEndProbeRule.NestedSourceId, 0),
+                (AttackEndProbeRule.ReenteredSourceId, 0));
+            rule.ReenterOnNestedResolutionId =
+                AttackEndProbeRule.ReenteredSourceId;
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            EffectSessionState sourceSelection = state.PendingEffectSession;
+            int nestedIndex = sourceSelection.CandidateInstanceIds
+                .ToList().IndexOf(AttackEndProbeRule.NestedSourceId);
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                sourceSelection.Owner,
+                "choose-nested-source",
+                new ChooseCardsCommand(
+                    sourceSelection.Id,
+                    new[]
+                    {
+                        sourceSelection.CandidateTokens[nestedIndex]
+                    })).Accepted, Is.True);
+
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                activation.Owner,
+                "confirm-nested-source",
+                new ChooseOptionCommand(
+                    activation.Id,
+                    activation.CandidateTokens.Single())).Accepted,
+                Is.True);
+
+            EffectSessionState nested = state.PendingEffectSession;
+            CommandResult completed = Process(
+                commandProcessor,
+                state,
+                nested.Owner,
+                "complete-nested-reentry",
+                new ChooseOptionCommand(
+                    nested.Id,
+                    nested.CandidateTokens.Single()));
+
+            Assert.That(completed.Accepted, Is.True);
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { AttackEndProbeRule.NestedSourceId }));
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.Player(0).FrontLine.Any(card =>
+                card.TopInstanceId == AttackEndProbeRule.ReenteredSourceId),
+                Is.True);
+        }
+
+        [Test]
         public void CardEnteringAfterAttackEndBeginsIsAbsentFromFrozenQueue()
         {
             AttackEndProbeRule rule;
@@ -303,6 +367,124 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(second.TopInstanceId));
             Assert.That(state.AttackStep,
                 Is.EqualTo(AttackStep.SelectingInitialLife));
+        }
+
+        [Test]
+        public void LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation()
+        {
+            var rule = new AttackEndProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateAttackMatch();
+            ReplaceLifeWithNoTriggers(state, 1, 1);
+            CardState attacker = AddFrontCharacter(
+                state,
+                0,
+                "lethal-attack-end-source",
+                3000,
+                cardId: AttackEndProbeRule.ProbeCardId);
+
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                new PlayerId(0),
+                "lethal-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
+                Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+
+            CommandResult result = Process(
+                commandProcessor,
+                state,
+                new PlayerId(0),
+                "lethal-life",
+                new SelectLifeCardsCommand(
+                    life.Id,
+                    new[] { life.CandidateTokens.Single() }));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.PendingTriggerCheck, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
+        }
+
+        [Test]
+        public void RejectedActivationRollsBackThenRetryActivatesExactlyOnce()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("retry-source", 0));
+            rule.RejectNextActivation = true;
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+            EffectSessionState activation = state.PendingEffectSession;
+            string before = CanonicalStateWriter.Write(state);
+            var command = new MatchCommandEnvelope(
+                state.MatchId,
+                "retry-activation",
+                state.Revision,
+                new ChooseOptionCommand(
+                    activation.Id,
+                    activation.CandidateTokens.Single()));
+
+            CommandResult rejected = commandProcessor.Process(
+                state, activation.Owner, command);
+
+            Assert.That(rejected.Accepted, Is.False);
+            Assert.That(rejected.Reason, Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(state.PendingAttackEndQueue.RemainingSources
+                .Select(item => item.SourceInstanceId),
+                Is.EqualTo(new[] { "retry-source" }));
+            Assert.That(state.PendingEffectSession.Id,
+                Is.EqualTo(activation.Id));
+            Assert.That(rule.ActivationAttempts, Is.EqualTo(1));
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
+
+            CommandResult retried = commandProcessor.Process(
+                state, activation.Owner, command);
+
+            Assert.That(retried.Accepted, Is.True);
+            Assert.That(rule.ActivationAttempts, Is.EqualTo(2));
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { "retry-source" }));
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.ProcessedActionIds,
+                Does.Contain("retry-activation"));
+        }
+
+        [Test]
+        public void ValidAttackEndQueueBlocksAnotherAttackAsPendingDecision()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("queue-blocker", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            attackEnd.Begin(state);
+
+            RuleResult result = new UAAttackEngine(registry).DeclareAttack(
+                state,
+                new PlayerId(0),
+                state.PendingAttack.AttackerInstanceId);
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.PendingDecision));
+            Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
+            Assert.That(state.PendingAttack, Is.Not.Null);
         }
 
         [Test]
@@ -1458,7 +1640,17 @@ namespace FYP.UA.MatchCore.Tests
             string actionId,
             MatchCommand command)
         {
-            return processor.Process(
+            return Process(processor, state, actor, actionId, command);
+        }
+
+        private static CommandResult Process(
+            MatchCommandProcessor commandProcessor,
+            MatchState state,
+            PlayerId actor,
+            string actionId,
+            MatchCommand command)
+        {
+            return commandProcessor.Process(
                 state,
                 actor,
                 new MatchCommandEnvelope(
@@ -1572,10 +1764,17 @@ namespace FYP.UA.MatchCore.Tests
         {
             internal const string ProbeCardId = "TEST/ATTACK-END-PROBE";
             internal const string NestedSourceId = "nested-source";
+            internal const string ReenteredSourceId = "reentered-source";
             internal const string NestedRuleId = "test.attack-end.nested";
 
             internal List<string> ActivatedSourceIds { get; } =
                 new List<string>();
+
+            internal string ReenterOnNestedResolutionId { get; set; }
+
+            internal bool RejectNextActivation { get; set; }
+
+            internal int ActivationAttempts { get; private set; }
 
             internal AttackEndProbeRule() : base(ProbeCardId)
             {
@@ -1593,6 +1792,13 @@ namespace FYP.UA.MatchCore.Tests
                 MatchState state,
                 CardState source)
             {
+                ActivationAttempts++;
+                if (RejectNextActivation)
+                {
+                    RejectNextActivation = false;
+                    return RuleResult.Reject(RejectReason.InvalidState);
+                }
+
                 ActivatedSourceIds.Add(source.TopInstanceId);
                 return source.TopInstanceId == NestedSourceId
                     ? EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
@@ -1612,6 +1818,27 @@ namespace FYP.UA.MatchCore.Tests
                 handled = resolution.RuleId == NestedRuleId;
                 if (handled)
                 {
+                    if (!string.IsNullOrEmpty(
+                        ReenterOnNestedResolutionId))
+                    {
+                        PlayerMatchState player = state.Player(
+                            resolution.Owner);
+                        CardState source = player.FrontLine.Single(card =>
+                            card.TopInstanceId ==
+                                ReenterOnNestedResolutionId);
+                        int slot = source.Slot;
+                        player.FrontLine.Remove(source);
+                        source.Zone = CardZone.Outside;
+                        source.Slot = -1;
+                        player.Outside.Add(source);
+                        player.Outside.Remove(source);
+                        source.Zone = CardZone.FrontLine;
+                        source.Slot = slot;
+                        player.FrontLine.Add(source);
+                        player.FrontLine.Sort((left, right) =>
+                            left.Slot.CompareTo(right.Slot));
+                    }
+
                     state.CompletedEffectSession = null;
                 }
 

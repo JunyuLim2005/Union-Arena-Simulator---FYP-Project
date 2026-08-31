@@ -234,15 +234,26 @@ namespace FYP.UA.MatchCore
     public sealed class AttackEndSourceState
     {
         internal AttackEndSourceState(string sourceInstanceId, PlayerId owner)
+            : this(sourceInstanceId, owner, 0)
+        {
+        }
+
+        internal AttackEndSourceState(
+            string sourceInstanceId,
+            PlayerId owner,
+            long fieldResidencyGeneration)
         {
             SourceInstanceId = sourceInstanceId ?? throw new ArgumentNullException(
                 nameof(sourceInstanceId));
             Owner = owner;
+            FieldResidencyGeneration = fieldResidencyGeneration;
         }
 
         public string SourceInstanceId { get; }
 
         public PlayerId Owner { get; }
+
+        internal long FieldResidencyGeneration { get; }
     }
 
     public sealed class AttackEndQueueState
@@ -294,7 +305,9 @@ namespace FYP.UA.MatchCore
             AttackingPlayer,
             DefendingPlayer,
             remainingSources.Select(item => new AttackEndSourceState(
-                item.SourceInstanceId, item.Owner)))
+                item.SourceInstanceId,
+                item.Owner,
+                item.FieldResidencyGeneration)))
         {
             CurrentSourceInstanceId = CurrentSourceInstanceId
         };
@@ -885,6 +898,11 @@ namespace FYP.UA.MatchCore
             instanceId = pendingSidelinedEffectInstanceIds[0];
             pendingSidelinedEffectInstanceIds.RemoveAt(0);
             return true;
+        }
+
+        internal void ClearPendingSidelinedEffects()
+        {
+            pendingSidelinedEffectInstanceIds.Clear();
         }
 
         internal void RecordPublicCardReveal(

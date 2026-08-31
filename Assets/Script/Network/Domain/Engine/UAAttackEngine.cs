@@ -316,6 +316,18 @@ namespace FYP.UA.MatchCore
             if (state.PendingAttack != null &&
                 state.AttackStep == AttackStep.AttackEnd)
             {
+                if (state.Outcome != MatchOutcome.InProgress)
+                {
+                    state.PendingEffectSession = null;
+                    state.CompletedEffectSession = null;
+                    state.ClearPendingSidelinedEffects();
+                    state.PendingAttackEndQueue = null;
+                    state.PendingAttack = null;
+                    state.PendingTriggerCheck = null;
+                    state.AttackStep = AttackStep.None;
+                    return;
+                }
+
                 rules.ResolvePostAttackEffects(state);
                 if (state.PendingEffectSession == null &&
                     state.CompletedEffectSession == null &&
@@ -350,14 +362,17 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.PendingDecision);
             }
 
+            if (state.PendingAttackEndQueue != null)
+            {
+                return state.PendingAttack == null ||
+                    state.AttackStep != AttackStep.AttackEnd
+                    ? RuleResult.Reject(RejectReason.InvalidState)
+                    : RuleResult.Reject(RejectReason.PendingDecision);
+            }
+
             if (state.PendingEffectSession != null)
             {
                 return RuleResult.Reject(RejectReason.PendingEffectSession);
-            }
-
-            if (state.PendingAttackEndQueue != null)
-            {
-                return RuleResult.Reject(RejectReason.PendingDecision);
             }
 
             return state.Phase == UAPhase.Attack

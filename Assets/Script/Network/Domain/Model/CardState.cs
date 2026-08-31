@@ -108,6 +108,7 @@ namespace FYP.UA.MatchCore
         private readonly List<CardLayerState> faceDownCards =
             new List<CardLayerState>();
         private CardZone zone;
+        private long fieldResidencyGeneration;
         private string hiddenZoneToken;
 
         public CardState(
@@ -174,6 +175,10 @@ namespace FYP.UA.MatchCore
                     return;
                 }
 
+                if (IsFieldZone(zone) != IsFieldZone(value))
+                {
+                    fieldResidencyGeneration++;
+                }
                 zone = value;
                 hiddenZoneToken = IsHiddenZone(value)
                     ? CreateOpaqueBackToken()
@@ -200,6 +205,9 @@ namespace FYP.UA.MatchCore
             new List<CardModifierState>();
 
         internal string HiddenZoneToken => hiddenZoneToken;
+
+        internal long FieldResidencyGeneration =>
+            fieldResidencyGeneration;
 
         internal void AddRaidLayer(CardState card)
         {
@@ -281,6 +289,7 @@ namespace FYP.UA.MatchCore
             };
 
             clone.raidStack.Clear();
+            clone.fieldResidencyGeneration = fieldResidencyGeneration;
             clone.hiddenZoneToken = hiddenZoneToken;
             foreach (CardLayerState layer in raidStack)
             {
@@ -422,6 +431,12 @@ namespace FYP.UA.MatchCore
             return value == CardZone.Deck ||
                 value == CardZone.Hand ||
                 value == CardZone.Life;
+        }
+
+        private static bool IsFieldZone(CardZone value)
+        {
+            return value == CardZone.FrontLine ||
+                value == CardZone.EnergyLine;
         }
 
         private static string CreateOpaqueBackToken()

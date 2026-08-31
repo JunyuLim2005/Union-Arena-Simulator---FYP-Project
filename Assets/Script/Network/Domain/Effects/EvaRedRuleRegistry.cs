@@ -373,7 +373,9 @@ namespace FYP.UA.MatchCore
                         out EvaRedCardRule rule) &&
                         rule.CanTriggerAtAttackEnd(state, card, attack))
                     .Select(card => new AttackEndSourceState(
-                        card.TopInstanceId, owner)))
+                        card.TopInstanceId,
+                        owner,
+                        card.FieldResidencyGeneration)))
                 .ToArray();
         }
 

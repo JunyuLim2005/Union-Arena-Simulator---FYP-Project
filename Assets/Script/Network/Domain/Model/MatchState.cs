@@ -231,6 +231,53 @@ namespace FYP.UA.MatchCore
         }
     }
 
+    public sealed class AttackEndSourceState
+    {
+        internal AttackEndSourceState(string sourceInstanceId, PlayerId owner)
+        {
+            SourceInstanceId = sourceInstanceId ?? throw new ArgumentNullException(
+                nameof(sourceInstanceId));
+            Owner = owner;
+        }
+
+        public string SourceInstanceId { get; }
+
+        public PlayerId Owner { get; }
+    }
+
+    public sealed class AttackEndQueueState
+    {
+        private readonly List<AttackEndSourceState> remainingSources;
+
+        internal AttackEndQueueState(
+            PlayerId attackingPlayer,
+            PlayerId defendingPlayer,
+            IEnumerable<AttackEndSourceState> sources)
+        {
+            AttackingPlayer = attackingPlayer;
+            DefendingPlayer = defendingPlayer;
+            remainingSources = sources.ToList();
+        }
+
+        public PlayerId AttackingPlayer { get; }
+
+        public PlayerId DefendingPlayer { get; }
+
+        public IReadOnlyList<AttackEndSourceState> RemainingSources =>
+            remainingSources;
+
+        public string CurrentSourceInstanceId { get; internal set; }
+
+        internal AttackEndQueueState DeepClone() => new(
+            AttackingPlayer,
+            DefendingPlayer,
+            remainingSources.Select(item => new AttackEndSourceState(
+                item.SourceInstanceId, item.Owner)))
+        {
+            CurrentSourceInstanceId = CurrentSourceInstanceId
+        };
+    }
+
     public sealed class TriggerCheckState
     {
         private readonly List<string> revealedInstanceIds;
@@ -575,6 +622,8 @@ namespace FYP.UA.MatchCore
 
         public PendingAttackState PendingAttack { get; internal set; }
 
+        public AttackEndQueueState PendingAttackEndQueue { get; internal set; }
+
         public string PendingAttackEndEffectInstanceId
         {
             get;
@@ -660,6 +709,7 @@ namespace FYP.UA.MatchCore
                 CompletedEffectSession =
                     CompletedEffectSession?.DeepClone(),
                 PendingAttack = PendingAttack?.DeepClone(),
+                PendingAttackEndQueue = PendingAttackEndQueue?.DeepClone(),
                 PendingAttackEndEffectInstanceId =
                     PendingAttackEndEffectInstanceId,
                 PendingTriggerCheck = PendingTriggerCheck?.DeepClone()
@@ -721,6 +771,7 @@ namespace FYP.UA.MatchCore
             CompletedEffectSession =
                 source.CompletedEffectSession?.DeepClone();
             PendingAttack = source.PendingAttack?.DeepClone();
+            PendingAttackEndQueue = source.PendingAttackEndQueue?.DeepClone();
             PendingAttackEndEffectInstanceId =
                 source.PendingAttackEndEffectInstanceId;
             PendingTriggerCheck = source.PendingTriggerCheck?.DeepClone();

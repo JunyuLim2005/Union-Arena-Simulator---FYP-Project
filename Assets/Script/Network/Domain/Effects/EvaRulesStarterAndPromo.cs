@@ -430,6 +430,14 @@ namespace FYP.UA.MatchCore
                 card.FaceDownCards.Count < 4;
         }
 
+        internal override bool CanTriggerAtAttackEnd(
+            MatchState state,
+            CardState source,
+            PendingAttackState attack)
+        {
+            return source.FaceDownCards.Count > 0;
+        }
+
         internal override RuleResult OnPlayed(
             MatchState state,
             PlayerId actor,

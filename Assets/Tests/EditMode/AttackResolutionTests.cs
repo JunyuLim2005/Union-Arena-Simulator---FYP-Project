@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using FYP.UA.MatchCore.Tests.Fixtures;
@@ -10,6 +11,72 @@ namespace FYP.UA.MatchCore.Tests
     {
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
+
+        [Test]
+        public void AttackEndQueueCloneAndCommitDeepCopySources()
+        {
+            MatchState state = StateReadyForAttackEnd();
+            state.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0),
+                new PlayerId(1),
+                new[]
+                {
+                    new AttackEndSourceState("queue-source", new PlayerId(0))
+                })
+            {
+                CurrentSourceInstanceId = "queue-source"
+            };
+
+            MatchState clone = state.DeepClone();
+            clone.PendingAttackEndQueue.CurrentSourceInstanceId =
+                "clone-source";
+
+            Assert.That(clone.PendingAttackEndQueue,
+                Is.Not.SameAs(state.PendingAttackEndQueue));
+            Assert.That(clone.PendingAttackEndQueue.RemainingSources[0],
+                Is.Not.SameAs(state.PendingAttackEndQueue.RemainingSources[0]));
+            Assert.That(state.PendingAttackEndQueue.CurrentSourceInstanceId,
+                Is.EqualTo("queue-source"));
+
+            MatchState committed = StateReadyForAttackEnd();
+            committed.CommitFrom(clone);
+            clone.PendingAttackEndQueue.CurrentSourceInstanceId =
+                "changed-after-commit";
+
+            Assert.That(committed.PendingAttackEndQueue,
+                Is.Not.SameAs(clone.PendingAttackEndQueue));
+            Assert.That(committed.PendingAttackEndQueue.RemainingSources[0],
+                Is.Not.SameAs(clone.PendingAttackEndQueue.RemainingSources[0]));
+            Assert.That(committed.PendingAttackEndQueue.CurrentSourceInstanceId,
+                Is.EqualTo("clone-source"));
+        }
+
+        [Test]
+        public void AttackEndDiscoveryScansBothPlayersFrontAndEnergyLines()
+        {
+            var registry = new EvaRedRuleRegistry(new EvaRedCardRule[]
+            {
+                new AttackEndProbeRule()
+            });
+            MatchState state = StateReadyForAttackEnd();
+            AddAttackEndCard(state.Player(0).FrontLine, "p0-front", 0,
+                CardZone.FrontLine);
+            AddAttackEndCard(state.Player(0).EnergyLine, "p0-energy", 0,
+                CardZone.EnergyLine);
+            AddAttackEndCard(state.Player(1).FrontLine, "p1-front", 1,
+                CardZone.FrontLine);
+            AddAttackEndCard(state.Player(1).EnergyLine, "p1-energy", 1,
+                CardZone.EnergyLine);
+
+            IReadOnlyList<AttackEndSourceState> sources =
+                registry.FindAttackEndSources(state, state.PendingAttack);
+
+            Assert.That(sources.Select(item => item.SourceInstanceId),
+                Is.EqualTo(new[]
+                {
+                    "p0-front", "p0-energy", "p1-front", "p1-energy"
+                }));
+        }
 
         [Test]
         public void PendingAttackCloneCopiesReservationWithoutSharingItsList()
@@ -870,6 +937,18 @@ namespace FYP.UA.MatchCore.Tests
             return state;
         }
 
+        private static MatchState StateReadyForAttackEnd()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "attack-end-attacker", 3000);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            SetProperty(state, nameof(MatchState.AttackStep),
+                AttackStep.AttackEnd);
+            return state;
+        }
+
         private static MatchState BlockedState(
             bool attackerWins,
             int impact)
@@ -1069,6 +1148,29 @@ namespace FYP.UA.MatchCore.Tests
             return card;
         }
 
+        private static void AddAttackEndCard(
+            List<CardState> line,
+            string instanceId,
+            int owner,
+            CardZone zone)
+        {
+            var card = new CardState(instanceId, new CardDefinition(
+                AttackEndProbeRule.ProbeCardId,
+                CardType.Character,
+                1000,
+                0,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty), new PlayerId(owner), zone)
+            {
+                Slot = line.Count
+            };
+            line.Add(card);
+        }
+
         private CommandResult Process(
             MatchState state,
             PlayerId actor,
@@ -1183,6 +1285,23 @@ namespace FYP.UA.MatchCore.Tests
                     name,
                     BindingFlags.Instance | BindingFlags.Public)
                 .SetValue(target, value);
+        }
+
+        private sealed class AttackEndProbeRule : EvaRedCardRule
+        {
+            internal const string ProbeCardId = "TEST/ATTACK-END-PROBE";
+
+            internal AttackEndProbeRule() : base(ProbeCardId)
+            {
+            }
+
+            internal override bool CanTriggerAtAttackEnd(
+                MatchState state,
+                CardState source,
+                PendingAttackState attack)
+            {
+                return true;
+            }
         }
     }
 }

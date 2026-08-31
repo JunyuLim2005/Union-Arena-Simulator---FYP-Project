@@ -92,6 +92,14 @@ namespace FYP.UA.MatchCore
             return true;
         }
 
+        internal virtual bool CanTriggerAtAttackEnd(
+            MatchState state,
+            CardState source,
+            PendingAttackState attack)
+        {
+            return false;
+        }
+
         internal virtual RuleResult OnAttackEnd(
             MatchState state,
             CardState attacker)
@@ -352,6 +360,38 @@ namespace FYP.UA.MatchCore
                     out EvaRedCardRule rule)
                 ? rule.OnWhenAttacking(state, attacker)
                 : RuleResult.Accept();
+        }
+
+        internal IReadOnlyList<AttackEndSourceState> FindAttackEndSources(
+            MatchState state,
+            PendingAttackState attack)
+        {
+            return new[] { attack.AttackingPlayer, attack.DefendingPlayer }
+                .SelectMany(owner => state.Player(owner).FrontLine
+                    .Concat(state.Player(owner).EnergyLine)
+                    .Where(card => TryGetRule(card.TopDefinition.CardId,
+                        out EvaRedCardRule rule) &&
+                        rule.CanTriggerAtAttackEnd(state, card, attack))
+                    .Select(card => new AttackEndSourceState(
+                        card.TopInstanceId, owner)))
+                .ToArray();
+        }
+
+        internal RuleResult ActivateAttackEnd(
+            MatchState state,
+            string sourceInstanceId)
+        {
+            CardState source = string.IsNullOrWhiteSpace(sourceInstanceId)
+                ? null
+                : EvaRuleCards.FindAny(state, sourceInstanceId);
+            if (source == null || !TryGetRule(
+                    source.TopDefinition.CardId,
+                    out EvaRedCardRule rule))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            return rule.OnAttackEnd(state, source);
         }
 
         internal RuleResult ResolveCompletedEffect(MatchState state)

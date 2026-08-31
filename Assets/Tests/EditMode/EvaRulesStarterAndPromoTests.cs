@@ -744,6 +744,32 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void Eva079IsAttackEndEligibleOnlyWithFaceDownAttachments()
+        {
+            EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
+            MatchState state = CreateAttackState();
+            CardState attacker = AddFront(state.Player(0), Synthetic(
+                "079-eligibility-attacker", "attacker", 1000));
+            CardState eva079 = AddFront(state.Player(0), NewCard(
+                "079-eligibility-source", Eva079Promo, new PlayerId(0),
+                CardZone.FrontLine));
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            state.AttackStep = AttackStep.AttackEnd;
+
+            Assert.That(registry.FindAttackEndSources(state,
+                state.PendingAttack), Is.Empty);
+
+            CardState attachment = NewCard("079-eligibility-attachment",
+                Eva069, new PlayerId(0), CardZone.Outside);
+            Attach(eva079, attachment);
+
+            Assert.That(registry.FindAttackEndSources(state,
+                    state.PendingAttack).Select(item => item.SourceInstanceId),
+                Is.EqualTo(new[] { eva079.TopInstanceId }));
+        }
+
+        [Test]
         public void PendingAttackEndEffectMustMatchTheEndedPendingAttack()
         {
             MatchState noAttack = CreateAttackState();

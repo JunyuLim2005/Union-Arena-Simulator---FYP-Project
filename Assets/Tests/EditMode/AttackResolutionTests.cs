@@ -79,6 +79,233 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void NoAttackEndSourcesReturnsToActionableAttackPhase()
+        {
+            var registry = new EvaRedRuleRegistry(
+                Array.Empty<EvaRedCardRule>());
+            var attackEnd = new UAAttackEndEngine(registry);
+            MatchState state = StateReadyForAttackEnd();
+
+            RuleResult result = attackEnd.Begin(state);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+        }
+
+        [Test]
+        public void SameOwnerChoosesSourceBeforeActivationConfirmation()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("first", 0),
+                ("second", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+
+            attackEnd.Begin(state);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UAAttackEndEngine.SourceSelectionRuleId));
+            Assert.That(state.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EqualTo(new[] { "first", "second" }));
+        }
+
+        [Test]
+        public void DefenderSourcesWaitUntilAttackerSourcesFinish()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("attacker-owner", 0),
+                ("defender-owner", 1));
+            var attackEnd = new UAAttackEndEngine(registry);
+            attackEnd.Begin(state);
+
+            ResolveActivation(attackEnd, state, yes: false);
+
+            Assert.That(state.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo("defender-owner"));
+        }
+
+        [Test]
+        public void YesActivatesAttackEndSourceExactlyOnce()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("confirmed", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            attackEnd.Begin(state);
+
+            ResolveActivation(attackEnd, state, yes: true);
+            attackEnd.Resume(state);
+
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { "confirmed" }));
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+        }
+
+        [Test]
+        public void NoSkipsAttackEndSource()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("declined", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            attackEnd.Begin(state);
+
+            ResolveActivation(attackEnd, state, yes: false);
+
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NestedEffectCompletionOrCancellationResumesAttackEndQueue(
+            bool cancelNested)
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                (AttackEndProbeRule.NestedSourceId, 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            var sessions = new EffectSessionEngine();
+            attackEnd.Begin(state);
+
+            ResolveActivation(attackEnd, state, yes: true);
+
+            Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(AttackEndProbeRule.NestedRuleId));
+            EffectSessionState nested = state.PendingEffectSession;
+            RuleResult completed = cancelNested
+                ? sessions.CancelOptionalChoice(
+                    state, nested.Owner, nested.Id)
+                : sessions.ChooseOption(
+                    state,
+                    nested.Owner,
+                    nested.Id,
+                    nested.CandidateTokens.Single());
+            Assert.That(completed.Accepted, Is.True);
+            Assert.That(registry.ResolveCompletedEffect(state).Accepted,
+                Is.True);
+
+            attackEnd.Resume(state);
+
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { AttackEndProbeRule.NestedSourceId }));
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingAttack, Is.Null);
+        }
+
+        [Test]
+        public void FrozenSourceThatLeftBothLinesIsSkipped()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("departed", 0),
+                ("remaining", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            var sessions = new EffectSessionEngine();
+            attackEnd.Begin(state);
+            EffectSessionState selection = state.PendingEffectSession;
+            int departedIndex = selection.CandidateInstanceIds
+                .ToList().IndexOf("departed");
+            CardState departed = state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "departed");
+            state.Player(0).FrontLine.Remove(departed);
+            departed.Zone = CardZone.Outside;
+            departed.Slot = -1;
+            state.Player(0).Outside.Add(departed);
+
+            Assert.That(sessions.ChooseCards(
+                state,
+                selection.Owner,
+                selection.Id,
+                new[] { selection.CandidateTokens[departedIndex] }).Accepted,
+                Is.True);
+            Assert.That(attackEnd.TryResolveSystemSession(
+                state, out RuleResult resolved), Is.True);
+
+            Assert.That(resolved.Accepted, Is.True);
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(state.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo("remaining"));
+        }
+
+        [Test]
+        public void CardEnteringAfterAttackEndBeginsIsAbsentFromFrozenQueue()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("initial", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            attackEnd.Begin(state);
+            AddAttackEndCard(
+                state.Player(0).EnergyLine,
+                "late-entry",
+                0,
+                CardZone.EnergyLine);
+
+            ResolveActivation(attackEnd, state, yes: false);
+
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingEffectSession, Is.Null);
+        }
+
+        [Test]
+        public void QueueCompletionPermitsSecondDeclareAttack()
+        {
+            var registry = new EvaRedRuleRegistry(
+                Array.Empty<EvaRedCardRule>());
+            var attackEnd = new UAAttackEndEngine(registry);
+            var attacks = new UAAttackEngine(registry);
+            MatchState state = StateReadyForAttackEnd();
+            CardState second = AddFrontCharacter(
+                state, 0, "second-attacker", 3000);
+            ReplaceLifeWithNoTriggers(state, 1, 4);
+            attackEnd.Begin(state);
+
+            RuleResult result = attacks.DeclareAttack(
+                state, new PlayerId(0), second.TopInstanceId);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingAttack.AttackerInstanceId,
+                Is.EqualTo(second.TopInstanceId));
+            Assert.That(state.AttackStep,
+                Is.EqualTo(AttackStep.SelectingInitialLife));
+        }
+
+        [Test]
         public void PendingAttackCloneCopiesReservationWithoutSharingItsList()
         {
             MatchState state = BattleState();
@@ -302,7 +529,8 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(0).FrontLine, Is.Empty);
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
             Assert.That(state.PendingEffectSession, Is.Null);
         }
 
@@ -560,7 +788,8 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Contain(attacker.TopInstanceId));
             Assert.That(state.Player(0).Outside.Select(card => card.TopInstanceId),
                 Has.None.EqualTo(attacker.TopInstanceId));
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
         }
 
         [Test]
@@ -588,15 +817,17 @@ namespace FYP.UA.MatchCore.Tests
             int impact)
         {
             MatchState state = BlockedState(attackerWins, impact);
-            string reserved = state.PendingAttack.ReservedLifeInstanceIds.Single();
+            PendingAttackState attack = state.PendingAttack;
+            string reserved = attack.ReservedLifeInstanceIds.Single();
 
             new UAAttackEngine().ResolveBattle(state);
 
             Assert.That(state.Player(1).Life.Any(card =>
                 card.TopInstanceId == reserved), Is.True);
             Assert.That(state.Player(1).RevealedLife, Is.Empty);
-            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(attack.ReservedLifeInstanceIds, Is.Empty);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
         }
 
         [Test]
@@ -606,17 +837,19 @@ namespace FYP.UA.MatchCore.Tests
                 impact: 3,
                 reservedCount: 1,
                 nullifyImpact: true);
-            string reserved = state.PendingAttack.ReservedLifeInstanceIds.Single();
+            PendingAttackState attack = state.PendingAttack;
+            string reserved = attack.ReservedLifeInstanceIds.Single();
 
             new UAAttackEngine().ResolveBattle(state);
 
-            Assert.That(state.PendingAttack.EffectiveImpactTargetCount,
+            Assert.That(attack.EffectiveImpactTargetCount,
                 Is.EqualTo(0));
             Assert.That(state.Player(1).Life.Any(card =>
                 card.TopInstanceId == reserved), Is.True);
             Assert.That(state.Player(1).RevealedLife, Is.Empty);
-            Assert.That(state.PendingAttack.ReservedLifeInstanceIds, Is.Empty);
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(attack.ReservedLifeInstanceIds, Is.Empty);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
         }
 
         [TestCase(3, 1, AttackStep.AdjustingImpactLife, 2)]
@@ -738,7 +971,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Player(1).Life, Is.Empty);
             Assert.That(state.Player(1).RevealedLife, Is.Empty,
                 "non-trigger life cards finish their check immediately");
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
         }
 
@@ -809,7 +1043,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(opaque.Accepted, Is.True);
             Assert.That(state.Player(1).Life, Is.Empty);
             Assert.That(state.Player(1).RevealedLife, Is.Empty);
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
         }
 
         [Test]
@@ -947,6 +1182,52 @@ namespace FYP.UA.MatchCore.Tests
             SetProperty(state, nameof(MatchState.AttackStep),
                 AttackStep.AttackEnd);
             return state;
+        }
+
+        private static MatchState StateWithAttackEndSources(
+            out AttackEndProbeRule rule,
+            out EvaRedRuleRegistry registry,
+            params (string InstanceId, int Owner)[] sources)
+        {
+            rule = new AttackEndProbeRule();
+            registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            MatchState state = StateReadyForAttackEnd();
+            foreach ((string instanceId, int owner) in sources)
+            {
+                AddAttackEndCard(
+                    state.Player(owner).FrontLine,
+                    instanceId,
+                    owner,
+                    CardZone.FrontLine);
+            }
+
+            return state;
+        }
+
+        private static void ResolveActivation(
+            UAAttackEndEngine attackEnd,
+            MatchState state,
+            bool yes)
+        {
+            var sessions = new EffectSessionEngine();
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(session.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            RuleResult selected = yes
+                ? sessions.ChooseOption(
+                    state,
+                    session.Owner,
+                    session.Id,
+                    session.CandidateTokens.Single())
+                : sessions.CancelOptionalChoice(
+                    state,
+                    session.Owner,
+                    session.Id);
+            Assert.That(selected.Accepted, Is.True);
+            Assert.That(attackEnd.TryResolveSystemSession(
+                state, out RuleResult resolved), Is.True);
+            Assert.That(resolved.Accepted, Is.True);
         }
 
         private static MatchState BlockedState(
@@ -1290,6 +1571,11 @@ namespace FYP.UA.MatchCore.Tests
         private sealed class AttackEndProbeRule : EvaRedCardRule
         {
             internal const string ProbeCardId = "TEST/ATTACK-END-PROBE";
+            internal const string NestedSourceId = "nested-source";
+            internal const string NestedRuleId = "test.attack-end.nested";
+
+            internal List<string> ActivatedSourceIds { get; } =
+                new List<string>();
 
             internal AttackEndProbeRule() : base(ProbeCardId)
             {
@@ -1301,6 +1587,35 @@ namespace FYP.UA.MatchCore.Tests
                 PendingAttackState attack)
             {
                 return true;
+            }
+
+            internal override RuleResult OnAttackEnd(
+                MatchState state,
+                CardState source)
+            {
+                ActivatedSourceIds.Add(source.TopInstanceId);
+                return source.TopInstanceId == NestedSourceId
+                    ? EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
+                        NestedRuleId,
+                        source.TopInstanceId,
+                        source.Owner,
+                        EffectChoiceStepDefinition.ChooseOption(
+                            "nested", true, new[] { "yes" })))
+                    : RuleResult.Accept();
+            }
+
+            internal override RuleResult ResolveCompletedEffect(
+                MatchState state,
+                EffectSessionResolutionState resolution,
+                out bool handled)
+            {
+                handled = resolution.RuleId == NestedRuleId;
+                if (handled)
+                {
+                    state.CompletedEffectSession = null;
+                }
+
+                return RuleResult.Accept();
             }
         }
     }

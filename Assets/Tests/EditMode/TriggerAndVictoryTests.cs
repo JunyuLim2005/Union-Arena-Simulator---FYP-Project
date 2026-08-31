@@ -64,7 +64,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
             Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
                 Does.Contain(finalId));
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
         }
 
         [Test]
@@ -138,7 +139,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
             Assert.That(state.WinnerPlayer, Is.EqualTo(new PlayerId(0)));
-            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.AttackEnd));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
         }
 
         [Test]

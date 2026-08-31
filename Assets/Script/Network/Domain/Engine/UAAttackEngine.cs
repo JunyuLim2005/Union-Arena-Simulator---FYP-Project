@@ -7,6 +7,7 @@ namespace FYP.UA.MatchCore
     public sealed class UAAttackEngine
     {
         private readonly EvaRedRuleRegistry rules;
+        private readonly UAAttackEndEngine attackEndEngine;
 
         public UAAttackEngine()
             : this(EvaRedRuleRegistry.Shared)
@@ -17,6 +18,7 @@ namespace FYP.UA.MatchCore
         {
             this.rules = rules ?? throw new ArgumentNullException(
                 nameof(rules));
+            attackEndEngine = new UAAttackEndEngine(rules);
         }
 
         public RuleResult DeclareAttack(
@@ -297,10 +299,6 @@ namespace FYP.UA.MatchCore
             state.PendingEffectSession = null;
             state.PendingTriggerCheck = null;
             state.AttackStep = AttackStep.AttackEnd;
-            state.PendingAttackEndEffectInstanceId =
-                state.Outcome == MatchOutcome.InProgress
-                    ? state.PendingAttack?.AttackerInstanceId
-                    : null;
             if (deferred != null)
             {
                 state.PendingEffectSession = deferred;
@@ -319,6 +317,12 @@ namespace FYP.UA.MatchCore
                 state.AttackStep == AttackStep.AttackEnd)
             {
                 rules.ResolvePostAttackEffects(state);
+                if (state.PendingEffectSession == null &&
+                    state.CompletedEffectSession == null &&
+                    state.PendingAttackEndQueue == null)
+                {
+                    attackEndEngine.Begin(state);
+                }
             }
         }
 
@@ -349,6 +353,11 @@ namespace FYP.UA.MatchCore
             if (state.PendingEffectSession != null)
             {
                 return RuleResult.Reject(RejectReason.PendingEffectSession);
+            }
+
+            if (state.PendingAttackEndQueue != null)
+            {
+                return RuleResult.Reject(RejectReason.PendingDecision);
             }
 
             return state.Phase == UAPhase.Attack

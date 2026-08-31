@@ -38,6 +38,12 @@ namespace FYP.UA.MatchCore
                     RejectReason.PendingEffectSession);
             }
 
+            if (state.PendingAttackEndQueue != null)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.PendingDecision);
+            }
+
             switch (state.Phase)
             {
                 case UAPhase.Start:

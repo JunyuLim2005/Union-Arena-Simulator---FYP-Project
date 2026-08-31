@@ -405,6 +405,8 @@ namespace FYP.UA.MatchCore.Tests
                 new ChooseCardsCommand(discard.Id, Array.Empty<string>()))
                 .Accepted, Is.True);
 
+            ConfirmAttackEndActivation(state, "sequence-confirm");
+
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.079.attack-end.return"));
         }
@@ -510,6 +512,7 @@ namespace FYP.UA.MatchCore.Tests
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
             Assert.That(state.Player(1).FrontLine, Has.Count.EqualTo(1));
+            ConfirmAttackEndActivation(state, "079-no-bonus-confirm");
             Assert.That(state.PendingEffectSession, Is.Not.Null,
                 "attack-end attachment recovery is the only pending input");
             Assert.That(state.PendingEffectSession.RuleId,
@@ -566,6 +569,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(Process(state, 0, "079-return-life",
                 new SelectLifeCardsCommand(life.Id,
                     new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+
+            ConfirmAttackEndActivation(state, "079-return-confirm");
 
             EffectSessionState recover = state.PendingEffectSession;
             Assert.That(recover.RuleId,
@@ -770,12 +775,19 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void PendingAttackEndEffectMustMatchTheEndedPendingAttack()
+        public void PendingAttackEndQueueMustMatchTheEndedPendingAttack()
         {
             MatchState noAttack = CreateAttackState();
             CardState real = AddFront(noAttack.Player(0),
                 Synthetic("attack-end-real", "real", 1000));
-            noAttack.PendingAttackEndEffectInstanceId = real.TopInstanceId;
+            noAttack.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0),
+                new PlayerId(1),
+                new[]
+                {
+                    new AttackEndSourceState(
+                        real.TopInstanceId, new PlayerId(0))
+                });
             Assert.Throws<InvalidOperationException>(() =>
                 MatchStateInvariantValidator.AssertValid(noAttack));
 
@@ -785,8 +797,14 @@ namespace FYP.UA.MatchCore.Tests
             wrongStep.PendingAttack = new PendingAttackState(
                 new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
             wrongStep.AttackStep = AttackStep.AwaitingBlock;
-            wrongStep.PendingAttackEndEffectInstanceId =
-                attacker.TopInstanceId;
+            wrongStep.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0),
+                new PlayerId(1),
+                new[]
+                {
+                    new AttackEndSourceState(
+                        attacker.TopInstanceId, new PlayerId(0))
+                });
             Assert.Throws<InvalidOperationException>(() =>
                 MatchStateInvariantValidator.AssertValid(wrongStep));
 
@@ -798,7 +816,14 @@ namespace FYP.UA.MatchCore.Tests
             mismatch.PendingAttack = new PendingAttackState(
                 new PlayerId(0), new PlayerId(1), expected.TopInstanceId);
             mismatch.AttackStep = AttackStep.AttackEnd;
-            mismatch.PendingAttackEndEffectInstanceId = other.TopInstanceId;
+            mismatch.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(1),
+                new PlayerId(0),
+                new[]
+                {
+                    new AttackEndSourceState(
+                        other.TopInstanceId, new PlayerId(1))
+                });
             Assert.Throws<InvalidOperationException>(() =>
                 MatchStateInvariantValidator.AssertValid(mismatch));
         }
@@ -810,7 +835,14 @@ namespace FYP.UA.MatchCore.Tests
             CardState attacker = AddFront(state.Player(0),
                 Synthetic("attack-end-atomic", "attacker", 1000));
             AddLife(state.Player(1), 1);
-            state.PendingAttackEndEffectInstanceId = attacker.TopInstanceId;
+            state.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0),
+                new PlayerId(1),
+                new[]
+                {
+                    new AttackEndSourceState(
+                        attacker.TopInstanceId, new PlayerId(0))
+                });
             string before = CanonicalStateWriter.Write(state);
 
             CommandResult result = Process(state, 0,
@@ -818,7 +850,8 @@ namespace FYP.UA.MatchCore.Tests
                 new DeclareAttackCommand(attacker.TopInstanceId));
 
             Assert.That(result.Accepted, Is.False);
-            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(result.Reason,
+                Is.EqualTo(RejectReason.PendingDecision));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
@@ -875,8 +908,28 @@ namespace FYP.UA.MatchCore.Tests
                 attacker.TopInstanceId,
                 new SelectLifeCardsCommand(life.Id,
                     new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+            ConfirmAttackEndActivation(
+                state,
+                "079-confirm-" + attacker.TopInstanceId);
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.079.attack-end.return"));
+        }
+
+        private static void ConfirmAttackEndActivation(
+            MatchState state,
+            string actionId)
+        {
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(Process(
+                state,
+                activation.Owner.Value,
+                actionId,
+                new ChooseOptionCommand(
+                    activation.Id,
+                    activation.CandidateTokens.Single())).Accepted,
+                Is.True);
         }
 
         private static void OpenBlockerSelection(

@@ -493,18 +493,6 @@ namespace FYP.UA.MatchCore
                     return;
                 }
             }
-
-            string attackEndId = state.PendingAttackEndEffectInstanceId;
-            state.PendingAttackEndEffectInstanceId = null;
-            CardState attacker = string.IsNullOrEmpty(attackEndId)
-                ? null
-                : EvaRuleCards.FindAny(state, attackEndId);
-            if (attacker != null && TryGetRule(
-                    attacker.TopDefinition.CardId,
-                    out EvaRedCardRule attackEndRule))
-            {
-                attackEndRule.OnAttackEnd(state, attacker);
-            }
         }
 
         internal bool HasKeyword(CardState card, Keyword keyword)

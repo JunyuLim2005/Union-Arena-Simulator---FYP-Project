@@ -414,6 +414,56 @@ namespace FYP.UA.MatchCore.Tests
                 RejectReason.PendingDecision);
         }
 
+        [TestCase(false, RejectReason.PendingDecision)]
+        [TestCase(true, RejectReason.PendingEffectSession)]
+        public void AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(
+            bool openSystemSession,
+            RejectReason expectedReason)
+        {
+            MatchState state = CreateMainPhaseMatch();
+            Assert.That(UAPhaseEngine.Advance(
+                state, state.ActivePlayer).Accepted, Is.True);
+            CardState source = state.Player(0).Hand
+                .Concat(state.Player(0).Deck)
+                .First();
+            state.Player(0).Hand.Remove(source);
+            state.Player(0).Deck.Remove(source);
+            source.Zone = CardZone.FrontLine;
+            source.Slot = 0;
+            state.Player(0).FrontLine.Add(source);
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), source.TopInstanceId);
+            state.AttackStep = AttackStep.AttackEnd;
+            state.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0),
+                new PlayerId(1),
+                new[]
+                {
+                    new AttackEndSourceState(
+                        source.TopInstanceId, new PlayerId(0))
+                });
+            if (openSystemSession)
+            {
+                Assert.That(new EffectSessionEngine().OpenChoice(
+                    state,
+                    new EffectChoiceRequest(
+                        UAAttackEndEngine.ActivationRuleId,
+                        source.TopInstanceId,
+                        new PlayerId(0),
+                        EffectChoiceStepDefinition.ChooseOption(
+                            "activate", true, new[] { "yes" }))).Accepted,
+                    Is.True);
+            }
+
+            PhaseAdvanceResult result = UAPhaseEngine.Advance(
+                state, state.ActivePlayer);
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(expectedReason));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
+            Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
+        }
+
         [Test]
         public void PendingSessionMismatchLeavesCanonicalStateByteEquivalent()
         {
@@ -614,8 +664,26 @@ namespace FYP.UA.MatchCore.Tests
             Add(writer, state.ProcessedActionIds);
             Add(writer, state.DoubleBlockUsedInstanceIds);
             Add(writer, state.PendingSidelinedEffectInstanceIds);
-            Add(writer, state.PendingAttackEndEffectInstanceId ??
-                "no-attack-end-effect");
+            if (state.PendingAttackEndQueue == null)
+            {
+                Add(writer, "no-attack-end-queue");
+            }
+            else
+            {
+                Add(writer,
+                    state.PendingAttackEndQueue.AttackingPlayer.Value);
+                Add(writer,
+                    state.PendingAttackEndQueue.DefendingPlayer.Value);
+                Add(writer,
+                    state.PendingAttackEndQueue.CurrentSourceInstanceId ??
+                    "no-current-attack-end-source");
+                foreach (AttackEndSourceState source in
+                    state.PendingAttackEndQueue.RemainingSources)
+                {
+                    Add(writer, source.SourceInstanceId);
+                    Add(writer, source.Owner.Value);
+                }
+            }
 
             if (state.PendingDecision == null)
             {

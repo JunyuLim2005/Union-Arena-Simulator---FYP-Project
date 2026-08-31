@@ -268,6 +268,28 @@ namespace FYP.UA.MatchCore
 
         public string CurrentSourceInstanceId { get; internal set; }
 
+        internal bool RemoveSource(string sourceInstanceId)
+        {
+            int index = remainingSources.FindIndex(item => string.Equals(
+                item.SourceInstanceId,
+                sourceInstanceId,
+                StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return false;
+            }
+
+            remainingSources.RemoveAt(index);
+            if (string.Equals(
+                CurrentSourceInstanceId,
+                sourceInstanceId,
+                StringComparison.Ordinal))
+            {
+                CurrentSourceInstanceId = null;
+            }
+            return true;
+        }
+
         internal AttackEndQueueState DeepClone() => new(
             AttackingPlayer,
             DefendingPlayer,
@@ -624,12 +646,6 @@ namespace FYP.UA.MatchCore
 
         public AttackEndQueueState PendingAttackEndQueue { get; internal set; }
 
-        public string PendingAttackEndEffectInstanceId
-        {
-            get;
-            internal set;
-        }
-
         public TriggerCheckState PendingTriggerCheck { get; internal set; }
 
         public List<TimedEffectState> TimedEffects { get; } =
@@ -710,8 +726,6 @@ namespace FYP.UA.MatchCore
                     CompletedEffectSession?.DeepClone(),
                 PendingAttack = PendingAttack?.DeepClone(),
                 PendingAttackEndQueue = PendingAttackEndQueue?.DeepClone(),
-                PendingAttackEndEffectInstanceId =
-                    PendingAttackEndEffectInstanceId,
                 PendingTriggerCheck = PendingTriggerCheck?.DeepClone()
             };
 
@@ -772,8 +786,6 @@ namespace FYP.UA.MatchCore
                 source.CompletedEffectSession?.DeepClone();
             PendingAttack = source.PendingAttack?.DeepClone();
             PendingAttackEndQueue = source.PendingAttackEndQueue?.DeepClone();
-            PendingAttackEndEffectInstanceId =
-                source.PendingAttackEndEffectInstanceId;
             PendingTriggerCheck = source.PendingTriggerCheck?.DeepClone();
 
             CopyPlayer(players[0], source.players[0]);

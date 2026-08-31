@@ -11,6 +11,7 @@ namespace FYP.UA.MatchCore
         private static readonly EffectSessionEngine EffectEngine =
             new EffectSessionEngine();
         private readonly UAAttackEngine attackEngine;
+        private readonly UAAttackEndEngine attackEndEngine;
         private readonly EvaRedRuleRegistry rules;
 
         public MatchCommandProcessor()
@@ -23,6 +24,7 @@ namespace FYP.UA.MatchCore
             this.rules = rules ?? throw new ArgumentNullException(
                 nameof(rules));
             attackEngine = new UAAttackEngine(rules);
+            attackEndEngine = new UAAttackEndEngine(rules);
         }
 
         public CommandResult Process(
@@ -455,14 +457,23 @@ namespace FYP.UA.MatchCore
 
         private RuleResult ResolveCompletedEffect(MatchState state)
         {
+            if (attackEndEngine.TryResolveSystemSession(
+                state, out RuleResult system))
+            {
+                return system;
+            }
+
             RuleResult result = rules.ResolveCompletedEffect(state);
-            if (!result.Accepted ||
-                state.CompletedEffectSession != null ||
+            if (!result.Accepted || state.CompletedEffectSession != null ||
                 state.PendingEffectSession != null)
             {
                 return result;
             }
 
+            if (state.PendingAttackEndQueue != null)
+            {
+                return attackEndEngine.Resume(state);
+            }
             return attackEngine.AdvancePendingAttack(state);
         }
 
@@ -797,12 +808,49 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "Queued sidelined effect ids must be unique.");
             }
-            if (state.PendingAttackEndEffectInstanceId != null &&
-                string.IsNullOrWhiteSpace(
-                    state.PendingAttackEndEffectInstanceId))
+            AttackEndQueueState attackEndQueue =
+                state.PendingAttackEndQueue;
+            if (attackEndQueue != null &&
+                (state.PendingAttack == null ||
+                 state.AttackStep != AttackStep.AttackEnd ||
+                 attackEndQueue.AttackingPlayer !=
+                    state.PendingAttack.AttackingPlayer ||
+                 attackEndQueue.DefendingPlayer !=
+                    state.PendingAttack.DefendingPlayer ||
+                 attackEndQueue.RemainingSources.Any(item =>
+                    item == null ||
+                    string.IsNullOrWhiteSpace(item.SourceInstanceId) ||
+                    (item.Owner != attackEndQueue.AttackingPlayer &&
+                     item.Owner != attackEndQueue.DefendingPlayer)) ||
+                 attackEndQueue.RemainingSources.Select(item =>
+                        item.SourceInstanceId)
+                    .Distinct(StringComparer.Ordinal).Count() !=
+                    attackEndQueue.RemainingSources.Count ||
+                 (attackEndQueue.RemainingSources.Count == 0 &&
+                  state.PendingEffectSession == null &&
+                  state.CompletedEffectSession == null) ||
+                 (attackEndQueue.CurrentSourceInstanceId != null &&
+                  attackEndQueue.RemainingSources.All(item =>
+                    !string.Equals(
+                        item.SourceInstanceId,
+                        attackEndQueue.CurrentSourceInstanceId,
+                        StringComparison.Ordinal)))))
             {
                 throw new InvalidOperationException(
-                    "A queued attack-end effect id cannot be blank.");
+                    "The attack-end queue must bind to its ended attack.");
+            }
+
+            bool pendingSystemAttackEnd =
+                state.PendingEffectSession != null &&
+                IsAttackEndSystemRule(state.PendingEffectSession.RuleId);
+            bool completedSystemAttackEnd =
+                state.CompletedEffectSession != null &&
+                IsAttackEndSystemRule(state.CompletedEffectSession.RuleId);
+            if ((pendingSystemAttackEnd || completedSystemAttackEnd) &&
+                attackEndQueue == null)
+            {
+                throw new InvalidOperationException(
+                    "Attack-end system sessions require their queue.");
             }
 
             if (state.PublicCardReveals.Any(reveal =>
@@ -883,9 +931,9 @@ namespace FYP.UA.MatchCore
             AssertPlayer(state.Player(1), instanceIds);
             if (state.PendingSidelinedEffectInstanceIds.Any(id =>
                     !instanceIds.Contains(id)) ||
-                (state.PendingAttackEndEffectInstanceId != null &&
-                 !instanceIds.Contains(
-                    state.PendingAttackEndEffectInstanceId)))
+                (attackEndQueue != null &&
+                 attackEndQueue.RemainingSources.Any(item =>
+                    !instanceIds.Contains(item.SourceInstanceId))))
             {
                 throw new InvalidOperationException(
                     "Queued card effects must reference physical cards.");
@@ -934,7 +982,7 @@ namespace FYP.UA.MatchCore
             if (attack == null)
             {
                 if (state.AttackStep != AttackStep.None || trigger != null ||
-                    state.PendingAttackEndEffectInstanceId != null)
+                    state.PendingAttackEndQueue != null)
                 {
                     throw new InvalidOperationException(
                         "Attack substeps require pending attack state.");
@@ -965,19 +1013,6 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "Pending attack state is not canonical.");
             }
-
-
-            if (state.PendingAttackEndEffectInstanceId != null &&
-                (state.AttackStep != AttackStep.AttackEnd ||
-                 !string.Equals(
-                    state.PendingAttackEndEffectInstanceId,
-                    attack.AttackerInstanceId,
-                    StringComparison.Ordinal)))
-            {
-                throw new InvalidOperationException(
-                    "An attack-end effect must bind to the ended attack.");
-            }
-
             if (trigger == null)
             {
                 return;
@@ -1006,6 +1041,18 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "Trigger Check state is not canonical.");
             }
+        }
+
+        private static bool IsAttackEndSystemRule(string ruleId)
+        {
+            return string.Equals(
+                    ruleId,
+                    UAAttackEndEngine.SourceSelectionRuleId,
+                    StringComparison.Ordinal) ||
+                string.Equals(
+                    ruleId,
+                    UAAttackEndEngine.ActivationRuleId,
+                    StringComparison.Ordinal);
         }
 
         private static void AssertZone(

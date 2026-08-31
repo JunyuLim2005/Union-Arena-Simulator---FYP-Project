@@ -810,32 +810,7 @@ namespace FYP.UA.MatchCore
             }
             AttackEndQueueState attackEndQueue =
                 state.PendingAttackEndQueue;
-            if (attackEndQueue != null &&
-                (state.PendingAttack == null ||
-                 state.AttackStep != AttackStep.AttackEnd ||
-                 attackEndQueue.AttackingPlayer !=
-                    state.PendingAttack.AttackingPlayer ||
-                 attackEndQueue.DefendingPlayer !=
-                    state.PendingAttack.DefendingPlayer ||
-                 attackEndQueue.RemainingSources.Any(item =>
-                    item == null ||
-                    string.IsNullOrWhiteSpace(item.SourceInstanceId) ||
-                    item.FieldResidencyGeneration < 0 ||
-                    (item.Owner != attackEndQueue.AttackingPlayer &&
-                     item.Owner != attackEndQueue.DefendingPlayer)) ||
-                 attackEndQueue.RemainingSources.Select(item =>
-                        item.SourceInstanceId)
-                    .Distinct(StringComparer.Ordinal).Count() !=
-                    attackEndQueue.RemainingSources.Count ||
-                 (attackEndQueue.RemainingSources.Count == 0 &&
-                  state.PendingEffectSession == null &&
-                  state.CompletedEffectSession == null) ||
-                 (attackEndQueue.CurrentSourceInstanceId != null &&
-                  attackEndQueue.RemainingSources.All(item =>
-                    !string.Equals(
-                        item.SourceInstanceId,
-                        attackEndQueue.CurrentSourceInstanceId,
-                        StringComparison.Ordinal)))))
+            if (attackEndQueue != null && !attackEndQueue.IsValidFor(state))
             {
                 throw new InvalidOperationException(
                     "The attack-end queue must bind to its ended attack.");

@@ -187,7 +187,7 @@ namespace FYP.UA.MatchCore
                     .ToArray();
         }
 
-        private static void SkipInvalidFrozenSources(MatchState state)
+        private void SkipInvalidFrozenSources(MatchState state)
         {
             AttackEndQueueState queue = state.PendingAttackEndQueue;
             foreach (AttackEndSourceState source in queue.RemainingSources
@@ -198,18 +198,28 @@ namespace FYP.UA.MatchCore
             }
         }
 
-        private static bool IsFrozenSourceValid(
+        private bool IsFrozenSourceValid(
             MatchState state,
             AttackEndSourceState source)
         {
             PlayerMatchState player = state.Player(source.Owner);
-            return player.FrontLine.Concat(player.EnergyLine).Any(card =>
+            bool stillResident = player.FrontLine.Concat(player.EnergyLine)
+                .Any(card =>
                 string.Equals(
                     card.TopInstanceId,
                     source.SourceInstanceId,
                     StringComparison.Ordinal) &&
                 card.FieldResidencyGeneration ==
                     source.FieldResidencyGeneration);
+            return stillResident && state.PendingAttack != null &&
+                rules.FindAttackEndSources(state, state.PendingAttack).Any(
+                    item => string.Equals(
+                        item.SourceInstanceId,
+                        source.SourceInstanceId,
+                        StringComparison.Ordinal) &&
+                    item.Owner == source.Owner &&
+                    item.FieldResidencyGeneration ==
+                        source.FieldResidencyGeneration);
         }
 
         private static RuleResult OpenSourceSelection(

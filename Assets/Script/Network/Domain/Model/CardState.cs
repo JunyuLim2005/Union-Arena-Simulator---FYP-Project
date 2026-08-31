@@ -397,33 +397,41 @@ namespace FYP.UA.MatchCore
                 CardZone destination = index == raidStack.Count - 1
                     ? topZone
                     : CardZone.Outside;
-                cards.Add(new CardState(
-                    layer.InstanceId,
-                    layer.Definition,
-                    layer.Owner,
-                    destination)
-                {
-                    Controller = layer.Controller,
-                    Orientation = CardOrientation.Active,
-                    Slot = -1
-                });
+                cards.Add(CreateSplitCard(
+                    layer,
+                    destination,
+                    layer.Controller));
             }
 
             foreach (CardLayerState layer in faceDownCards)
             {
-                cards.Add(new CardState(
-                    layer.InstanceId,
-                    layer.Definition,
-                    layer.Owner,
-                    CardZone.Outside)
-                {
-                    Controller = layer.Owner,
-                    Orientation = CardOrientation.Active,
-                    Slot = -1
-                });
+                cards.Add(CreateSplitCard(
+                    layer,
+                    CardZone.Outside,
+                    layer.Owner));
             }
 
             return cards;
+        }
+
+        private CardState CreateSplitCard(
+            CardLayerState layer,
+            CardZone destination,
+            PlayerId controller)
+        {
+            var card = new CardState(
+                layer.InstanceId,
+                layer.Definition,
+                layer.Owner,
+                destination)
+            {
+                Controller = controller,
+                Orientation = CardOrientation.Active,
+                Slot = -1
+            };
+            card.fieldResidencyGeneration = fieldResidencyGeneration +
+                (IsFieldZone(Zone) != IsFieldZone(destination) ? 1 : 0);
+            return card;
         }
 
         private static bool IsHiddenZone(CardZone value)

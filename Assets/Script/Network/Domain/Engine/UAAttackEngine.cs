@@ -364,10 +364,9 @@ namespace FYP.UA.MatchCore
 
             if (state.PendingAttackEndQueue != null)
             {
-                return state.PendingAttack == null ||
-                    state.AttackStep != AttackStep.AttackEnd
-                    ? RuleResult.Reject(RejectReason.InvalidState)
-                    : RuleResult.Reject(RejectReason.PendingDecision);
+                return state.PendingAttackEndQueue.IsValidFor(state)
+                    ? RuleResult.Reject(RejectReason.PendingDecision)
+                    : RuleResult.Reject(RejectReason.InvalidState);
             }
 
             if (state.PendingEffectSession != null)

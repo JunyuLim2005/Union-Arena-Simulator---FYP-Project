@@ -301,6 +301,32 @@ namespace FYP.UA.MatchCore
             return true;
         }
 
+        internal bool IsValidFor(MatchState state)
+        {
+            PendingAttackState attack = state?.PendingAttack;
+            return attack != null &&
+                state.AttackStep == AttackStep.AttackEnd &&
+                AttackingPlayer == attack.AttackingPlayer &&
+                DefendingPlayer == attack.DefendingPlayer &&
+                remainingSources.All(item => item != null &&
+                    !string.IsNullOrWhiteSpace(item.SourceInstanceId) &&
+                    item.FieldResidencyGeneration >= 0 &&
+                    (item.Owner == AttackingPlayer ||
+                     item.Owner == DefendingPlayer) &&
+                    ContainsPhysicalInstance(state, item.SourceInstanceId)) &&
+                remainingSources.Select(item => item.SourceInstanceId)
+                    .Distinct(StringComparer.Ordinal).Count() ==
+                    remainingSources.Count &&
+                (remainingSources.Count > 0 ||
+                 state.PendingEffectSession != null ||
+                 state.CompletedEffectSession != null) &&
+                (CurrentSourceInstanceId == null ||
+                 remainingSources.Any(item => string.Equals(
+                    item.SourceInstanceId,
+                    CurrentSourceInstanceId,
+                    StringComparison.Ordinal)));
+        }
+
         internal AttackEndQueueState DeepClone() => new(
             AttackingPlayer,
             DefendingPlayer,
@@ -311,6 +337,25 @@ namespace FYP.UA.MatchCore
         {
             CurrentSourceInstanceId = CurrentSourceInstanceId
         };
+
+        private static bool ContainsPhysicalInstance(
+            MatchState state,
+            string sourceInstanceId)
+        {
+            return state.Players.SelectMany(player => player.Deck
+                    .Concat(player.Hand)
+                    .Concat(player.Life)
+                    .Concat(player.RevealedLife)
+                    .Concat(player.FrontLine)
+                    .Concat(player.EnergyLine)
+                    .Concat(player.Outside)
+                    .Concat(player.Removed))
+                .Any(card => card.RaidStack.Concat(card.FaceDownCards).Any(
+                    layer => string.Equals(
+                        layer.InstanceId,
+                        sourceInstanceId,
+                        StringComparison.Ordinal)));
+        }
     }
 
     public sealed class TriggerCheckState

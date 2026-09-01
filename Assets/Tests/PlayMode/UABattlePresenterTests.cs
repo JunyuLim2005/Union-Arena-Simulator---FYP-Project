@@ -105,6 +105,117 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void CompletedAttackShowsActionableAttackPhaseWithoutAttackEnd()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0),
+                attackStep: AttackStep.None));
+
+            Assert.That(fixture.Status.text, Does.StartWith("Attack Phase"));
+            Assert.That(fixture.Status.text, Does.Not.Contain("AttackEnd"));
+        }
+
+        [UnityTest]
+        public IEnumerator AttackEndActivationUsesEnglishYesNoAndRecovers()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "cardSelectionView", cardView);
+            SetField(effect, "optionSelectionView", optionView);
+            EffectSessionSnapshot activation = CreateCardSession(
+                "attack-end-activation", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot("opaque-yes", null,
+                    "yes"));
+            SetAutoProperty(activation, "RuleId",
+                "system.attack-end.activation");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: activation,
+                attackStep: AttackStep.AttackEnd));
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo("Attack End Effect"));
+            Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
+                Is.EqualTo("Activate this effect?"));
+            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
+                Is.EqualTo("Yes"));
+            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
+                Is.EqualTo("No"));
+            Assert.That(cardView.OpenCount, Is.Zero);
+            Assert.That(optionView.OpenCount, Is.Zero);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: activation,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(fixture.Presenter.GetComponentsInChildren<
+                UAYesNoConfirmationDialog>(true), Has.Length.EqualTo(1));
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
+            Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
+                Is.EqualTo("opaque-yes"));
+
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0),
+                Player(1), UAPhase.Attack, new PlayerId(0),
+                effectSession: activation, attackStep: AttackStep.AttackEnd));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+            Assert.That(commands[1], Is.TypeOf<CancelOptionalChoiceCommand>());
+
+            EffectSessionSnapshot source = CreateCardSession(
+                "attack-end-source", EffectSessionKind.Generic, "source",
+                EffectChoiceKind.Cards, false,
+                new EffectSessionCandidateSnapshot("public-source", "DEF/A",
+                    "A"));
+            SetAutoProperty(source, "RuleId", "system.attack-end.source");
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: source,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(cardView.Request.Title,
+                Is.EqualTo("Choose an Attack End Effect"));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            SetAutoProperty(activation, "Owner", new PlayerId(1));
+            fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: activation,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Only the authoritative session owner may see the dialog.");
+
+            SetAutoProperty(activation, "Owner", new PlayerId(0));
+            fixture.Presenter.ApplySnapshot(Snapshot(5, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: activation,
+                attackStep: AttackStep.AttackEnd));
+            fixture.Presenter.gameObject.SetActive(false);
+            yield return null;
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            fixture.Presenter.gameObject.SetActive(true);
+            yield return null;
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "The same authoritative owner session must recover after a " +
+                "temporary canvas disable.");
+            UnityEngine.Object.Destroy(fixture.Presenter.gameObject);
+            yield return null;
+            Assert.That(dialog == null, Is.True);
+        }
+
+        [Test]
         public void PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack()
         {
             PresenterFixture fixture = CreatePresenterFixture();

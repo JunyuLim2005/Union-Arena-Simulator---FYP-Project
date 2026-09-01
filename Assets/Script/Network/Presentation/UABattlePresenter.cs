@@ -255,6 +255,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(true);
+            effectSessionPresenter?.ApplySnapshot(
+                snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
             inputAdapter?.SetInputEnabled(true);
         }
         UpdateAttackPresentation(snapshot);
@@ -586,11 +588,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         var parts = new List<string>
         {
-            $"{snapshot.Phase} - Player {snapshot.ActivePlayer.Value}"
+            BuildPhaseStatus(snapshot)
         };
         if (snapshot.PendingDecision != null)
             parts.Add(snapshot.PendingDecision.Kind.ToString());
-        if (snapshot.PendingAttack != null)
+        if (snapshot.PendingAttack != null &&
+            snapshot.AttackStep != AttackStep.AttackEnd)
             parts.Add(snapshot.AttackStep.ToString());
         if (snapshot.PendingEffectSession != null)
             parts.Add(snapshot.PendingEffectSession.StepId);
@@ -605,6 +608,14 @@ public sealed class UABattlePresenter : MonoBehaviour
                 : snapshot.Outcome.ToString());
         }
         SetText(matchStatusText, string.Join(" | ", parts));
+    }
+
+    private static string BuildPhaseStatus(PlayerSnapshot snapshot)
+    {
+        string phase = snapshot.Phase == UAPhase.Attack
+            ? "Attack Phase"
+            : snapshot.Phase.ToString();
+        return $"{phase} - Player {snapshot.ActivePlayer.Value}";
     }
 
     private void UpdateZonePanels(PlayerStateSnapshot local,

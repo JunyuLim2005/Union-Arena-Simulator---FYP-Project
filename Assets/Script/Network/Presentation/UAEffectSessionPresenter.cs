@@ -8,6 +8,9 @@ using UnityEngine.UI;
 public sealed class UAEffectSessionPresenter : MonoBehaviour
 {
     private const string Eva085OptionRule = "eva.085.on-play.option";
+    private const string AttackEndActivationRule =
+        "system.attack-end.activation";
+    private const string AttackEndSourceRule = "system.attack-end.source";
 
     [SerializeField] private GameObject sessionRoot;
     [SerializeField] private UnityEngine.Object sessionSummaryText;
@@ -32,6 +35,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private long optionPresentationVersion;
     private bool awaitingCardSelectionSnapshot;
     private bool awaitingOptionSelectionSnapshot;
+    private UAYesNoConfirmationDialog attackEndDialog;
+    private string presentedAttackEndFingerprint;
+    private long attackEndPresentationVersion;
+    private bool awaitingAttackEndSnapshot;
 
     private void Awake()
     {
@@ -43,6 +50,30 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 optionSelectionViewProvider as IUAEffectOptionSelectionView;
     }
 
+    private void OnDisable()
+    {
+        attackEndDialog?.Hide();
+    }
+
+    private void OnEnable()
+    {
+        ReconcileAttackEndDialog();
+    }
+
+    private void OnDestroy()
+    {
+        if (attackEndDialog == null)
+            return;
+
+        attackEndDialog.Hide();
+        GameObject ownedDialog = attackEndDialog.gameObject;
+        attackEndDialog = null;
+        if (Application.isPlaying)
+            Destroy(ownedDialog);
+        else
+            DestroyImmediate(ownedDialog);
+    }
+
     internal void ApplySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer)
     {
@@ -52,7 +83,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         selectedTokens.Clear();
         if (sessionRoot != null)
             sessionRoot.SetActive(currentSession != null &&
-                !UsesOptionSelectionView());
+                !UsesOptionSelectionView() && !UsesAttackEndDialog());
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
@@ -63,6 +94,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
               $"{currentSession.MaximumSelections})");
         ReconcileCardSelectionView();
         ReconcileOptionSelectionView();
+        ReconcileAttackEndDialog();
     }
 
     internal void ResetForNewMatch()
@@ -75,8 +107,12 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         optionPresentationVersion++;
         awaitingCardSelectionSnapshot = false;
         awaitingOptionSelectionSnapshot = false;
+        presentedAttackEndFingerprint = null;
+        attackEndPresentationVersion++;
+        awaitingAttackEndSnapshot = false;
         cardSelectionView?.Close();
         optionSelectionView?.Close();
+        attackEndDialog?.Hide();
     }
 
     public void SetInteractionEnabled(bool enabled)
@@ -86,6 +122,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         {
             awaitingCardSelectionSnapshot = false;
             awaitingOptionSelectionSnapshot = false;
+            awaitingAttackEndSnapshot = false;
         }
         cardSelectionView?.SetInteractionEnabled(
             enabled && !awaitingCardSelectionSnapshot);
@@ -100,6 +137,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 button.interactable = enabled;
         }
         UpdateButtonState();
+        ReconcileAttackEndDialog();
     }
 
     public void ChooseOption(string candidateToken)
@@ -217,7 +255,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EnsureCandidateLayout();
         var desired = new HashSet<string>(StringComparer.Ordinal);
         IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
-            UsesCardSelectionView() || UsesOptionSelectionView()
+            UsesCardSelectionView() || UsesOptionSelectionView() ||
+            UsesAttackEndDialog()
             ? Array.Empty<EffectSessionCandidateSnapshot>()
             : currentSession?.Candidates ??
             (IReadOnlyList<EffectSessionCandidateSnapshot>)
@@ -391,12 +430,17 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
          currentSession.RuleId == EffectSessionKind.LifeTriggerOrder.ToString());
 
     private bool UsesCardSelectionView() => currentSession != null &&
+        !UsesAttackEndDialog() &&
         currentSession.ChoiceKind != EffectChoiceKind.Option;
 
     private bool UsesOptionSelectionView() => currentSession != null &&
+        !UsesAttackEndDialog() &&
         currentSession.ChoiceKind == EffectChoiceKind.Option &&
         currentSession.RuleId == Eva085OptionRule &&
         optionSelectionView != null;
+
+    private bool UsesAttackEndDialog() => currentSession != null &&
+        currentSession.RuleId == AttackEndActivationRule;
 
     private void ReconcileCardSelectionView()
     {
@@ -432,7 +476,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         }
 
         var request = new UAEffectCardSelectionRequest(
-            currentSession.Id, currentSession.StepId,
+            currentSession.Id, BuildCardTitle(currentSession),
             currentSession.MinimumSelections, currentSession.MaximumSelections,
             currentSession.IsOptional,
             currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
@@ -500,6 +544,81 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.RuleId == Eva085OptionRule
             ? "Choose EVA-1-085 Effect"
             : "Choose Effect";
+
+    private static string BuildCardTitle(EffectSessionSnapshot session) =>
+        session.RuleId == AttackEndSourceRule
+            ? "Choose an Attack End Effect"
+            : session.StepId;
+
+    private void ReconcileAttackEndDialog()
+    {
+        if (!UsesAttackEndDialog())
+        {
+            presentedAttackEndFingerprint = null;
+            attackEndPresentationVersion++;
+            awaitingAttackEndSnapshot = false;
+            attackEndDialog?.Hide();
+            return;
+        }
+
+        if (!interactionEnabled || awaitingAttackEndSnapshot)
+        {
+            attackEndDialog?.Hide();
+            return;
+        }
+
+        EffectSessionCandidateSnapshot[] candidates = currentSession.Candidates
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
+            .ToArray();
+        if (candidates.Length != 1 || !currentSession.IsOptional)
+        {
+            attackEndDialog?.Hide();
+            return;
+        }
+
+        string fingerprint = BuildOptionPresentationFingerprint(currentSession);
+        if (presentedAttackEndFingerprint == fingerprint &&
+            attackEndDialog != null && attackEndDialog.gameObject.activeSelf)
+            return;
+
+        presentedAttackEndFingerprint = fingerprint;
+        long presentationVersion = ++attackEndPresentationVersion;
+        if (attackEndDialog == null)
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ??
+                FindFirstObjectByType<Canvas>();
+            Transform host = canvas != null ? canvas.transform : transform;
+            attackEndDialog = UAYesNoConfirmationDialog.Create(host,
+                "Attack End Effect Confirmation");
+        }
+
+        string sessionId = currentSession.Id;
+        string token = candidates[0].Token;
+        attackEndDialog.Show("Attack End Effect", "Activate this effect?",
+            "Yes", "No",
+            () => ResolveAttackEndDialog(sessionId, token,
+                presentationVersion, true),
+            () => ResolveAttackEndDialog(sessionId, token,
+                presentationVersion, false));
+    }
+
+    private void ResolveAttackEndDialog(string sessionId, string token,
+        long presentationVersion, bool activate)
+    {
+        if (!interactionEnabled || awaitingAttackEndSnapshot ||
+            presentationVersion != attackEndPresentationVersion ||
+            currentSession == null || currentSession.Id != sessionId ||
+            !UsesAttackEndDialog() || !currentSession.IsOptional ||
+            currentSession.Candidates.Count != 1 ||
+            currentSession.Candidates[0].Token != token)
+            return;
+
+        awaitingAttackEndSnapshot = true;
+        if (activate)
+            ChooseOption(token);
+        else
+            CancelOptional();
+    }
 
     private static string BuildOptionDisplayText(
         EffectSessionSnapshot session,

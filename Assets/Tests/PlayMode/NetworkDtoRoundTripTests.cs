@@ -241,6 +241,8 @@ namespace FYP.UA.Networking.Tests
                     "\"candidateInstanceIds\":[\"field-a\",\"field-a\"]"),
                 json.Replace(candidates,
                     "\"candidateInstanceIds\":[\"field-a\",\"opaque-hand-1\"]"),
+                json.Replace(candidates,
+                    "\"candidateInstanceIds\":[\"field-a\",\"opaque-life-1\"]"),
                 json.Replace("\"ownerSeat\":1,\"candidateInstanceIds\"",
                     "\"ownerSeat\":0,\"candidateInstanceIds\""),
                 json.Replace("\"currentSourceInstanceId\":\"field-a\"",

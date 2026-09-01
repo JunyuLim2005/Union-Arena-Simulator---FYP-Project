@@ -220,20 +220,13 @@ namespace FYP.UA.MatchCore
                 return null;
             }
 
-            if (queue.RemainingSources.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "Attack End queue cannot be empty while projected.");
-            }
-
-            PlayerId ownerId = queue.RemainingSources.Any(source =>
-                source.Owner == queue.AttackingPlayer)
-                ? queue.AttackingPlayer
-                : queue.DefendingPlayer;
-            PlayerMatchState owner = state.Player(ownerId);
-            AttackEndSourceState[] sources = queue.RemainingSources
-                .Where(source => source.Owner == ownerId)
+            AttackEndSourceState[] sources = queue.CurrentOwnerSources()
                 .ToArray();
+            if (sources.Length == 0)
+                return null;
+
+            PlayerId ownerId = sources[0].Owner;
+            PlayerMatchState owner = state.Player(ownerId);
             if (sources.Any(source => !IsPublicSource(owner,
                     source.SourceInstanceId)))
             {

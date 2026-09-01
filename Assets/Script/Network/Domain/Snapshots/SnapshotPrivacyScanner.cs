@@ -697,20 +697,19 @@ namespace FYP.UA.MatchCore
                 return;
             }
 
-            if (queue.RemainingSources.Count == 0)
+            AttackEndSourceState[] sources = queue.CurrentOwnerSources()
+                .ToArray();
+            if (sources.Length == 0)
             {
-                AddMismatch(violations, "PendingAttackEnd",
-                    "Attack End queue has no current owner.");
+                if (actual != null)
+                    AddMismatch(violations, "PendingAttackEnd",
+                        "Empty Attack End queue must not be projected.");
                 return;
             }
 
-            PlayerId ownerId = queue.RemainingSources.Any(source =>
-                source.Owner == queue.AttackingPlayer)
-                ? queue.AttackingPlayer
-                : queue.DefendingPlayer;
+            PlayerId ownerId = sources[0].Owner;
             PlayerMatchState owner = state.Player(ownerId);
-            string[] expected = queue.RemainingSources
-                .Where(source => source.Owner == ownerId)
+            string[] expected = sources
                 .Select(source => source.SourceInstanceId)
                 .ToArray();
             bool sourcesArePublic = expected.All(instanceId =>

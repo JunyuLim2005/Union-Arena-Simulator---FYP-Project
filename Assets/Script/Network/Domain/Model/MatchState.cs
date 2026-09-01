@@ -279,6 +279,17 @@ namespace FYP.UA.MatchCore
 
         public string CurrentSourceInstanceId { get; internal set; }
 
+        internal IReadOnlyList<AttackEndSourceState> CurrentOwnerSources()
+        {
+            AttackEndSourceState[] attacking = remainingSources
+                .Where(item => item.Owner == AttackingPlayer)
+                .ToArray();
+            return attacking.Length > 0
+                ? attacking
+                : remainingSources.Where(item => item.Owner == DefendingPlayer)
+                    .ToArray();
+        }
+
         internal bool RemoveSource(string sourceInstanceId)
         {
             int index = remainingSources.FindIndex(item => string.Equals(

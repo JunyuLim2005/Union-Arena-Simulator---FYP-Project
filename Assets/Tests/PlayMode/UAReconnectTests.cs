@@ -329,34 +329,13 @@ namespace FYP.UA.Networking.Tests
         public void RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(
             bool activationConfirmation)
         {
-            MatchState state = CreateState();
-            PlayerMatchState owner = state.Player(1);
-            CardState front = MoveToPublicLine(owner, CardZone.FrontLine, 0);
-            CardState energy = MoveToPublicLine(owner, CardZone.EnergyLine, 0);
-            state.Phase = UAPhase.Attack;
-            state.AttackStep = AttackStep.AttackEnd;
-            state.PendingAttack = new PendingAttackState(new PlayerId(0),
-                new PlayerId(1), front.TopInstanceId);
-            state.PendingAttackEndQueue = new AttackEndQueueState(
-                new PlayerId(0), new PlayerId(1), new[]
-                {
-                    new AttackEndSourceState(front.TopInstanceId,
-                        new PlayerId(1)),
-                    new AttackEndSourceState(energy.TopInstanceId,
-                        new PlayerId(1))
-                });
-            if (activationConfirmation)
-            {
-                state.PendingAttackEndQueue.CurrentSourceInstanceId =
-                    front.TopInstanceId;
-            }
-            state.PendingEffectSession = new EffectSessionState(
-                activationConfirmation ? "attack-end-activate" :
-                    "attack-end-select",
-                new PlayerId(1), 1,
-                activationConfirmation
-                    ? new[] { "yes" }
-                    : new[] { front.TopInstanceId, energy.TopInstanceId });
+            MatchState state = ProcessAttackEndSource(
+                activationConfirmation ? 1 : 2,
+                opensNestedSession: false,
+                out AttackEndRecoveryRule rule,
+                out CardState processed,
+                out CardState[] remaining,
+                out _);
 
             var transport = new ReconnectTransport();
             using var coordinator = new UANetworkCoordinator(transport, state,
@@ -379,15 +358,74 @@ namespace FYP.UA.Networking.Tests
             Assert.That(snapshot.PendingAttackEnd.Owner,
                 Is.EqualTo(new PlayerId(1)));
             Assert.That(snapshot.PendingAttackEnd.CandidateInstanceIds,
-                Is.EqualTo(new[] { front.TopInstanceId, energy.TopInstanceId }));
+                Is.EqualTo(remaining.Select(card => card.TopInstanceId)));
             Assert.That(snapshot.PendingAttackEnd.CandidateInstanceIds,
-                Does.Not.Contain("processed-source"));
+                Does.Not.Contain(processed.TopInstanceId));
             Assert.That(snapshot.PendingAttackEnd.CurrentSourceInstanceId,
-                Is.EqualTo(activationConfirmation ? front.TopInstanceId : null));
+                Is.EqualTo(activationConfirmation
+                    ? remaining[0].TopInstanceId
+                    : null));
             Assert.That(snapshot.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Does.Not.Contain(processed.TopInstanceId));
+            Assert.That(state.PendingAttackEndQueue.RemainingSources.Select(
+                source => source.SourceInstanceId),
+                Does.Not.Contain(processed.TopInstanceId));
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { processed.TopInstanceId }));
             Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
                 new PlayerId(1)), Is.Empty);
+        }
+
+        [Test]
+        public void RebindOmitsEmptyAttackEndQueueWhileNestedSessionContinues()
+        {
+            MatchState state = ProcessAttackEndSource(
+                remainingSourceCount: 0,
+                opensNestedSession: true,
+                out _,
+                out _,
+                out _,
+                out EvaRedRuleRegistry registry);
+            EffectSessionState nested = state.PendingEffectSession;
+
+            Assert.That(state.PendingAttackEndQueue.RemainingSources,
+                Is.Empty);
+            Assert.DoesNotThrow(() => PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1)));
+
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            string token = transport.ReconnectToClients.Single().Message.Token;
+            transport.Disconnect(1);
+            transport.Connect(5);
+            transport.ReceiveReconnect(5, UAReconnectMessage.Request(token,
+                state.Revision));
+
+            PlayerSnapshot snapshot;
+            UAReconnectMessage recovery = transport.ReconnectToClients.Single(
+                item => item.Message.Kind == UAReconnectMessageKind.Recovery)
+                .Message;
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                recovery.SnapshotPayload, out snapshot, out _), Is.True);
+            Assert.That(snapshot.PendingAttackEnd, Is.Null);
+            Assert.That(snapshot.PendingEffectSession.Id, Is.EqualTo(nested.Id));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
+                new PlayerId(1)), Is.Empty);
+
+            var processor = new MatchCommandProcessor(registry);
+            CommandResult continued = processor.Process(state, new PlayerId(1),
+                new MatchCommandEnvelope(state.MatchId, "finish-nested",
+                    state.Revision, new ChooseOptionCommand(nested.Id,
+                        nested.CandidateTokens.Single())));
+
+            Assert.That(continued.Accepted, Is.True);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingEffectSession, Is.Null);
         }
 
         [TestCase(AttackStep.SelectingInitialLife, 0, 1, 0)]
@@ -985,6 +1023,78 @@ namespace FYP.UA.Networking.Tests
             return card;
         }
 
+        private static MatchState ProcessAttackEndSource(
+            int remainingSourceCount,
+            bool opensNestedSession,
+            out AttackEndRecoveryRule rule,
+            out CardState processed,
+            out CardState[] remaining,
+            out EvaRedRuleRegistry registry)
+        {
+            MatchState state = CreateState();
+            Assert.That(MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(0), false).Accepted, Is.True);
+            Assert.That(MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(1), false).Accepted, Is.True);
+            Assert.That(UAPhaseEngine.DecideExtraDraw(
+                state, state.ActivePlayer, false).Accepted, Is.True);
+            CardState attacker = MoveToPublicLine(state.Player(0),
+                CardZone.FrontLine, 0);
+            processed = AddAttackEndSource(state.Player(1), "processed", 0);
+            remaining = Enumerable.Range(0, remainingSourceCount).Select(
+                index => AddAttackEndSource(state.Player(1),
+                    "remaining-" + index, index + 1)).ToArray();
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.AttackEnd;
+            state.PendingAttack = new PendingAttackState(new PlayerId(0),
+                new PlayerId(1), attacker.TopInstanceId);
+            rule = new AttackEndRecoveryRule(opensNestedSession);
+            registry = new EvaRedRuleRegistry(new EvaRedCardRule[] { rule });
+            var engine = new UAAttackEndEngine(registry);
+            var sessions = new EffectSessionEngine();
+
+            Assert.That(engine.Begin(state).Accepted, Is.True);
+            if (state.PendingEffectSession.RuleId ==
+                UAAttackEndEngine.SourceSelectionRuleId)
+            {
+                int index = state.PendingEffectSession.CandidateInstanceIds
+                    .ToList().IndexOf(processed.TopInstanceId);
+                Assert.That(sessions.ChooseCards(state, new PlayerId(1),
+                    state.PendingEffectSession.Id, new[]
+                    {
+                        state.PendingEffectSession.CandidateTokens[index]
+                    }).Accepted, Is.True);
+                Assert.That(engine.TryResolveSystemSession(state,
+                    out RuleResult selected), Is.True);
+                Assert.That(selected.Accepted, Is.True);
+            }
+
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(sessions.ChooseOption(state, new PlayerId(1),
+                activation.Id, activation.CandidateTokens.Single()).Accepted,
+                Is.True);
+            Assert.That(engine.TryResolveSystemSession(state,
+                out RuleResult resolved), Is.True);
+            Assert.That(resolved.Accepted, Is.True);
+            return state;
+        }
+
+        private static CardState AddAttackEndSource(PlayerMatchState player,
+            string instanceId, int slot)
+        {
+            var definition = new CardDefinition(AttackEndRecoveryRule.RuleCardId,
+                CardType.Character, 3000, 0, EnergyRequirement.None,
+                EnergyRequirement.None, "-", "-", TriggerKind.None,
+                string.Empty, Array.Empty<Keyword>(), "Attack End test", null,
+                0, 1);
+            var card = new CardState(instanceId, definition, player.Id,
+                CardZone.FrontLine) { Slot = slot };
+            player.FrontLine.Add(card);
+            return card;
+        }
+
         private static PlayerSnapshot ExtraDrawSnapshot(long revision)
         {
             var empty = new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
@@ -1034,6 +1144,49 @@ namespace FYP.UA.Networking.Tests
             public void Advance(TimeSpan duration)
             {
                 UtcNow += duration;
+            }
+        }
+
+        private sealed class AttackEndRecoveryRule : EvaRedCardRule
+        {
+            internal const string RuleCardId = "TEST/RECONNECT-ATTACK-END";
+            internal const string NestedRuleId = "test.reconnect.nested";
+            private readonly bool opensNestedSession;
+
+            internal AttackEndRecoveryRule(bool opensNestedSession)
+                : base(RuleCardId)
+            {
+                this.opensNestedSession = opensNestedSession;
+            }
+
+            internal List<string> ActivatedSourceIds { get; } =
+                new List<string>();
+
+            internal override bool CanTriggerAtAttackEnd(MatchState state,
+                CardState source, PendingAttackState attack)
+            {
+                return true;
+            }
+
+            internal override RuleResult OnAttackEnd(MatchState state,
+                CardState source)
+            {
+                ActivatedSourceIds.Add(source.TopInstanceId);
+                return opensNestedSession
+                    ? EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
+                        NestedRuleId, source.TopInstanceId, source.Owner,
+                        EffectChoiceStepDefinition.ChooseOption(
+                            "nested", true, new[] { "yes" })))
+                    : RuleResult.Accept();
+            }
+
+            internal override RuleResult ResolveCompletedEffect(MatchState state,
+                EffectSessionResolutionState resolution, out bool handled)
+            {
+                handled = resolution.RuleId == NestedRuleId;
+                if (handled)
+                    state.CompletedEffectSession = null;
+                return RuleResult.Accept();
             }
         }
 

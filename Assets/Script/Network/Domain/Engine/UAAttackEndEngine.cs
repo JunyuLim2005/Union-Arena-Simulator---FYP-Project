@@ -53,7 +53,7 @@ namespace FYP.UA.MatchCore
             {
                 AttackEndQueueState queue = state.PendingAttackEndQueue;
                 IReadOnlyList<AttackEndSourceState> currentOwner =
-                    CurrentOwnerSources(queue);
+                    queue.CurrentOwnerSources();
                 if (currentOwner.Count == 0)
                 {
                     CompleteAttack(state);
@@ -180,19 +180,6 @@ namespace FYP.UA.MatchCore
             }
 
             return Resume(state);
-        }
-
-        private static IReadOnlyList<AttackEndSourceState>
-            CurrentOwnerSources(AttackEndQueueState queue)
-        {
-            AttackEndSourceState[] attacking = queue.RemainingSources
-                .Where(item => item.Owner == queue.AttackingPlayer)
-                .ToArray();
-            return attacking.Length > 0
-                ? attacking
-                : queue.RemainingSources
-                    .Where(item => item.Owner == queue.DefendingPlayer)
-                    .ToArray();
         }
 
         private bool IsFrozenSourceValid(

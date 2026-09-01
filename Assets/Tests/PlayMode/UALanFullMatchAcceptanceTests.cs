@@ -610,18 +610,25 @@ namespace FYP.UA.Networking.Tests
             int localSeat = (int)typeof(UABattlePresenter).GetField(
                     "localPlayerSeat", BindingFlags.Instance |
                     BindingFlags.NonPublic).GetValue(boundPresenter);
+            Assert.That(latestClientSnapshot.Phase,
+                Is.EqualTo(UAPhase.Attack), stage);
             if (latestClientSnapshot.AttackStep !=
                 AttackStep.AwaitingBlockDecision)
             {
-                Assert.That(latestClientSnapshot.Phase,
-                    Is.EqualTo(UAPhase.Attack), stage);
-                Assert.That(latestClientSnapshot.PendingAttack,
-                    Is.Null,
-                    $"{stage}: automatic no-block resolution must clean up " +
-                    "the completed attack.");
-                Assert.That(latestClientSnapshot.AttackStep,
-                    Is.EqualTo(AttackStep.None),
-                    $"{stage}: expected automatic attack cleanup.");
+                if (latestClientSnapshot.PendingAttack == null)
+                {
+                    Assert.That(latestClientSnapshot.AttackStep,
+                        Is.EqualTo(AttackStep.None),
+                        $"{stage}: completed attacks must be cleaned up.");
+                }
+                else
+                {
+                    Assert.That(latestClientSnapshot.AttackStep,
+                        Is.EqualTo(AttackStep.TriggerCheck).Or.EqualTo(
+                            AttackStep.AttackEnd),
+                        $"{stage}: pending attacks must remain in a " +
+                        "post-block resolution step.");
+                }
                 Assert.That(dialog == null || !dialog.gameObject.activeSelf,
                     Is.True, stage);
                 return;

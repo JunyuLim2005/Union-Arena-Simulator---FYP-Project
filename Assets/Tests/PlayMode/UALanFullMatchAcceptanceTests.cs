@@ -613,10 +613,15 @@ namespace FYP.UA.Networking.Tests
             if (latestClientSnapshot.AttackStep !=
                 AttackStep.AwaitingBlockDecision)
             {
+                Assert.That(latestClientSnapshot.Phase,
+                    Is.EqualTo(UAPhase.Attack), stage);
+                Assert.That(latestClientSnapshot.PendingAttack,
+                    Is.Null,
+                    $"{stage}: automatic no-block resolution must clean up " +
+                    "the completed attack.");
                 Assert.That(latestClientSnapshot.AttackStep,
-                    Is.EqualTo(AttackStep.TriggerCheck).Or.EqualTo(
-                        AttackStep.AttackEnd),
-                    $"{stage}: expected automatic no-block resolution.");
+                    Is.EqualTo(AttackStep.None),
+                    $"{stage}: expected automatic attack cleanup.");
                 Assert.That(dialog == null || !dialog.gameObject.activeSelf,
                     Is.True, stage);
                 return;

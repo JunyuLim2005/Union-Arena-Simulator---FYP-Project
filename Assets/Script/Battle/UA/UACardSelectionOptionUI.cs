@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
 {
     [SerializeField] private Image cardImage;
+    [SerializeField] private Sprite unresolvedCardBack;
     [SerializeField] private GameObject selectedFrame;
     [SerializeField] private TMP_Text selectionOrderText;
     [SerializeField] private Button button;
@@ -139,7 +140,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     }
 
     public void InitAuthoritative(UACardTemplate cardData, string definitionId,
-        string token, UACardSelectionModalUI modal)
+        string token, UACardSelectionModalUI modal, bool showCardBack)
     {
         sourceCard = null;
         owner = modal;
@@ -148,9 +149,14 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         authoritativeToken = token;
         authoritativeDefinitionId = definitionId;
         SetSelectionOrder(0);
-        if (cardImage != null && cardData != null)
-            BindCardArt(cardData);
-        SetFallback(cardData == null ? definitionId : string.Empty);
+        if (cardImage != null)
+        {
+            cardImage.sprite = unresolvedCardBack;
+            cardImage.preserveAspect = true;
+            if (!showCardBack && cardData != null)
+                BindCardArt(cardData);
+        }
+        SetFallback(string.Empty);
         SetSelected(false);
         if (button == null)
             button = GetComponent<Button>();

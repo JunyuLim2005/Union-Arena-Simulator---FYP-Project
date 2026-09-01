@@ -405,19 +405,15 @@ public class UACardSelectionModalUI : MonoBehaviour
             cancelButtonText.text = "Cancel";
         foreach (UAEffectCardCandidate candidate in request.Candidates)
         {
-            bool hasDefinition = !string.IsNullOrWhiteSpace(
-                candidate.DefinitionId);
-            UACardTemplate card = !hasDefinition ||
+            UACardTemplate card = string.IsNullOrWhiteSpace(
+                candidate.DefinitionId) ||
                 UACardDatabase.Instance == null
                 ? null
                 : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
-            string displayDefinitionId = hasDefinition
-                ? candidate.DefinitionId
-                : "Unknown card";
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
-            option.InitAuthoritative(card, displayDefinitionId,
-                candidate.Token, this);
+            option.InitAuthoritative(card, candidate.DefinitionId,
+                candidate.Token, this, card == null);
             optionUIs.Add(option);
         }
         SetCanvasVisible(true);
@@ -486,7 +482,8 @@ public class UACardSelectionModalUI : MonoBehaviour
                 : UACardDatabase.Instance.GetCardData(definitionId);
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
-            option.InitAuthoritative(card, definitionId, null, this);
+            option.InitAuthoritative(card, definitionId, null, this,
+                card == null);
             Button optionButton = option.GetComponent<Button>();
             if (optionButton != null)
                 optionButton.interactable = false;

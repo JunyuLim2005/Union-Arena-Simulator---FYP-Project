@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using FYP.CardContent;
 using FYP.UA.MatchCore;
@@ -2275,6 +2276,11 @@ namespace FYP.UA.Networking.Tests
                 optionObject.GetComponent<Image>());
             SetField(optionPrefab, "button",
                 optionObject.GetComponent<Button>());
+            Sprite sleeve = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/Resources/UA-Cards/sleeve/" +
+                "Screenshot 2026-06-08 155226.png");
+            Assert.That(sleeve, Is.Not.Null);
+            SetField(optionPrefab, "unresolvedCardBack", sleeve);
             SetField(modal, "optionPrefab", optionPrefab);
             Component adapter = root.AddComponent(adapterType);
             SetField(adapter, "modalUI", modal);
@@ -2299,14 +2305,15 @@ namespace FYP.UA.Networking.Tests
                 "Forced selection must replace the ordinary viewer.");
             Component[] options = modal.GetComponentsInChildren(optionType, true);
             Assert.That(options, Has.Length.EqualTo(2));
-            TMP_Text fallback = options[0].transform.Find("MissingArtLabel")
-                .GetComponent<TMP_Text>();
-            Assert.That(fallback.gameObject.activeSelf, Is.True);
-            Assert.That(fallback.text, Is.EqualTo("DEF/MISSING"));
-            TMP_Text hiddenFallback = options[1].transform
-                .Find("MissingArtLabel").GetComponent<TMP_Text>();
-            Assert.That(hiddenFallback.gameObject.activeSelf, Is.True);
-            Assert.That(hiddenFallback.text, Is.EqualTo("Unknown card"));
+            foreach (Component option in options)
+            {
+                TMP_Text fallback = option.transform.Find("MissingArtLabel")
+                    .GetComponent<TMP_Text>();
+                Assert.That(fallback.gameObject.activeSelf, Is.False);
+                Assert.That(fallback.text, Is.Empty);
+                Assert.That(GetField<Image>(option, "cardImage").sprite,
+                    Is.SameAs(sleeve));
+            }
             options[1].GetComponent<Button>().onClick.Invoke();
             modalType.GetMethod("Confirm", BindingFlags.Instance |
                 BindingFlags.NonPublic).Invoke(modal, null);
@@ -3042,6 +3049,99 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator UnresolvedAuthoritativeCandidateUsesSleeveWithoutFallback()
+        {
+            yield return LoadBattleScene();
+
+            Component modal = FindBattleCardSelectionModal();
+            OpenAuthoritativeCandidate(modal, null);
+
+            Component option = FindSingleAuthoritativeOption(modal);
+            Image image = GetField<Image>(option, "cardImage");
+            Sprite sleeve = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/Resources/UA-Cards/sleeve/" +
+                "Screenshot 2026-06-08 155226.png");
+            TMP_Text fallback = option.transform.Find("MissingArtLabel")
+                ?.GetComponent<TMP_Text>();
+
+            Assert.That(sleeve, Is.Not.Null);
+            Assert.That(GetField<Component>(modal, "optionPrefab").gameObject,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Prefab/CardPrefab Option.prefab")));
+            Assert.That(image.sprite, Is.SameAs(sleeve));
+            Assert.That(fallback == null || !fallback.gameObject.activeSelf,
+                Is.True);
+
+            modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
+        }
+
+        [UnityTest]
+        public IEnumerator ResolvableAuthoritativeCandidateBindsPublicFaceArt()
+        {
+            yield return LoadBattleScene();
+
+            Component modal = FindBattleCardSelectionModal();
+            SetPublicCandidateArtAddress("UA44BT/EVA-1-084C", "-");
+            OpenAuthoritativeCandidate(modal, "UA44BT/EVA-1-084C");
+
+            Component option = FindSingleAuthoritativeOption(modal);
+            Image image = GetField<Image>(option, "cardImage");
+            CardArtBinder binder = image.GetComponent<CardArtBinder>();
+            Sprite sleeve = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/Resources/UA-Cards/sleeve/" +
+                "Screenshot 2026-06-08 155226.png");
+            var loader = new DeferredArtLoader();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            Texture2D texture = Track(new Texture2D(1, 1));
+            Sprite face = Track(Sprite.Create(texture, new Rect(0, 0, 1, 1),
+                Vector2.zero));
+
+            Assert.That(binder, Is.Not.Null);
+            Assert.That(GetField<string>(binder, "boundAddress"), Is.Not.Empty);
+            binder.Bind(image, "tests/public-face");
+            loader.Succeed("tests/public-face", face);
+            yield return WaitUntil(() => image.sprite == face);
+
+            Assert.That(image.sprite, Is.Not.SameAs(sleeve));
+            Assert.That(option.transform.Find("MissingArtLabel")
+                ?.gameObject.activeSelf ?? false, Is.False);
+
+            modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
+        }
+
+        [UnityTest]
+        public IEnumerator FailedPublicArtLoadFallsBackToSleeveWithoutFallback()
+        {
+            yield return LoadBattleScene();
+
+            Component modal = FindBattleCardSelectionModal();
+            SetPublicCandidateArtAddress("UA44BT/EVA-1-084C", "-");
+            OpenAuthoritativeCandidate(modal, "UA44BT/EVA-1-084C");
+
+            Component option = FindSingleAuthoritativeOption(modal);
+            Image image = GetField<Image>(option, "cardImage");
+            CardArtBinder binder = image.GetComponent<CardArtBinder>();
+            Sprite sleeve = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/Resources/UA-Cards/sleeve/" +
+                "Screenshot 2026-06-08 155226.png");
+            var loader = new DeferredArtLoader();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+
+            binder.Bind(image, "tests/failing-public-face");
+            LogAssert.Expect(LogType.Warning, new Regex(
+                "Failed to load card art 'tests/failing-public-face': " +
+                "Test sprite failure\\."));
+            loader.Fail("tests/failing-public-face");
+            yield return null;
+
+            Assert.That(image.sprite, Is.SameAs(sleeve));
+            Assert.That(option.transform.Find("MissingArtLabel")
+                ?.gameObject.activeSelf ?? false, Is.False);
+
+            modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
+        }
+
+        [UnityTest]
         public IEnumerator AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel()
         {
             AsyncOperation load = SceneManager.LoadSceneAsync("UA Battle Zone");
@@ -3360,6 +3460,70 @@ namespace FYP.UA.Networking.Tests
             Assert.That(condition(), Is.True);
         }
 
+        private static IEnumerator LoadBattleScene()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("UA Battle Zone");
+            while (!load.isDone)
+                yield return null;
+        }
+
+        private static Component FindBattleCardSelectionModal()
+        {
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp");
+            Assert.That(modalType, Is.Not.Null);
+            return SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren(modalType, true))
+                .Single();
+        }
+
+        private static void OpenAuthoritativeCandidate(Component modal,
+            string definitionId)
+        {
+            var request = new UAEffectCardSelectionRequest("sleeve-session",
+                "Choose", 1, 1, false, false, new[]
+                {
+                    new UAEffectCardCandidate("opaque-choice", definitionId,
+                        "must-not-render")
+                });
+            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[]
+                {
+                    request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { })
+                });
+        }
+
+        private static Component FindSingleAuthoritativeOption(Component modal)
+        {
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp");
+            Assert.That(optionType, Is.Not.Null);
+            return modal.GetComponentsInChildren(optionType, true).Single();
+        }
+
+        private static void SetPublicCandidateArtAddress(string definitionId,
+            string imageUrl)
+        {
+            Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp");
+            Assert.That(databaseType, Is.Not.Null);
+            Component database = SceneManager.GetActiveScene()
+                .GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren(databaseType, true)).Single();
+            FieldInfo templatesField = databaseType.GetField("Templates",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+            Assert.That(templatesField, Is.Not.Null);
+            System.Collections.IDictionary templates =
+                templatesField.GetValue(database) as System.Collections.IDictionary;
+            object card = templates?[definitionId];
+            Assert.That(card, Is.Not.Null);
+            FieldInfo imageUrlField = card.GetType().GetField("ImageUrl",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+            Assert.That(imageUrlField, Is.Not.Null);
+            imageUrlField.SetValue(card, imageUrl);
+        }
+
         private static void SetAutoProperty(object target, string property,
             object value)
         {
@@ -3455,6 +3619,12 @@ namespace FYP.UA.Networking.Tests
             {
                 loads[address][requestIndex]
                     .TrySetResult(new SpriteHandle(sprite));
+            }
+
+            public void Fail(string address, int requestIndex = 0)
+            {
+                loads[address][requestIndex].TrySetException(
+                    new InvalidOperationException("Test sprite failure."));
             }
         }
 

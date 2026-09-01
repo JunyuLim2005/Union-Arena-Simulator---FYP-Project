@@ -203,6 +203,59 @@ namespace FYP.UA.Networking.Tests
                     new PlayerId(0), decodedEvents));
         }
 
+        [Test]
+        public void AttackEndQueueRoundTripsWithPublicSourcesAndCurrentOwner()
+        {
+            PlayerSnapshot source = RichSnapshot(new AttackEndQueueSnapshot(
+                new PlayerId(1), new[] { "field-a", "field-b" },
+                "field-a"));
+
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                NetworkDtoMapper.SerializeSnapshot(source, new PlayerId(0),
+                    Array.Empty<MatchEvent>()), out PlayerSnapshot restored,
+                out _), Is.True);
+
+            Assert.That(restored.PendingAttackEnd.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(restored.PendingAttackEnd.CandidateInstanceIds,
+                Is.EqualTo(new[] { "field-a", "field-b" }));
+            Assert.That(restored.PendingAttackEnd.CurrentSourceInstanceId,
+                Is.EqualTo("field-a"));
+        }
+
+        [Test]
+        public void SnapshotRejectsBlankOrDuplicateAttackEndQueueCandidates()
+        {
+            PlayerSnapshot source = RichSnapshot(new AttackEndQueueSnapshot(
+                new PlayerId(1), new[] { "field-a", "field-b" },
+                "field-a"));
+            string json = Encoding.UTF8.GetString(
+                NetworkDtoMapper.SerializeSnapshot(source, new PlayerId(0),
+                    Array.Empty<MatchEvent>()));
+            string candidates = "\"candidateInstanceIds\":[\"field-a\",\"field-b\"]";
+            string[] malformed =
+            {
+                json.Replace(candidates,
+                    "\"candidateInstanceIds\":[\"field-a\",\"\"]"),
+                json.Replace(candidates,
+                    "\"candidateInstanceIds\":[\"field-a\",\"field-a\"]"),
+                json.Replace(candidates,
+                    "\"candidateInstanceIds\":[\"field-a\",\"opaque-hand-1\"]"),
+                json.Replace("\"ownerSeat\":1,\"candidateInstanceIds\"",
+                    "\"ownerSeat\":0,\"candidateInstanceIds\""),
+                json.Replace("\"currentSourceInstanceId\":\"field-a\"",
+                    "\"currentSourceInstanceId\":\" \""),
+                json.Replace("\"currentSourceInstanceId\":\"field-a\"",
+                    "\"currentSourceInstanceId\":\"front-0\"")
+            };
+
+            foreach (string payload in malformed)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                    Encoding.UTF8.GetBytes(payload), out _, out _), Is.False);
+            }
+        }
+
         [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
         [TestCase(AttackStep.AdjustingImpactLife, 2, 2, 1)]
         public void ApprovedAttackReservationShapesRoundTripWithoutLifeIdentity(
@@ -470,7 +523,8 @@ namespace FYP.UA.Networking.Tests
                 (token, index) => "token:" + index + ":" + token)).ToArray();
         }
 
-        private static PlayerSnapshot RichSnapshot()
+        private static PlayerSnapshot RichSnapshot(
+            AttackEndQueueSnapshot pendingAttackEnd = null)
         {
             ZoneSnapshot empty = new ZoneSnapshot(0,
                 Array.Empty<CardSnapshot>());
@@ -496,6 +550,16 @@ namespace FYP.UA.Networking.Tests
                 VisibleCard("front-0", "UA44BT/EVA-1-001C",
                     new PlayerId(0), CardZone.FrontLine, 0)
             });
+            var opponentFront = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("field-a", "UA44BT/EVA-1-001C",
+                    new PlayerId(1), CardZone.FrontLine, 0)
+            });
+            var opponentEnergy = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("field-b", "UA44BT/EVA-1-002C",
+                    new PlayerId(1), CardZone.EnergyLine, 0)
+            });
             var players = new[]
             {
                 new PlayerStateSnapshot(new PlayerId(0), 3, 2, 7, 2,
@@ -503,7 +567,8 @@ namespace FYP.UA.Networking.Tests
                     ownLife, empty, front, empty, empty, empty),
                 new PlayerStateSnapshot(new PlayerId(1), 2, 1, 4, 1,
                     new ZoneSnapshot(23, Array.Empty<CardSnapshot>()),
-                    opponentHand, opponentLife, empty, empty, empty, empty,
+                    opponentHand, opponentLife, empty, opponentFront,
+                    opponentEnergy, empty,
                     empty)
             };
             var session = new EffectSessionState("session-☄",
@@ -546,7 +611,7 @@ namespace FYP.UA.Networking.Tests
                     new PlayerSnapshotEvent(11, 0,
                         PlayerSnapshotEventType.ForgetRevealedIdentity,
                         "forgotten-☄", RevealAudience.AllPlayers)
-                });
+                }, pendingAttackEnd);
         }
 
         private static PlayerSnapshot ApprovedAttackSnapshot(

@@ -75,6 +75,7 @@ namespace FYP.UA.MatchCore
 
             ValidateSession(snapshot, state, viewer, violations);
             ValidatePresenterState(snapshot, state, violations);
+            ValidateAttackEndQueue(snapshot, state, violations);
             ValidateRevealTokens(
                 snapshot, state, viewer, tokens, violations);
             return new ReadOnlyCollection<PrivacyViolation>(violations);
@@ -679,6 +680,52 @@ namespace FYP.UA.MatchCore
             {
                 AddMismatch(violations, "TimedEffects",
                     "Timed effects differ.");
+            }
+        }
+
+        private static void ValidateAttackEndQueue(PlayerSnapshot snapshot,
+            MatchState state,
+            ICollection<PrivacyViolation> violations)
+        {
+            AttackEndQueueState queue = state.PendingAttackEndQueue;
+            AttackEndQueueSnapshot actual = snapshot.PendingAttackEnd;
+            if (queue == null)
+            {
+                if (actual != null)
+                    AddMismatch(violations, "PendingAttackEnd",
+                        "Attack End queue must not be projected.");
+                return;
+            }
+
+            if (queue.RemainingSources.Count == 0)
+            {
+                AddMismatch(violations, "PendingAttackEnd",
+                    "Attack End queue has no current owner.");
+                return;
+            }
+
+            PlayerId ownerId = queue.RemainingSources.Any(source =>
+                source.Owner == queue.AttackingPlayer)
+                ? queue.AttackingPlayer
+                : queue.DefendingPlayer;
+            PlayerMatchState owner = state.Player(ownerId);
+            string[] expected = queue.RemainingSources
+                .Where(source => source.Owner == ownerId)
+                .Select(source => source.SourceInstanceId)
+                .ToArray();
+            bool sourcesArePublic = expected.All(instanceId =>
+                owner.FrontLine.Concat(owner.EnergyLine).Any(card =>
+                    string.Equals(card.TopInstanceId, instanceId,
+                        StringComparison.Ordinal)));
+            if (actual == null || actual.Owner != ownerId ||
+                !actual.CandidateInstanceIds.SequenceEqual(expected,
+                    StringComparer.Ordinal) || !string.Equals(
+                    actual.CurrentSourceInstanceId,
+                    queue.CurrentSourceInstanceId,
+                    StringComparison.Ordinal) || !sourcesArePublic)
+            {
+                AddMismatch(violations, "PendingAttackEnd",
+                    "Attack End queue differs or exposed a non-public source.");
             }
         }
 

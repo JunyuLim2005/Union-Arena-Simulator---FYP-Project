@@ -190,6 +190,9 @@ namespace FYP.UA.Networking
         public List<RevealedIdentityDto> RevealedIdentities;
         [JsonProperty("events", Order = 15, Required = Required.Always)]
         public List<PlayerSnapshotEventDto> Events;
+        [JsonProperty("pendingAttackEnd", Order = 16,
+            NullValueHandling = NullValueHandling.Include)]
+        public AttackEndQueueDto PendingAttackEnd;
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -325,6 +328,19 @@ namespace FYP.UA.Networking
         public int Kind;
         [JsonProperty("seat", Order = 1, Required = Required.Always)]
         public int Seat;
+    }
+
+    [JsonObject(MemberSerialization.OptIn)]
+    internal sealed class AttackEndQueueDto
+    {
+        [JsonProperty("ownerSeat", Order = 0, Required = Required.Always)]
+        public int OwnerSeat;
+        [JsonProperty("candidateInstanceIds", Order = 1,
+            Required = Required.Always)]
+        public List<string> CandidateInstanceIds;
+        [JsonProperty("currentSourceInstanceId", Order = 2,
+            NullValueHandling = NullValueHandling.Include)]
+        public string CurrentSourceInstanceId;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

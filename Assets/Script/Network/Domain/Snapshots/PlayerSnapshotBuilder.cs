@@ -41,7 +41,8 @@ namespace FYP.UA.MatchCore
                     new TimedEffectSnapshot(
                         effect.Id, effect.Owner, effect.Expiry)),
                 reveals,
-                events);
+                events,
+                BuildAttackEndQueue(state));
         }
 
         private static PlayerStateSnapshot BuildPlayer(
@@ -208,6 +209,49 @@ namespace FYP.UA.MatchCore
                     check.OrderedTriggerInstanceIds,
                     check.NextTriggerIndex,
                     check.CurrentTriggerInstanceId);
+        }
+
+        private static AttackEndQueueSnapshot BuildAttackEndQueue(
+            MatchState state)
+        {
+            AttackEndQueueState queue = state.PendingAttackEndQueue;
+            if (queue == null)
+            {
+                return null;
+            }
+
+            if (queue.RemainingSources.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "Attack End queue cannot be empty while projected.");
+            }
+
+            PlayerId ownerId = queue.RemainingSources.Any(source =>
+                source.Owner == queue.AttackingPlayer)
+                ? queue.AttackingPlayer
+                : queue.DefendingPlayer;
+            PlayerMatchState owner = state.Player(ownerId);
+            AttackEndSourceState[] sources = queue.RemainingSources
+                .Where(source => source.Owner == ownerId)
+                .ToArray();
+            if (sources.Any(source => !IsPublicSource(owner,
+                    source.SourceInstanceId)))
+            {
+                throw new InvalidOperationException(
+                    "Attack End queue source must be on its owner's public line.");
+            }
+
+            return new AttackEndQueueSnapshot(ownerId,
+                sources.Select(source => source.SourceInstanceId),
+                queue.CurrentSourceInstanceId);
+        }
+
+        private static bool IsPublicSource(PlayerMatchState owner,
+            string instanceId)
+        {
+            return owner.FrontLine.Concat(owner.EnergyLine).Any(card =>
+                string.Equals(card.TopInstanceId, instanceId,
+                    StringComparison.Ordinal));
         }
 
         private static EffectSessionSnapshot BuildEffectSession(

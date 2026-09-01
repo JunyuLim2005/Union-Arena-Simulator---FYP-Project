@@ -484,7 +484,8 @@ namespace FYP.UA.Networking
                         Type = (int)item.Type,
                         IdentityToken = item.IdentityToken,
                         Audience = (int)item.Audience
-                    }).ToList()
+                    }).ToList(),
+                PendingAttackEnd = ToAttackEndQueueDto(source.PendingAttackEnd)
             };
         }
 
@@ -586,6 +587,17 @@ namespace FYP.UA.Networking
             };
         }
 
+        private static AttackEndQueueDto ToAttackEndQueueDto(
+            AttackEndQueueSnapshot source)
+        {
+            return source == null ? null : new AttackEndQueueDto
+            {
+                OwnerSeat = source.Owner.Value,
+                CandidateInstanceIds = source.CandidateInstanceIds.ToList(),
+                CurrentSourceInstanceId = source.CurrentSourceInstanceId
+            };
+        }
+
         private static TriggerCheckDto ToTriggerDto(
             TriggerCheckSnapshot source)
         {
@@ -666,7 +678,8 @@ namespace FYP.UA.Networking
                 dto.Events.Select(item => new PlayerSnapshotEvent(
                     item.Revision, item.EventIndex,
                     (PlayerSnapshotEventType)item.Type,
-                    item.IdentityToken, (RevealAudience)item.Audience)));
+                    item.IdentityToken, (RevealAudience)item.Audience)),
+                ToAttackEndQueue(dto.PendingAttackEnd));
         }
 
         private static PlayerStateSnapshot ToPlayer(PlayerStateDto dto)
@@ -722,6 +735,14 @@ namespace FYP.UA.Networking
                 dto.BlockerInstanceId, dto.DamageAmount,
                 dto.ReservedLifeBackTokens, dto.DirectHitTargetCount,
                 dto.EffectiveImpactTargetCount);
+        }
+
+        private static AttackEndQueueSnapshot ToAttackEndQueue(
+            AttackEndQueueDto dto)
+        {
+            return dto == null ? null : new AttackEndQueueSnapshot(
+                new PlayerId(dto.OwnerSeat), dto.CandidateInstanceIds,
+                dto.CurrentSourceInstanceId);
         }
 
         private static TriggerCheckSnapshot ToTrigger(TriggerCheckDto dto)
@@ -791,6 +812,7 @@ namespace FYP.UA.Networking
                 ValidatePlayer(player, viewerSeat);
             ValidateDecision(dto.PendingDecision);
             ValidateAttack(dto.PendingAttack);
+            ValidateAttackEndQueue(dto.PendingAttackEnd, dto.Players);
             ValidateTrigger(dto.PendingTriggerCheck);
             ValidateEffectSession(dto.PendingEffectSession);
             foreach (TimedEffectDto effect in dto.TimedEffects)
@@ -937,6 +959,35 @@ namespace FYP.UA.Networking
                         .Distinct(StringComparer.Ordinal).Count() !=
                         dto.ReservedLifeBackTokens.Count))
                 throw new FormatException("Invalid pending attack.");
+        }
+
+        private static void ValidateAttackEndQueue(AttackEndQueueDto dto,
+            IReadOnlyList<PlayerStateDto> players)
+        {
+            if (dto == null)
+                return;
+            if (dto.OwnerSeat < 0 || dto.OwnerSeat > 1 ||
+                !ValidStrings(dto.CandidateInstanceIds, false) ||
+                dto.CandidateInstanceIds.Distinct(StringComparer.Ordinal)
+                    .Count() != dto.CandidateInstanceIds.Count ||
+                (dto.CurrentSourceInstanceId != null &&
+                 !Required(dto.CurrentSourceInstanceId)) ||
+                (dto.CurrentSourceInstanceId != null &&
+                 !dto.CandidateInstanceIds.Contains(
+                    dto.CurrentSourceInstanceId, StringComparer.Ordinal)))
+            {
+                throw new FormatException("Invalid Attack End queue.");
+            }
+
+            ISet<string> publicSources = new HashSet<string>(
+                players[dto.OwnerSeat].FrontLine.Cards.Concat(
+                    players[dto.OwnerSeat].EnergyLine.Cards).Select(
+                        card => card.InstanceId), StringComparer.Ordinal);
+            if (dto.CandidateInstanceIds.Any(candidate =>
+                    !publicSources.Contains(candidate)))
+            {
+                throw new FormatException("Attack End source is not public.");
+            }
         }
 
         private static void ValidateTrigger(TriggerCheckDto dto)

@@ -28,7 +28,8 @@ namespace FYP.UA.MatchCore
             EffectSessionSnapshot pendingEffectSession,
             IEnumerable<TimedEffectSnapshot> timedEffects,
             IEnumerable<RevealedIdentitySnapshot> revealedIdentities,
-            IEnumerable<PlayerSnapshotEvent> events)
+            IEnumerable<PlayerSnapshotEvent> events,
+            AttackEndQueueSnapshot pendingAttackEnd = null)
         {
             MatchId = matchId ?? throw new ArgumentNullException(nameof(matchId));
             Revision = revision;
@@ -46,6 +47,7 @@ namespace FYP.UA.MatchCore
             TimedEffects = ReadOnly(timedEffects);
             RevealedIdentities = ReadOnly(revealedIdentities);
             Events = ReadOnly(events);
+            PendingAttackEnd = pendingAttackEnd;
         }
 
         public string MatchId { get; }
@@ -82,6 +84,8 @@ namespace FYP.UA.MatchCore
         }
 
         public IReadOnlyList<PlayerSnapshotEvent> Events { get; }
+
+        public AttackEndQueueSnapshot PendingAttackEnd { get; }
 
         private static IReadOnlyList<T> ReadOnly<T>(IEnumerable<T> values)
         {
@@ -317,6 +321,40 @@ namespace FYP.UA.MatchCore
         public DecisionKind Kind { get; }
 
         public PlayerId Player { get; }
+    }
+
+    public sealed class AttackEndQueueSnapshot
+    {
+        internal AttackEndQueueSnapshot(
+            PlayerId owner,
+            IEnumerable<string> candidateInstanceIds,
+            string currentSourceInstanceId)
+        {
+            string[] candidates = (candidateInstanceIds ??
+                Enumerable.Empty<string>()).ToArray();
+            if (candidates.Length == 0 || candidates.Any(
+                    string.IsNullOrWhiteSpace) || candidates.Distinct(
+                    StringComparer.Ordinal).Count() != candidates.Length ||
+                (currentSourceInstanceId != null &&
+                 (string.IsNullOrWhiteSpace(currentSourceInstanceId) ||
+                  !candidates.Contains(currentSourceInstanceId,
+                    StringComparer.Ordinal))))
+            {
+                throw new ArgumentException(
+                    "Attack End candidates must be unique public instances.",
+                    nameof(candidateInstanceIds));
+            }
+
+            Owner = owner;
+            CandidateInstanceIds = new ReadOnlyCollection<string>(candidates);
+            CurrentSourceInstanceId = currentSourceInstanceId;
+        }
+
+        public PlayerId Owner { get; }
+
+        public IReadOnlyList<string> CandidateInstanceIds { get; }
+
+        public string CurrentSourceInstanceId { get; }
     }
 
     public sealed class EffectSessionSnapshot

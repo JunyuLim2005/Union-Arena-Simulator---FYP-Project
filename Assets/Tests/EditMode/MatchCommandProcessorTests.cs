@@ -465,6 +465,33 @@ namespace FYP.UA.MatchCore.Tests
                 Is.Not.EqualTo(CanonicalStateWriter.Write(first)));
         }
 
+        [Test]
+        public void CanonicalWriterChangesWhenAttackEndQueueProgressChanges()
+        {
+            MatchState state = CreateMainPhaseMatch();
+            CardState source = state.Player(0).Hand[0];
+            state.Player(0).Hand.Remove(source);
+            source.Zone = CardZone.FrontLine;
+            source.Slot = 0;
+            state.Player(0).FrontLine.Add(source);
+            state.PendingAttack = new PendingAttackState(new PlayerId(0),
+                new PlayerId(1), source.TopInstanceId);
+            state.AttackStep = AttackStep.AttackEnd;
+            state.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0), new PlayerId(1), new[]
+                {
+                    new AttackEndSourceState(source.TopInstanceId,
+                        new PlayerId(0))
+                });
+            string before = CanonicalStateWriter.Write(state);
+
+            state.PendingAttackEndQueue.CurrentSourceInstanceId =
+                source.TopInstanceId;
+
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.Not.EqualTo(before));
+        }
+
         [TestCase(false, RejectReason.PendingDecision)]
         [TestCase(true, RejectReason.PendingEffectSession)]
         public void AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(

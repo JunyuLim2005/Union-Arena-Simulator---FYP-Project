@@ -324,6 +324,72 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(
+            bool activationConfirmation)
+        {
+            MatchState state = CreateState();
+            PlayerMatchState owner = state.Player(1);
+            CardState front = MoveToPublicLine(owner, CardZone.FrontLine, 0);
+            CardState energy = MoveToPublicLine(owner, CardZone.EnergyLine, 0);
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.AttackEnd;
+            state.PendingAttack = new PendingAttackState(new PlayerId(0),
+                new PlayerId(1), front.TopInstanceId);
+            state.PendingAttackEndQueue = new AttackEndQueueState(
+                new PlayerId(0), new PlayerId(1), new[]
+                {
+                    new AttackEndSourceState(front.TopInstanceId,
+                        new PlayerId(1)),
+                    new AttackEndSourceState(energy.TopInstanceId,
+                        new PlayerId(1))
+                });
+            if (activationConfirmation)
+            {
+                state.PendingAttackEndQueue.CurrentSourceInstanceId =
+                    front.TopInstanceId;
+            }
+            state.PendingEffectSession = new EffectSessionState(
+                activationConfirmation ? "attack-end-activate" :
+                    "attack-end-select",
+                new PlayerId(1), 1,
+                activationConfirmation
+                    ? new[] { "yes" }
+                    : new[] { front.TopInstanceId, energy.TopInstanceId });
+
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            string token = transport.ReconnectToClients.Single().Message.Token;
+            transport.Disconnect(1);
+            transport.Connect(5);
+
+            transport.ReceiveReconnect(5, UAReconnectMessage.Request(token,
+                state.Revision));
+
+            UAReconnectMessage recovery = transport.ReconnectToClients
+                .Single(item => item.Message.Kind ==
+                    UAReconnectMessageKind.Recovery).Message;
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                recovery.SnapshotPayload, out PlayerSnapshot snapshot,
+                out _), Is.True);
+            Assert.That(snapshot.PendingAttackEnd.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(snapshot.PendingAttackEnd.CandidateInstanceIds,
+                Is.EqualTo(new[] { front.TopInstanceId, energy.TopInstanceId }));
+            Assert.That(snapshot.PendingAttackEnd.CandidateInstanceIds,
+                Does.Not.Contain("processed-source"));
+            Assert.That(snapshot.PendingAttackEnd.CurrentSourceInstanceId,
+                Is.EqualTo(activationConfirmation ? front.TopInstanceId : null));
+            Assert.That(snapshot.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state,
+                new PlayerId(1)), Is.Empty);
+        }
+
         [TestCase(AttackStep.SelectingInitialLife, 0, 1, 0)]
         [TestCase(AttackStep.AwaitingBlockDecision, 1, 1, 0)]
         [TestCase(AttackStep.SelectingBlocker, 1, 1, 0)]
@@ -903,6 +969,20 @@ namespace FYP.UA.Networking.Tests
                     [definition.CardId] = definition
                 }, "reconnect-test");
             return MatchSetupEngine.Create("reconnect-match", deck, deck, 1515);
+        }
+
+        private static CardState MoveToPublicLine(PlayerMatchState player,
+            CardZone zone, int slot)
+        {
+            CardState card = player.Deck[0];
+            player.Deck.RemoveAt(0);
+            card.Zone = zone;
+            card.Slot = slot;
+            if (zone == CardZone.FrontLine)
+                player.FrontLine.Add(card);
+            else
+                player.EnergyLine.Add(card);
+            return card;
         }
 
         private static PlayerSnapshot ExtraDrawSnapshot(long revision)

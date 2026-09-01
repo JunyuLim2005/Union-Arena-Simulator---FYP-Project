@@ -30,7 +30,8 @@ namespace FYP.UA.MatchCore
             CardDefinition definition,
             PlayerId owner,
             PlayerId controller,
-            string hiddenZoneToken = null)
+            string hiddenZoneToken = null,
+            long fieldResidencyGeneration = 0)
         {
             if (string.IsNullOrWhiteSpace(instanceId))
             {
@@ -45,6 +46,7 @@ namespace FYP.UA.MatchCore
             Owner = owner;
             Controller = controller;
             HiddenZoneToken = hiddenZoneToken;
+            FieldResidencyGeneration = fieldResidencyGeneration;
         }
 
         public string InstanceId { get; }
@@ -56,6 +58,8 @@ namespace FYP.UA.MatchCore
         public PlayerId Controller { get; internal set; }
 
         internal string HiddenZoneToken { get; }
+
+        internal long FieldResidencyGeneration { get; set; }
     }
 
     public sealed class CardModifierState
@@ -108,7 +112,6 @@ namespace FYP.UA.MatchCore
         private readonly List<CardLayerState> faceDownCards =
             new List<CardLayerState>();
         private CardZone zone;
-        private long fieldResidencyGeneration;
         private string hiddenZoneToken;
 
         public CardState(
@@ -177,7 +180,7 @@ namespace FYP.UA.MatchCore
 
                 if (IsFieldZone(zone) != IsFieldZone(value))
                 {
-                    fieldResidencyGeneration++;
+                    IncrementFieldResidencyGeneration();
                 }
                 zone = value;
                 hiddenZoneToken = IsHiddenZone(value)
@@ -207,7 +210,7 @@ namespace FYP.UA.MatchCore
         internal string HiddenZoneToken => hiddenZoneToken;
 
         internal long FieldResidencyGeneration =>
-            fieldResidencyGeneration;
+            raidStack[raidStack.Count - 1].FieldResidencyGeneration;
 
         internal void AddRaidLayer(CardState card)
         {
@@ -245,7 +248,11 @@ namespace FYP.UA.MatchCore
                 layer.InstanceId,
                 layer.Definition,
                 layer.Owner,
-                layer.Controller));
+                layer.Controller,
+                fieldResidencyGeneration: NextFieldResidencyGeneration(
+                    layer.FieldResidencyGeneration,
+                    card.Zone,
+                    Zone)));
             RaidAbilitiesEnabled = true;
         }
 
@@ -271,7 +278,11 @@ namespace FYP.UA.MatchCore
                 layer.Definition,
                 layer.Owner,
                 Controller,
-                CreateOpaqueBackToken()));
+                CreateOpaqueBackToken(),
+                NextFieldResidencyGeneration(
+                    layer.FieldResidencyGeneration,
+                    card.Zone,
+                    Zone)));
         }
 
         internal CardState DeepClone()
@@ -289,7 +300,6 @@ namespace FYP.UA.MatchCore
             };
 
             clone.raidStack.Clear();
-            clone.fieldResidencyGeneration = fieldResidencyGeneration;
             clone.hiddenZoneToken = hiddenZoneToken;
             foreach (CardLayerState layer in raidStack)
             {
@@ -298,7 +308,8 @@ namespace FYP.UA.MatchCore
                     layer.Definition,
                     layer.Owner,
                     layer.Controller,
-                    layer.HiddenZoneToken));
+                    layer.HiddenZoneToken,
+                    layer.FieldResidencyGeneration));
             }
 
             foreach (CardLayerState layer in faceDownCards)
@@ -308,7 +319,8 @@ namespace FYP.UA.MatchCore
                     layer.Definition,
                     layer.Owner,
                     layer.Controller,
-                    layer.HiddenZoneToken));
+                    layer.HiddenZoneToken,
+                    layer.FieldResidencyGeneration));
             }
 
             foreach (CardModifierState modifier in Modifiers)
@@ -353,11 +365,10 @@ namespace FYP.UA.MatchCore
                     string.Equals(item.InstanceId, id,
                         StringComparison.Ordinal));
                 faceDownCards.Remove(layer);
-                detached.Add(new CardState(
-                    layer.InstanceId,
-                    layer.Definition,
-                    layer.Owner,
-                    destination));
+                detached.Add(CreateSplitCard(
+                    layer,
+                    destination,
+                    layer.Owner));
             }
 
             return detached;
@@ -429,9 +440,35 @@ namespace FYP.UA.MatchCore
                 Orientation = CardOrientation.Active,
                 Slot = -1
             };
-            card.fieldResidencyGeneration = fieldResidencyGeneration +
-                (IsFieldZone(Zone) != IsFieldZone(destination) ? 1 : 0);
+            card.raidStack[0].FieldResidencyGeneration =
+                NextFieldResidencyGeneration(
+                    layer.FieldResidencyGeneration,
+                    Zone,
+                    destination);
             return card;
+        }
+
+        private void IncrementFieldResidencyGeneration()
+        {
+            foreach (CardLayerState layer in raidStack)
+            {
+                layer.FieldResidencyGeneration++;
+            }
+
+            foreach (CardLayerState layer in faceDownCards)
+            {
+                layer.FieldResidencyGeneration++;
+            }
+        }
+
+        private static long NextFieldResidencyGeneration(
+            long generation,
+            CardZone source,
+            CardZone destination)
+        {
+            return generation + (IsFieldZone(source) != IsFieldZone(destination)
+                ? 1
+                : 0);
         }
 
         private static bool IsHiddenZone(CardZone value)

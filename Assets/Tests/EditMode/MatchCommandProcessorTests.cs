@@ -414,6 +414,57 @@ namespace FYP.UA.MatchCore.Tests
                 RejectReason.PendingDecision);
         }
 
+        [Test]
+        public void CanonicalWriterIncludesEveryLayerResidencyGeneration()
+        {
+            MatchState first = CreateMainPhaseMatch();
+            PlayerMatchState player = first.Player(0);
+            CardState host = PlayRuleFixture.AddFront(
+                player,
+                "canonical-host",
+                PlayRuleFixture.Definition(
+                    "TEST/canonical-host", CardType.Character));
+            CardState raid = new CardState(
+                "canonical-raid",
+                new CardDefinition(
+                    "TEST/canonical-raid",
+                    CardType.Character,
+                    1000,
+                    0,
+                    EnergyRequirement.None,
+                    EnergyRequirement.None,
+                    string.Empty,
+                    string.Empty,
+                    TriggerKind.None,
+                    string.Empty,
+                    new[] { Keyword.Raid },
+                    "canonical raid",
+                    new RaidRequirement(
+                        RaidRequirementKind.Name,
+                        host.TopDefinition.Name)),
+                player.Id,
+                CardZone.Outside);
+            host.AddRaidLayer(raid);
+            var attachment = new CardState(
+                "canonical-attachment",
+                PlayRuleFixture.Definition(
+                    "TEST/canonical-attachment", CardType.Character),
+                player.Id,
+                CardZone.Outside);
+            host.AttachFaceDown(attachment);
+            MatchState second = first.DeepClone();
+
+            second.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "canonical-raid")
+                .RaidStack[0].FieldResidencyGeneration++;
+            second.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "canonical-raid")
+                .FaceDownCards.Single().FieldResidencyGeneration++;
+
+            Assert.That(CanonicalStateWriter.Write(second),
+                Is.Not.EqualTo(CanonicalStateWriter.Write(first)));
+        }
+
         [TestCase(false, RejectReason.PendingDecision)]
         [TestCase(true, RejectReason.PendingEffectSession)]
         public void AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(
@@ -837,6 +888,7 @@ namespace FYP.UA.MatchCore.Tests
                     Add(writer, layer.Definition.CardId);
                     Add(writer, layer.Owner.Value);
                     Add(writer, layer.Controller.Value);
+                    Add(writer, layer.FieldResidencyGeneration);
                 }
 
                 Add(writer, card.FaceDownCards.Count);
@@ -846,6 +898,7 @@ namespace FYP.UA.MatchCore.Tests
                     Add(writer, layer.Definition.CardId);
                     Add(writer, layer.Owner.Value);
                     Add(writer, layer.Controller.Value);
+                    Add(writer, layer.FieldResidencyGeneration);
                 }
 
                 Add(writer, card.Modifiers.Count);

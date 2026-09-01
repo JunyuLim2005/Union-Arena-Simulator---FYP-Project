@@ -118,6 +118,30 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void SameOwnerCanSelectSecondSourceForActivation()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                ("first", 0),
+                ("second", 0));
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            ResolveSourceAndActivate(
+                commandProcessor,
+                state,
+                "second",
+                "select-second-source");
+
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { "second" }));
+        }
+
+        [Test]
         public void DefenderSourcesWaitUntilAttackerSourcesFinish()
         {
             AttackEndProbeRule rule;
@@ -271,6 +295,71 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(new[] { AttackEndProbeRule.NestedSourceId }));
             Assert.That(state.PendingEffectSession, Is.Null);
             Assert.That(state.PendingAttackEndQueue, Is.Null);
+        }
+
+        [Test]
+        public void FutureDefenderEligibilityIsNotCheckedBeforeItsTurn()
+        {
+            var rule = new AttackEndProbeRule
+            {
+                NestedSourceIds = new HashSet<string>
+                {
+                    "attacker-a",
+                    "attacker-b"
+                },
+                DisableOnNestedResolutionSourceId = "attacker-a",
+                RestoreOnNestedResolutionSourceId = "attacker-b",
+                TemporarilyIneligibleSourceId = "defender-d"
+            };
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            MatchState state = StateReadyForAttackEnd();
+            AddAttackEndCard(
+                state.Player(0).FrontLine,
+                "attacker-a",
+                0,
+                CardZone.FrontLine);
+            AddAttackEndCard(
+                state.Player(0).FrontLine,
+                "attacker-b",
+                0,
+                CardZone.FrontLine);
+            AddAttackEndCard(
+                state.Player(1).FrontLine,
+                "defender-d",
+                1,
+                CardZone.FrontLine);
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            ResolveSourceAndActivate(
+                commandProcessor,
+                state,
+                "attacker-a",
+                "future-defender-a");
+            CompleteNested(
+                commandProcessor,
+                state,
+                "future-defender-a-nested");
+            Assert.That(state.PendingAttackEndQueue.RemainingSources.Select(
+                source => source.SourceInstanceId),
+                Does.Contain("defender-d"));
+
+            ResolveSourceAndActivate(
+                commandProcessor,
+                state,
+                "attacker-b",
+                "future-defender-b");
+            CompleteNested(
+                commandProcessor,
+                state,
+                "future-defender-b-nested");
+
+            Assert.That(state.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo("defender-d"));
         }
 
         [Test]
@@ -458,6 +547,159 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Player(0).FrontLine.Single(card =>
                 card.TopInstanceId == AttackEndProbeRule.ReenteredSourceId)
                 .RaidStack, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void FrozenRaidTopThatRebuildsOnSameGenerationBaseIsSkipped()
+        {
+            var rule = new AttackEndProbeRule
+            {
+                ReenterOnNestedResolutionId =
+                    AttackEndProbeRule.ReenteredSourceId,
+                ReenterWithDifferentRaidBase = true,
+                ReentryBaseInstanceId = "same-generation-base"
+            };
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            MatchState state = StateReadyForAttackEnd();
+            AddAttackEndCard(
+                state.Player(0).FrontLine,
+                AttackEndProbeRule.NestedSourceId,
+                0,
+                CardZone.FrontLine);
+            AddRaidAttackEndCard(
+                state.Player(0),
+                AttackEndProbeRule.ReenteredSourceId);
+            AddRaidBase(state.Player(0), "same-generation-base");
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            ResolveSourceAndActivate(
+                commandProcessor,
+                state,
+                AttackEndProbeRule.NestedSourceId,
+                "same-generation-nested");
+            CompleteNested(
+                commandProcessor,
+                state,
+                "same-generation-complete");
+
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { AttackEndProbeRule.NestedSourceId }));
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == AttackEndProbeRule.ReenteredSourceId)
+                .RaidStack, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void FrozenRaidTopRemainsEligibleWhenOnlyAttachmentsChange()
+        {
+            var rule = new AttackEndProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            MatchState state = StateReadyForAttackEnd();
+            AddRaidAttackEndCard(
+                state.Player(0),
+                AttackEndProbeRule.ReenteredSourceId);
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            CardState source = state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == AttackEndProbeRule.ReenteredSourceId);
+            var attachment = new CardState(
+                "same-field-attachment",
+                new CardDefinition(
+                    "TEST/SAME-FIELD-ATTACHMENT",
+                    CardType.Character,
+                    1000,
+                    0,
+                    EnergyRequirement.None,
+                    EnergyRequirement.None,
+                    string.Empty,
+                    string.Empty,
+                    TriggerKind.None,
+                    string.Empty),
+                new PlayerId(0),
+                CardZone.Outside);
+            state.Player(0).Outside.Add(attachment);
+            state.Player(0).Outside.Remove(attachment);
+            source.AttachFaceDown(attachment);
+
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                activation.Owner,
+                "confirm-same-field-attachment",
+                new ChooseOptionCommand(
+                    activation.Id,
+                    activation.CandidateTokens.Single())).Accepted,
+                Is.True);
+
+            Assert.That(rule.ActivatedSourceIds,
+                Is.EqualTo(new[] { AttackEndProbeRule.ReenteredSourceId }));
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+        }
+
+        [Test]
+        public void ActivationSessionCannotResolveADifferentCurrentSource()
+        {
+            var rule = new AttackEndProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            MatchState state = StateReadyForAttackEnd();
+            AddAttackEndCard(
+                state.Player(0).FrontLine,
+                "session-source-a",
+                0,
+                CardZone.FrontLine);
+            AddAttackEndCard(
+                state.Player(0).FrontLine,
+                "session-source-b",
+                0,
+                CardZone.FrontLine);
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            EffectSessionState selection = state.PendingEffectSession;
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                selection.Owner,
+                "select-session-source-a",
+                new ChooseCardsCommand(
+                    selection.Id,
+                    new[] { selection.CandidateTokens[
+                        selection.CandidateInstanceIds.ToList().IndexOf(
+                            "session-source-a")] })).Accepted,
+                Is.True);
+
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            state.PendingAttackEndQueue.CurrentSourceInstanceId =
+                "session-source-b";
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(
+                commandProcessor,
+                state,
+                activation.Owner,
+                "resolve-mismatched-activation",
+                new ChooseOptionCommand(
+                    activation.Id,
+                    activation.CandidateTokens.Single()));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(rule.ActivatedSourceIds, Is.Empty);
         }
 
         [Test]
@@ -1622,6 +1864,63 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(resolved.Accepted, Is.True);
         }
 
+        private static void ResolveSourceAndActivate(
+            MatchCommandProcessor commandProcessor,
+            MatchState state,
+            string sourceInstanceId,
+            string actionPrefix)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            if (session.RuleId == UAAttackEndEngine.SourceSelectionRuleId)
+            {
+                int index = session.CandidateInstanceIds.ToList().IndexOf(
+                    sourceInstanceId);
+                Assert.That(index, Is.GreaterThanOrEqualTo(0));
+                Assert.That(Process(
+                    commandProcessor,
+                    state,
+                    session.Owner,
+                    actionPrefix + "-select",
+                    new ChooseCardsCommand(
+                        session.Id,
+                        new[] { session.CandidateTokens[index] })).Accepted,
+                    Is.True);
+                session = state.PendingEffectSession;
+            }
+
+            Assert.That(session.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(session.SourceInstanceId, Is.EqualTo(sourceInstanceId));
+            Assert.That(Process(
+                commandProcessor,
+                state,
+                session.Owner,
+                actionPrefix + "-activate",
+                new ChooseOptionCommand(
+                    session.Id,
+                    session.CandidateTokens.Single())).Accepted,
+                Is.True);
+        }
+
+        private static void CompleteNested(
+            MatchCommandProcessor commandProcessor,
+            MatchState state,
+            string actionId)
+        {
+            EffectSessionState nested = state.PendingEffectSession;
+            Assert.That(nested.RuleId,
+                Is.EqualTo(AttackEndProbeRule.NestedRuleId));
+            CommandResult result = Process(
+                commandProcessor,
+                state,
+                nested.Owner,
+                actionId,
+                new ChooseOptionCommand(
+                    nested.Id,
+                    nested.CandidateTokens.Single()));
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+        }
+
         private static MatchState BlockedState(
             bool attackerWins,
             int impact)
@@ -1848,25 +2147,9 @@ namespace FYP.UA.MatchCore.Tests
             PlayerMatchState player,
             string topInstanceId)
         {
-            var baseCard = new CardState(
-                "base-" + topInstanceId,
-                new CardDefinition(
-                    "TEST/ATTACK-END-BASE",
-                    CardType.Character,
-                    1000,
-                    0,
-                    EnergyRequirement.None,
-                    EnergyRequirement.None,
-                    string.Empty,
-                    string.Empty,
-                    TriggerKind.None,
-                    string.Empty,
-                    name: "base"),
-                player.Id,
-                CardZone.Outside);
-            baseCard.Zone = CardZone.FrontLine;
-            baseCard.Slot = player.FrontLine.Count;
-            player.FrontLine.Add(baseCard);
+            CardState baseCard = AddRaidBase(
+                player,
+                "base-" + topInstanceId);
             baseCard.AddRaidLayer(new CardState(
                 topInstanceId,
                 new CardDefinition(
@@ -1889,6 +2172,32 @@ namespace FYP.UA.MatchCore.Tests
                     new RaidRequirement(RaidRequirementKind.Name, "base")),
                 player.Id,
                 CardZone.Hand));
+        }
+
+        private static CardState AddRaidBase(
+            PlayerMatchState player,
+            string instanceId)
+        {
+            var card = new CardState(
+                instanceId,
+                new CardDefinition(
+                    "TEST/ATTACK-END-BASE/" + instanceId,
+                    CardType.Character,
+                    1000,
+                    0,
+                    EnergyRequirement.None,
+                    EnergyRequirement.None,
+                    string.Empty,
+                    string.Empty,
+                    TriggerKind.None,
+                    string.Empty,
+                    name: "base"),
+                player.Id,
+                CardZone.Outside);
+            card.Zone = CardZone.FrontLine;
+            card.Slot = player.FrontLine.Count;
+            player.FrontLine.Add(card);
+            return card;
         }
 
         private CommandResult Process(
@@ -2031,7 +2340,20 @@ namespace FYP.UA.MatchCore.Tests
 
             internal bool ReenterWithProductionMovement { get; set; }
 
+            internal bool ReenterWithDifferentRaidBase { get; set; }
+
+            internal string ReentryBaseInstanceId { get; set; }
+
             internal string IneligibleSourceId { get; set; }
+
+            internal ISet<string> NestedSourceIds { get; set; } =
+                new HashSet<string> { NestedSourceId };
+
+            internal string DisableOnNestedResolutionSourceId { get; set; }
+
+            internal string RestoreOnNestedResolutionSourceId { get; set; }
+
+            internal string TemporarilyIneligibleSourceId { get; set; }
 
             internal bool RejectNextActivation { get; set; }
 
@@ -2061,7 +2383,7 @@ namespace FYP.UA.MatchCore.Tests
                 }
 
                 ActivatedSourceIds.Add(source.TopInstanceId);
-                return source.TopInstanceId == NestedSourceId
+                return NestedSourceIds.Contains(source.TopInstanceId)
                     ? EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
                         NestedRuleId,
                         source.TopInstanceId,
@@ -2079,6 +2401,17 @@ namespace FYP.UA.MatchCore.Tests
                 handled = resolution.RuleId == NestedRuleId;
                 if (handled)
                 {
+                    if (resolution.SourceInstanceId ==
+                        DisableOnNestedResolutionSourceId)
+                    {
+                        IneligibleSourceId = TemporarilyIneligibleSourceId;
+                    }
+                    else if (resolution.SourceInstanceId ==
+                        RestoreOnNestedResolutionSourceId)
+                    {
+                        IneligibleSourceId = null;
+                    }
+
                     if (!string.IsNullOrEmpty(
                         ReenterOnNestedResolutionId))
                     {
@@ -2087,6 +2420,22 @@ namespace FYP.UA.MatchCore.Tests
                         CardState source = player.FrontLine.Single(card =>
                             card.TopInstanceId ==
                                 ReenterOnNestedResolutionId);
+                        if (ReenterWithDifferentRaidBase)
+                        {
+                            player.FrontLine.Remove(source);
+                            source.Zone = CardZone.Outside;
+                            source.Slot = -1;
+                            IReadOnlyList<CardState> split = source
+                                .SplitRaidStack(CardZone.Outside);
+                            CardState top = split.Single(card =>
+                                card.TopInstanceId == ReenterOnNestedResolutionId);
+                            player.Outside.AddRange(split.Where(card =>
+                                !ReferenceEquals(card, top)));
+                            CardState baseCard = player.FrontLine.Single(card =>
+                                card.TopInstanceId == ReentryBaseInstanceId);
+                            baseCard.AddRaidLayer(top);
+                        }
+                        else
                         if (ReenterWithProductionMovement)
                         {
                             UAAttackEngine.Sideline(state, source);
@@ -2101,17 +2450,20 @@ namespace FYP.UA.MatchCore.Tests
                                         new[] { "front" })));
                         }
 
-                        int slot = source.Slot;
-                        player.FrontLine.Remove(source);
-                        source.Zone = CardZone.Outside;
-                        source.Slot = -1;
-                        player.Outside.Add(source);
-                        player.Outside.Remove(source);
-                        source.Zone = CardZone.FrontLine;
-                        source.Slot = slot;
-                        player.FrontLine.Add(source);
-                        player.FrontLine.Sort((left, right) =>
-                            left.Slot.CompareTo(right.Slot));
+                        else
+                        {
+                            int slot = source.Slot;
+                            player.FrontLine.Remove(source);
+                            source.Zone = CardZone.Outside;
+                            source.Slot = -1;
+                            player.Outside.Add(source);
+                            player.Outside.Remove(source);
+                            source.Zone = CardZone.FrontLine;
+                            source.Slot = slot;
+                            player.FrontLine.Add(source);
+                            player.FrontLine.Sort((left, right) =>
+                                left.Slot.CompareTo(right.Slot));
+                        }
                     }
 
                     state.CompletedEffectSession = null;

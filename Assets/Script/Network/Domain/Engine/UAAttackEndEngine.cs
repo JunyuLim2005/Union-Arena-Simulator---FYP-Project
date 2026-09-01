@@ -51,7 +51,6 @@ namespace FYP.UA.MatchCore
                 state.PendingEffectSession == null &&
                 state.CompletedEffectSession == null)
             {
-                SkipInvalidFrozenSources(state);
                 AttackEndQueueState queue = state.PendingAttackEndQueue;
                 IReadOnlyList<AttackEndSourceState> currentOwner =
                     CurrentOwnerSources(queue);
@@ -66,9 +65,15 @@ namespace FYP.UA.MatchCore
                     return OpenSourceSelection(state, currentOwner);
                 }
 
-                queue.CurrentSourceInstanceId =
-                    currentOwner[0].SourceInstanceId;
-                return OpenActivationConfirmation(state, currentOwner[0]);
+                AttackEndSourceState source = currentOwner[0];
+                queue.CurrentSourceInstanceId = source.SourceInstanceId;
+                if (!IsFrozenSourceValid(state, source))
+                {
+                    queue.RemoveSource(source.SourceInstanceId);
+                    continue;
+                }
+
+                return OpenActivationConfirmation(state, source);
             }
 
             return RuleResult.Accept();
@@ -146,7 +151,10 @@ namespace FYP.UA.MatchCore
                     sourceId,
                     StringComparison.Ordinal) &&
                     item.Owner == resolution.Owner);
-            if (source == null)
+            if (source == null || !string.Equals(
+                    resolution.SourceInstanceId,
+                    source.SourceInstanceId,
+                    StringComparison.Ordinal))
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
@@ -185,17 +193,6 @@ namespace FYP.UA.MatchCore
                 : queue.RemainingSources
                     .Where(item => item.Owner == queue.DefendingPlayer)
                     .ToArray();
-        }
-
-        private void SkipInvalidFrozenSources(MatchState state)
-        {
-            AttackEndQueueState queue = state.PendingAttackEndQueue;
-            foreach (AttackEndSourceState source in queue.RemainingSources
-                .Where(item => !IsFrozenSourceValid(state, item))
-                .ToArray())
-            {
-                queue.RemoveSource(source.SourceInstanceId);
-            }
         }
 
         private bool IsFrozenSourceValid(

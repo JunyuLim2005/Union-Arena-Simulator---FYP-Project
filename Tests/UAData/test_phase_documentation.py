@@ -66,6 +66,7 @@ class PhaseDocumentationTests(unittest.TestCase):
         self.assertIn("清除到回合结束的效果与临时修正", end_phase)
         self.assertNotIn("规则层注册的结束阶段效果", end_phase)
         self.assertNotIn("结束阶段效果会话", end_phase)
+        self.assertNotIn("结束阶段效果待处理", text)
 
         self.assertIn("P0 End 后的 P1 Draw 因而自动正常抽牌", text)
         self.assertIn("断线重连必须从最新权威快照恢复", text)

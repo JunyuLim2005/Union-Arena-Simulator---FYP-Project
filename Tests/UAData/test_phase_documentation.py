@@ -61,6 +61,11 @@ class PhaseDocumentationTests(unittest.TestCase):
         self.assertIn("进入 End 时不执行结束阶段结算", end_phase)
         self.assertIn("End→对手 Draw 的 `Yes` 才依序执行", end_phase)
         self.assertIn("No` 留在 End，不执行该结算", end_phase)
+        self.assertIn("激活当前玩家休息的角色与场地", end_phase)
+        self.assertIn("手牌超过 8 张则建立会话", end_phase)
+        self.assertIn("清除到回合结束的效果与临时修正", end_phase)
+        self.assertNotIn("规则层注册的结束阶段效果", end_phase)
+        self.assertNotIn("结束阶段效果会话", end_phase)
 
         self.assertIn("P0 End 后的 P1 Draw 因而自动正常抽牌", text)
         self.assertIn("断线重连必须从最新权威快照恢复", text)

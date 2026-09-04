@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FYP.UA.MatchCore.Tests.Fixtures;
+using NUnit.Framework;
+
+namespace FYP.UA.MatchCore.Tests
+{
+    public sealed class MainActionAvailabilityTests
+    {
+        [Test]
+        public void FindsNormalReplacementAndRaidRoutesWithoutListingEvents()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            FillLine(player, CardZone.FrontLine, 4);
+            AddBase(player, "raid-base");
+            FillLine(player, CardZone.EnergyLine, 3);
+            CardState normal = PlayRuleFixture.AddHand(player, "normal",
+                PlayRuleFixture.Definition("TEST/NORMAL", CardType.Character));
+            CardState raid = PlayRuleFixture.AddHand(player, "raid",
+                RaidDefinition("TEST/RAID", "Base", 1));
+            CardState gameEvent = PlayRuleFixture.AddHand(player, "event",
+                PlayRuleFixture.Definition("TEST/EVENT", CardType.Event));
+
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, player.Id);
+
+            Assert.That(availability.PlayableHandInstanceIds,
+                Does.Contain(normal.TopInstanceId));
+            Assert.That(availability.PlayableHandInstanceIds,
+                Does.Contain(raid.TopInstanceId));
+            Assert.That(availability.PlayableHandInstanceIds,
+                Does.Not.Contain(gameEvent.TopInstanceId));
+        }
+
+        [Test]
+        public void UsesEva031AndWbk024EffectiveCosts()
+        {
+            MatchState evaState = PlayRuleFixture.CreateMainPhaseState(1);
+            CardState eva031 = PlayRuleFixture.AddHand(evaState.Player(0),
+                "eva-031", new CardDefinition("UA44BT/EVA-1-031R",
+                    CardType.Character, 1000, 1,
+                    new EnergyRequirement(2,
+                        new Dictionary<UAColor, int>
+                        {
+                            [UAColor.Purple] = 2
+                        }),
+                    EnergyRequirement.None, "-", "-", TriggerKind.None,
+                    string.Empty, null, "Eva 031"));
+
+            Assert.That(UAMainActionAvailability.Evaluate(
+                    evaState, new PlayerId(0)).PlayableHandInstanceIds,
+                Does.Contain(eva031.TopInstanceId));
+
+            MatchState wbkState = PlayRuleFixture.CreateMainPhaseState(0);
+            PlayerMatchState player = wbkState.Player(0);
+            AddWindBreakerFields(player);
+            AddBase(player, "wbk-base");
+            CardState wbk024 = PlayRuleFixture.AddHand(player, "wbk-024",
+                RaidDefinition("UA38BT/WBK-1-024R", "Base", 1));
+
+            Assert.That(UAMainActionAvailability.Evaluate(
+                    wbkState, player.Id).PlayableHandInstanceIds,
+                Does.Contain(wbk024.TopInstanceId));
+        }
+
+        [Test]
+        public void FindsEva071AndEva080OnlyWhenTheirActivateMainEntryAccepts()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            CardState eva071 = PlayRuleFixture.AddEnergy(player, "eva-071",
+                "UA44BT/EVA-1-071R");
+            CardState inactiveEva080 = PlayRuleFixture.AddEnergy(player,
+                "eva-080-energy", "UA44BT/EVA-1-080SR★");
+
+            Assert.That(UAMainActionAvailability.Evaluate(state, player.Id)
+                    .ActivatableMainInstanceIds,
+                Is.Empty);
+
+            AddOutsideRei(player, "rei-zero", 0);
+            AddOutsideRei(player, "rei-two", 2);
+            CardState eva080 = PlayRuleFixture.AddFront(player,
+                "eva-080-front", EvaRedFixture.CreateDeck().Catalog[
+                    "UA44BT/EVA-1-080SR★"]);
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, player.Id);
+
+            Assert.That(availability.ActivatableMainInstanceIds,
+                Does.Contain(eva071.TopInstanceId));
+            Assert.That(availability.ActivatableMainInstanceIds,
+                Does.Contain(eva080.TopInstanceId));
+            Assert.That(availability.ActivatableMainInstanceIds,
+                Does.Not.Contain(inactiveEva080.TopInstanceId));
+        }
+
+        [Test]
+        public void ReturnsEmptyOutsideAvailableMainActionState()
+        {
+            MatchState wrongPhase = StateWithPlayableHand();
+            wrongPhase.Phase = UAPhase.Attack;
+            AssertEmpty(wrongPhase);
+
+            MatchState completed = StateWithPlayableHand();
+            completed.Outcome = MatchOutcome.PlayerZeroWon;
+            AssertEmpty(completed);
+
+            MatchState pendingDecision = StateWithPlayableHand();
+            pendingDecision.PendingDecision = new PendingDecisionState(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+            AssertEmpty(pendingDecision);
+
+            MatchState pendingSession = StateWithPlayableHand();
+            pendingSession.PendingEffectSession = new EffectSessionState(
+                "pending", new PlayerId(0), 0, Array.Empty<string>());
+            AssertEmpty(pendingSession);
+        }
+
+        [Test]
+        public void OpponentViewerGetsNoIds()
+        {
+            MatchState state = StateWithPlayableHand();
+
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, new PlayerId(1));
+
+            Assert.That(availability.PlayableHandInstanceIds, Is.Empty);
+            Assert.That(availability.ActivatableMainInstanceIds, Is.Empty);
+        }
+
+        [Test]
+        public void EvaluationDoesNotMutateCanonicalState()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            PlayRuleFixture.AddHand(player, "normal",
+                PlayRuleFixture.Definition("TEST/NORMAL", CardType.Character));
+            PlayRuleFixture.AddHand(player, "field",
+                PlayRuleFixture.Definition("TEST/FIELD", CardType.Field));
+            PlayRuleFixture.AddEnergy(player, "raid-base",
+                PlayRuleFixture.Definition("TEST/BASE", CardType.Character,
+                    name: "Base"));
+            PlayRuleFixture.AddHand(player, "raid",
+                RaidDefinition("TEST/RAID", "Base", 1));
+            CardState eva080 = PlayRuleFixture.AddFront(player, "eva-080",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"]);
+            string before = CanonicalStateWriter.Write(state);
+
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, player.Id);
+
+            Assert.That(availability.ActivatableMainInstanceIds,
+                Does.Contain(eva080.TopInstanceId));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        private static void AssertEmpty(MatchState state)
+        {
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, new PlayerId(0));
+            Assert.That(availability.PlayableHandInstanceIds, Is.Empty);
+            Assert.That(availability.ActivatableMainInstanceIds, Is.Empty);
+        }
+
+        private static MatchState StateWithPlayableHand()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayRuleFixture.AddHand(state.Player(0), "playable",
+                PlayRuleFixture.Definition("TEST/PLAYABLE", CardType.Character));
+            return state;
+        }
+
+        private static void FillLine(
+            PlayerMatchState player,
+            CardZone zone,
+            int count)
+        {
+            for (int index = 0; index < count; index++)
+            {
+                CardDefinition definition = PlayRuleFixture.Definition(
+                    "TEST/FILL-" + zone + "-" + index,
+                    CardType.Character, name: "Fill " + index);
+                if (zone == CardZone.FrontLine)
+                {
+                    PlayRuleFixture.AddFront(player,
+                        "front-fill-" + index, definition);
+                }
+                else
+                {
+                    PlayRuleFixture.AddEnergy(player,
+                        "energy-fill-" + index, definition);
+                }
+            }
+        }
+
+        private static CardState AddBase(PlayerMatchState player, string id)
+        {
+            return PlayRuleFixture.AddEnergy(player, id,
+                PlayRuleFixture.Definition("TEST/BASE-" + id,
+                    CardType.Character, name: "Base"));
+        }
+
+        private static void AddWindBreakerFields(PlayerMatchState player)
+        {
+            for (int index = 0; index < 5; index++)
+            {
+                CardDefinition field = PlayRuleFixture.Definition(
+                    "TEST/WBK-" + index, CardType.Field,
+                    name: "Field " + index, traits: "防風鈴");
+                if (index < 4)
+                {
+                    PlayRuleFixture.AddFront(player, "wbk-front-" + index,
+                        field);
+                }
+                else
+                {
+                    PlayRuleFixture.AddEnergy(player, "wbk-energy-" + index,
+                        field);
+                }
+            }
+        }
+
+        private static CardState AddOutsideRei(
+            PlayerMatchState player,
+            string id,
+            int energy)
+        {
+            var card = new CardState(id, PlayRuleFixture.Definition(
+                "TEST/REI-" + id, CardType.Character,
+                RedEnergy(energy),
+                name: "綾波 レイ"), player.Id, CardZone.Outside);
+            player.Outside.Add(card);
+            return card;
+        }
+
+        private static EnergyRequirement RedEnergy(int total)
+        {
+            return new EnergyRequirement(total,
+                new Dictionary<UAColor, int> { [UAColor.Red] = 1 });
+        }
+
+        private static CardDefinition RaidDefinition(
+            string cardId,
+            string baseName,
+            int actionPoints)
+        {
+            return new CardDefinition(cardId, CardType.Character, 1000,
+                actionPoints, EnergyRequirement.None,
+                EnergyRequirement.None, "-", "-", TriggerKind.None,
+                string.Empty, new[] { Keyword.Raid }, "Raider",
+                new RaidRequirement(RaidRequirementKind.Name, baseName));
+        }
+    }
+}

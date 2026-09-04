@@ -70,7 +70,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            UAPlayCost cost = rules.GetPlayCost(
+                state, player, card, UAPlayKind.Normal);
             RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
@@ -90,7 +91,12 @@ namespace FYP.UA.MatchCore
             AddToLine(player, card, targetZone, CardOrientation.Rested,
                 targetSlot);
             rules.ConsumePlayDiscount(state, actor, card.TopDefinition);
-            return rules.OnPlayed(state, actor, card);
+            RuleResult played = rules.OnPlayed(state, actor, card);
+            if (played.Accepted)
+            {
+                RecordFreeHandPlay(player, card.TopDefinition, cost);
+            }
+            return played;
         }
 
         public RuleResult TryPlayField(
@@ -119,7 +125,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            UAPlayCost cost = rules.GetPlayCost(
+                state, player, card, UAPlayKind.Normal);
             RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
@@ -138,7 +145,12 @@ namespace FYP.UA.MatchCore
             player.Hand.Remove(card);
             AddToLine(player, card, CardZone.EnergyLine,
                 CardOrientation.Rested, targetSlot);
-            return rules.OnPlayed(state, actor, card);
+            RuleResult played = rules.OnPlayed(state, actor, card);
+            if (played.Accepted)
+            {
+                RecordFreeHandPlay(player, card.TopDefinition, cost);
+            }
+            return played;
         }
 
         public RuleResult TryPlayEvent(
@@ -163,7 +175,8 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            EvaPlayCost cost = rules.GetPlayCost(state, player, card);
+            UAPlayCost cost = rules.GetPlayCost(
+                state, player, card, UAPlayKind.Normal);
             RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
@@ -174,7 +187,12 @@ namespace FYP.UA.MatchCore
             player.Hand.Remove(card);
             MoveStandaloneCard(card, CardZone.Outside);
             player.Outside.Add(card);
-            return rules.OnPlayed(state, actor, card);
+            RuleResult played = rules.OnPlayed(state, actor, card);
+            if (played.Accepted)
+            {
+                RecordFreeHandPlay(player, card.TopDefinition, cost);
+            }
+            return played;
         }
 
         public RuleResult TryRaid(
@@ -199,7 +217,9 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
 
-            EvaPlayCost cost = rules.GetPlayCost(state, player, raidCard);
+            CardDefinition handDefinition = raidCard.TopDefinition;
+            UAPlayCost cost = rules.GetPlayCost(
+                state, player, raidCard, UAPlayKind.Raid);
             RuleResult payment = ValidatePayment(player, cost);
             if (!payment.Accepted)
             {
@@ -242,8 +262,13 @@ namespace FYP.UA.MatchCore
 
             NormalizeLine(player.FrontLine, CardZone.FrontLine);
             NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
-            rules.ConsumePlayDiscount(state, actor, raidCard.TopDefinition);
-            return rules.OnPlayed(state, actor, target);
+            rules.ConsumePlayDiscount(state, actor, handDefinition);
+            RuleResult played = rules.OnPlayed(state, actor, target);
+            if (played.Accepted)
+            {
+                RecordFreeHandPlay(player, handDefinition, cost);
+            }
+            return played;
         }
 
         public RuleResult TryMove(
@@ -421,7 +446,7 @@ namespace FYP.UA.MatchCore
 
         private static RuleResult ValidatePayment(
             PlayerMatchState player,
-            EvaPlayCost cost)
+            UAPlayCost cost)
         {
             if (!UAEnergyCalculator.CanMeetEnergy(
                     player,
@@ -445,6 +470,17 @@ namespace FYP.UA.MatchCore
             {
                 throw new InvalidOperationException(
                     "AP payment was not validated before mutation.");
+            }
+        }
+
+        private static void RecordFreeHandPlay(
+            PlayerMatchState player,
+            CardDefinition definition,
+            UAPlayCost cost)
+        {
+            if (cost.ActionPoints == 0)
+            {
+                player.RecordFreeHandPlay(definition.Name);
             }
         }
 

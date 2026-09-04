@@ -287,6 +287,7 @@ namespace FYP.UA.MatchCore
             state.Player(nextPlayer).TurnsStarted++;
             state.TurnNumber++;
             state.AttackStep = AttackStep.None;
+            state.Player(nextPlayer).ClearFreeHandPlayNames();
             BeginTurn(state);
         }
 

@@ -1109,6 +1109,11 @@ namespace FYP.UA.MatchCore
             destination.MaximumActionPoints = source.MaximumActionPoints;
             destination.AvailableActionPoints = source.AvailableActionPoints;
             destination.TurnsStarted = source.TurnsStarted;
+            destination.ClearFreeHandPlayNames();
+            foreach (string name in source.FreeHandPlayNamesThisTurn)
+            {
+                destination.RecordFreeHandPlay(name);
+            }
             CopyCards(destination.Deck, source.Deck);
             CopyCards(destination.Hand, source.Hand);
             CopyCards(destination.Life, source.Life);

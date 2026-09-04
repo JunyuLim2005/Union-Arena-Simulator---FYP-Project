@@ -37,11 +37,19 @@ namespace FYP.UA.MatchCore
                     StringComparison.Ordinal);
             }
 
-            return targetDefinition.Traits
+            return HasExactTrait(targetDefinition, requirement.Value);
+        }
+
+        internal static bool HasExactTrait(
+            CardDefinition definition,
+            string trait)
+        {
+            return definition != null && !string.IsNullOrEmpty(trait) &&
+                definition.Traits
                 .Split(new[] { '/', ',', '・', ';', '|' },
                     StringSplitOptions.RemoveEmptyEntries)
                 .Select(item => item.Trim())
-                .Contains(requirement.Value, StringComparer.Ordinal);
+                .Contains(trait, StringComparer.Ordinal);
         }
     }
 }

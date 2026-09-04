@@ -177,19 +177,6 @@ namespace FYP.UA.MatchCore
         }
     }
 
-    internal sealed class EvaPlayCost
-    {
-        internal EvaPlayCost(EnergyRequirement energy, int actionPoints)
-        {
-            Energy = energy ?? throw new ArgumentNullException(nameof(energy));
-            ActionPoints = actionPoints;
-        }
-
-        internal EnergyRequirement Energy { get; }
-
-        internal int ActionPoints { get; }
-    }
-
     public sealed class EvaRedRuleRegistry
     {
         private readonly IReadOnlyDictionary<string, EvaRedCardRule> rules;
@@ -299,10 +286,11 @@ namespace FYP.UA.MatchCore
             return rule.ActivateMain(state, actor, source);
         }
 
-        internal EvaPlayCost GetPlayCost(
+        internal UAPlayCost GetPlayCost(
             MatchState state,
             PlayerMatchState player,
-            CardState card)
+            CardState card,
+            UAPlayKind playKind)
         {
             EnergyRequirement energy = card.TopDefinition.EnergyRequirement;
             if (TryGetRule(card.TopDefinition.CardId, out EvaRedCardRule rule))
@@ -322,7 +310,8 @@ namespace FYP.UA.MatchCore
                 ap = Math.Max(0, ap - discountCount);
             }
 
-            return new EvaPlayCost(energy, ap);
+            return UAPlayCostModifierRegistry.Apply(
+                state, player, card, playKind, new UAPlayCost(energy, ap));
         }
 
         internal void ConsumePlayDiscount(

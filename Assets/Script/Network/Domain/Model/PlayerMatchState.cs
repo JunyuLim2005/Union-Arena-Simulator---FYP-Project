@@ -1,9 +1,13 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace FYP.UA.MatchCore
 {
     public sealed class PlayerMatchState
     {
+        private readonly List<string> freeHandPlayNamesThisTurn =
+            new List<string>();
+
         public PlayerMatchState(PlayerId id)
         {
             Id = id;
@@ -32,5 +36,18 @@ namespace FYP.UA.MatchCore
         public int AvailableActionPoints { get; internal set; }
 
         public int TurnsStarted { get; internal set; }
+
+        public IReadOnlyList<string> FreeHandPlayNamesThisTurn =>
+            new ReadOnlyCollection<string>(freeHandPlayNamesThisTurn);
+
+        internal void RecordFreeHandPlay(string definitionName)
+        {
+            freeHandPlayNamesThisTurn.Add(definitionName);
+        }
+
+        internal void ClearFreeHandPlayNames()
+        {
+            freeHandPlayNamesThisTurn.Clear();
+        }
     }
 }

@@ -403,6 +403,43 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep()
+        {
+            AttackEndProbeRule rule;
+            EvaRedRuleRegistry registry;
+            MatchState state = StateWithAttackEndSources(
+                out rule,
+                out registry,
+                (AttackEndProbeRule.NestedSourceId, 0),
+                ("invalid-b", 0),
+                ("valid-c", 0));
+            rule.RemoveOnNestedResolutionSourceId = "invalid-b";
+            var attackEnd = new UAAttackEndEngine(registry);
+            var commandProcessor = new MatchCommandProcessor(registry);
+            attackEnd.Begin(state);
+
+            ResolveSourceAndActivate(
+                commandProcessor,
+                state,
+                AttackEndProbeRule.NestedSourceId,
+                "remove-invalid-source");
+            CompleteNested(commandProcessor, state, "remove-invalid-source");
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(state.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo("valid-c"));
+            Assert.That(state.PendingAttackEndQueue.RemainingSources.Select(
+                source => source.SourceInstanceId),
+                Is.EqualTo(new[] { "valid-c" }));
+            Assert.DoesNotThrow(() => PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)));
+            Assert.That(PlayerSnapshotBuilder.Build(state, new PlayerId(0))
+                .PendingAttackEnd.CandidateInstanceIds,
+                Is.EqualTo(new[] { "valid-c" }));
+        }
+
+        [Test]
         public void FrozenSourceThatLeavesAndReentersDuringNestedEffectIsSkipped()
         {
             AttackEndProbeRule rule;
@@ -2355,6 +2392,8 @@ namespace FYP.UA.MatchCore.Tests
 
             internal string TemporarilyIneligibleSourceId { get; set; }
 
+            internal string RemoveOnNestedResolutionSourceId { get; set; }
+
             internal bool RejectNextActivation { get; set; }
 
             internal int ActivationAttempts { get; private set; }
@@ -2410,6 +2449,20 @@ namespace FYP.UA.MatchCore.Tests
                         RestoreOnNestedResolutionSourceId)
                     {
                         IneligibleSourceId = null;
+                    }
+
+                    if (!string.IsNullOrEmpty(
+                        RemoveOnNestedResolutionSourceId))
+                    {
+                        PlayerMatchState player = state.Player(
+                            resolution.Owner);
+                        CardState source = player.FrontLine.Single(card =>
+                            card.TopInstanceId ==
+                                RemoveOnNestedResolutionSourceId);
+                        player.FrontLine.Remove(source);
+                        source.Zone = CardZone.Outside;
+                        source.Slot = -1;
+                        player.Outside.Add(source);
                     }
 
                     if (!string.IsNullOrEmpty(

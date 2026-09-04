@@ -54,6 +54,19 @@ namespace FYP.UA.MatchCore
                 AttackEndQueueState queue = state.PendingAttackEndQueue;
                 IReadOnlyList<AttackEndSourceState> currentOwner =
                     queue.CurrentOwnerSources();
+                AttackEndSourceState[] invalidSources = currentOwner
+                    .Where(source => !IsFrozenSourceValid(state, source))
+                    .ToArray();
+                if (invalidSources.Length > 0)
+                {
+                    foreach (AttackEndSourceState invalidSource in invalidSources)
+                    {
+                        queue.RemoveSource(invalidSource.SourceInstanceId);
+                    }
+
+                    continue;
+                }
+
                 if (currentOwner.Count == 0)
                 {
                     CompleteAttack(state);
@@ -67,12 +80,6 @@ namespace FYP.UA.MatchCore
 
                 AttackEndSourceState source = currentOwner[0];
                 queue.CurrentSourceInstanceId = source.SourceInstanceId;
-                if (!IsFrozenSourceValid(state, source))
-                {
-                    queue.RemoveSource(source.SourceInstanceId);
-                    continue;
-                }
-
                 return OpenActivationConfirmation(state, source);
             }
 

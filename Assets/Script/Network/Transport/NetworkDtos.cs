@@ -193,6 +193,12 @@ namespace FYP.UA.Networking
         [JsonProperty("pendingAttackEnd", Order = 16,
             NullValueHandling = NullValueHandling.Include)]
         public AttackEndQueueDto PendingAttackEnd;
+        [JsonProperty("playableHandInstanceIds", Order = 17,
+            Required = Required.Always)]
+        public List<string> PlayableHandInstanceIds;
+        [JsonProperty("activatableMainInstanceIds", Order = 18,
+            Required = Required.Always)]
+        public List<string> ActivatableMainInstanceIds;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

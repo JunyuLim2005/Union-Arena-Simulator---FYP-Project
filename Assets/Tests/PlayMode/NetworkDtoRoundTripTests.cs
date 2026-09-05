@@ -171,6 +171,10 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(7));
             Assert.That(snapshot.Players[0].Hand.Cards.Single().DefinitionId,
                 Is.EqualTo("UA44BT/EVA-☄"));
+            Assert.That(snapshot.PlayableHandInstanceIds,
+                Is.EqualTo(new[] { "instance-☄" }));
+            Assert.That(snapshot.ActivatableMainInstanceIds,
+                Is.EqualTo(new[] { "front-0" }));
             CardSnapshot opaque = snapshot.Players[1].Hand.Cards.Single();
             Assert.That(opaque.InstanceId, Is.Null);
             Assert.That(opaque.DefinitionId, Is.Null);
@@ -249,6 +253,36 @@ namespace FYP.UA.Networking.Tests
                     "\"currentSourceInstanceId\":\" \""),
                 json.Replace("\"currentSourceInstanceId\":\"field-a\"",
                     "\"currentSourceInstanceId\":\"front-0\"")
+            };
+
+            foreach (string payload in malformed)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                    Encoding.UTF8.GetBytes(payload), out _, out _), Is.False);
+            }
+        }
+
+        [Test]
+        public void SnapshotRejectsMalformedMainActionAvailabilityIds()
+        {
+            PlayerSnapshot source = RichSnapshot();
+            string json = Encoding.UTF8.GetString(
+                NetworkDtoMapper.SerializeSnapshot(source, new PlayerId(0),
+                    Array.Empty<MatchEvent>()));
+            string playable = "\"playableHandInstanceIds\":[\"instance-☄\"]";
+            string activatable = "\"activatableMainInstanceIds\":[\"front-0\"]";
+            string[] malformed =
+            {
+                json.Replace(playable,
+                    "\"playableHandInstanceIds\":[\" \" ]"),
+                json.Replace(playable,
+                    "\"playableHandInstanceIds\":[\"instance-☄\",\"instance-☄\"]"),
+                json.Replace(playable,
+                    "\"playableHandInstanceIds\":[\"opaque-hand-1\"]"),
+                json.Replace(activatable,
+                    "\"activatableMainInstanceIds\":[\"instance-☄\"]"),
+                json.Replace(activatable,
+                    "\"activatableMainInstanceIds\":[\"front-0\",\"front-0\"]")
             };
 
             foreach (string payload in malformed)
@@ -613,7 +647,8 @@ namespace FYP.UA.Networking.Tests
                     new PlayerSnapshotEvent(11, 0,
                         PlayerSnapshotEventType.ForgetRevealedIdentity,
                         "forgotten-☄", RevealAudience.AllPlayers)
-                }, pendingAttackEnd);
+                }, pendingAttackEnd,
+                new[] { "instance-☄" }, new[] { "front-0" });
         }
 
         private static PlayerSnapshot ApprovedAttackSnapshot(

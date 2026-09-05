@@ -485,7 +485,9 @@ namespace FYP.UA.Networking
                         IdentityToken = item.IdentityToken,
                         Audience = (int)item.Audience
                     }).ToList(),
-                PendingAttackEnd = ToAttackEndQueueDto(source.PendingAttackEnd)
+                PendingAttackEnd = ToAttackEndQueueDto(source.PendingAttackEnd),
+                PlayableHandInstanceIds = source.PlayableHandInstanceIds.ToList(),
+                ActivatableMainInstanceIds = source.ActivatableMainInstanceIds.ToList()
             };
         }
 
@@ -679,7 +681,9 @@ namespace FYP.UA.Networking
                     item.Revision, item.EventIndex,
                     (PlayerSnapshotEventType)item.Type,
                     item.IdentityToken, (RevealAudience)item.Audience)),
-                ToAttackEndQueue(dto.PendingAttackEnd));
+                ToAttackEndQueue(dto.PendingAttackEnd),
+                dto.PlayableHandInstanceIds,
+                dto.ActivatableMainInstanceIds);
         }
 
         private static PlayerStateSnapshot ToPlayer(PlayerStateDto dto)
@@ -813,6 +817,7 @@ namespace FYP.UA.Networking
             ValidateDecision(dto.PendingDecision);
             ValidateAttack(dto.PendingAttack);
             ValidateAttackEndQueue(dto.PendingAttackEnd, dto.Players);
+            ValidateMainActionAvailability(dto, viewerSeat);
             ValidateTrigger(dto.PendingTriggerCheck);
             ValidateEffectSession(dto.PendingEffectSession);
             foreach (TimedEffectDto effect in dto.TimedEffects)
@@ -862,6 +867,34 @@ namespace FYP.UA.Networking
             ValidateZone(player.EnergyLine, CardZone.EnergyLine, true, false);
             ValidateZone(player.Outside, CardZone.Outside, true, false);
             ValidateZone(player.Removed, CardZone.Removed, true, false);
+        }
+
+        private static void ValidateMainActionAvailability(
+            PlayerSnapshotDto dto, int viewerSeat)
+        {
+            if (!ValidStrings(dto.PlayableHandInstanceIds, true) ||
+                !ValidStrings(dto.ActivatableMainInstanceIds, true) ||
+                dto.PlayableHandInstanceIds.Distinct(StringComparer.Ordinal)
+                    .Count() != dto.PlayableHandInstanceIds.Count ||
+                dto.ActivatableMainInstanceIds.Distinct(StringComparer.Ordinal)
+                    .Count() != dto.ActivatableMainInstanceIds.Count)
+                throw new FormatException("Invalid main action availability.");
+
+            PlayerStateDto viewer = dto.Players[viewerSeat];
+            ISet<string> visibleHand = new HashSet<string>(
+                viewer.Hand.Cards.Where(card => card.InstanceId != null &&
+                    card.DefinitionId != null && card.OwnerSeat == viewerSeat)
+                    .Select(card => card.InstanceId), StringComparer.Ordinal);
+            ISet<string> visibleMain = new HashSet<string>(
+                viewer.FrontLine.Cards.Concat(viewer.EnergyLine.Cards)
+                    .Where(card => card.InstanceId != null &&
+                        card.DefinitionId != null &&
+                        card.ControllerSeat == viewerSeat)
+                    .Select(card => card.InstanceId), StringComparer.Ordinal);
+            if (dto.PlayableHandInstanceIds.Any(id => !visibleHand.Contains(id)) ||
+                dto.ActivatableMainInstanceIds.Any(id => !visibleMain.Contains(id)))
+                throw new FormatException(
+                    "Main action availability is not visible to viewer.");
         }
 
         private static void ValidateZone(ZoneDto zone, CardZone expected,

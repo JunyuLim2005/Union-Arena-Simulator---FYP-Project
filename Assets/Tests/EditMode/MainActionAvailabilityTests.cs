@@ -11,17 +11,36 @@ namespace FYP.UA.MatchCore.Tests
         [Test]
         public void FindsNormalReplacementAndRaidRoutesWithoutListingEvents()
         {
-            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(0);
             PlayerMatchState player = state.Player(0);
-            FillLine(player, CardZone.FrontLine, 4);
-            AddBase(player, "raid-base");
-            FillLine(player, CardZone.EnergyLine, 3);
+            AddWindBreakerFields(player);
+            CardState baseCard = AddBase(player, "raid-base");
+            FillLine(player, CardZone.EnergyLine, 2);
             CardState normal = PlayRuleFixture.AddHand(player, "normal",
-                PlayRuleFixture.Definition("TEST/NORMAL", CardType.Character));
-            CardState raid = PlayRuleFixture.AddHand(player, "raid",
-                RaidDefinition("TEST/RAID", "Base", 1));
+                CharacterDefinition("TEST/NORMAL", 0));
+            CardState raid = PlayRuleFixture.AddHand(player, "wbk-024",
+                RaidDefinition("UA38BT/WBK-1-024R", "Base", 1));
             CardState gameEvent = PlayRuleFixture.AddHand(player, "event",
                 PlayRuleFixture.Definition("TEST/EVENT", CardType.Event));
+            var engine = new UAPlayEngine();
+            RuleResult normalWithoutReplacement = engine.TryPlayCharacter(
+                state.DeepClone(), player.Id, normal.TopInstanceId,
+                CardZone.FrontLine);
+            RuleResult normalWithReplacement = engine.TryPlayCharacter(
+                state.DeepClone(), player.Id, normal.TopInstanceId,
+                CardZone.FrontLine, player.FrontLine[0].TopInstanceId);
+            RuleResult wbkNormal = engine.TryPlayCharacter(
+                state.DeepClone(), player.Id, raid.TopInstanceId,
+                CardZone.FrontLine, player.FrontLine[0].TopInstanceId);
+            RuleResult wbkRaid = engine.TryRaid(state.DeepClone(), player.Id,
+                raid.TopInstanceId, baseCard.TopInstanceId,
+                player.FrontLine[0].TopInstanceId);
+
+            Assert.That(normalWithoutReplacement.Accepted, Is.False);
+            Assert.That(normalWithReplacement.Accepted, Is.True);
+            Assert.That(wbkNormal.Reason,
+                Is.EqualTo(RejectReason.InsufficientActionPoints));
+            Assert.That(wbkRaid.Accepted, Is.True);
 
             MainActionAvailability availability =
                 UAMainActionAvailability.Evaluate(state, player.Id);
@@ -63,6 +82,42 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(UAMainActionAvailability.Evaluate(
                     wbkState, player.Id).PlayableHandInstanceIds,
                 Does.Contain(wbk024.TopInstanceId));
+        }
+
+        [Test]
+        public void FindsFieldNormalAndReplacementRoutes()
+        {
+            MatchState normalState = PlayRuleFixture.CreateMainPhaseState(1);
+            CardState normalField = PlayRuleFixture.AddHand(
+                normalState.Player(0), "normal-field",
+                PlayRuleFixture.Definition("TEST/NORMAL-FIELD",
+                    CardType.Field));
+            var engine = new UAPlayEngine();
+
+            Assert.That(engine.TryPlayField(normalState.DeepClone(),
+                    new PlayerId(0), normalField.TopInstanceId,
+                    CardZone.EnergyLine).Accepted, Is.True);
+            Assert.That(UAMainActionAvailability.Evaluate(
+                    normalState, new PlayerId(0)).PlayableHandInstanceIds,
+                Does.Contain(normalField.TopInstanceId));
+
+            MatchState replacementState = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = replacementState.Player(0);
+            FillLine(player, CardZone.EnergyLine, 4);
+            CardState replacementField = PlayRuleFixture.AddHand(player,
+                "replacement-field", PlayRuleFixture.Definition(
+                    "TEST/REPLACEMENT-FIELD", CardType.Field));
+
+            Assert.That(engine.TryPlayField(replacementState.DeepClone(),
+                    player.Id, replacementField.TopInstanceId,
+                    CardZone.EnergyLine).Accepted, Is.False);
+            Assert.That(engine.TryPlayField(replacementState.DeepClone(),
+                    player.Id, replacementField.TopInstanceId,
+                    CardZone.EnergyLine,
+                    player.EnergyLine[0].TopInstanceId).Accepted, Is.True);
+            Assert.That(UAMainActionAvailability.Evaluate(replacementState,
+                    player.Id).PlayableHandInstanceIds,
+                Does.Contain(replacementField.TopInstanceId));
         }
 
         [Test]
@@ -157,10 +212,12 @@ namespace FYP.UA.MatchCore.Tests
 
         private static void AssertEmpty(MatchState state)
         {
+            string before = CanonicalStateWriter.Write(state);
             MainActionAvailability availability =
                 UAMainActionAvailability.Evaluate(state, new PlayerId(0));
             Assert.That(availability.PlayableHandInstanceIds, Is.Empty);
             Assert.That(availability.ActivatableMainInstanceIds, Is.Empty);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
         private static MatchState StateWithPlayableHand()
@@ -238,6 +295,16 @@ namespace FYP.UA.MatchCore.Tests
         {
             return new EnergyRequirement(total,
                 new Dictionary<UAColor, int> { [UAColor.Red] = 1 });
+        }
+
+        private static CardDefinition CharacterDefinition(
+            string cardId,
+            int actionPoints)
+        {
+            return new CardDefinition(cardId, CardType.Character, 1000,
+                actionPoints, EnergyRequirement.None,
+                EnergyRequirement.None, "-", "-", TriggerKind.None,
+                string.Empty, null, "Character");
         }
 
         private static CardDefinition RaidDefinition(

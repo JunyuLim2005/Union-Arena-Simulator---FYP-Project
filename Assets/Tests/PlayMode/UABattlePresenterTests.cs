@@ -201,7 +201,7 @@ namespace FYP.UA.Networking.Tests
             PresenterFixture fixture = CreatePresenterFixture();
             UseGraphicCardPrefab(fixture.Presenter);
             fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
-            CardSnapshot reservedLife = Card("life", null, "reserved-back",
+            CardSnapshot reservedLife = Card(null, null, "reserved-back",
                 1, CardZone.Life, 0);
             var pending = new PendingAttackSnapshot(new PlayerId(0),
                 new PlayerId(1), "attacker", null, 1,
@@ -215,8 +215,8 @@ namespace FYP.UA.Networking.Tests
 
             Transform visual = FindPresented(fixture.PlayerLife,
                 "reserved-back");
-            Outline outline = visual.Find("Back").GetComponent<Outline>();
-            Assert.That(outline.enabled, Is.True);
+            Outline outline = visual.GetComponentsInChildren<Outline>(true)
+                .Single(item => item.enabled);
             Assert.That(outline.effectColor,
                 Is.EqualTo(new Color(1f, 0.74f, 0.12f, 1f)));
         }
@@ -287,7 +287,10 @@ namespace FYP.UA.Networking.Tests
 
             fixture.Presenter.ApplySnapshot(Snapshot(2,
                 Player(0, hand: Zone(hand)), Player(1),
-                effectSession: CreateCardSession("pending", EffectSessionKind.Generic),
+                effectSession: CreateCardSession("pending",
+                    EffectSessionKind.Generic,
+                    new EffectSessionCandidateSnapshot("candidate", null,
+                        null)),
                 playableHand: new[] { "effect-hand" }));
 
             Assert.That(EnabledOutline(visual), Is.False);
@@ -3425,6 +3428,7 @@ namespace FYP.UA.Networking.Tests
             Component modal = SceneManager.GetActiveScene()
                 .GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren(modalType, true)).Single();
+            SetPublicCandidateArtAddress("UA44BT/EVA-1-084C", "-");
             var request = new UAEffectCardSelectionRequest("hover-session",
                 "Choose", 1, 1, false, false, new[]
                 {

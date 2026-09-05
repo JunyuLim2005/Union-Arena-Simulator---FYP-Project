@@ -368,8 +368,9 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
                 matchId: "new-match"));
 
-            Assert.That(visual == null || !visual.gameObject.activeSelf,
-                Is.True);
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(EnabledOutline(visual), Is.False);
+            Assert.That(visual.parent, Is.Null);
         }
 
         [Test]

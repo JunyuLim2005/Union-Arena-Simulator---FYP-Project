@@ -182,7 +182,7 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(player.FreeHandPlayNamesThisTurn,
                 Is.EqualTo(new[] { "Zero Character", "Zero Field",
                     "Zero Event", "Zero Raid" }));
-            player.RecordFreeHandPlay("Incoming Turn");
+            state.Player(1).RecordFreeHandPlay("Incoming Turn");
 
             Assert.That(UAPhaseEngine.Advance(state, player.Id).Accepted,
                 Is.True);

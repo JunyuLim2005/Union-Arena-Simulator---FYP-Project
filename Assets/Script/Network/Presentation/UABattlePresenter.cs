@@ -129,6 +129,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
             UpdateAttackPresentation(latestAcceptedSnapshot);
+            UpdateActionableOutlines(latestAcceptedSnapshot);
         }
     }
 
@@ -179,6 +180,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     public void BeginRecovery()
     {
         recoveryInProgress = true;
+        ClearActionableOutlines();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
@@ -208,6 +210,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             recovery && snapshot.Revision < snapshotRevision)
             return;
 
+        ClearActionableOutlines();
         RetireLegacyVisuals();
         inputAdapter?.ApplySnapshot(snapshot, recovery);
         ProcessSnapshotEvents(snapshot.Events);
@@ -260,10 +263,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             inputAdapter?.SetInputEnabled(true);
         }
         UpdateAttackPresentation(snapshot);
+        UpdateActionableOutlines(snapshot);
     }
 
     private void ResetForNewMatch()
     {
+        ClearActionableOutlines();
         effectSessionPresenter?.ResetForNewMatch();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
@@ -462,6 +467,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             visual.GetComponent<UAPresentedCardIntentRelay>();
         if (relay == null)
             relay = visual.AddComponent<UAPresentedCardIntentRelay>();
+        if (visual.GetComponent<UAActionableCardOutline>() == null)
+            visual.AddComponent<UAActionableCardOutline>();
         relay.Bind(inputAdapter, safeKey);
         visual.SendMessage("SetPresentationKey", safeKey,
             SendMessageOptions.DontRequireReceiver);
@@ -673,6 +680,61 @@ public sealed class UABattlePresenter : MonoBehaviour
 
         UpdateAttackOutlinesAndCardIntents(snapshot, selectingBlocker,
             inputAvailable);
+    }
+
+    private void ClearActionableOutlines()
+    {
+        foreach (GameObject visual in visuals.Values.Where(item => item != null))
+            visual.GetComponent<UAActionableCardOutline>()?.SetState(
+                ActionableOutlineState.None);
+    }
+
+    private void UpdateActionableOutlines(PlayerSnapshot snapshot)
+    {
+        // Attack presentation intentionally shares the Graphic Outline and
+        // has already applied its state above; actionable state is main-phase
+        // only so it must not clear attack/block/life-selection outlines.
+        if (snapshot == null || snapshot.Phase != UAPhase.Main)
+            return;
+        ClearActionableOutlines();
+        if (recoveryInProgress ||
+            snapshot.Outcome != MatchOutcome.InProgress ||
+            snapshot.ActivePlayer.Value != localPlayerSeat ||
+            snapshot.PendingDecision != null ||
+            snapshot.PendingAttack != null ||
+            snapshot.PendingEffectSession != null ||
+            snapshot.PendingTriggerCheck != null)
+            return;
+
+        PlayerStateSnapshot local = snapshot.Players.FirstOrDefault(player =>
+            player.Id.Value == localPlayerSeat);
+        if (local == null)
+            return;
+
+        var localHand = new HashSet<string>(local.Hand.Cards.Select(card =>
+            SafeKey(card.InstanceId, null)), StringComparer.Ordinal);
+        var localMain = new HashSet<string>(local.FrontLine.Cards
+            .Concat(local.EnergyLine.Cards)
+            .Select(card => SafeKey(card.InstanceId, null)),
+            StringComparer.Ordinal);
+        foreach (string instanceId in snapshot.PlayableHandInstanceIds)
+        {
+            string key = SafeKey(instanceId, null);
+            if (key == null || !localHand.Contains(key) ||
+                !visuals.TryGetValue(key, out GameObject visual) || visual == null)
+                continue;
+            visual.GetComponent<UAActionableCardOutline>()?.SetState(
+                ActionableOutlineState.Playable);
+        }
+        foreach (string instanceId in snapshot.ActivatableMainInstanceIds)
+        {
+            string key = SafeKey(instanceId, null);
+            if (key == null || !localMain.Contains(key) ||
+                !visuals.TryGetValue(key, out GameObject visual) || visual == null)
+                continue;
+            visual.GetComponent<UAActionableCardOutline>()?.SetState(
+                ActionableOutlineState.ActivatableMain);
+        }
     }
 
     private void HandlePassBlock()

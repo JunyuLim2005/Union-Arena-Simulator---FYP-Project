@@ -106,6 +106,122 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("hand-action", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            CardSnapshot front = Card("front-action", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0);
+            CardSnapshot energy = Card("energy-action", "DEF/ENERGY", null,
+                0, CardZone.EnergyLine, 0);
+            CardSnapshot opponent = Card("opponent-action", "DEF/OPP", null,
+                1, CardZone.FrontLine, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand), front: Zone(front),
+                    energy: Zone(energy)),
+                Player(1, front: Zone(opponent)),
+                playableHand: new[] { "hand-action" },
+                activatableMain: new[] { "front-action", "energy-action",
+                    "opponent-action" }));
+
+            AssertActionableOutline(fixture.PlayerHand, "hand-action",
+                new Color32(40, 150, 255, 255));
+            AssertActionableOutline(fixture.PlayerFront, "front-action",
+                new Color32(255, 196, 64, 255));
+            AssertActionableOutline(fixture.PlayerEnergy, "energy-action",
+                new Color32(255, 196, 64, 255));
+            AssertNoEnabledOutline(fixture.OpponentFront, "opponent-action");
+        }
+
+        [Test]
+        public void ActionableOutlinesAreFullyReplacedAndClearedAtBoundaries()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("hand-action", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            CardSnapshot front = Card("front-action", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand), front: Zone(front)), Player(1),
+                playableHand: new[] { "hand-action" },
+                activatableMain: new[] { "front-action" }));
+            Transform handVisual = FindPresented(fixture.PlayerHand,
+                "hand-action");
+            Transform frontVisual = FindPresented(fixture.PlayerFront,
+                "front-action");
+            Assert.That(EnabledOutline(handVisual), Is.True);
+            Assert.That(EnabledOutline(frontVisual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(hand), front: Zone(front)), Player(1),
+                UAPhase.Main, new PlayerId(1),
+                playableHand: Array.Empty<string>(),
+                activatableMain: Array.Empty<string>()));
+            Assert.That(EnabledOutline(handVisual), Is.False);
+            Assert.That(EnabledOutline(frontVisual), Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "hand-action" }));
+            Assert.That(EnabledOutline(handVisual), Is.True);
+            fixture.Presenter.BeginRecovery();
+            Assert.That(EnabledOutline(handVisual), Is.False);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(4,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "hand-action" }));
+            Assert.That(EnabledOutline(handVisual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(5,
+                Player(0, hand: Zone(hand)), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(0)),
+                playableHand: new[] { "hand-action" }));
+            Assert.That(EnabledOutline(handVisual), Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(6,
+                Player(0), Player(1), playableHand: Array.Empty<string>(),
+                activatableMain: Array.Empty<string>()));
+            Assert.That(handVisual == null || !handVisual.gameObject.activeSelf,
+                Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(7,
+                Player(0), Player(1), playableHand: Array.Empty<string>(),
+                matchId: "new-match"));
+            Assert.That(handVisual == null || !handVisual.gameObject.activeSelf,
+                Is.True);
+        }
+
+        [Test]
+        public void ActionableOutlinesDoNotReplaceAttackSelectionOutline()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            CardSnapshot reservedLife = Card("life", null, "reserved-back",
+                1, CardZone.Life, 0);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1,
+                new[] { "reserved-back" });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0), Player(1, life: Zone(reservedLife)),
+                UAPhase.Attack, new PlayerId(0),
+                pendingAttack: pending,
+                attackStep: AttackStep.AttackEnd));
+
+            Transform visual = FindPresented(fixture.PlayerLife,
+                "reserved-back");
+            Outline outline = visual.Find("Back").GetComponent<Outline>();
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(outline.effectColor,
+                Is.EqualTo(new Color(1f, 0.74f, 0.12f, 1f)));
+        }
+
+        [Test]
         public void CompletedAttackShowsActionableAttackPhaseWithoutAttackEnd()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -3245,6 +3361,18 @@ namespace FYP.UA.Networking.Tests
 #endif
         }
 
+        private void UseGraphicCardPrefab(UABattlePresenter presenter)
+        {
+            GameObject prefab = Track(new GameObject("GraphicCardPrefab"));
+            foreach (string name in new[] { "Front", "Back" })
+            {
+                GameObject face = new GameObject(name, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image));
+                face.transform.SetParent(prefab.transform, false);
+            }
+            SetField(presenter, "cardPrefab", prefab);
+        }
+
         private T Track<T>(T item) where T : UnityEngine.Object
         {
             cleanup.Add(item);
@@ -3350,6 +3478,34 @@ namespace FYP.UA.Networking.Tests
             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
         }
 
+        private static bool EnabledOutline(Transform visual)
+        {
+            if (visual == null)
+                return false;
+            Transform face = visual.Find("Front") ?? visual.Find("Image");
+            Outline outline = face?.GetComponent<Outline>();
+            return outline != null && outline.enabled;
+        }
+
+        private static void AssertActionableOutline(Transform root,
+            string key, Color expectedColor)
+        {
+            Transform visual = FindPresented(root, key);
+            Assert.That(visual, Is.Not.Null);
+            Transform face = visual.Find("Front") ?? visual.Find("Image");
+            Outline outline = face?.GetComponent<Outline>();
+            Assert.That(outline, Is.Not.Null);
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(outline.effectColor, Is.EqualTo(expectedColor));
+        }
+
+        private static void AssertNoEnabledOutline(Transform root, string key)
+        {
+            Transform visual = FindPresented(root, key);
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(EnabledOutline(visual), Is.False);
+        }
+
         private static CardLayerSnapshot Layer(string instanceId,
             string definitionId, string backToken, int owner)
         {
@@ -3393,13 +3549,16 @@ namespace FYP.UA.Networking.Tests
             PendingAttackSnapshot pendingAttack = null,
             EffectSessionSnapshot effectSession = null,
             AttackStep attackStep = AttackStep.None,
-            string matchId = "presentation-test")
+            string matchId = "presentation-test",
+            IEnumerable<string> playableHand = null,
+            IEnumerable<string> activatableMain = null)
         {
             return new PlayerSnapshot(matchId, revision, 2,
                 active ?? new PlayerId(0), phase, attackStep, outcome,
                 winner, new[] { zero, one }, decision, pendingAttack, null,
                 effectSession, Array.Empty<TimedEffectSnapshot>(),
-                revealedIdentities, events);
+                revealedIdentities, events, null, playableHand,
+                activatableMain);
         }
 
         private static EffectSessionSnapshot CreateCardSession(string id,

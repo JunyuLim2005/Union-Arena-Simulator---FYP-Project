@@ -200,6 +200,12 @@ namespace FYP.UA.MatchCore.Tests
                 RaidDefinition("TEST/RAID", "Base", 1));
             CardState eva080 = PlayRuleFixture.AddFront(player, "eva-080",
                 EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"]);
+            CardState zeroAp = PlayRuleFixture.AddHand(player, "free-play",
+                new CardDefinition("TEST/FREE-PLAY", CardType.Character, 1000,
+                    0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                    TriggerKind.None, string.Empty, null, "Free Play"));
+            player.RecordFreeHandPlay("Already Recorded");
+            string[] freeHandBefore = player.FreeHandPlayNamesThisTurn.ToArray();
             string before = CanonicalStateWriter.Write(state);
 
             MainActionAvailability availability =
@@ -207,7 +213,11 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(availability.ActivatableMainInstanceIds,
                 Does.Contain(eva080.TopInstanceId));
+            Assert.That(availability.PlayableHandInstanceIds,
+                Does.Contain(zeroAp.TopInstanceId));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(player.FreeHandPlayNamesThisTurn,
+                Is.EqualTo(freeHandBefore));
         }
 
         private static void AssertEmpty(MatchState state)

@@ -136,6 +136,67 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(0);
+            PlayerMatchState player = state.Player(0);
+            CardState baseCard = PlayRuleFixture.AddFront(player, "base",
+                PlayRuleFixture.Definition("TEST/BASE", CardType.Character,
+                    name: "Base"));
+            CardDefinition characterDefinition = new CardDefinition(
+                "TEST/ZERO-CHARACTER", CardType.Character, 1000, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                TriggerKind.None, string.Empty, null, "Zero Character");
+            CardDefinition fieldDefinition = new CardDefinition(
+                "TEST/ZERO-FIELD", CardType.Field, 0, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                TriggerKind.None, string.Empty, null, "Zero Field");
+            CardDefinition eventDefinition = new CardDefinition(
+                "TEST/ZERO-EVENT", CardType.Event, 0, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                TriggerKind.None, string.Empty, null, "Zero Event");
+            CardDefinition raidDefinition = new CardDefinition(
+                "TEST/ZERO-RAID", CardType.Character, 1000, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                TriggerKind.None, string.Empty, new[] { Keyword.Raid },
+                "Zero Raid", new RaidRequirement(
+                    RaidRequirementKind.Name, "Base"));
+            CardState character = PlayRuleFixture.AddHand(player,
+                "zero-character", characterDefinition);
+            CardState field = PlayRuleFixture.AddHand(player, "zero-field",
+                fieldDefinition);
+            CardState gameEvent = PlayRuleFixture.AddHand(player, "zero-event",
+                eventDefinition);
+            CardState raid = PlayRuleFixture.AddHand(player, "zero-raid",
+                raidDefinition);
+            var engine = new UAPlayEngine();
+
+            Assert.That(engine.TryPlayCharacter(state, player.Id,
+                character.InstanceId, CardZone.FrontLine).Accepted, Is.True);
+            Assert.That(engine.TryPlayField(state, player.Id, field.InstanceId,
+                CardZone.EnergyLine).Accepted, Is.True);
+            Assert.That(engine.TryPlayEvent(state, player.Id,
+                gameEvent.InstanceId).Accepted, Is.True);
+            Assert.That(engine.TryRaid(state, player.Id, raid.InstanceId,
+                baseCard.InstanceId).Accepted, Is.True);
+            Assert.That(player.FreeHandPlayNamesThisTurn,
+                Is.EqualTo(new[] { "Zero Character", "Zero Field",
+                    "Zero Event", "Zero Raid" }));
+            player.RecordFreeHandPlay("Incoming Turn");
+
+            Assert.That(UAPhaseEngine.Advance(state, player.Id).Accepted,
+                Is.True);
+            Assert.That(UAPhaseEngine.Advance(state, player.Id).Accepted,
+                Is.True);
+            Assert.That(UAPhaseEngine.Advance(state, player.Id).Accepted,
+                Is.True);
+
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.Player(1).FreeHandPlayNamesThisTurn,
+                Is.Empty);
+        }
+
+        [Test]
         public void FieldCanOnlyBePlayedRestedToEnergyLine()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(2);

@@ -128,8 +128,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
         {
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
-            UpdateAttackPresentation(latestAcceptedSnapshot);
-            UpdateActionableOutlines(latestAcceptedSnapshot);
+            RefreshPresentation();
         }
     }
 
@@ -262,8 +261,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
             inputAdapter?.SetInputEnabled(true);
         }
-        UpdateAttackPresentation(snapshot);
-        UpdateActionableOutlines(snapshot);
+        RefreshPresentation();
     }
 
     private void ResetForNewMatch()
@@ -689,6 +687,12 @@ public sealed class UABattlePresenter : MonoBehaviour
                 ActionableOutlineState.None);
     }
 
+    private void RefreshPresentation()
+    {
+        UpdateAttackPresentation(latestAcceptedSnapshot);
+        UpdateActionableOutlines(latestAcceptedSnapshot);
+    }
+
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
     {
         // Attack presentation intentionally shares the Graphic Outline and
@@ -746,7 +750,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void HandleAttackIntentStateChanged()
     {
         if (latestAcceptedSnapshot != null)
-            UpdateAttackPresentation(latestAcceptedSnapshot);
+            RefreshPresentation();
     }
 
     private void WireInputAdapter()

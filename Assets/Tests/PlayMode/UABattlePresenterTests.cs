@@ -222,6 +222,157 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void InputEnabledRefreshPreservesMainActionableOutlines()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot hand = Card("hand-action", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            CardSnapshot front = Card("front-action", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand), front: Zone(front)), Player(1),
+                playableHand: new[] { "hand-action" },
+                activatableMain: new[] { "front-action" }));
+            Transform handVisual = FindPresented(fixture.PlayerHand,
+                "hand-action");
+            Transform frontVisual = FindPresented(fixture.PlayerFront,
+                "front-action");
+            Assert.That(EnabledOutline(handVisual), Is.True);
+            Assert.That(EnabledOutline(frontVisual), Is.True);
+
+            adapter.SetInputEnabled(true);
+
+            Assert.That(EnabledOutline(handVisual), Is.True);
+            Assert.That(EnabledOutline(frontVisual), Is.True);
+        }
+
+        [Test]
+        public void MainActionOutlinesClearWhenPhaseChanges()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("phase-hand", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "phase-hand" }));
+            Transform visual = FindPresented(fixture.PlayerHand, "phase-hand");
+            Assert.That(EnabledOutline(visual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(hand)), Player(1), UAPhase.Attack,
+                new PlayerId(0)));
+
+            Assert.That(EnabledOutline(visual), Is.False);
+        }
+
+        [Test]
+        public void MainActionOutlinesClearWhenPendingEffectSessionAppears()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("effect-hand", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "effect-hand" }));
+            Transform visual = FindPresented(fixture.PlayerHand, "effect-hand");
+            Assert.That(EnabledOutline(visual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(hand)), Player(1),
+                effectSession: CreateCardSession("pending", EffectSessionKind.Generic),
+                playableHand: new[] { "effect-hand" }));
+
+            Assert.That(EnabledOutline(visual), Is.False);
+        }
+
+        [Test]
+        public void CompletedMainSnapshotClearsActionableOutlines()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("completed-hand", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "completed-hand" }));
+            Transform visual = FindPresented(fixture.PlayerHand,
+                "completed-hand");
+            Assert.That(EnabledOutline(visual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(hand)), Player(1),
+                outcome: MatchOutcome.PlayerZeroWon,
+                playableHand: new[] { "completed-hand" }));
+
+            Assert.That(EnabledOutline(visual), Is.False);
+        }
+
+        [Test]
+        public void LocalEventCardWithoutAvailabilityIdHasNoActionableOutline()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot eventCard = Card("event-hand", "DEF/EVENT", null, 0,
+                CardZone.Hand, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(eventCard)), Player(1)));
+
+            Assert.That(EnabledOutline(FindPresented(fixture.PlayerHand,
+                "event-hand")), Is.False);
+        }
+
+        [Test]
+        public void RemovedVisualClearsItsActionableOutline()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("removed-hand", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "removed-hand" }));
+            Transform visual = FindPresented(fixture.PlayerHand,
+                "removed-hand");
+            Assert.That(EnabledOutline(visual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0), Player(1)));
+
+            Assert.That(visual == null || !visual.gameObject.activeSelf,
+                Is.True);
+        }
+
+        [Test]
+        public void NewMatchResetClearsActionableOutline()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot hand = Card("new-match-hand", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand)), Player(1),
+                playableHand: new[] { "new-match-hand" }));
+            Transform visual = FindPresented(fixture.PlayerHand,
+                "new-match-hand");
+            Assert.That(EnabledOutline(visual), Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                matchId: "new-match"));
+
+            Assert.That(visual == null || !visual.gameObject.activeSelf,
+                Is.True);
+        }
+
+        [Test]
         public void CompletedAttackShowsActionableAttackPhaseWithoutAttackEnd()
         {
             PresenterFixture fixture = CreatePresenterFixture();

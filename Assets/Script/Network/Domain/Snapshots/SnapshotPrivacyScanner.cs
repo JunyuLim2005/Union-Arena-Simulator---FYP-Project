@@ -78,7 +78,125 @@ namespace FYP.UA.MatchCore
             ValidateAttackEndQueue(snapshot, state, violations);
             ValidateRevealTokens(
                 snapshot, state, viewer, tokens, violations);
+            ValidateMainActionAvailability(
+                snapshot, state, viewer, violations);
             return new ReadOnlyCollection<PrivacyViolation>(violations);
+        }
+
+        private static void ValidateMainActionAvailability(
+            PlayerSnapshot snapshot,
+            MatchState state,
+            PlayerId viewer,
+            ICollection<PrivacyViolation> violations)
+        {
+            MainActionAvailability expected =
+                UAMainActionAvailability.Evaluate(state, viewer);
+            ValidateAvailabilityList(
+                snapshot.PlayableHandInstanceIds,
+                expected.PlayableHandInstanceIds,
+                "PlayableHandInstanceIds",
+                violations);
+            ValidateAvailabilityList(
+                snapshot.ActivatableMainInstanceIds,
+                expected.ActivatableMainInstanceIds,
+                "ActivatableMainInstanceIds",
+                violations);
+
+            PlayerMatchState player = state.Player(viewer);
+            ValidatePlayableSources(
+                snapshot.PlayableHandInstanceIds,
+                player,
+                violations);
+            ValidateActivatableSources(
+                snapshot.ActivatableMainInstanceIds,
+                player,
+                violations);
+        }
+
+        private static void ValidateAvailabilityList(
+            IReadOnlyList<string> actual,
+            IReadOnlyList<string> expected,
+            string path,
+            ICollection<PrivacyViolation> violations)
+        {
+            if (actual == null || !actual.SequenceEqual(
+                    expected ?? Array.Empty<string>(),
+                    StringComparer.Ordinal))
+            {
+                AddMismatch(violations, path,
+                    "Derived main action availability differs.");
+            }
+
+            if (actual == null)
+            {
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < actual.Count; index++)
+            {
+                string id = actual[index];
+                if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+                {
+                    AddMismatch(violations, path + "[" + index + "]",
+                        "Derived availability ids must be nonblank and unique.");
+                }
+            }
+        }
+
+        private static void ValidatePlayableSources(
+            IReadOnlyList<string> ids,
+            PlayerMatchState player,
+            ICollection<PrivacyViolation> violations)
+        {
+            if (ids == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < ids.Count; index++)
+            {
+                string id = ids[index];
+                CardState card = player.Hand.FirstOrDefault(item =>
+                    string.Equals(item.TopInstanceId, id,
+                        StringComparison.Ordinal));
+                if (card == null || card.Owner != player.Id ||
+                    card.Zone != CardZone.Hand ||
+                    (card.TopDefinition.CardType != CardType.Character &&
+                     card.TopDefinition.CardType != CardType.Field))
+                {
+                    AddMismatch(violations,
+                        "PlayableHandInstanceIds[" + index + "]",
+                        "Playable id must identify a viewer-owned visible hand Character or Field.");
+                }
+            }
+        }
+
+        private static void ValidateActivatableSources(
+            IReadOnlyList<string> ids,
+            PlayerMatchState player,
+            ICollection<PrivacyViolation> violations)
+        {
+            if (ids == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < ids.Count; index++)
+            {
+                string id = ids[index];
+                CardState card = player.FrontLine.Concat(player.EnergyLine)
+                    .FirstOrDefault(item => string.Equals(
+                        item.TopInstanceId, id, StringComparison.Ordinal));
+                if (card == null || card.Controller != player.Id ||
+                    (card.Zone != CardZone.FrontLine &&
+                     card.Zone != CardZone.EnergyLine))
+                {
+                    AddMismatch(violations,
+                        "ActivatableMainInstanceIds[" + index + "]",
+                        "Activatable id must identify a viewer-controlled Front or Energy line card.");
+                }
+            }
         }
 
         private static void ValidateHeader(

@@ -22,6 +22,8 @@ namespace FYP.UA.MatchCore
                 state, viewer).ToArray();
             PlayerSnapshotEvent[] events = BuildForgetEvents(
                 state, viewer).ToArray();
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, viewer);
 
             return new PlayerSnapshot(
                 state.MatchId,
@@ -42,7 +44,9 @@ namespace FYP.UA.MatchCore
                         effect.Id, effect.Owner, effect.Expiry)),
                 reveals,
                 events,
-                BuildAttackEndQueue(state));
+                BuildAttackEndQueue(state),
+                availability.PlayableHandInstanceIds,
+                availability.ActivatableMainInstanceIds);
         }
 
         private static PlayerStateSnapshot BuildPlayer(

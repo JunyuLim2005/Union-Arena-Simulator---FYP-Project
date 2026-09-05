@@ -29,7 +29,9 @@ namespace FYP.UA.MatchCore
             IEnumerable<TimedEffectSnapshot> timedEffects,
             IEnumerable<RevealedIdentitySnapshot> revealedIdentities,
             IEnumerable<PlayerSnapshotEvent> events,
-            AttackEndQueueSnapshot pendingAttackEnd = null)
+            AttackEndQueueSnapshot pendingAttackEnd = null,
+            IEnumerable<string> playableHandInstanceIds = null,
+            IEnumerable<string> activatableMainInstanceIds = null)
         {
             MatchId = matchId ?? throw new ArgumentNullException(nameof(matchId));
             Revision = revision;
@@ -48,6 +50,11 @@ namespace FYP.UA.MatchCore
             RevealedIdentities = ReadOnly(revealedIdentities);
             Events = ReadOnly(events);
             PendingAttackEnd = pendingAttackEnd;
+            PlayableHandInstanceIds = ReadOnlyInstanceIds(
+                playableHandInstanceIds, nameof(playableHandInstanceIds));
+            ActivatableMainInstanceIds = ReadOnlyInstanceIds(
+                activatableMainInstanceIds,
+                nameof(activatableMainInstanceIds));
         }
 
         public string MatchId { get; }
@@ -87,10 +94,30 @@ namespace FYP.UA.MatchCore
 
         public AttackEndQueueSnapshot PendingAttackEnd { get; }
 
+        public IReadOnlyList<string> PlayableHandInstanceIds { get; }
+
+        public IReadOnlyList<string> ActivatableMainInstanceIds { get; }
+
         private static IReadOnlyList<T> ReadOnly<T>(IEnumerable<T> values)
         {
             return new ReadOnlyCollection<T>(
                 (values ?? Enumerable.Empty<T>()).ToArray());
+        }
+
+        private static IReadOnlyList<string> ReadOnlyInstanceIds(
+            IEnumerable<string> values,
+            string parameterName)
+        {
+            string[] ids = (values ?? Enumerable.Empty<string>()).ToArray();
+            if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct(
+                    StringComparer.Ordinal).Count() != ids.Length)
+            {
+                throw new ArgumentException(
+                    "Availability instance ids must be nonblank and unique.",
+                    parameterName);
+            }
+
+            return new ReadOnlyCollection<string>(ids);
         }
     }
 

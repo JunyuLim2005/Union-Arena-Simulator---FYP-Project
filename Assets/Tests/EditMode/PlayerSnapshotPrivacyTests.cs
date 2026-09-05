@@ -11,6 +11,92 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class PlayerSnapshotPrivacyTests
     {
         [Test]
+        public void SnapshotPublishesViewerSpecificMainActionAvailability()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            CardState playable = PlayRuleFixture.AddHand(
+                state.Player(0), "snapshot-playable",
+                PlayRuleFixture.Definition("TEST/SNAPSHOT-PLAYABLE",
+                    CardType.Character));
+            MainActionAvailability expected =
+                UAMainActionAvailability.Evaluate(state, new PlayerId(0));
+
+            PlayerSnapshot ownerView = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            PlayerSnapshot opponentView = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+
+            Assert.That(ownerView.PlayableHandInstanceIds,
+                Is.EqualTo(expected.PlayableHandInstanceIds));
+            Assert.That(ownerView.PlayableHandInstanceIds,
+                Does.Contain(playable.TopInstanceId));
+            Assert.That(ownerView.ActivatableMainInstanceIds,
+                Is.EqualTo(expected.ActivatableMainInstanceIds));
+            Assert.That(opponentView.PlayableHandInstanceIds, Is.Empty);
+            Assert.That(opponentView.ActivatableMainInstanceIds, Is.Empty);
+        }
+
+        [Test]
+        public void SnapshotClearsMainActionAvailabilityOutsideQueryGate()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayRuleFixture.AddHand(state.Player(0), "snapshot-gated",
+                PlayRuleFixture.Definition("TEST/SNAPSHOT-GATED",
+                    CardType.Character));
+            state.PendingDecision = new PendingDecisionState(
+                DecisionKind.ExtraDraw, new PlayerId(0));
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+
+            Assert.That(snapshot.PlayableHandInstanceIds, Is.Empty);
+            Assert.That(snapshot.ActivatableMainInstanceIds, Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                snapshot, state, new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
+        public void PrivacyScannerRejectsAvailabilityIdsFromWrongZoneOrOwner()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            CardState playable = PlayRuleFixture.AddHand(
+                state.Player(0), "snapshot-valid-playable",
+                PlayRuleFixture.Definition("TEST/SNAPSHOT-VALID-PLAYABLE",
+                    CardType.Character));
+            CardState opponentHidden = state.Player(1).Hand[0];
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            SetBackingField(snapshot, "PlayableHandInstanceIds",
+                new[] { opponentHidden.TopInstanceId });
+            SetBackingField(snapshot, "ActivatableMainInstanceIds",
+                new[] { playable.TopInstanceId });
+
+            IReadOnlyList<PrivacyViolation> violations =
+                SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(0));
+
+            Assert.That(violations.Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.SnapshotStateMismatch));
+            Assert.That(violations.Select(item => item.Path),
+                Does.Contain("PlayableHandInstanceIds"));
+            Assert.That(violations.Select(item => item.Path),
+                Does.Contain("ActivatableMainInstanceIds"));
+        }
+
+        [Test]
+        public void SnapshotRejectsRepeatedAvailabilityIds()
+        {
+            Assert.Throws<ArgumentException>(() => new PlayerSnapshot(
+                "snapshot-duplicate", 0, 0, new PlayerId(0),
+                UAPhase.Main, AttackStep.None, MatchOutcome.InProgress,
+                null, Array.Empty<PlayerStateSnapshot>(), null, null, null,
+                null, Array.Empty<TimedEffectSnapshot>(),
+                Array.Empty<RevealedIdentitySnapshot>(),
+                Array.Empty<PlayerSnapshotEvent>(), null,
+                new[] { "duplicate", "duplicate" }, null));
+        }
+
+        [Test]
         public void OpponentHiddenZonesContainCountsAndTokensButNoDefinitionIds()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(2);

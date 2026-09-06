@@ -4012,9 +4012,9 @@ namespace FYP.UA.Networking.Tests
         {
             if (visual == null)
                 return false;
-            Transform face = visual.Find("Front") ?? visual.Find("Image");
-            Outline outline = face?.GetComponent<Outline>();
-            return outline != null && outline.enabled;
+            Image border = visual.Find("ActionableOutline")
+                ?.GetComponent<Image>();
+            return border != null && border.enabled;
         }
 
         private static void AssertActionableOutline(Transform root,
@@ -4022,11 +4022,17 @@ namespace FYP.UA.Networking.Tests
         {
             Transform visual = FindPresented(root, key);
             Assert.That(visual, Is.Not.Null);
-            Transform face = visual.Find("Front") ?? visual.Find("Image");
-            Outline outline = face?.GetComponent<Outline>();
-            Assert.That(outline, Is.Not.Null);
-            Assert.That(outline.enabled, Is.True);
-            Assert.That(outline.effectColor, Is.EqualTo(expectedColor));
+            Transform borderTransform = visual.Find("ActionableOutline");
+            Assert.That(borderTransform, Is.Not.Null);
+            Image border = borderTransform.GetComponent<Image>();
+            Assert.That(border, Is.Not.Null);
+            Assert.That(border.enabled, Is.True);
+            Assert.That(border.color, Is.EqualTo(expectedColor));
+            Assert.That(border.raycastTarget, Is.False);
+            Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
+            RectTransform rect = (RectTransform)borderTransform;
+            Assert.That(rect.offsetMin, Is.EqualTo(new Vector2(-5f, -5f)));
+            Assert.That(rect.offsetMax, Is.EqualTo(new Vector2(5f, 5f)));
         }
 
         private static void AssertNoEnabledOutline(Transform root, string key)

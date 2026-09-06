@@ -850,12 +850,41 @@ public sealed class UABattlePresenter : MonoBehaviour
         CardSnapshot card)
     {
         return card.RaidLayers.Concat(card.FaceDownAttachments)
-            .Select(layer => layer.DefinitionId)
+            .Where(layer => !string.Equals(layer.InstanceId, card.InstanceId,
+                StringComparison.Ordinal))
+            .Select(VisibleLayerDefinitionId)
             .Where(id => !string.IsNullOrWhiteSpace(id)).ToArray();
+    }
+
+    private string VisibleLayerDefinitionId(CardLayerSnapshot layer)
+    {
+        if (!string.IsNullOrWhiteSpace(layer.DefinitionId))
+            return layer.DefinitionId;
+        return !string.IsNullOrWhiteSpace(layer.BackToken) &&
+            identityCache.TryGetValue(layer.BackToken, out string definitionId)
+            ? definitionId
+            : null;
     }
 
     private void OpenUnderCards(CardSnapshot card)
     {
+        Canvas canvas = GetComponentInParent<Canvas>() ??
+            CanvasOf(matchStatusText) ?? CanvasOf(eventLogText);
+        Type modalType = Type.GetType(
+            "UACardSelectionModalUI, Assembly-CSharp");
+        Component modal = canvas == null || modalType == null
+            ? null
+            : canvas.GetComponentsInChildren(modalType, true)
+                .FirstOrDefault();
+        if (modal == null)
+            return;
+        modalType.GetMethod("OpenDefinitionViewer")?.Invoke(modal,
+            new object[]
+            {
+                "under-card:" + card.InstanceId,
+                "卡下列表",
+                VisibleUnderCardDefinitionIds(card)
+            });
     }
 
     private void UpdateBlockDecisionDialog(PlayerSnapshot snapshot,

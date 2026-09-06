@@ -1664,6 +1664,77 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void FieldClickShowsApplicableActionsWithoutSendingCommand()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/RAID"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("raid-host", "DEF/RAID", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("under-card", "DEF/UNDER", null, 0) });
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+
+            Transform host = FindPresented(fixture.PlayerFront, "raid-host");
+            ExecuteEvents.Execute(host.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(ActionButton(fixture.Presenter, "Inspect Under Cards")
+                .activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter, "Activate Main")
+                .activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter, "Attack").activeSelf,
+                Is.False);
+            ActionButton(fixture.Presenter, "Activate Main")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands.Single(), Is.TypeOf<ActivateMainCommand>());
+        }
+
+        [Test]
+        public void AttackButtonSendsOneDeclareAttackCommand()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/ATTACKER"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("attacker", "DEF/ATTACKER", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1), UAPhase.Attack,
+                new PlayerId(0)));
+
+            Transform host = FindPresented(fixture.PlayerFront, "attacker");
+            ExecuteEvents.Execute(host.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(ActionButton(fixture.Presenter, "Attack").activeSelf,
+                Is.True);
+            ActionButton(fixture.Presenter, "Attack")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands.Single(), Is.TypeOf<DeclareAttackCommand>());
+        }
+
+        [Test]
         public void CharacterClickCannotBlockBeforeYesAndOnlyActiveCharacterBlocks()
         {
             GameObject owner = Track(new GameObject("adapter-click"));
@@ -3579,6 +3650,19 @@ namespace FYP.UA.Networking.Tests
             SetField(presenter, "cardPrefab", prefab);
         }
 
+        private void UseActionMenuCardPrefab(UABattlePresenter presenter)
+        {
+            GameObject prefab = Track(new GameObject("ActionMenuCardPrefab",
+                typeof(RectTransform)));
+            foreach (string name in new[] { "Front", "Back" })
+            {
+                GameObject face = new GameObject(name, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image));
+                face.transform.SetParent(prefab.transform, false);
+            }
+            SetField(presenter, "cardPrefab", prefab);
+        }
+
         private T Track<T>(T item) where T : UnityEngine.Object
         {
             cleanup.Add(item);
@@ -3672,6 +3756,15 @@ namespace FYP.UA.Networking.Tests
         {
             return root.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(item => item.name == safeKey);
+        }
+
+        private static GameObject ActionButton(UABattlePresenter presenter,
+            string name)
+        {
+            Button button = presenter.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(item => item.name == name);
+            Assert.That(button, Is.Not.Null, $"Missing action button {name}.");
+            return button.gameObject;
         }
 
         private static ZoneSnapshot Zone(params CardSnapshot[] cards)

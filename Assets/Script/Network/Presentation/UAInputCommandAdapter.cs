@@ -154,6 +154,9 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void RequestAttack(string instanceId) =>
         Emit(new DeclareAttackCommand(instanceId));
 
+    public void RequestActivateMain(string instanceId) =>
+        Emit(new ActivateMainCommand(instanceId));
+
     public void RequestBeginBlockSelection() =>
         EmitAttackIntent(new BeginBlockSelectionCommand(),
             AttackStep.AwaitingBlockDecision);
@@ -201,30 +204,16 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     public void ReportCardClick(string presentationKey)
     {
-        CardClicked?.Invoke(presentationKey);
         string instanceId = InstanceIdFromKey(presentationKey);
-        if (instanceId == null || currentSnapshot == null ||
-            !localCards.TryGetValue(instanceId, out CardSnapshot card) ||
-            card.Zone != CardZone.FrontLine)
-            return;
-
-        PendingAttackSnapshot attack = currentSnapshot.PendingAttack;
-        if (currentSnapshot.AttackStep == AttackStep.SelectingBlocker)
+        if (instanceId != null && currentSnapshot != null &&
+            localCards.TryGetValue(instanceId, out CardSnapshot card) &&
+            currentSnapshot.AttackStep == AttackStep.SelectingBlocker)
         {
             if (CanSelectBlocker(card))
                 RequestBlock(instanceId);
             return;
         }
-        if (currentSnapshot.ActivePlayer == LocalPlayer &&
-            currentSnapshot.Phase == UAPhase.Attack)
-        {
-            RequestAttack(instanceId);
-        }
-        else if (currentSnapshot.ActivePlayer == LocalPlayer &&
-            currentSnapshot.Phase == UAPhase.Main)
-        {
-            Emit(new ActivateMainCommand(instanceId));
-        }
+        CardClicked?.Invoke(presentationKey);
     }
 
     public void ReportCardDragStarted(string presentationKey)
@@ -291,6 +280,24 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         return inputEnabled && !attackIntentPending && card != null &&
             attack != null && attack.DefendingPlayer == LocalPlayer &&
             currentSnapshot.AttackStep == AttackStep.SelectingBlocker &&
+            card.Controller == LocalPlayer &&
+            card.Zone == CardZone.FrontLine &&
+            card.Orientation == CardOrientation.Active &&
+            ResolveLocalCardType(card) == CardType.Character;
+    }
+
+    public bool CanRequestAttack(CardSnapshot card)
+    {
+        return inputEnabled && !attackIntentPending && card != null &&
+            currentSnapshot != null &&
+            currentSnapshot.Outcome == MatchOutcome.InProgress &&
+            currentSnapshot.ActivePlayer == LocalPlayer &&
+            currentSnapshot.Phase == UAPhase.Attack &&
+            currentSnapshot.PendingDecision == null &&
+            currentSnapshot.PendingEffectSession == null &&
+            currentSnapshot.PendingAttackEnd == null &&
+            (currentSnapshot.PendingAttack == null ||
+             currentSnapshot.AttackStep == AttackStep.AttackEnd) &&
             card.Controller == LocalPlayer &&
             card.Zone == CardZone.FrontLine &&
             card.Orientation == CardOrientation.Active &&

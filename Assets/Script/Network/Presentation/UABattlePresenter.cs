@@ -76,6 +76,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool canPassBlock;
     private Button wiredPassBlockButton;
     private UAInputCommandAdapter wiredInputAdapter;
+    private UAFieldCardActionMenu fieldActionMenu;
     private UAYesNoConfirmationDialog blockDecisionDialog;
     private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
@@ -112,8 +113,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
         if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.CardClicked -= HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged -=
                 HandleAttackIntentStateChanged;
+        }
         DestroyBlockDecisionDialog();
         DestroyExtraDrawDialog();
     }
@@ -778,15 +782,80 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         if (wiredInputAdapter != null)
         {
+            wiredInputAdapter.CardClicked -= HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged -=
                 HandleAttackIntentStateChanged;
         }
         wiredInputAdapter = inputAdapter;
         if (wiredInputAdapter != null)
         {
+            wiredInputAdapter.CardClicked += HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged +=
                 HandleAttackIntentStateChanged;
         }
+    }
+
+    private void HandleCardClicked(string presentationKey)
+    {
+        CardSnapshot card = FieldCardForKey(presentationKey);
+        if (card == null || !visuals.TryGetValue(presentationKey,
+                out GameObject visual) || visual == null ||
+            !(visual.transform is RectTransform target))
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
+        bool canActivate = latestAcceptedSnapshot.ActivatableMainInstanceIds
+            .Contains(card.InstanceId);
+        bool canAttack = inputAdapter != null &&
+            inputAdapter.CanRequestAttack(card);
+        IReadOnlyList<string> visibleUnderCards =
+            VisibleUnderCardDefinitionIds(card);
+        bool canInspect = visibleUnderCards.Count > 0;
+        if (!canInspect && !canActivate && !canAttack)
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
+        if (fieldActionMenu == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ?? GetComponentInParent<Canvas>();
+            fieldActionMenu = UAFieldCardActionMenu.Create(
+                canvas != null ? canvas.transform : transform);
+        }
+        fieldActionMenu.Show(target, canInspect, canActivate, canAttack,
+            () => OpenUnderCards(card),
+            () => inputAdapter?.RequestActivateMain(card.InstanceId),
+            () => inputAdapter?.RequestAttack(card.InstanceId));
+    }
+
+    private CardSnapshot FieldCardForKey(string presentationKey)
+    {
+        if (latestAcceptedSnapshot == null ||
+            string.IsNullOrWhiteSpace(presentationKey))
+            return null;
+
+        return latestAcceptedSnapshot.Players.SelectMany(player =>
+                player.FrontLine.Cards.Concat(player.EnergyLine.Cards))
+            .FirstOrDefault(card => string.Equals(
+                SafeKey(card.InstanceId, card.BackToken), presentationKey,
+                StringComparison.Ordinal) &&
+                !string.IsNullOrWhiteSpace(card.DefinitionId));
+    }
+
+    private IReadOnlyList<string> VisibleUnderCardDefinitionIds(
+        CardSnapshot card)
+    {
+        return card.RaidLayers.Concat(card.FaceDownAttachments)
+            .Select(layer => layer.DefinitionId)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).ToArray();
+    }
+
+    private void OpenUnderCards(CardSnapshot card)
+    {
     }
 
     private void UpdateBlockDecisionDialog(PlayerSnapshot snapshot,

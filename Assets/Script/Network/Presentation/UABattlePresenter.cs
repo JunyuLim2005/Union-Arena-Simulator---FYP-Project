@@ -548,19 +548,14 @@ public sealed class UABattlePresenter : MonoBehaviour
             UAPresentedCardIntentRelay relay =
                 layerVisual.GetComponent<UAPresentedCardIntentRelay>();
             relay?.ResetHover();
-            bool restoredPreview = previewVisuals.Remove(layerVisual);
-            if (restoredPreview)
+            if (previewVisuals.Remove(layerVisual))
                 RestoreNormalRectTransformGeometry(layerVisual);
             layerVisual.transform.SetParent(group, false);
             layerVisual.transform.localPosition =
                 new Vector3(0f, -UnderCardOffset * ++depth, 0f);
             layerVisual.transform.localRotation = Quaternion.identity;
             layerVisual.transform.localScale = Vector3.one;
-            if (restoredPreview && layerVisual.transform is RectTransform)
-                RestoreNormalRectTransformGeometry(layerVisual);
             SetCardInteraction(layerVisual, false);
-            if (restoredPreview)
-                SetCardInteraction(layerVisual, true);
             string visibleDefinition = ApplyLayerIdentity(layerVisual, layer);
             relay?.BindDetail(cardDetailPresenter, visibleDefinition, false);
         }

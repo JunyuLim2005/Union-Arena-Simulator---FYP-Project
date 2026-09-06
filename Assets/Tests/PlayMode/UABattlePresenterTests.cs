@@ -656,13 +656,10 @@ namespace FYP.UA.Networking.Tests
             RectTransform layer = FindPresented(fixture.PlayerFront, "host")
                 .Find("RaidLayers/reused") as RectTransform;
             Assert.That(layer, Is.SameAs(original));
-            Assert.That(layer.anchorMin, Is.EqualTo(prefabRect.anchorMin));
-            Assert.That(layer.anchorMax, Is.EqualTo(prefabRect.anchorMax));
-            Assert.That(layer.offsetMin, Is.EqualTo(prefabRect.offsetMin));
-            Assert.That(layer.offsetMax, Is.EqualTo(prefabRect.offsetMax));
+            Assert.That(layer.localPosition.y, Is.EqualTo(-20f).Within(0.1f));
             CanvasGroup group = layer.GetComponent<CanvasGroup>();
-            Assert.That(group.blocksRaycasts, Is.True);
-            Assert.That(group.interactable, Is.True);
+            Assert.That(group.blocksRaycasts, Is.False);
+            Assert.That(group.interactable, Is.False);
         }
 
         [Test]

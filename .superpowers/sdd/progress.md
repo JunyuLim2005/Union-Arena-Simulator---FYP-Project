@@ -104,3 +104,14 @@ Task 6: complete (commits a2a37cbc..294d26ea, root phase.md documents the comple
 Task 7: complete (verification-only at 294d26ea, committed diff check clean; MatchCore 317/317 GREEN; Networking 293/295 with the exact two pre-branch EVA-1-084C failures proven by timestamped logs/report; UAData 17/17 GREEN; scene builder double validation exit 0; review approved 0 Critical/0 Important/0 Minor; generated scene/TestResults/__pycache__ artifacts remain unstaged)
 Final review: ready to merge at 0b6f237d after Important fix; invalid current-owner frozen sources are removed before source selection (TDD RED, GREEN 1/1, affected EditMode 116/116 + snapshot/reconnect PlayMode 78/78, full MatchCore 318/318); rereview 0 Critical/0 Important/3 deferred Minors. Fresh completion verification: MatchCore 318/318, Networking 293/295 with only the two proven pre-branch EVA-1-084C failures, UAData 17/17, scene builder double validation exit 0, committed diff check clean.
 
+Plan: docs/superpowers/plans/2026-09-06-raid-effect-display.md
+Mode: in-place on raid-effect-display, explicitly selected subagent-driven development
+Baseline: HEAD 80c7615c from card-effect-visualization 320cb094; clean working tree
+Global constraints: no DTO/MatchState/rule additions, preserve blocker direct-click flow, no scene/prefab changes, viewer-specific under-card privacy
+Task 1: complete (commits baaed973..fd377d56, focused geometry/reuse GREEN, Networking PlayMode 307/307 GREEN, re-review clean)
+Task 2: complete (commit 7101b8bc, focused menu commands GREEN, Networking PlayMode 309/309 GREEN, review clean)
+Task 3: complete (commit cad05546, focused viewer/hidden/privacy GREEN, Networking PlayMode 311/311 GREEN, review clean)
+Task 4: complete (commit 86a119fb, lifecycle RED/GREEN, Networking PlayMode 312/312 + MatchCore EditMode 338/338 GREEN, review clean)
+Final review: approved after commit 2fb6a018; blocked-click reopening and Chinese label fit fixed; fresh verification PlayMode 313/313 and MatchCore EditMode 338/338; internal report removed from branch at d8c8b659
+Task 3: complete (commit cad05546, viewer/hidden/privacy focused GREEN, Networking PlayMode 311/311 GREEN, review clean)
+

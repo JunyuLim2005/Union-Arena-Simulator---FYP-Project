@@ -1,109 +1,128 @@
-# Task 1 report: component-bound public zone previews
+# Task 1 report: RAID and face-down attachment geometry
 
 ## Implementation
 
-- Added serialized `playerDeck` and `opponentDeck` roots.
-- Reconciled decks as one opaque, non-interactive card back per non-empty deck.
-- Reconciled Outside and Removed zones as only their snapshot's final card.
-- Added parent-relative preview placement, first-sibling ordering, stretched `RectTransform` support, and disabled preview raycasts.
-- Kept ordinary Hand/Life/field reconciliation intact and restored a recycled preview's `CanvasGroup` interaction when it returns to a normal zone.
-- Included both deck roots when retiring legacy visuals.
+- Added `RaidBodyStaysUprightAndBehindRestedTopForBothViews` to
+  `Assets/Tests/PlayMode/UABattlePresenterTests.cs`.
+- Added a shared `UnderCardOffset` of `20f` and threaded depth from
+  `RaidLayers` into `Attachments` in `UABattlePresenter.ReconcileCard`.
+- `ReconcileLayers` now resets group geometry, counter-rotates the group by
+  the host rotation, places every layer at a negative Y depth, resets reused
+  layer rotation/scale, and keeps layer interaction disabled for normal RAID
+  and attachment visuals.
+- Added `ApplyLayerIdentity` so a layer uses its public definition or a
+  previously revealed back-token identity, and binds hover detail to that
+  final visible definition.
+- Preview reuse restores saved `RectTransform` geometry before the layer is
+  parented and positioned, so the final under-card placement is not overwritten.
+  Every under-card layer, including a reused preview, finishes with interaction
+  disabled.
 
-## Changed files
+## Test commands and results
+
+The repository `Tools/RunUnityTests.ps1` does not declare the brief's
+`-TestFilter` parameter, so the focused evidence used Unity's native
+`-testFilter` argument. The Unity runner also required elevated access to its
+shared AppData cache.
+
+RED (temporary pre-fix presenter implementation):
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-PlayMode-RED.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyStaysUprightAndBehindRestedTopForBothViews' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-PlayMode-RED.log'
+```
+
+Result: failed 1/1 as expected. The first geometry assertion reported
+`Expected: 0.0f +/- 0.100000001f; But was: 90.0f`.
+
+Focused GREEN:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-PlayMode-GREEN-Focused-2.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyStaysUprightAndBehindRestedTopForBothViews' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-PlayMode-GREEN-Focused-2.log'
+```
+
+Result: passed 1/1, failed 0, Unity exit code 0.
+
+Existing layer-reuse regression check:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-PlayMode-REUSE.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewVisualIsRestoredBeforeReuseAsRaidLayer' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-PlayMode-REUSE.log'
+```
+
+Result: passed 1/1, failed 0.
+
+Full affected assembly:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-PlayMode-FULL-2.xml' -assemblyNames 'FYP.UA.Networking.Tests' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-PlayMode-FULL-2.log'
+```
+
+Result: passed 307/307, failed 0, skipped 0.
+
+`dotnet build FYP.UA.Networking.Tests.csproj --no-restore --nologo` was also
+attempted, but the environment denied access to
+`C:\Users\Inori\AppData\Local\Microsoft SDKs`; Unity compilation and the
+PlayMode runs succeeded.
+
+## Files changed
 
 - `Assets/Script/Network/Presentation/UABattlePresenter.cs`
 - `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
 
-## TDD evidence
-
-### RED
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' -testResults 'TestResults-ZoneTopPreview-Red.xml' -logFile 'Logs/zone-top-preview-red.log'
-```
-
-Result: 2/2 failed as expected. Both tests failed at fixture binding with `Missing field playerDeck`, proving the new behavior was absent.
-
-### GREEN
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' -testResults 'TestResults-ZoneTopPreview-Green.xml' -logFile 'Logs/zone-top-preview-green.log'
-```
-
-Result: 2/2 passed, 0 failed.
-
-## Full presenter regression
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests' -testResults 'TestResults-ZoneTopPreview-Presenter.xml' -logFile 'Logs/zone-top-preview-presenter.log'
-```
-
-Result: 41/43 passed; 2 failed because Addressables cannot resolve the unrelated key `images/UA44BT_EVA-1-084C`:
-
-- `AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel`
-- `CachedPresenterAddressDoesNotBlockBinderReenableRecovery`
-
 ## Self-review
 
-- Only the two requested implementation/test files are staged for the Task 1 commit.
-- Deck previews use one side-keyed generic back and `ApplyIdentity(..., null)`.
-- Outside/Removed use `LastOrDefault()` and never use fixed screen coordinates.
-- Preview visuals are direct children of the supplied component root, precede Label/Count via `SetAsFirstSibling()`, and do not block raycasts.
-- Non-preview reconciliation restores any existing preview `CanvasGroup` to raycast/interactable.
-- The out-of-scope `Assets/AddressableAssetsData/link.xml` and `.meta` deletions were restored exactly to baseline; the user's NotoSans font modification was not modified.
+- RAID layers and attachments share one monotonic depth sequence, so
+  attachments cannot overlap RAID layers.
+- Groups are first siblings and therefore render behind the host card face.
+- The group inverse rotation cancels a rested host's 90-degree rotation in
+  both local and opponent zones.
+- Reconciliation still uses the existing safe visual keys, preserving visual
+  instance reuse; preview-reused layers retain the required negative-Y stack
+  placement and non-interactive state.
+- Layer identity remains privacy-safe: only an authoritative definition or a
+  previously cached reveal can bind face art/details.
+- No scene or prefab files were edited.
 
 ## Concerns
 
-The focused Task 1 tests pass. The full presenter suite has two environment/content failures due the missing Addressables key above; no non-Task-1 source/configuration changes were made to address them.
+- The task brief's wrapper command includes an unsupported `-TestFilter`
+  parameter; native Unity filtering was used instead.
+- Unity test output files and unrelated editor-generated changes remain
+  unstaged in the workspace.
 
-## Review fix: preview-to-normal RectTransform restoration
+## Review follow-up
 
-### Implementation
+The review-specific test update replaced the old preview offset/interactivity
+expectations with the required final layer contract: `localPosition.y == -20f`
+for the first RAID layer and both `CanvasGroup.blocksRaycasts` and
+`CanvasGroup.interactable` are false.
 
-- Cached each RectTransform visual's most recent normal geometry (anchors, pivot, and offsets) before it enters preview mode.
-- Restored that geometry only when a previously previewed visual returns to ordinary reconciliation, after the normal parent is selected.
-- Cleared the preview/geometry caches when changing matches.
-- Extended the deck test to verify the Front/Back face state and non-interactive CanvasGroup state.
-
-### RED
-
-Command:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks;FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewGeometryIsRestoredWhenCardReturnsToNormalZones' -testResults 'TestResults-ZoneTopPreview-Geometry-Red.xml' -logFile 'Logs/zone-top-preview-geometry-red.log'
-```
-
-Result: 2/3 passed, 1/3 failed as expected. `PreviewGeometryIsRestoredWhenCardReturnsToNormalZones` expected the prefab anchor minimum `(0.20, 0.30)` after moving Outside → FrontLine but got `(0.00, 0.00)`.
-
-### GREEN
-
-Command:
+RED against the reviewed implementation before the production fix:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks;FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewGeometryIsRestoredWhenCardReturnsToNormalZones' -testResults 'TestResults-ZoneTopPreview-Geometry-Green.xml' -logFile 'Logs/zone-top-preview-geometry-green.log'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-Review-RED.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewVisualIsRestoredBeforeReuseAsRaidLayer' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-Review-RED.log'
 ```
 
-Result: 3/3 passed, 0 failed. The regression test covers Outside → non-layout FrontLine (anchor, offset, and size restoration) and then normal layout-controlled Hand parenting.
+Result: failed 1/1 as expected: `Expected: -20.0f +/- 0.100000001f; But was:
+155.0f`.
 
-### Full presenter regression after review fix
-
-Command:
+Focused GREEN after the production fix:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' -runTests -testPlatform PlayMode -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests' -testResults 'TestResults-ZoneTopPreview-Geometry-Presenter.xml' -logFile 'Logs/zone-top-preview-geometry-presenter.log'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-Review-GREEN-Reuse.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PreviewVisualIsRestoredBeforeReuseAsRaidLayer' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-Review-GREEN-Reuse.log'
 ```
 
-Result: 42/44 passed; the only failures remain `AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel` and `CachedPresenterAddressDoesNotBlockBinderReenableRecovery`, both due the known missing Addressables key `images/UA44BT_EVA-1-084C`.
+Result: passed 1/1, failed 0.
 
-### Review self-check
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-Review-GREEN-Raid.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyStaysUprightAndBehindRestedTopForBothViews' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-Review-GREEN-Raid.log'
+```
 
-- Geometry is captured only when a visual first enters preview, so a persistent preview does not overwrite its normal state.
-- Geometry is restored only when that preview visual re-enters normal reconciliation, preserving normal-to-normal layout-controlled placement.
-- The deck front/back and CanvasGroup requirements have direct assertions.
-- Unity's range-external `link.xml` deletions were restored to baseline after testing; no scene, builder, ProjectSettings, font, or card files were modified.
+Result: passed 1/1, failed 0.
+
+Final affected assembly:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task1-Review-FULL.xml' -assemblyNames 'FYP.UA.Networking.Tests' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task1-Review-FULL.log'
+```
+
+Result: passed 307/307, failed 0, skipped 0.

@@ -1,173 +1,106 @@
-### Task 1: Reconcile one component-bound preview per zone
+### Task 1: 修正 RAID 与盖卡叠放几何
 
 **Files:**
-- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
 - Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
 
 **Interfaces:**
-- Consumes: `PlayerStateSnapshot.Deck`, `.Outside`, `.Removed`, `GetOrCreateVisual(string)`, `ApplyIdentity(GameObject,string)`, and real zone `Transform`s.
-- Produces: serialized `playerDeck`, `opponentDeck`; `ReconcileTopPreview(ZoneSnapshot, Transform, ISet<string>, string)`; parent-relative preview placement.
+- Consumes: `CardSnapshot.RaidLayers`、`CardSnapshot.FaceDownAttachments`、`CardSnapshot.Orientation`。
+- Produces: `private int ReconcileLayers(GameObject visual, string groupName, IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired, int depth)`，返回下一层深度。
 
-- [ ] **Step 1: Add fixture roots and failing top-preview tests**
+- [ ] **Step 1: 写失败的双方视角叠放测试**
 
-Add `PlayerDeck` and `OpponentDeck` to `PresenterFixture`, create them in `CreatePresenterFixture`, and bind them as `playerDeck` and `opponentDeck`. Create all six Deck/Outside/Removed fixture roots with this helper so the tests exercise UI parenting rather than plain Transforms:
-
-```csharp
-private static RectTransform RectChild(GameObject parent, string name)
-{
-    var child = new GameObject(name, typeof(RectTransform));
-    child.transform.SetParent(parent.transform, false);
-    return child.GetComponent<RectTransform>();
-}
-```
-
-Add this behavioral test:
+在 `UABattlePresenterTests` 增加 `RaidBodyStaysUprightAndBehindRestedTopForBothViews`。为本地和对手前线各创建一张 `Rested` RAID host，`RaidLayers` 为 base、top；应用快照后验证：
 
 ```csharp
-[Test]
-public void PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack()
-{
-    PresenterFixture fixture = CreatePresenterFixture();
-    ZoneSnapshot deck = new ZoneSnapshot(34, Array.Empty<CardSnapshot>());
-    CardSnapshot graveBottom = Card("grave-bottom", "DEF/GB", null, 0,
-        CardZone.Outside, 0);
-    CardSnapshot graveTop = Card("grave-top", "DEF/GT", null, 0,
-        CardZone.Outside, 1);
-    CardSnapshot removeBottom = Card("remove-bottom", "DEF/RB", null, 0,
-        CardZone.Removed, 0);
-    CardSnapshot removeTop = Card("remove-top", "DEF/RT", null, 0,
-        CardZone.Removed, 1);
+Assert.That(localHost.localRotation.eulerAngles.z,
+    Is.EqualTo(90f).Within(0.1f));
+Transform localBase = localHost.Find("RaidLayers/local-base");
+Assert.That(localBase.rotation.eulerAngles.z,
+    Is.EqualTo(0f).Within(0.1f));
+Assert.That(localBase.localPosition.y, Is.LessThan(0f));
+Assert.That(localBase.parent.GetSiblingIndex(),
+    Is.LessThan(localHost.Find("Image").GetSiblingIndex()));
 
-    fixture.Presenter.ApplySnapshot(Snapshot(1,
-        Player(0, deck: deck, outside: Zone(graveBottom, graveTop),
-            removed: Zone(removeBottom, removeTop)),
-        Player(1, deck: deck)));
-
-    Assert.That(ActivePreviewCount(fixture.PlayerDeck), Is.EqualTo(1));
-    Assert.That(FindPresented(fixture.PlayerOutside, "grave-top"), Is.Not.Null);
-    Assert.That(FindPresented(fixture.PlayerOutside, "grave-bottom"), Is.Null);
-    Assert.That(FindPresented(fixture.PlayerRemoved, "remove-top"), Is.Not.Null);
-    Assert.That(FindPresented(fixture.PlayerRemoved, "remove-bottom"), Is.Null);
-    Assert.That(ActivePreviewCount(fixture.OpponentDeck), Is.EqualTo(1));
-}
+Transform opponentBase = opponentHost.Find("RaidLayers/opponent-base");
+Assert.That(opponentBase.rotation.eulerAngles.z,
+    Is.EqualTo(0f).Within(0.1f));
+Assert.That(opponentBase.localPosition.y, Is.LessThan(0f));
 ```
 
-Add a second test using RectTransform roots with Label and Count children:
+同一测试加入一个盖卡并断言其纵向偏移量比 RAID base 更深，避免两组层完全重合。
 
-```csharp
-[Test]
-public void TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks()
-{
-    PresenterFixture fixture = CreatePresenterFixture();
-    Transform label = Child(fixture.PlayerOutside.gameObject, "Label");
-    Transform count = Child(fixture.PlayerOutside.gameObject, "Count");
-    fixture.Presenter.ApplySnapshot(Snapshot(1,
-        Player(0, outside: Zone(Card("top", "DEF/TOP", null, 0,
-            CardZone.Outside, 0))), Player(1)));
+- [ ] **Step 2: 运行测试并确认失败**
 
-    Transform preview = FindPresented(fixture.PlayerOutside, "top");
-    Assert.That(preview.parent, Is.SameAs(fixture.PlayerOutside));
-    Assert.That(preview.GetSiblingIndex(), Is.LessThan(label.GetSiblingIndex()));
-    Assert.That(preview.GetSiblingIndex(), Is.LessThan(count.GetSiblingIndex()));
-    Assert.That(preview.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
-    Vector3 before = preview.position;
-    fixture.PlayerOutside.position += new Vector3(73f, 41f, 0f);
-    Assert.That(preview.position - before,
-        Is.EqualTo(new Vector3(73f, 41f, 0f)));
-}
-```
-
-`ActivePreviewCount` counts active direct children excluding Label and Count.
-
-- [ ] **Step 2: Run focused tests and verify RED**
+Run:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics `
-  -projectPath 'C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl' `
-  -runTests -testPlatform PlayMode `
-  -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack;FYP.UA.Networking.Tests.UABattlePresenterTests.TopPreviewIsAComponentChildBehindLabelsAndDoesNotBlockClicks' `
-  -testResults 'TestResults-ZoneTopPreview-Red.xml' `
-  -logFile 'Logs/zone-top-preview-red.log'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests' -TestFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyStaysUprightAndBehindRestedTopForBothViews'
 ```
 
-Expected: RED because Deck roots do not exist and all Outside/Removed cards are currently reconciled.
+Expected: FAIL；当前 base 继承 90° 旋转，且没有负向 Y 偏移。
 
-- [ ] **Step 3: Implement top-only reconciliation**
+- [ ] **Step 3: 实现最小层布局**
 
-Add:
+在 `ReconcileCard` 中连续传递深度：
 
 ```csharp
-[SerializeField] private Transform playerDeck;
-[SerializeField] private Transform opponentDeck;
+int depth = ReconcileLayers(visual, "RaidLayers", card.RaidLayers,
+    desired, 0);
+ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
+    desired, depth);
 ```
 
-Keep Hand/Life/field calls unchanged. Replace the Outside/Removed calls in `ReconcilePlayer` with:
+在 `ReconcileLayers` 中让 group 抵消 host 的旋转、位于卡面之前，并重置每个复用层的几何：
 
 ```csharp
-string side = player.Id.Value.ToString();
-ReconcileTopPreview(player.Deck,
-    local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
-ReconcileTopPreview(player.Outside,
-    local ? playerOutside : opponentOutside, desired, null);
-ReconcileTopPreview(player.Removed,
-    local ? playerRemoved : opponentRemoved, desired, null);
-```
+private const float UnderCardOffset = 20f;
 
-Extract the current loop body into `ReconcileCard(CardSnapshot, Transform, ISet<string>, bool, bool)`, where the final flag selects preview placement. Implement:
-
-```csharp
-private void ReconcileTopPreview(ZoneSnapshot zone, Transform root,
-    ISet<string> desired, string deckBackKey)
+private int ReconcileLayers(GameObject visual, string groupName,
+    IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired, int depth)
 {
-    if (zone == null || root == null || zone.Count <= 0)
-        return;
-    if (deckBackKey != null)
+    Transform group = EnsureMarker(visual.transform, groupName);
+    group.SetAsFirstSibling();
+    group.localPosition = Vector3.zero;
+    group.localRotation = Quaternion.Inverse(visual.transform.localRotation);
+    group.localScale = Vector3.one;
+    foreach (CardLayerSnapshot layer in layers)
     {
-        if (!desired.Add(deckBackKey)) return;
-        GameObject back = GetOrCreateVisual(deckBackKey);
-        back.name = deckBackKey;
-        PlaceZonePreview(back, root);
-        ApplyIdentity(back, null);
-        return;
+        string safeKey = SafeKey(layer.InstanceId, layer.BackToken);
+        string name = DisplayKey(layer.InstanceId, layer.BackToken);
+        if (safeKey == null || name == null || !desired.Add(safeKey))
+            continue;
+        GameObject layerVisual = GetOrCreateVisual(safeKey);
+        layerVisual.name = name;
+        layerVisual.transform.SetParent(group, false);
+        layerVisual.transform.localPosition =
+            new Vector3(0f, -UnderCardOffset * ++depth, 0f);
+        layerVisual.transform.localRotation = Quaternion.identity;
+        layerVisual.transform.localScale = Vector3.one;
+        SetCardInteraction(layerVisual, false);
+        ApplyLayerIdentity(layerVisual, layer);
     }
-    CardSnapshot top = zone.Cards.LastOrDefault();
-    if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
-        ReconcileCard(top, root, desired, false, true);
-}
-
-private static void PlaceZonePreview(GameObject visual, Transform root)
-{
-    visual.transform.SetParent(root, false);
-    if (visual.transform is RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
-    else visual.transform.localPosition = Vector3.zero;
-    visual.transform.localScale = Vector3.one;
-    visual.transform.localRotation = Quaternion.identity;
-    visual.transform.SetAsFirstSibling();
-    CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
-        visual.AddComponent<CanvasGroup>();
-    group.blocksRaycasts = false;
-    group.interactable = false;
+    return depth;
 }
 ```
 
-Normal non-preview reconciliation must restore `CanvasGroup.blocksRaycasts = true`. Include both Deck roots in `RetireLegacyVisuals`. Do not add coordinates.
+`ApplyLayerIdentity` 使用 `DefinitionId`，或在 `BackToken` 已经存在于 `identityCache` 时使用被权威展示过的身份；详情 hover 绑定同一个最终可见定义 ID。
 
-- [ ] **Step 4: Verify GREEN and full presenter regression**
+- [ ] **Step 4: 运行目标测试及现有层复用测试**
 
-Run Step 2 with `TestResults-ZoneTopPreview-Green.xml`, then run all `UABattlePresenterTests` to `TestResults-ZoneTopPreview-Presenter.xml`. Update old Outside/Removed assertions to expect only the final card, without weakening hand/field/recovery assertions.
-
-- [ ] **Step 5: Commit Task 1**
+Run:
 
 ```powershell
-git add -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' `
-  'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
-git commit -m 'fix: bind public zone top previews to components'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests' -TestFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests'
+```
+
+Expected: PASS；`RealPrefabNamesAndLayerCardsAreReconciled` 继续复用相同视觉实例。
+
+- [ ] **Step 5: 提交**
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m "fix: present raid undercards upright"
 ```
 
 ---

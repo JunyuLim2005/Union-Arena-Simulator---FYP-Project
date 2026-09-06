@@ -1702,6 +1702,62 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void FieldActionMenuClosesWhenSelectionBecomesStaleOrInputBlocks()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/RAID"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("raid-host", "DEF/RAID", null, 0,
+                CardZone.FrontLine, 0,
+                raid: new[] { Layer("under-card", "DEF/UNDER", null, 0) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1)));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, front: Zone(card)), Player(1)));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.BeginRecovery();
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(4,
+                Player(0, front: Zone(card)), Player(1)));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.ApplySnapshot(Snapshot(5,
+                Player(0, front: Zone(card)), Player(1),
+                decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(0))));
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(6,
+                Player(0, front: Zone(card)), Player(1)));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.enabled = false;
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+        }
+
+        [Test]
         public void UnderCardViewerShowsPublicRaidAndOnlyAuthorizedAttachments()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -3876,6 +3932,14 @@ namespace FYP.UA.Networking.Tests
             string name)
         {
             return ActionButton(presenter.transform, name);
+        }
+
+        private static GameObject ActionMenuRoot(UABattlePresenter presenter)
+        {
+            UAFieldCardActionMenu menu = GetField<UAFieldCardActionMenu>(
+                presenter, "fieldActionMenu");
+            Assert.That(menu, Is.Not.Null, "Action menu was not created.");
+            return menu.gameObject;
         }
 
         private static GameObject ActionButton(Transform root, string name)

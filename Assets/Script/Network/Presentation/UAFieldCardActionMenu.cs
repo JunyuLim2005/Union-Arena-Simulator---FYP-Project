@@ -11,6 +11,10 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
     private Button activateButton;
     private Button attackButton;
 
+    public bool IsShowing => gameObject.activeSelf;
+
+    public RectTransform SelectedCard => selectedCard;
+
     public static UAFieldCardActionMenu Create(Transform parent)
     {
         if (parent == null)

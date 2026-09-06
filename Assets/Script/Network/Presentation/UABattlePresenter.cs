@@ -110,6 +110,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        fieldActionMenu?.Hide();
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
         if (wiredInputAdapter != null)
@@ -124,6 +125,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        fieldActionMenu?.Hide();
         if (extraDrawDialog != null)
             extraDrawDialog.Hide();
         HideBlockDecisionDialog();
@@ -186,6 +188,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         recoveryInProgress = true;
         ClearActionableOutlines();
+        fieldActionMenu?.Hide();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
@@ -273,6 +276,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ResetForNewMatch()
     {
         ClearActionableOutlines();
+        fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
@@ -714,6 +718,35 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         UpdateAttackPresentation(latestAcceptedSnapshot);
         UpdateActionableOutlines(latestAcceptedSnapshot);
+        UpdateFieldActionMenu(latestAcceptedSnapshot);
+    }
+
+    private void UpdateFieldActionMenu(PlayerSnapshot snapshot)
+    {
+        if (fieldActionMenu == null || !fieldActionMenu.IsShowing)
+            return;
+        if (snapshot == null || recoveryInProgress ||
+            snapshot.Outcome != MatchOutcome.InProgress ||
+            snapshot.PendingDecision != null ||
+            snapshot.PendingEffectSession != null ||
+            snapshot.PendingTriggerCheck != null ||
+            inputAdapter != null && !inputAdapter.InputEnabled)
+        {
+            fieldActionMenu.Hide();
+            return;
+        }
+
+        RectTransform selected = fieldActionMenu.SelectedCard;
+        string selectedKey = visuals.FirstOrDefault(item =>
+            item.Value != null && item.Value.transform == selected).Key;
+        if (string.IsNullOrWhiteSpace(selectedKey) ||
+            FieldCardForKey(selectedKey) == null)
+        {
+            fieldActionMenu.Hide();
+            return;
+        }
+
+        HandleCardClicked(selectedKey);
     }
 
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)

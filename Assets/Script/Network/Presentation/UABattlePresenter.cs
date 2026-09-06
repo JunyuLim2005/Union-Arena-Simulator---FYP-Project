@@ -15,6 +15,8 @@ public interface IUACardDefinitionArtResolver
 
 public sealed class UABattlePresenter : MonoBehaviour
 {
+    private const float UnderCardOffset = 20f;
+
     [Header("Authoritative Source")]
     [SerializeField] private int localPlayerSeat;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
@@ -416,9 +418,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             identityCache.TryGetValue(card.BackToken, out visibleDefinition);
         ApplyIdentity(visual, visibleDefinition);
         relay?.BindDetail(cardDetailPresenter, visibleDefinition, liftOnHover);
-        ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
+        int depth = ReconcileLayers(visual, "RaidLayers", card.RaidLayers,
+            desired, 0);
         ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-            desired);
+            desired, depth);
     }
 
     private void PlaceZonePreview(GameObject visual, Transform root)
@@ -525,10 +528,15 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private void ReconcileLayers(GameObject visual, string groupName,
-        IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired)
+    private int ReconcileLayers(GameObject visual, string groupName,
+        IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired,
+        int depth)
     {
         Transform group = EnsureMarker(visual.transform, groupName);
+        group.SetAsFirstSibling();
+        group.localPosition = Vector3.zero;
+        group.localRotation = Quaternion.Inverse(visual.transform.localRotation);
+        group.localScale = Vector3.one;
         foreach (CardLayerSnapshot layer in layers)
         {
             string safeKey = SafeKey(layer.InstanceId, layer.BackToken);
@@ -540,18 +548,34 @@ public sealed class UABattlePresenter : MonoBehaviour
             UAPresentedCardIntentRelay relay =
                 layerVisual.GetComponent<UAPresentedCardIntentRelay>();
             relay?.ResetHover();
-            if (previewVisuals.Remove(layerVisual))
+            bool restoredPreview = previewVisuals.Remove(layerVisual);
+            if (restoredPreview)
                 RestoreNormalRectTransformGeometry(layerVisual);
-            CanvasGroup canvasGroup = layerVisual.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                canvasGroup.blocksRaycasts = true;
-                canvasGroup.interactable = true;
-            }
             layerVisual.transform.SetParent(group, false);
-            ApplyIdentity(layerVisual, layer.DefinitionId);
-            relay?.BindDetail(cardDetailPresenter, layer.DefinitionId, false);
+            layerVisual.transform.localPosition =
+                new Vector3(0f, -UnderCardOffset * ++depth, 0f);
+            layerVisual.transform.localRotation = Quaternion.identity;
+            layerVisual.transform.localScale = Vector3.one;
+            if (restoredPreview && layerVisual.transform is RectTransform)
+                RestoreNormalRectTransformGeometry(layerVisual);
+            SetCardInteraction(layerVisual, false);
+            if (restoredPreview)
+                SetCardInteraction(layerVisual, true);
+            string visibleDefinition = ApplyLayerIdentity(layerVisual, layer);
+            relay?.BindDetail(cardDetailPresenter, visibleDefinition, false);
         }
+        return depth;
+    }
+
+    private string ApplyLayerIdentity(GameObject visual,
+        CardLayerSnapshot layer)
+    {
+        string visibleDefinition = layer.DefinitionId;
+        if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+            !string.IsNullOrWhiteSpace(layer.BackToken))
+            identityCache.TryGetValue(layer.BackToken, out visibleDefinition);
+        ApplyIdentity(visual, visibleDefinition);
+        return visibleDefinition;
     }
 
     private void ProcessSnapshotEvents(

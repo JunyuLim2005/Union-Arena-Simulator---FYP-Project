@@ -2810,6 +2810,59 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RaidBodyStaysUprightAndBehindRestedTopForBothViews()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject prefab = Track(new GameObject("LayerGeometryPrefab"));
+            new GameObject("Image").transform.SetParent(prefab.transform);
+            new GameObject("CardBack").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+
+            CardSnapshot localHost = Card("local-host", "DEF/LOCAL", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested,
+                new[]
+                {
+                    Layer("local-base", "DEF/LOCAL-BASE", null, 0),
+                    Layer("local-top", "DEF/LOCAL-TOP", null, 0)
+                },
+                new[] { Layer(null, null, "local-attachment", 0) });
+            CardSnapshot opponentHost = Card("opponent-host", "DEF/OPPONENT",
+                null, 1, CardZone.FrontLine, 0, CardOrientation.Rested,
+                new[]
+                {
+                    Layer("opponent-base", "DEF/OPPONENT-BASE", null, 1),
+                    Layer("opponent-top", "DEF/OPPONENT-TOP", null, 1)
+                });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(localHost)),
+                Player(1, front: Zone(opponentHost))));
+
+            Transform localHostVisual = FindPresented(fixture.PlayerFront,
+                "local-host");
+            Transform localBase = localHostVisual.Find("RaidLayers/local-base");
+            Transform localAttachment = localHostVisual.Find(
+                "Attachments/local-attachment");
+            Assert.That(localHostVisual.localRotation.eulerAngles.z,
+                Is.EqualTo(90f).Within(0.1f));
+            Assert.That(localBase.rotation.eulerAngles.z,
+                Is.EqualTo(0f).Within(0.1f));
+            Assert.That(localBase.localPosition.y, Is.LessThan(0f));
+            Assert.That(localBase.parent.GetSiblingIndex(),
+                Is.LessThan(localHostVisual.Find("Image").GetSiblingIndex()));
+            Assert.That(localAttachment.localPosition.y,
+                Is.LessThan(localBase.localPosition.y));
+
+            Transform opponentHostVisual = FindPresented(fixture.OpponentFront,
+                "opponent-host");
+            Transform opponentBase = opponentHostVisual.Find(
+                "RaidLayers/opponent-base");
+            Assert.That(opponentBase.rotation.eulerAngles.z,
+                Is.EqualTo(0f).Within(0.1f));
+            Assert.That(opponentBase.localPosition.y, Is.LessThan(0f));
+        }
+
+        [Test]
         public void LegacyCardAndSlotExposeIntentWithoutMovingVisuals()
         {
             GameObject adapterObject = Track(new GameObject("adapter"));

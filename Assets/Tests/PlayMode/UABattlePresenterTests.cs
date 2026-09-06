@@ -1708,7 +1708,8 @@ namespace FYP.UA.Networking.Tests
             UseActionMenuCardPrefab(fixture.Presenter);
             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
                 .AddComponent<UAInputCommandAdapter>();
-            adapter.Configure(_ => { }, 0);
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
             SetField(adapter, "localCardTypeResolver",
                 new RecordingCardTypeResolver(new Dictionary<string, CardType>
                 {
@@ -1720,7 +1721,8 @@ namespace FYP.UA.Networking.Tests
                 raid: new[] { Layer("under-card", "DEF/UNDER", null, 0) });
 
             fixture.Presenter.ApplySnapshot(Snapshot(1,
-                Player(0, front: Zone(card)), Player(1)));
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
             ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
                 "raid-host").gameObject, new PointerEventData(null),
                 ExecuteEvents.pointerClickHandler);
@@ -1730,31 +1732,77 @@ namespace FYP.UA.Networking.Tests
             Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
 
             fixture.Presenter.ApplySnapshot(Snapshot(3,
-                Player(0, front: Zone(card)), Player(1)));
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
             ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
                 "raid-host").gameObject, new PointerEventData(null),
                 ExecuteEvents.pointerClickHandler);
             fixture.Presenter.BeginRecovery();
             Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
 
             fixture.Presenter.ApplyRecoverySnapshot(Snapshot(4,
-                Player(0, front: Zone(card)), Player(1)));
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
             ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
                 "raid-host").gameObject, new PointerEventData(null),
                 ExecuteEvents.pointerClickHandler);
             fixture.Presenter.ApplySnapshot(Snapshot(5,
                 Player(0, front: Zone(card)), Player(1),
                 decision: new PendingDecisionSnapshot(
-                    DecisionKind.ExtraDraw, new PlayerId(0))));
+                    DecisionKind.ExtraDraw, new PlayerId(0)),
+                activatableMain: new[] { "raid-host" }));
             Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
 
             fixture.Presenter.ApplySnapshot(Snapshot(6,
-                Player(0, front: Zone(card)), Player(1)));
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
             ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
                 "raid-host").gameObject, new PointerEventData(null),
                 ExecuteEvents.pointerClickHandler);
             fixture.Presenter.enabled = false;
             Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void FieldActionMenuLabelsFitTheirButtonsAfterLayoutRebuild()
+        {
+            GameObject canvas = Track(new GameObject("action-menu-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            UAFieldCardActionMenu menu = UAFieldCardActionMenu.Create(
+                canvas.transform);
+            menu.gameObject.SetActive(true);
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(
+                menu.GetComponent<RectTransform>());
+            Canvas.ForceUpdateCanvases();
+
+            foreach (Button button in menu.GetComponentsInChildren<Button>(true))
+            {
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                Assert.That(label, Is.Not.Null);
+                Assert.That(label.enableAutoSizing, Is.True);
+                Assert.That(label.textBounds.size.x,
+                    Is.LessThanOrEqualTo(button.GetComponent<RectTransform>()
+                        .rect.width + 0.01f));
+                Assert.That(label.textBounds.size.y,
+                    Is.LessThanOrEqualTo(button.GetComponent<RectTransform>()
+                        .rect.height + 0.01f));
+            }
         }
 
         [Test]

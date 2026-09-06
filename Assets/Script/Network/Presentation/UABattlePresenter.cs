@@ -725,12 +725,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (fieldActionMenu == null || !fieldActionMenu.IsShowing)
             return;
-        if (snapshot == null || recoveryInProgress ||
-            snapshot.Outcome != MatchOutcome.InProgress ||
-            snapshot.PendingDecision != null ||
-            snapshot.PendingEffectSession != null ||
-            snapshot.PendingTriggerCheck != null ||
-            inputAdapter != null && !inputAdapter.InputEnabled)
+        if (!CanShowFieldActionMenu(snapshot))
         {
             fieldActionMenu.Hide();
             return;
@@ -747,6 +742,17 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
 
         HandleCardClicked(selectedKey);
+    }
+
+    private bool CanShowFieldActionMenu(PlayerSnapshot snapshot)
+    {
+        return isActiveAndEnabled && snapshot != null &&
+            !recoveryInProgress &&
+            snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.PendingDecision == null &&
+            snapshot.PendingEffectSession == null &&
+            snapshot.PendingTriggerCheck == null &&
+            (inputAdapter == null || inputAdapter.InputEnabled);
     }
 
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
@@ -830,6 +836,12 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void HandleCardClicked(string presentationKey)
     {
+        if (!CanShowFieldActionMenu(latestAcceptedSnapshot))
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
         CardSnapshot card = FieldCardForKey(presentationKey);
         if (card == null || !visuals.TryGetValue(presentationKey,
                 out GameObject visual) || visual == null ||

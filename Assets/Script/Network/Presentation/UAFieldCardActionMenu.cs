@@ -111,6 +111,9 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         TextMeshProUGUI text = label.GetComponent<TextMeshProUGUI>();
         text.text = caption;
         text.alignment = TextAlignmentOptions.Center;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 12f;
+        text.fontSizeMax = 24f;
         text.color = Color.black;
         text.raycastTarget = false;
         return item.GetComponent<Button>();

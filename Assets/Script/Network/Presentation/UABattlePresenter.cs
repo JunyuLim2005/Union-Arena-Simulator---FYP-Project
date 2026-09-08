@@ -15,6 +15,8 @@ public interface IUACardDefinitionArtResolver
 
 public sealed class UABattlePresenter : MonoBehaviour
 {
+    private const float UnderCardOffset = 20f;
+
     [Header("Authoritative Source")]
     [SerializeField] private int localPlayerSeat;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
@@ -74,6 +76,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool canPassBlock;
     private Button wiredPassBlockButton;
     private UAInputCommandAdapter wiredInputAdapter;
+    private UAFieldCardActionMenu fieldActionMenu;
     private UAYesNoConfirmationDialog blockDecisionDialog;
     private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
@@ -107,17 +110,22 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        fieldActionMenu?.Hide();
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
         if (wiredInputAdapter != null)
+        {
+            wiredInputAdapter.CardClicked -= HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged -=
                 HandleAttackIntentStateChanged;
+        }
         DestroyBlockDecisionDialog();
         DestroyExtraDrawDialog();
     }
 
     private void OnDisable()
     {
+        fieldActionMenu?.Hide();
         if (extraDrawDialog != null)
             extraDrawDialog.Hide();
         HideBlockDecisionDialog();
@@ -180,6 +188,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         recoveryInProgress = true;
         ClearActionableOutlines();
+        fieldActionMenu?.Hide();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
@@ -267,6 +276,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ResetForNewMatch()
     {
         ClearActionableOutlines();
+        fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();
         extraDrawDialog?.Hide();
         HideBlockDecisionDialog();
@@ -416,9 +426,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             identityCache.TryGetValue(card.BackToken, out visibleDefinition);
         ApplyIdentity(visual, visibleDefinition);
         relay?.BindDetail(cardDetailPresenter, visibleDefinition, liftOnHover);
-        ReconcileLayers(visual, "RaidLayers", card.RaidLayers, desired);
+        int depth = ReconcileLayers(visual, "RaidLayers", card.RaidLayers,
+            desired, 0);
         ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-            desired);
+            desired, depth);
     }
 
     private void PlaceZonePreview(GameObject visual, Transform root)
@@ -525,10 +536,15 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private void ReconcileLayers(GameObject visual, string groupName,
-        IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired)
+    private int ReconcileLayers(GameObject visual, string groupName,
+        IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired,
+        int depth)
     {
         Transform group = EnsureMarker(visual.transform, groupName);
+        group.SetAsFirstSibling();
+        group.localPosition = Vector3.zero;
+        group.localRotation = Quaternion.Inverse(visual.transform.localRotation);
+        group.localScale = Vector3.one;
         foreach (CardLayerSnapshot layer in layers)
         {
             string safeKey = SafeKey(layer.InstanceId, layer.BackToken);
@@ -542,16 +558,27 @@ public sealed class UABattlePresenter : MonoBehaviour
             relay?.ResetHover();
             if (previewVisuals.Remove(layerVisual))
                 RestoreNormalRectTransformGeometry(layerVisual);
-            CanvasGroup canvasGroup = layerVisual.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                canvasGroup.blocksRaycasts = true;
-                canvasGroup.interactable = true;
-            }
             layerVisual.transform.SetParent(group, false);
-            ApplyIdentity(layerVisual, layer.DefinitionId);
-            relay?.BindDetail(cardDetailPresenter, layer.DefinitionId, false);
+            layerVisual.transform.localPosition =
+                new Vector3(0f, -UnderCardOffset * ++depth, 0f);
+            layerVisual.transform.localRotation = Quaternion.identity;
+            layerVisual.transform.localScale = Vector3.one;
+            SetCardInteraction(layerVisual, false);
+            string visibleDefinition = ApplyLayerIdentity(layerVisual, layer);
+            relay?.BindDetail(cardDetailPresenter, visibleDefinition, false);
         }
+        return depth;
+    }
+
+    private string ApplyLayerIdentity(GameObject visual,
+        CardLayerSnapshot layer)
+    {
+        string visibleDefinition = layer.DefinitionId;
+        if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+            !string.IsNullOrWhiteSpace(layer.BackToken))
+            identityCache.TryGetValue(layer.BackToken, out visibleDefinition);
+        ApplyIdentity(visual, visibleDefinition);
+        return visibleDefinition;
     }
 
     private void ProcessSnapshotEvents(
@@ -691,6 +718,41 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         UpdateAttackPresentation(latestAcceptedSnapshot);
         UpdateActionableOutlines(latestAcceptedSnapshot);
+        UpdateFieldActionMenu(latestAcceptedSnapshot);
+    }
+
+    private void UpdateFieldActionMenu(PlayerSnapshot snapshot)
+    {
+        if (fieldActionMenu == null || !fieldActionMenu.IsShowing)
+            return;
+        if (!CanShowFieldActionMenu(snapshot))
+        {
+            fieldActionMenu.Hide();
+            return;
+        }
+
+        RectTransform selected = fieldActionMenu.SelectedCard;
+        string selectedKey = visuals.FirstOrDefault(item =>
+            item.Value != null && item.Value.transform == selected).Key;
+        if (string.IsNullOrWhiteSpace(selectedKey) ||
+            FieldCardForKey(selectedKey) == null)
+        {
+            fieldActionMenu.Hide();
+            return;
+        }
+
+        HandleCardClicked(selectedKey);
+    }
+
+    private bool CanShowFieldActionMenu(PlayerSnapshot snapshot)
+    {
+        return isActiveAndEnabled && snapshot != null &&
+            !recoveryInProgress &&
+            snapshot.Outcome == MatchOutcome.InProgress &&
+            snapshot.PendingDecision == null &&
+            snapshot.PendingEffectSession == null &&
+            snapshot.PendingTriggerCheck == null &&
+            (inputAdapter == null || inputAdapter.InputEnabled);
     }
 
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
@@ -759,15 +821,115 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         if (wiredInputAdapter != null)
         {
+            wiredInputAdapter.CardClicked -= HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged -=
                 HandleAttackIntentStateChanged;
         }
         wiredInputAdapter = inputAdapter;
         if (wiredInputAdapter != null)
         {
+            wiredInputAdapter.CardClicked += HandleCardClicked;
             wiredInputAdapter.AttackIntentStateChanged +=
                 HandleAttackIntentStateChanged;
         }
+    }
+
+    private void HandleCardClicked(string presentationKey)
+    {
+        if (!CanShowFieldActionMenu(latestAcceptedSnapshot))
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
+        CardSnapshot card = FieldCardForKey(presentationKey);
+        if (card == null || !visuals.TryGetValue(presentationKey,
+                out GameObject visual) || visual == null ||
+            !(visual.transform is RectTransform target))
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
+        bool canActivate = latestAcceptedSnapshot.ActivatableMainInstanceIds
+            .Contains(card.InstanceId);
+        bool canAttack = inputAdapter != null &&
+            inputAdapter.CanRequestAttack(card);
+        IReadOnlyList<string> visibleUnderCards =
+            VisibleUnderCardDefinitionIds(card);
+        bool canInspect = visibleUnderCards.Count > 0;
+        if (!canInspect && !canActivate && !canAttack)
+        {
+            fieldActionMenu?.Hide();
+            return;
+        }
+
+        if (fieldActionMenu == null)
+        {
+            Canvas canvas = CanvasOf(matchStatusText) ??
+                CanvasOf(eventLogText) ?? GetComponentInParent<Canvas>();
+            fieldActionMenu = UAFieldCardActionMenu.Create(
+                canvas != null ? canvas.transform : transform);
+        }
+        fieldActionMenu.Show(target, canInspect, canActivate, canAttack,
+            () => OpenUnderCards(card),
+            () => inputAdapter?.RequestActivateMain(card.InstanceId),
+            () => inputAdapter?.RequestAttack(card.InstanceId));
+    }
+
+    private CardSnapshot FieldCardForKey(string presentationKey)
+    {
+        if (latestAcceptedSnapshot == null ||
+            string.IsNullOrWhiteSpace(presentationKey))
+            return null;
+
+        return latestAcceptedSnapshot.Players.SelectMany(player =>
+                player.FrontLine.Cards.Concat(player.EnergyLine.Cards))
+            .FirstOrDefault(card => string.Equals(
+                SafeKey(card.InstanceId, card.BackToken), presentationKey,
+                StringComparison.Ordinal) &&
+                !string.IsNullOrWhiteSpace(card.DefinitionId));
+    }
+
+    private IReadOnlyList<string> VisibleUnderCardDefinitionIds(
+        CardSnapshot card)
+    {
+        return card.RaidLayers.Concat(card.FaceDownAttachments)
+            .Where(layer => !string.Equals(layer.InstanceId, card.InstanceId,
+                StringComparison.Ordinal))
+            .Select(VisibleLayerDefinitionId)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).ToArray();
+    }
+
+    private string VisibleLayerDefinitionId(CardLayerSnapshot layer)
+    {
+        if (!string.IsNullOrWhiteSpace(layer.DefinitionId))
+            return layer.DefinitionId;
+        return !string.IsNullOrWhiteSpace(layer.BackToken) &&
+            identityCache.TryGetValue(layer.BackToken, out string definitionId)
+            ? definitionId
+            : null;
+    }
+
+    private void OpenUnderCards(CardSnapshot card)
+    {
+        Canvas canvas = GetComponentInParent<Canvas>() ??
+            CanvasOf(matchStatusText) ?? CanvasOf(eventLogText);
+        Type modalType = Type.GetType(
+            "UACardSelectionModalUI, Assembly-CSharp");
+        Component modal = canvas == null || modalType == null
+            ? null
+            : canvas.GetComponentsInChildren(modalType, true)
+                .FirstOrDefault();
+        if (modal == null)
+            return;
+        modalType.GetMethod("OpenDefinitionViewer")?.Invoke(modal,
+            new object[]
+            {
+                "under-card:" + card.InstanceId,
+                "卡下列表",
+                VisibleUnderCardDefinitionIds(card)
+            });
     }
 
     private void UpdateBlockDecisionDialog(PlayerSnapshot snapshot,

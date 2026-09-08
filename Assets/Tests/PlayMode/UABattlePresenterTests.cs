@@ -656,13 +656,10 @@ namespace FYP.UA.Networking.Tests
             RectTransform layer = FindPresented(fixture.PlayerFront, "host")
                 .Find("RaidLayers/reused") as RectTransform;
             Assert.That(layer, Is.SameAs(original));
-            Assert.That(layer.anchorMin, Is.EqualTo(prefabRect.anchorMin));
-            Assert.That(layer.anchorMax, Is.EqualTo(prefabRect.anchorMax));
-            Assert.That(layer.offsetMin, Is.EqualTo(prefabRect.offsetMin));
-            Assert.That(layer.offsetMax, Is.EqualTo(prefabRect.offsetMax));
+            Assert.That(layer.localPosition.y, Is.EqualTo(-20f).Within(0.1f));
             CanvasGroup group = layer.GetComponent<CanvasGroup>();
-            Assert.That(group.blocksRaycasts, Is.True);
-            Assert.That(group.interactable, Is.True);
+            Assert.That(group.blocksRaycasts, Is.False);
+            Assert.That(group.interactable, Is.False);
         }
 
         [Test]
@@ -1664,6 +1661,257 @@ namespace FYP.UA.Networking.Tests
                     true,
                     false
                 }));
+        }
+
+        [Test]
+        public void FieldClickShowsApplicableActionsWithoutSendingCommand()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/RAID"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("raid-host", "DEF/RAID", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("under-card", "DEF/UNDER", null, 0) });
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+
+            Transform host = FindPresented(fixture.PlayerFront, "raid-host");
+            ExecuteEvents.Execute(host.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(ActionButton(fixture.Presenter, "Inspect Under Cards")
+                .activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter, "Activate Main")
+                .activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter, "Attack").activeSelf,
+                Is.False);
+            ActionButton(fixture.Presenter, "Activate Main")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands.Single(), Is.TypeOf<ActivateMainCommand>());
+        }
+
+        [Test]
+        public void FieldActionMenuClosesWhenSelectionBecomesStaleOrInputBlocks()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/RAID"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("raid-host", "DEF/RAID", null, 0,
+                CardZone.FrontLine, 0,
+                raid: new[] { Layer("under-card", "DEF/UNDER", null, 0) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.BeginRecovery();
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(4,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.ApplySnapshot(Snapshot(5,
+                Player(0, front: Zone(card)), Player(1),
+                decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(0)),
+                activatableMain: new[] { "raid-host" }));
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(6,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "raid-host" }));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            fixture.Presenter.enabled = false;
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront,
+                "raid-host").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void FieldActionMenuLabelsFitTheirButtonsAfterLayoutRebuild()
+        {
+            GameObject canvas = Track(new GameObject("action-menu-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            UAFieldCardActionMenu menu = UAFieldCardActionMenu.Create(
+                canvas.transform);
+            menu.gameObject.SetActive(true);
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(
+                menu.GetComponent<RectTransform>());
+            Canvas.ForceUpdateCanvases();
+
+            foreach (Button button in menu.GetComponentsInChildren<Button>(true))
+            {
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                Assert.That(label, Is.Not.Null);
+                Assert.That(label.enableAutoSizing, Is.True);
+                Assert.That(label.textBounds.size.x,
+                    Is.LessThanOrEqualTo(button.GetComponent<RectTransform>()
+                        .rect.width + 0.01f));
+                Assert.That(label.textBounds.size.y,
+                    Is.LessThanOrEqualTo(button.GetComponent<RectTransform>()
+                        .rect.height + 0.01f));
+            }
+        }
+
+        [Test]
+        public void UnderCardViewerShowsPublicRaidAndOnlyAuthorizedAttachments()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            GameObject canvas = Track(new GameObject("viewer-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot local = Card("top", "DEF/TOP", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[]
+                {
+                    Layer("base", "DEF/BASE", null, 0),
+                    Layer("top", "DEF/TOP", null, 0)
+                },
+                new[] { Layer("private", "DEF/PRIVATE", null, 0) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(local)), Player(1)));
+            ExecuteEvents.Execute(FindPresented(fixture.PlayerFront, "top")
+                .gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            ActionButton(canvas.transform, "Inspect Under Cards")
+                .GetComponent<Button>().onClick.Invoke();
+
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/BASE", "DEF/PRIVATE" }));
+
+            CardSnapshot opponent = Card("opponent-top", "DEF/TOP", null,
+                1, CardZone.FrontLine, 0, CardOrientation.Active,
+                new[]
+                {
+                    Layer("opponent-base", "DEF/BASE", null, 1),
+                    Layer("opponent-top", "DEF/TOP", null, 1)
+                },
+                new[] { Layer(null, null, "opaque-private", 1) });
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1, front: Zone(opponent))));
+            ExecuteEvents.Execute(FindPresented(fixture.OpponentFront,
+                "opponent-top").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+            ActionButton(canvas.transform, "Inspect Under Cards")
+                .GetComponent<Button>().onClick.Invoke();
+
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/BASE" }));
+        }
+
+        [Test]
+        public void OpponentHiddenAttachmentAloneDoesNotOfferViewer()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot opponent = Card("opponent-top", "DEF/TOP", null,
+                1, CardZone.FrontLine, 0, CardOrientation.Active, null,
+                new[] { Layer(null, null, "opaque-private", 1) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(opponent))));
+            ExecuteEvents.Execute(FindPresented(fixture.OpponentFront,
+                "opponent-top").gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+
+            Assert.That(GetField<UAFieldCardActionMenu>(fixture.Presenter,
+                "fieldActionMenu"), Is.Null);
+        }
+
+        [Test]
+        public void AttackButtonSendsOneDeclareAttackCommand()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/ATTACKER"] = CardType.Character
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("attacker", "DEF/ATTACKER", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1), UAPhase.Attack,
+                new PlayerId(0)));
+
+            Transform host = FindPresented(fixture.PlayerFront, "attacker");
+            ExecuteEvents.Execute(host.gameObject, new PointerEventData(null),
+                ExecuteEvents.pointerClickHandler);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(ActionButton(fixture.Presenter, "Attack").activeSelf,
+                Is.True);
+            ActionButton(fixture.Presenter, "Attack")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands.Single(), Is.TypeOf<DeclareAttackCommand>());
         }
 
         [Test]
@@ -2810,6 +3058,59 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RaidBodyStaysUprightAndBehindRestedTopForBothViews()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject prefab = Track(new GameObject("LayerGeometryPrefab"));
+            new GameObject("Image").transform.SetParent(prefab.transform);
+            new GameObject("CardBack").transform.SetParent(prefab.transform);
+            SetField(fixture.Presenter, "cardPrefab", prefab);
+
+            CardSnapshot localHost = Card("local-host", "DEF/LOCAL", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested,
+                new[]
+                {
+                    Layer("local-base", "DEF/LOCAL-BASE", null, 0),
+                    Layer("local-top", "DEF/LOCAL-TOP", null, 0)
+                },
+                new[] { Layer(null, null, "local-attachment", 0) });
+            CardSnapshot opponentHost = Card("opponent-host", "DEF/OPPONENT",
+                null, 1, CardZone.FrontLine, 0, CardOrientation.Rested,
+                new[]
+                {
+                    Layer("opponent-base", "DEF/OPPONENT-BASE", null, 1),
+                    Layer("opponent-top", "DEF/OPPONENT-TOP", null, 1)
+                });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(localHost)),
+                Player(1, front: Zone(opponentHost))));
+
+            Transform localHostVisual = FindPresented(fixture.PlayerFront,
+                "local-host");
+            Transform localBase = localHostVisual.Find("RaidLayers/local-base");
+            Transform localAttachment = localHostVisual.Find(
+                "Attachments/local-attachment");
+            Assert.That(localHostVisual.localRotation.eulerAngles.z,
+                Is.EqualTo(90f).Within(0.1f));
+            Assert.That(localBase.rotation.eulerAngles.z,
+                Is.EqualTo(0f).Within(0.1f));
+            Assert.That(localBase.localPosition.y, Is.LessThan(0f));
+            Assert.That(localBase.parent.GetSiblingIndex(),
+                Is.LessThan(localHostVisual.Find("Image").GetSiblingIndex()));
+            Assert.That(localAttachment.localPosition.y,
+                Is.LessThan(localBase.localPosition.y));
+
+            Transform opponentHostVisual = FindPresented(fixture.OpponentFront,
+                "opponent-host");
+            Transform opponentBase = opponentHostVisual.Find(
+                "RaidLayers/opponent-base");
+            Assert.That(opponentBase.rotation.eulerAngles.z,
+                Is.EqualTo(0f).Within(0.1f));
+            Assert.That(opponentBase.localPosition.y, Is.LessThan(0f));
+        }
+
+        [Test]
         public void LegacyCardAndSlotExposeIntentWithoutMovingVisuals()
         {
             GameObject adapterObject = Track(new GameObject("adapter"));
@@ -3529,6 +3830,57 @@ namespace FYP.UA.Networking.Tests
             SetField(presenter, "cardPrefab", prefab);
         }
 
+        private void UseActionMenuCardPrefab(UABattlePresenter presenter)
+        {
+            GameObject prefab = Track(new GameObject("ActionMenuCardPrefab",
+                typeof(RectTransform)));
+            foreach (string name in new[] { "Front", "Back" })
+            {
+                GameObject face = new GameObject(name, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image));
+                face.transform.SetParent(prefab.transform, false);
+            }
+            SetField(presenter, "cardPrefab", prefab);
+        }
+
+        private Component CreateDefinitionViewer(Transform parent)
+        {
+            GameObject root = Track(new GameObject("Under Card Viewer",
+                typeof(RectTransform), typeof(CanvasGroup)));
+            root.transform.SetParent(parent, false);
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp");
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp");
+            Assert.That(modalType, Is.Not.Null);
+            Assert.That(optionType, Is.Not.Null);
+            Component modal = root.AddComponent(modalType);
+            SetField(modal, "canvasGroup", root.GetComponent<CanvasGroup>());
+            SetField(modal, "titleText", TmpChild(root, "Title"));
+            SetField(modal, "descriptionText", TmpChild(root, "Description"));
+            SetField(modal, "selectedCountText", TmpChild(root, "Count"));
+            SetField(modal, "cardGridContent", Child(root, "Cards"));
+            SetField(modal, "cancelButton", ButtonChild(root, "Cancel"));
+            SetField(modal, "confirmButton", ButtonChild(root, "Confirm"));
+            GameObject option = Track(new GameObject("Viewer Option",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(Button)));
+            Component optionPrefab = option.AddComponent(optionType);
+            SetField(optionPrefab, "cardImage", option.GetComponent<Image>());
+            SetField(optionPrefab, "button", option.GetComponent<Button>());
+            SetField(modal, "optionPrefab", optionPrefab);
+            return modal;
+        }
+
+        private static IReadOnlyList<string> ViewerDefinitionIds(Component modal)
+        {
+            return ((System.Collections.IEnumerable)GetField<object>(modal,
+                    "optionUIs")).Cast<object>()
+                .Select(option => GetField<string>(option,
+                    "authoritativeDefinitionId"))
+                .ToArray();
+        }
+
         private T Track<T>(T item) where T : UnityEngine.Object
         {
             cleanup.Add(item);
@@ -3622,6 +3974,28 @@ namespace FYP.UA.Networking.Tests
         {
             return root.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(item => item.name == safeKey);
+        }
+
+        private static GameObject ActionButton(UABattlePresenter presenter,
+            string name)
+        {
+            return ActionButton(presenter.transform, name);
+        }
+
+        private static GameObject ActionMenuRoot(UABattlePresenter presenter)
+        {
+            UAFieldCardActionMenu menu = GetField<UAFieldCardActionMenu>(
+                presenter, "fieldActionMenu");
+            Assert.That(menu, Is.Not.Null, "Action menu was not created.");
+            return menu.gameObject;
+        }
+
+        private static GameObject ActionButton(Transform root, string name)
+        {
+            Button button = root.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(item => item.name == name);
+            Assert.That(button, Is.Not.Null, $"Missing action button {name}.");
+            return button.gameObject;
         }
 
         private static ZoneSnapshot Zone(params CardSnapshot[] cards)

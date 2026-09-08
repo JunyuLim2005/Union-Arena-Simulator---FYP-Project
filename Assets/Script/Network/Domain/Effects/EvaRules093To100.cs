@@ -106,7 +106,7 @@ namespace FYP.UA.MatchCore
                     return RuleResult.Reject(RejectReason.InvalidTarget);
                 }
 
-                target.Orientation = CardOrientation.Active;
+                UAActivationEngine.TryActivate(target);
                 state.CompletedEffectSession = null;
                 return RuleResult.Accept();
             }

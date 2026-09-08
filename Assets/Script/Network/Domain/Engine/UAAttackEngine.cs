@@ -139,7 +139,7 @@ namespace FYP.UA.MatchCore
             if (HasKeyword(blocker, Keyword.DoubleBlock) &&
                 state.RecordFirstDoubleBlock(blocker.TopInstanceId))
             {
-                blocker.Orientation = CardOrientation.Active;
+                UAActivationEngine.TryActivate(blocker);
             }
 
             state.AttackStep = AttackStep.ResolveBattleOrDamage;

@@ -243,15 +243,32 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(new[] { active }));
         }
 
-        [Test]
-        public void ActiveTriggerChoiceActivatesAndBuffsUntilCurrentTurnEnds()
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(
+            bool preventActivation,
+            bool useEvaRule)
         {
             MatchState state = CreateDirectDamageMatch(1);
             ReplaceLifeWithTriggers(state, TriggerKind.Active);
+            if (useEvaRule)
+            {
+                state.Player(1).Life[0] = new CardState(
+                    "eva-active-trigger",
+                    EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-074U"],
+                    new PlayerId(1),
+                    CardZone.Life);
+            }
             AddRemainingLife(state, 1);
             CardState target = AddFrontCharacter(
                 state, 1, "rested-friendly", 1000);
             target.Orientation = CardOrientation.Rested;
+            if (preventActivation)
+            {
+                UAActivationEngine.PreventNextActivation(target, "yellow:trigger");
+            }
             OpenLifeSelection(state);
             EffectSessionState selection = state.PendingEffectSession;
             string triggerId = state.Player(1).Life.Single(card =>
@@ -277,8 +294,12 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(resolved.Accepted, Is.True);
             CardState committed = state.Player(1).FrontLine.Single();
-            Assert.That(committed.Orientation, Is.EqualTo(CardOrientation.Active));
+            Assert.That(committed.Orientation, Is.EqualTo(preventActivation
+                ? CardOrientation.Rested
+                : CardOrientation.Active));
             Assert.That(committed.Modifiers.Single().BPDelta, Is.EqualTo(3000));
+            Assert.That(committed.Modifiers.Count(modifier =>
+                modifier.Expiry == EffectExpiry.NextActivation), Is.Zero);
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
 
             Assert.That(UAPhaseEngine.Advance(state, new PlayerId(0)).Accepted,

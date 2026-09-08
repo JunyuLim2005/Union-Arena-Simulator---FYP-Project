@@ -428,7 +428,7 @@ namespace FYP.UA.MatchCore
             CardState target,
             string modifierId)
         {
-            target.Orientation = CardOrientation.Active;
+            UAActivationEngine.TryActivate(target);
             target.Modifiers.Add(new CardModifierState(
                 modifierId,
                 3000,

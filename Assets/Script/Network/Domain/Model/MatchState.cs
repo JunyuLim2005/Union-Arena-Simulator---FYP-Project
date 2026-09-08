@@ -136,7 +136,8 @@ namespace FYP.UA.MatchCore
     {
         EndOfMain,
         EndOfTurn,
-        NextTurnStart
+        NextTurnStart,
+        NextActivation
     }
 
     public enum RevealAudience

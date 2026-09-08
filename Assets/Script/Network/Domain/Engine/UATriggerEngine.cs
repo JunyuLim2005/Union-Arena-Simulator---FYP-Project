@@ -165,7 +165,7 @@ namespace FYP.UA.MatchCore
                         return RuleResult.Reject(RejectReason.InvalidTarget);
                     }
 
-                    target.Orientation = CardOrientation.Active;
+                    UAActivationEngine.TryActivate(target);
                     target.Modifiers.Add(new CardModifierState(
                         session.Id + ":bp",
                         3000,

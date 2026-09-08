@@ -415,6 +415,37 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void CanonicalStateAndClonePreserveNextActivationModifier()
+        {
+            MatchState state = CreateMainPhaseMatch();
+            CardState card = PlayRuleFixture.AddFront(
+                state.Player(0), "yellow-canonical",
+                PlayRuleFixture.Definition("TEST/yellow", CardType.Character));
+            card.Orientation = CardOrientation.Rested;
+            UAActivationEngine.PreventNextActivation(card, "yellow:canonical");
+            string before = CanonicalStateWriter.Write(state);
+            MatchState clone = state.DeepClone();
+            CardState clonedCard = clone.Player(0).FrontLine.Single();
+
+            Assert.That(CanonicalStateWriter.Write(clone), Is.EqualTo(before));
+            Assert.That(clonedCard.Modifiers.Single().Expiry,
+                Is.EqualTo(EffectExpiry.NextActivation));
+
+            clonedCard.Modifiers.Clear();
+            clonedCard.Modifiers.Add(new CardModifierState(
+                "yellow:canonical", 0, EnergyRequirement.None,
+                Array.Empty<Keyword>(), EffectExpiry.EndOfTurn));
+
+            Assert.That(CanonicalStateWriter.Write(clone), Is.Not.EqualTo(before));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(processor.Process(state, state.ActivePlayer,
+                Advance(state, "preserve-yellow", state.Revision)).Accepted,
+                Is.True);
+            Assert.That(state.Player(0).FrontLine.Single().Modifiers.Single().Expiry,
+                Is.EqualTo(EffectExpiry.NextActivation));
+        }
+
+        [Test]
         public void CanonicalWriterIncludesEveryLayerResidencyGeneration()
         {
             MatchState first = CreateMainPhaseMatch();

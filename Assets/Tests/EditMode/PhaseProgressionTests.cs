@@ -8,6 +8,53 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class PhaseProgressionTests
     {
         [Test]
+        public void YellowPreventionConsumesOnlyTheNextActivationAttempt()
+        {
+            PlayerMatchState player = EvaRedFixture.CreateStartedMatch().Player(0);
+            CardState card = MoveToLine(
+                player, CardType.Character, player.FrontLine);
+            UAActivationEngine.PreventNextActivation(card, "yellow:first");
+            UAActivationEngine.PreventNextActivation(card, "yellow:second");
+
+            Assert.That(card.Modifiers.Count(modifier =>
+                modifier.Expiry == EffectExpiry.NextActivation), Is.EqualTo(1));
+            Assert.That(UAActivationEngine.TryActivate(card), Is.False);
+            Assert.That(card.Orientation, Is.EqualTo(CardOrientation.Rested));
+            Assert.That(card.Modifiers.Count(modifier =>
+                modifier.Expiry == EffectExpiry.NextActivation), Is.Zero);
+            Assert.That(UAActivationEngine.TryActivate(card), Is.True);
+            Assert.That(card.Orientation, Is.EqualTo(CardOrientation.Active));
+        }
+
+        [TestCase(false, CardType.Character)]
+        [TestCase(false, CardType.Field)]
+        [TestCase(true, CardType.Character)]
+        [TestCase(true, CardType.Field)]
+        public void PhaseActivationConsumesYellowPreventionOnce(
+            bool atTurnStart,
+            CardType cardType)
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), false);
+            state.Phase = UAPhase.End;
+            PlayerMatchState player = state.Player(atTurnStart ? 1 : 0);
+            CardState card = MoveToLine(player, cardType,
+                cardType == CardType.Character
+                    ? player.FrontLine
+                    : player.EnergyLine);
+            UAActivationEngine.PreventNextActivation(card, "yellow:phase");
+
+            Assert.That(UAPhaseEngine.Advance(state, new PlayerId(0)).Accepted,
+                Is.True);
+
+            Assert.That(card.Orientation, Is.EqualTo(CardOrientation.Rested));
+            Assert.That(card.Modifiers.Count(modifier =>
+                modifier.Expiry == EffectExpiry.NextActivation), Is.Zero);
+            Assert.That(UAActivationEngine.TryActivate(card), Is.True);
+            Assert.That(card.Orientation, Is.EqualTo(CardOrientation.Active));
+        }
+
+        [Test]
         public void AuthoritativePhasesPreserveWireValuesAndAddDraw()
         {
             Assert.That((int)UAPhase.Start, Is.EqualTo(0));

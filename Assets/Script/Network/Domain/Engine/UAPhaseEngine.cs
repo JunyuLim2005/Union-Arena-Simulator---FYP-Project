@@ -4,6 +4,42 @@ using System.Linq;
 
 namespace FYP.UA.MatchCore
 {
+    internal static class UAActivationEngine
+    {
+        internal static bool TryActivate(CardState card)
+        {
+            CardModifierState prevention = card.Modifiers.FirstOrDefault(
+                modifier => modifier.Expiry == EffectExpiry.NextActivation);
+            if (prevention != null)
+            {
+                card.Modifiers.RemoveAll(modifier =>
+                    modifier.Expiry == EffectExpiry.NextActivation);
+                return false;
+            }
+
+            card.Orientation = CardOrientation.Active;
+            return true;
+        }
+
+        internal static void PreventNextActivation(
+            CardState card,
+            string modifierId)
+        {
+            if (card.Modifiers.Any(modifier =>
+                modifier.Expiry == EffectExpiry.NextActivation))
+            {
+                return;
+            }
+
+            card.Modifiers.Add(new CardModifierState(
+                modifierId,
+                0,
+                EnergyRequirement.None,
+                Array.Empty<Keyword>(),
+                EffectExpiry.NextActivation));
+        }
+    }
+
     public static class UAPhaseEngine
     {
         private const int HandLimit = 8;
@@ -266,7 +302,7 @@ namespace FYP.UA.MatchCore
                 if (card.Definition.CardType == CardType.Character ||
                     card.Definition.CardType == CardType.Field)
                 {
-                    card.Orientation = CardOrientation.Active;
+                    UAActivationEngine.TryActivate(card);
                 }
             }
         }

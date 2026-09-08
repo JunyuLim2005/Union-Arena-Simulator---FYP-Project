@@ -581,7 +581,7 @@ namespace FYP.UA.MatchCore
 
             if (selected.Length == 2)
             {
-                source.Orientation = CardOrientation.Active;
+                UAActivationEngine.TryActivate(source);
             }
 
             state.CompletedEffectSession = null;

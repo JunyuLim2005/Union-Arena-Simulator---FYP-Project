@@ -40,6 +40,63 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PlayCharacterFromEffectRejectsWrongLineReplacementBeforeMutation()
+        {
+            MatchState state = CreateReadyState();
+            PlayerMatchState player = state.Player(0);
+            player.Hand.Clear();
+            player.FrontLine.Clear();
+            player.EnergyLine.Clear();
+            player.Outside.Clear();
+            player.Removed.Clear();
+            CardState source = AddEffectPlayCard(
+                player, "effect-source", CardZone.Outside);
+            for (int index = 0; index < 4; index++)
+            {
+                AddEffectPlayCard(
+                    player, "effect-front-" + index, CardZone.FrontLine);
+            }
+            CardState wrongLine = AddEffectPlayCard(
+                player, "effect-energy", CardZone.EnergyLine);
+            string before = CanonicalStateWriter.Write(state);
+            MethodInfo operation = typeof(UAPlayEngine).GetMethod(
+                "PlayCharacterFromEffect",
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                new[]
+                {
+                    typeof(MatchState),
+                    typeof(PlayerId),
+                    typeof(string),
+                    typeof(CardZone),
+                    typeof(CardZone),
+                    typeof(string),
+                    typeof(CardOrientation)
+                },
+                null);
+
+            Assert.That(operation, Is.Not.Null,
+                "Task 4 requires the validated play-by-effect operation");
+            var playEngine = new UAPlayEngine(new EvaRedRuleRegistry(
+                Array.Empty<EvaRedCardRule>()));
+            var result = (RuleResult)operation.Invoke(
+                playEngine,
+                new object[]
+                {
+                    state,
+                    player.Id,
+                    source.TopInstanceId,
+                    CardZone.Outside,
+                    CardZone.FrontLine,
+                    wrongLine.TopInstanceId,
+                    CardOrientation.Active
+                });
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
         public void ComposedRegistryKeepsEva080NestedSideliningOnItsOwningRegistry()
         {
             var sidelinedRule = new OwningRegistrySidelinedProbeRule();
@@ -719,6 +776,41 @@ namespace FYP.UA.MatchCore.Tests
                 Orientation = CardOrientation.Active
             };
             player.FrontLine.Add(card);
+            return card;
+        }
+
+        private static CardState AddEffectPlayCard(
+            PlayerMatchState player,
+            string instanceId,
+            CardZone zone)
+        {
+            var definition = new CardDefinition(
+                "TEST/EFFECT-PLAY/" + instanceId,
+                CardType.Character,
+                1000,
+                1,
+                EnergyRequirement.None,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty);
+            var card = new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                zone)
+            {
+                Slot = zone == CardZone.FrontLine
+                    ? player.FrontLine.Count
+                    : zone == CardZone.EnergyLine
+                        ? player.EnergyLine.Count
+                        : -1
+            };
+            if (zone == CardZone.Outside) player.Outside.Add(card);
+            else if (zone == CardZone.FrontLine) player.FrontLine.Add(card);
+            else if (zone == CardZone.EnergyLine) player.EnergyLine.Add(card);
+            else throw new ArgumentOutOfRangeException(nameof(zone));
             return card;
         }
 

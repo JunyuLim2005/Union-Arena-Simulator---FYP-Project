@@ -99,6 +99,56 @@ namespace FYP.UA.MatchCore
             return played;
         }
 
+        internal RuleResult PlayCharacterFromEffect(
+            MatchState state,
+            PlayerId actor,
+            string instanceId,
+            CardZone sourceZone,
+            CardZone targetZone,
+            string replacementInstanceId,
+            CardOrientation orientation)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            if ((sourceZone != CardZone.Hand &&
+                 sourceZone != CardZone.Outside) ||
+                (targetZone != CardZone.FrontLine &&
+                 targetZone != CardZone.EnergyLine) ||
+                !Enum.IsDefined(typeof(CardOrientation), orientation))
+            {
+                return RuleResult.Reject(RejectReason.InvalidZone);
+            }
+
+            PlayerMatchState player = state.Player(actor);
+            List<CardState> source = sourceZone == CardZone.Hand
+                ? player.Hand
+                : player.Outside;
+            CardState card = FindByTopId(source, instanceId);
+            if (card == null || card.Zone != sourceZone ||
+                card.TopDefinition.CardType != CardType.Character ||
+                card.RaidStack.Count != 1 || card.FaceDownCards.Count != 0)
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            CapacityPlan capacity = ValidateEntryCapacity(
+                player, targetZone, replacementInstanceId, -1);
+            if (!capacity.Result.Accepted)
+            {
+                return capacity.Result;
+            }
+
+            ApplyReplacement(state, player, capacity);
+            source.Remove(card);
+            AddToLine(player, card, targetZone, orientation, -1);
+            NormalizeLine(player.FrontLine, CardZone.FrontLine);
+            NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
+            return rules.OnPlayed(state, actor, card);
+        }
+
         public RuleResult TryPlayField(
             MatchState state,
             PlayerId actor,

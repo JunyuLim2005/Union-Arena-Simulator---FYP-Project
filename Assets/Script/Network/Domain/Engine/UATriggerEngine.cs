@@ -7,6 +7,15 @@ namespace FYP.UA.MatchCore
 {
     public static class UATriggerEngine
     {
+        private const string PurplePlayRule =
+            "system.trigger.color.purple";
+        private const string GreenPlayRule =
+            "system.trigger.color.green";
+        private const string ReplaceFrontRule =
+            "system.trigger.color.replace.front";
+        private const string ReplaceEnergyRule =
+            "system.trigger.color.replace.energy";
+
         public static void BeginTriggerCheck(MatchState state)
         {
             TriggerCheckState check = state?.PendingTriggerCheck ??
@@ -353,6 +362,214 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
+        internal static bool TryResolveCompletedSession(
+            MatchState state,
+            out RuleResult result)
+        {
+            EffectSessionResolutionState resolution =
+                state?.CompletedEffectSession;
+            if (resolution == null || !IsColorPlayRule(resolution.RuleId))
+            {
+                result = RuleResult.Accept();
+                return false;
+            }
+
+            TriggerCheckState check = state.PendingTriggerCheck;
+            CardState trigger = CurrentTriggerCard(state);
+            if (check == null || trigger == null || resolution.Cancelled ||
+                trigger.TopDefinition.Trigger != TriggerKind.Color ||
+                resolution.Owner != check.DamagedPlayer ||
+                !string.Equals(
+                    resolution.SourceInstanceId,
+                    trigger.TopInstanceId,
+                    StringComparison.Ordinal) &&
+                (resolution.RuleId == PurplePlayRule ||
+                 resolution.RuleId == GreenPlayRule))
+            {
+                result = RuleResult.Reject(RejectReason.InvalidState);
+                return true;
+            }
+
+            if (resolution.RuleId == PurplePlayRule ||
+                resolution.RuleId == GreenPlayRule)
+            {
+                result = ResolveColorPlay(state, resolution, trigger);
+                return true;
+            }
+
+            result = ResolveColorReplacement(state, resolution, trigger);
+            return true;
+        }
+
+        internal static RuleResult ResumeAfterNestedEffect(MatchState state)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            if (CurrentTriggerCard(state) == null)
+            {
+                return RuleResult.Reject(RejectReason.InvalidState);
+            }
+
+            FinishCurrentTriggerCard(state);
+            ResolveUntilInput(state);
+            return RuleResult.Accept();
+        }
+
+        private static RuleResult ResolveColorPlay(
+            MatchState state,
+            EffectSessionResolutionState resolution,
+            CardState trigger)
+        {
+            UAColor expectedColor = resolution.RuleId == PurplePlayRule
+                ? UAColor.Purple
+                : UAColor.Green;
+            CardZone sourceZone = expectedColor == UAColor.Purple
+                ? CardZone.Outside
+                : CardZone.Hand;
+            IReadOnlyList<string> cards = EvaRuleCards.Selection(
+                resolution, "card");
+            IReadOnlyList<string> lines = EvaRuleCards.Selection(
+                resolution, "line");
+            if (!HasSingleColor(trigger, expectedColor) || cards.Count != 1 ||
+                (expectedColor == UAColor.Purple && lines.Count != 0) ||
+                (expectedColor == UAColor.Green && lines.Count != 1))
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            CardZone targetZone;
+            if (expectedColor == UAColor.Purple)
+            {
+                targetZone = CardZone.FrontLine;
+            }
+            else if (lines[0] == "front")
+            {
+                targetZone = CardZone.FrontLine;
+            }
+            else if (lines[0] == "energy")
+            {
+                targetZone = CardZone.EnergyLine;
+            }
+            else
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            PlayerMatchState player = state.Player(resolution.Owner);
+            CardState selected = FindStandalone(
+                player, sourceZone, cards[0]);
+            if (!IsEligibleColorPlayCard(
+                    state, player, selected, expectedColor))
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            List<CardState> line = targetZone == CardZone.FrontLine
+                ? player.FrontLine
+                : player.EnergyLine;
+            if (line.Count >= 4)
+            {
+                return EvaRuleCards.OpenChoice(
+                    state,
+                    new EffectChoiceRequest(
+                        targetZone == CardZone.FrontLine
+                            ? ReplaceFrontRule
+                            : ReplaceEnergyRule,
+                        selected.TopInstanceId,
+                        resolution.Owner,
+                        EffectChoiceStepDefinition.ChooseCards(
+                            "replacement",
+                            1,
+                            1,
+                            false,
+                            EffectCandidateQuery.FixedInstances(line.Select(
+                                card => card.TopInstanceId)))));
+            }
+
+            RuleResult played = new UAPlayEngine().PlayCharacterFromEffect(
+                state,
+                resolution.Owner,
+                selected.TopInstanceId,
+                sourceZone,
+                targetZone,
+                null,
+                CardOrientation.Active);
+            return ContinueAfterColorPlay(state, played);
+        }
+
+        private static RuleResult ResolveColorReplacement(
+            MatchState state,
+            EffectSessionResolutionState resolution,
+            CardState trigger)
+        {
+            if (!TryCurrentColor(state, out UAColor color) ||
+                (color != UAColor.Purple && color != UAColor.Green) ||
+                (color == UAColor.Purple &&
+                 resolution.RuleId != ReplaceFrontRule))
+            {
+                return RuleResult.Reject(RejectReason.InvalidState);
+            }
+
+            CardZone sourceZone = color == UAColor.Purple
+                ? CardZone.Outside
+                : CardZone.Hand;
+            CardZone targetZone = resolution.RuleId == ReplaceFrontRule
+                ? CardZone.FrontLine
+                : CardZone.EnergyLine;
+            PlayerMatchState player = state.Player(resolution.Owner);
+            CardState selected = FindStandalone(
+                player, sourceZone, resolution.SourceInstanceId);
+            IReadOnlyList<string> replacements = EvaRuleCards.Selection(
+                resolution, "replacement");
+            List<CardState> line = targetZone == CardZone.FrontLine
+                ? player.FrontLine
+                : player.EnergyLine;
+            CardState replacement = replacements.Count == 1
+                ? line.FirstOrDefault(card => string.Equals(
+                    card.TopInstanceId,
+                    replacements[0],
+                    StringComparison.Ordinal))
+                : null;
+            if (!HasSingleColor(trigger, color) ||
+                !IsEligibleColorPlayCard(state, player, selected, color) ||
+                replacement == null)
+            {
+                return RuleResult.Reject(RejectReason.InvalidTarget);
+            }
+
+            RuleResult played = new UAPlayEngine().PlayCharacterFromEffect(
+                state,
+                resolution.Owner,
+                selected.TopInstanceId,
+                sourceZone,
+                targetZone,
+                replacement.TopInstanceId,
+                CardOrientation.Active);
+            return ContinueAfterColorPlay(state, played);
+        }
+
+        private static RuleResult ContinueAfterColorPlay(
+            MatchState state,
+            RuleResult played)
+        {
+            if (!played.Accepted || state.PendingEffectSession != null)
+            {
+                return played;
+            }
+
+            state.CompletedEffectSession = null;
+            return ResumeAfterNestedEffect(state);
+        }
+
+        private static bool IsColorPlayRule(string ruleId)
+        {
+            return ruleId == PurplePlayRule || ruleId == GreenPlayRule ||
+                ruleId == ReplaceFrontRule || ruleId == ReplaceEnergyRule;
+        }
+
         private static void ResolveUntilInput(MatchState state)
         {
             TriggerCheckState check = state.PendingTriggerCheck;
@@ -445,6 +662,19 @@ namespace FYP.UA.MatchCore
                         FinishCurrentTriggerCard(state);
                         break;
                     case TriggerKind.Color:
+                        if (TryCurrentColor(state, out UAColor color) &&
+                            (color == UAColor.Purple ||
+                             color == UAColor.Green))
+                        {
+                            if (OpenColorPlaySession(state, color))
+                            {
+                                return;
+                            }
+
+                            FinishCurrentTriggerCard(state);
+                            break;
+                        }
+
                         if (OpenTargetSession(
                                 state,
                                 EffectSessionKind.ColorTriggerTarget,
@@ -678,6 +908,92 @@ namespace FYP.UA.MatchCore
                 default:
                     return Enumerable.Empty<CardState>();
             }
+        }
+
+        private static bool OpenColorPlaySession(
+            MatchState state,
+            UAColor color)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            PlayerMatchState player = state.Player(check.DamagedPlayer);
+            CardZone sourceZone = color == UAColor.Purple
+                ? CardZone.Outside
+                : CardZone.Hand;
+            IEnumerable<CardState> source = sourceZone == CardZone.Outside
+                ? player.Outside
+                : player.Hand;
+            string[] candidates = source
+                .Where(card => IsEligibleColorPlayCard(
+                    state, player, card, color))
+                .Select(card => card.TopInstanceId)
+                .ToArray();
+            if (candidates.Length == 0)
+            {
+                return false;
+            }
+
+            var steps = new List<EffectChoiceStepDefinition>
+            {
+                EffectChoiceStepDefinition.ChooseCards(
+                    "card",
+                    1,
+                    1,
+                    false,
+                    EffectCandidateQuery.FixedInstances(candidates))
+            };
+            if (color == UAColor.Green)
+            {
+                steps.Add(EffectChoiceStepDefinition.ChooseOption(
+                    "line", false, new[] { "front", "energy" }));
+            }
+
+            RuleResult opened = EvaRuleCards.OpenChoice(
+                state,
+                new EffectChoiceRequest(
+                    color == UAColor.Purple
+                        ? PurplePlayRule
+                        : GreenPlayRule,
+                    CurrentTriggerCard(state).TopInstanceId,
+                    check.DamagedPlayer,
+                    steps));
+            return opened.Accepted;
+        }
+
+        private static bool IsEligibleColorPlayCard(
+            MatchState state,
+            PlayerMatchState player,
+            CardState card,
+            UAColor color)
+        {
+            return card != null && card.RaidStack.Count == 1 &&
+                card.FaceDownCards.Count == 0 &&
+                card.TopDefinition.CardType == CardType.Character &&
+                card.TopDefinition.APConsumption == 1 &&
+                HasSingleColor(card, color) &&
+                EvaRedRuleRegistry.Shared.GetPlayCost(
+                    state, player, card, UAPlayKind.Normal).Energy.Total <= 2;
+        }
+
+        private static bool HasSingleColor(CardState card, UAColor color)
+        {
+            return card != null && card.TopDefinition.Colors.Count == 1 &&
+                card.TopDefinition.Colors[0] == color;
+        }
+
+        private static CardState FindStandalone(
+            PlayerMatchState player,
+            CardZone zone,
+            string instanceId)
+        {
+            IEnumerable<CardState> cards = zone == CardZone.Hand
+                ? player.Hand
+                : zone == CardZone.Outside
+                    ? player.Outside
+                    : Enumerable.Empty<CardState>();
+            return cards.FirstOrDefault(card =>
+                card.RaidStack.Count == 1 && card.FaceDownCards.Count == 0 &&
+                string.Equals(card.TopInstanceId, instanceId,
+                    StringComparison.Ordinal));
         }
 
         private static int CurrentBp(MatchState state, CardState card)

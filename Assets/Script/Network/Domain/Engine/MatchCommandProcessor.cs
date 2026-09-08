@@ -463,6 +463,12 @@ namespace FYP.UA.MatchCore
                 return system;
             }
 
+            if (UATriggerEngine.TryResolveCompletedSession(
+                state, out RuleResult triggerResult))
+            {
+                return triggerResult;
+            }
+
             RuleResult result = rules.ResolveCompletedEffect(state);
             if (!result.Accepted || state.CompletedEffectSession != null ||
                 state.PendingEffectSession != null)
@@ -473,6 +479,10 @@ namespace FYP.UA.MatchCore
             if (state.PendingAttackEndQueue != null)
             {
                 return attackEndEngine.Resume(state);
+            }
+            if (state.PendingTriggerCheck != null)
+            {
+                return UATriggerEngine.ResumeAfterNestedEffect(state);
             }
             return attackEngine.AdvancePendingAttack(state);
         }

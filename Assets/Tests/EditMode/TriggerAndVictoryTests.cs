@@ -904,6 +904,333 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Contain("small-target"));
         }
 
+        [Test]
+        public void PurpleOffersOnlyEligibleOutsideCharactersAndExcludesTriggerSource()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Purple);
+            AddColorCard(state, 1, "purple-legal", CardZone.Outside,
+                UAColor.Purple, 1, 2);
+            AddColorCard(state, 1, "purple-removed", CardZone.Removed,
+                UAColor.Purple, 1, 2);
+            AddColorCard(state, 1, "purple-wrong-color", CardZone.Outside,
+                UAColor.Green, 1, 2);
+            AddColorCard(state, 1, "purple-wrong-ap", CardZone.Outside,
+                UAColor.Purple, 2, 2);
+            AddColorCard(state, 1, "purple-too-expensive", CardZone.Outside,
+                UAColor.Purple, 1, 3);
+            AddColorCard(state, 1, "purple-event", CardZone.Outside,
+                UAColor.Purple, 1, 2, CardType.Event);
+
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+
+            Assert.That(session.RuleId,
+                Is.EqualTo("system.trigger.color.purple"));
+            Assert.That(session.StepId, Is.EqualTo("card"));
+            Assert.That(session.CandidateInstanceIds,
+                Is.EqualTo(new[] { "purple-legal" }));
+            Assert.That(session.CandidateInstanceIds, Does.Not.Contain(triggerId));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(triggerId),
+                "the current Trigger must still be revealed while candidates are fixed");
+        }
+
+        [Test]
+        public void PurplePlaysActiveToFrontAndWaitsForWhenPlayed()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Purple);
+            CardState candidate = AddColorCard(
+                state,
+                1,
+                "purple-when-played",
+                CardZone.Outside,
+                UAColor.Purple,
+                1,
+                3,
+                CardType.Character,
+                "UA44BT/EVA-1-074U");
+            EffectSessionState triggerSession = OpenRaidTriggerSession(
+                state, triggerId);
+            int apBefore = state.Player(1).AvailableActionPoints;
+
+            CommandResult played = Process(
+                state,
+                new PlayerId(1),
+                "purple-play",
+                new ChooseCardsCommand(
+                    triggerSession.Id,
+                    new[] { triggerSession.TokenFor(candidate.TopInstanceId) }));
+
+            Assert.That(played.Accepted, Is.True, played.Reason.ToString());
+            CardState fieldCard = state.Player(1).FrontLine.Single(card =>
+                card.TopInstanceId == candidate.TopInstanceId);
+            Assert.That(fieldCard.Orientation, Is.EqualTo(CardOrientation.Active));
+            Assert.That(state.Player(1).AvailableActionPoints,
+                Is.EqualTo(apBefore), "color Trigger plays do not pay AP");
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.074.on-play.top"));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(triggerId),
+                "Trigger Check cannot resume before When Played resolves");
+
+            EffectSessionState whenPlayed = state.PendingEffectSession;
+            CommandResult completed = Process(
+                state,
+                new PlayerId(1),
+                "purple-when-played-complete",
+                new CancelOptionalChoiceCommand(whenPlayed.Id));
+
+            Assert.That(completed.Accepted, Is.True,
+                completed.Reason.ToString());
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.Player(1).Outside.Select(card =>
+                card.TopInstanceId), Does.Contain(triggerId));
+            Assert.That(state.PendingTriggerCheck, Is.Null);
+        }
+
+        [Test]
+        public void GreenOffersOnlyEligibleHandCharactersAndBothLines()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-legal", CardZone.Hand,
+                UAColor.Green, 1, 2);
+            AddColorCard(state, 1, "green-outside", CardZone.Outside,
+                UAColor.Green, 1, 2);
+            AddColorCard(state, 1, "green-wrong-color", CardZone.Hand,
+                UAColor.Purple, 1, 2);
+            AddColorCard(state, 1, "green-wrong-ap", CardZone.Hand,
+                UAColor.Green, 0, 2);
+            AddColorCard(state, 1, "green-too-expensive", CardZone.Hand,
+                UAColor.Green, 1, 3);
+            AddColorCard(state, 1, "green-event", CardZone.Hand,
+                UAColor.Green, 1, 2, CardType.Event);
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+
+            Assert.That(session.RuleId,
+                Is.EqualTo("system.trigger.color.green"));
+            Assert.That(session.CandidateInstanceIds,
+                Is.EqualTo(new[] { "green-legal" }));
+
+            CommandResult selected = Process(
+                state,
+                new PlayerId(1),
+                "green-select",
+                new ChooseCardsCommand(
+                    session.Id,
+                    new[] { session.TokenFor("green-legal") }));
+
+            Assert.That(selected.Accepted, Is.True,
+                selected.Reason.ToString());
+            Assert.That(state.PendingEffectSession.StepId, Is.EqualTo("line"));
+            Assert.That(state.PendingEffectSession.CandidateTokens,
+                Has.Count.EqualTo(2));
+        }
+
+        [TestCase("front", CardZone.FrontLine)]
+        [TestCase("energy", CardZone.EnergyLine)]
+        public void GreenPlaysActiveToSelectedLine(
+            string lineOption,
+            CardZone expectedZone)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-play", CardZone.Hand,
+                UAColor.Green, 1, 3, CardType.Character,
+                "UA44BT/EVA-1-074U");
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                "green-card-" + lineOption,
+                new ChooseCardsCommand(
+                    session.Id,
+                    new[] { session.TokenFor("green-play") })).Accepted,
+                Is.True);
+            session = state.PendingEffectSession;
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "green-line-" + lineOption,
+                new ChooseOptionCommand(
+                    session.Id,
+                    session.CandidateTokens[
+                        lineOption == "front" ? 0 : 1]));
+
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+            CardState played = (expectedZone == CardZone.FrontLine
+                    ? state.Player(1).FrontLine
+                    : state.Player(1).EnergyLine)
+                .Single(card => card.TopInstanceId == "green-play");
+            Assert.That(played.Orientation, Is.EqualTo(CardOrientation.Active));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.074.on-play.top"));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(triggerId));
+
+            EffectSessionState whenPlayed = state.PendingEffectSession;
+            Assert.That(Process(
+                state,
+                new PlayerId(1),
+                "green-when-played-" + lineOption,
+                new CancelOptionalChoiceCommand(whenPlayed.Id)).Accepted,
+                Is.True);
+            Assert.That(state.Player(1).Outside.Select(card =>
+                card.TopInstanceId), Does.Contain(triggerId));
+        }
+
+        [TestCase("front", CardZone.FrontLine)]
+        [TestCase("energy", CardZone.EnergyLine)]
+        public void FullColorPlayLineChoosesOneStackAndRemovesItAtomically(
+            string lineOption,
+            CardZone targetZone)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-full-line", CardZone.Hand,
+                UAColor.Green, 1, 2);
+            for (int index = 0; index < 4; index++)
+            {
+                AddColorCard(state, 1, lineOption + "-occupant-" + index,
+                    targetZone, UAColor.Green, 1, 0);
+            }
+            CardState replacement = (targetZone == CardZone.FrontLine
+                    ? state.Player(1).FrontLine
+                    : state.Player(1).EnergyLine)[0];
+            CardState attachment = AddColorCard(
+                state, 1, "replacement-attachment", CardZone.Hand,
+                UAColor.Green, 1, 0);
+            state.Player(1).Hand.Remove(attachment);
+            replacement.AttachFaceDown(attachment);
+
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+            Process(state, new PlayerId(1), "full-card-" + lineOption,
+                new ChooseCardsCommand(session.Id,
+                    new[] { session.TokenFor("green-full-line") }));
+            session = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "full-line-" + lineOption,
+                new ChooseOptionCommand(session.Id,
+                    session.CandidateTokens[
+                        lineOption == "front" ? 0 : 1]));
+            EffectSessionState replacementSession = state.PendingEffectSession;
+
+            Assert.That(replacementSession.RuleId,
+                Is.EqualTo("system.trigger.color.replace." + lineOption));
+            Assert.That(replacementSession.SourceInstanceId,
+                Is.EqualTo("green-full-line"));
+            Assert.That(replacementSession.CandidateInstanceIds,
+                Is.EqualTo((targetZone == CardZone.FrontLine
+                        ? state.Player(1).FrontLine
+                        : state.Player(1).EnergyLine)
+                    .Select(card => card.TopInstanceId)));
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "full-replace-" + lineOption,
+                new ChooseCardsCommand(
+                    replacementSession.Id,
+                    new[]
+                    {
+                        replacementSession.TokenFor(
+                            replacement.TopInstanceId)
+                    }));
+
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+            Assert.That(state.Player(1).Removed.Select(card =>
+                card.TopInstanceId), Does.Contain(replacement.TopInstanceId));
+            Assert.That(state.Player(1).Outside.Select(card =>
+                card.TopInstanceId), Does.Contain(attachment.TopInstanceId));
+            Assert.That((targetZone == CardZone.FrontLine
+                    ? state.Player(1).FrontLine
+                    : state.Player(1).EnergyLine).Select(card =>
+                        card.TopInstanceId), Does.Contain("green-full-line"));
+        }
+
+        [TestCase("missing")]
+        [TestCase("wrong-line")]
+        [TestCase("line-shrunk")]
+        public void ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(
+            string staleKind)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-stale", CardZone.Hand,
+                UAColor.Green, 1, 2);
+            for (int index = 0; index < 4; index++)
+            {
+                AddColorCard(state, 1, "stale-front-" + index,
+                    CardZone.FrontLine, UAColor.Green, 1, 0);
+            }
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+            Process(state, new PlayerId(1), "stale-card",
+                new ChooseCardsCommand(session.Id,
+                    new[] { session.TokenFor("green-stale") }));
+            session = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "stale-line",
+                new ChooseOptionCommand(session.Id,
+                    session.CandidateTokens[0]));
+            EffectSessionState replacementSession = state.PendingEffectSession;
+            CardState replacement = state.Player(1).FrontLine[0];
+            string beforeForgery = CanonicalStateWriter.Write(state);
+            CommandResult forged = Process(
+                state,
+                new PlayerId(1),
+                "forged-replacement-" + staleKind,
+                new ChooseCardsCommand(
+                    replacementSession.Id,
+                    new[] { "forged-token" }));
+            Assert.That(forged.Reason,
+                Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state),
+                Is.EqualTo(beforeForgery));
+
+            CardState moved = staleKind == "line-shrunk"
+                ? state.Player(1).FrontLine[1]
+                : replacement;
+            state.Player(1).FrontLine.Remove(moved);
+            moved.Zone = staleKind == "wrong-line"
+                ? CardZone.EnergyLine
+                : CardZone.Outside;
+            if (staleKind == "wrong-line")
+            {
+                moved.Slot = 0;
+                state.Player(1).EnergyLine.Add(moved);
+            }
+            else
+            {
+                moved.Slot = -1;
+                state.Player(1).Outside.Add(moved);
+            }
+            string replacementToken = replacementSession.TokenFor(
+                replacement.TopInstanceId);
+            Assert.That(new EffectSessionEngine().ChooseCards(
+                state,
+                new PlayerId(1),
+                replacementSession.Id,
+                new[] { replacementToken }).Accepted, Is.True);
+            string before = CanonicalStateWriter.Write(state);
+
+            Assert.That(UATriggerEngine.TryResolveCompletedSession(
+                state, out RuleResult result), Is.True);
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
         private static void ReplaceLifeWithColorTrigger(
             MatchState state, UAColor color, string energy = null)
         {
@@ -917,6 +1244,80 @@ namespace FYP.UA.MatchCore.Tests
             state.Player(1).Life.Add(new CardState("color-trigger", definition,
                 new PlayerId(1), CardZone.Life));
             AddRemainingLife(state, 1);
+        }
+
+        private static string ReplaceLifeWithPlayColorTrigger(
+            MatchState state,
+            UAColor color)
+        {
+            PlayerMatchState player = state.Player(1);
+            string energy = color == UAColor.Purple ? "紫1" : "緑1";
+            var definition = new CardDefinition(
+                "TEST/PLAY-COLOR-TRIGGER/" + color,
+                CardType.Character,
+                1000,
+                1,
+                UACardDataParser.ParseRequiredEnergy(energy),
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.Color,
+                string.Empty);
+            const string instanceId = "play-color-trigger";
+            player.Life.Clear();
+            player.Life.Add(new CardState(
+                instanceId,
+                definition,
+                player.Id,
+                CardZone.Life));
+            AddRemainingLife(state, 1);
+            return instanceId;
+        }
+
+        private static CardState AddColorCard(
+            MatchState state,
+            int playerIndex,
+            string instanceId,
+            CardZone zone,
+            UAColor color,
+            int ap,
+            int energy,
+            CardType cardType = CardType.Character,
+            string cardId = null)
+        {
+            string symbol = color == UAColor.Purple ? "紫" :
+                color == UAColor.Green ? "緑" : "赤";
+            EnergyRequirement required = energy == 0
+                ? EnergyRequirement.None
+                : UACardDataParser.ParseRequiredEnergy(symbol + energy);
+            var definition = new CardDefinition(
+                cardId ?? "TEST/COLOR-CARD/" + instanceId,
+                cardType,
+                1000,
+                ap,
+                required,
+                EnergyRequirement.None,
+                string.Empty,
+                string.Empty,
+                TriggerKind.None,
+                string.Empty);
+            PlayerMatchState player = state.Player(playerIndex);
+            var card = new CardState(instanceId, definition, player.Id, zone)
+            {
+                Slot = zone == CardZone.FrontLine
+                    ? player.FrontLine.Count
+                    : zone == CardZone.EnergyLine
+                        ? player.EnergyLine.Count
+                        : -1,
+                Orientation = CardOrientation.Active
+            };
+            if (zone == CardZone.Hand) player.Hand.Add(card);
+            else if (zone == CardZone.Outside) player.Outside.Add(card);
+            else if (zone == CardZone.Removed) player.Removed.Add(card);
+            else if (zone == CardZone.FrontLine) player.FrontLine.Add(card);
+            else if (zone == CardZone.EnergyLine) player.EnergyLine.Add(card);
+            else throw new System.ArgumentOutOfRangeException(nameof(zone));
+            return card;
         }
 
         private void AssertTriggerChoiceSession(

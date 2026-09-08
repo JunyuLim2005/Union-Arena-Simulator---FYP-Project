@@ -969,7 +969,7 @@ namespace FYP.UA.MatchCore
                 card.FaceDownCards.Count == 0 &&
                 card.TopDefinition.CardType == CardType.Character &&
                 card.TopDefinition.APConsumption == 1 &&
-                HasSingleColor(card, color) &&
+                card.TopDefinition.Colors.Contains(color) &&
                 EvaRedRuleRegistry.Shared.GetPlayCost(
                     state, player, card, UAPlayKind.Normal).Energy.Total <= 2;
         }

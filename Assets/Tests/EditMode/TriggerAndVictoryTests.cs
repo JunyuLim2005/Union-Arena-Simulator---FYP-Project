@@ -938,6 +938,23 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PurpleOffersEligibleMulticolorOutsideCharacter()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Purple);
+            AddColorCard(state, 1, "purple-green-legal", CardZone.Outside,
+                UAColor.Purple, 1, 2, generatedEnergy: "緑1");
+
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+
+            Assert.That(session, Is.Not.Null);
+            Assert.That(session.CandidateInstanceIds,
+                Is.EqualTo(new[] { "purple-green-legal" }));
+        }
+
+        [Test]
         public void PurplePlaysActiveToFrontAndWaitsForWhenPlayed()
         {
             MatchState state = CreateDirectDamageMatch(1);
@@ -1031,6 +1048,23 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.PendingEffectSession.StepId, Is.EqualTo("line"));
             Assert.That(state.PendingEffectSession.CandidateTokens,
                 Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void GreenOffersEligibleMulticolorHandCharacter()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-purple-legal", CardZone.Hand,
+                UAColor.Green, 1, 2, generatedEnergy: "紫1");
+
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+
+            Assert.That(session, Is.Not.Null);
+            Assert.That(session.CandidateInstanceIds,
+                Is.EqualTo(new[] { "green-purple-legal" }));
         }
 
         [TestCase("front", CardZone.FrontLine)]
@@ -1283,7 +1317,8 @@ namespace FYP.UA.MatchCore.Tests
             int ap,
             int energy,
             CardType cardType = CardType.Character,
-            string cardId = null)
+            string cardId = null,
+            string generatedEnergy = null)
         {
             string symbol = color == UAColor.Purple ? "紫" :
                 color == UAColor.Green ? "緑" : "赤";
@@ -1296,7 +1331,9 @@ namespace FYP.UA.MatchCore.Tests
                 1000,
                 ap,
                 required,
-                EnergyRequirement.None,
+                string.IsNullOrEmpty(generatedEnergy)
+                    ? EnergyRequirement.None
+                    : UACardDataParser.ParseGeneratedEnergy(generatedEnergy),
                 string.Empty,
                 string.Empty,
                 TriggerKind.None,

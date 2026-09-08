@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace FYP.UA.MatchCore.Tests
@@ -60,6 +61,27 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(energy.Total, Is.EqualTo(2));
             Assert.That(energy.Colors[UAColor.Red], Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CardDefinitionDerivesStableColorsFromPrintedEnergy()
+        {
+            CardDefinition card = Definition(
+                Required((UAColor.Blue, 1), (UAColor.Red, 1)),
+                Required((UAColor.Green, 1), (UAColor.Red, 2)));
+
+            Assert.That(card.Colors,
+                Is.EqualTo(new[] { UAColor.Red, UAColor.Blue, UAColor.Green }));
+        }
+
+        [Test]
+        public void ZeroCostCardCanDeriveColorFromGeneratedEnergy()
+        {
+            CardDefinition card = Definition(
+                EnergyRequirement.None,
+                Required((UAColor.Purple, 1)));
+
+            Assert.That(card.Colors, Is.EqualTo(new[] { UAColor.Purple }));
         }
 
         [TestCase("4赤1junk")]
@@ -214,6 +236,24 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(2));
             Assert.That(UACardAbilityParser.ParseKeywords(effects),
                 Does.Contain(Keyword.Damage));
+        }
+
+        private static CardDefinition Definition(
+            EnergyRequirement requiredEnergy,
+            EnergyRequirement generatedEnergy)
+        {
+            return new CardDefinition(
+                "TEST/CARD", CardType.Character, 1000, 1,
+                requiredEnergy, generatedEnergy, "-", "-",
+                TriggerKind.None, string.Empty);
+        }
+
+        private static EnergyRequirement Required(
+            params (UAColor Color, int Count)[] colors)
+        {
+            return new EnergyRequirement(
+                colors.Sum(color => color.Count),
+                colors.ToDictionary(color => color.Color, color => color.Count));
         }
     }
 }

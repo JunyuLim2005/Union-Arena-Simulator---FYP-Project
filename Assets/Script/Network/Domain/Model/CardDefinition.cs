@@ -42,6 +42,12 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(energyRequirement));
             GeneratedEnergy = generatedEnergy ??
                 throw new ArgumentNullException(nameof(generatedEnergy));
+            Colors = new ReadOnlyCollection<UAColor>(
+                EnergyRequirement.Colors.Keys
+                    .Concat(GeneratedEnergy.Colors.Keys)
+                    .Distinct()
+                    .OrderBy(color => (int)color)
+                    .ToArray());
             Traits = traits ?? string.Empty;
             Body = body ?? string.Empty;
             Trigger = trigger;
@@ -65,6 +71,8 @@ namespace FYP.UA.MatchCore
         public EnergyRequirement EnergyRequirement { get; }
 
         public EnergyRequirement GeneratedEnergy { get; }
+
+        public IReadOnlyList<UAColor> Colors { get; }
 
         public string Traits { get; }
 

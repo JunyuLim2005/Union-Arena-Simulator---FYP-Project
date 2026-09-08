@@ -175,7 +175,9 @@ namespace FYP.UA.MatchCore
                     break;
                 case EffectSessionKind.ColorTriggerTarget:
                 case EffectSessionKind.SpecialTriggerTarget:
-                    target = state.Player(check.DamageSourcePlayer).FrontLine
+                    target = (session.Kind == EffectSessionKind.ColorTriggerTarget
+                            ? ColorTargets(state)
+                            : EnemyFront(state))
                         .FirstOrDefault(card => string.Equals(
                             card.TopInstanceId,
                             targetInstanceId,
@@ -188,7 +190,33 @@ namespace FYP.UA.MatchCore
                         return RuleResult.Reject(RejectReason.InvalidTarget);
                     }
 
-                    UAAttackEngine.Sideline(state, target);
+                    if (session.Kind == EffectSessionKind.SpecialTriggerTarget)
+                    {
+                        UAAttackEngine.Sideline(state, target);
+                        break;
+                    }
+
+                    if (!TryCurrentColor(state, out UAColor color))
+                    {
+                        return RuleResult.Reject(RejectReason.InvalidState);
+                    }
+
+                    switch (color)
+                    {
+                        case UAColor.Red:
+                            UAAttackEngine.Sideline(state, target);
+                            break;
+                        case UAColor.Blue:
+                            ReturnFieldCardToOwnerHand(state, target);
+                            break;
+                        case UAColor.Yellow:
+                            target.Orientation = CardOrientation.Rested;
+                            UAActivationEngine.PreventNextActivation(
+                                target, session.Id + ":prevent-active");
+                            break;
+                        default:
+                            return RuleResult.Reject(RejectReason.InvalidState);
+                    }
                     break;
                 default:
                     return RuleResult.Reject(RejectReason.InvalidCommand);
@@ -420,8 +448,7 @@ namespace FYP.UA.MatchCore
                         if (OpenTargetSession(
                                 state,
                                 EffectSessionKind.ColorTriggerTarget,
-                                EnemyFront(state).Where(cardState =>
-                                    CurrentBp(state, cardState) <= 2500)))
+                                ColorTargets(state)))
                         {
                             return;
                         }
@@ -616,7 +643,41 @@ namespace FYP.UA.MatchCore
         private static IEnumerable<CardState> EnemyFront(MatchState state)
         {
             return state.Player(state.PendingTriggerCheck.DamageSourcePlayer)
-                .FrontLine;
+                .FrontLine.Where(card =>
+                    card.TopDefinition.CardType == CardType.Character);
+        }
+
+        private static bool TryCurrentColor(MatchState state, out UAColor color)
+        {
+            CardState source = CurrentTriggerCard(state);
+            if (source != null && source.TopDefinition.Colors.Count == 1)
+            {
+                color = source.TopDefinition.Colors[0];
+                return true;
+            }
+
+            color = default;
+            return false;
+        }
+
+        private static IEnumerable<CardState> ColorTargets(MatchState state)
+        {
+            if (!TryCurrentColor(state, out UAColor color))
+            {
+                return Enumerable.Empty<CardState>();
+            }
+
+            switch (color)
+            {
+                case UAColor.Red:
+                    return EnemyFront(state).Where(card => CurrentBp(state, card) <= 2500);
+                case UAColor.Blue:
+                    return EnemyFront(state).Where(card => CurrentBp(state, card) <= 3500);
+                case UAColor.Yellow:
+                    return EnemyFront(state);
+                default:
+                    return Enumerable.Empty<CardState>();
+            }
         }
 
         private static int CurrentBp(MatchState state, CardState card)
@@ -753,6 +814,28 @@ namespace FYP.UA.MatchCore
             value = token.Substring(offset, length);
             offset += length;
             return true;
+        }
+
+        internal static void ReturnFieldCardToOwnerHand(MatchState state, CardState card)
+        {
+            PlayerMatchState controller = state.Player(card.Controller);
+            controller.FrontLine.Remove(card);
+            controller.EnergyLine.Remove(card);
+            foreach (CardState physical in card.SplitRaidStack(CardZone.Hand))
+            {
+                PlayerMatchState owner = state.Player(physical.Owner);
+                if (physical.Zone == CardZone.Hand)
+                {
+                    owner.Hand.Add(physical);
+                }
+                else
+                {
+                    owner.Outside.Add(physical);
+                }
+            }
+
+            NormalizeLine(controller.FrontLine, CardZone.FrontLine);
+            NormalizeLine(controller.EnergyLine, CardZone.EnergyLine);
         }
 
         private static void RemoveLineCardToRemoval(

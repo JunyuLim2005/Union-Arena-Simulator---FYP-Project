@@ -719,6 +719,206 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
         }
 
+        [TestCase(UAColor.Red, 2500)]
+        [TestCase(UAColor.Blue, 3500)]
+        public void ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold(
+            UAColor color, int threshold)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithColorTrigger(state, color);
+            CardState eligible = AddFrontCharacter(
+                state, 0, "eligible", threshold + 500);
+            eligible.Modifiers.Add(new CardModifierState(
+                "reduced-bp", -500, EnergyRequirement.None, null,
+                EffectExpiry.EndOfTurn));
+            CardState tooLarge = AddFrontCharacter(
+                state, 0, "too-large", threshold + 1);
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, "color-trigger");
+
+            Assert.That(session, Is.Not.Null, "The threshold target must be selectable.");
+            Assert.That(session.CandidateInstanceIds, Does.Contain("eligible"));
+            Assert.That(session.CandidateInstanceIds, Does.Not.Contain("too-large"));
+            string before = CanonicalStateWriter.Write(state);
+            Assert.That(UATriggerEngine.ResolveTriggerTarget(
+                state, new PlayerId(1), session.Id, tooLarge.TopInstanceId)
+                .Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            Assert.That(Process(state, new PlayerId(1), "resolve-color",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("eligible"))).Accepted, Is.True);
+            PlayerMatchState opponent = state.Player(0);
+            Assert.That((color == UAColor.Red ? opponent.Outside : opponent.Hand)
+                .Select(card => card.TopInstanceId), Does.Contain("eligible"));
+            Assert.That(opponent.FrontLine.Select(card => card.TopInstanceId),
+                Does.Contain("too-large").And.Not.Contain("eligible"));
+        }
+
+        [TestCase(UAColor.Red, 2500)]
+        [TestCase(UAColor.Blue, 3500)]
+        public void ColorRemovalRechecksCurrentBpBeforeMutating(
+            UAColor color, int threshold)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithColorTrigger(state, color);
+            AddFrontCharacter(state, 0, "growing-target", threshold);
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, "color-trigger");
+            Assert.That(session, Is.Not.Null, "The threshold target must be selectable.");
+            state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "growing-target").Modifiers.Add(
+                new CardModifierState("growth", 1, EnergyRequirement.None,
+                    null, EffectExpiry.EndOfTurn));
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(state, new PlayerId(1), "grown-target",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("growing-target")));
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void BlueReturnsRaidTopToHandAndUnderlyingCardsOutside()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithColorTrigger(state, UAColor.Blue);
+            CardState target = AddFrontCharacter(state, 0, "blue-target-base", 1000);
+            var topDefinition = new CardDefinition(
+                "TEST/BLUE-TOP", CardType.Character, 2500, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "", "",
+                TriggerKind.None, "", new[] { Keyword.Raid }, "top",
+                new RaidRequirement(RaidRequirementKind.Name, "blue-target-base"));
+            target.AddRaidLayer(new CardState("blue-target-top", topDefinition,
+                new PlayerId(0), CardZone.Hand));
+            target.AttachFaceDown(new CardState("blue-attachment", topDefinition,
+                new PlayerId(1), CardZone.Hand));
+            EffectSessionState session = OpenRaidTriggerSession(state, "color-trigger");
+            Assert.That(session, Is.Not.Null, "Blue must offer the Raid stack.");
+            state.Player(0).FrontLine.RemoveAll(card =>
+                card.TopInstanceId == "damage-attacker");
+
+            Assert.That(Process(state, new PlayerId(1), "blue-stack",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("blue-target-top"))).Accepted, Is.True);
+
+            PlayerMatchState defender = state.Player(0);
+            Assert.That(defender.Hand.Select(card => card.TopInstanceId),
+                Does.Contain("blue-target-top"));
+            Assert.That(defender.Outside.Select(card => card.TopInstanceId),
+                Does.Contain("blue-target-base"));
+            Assert.That(defender.FrontLine, Is.Empty);
+            Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
+                Does.Contain("blue-attachment"));
+            Assert.That(defender.Hand.Single().RaidStack, Has.Count.EqualTo(1));
+            Assert.That(defender.Hand.Single().FaceDownCards, Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void YellowRestsAnyBpTargetAndPreventsOneActivation(bool alreadyRested)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithColorTrigger(state, UAColor.Yellow);
+            CardState target = AddFrontCharacter(state, 0, "yellow-target", 10000);
+            if (alreadyRested) target.Orientation = CardOrientation.Rested;
+            EffectSessionState session = OpenRaidTriggerSession(state, "color-trigger");
+            Assert.That(session, Is.Not.Null, "Yellow has no BP limit.");
+
+            Assert.That(Process(state, new PlayerId(1), "yellow-target",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("yellow-target"))).Accepted, Is.True);
+
+            CardState committed = state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "yellow-target");
+            Assert.That(committed.Orientation, Is.EqualTo(CardOrientation.Rested));
+            Assert.That(committed.Modifiers.Single().Id,
+                Is.EqualTo(session.Id + ":prevent-active"));
+            Assert.That(UAActivationEngine.TryActivate(committed), Is.False);
+            Assert.That(committed.Orientation, Is.EqualTo(CardOrientation.Rested));
+            Assert.That(UAActivationEngine.TryActivate(committed), Is.True);
+            Assert.That(committed.Orientation, Is.EqualTo(CardOrientation.Active));
+        }
+
+        [Test]
+        public void SpecialRetiresWithoutBpLimit()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithTriggers(state, TriggerKind.Special);
+            AddFrontCharacter(state, 0, "special-target", 10000);
+            EffectSessionState session = OpenRaidTriggerSession(state, "life-trigger-0");
+
+            Assert.That(Process(state, new PlayerId(1), "special-target",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("special-target"))).Accepted, Is.True);
+            Assert.That(state.Player(0).Outside.Select(card => card.TopInstanceId),
+                Does.Contain("special-target"));
+        }
+
+        [TestCase(UAColor.Red)]
+        [TestCase(UAColor.Blue)]
+        [TestCase(UAColor.Yellow)]
+        [TestCase(null)]
+        public void RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(UAColor? color)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            if (color.HasValue) ReplaceLifeWithColorTrigger(state, color.Value);
+            else ReplaceLifeWithTriggers(state, TriggerKind.Special);
+            var definition = new CardDefinition("UAPR/EVA-1-079UR",
+                CardType.Character, 1000, 0, EnergyRequirement.None,
+                EnergyRequirement.None, "", "", TriggerKind.None, "");
+            var target = new CardState("protected-target", definition,
+                new PlayerId(0), CardZone.FrontLine) { Slot = 1 };
+            state.Player(0).FrontLine.Add(target);
+            target.AttachFaceDown(new CardState("attachment-0", definition,
+                new PlayerId(0), CardZone.Hand));
+            EffectSessionState session = OpenRaidTriggerSession(state,
+                color.HasValue ? "color-trigger" : "life-trigger-0");
+            target = state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == "protected-target");
+            for (int index = 1; index < 4; index++)
+                target.AttachFaceDown(new CardState("attachment-" + index,
+                    definition, new PlayerId(0), CardZone.Hand));
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(state, new PlayerId(1), "protected-target",
+                new ResolveTriggerTargetCommand(session.Id,
+                    session.TokenFor("protected-target")));
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [TestCase("")]
+        [TestCase("赤1青1")]
+        public void AmbiguousColorDoesNotOfferRemovalTargets(string energy)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithColorTrigger(state, UAColor.Red, energy);
+            AddFrontCharacter(state, 0, "small-target", 1000);
+
+            Assert.That(OpenRaidTriggerSession(state, "color-trigger"), Is.Null);
+            Assert.That(state.Player(0).FrontLine.Select(card => card.TopInstanceId),
+                Does.Contain("small-target"));
+        }
+
+        private static void ReplaceLifeWithColorTrigger(
+            MatchState state, UAColor color, string energy = null)
+        {
+            string required = energy ?? (color == UAColor.Red ? "赤1" :
+                color == UAColor.Blue ? "青1" : "黄1");
+            var definition = new CardDefinition("TEST/COLOR", CardType.Event,
+                0, 0, string.IsNullOrEmpty(required) ? EnergyRequirement.None :
+                    UACardDataParser.ParseRequiredEnergy(required),
+                EnergyRequirement.None, "", "", TriggerKind.Color, "");
+            state.Player(1).Life.Clear();
+            state.Player(1).Life.Add(new CardState("color-trigger", definition,
+                new PlayerId(1), CardZone.Life));
+            AddRemainingLife(state, 1);
+        }
+
         private void AssertTriggerChoiceSession(
             TriggerKind trigger,
             EffectSessionKind expectedKind)
@@ -899,7 +1099,9 @@ namespace FYP.UA.MatchCore.Tests
                     CardType.Event,
                     0,
                     0,
-                    EnergyRequirement.None,
+                    triggers[index] == TriggerKind.Color
+                        ? UACardDataParser.ParseRequiredEnergy("赤1")
+                        : EnergyRequirement.None,
                     EnergyRequirement.None,
                     string.Empty,
                     string.Empty,

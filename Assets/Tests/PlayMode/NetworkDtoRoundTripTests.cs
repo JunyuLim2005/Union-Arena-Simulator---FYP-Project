@@ -7,11 +7,21 @@ using System.Text;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FYP.UA.Networking.Tests
 {
     public sealed class NetworkDtoRoundTripTests
     {
+        private GameObject databaseObject;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (databaseObject != null)
+                UnityEngine.Object.DestroyImmediate(databaseObject);
+        }
+
         [TestCaseSource(nameof(SupportedCommands))]
         public void EverySupportedCommandRoundTrips(MatchCommand command)
         {
@@ -104,6 +114,137 @@ namespace FYP.UA.Networking.Tests
             Assert.That(command.EffectSessionId, Is.EqualTo("session-☄"));
             Assert.That(command.CandidateTokens,
                 Is.EqualTo(new[] { "token-1", "token-☄" }));
+        }
+
+        // Official Color effects and source disposition:
+        // docs/research/2026-09-08-union-arena-trigger-rules.md.
+        [TestCase("UA44BT/EVA-1-017R")]
+        [TestCase("UA44BT/EVA-1-039SR")]
+        [TestCase("UA44BT/EVA-1-075R")]
+        public void RealColorAttackSessionsSurviveDtoAndReconnectWithoutHiddenIdentities(
+            string triggerId)
+        {
+            MatchState state = CreateProductionColorAttack(triggerId);
+            var transport = new ColorTriggerTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+            string grant = transport.ReconnectMessages.Single().Message.Token;
+
+            SendColorCommand(transport, state, 0,
+                new DeclareAttackCommand("wire-color-attacker"));
+            PlayerSnapshot selection = ReadColorSnapshot(
+                transport.Snapshots[0], state, new PlayerId(0));
+            Assert.That(selection.PendingEffectSession.Candidates.All(candidate =>
+                string.IsNullOrEmpty(candidate.DefinitionId)), Is.True);
+            Assert.That(ReadColorSnapshot(transport.Snapshots[1], state,
+                new PlayerId(1)).PendingEffectSession, Is.Null);
+            SendColorCommand(transport, state, 0, new SelectLifeCardsCommand(
+                selection.PendingEffectSession.Id,
+                new[] { selection.PendingEffectSession.Candidates[0].Token }));
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+                SendColorCommand(transport, state, 1, new PassBlockCommand());
+
+            PlayerSnapshot order = ReadColorSnapshot(transport.Snapshots[1],
+                state, new PlayerId(1));
+            Assert.That(order.Players[1].RevealedLife.Cards.Single().DefinitionId,
+                Is.EqualTo(triggerId));
+            Assert.That(order.PendingAttack.BlockerInstanceId, Is.Null);
+            SendColorCommand(transport, state, 1, new OrderLifeTriggersCommand(
+                order.PendingEffectSession.Id,
+                new[] { order.PendingEffectSession.Candidates.Single().Token }));
+
+            PlayerSnapshot before = ReadColorSnapshot(transport.Snapshots[1],
+                state, new PlayerId(1));
+            Assert.That(ReadColorSnapshot(transport.Snapshots[0], state,
+                new PlayerId(0)).PendingEffectSession, Is.Null);
+            Assert.That(before.PendingTriggerCheck.CurrentTriggerInstanceId,
+                Is.EqualTo("wire-color-life"));
+            Assert.That(before.Players[1].RevealedLife.Cards.Single().InstanceId,
+                Is.EqualTo("wire-color-life"));
+            long revision = state.Revision;
+
+            transport.Disconnect(1);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+            transport.Connect(5);
+            transport.ReceiveReconnect(5, UAReconnectMessage.Request(grant,
+                state.Revision));
+
+            Assert.That(coordinator.TryGetSeat(5, out PlayerId rebound), Is.True);
+            Assert.That(rebound, Is.EqualTo(new PlayerId(1)));
+            Assert.That(coordinator.TryGetSeat(1, out _), Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.False);
+            Assert.That(state.Revision, Is.EqualTo(revision));
+            UAReconnectMessage recovery = transport.ReconnectMessages.Single(item =>
+                item.ClientId == 5 && item.Message.Kind ==
+                UAReconnectMessageKind.Recovery).Message;
+            PlayerSnapshot recovered = ReadColorSnapshot(recovery.SnapshotPayload,
+                state, new PlayerId(1));
+            CollectionAssert.AreEqual(NetworkDtoMapper.SerializeSnapshot(before,
+                new PlayerId(1), Array.Empty<MatchEvent>()), recovery.SnapshotPayload,
+                "Reconnect must preserve the entire viewer snapshot without replaying events.");
+            Assert.That(recovered.PendingEffectSession.Candidates.Select(candidate =>
+                candidate.Token), Is.EqualTo(before.PendingEffectSession.Candidates
+                    .Select(candidate => candidate.Token)));
+            Assert.That(recovered.PendingTriggerCheck.OrderedTriggerInstanceIds,
+                Is.EqualTo(before.PendingTriggerCheck.OrderedTriggerInstanceIds));
+            Assert.That(recovered.PendingTriggerCheck.NextTriggerIndex,
+                Is.EqualTo(before.PendingTriggerCheck.NextTriggerIndex));
+
+            EffectSessionSnapshot choice = recovered.PendingEffectSession;
+            if (triggerId == "UA44BT/EVA-1-039SR")
+            {
+                Assert.That(choice.RuleId, Is.EqualTo("system.trigger.color.purple"));
+                Assert.That(choice.Candidates.Select(candidate => candidate.DefinitionId),
+                    Is.EqualTo(new[] { "UA44BT/EVA-1-037C" }));
+                Assert.That(state.Player(1).RevealedLife.Single().TopInstanceId,
+                    Is.EqualTo("wire-color-life"));
+                SendColorCommand(transport, state, 5, new ChooseCardsCommand(
+                    choice.Id, new[] { choice.Candidates.Single().Token }));
+                Assert.That(state.Player(1).FrontLine.Single().TopInstanceId,
+                    Is.EqualTo("wire-purple-outside"));
+                Assert.That(state.Player(1).FrontLine.Single().Orientation,
+                    Is.EqualTo(CardOrientation.Active));
+                Assert.That(state.Player(1).Removed.Single().TopInstanceId,
+                    Is.EqualTo("wire-purple-removed"));
+            }
+            else
+            {
+                string targetId = state.Player(0).FrontLine.Single(card =>
+                    card.TopInstanceId == "wire-color-target").DefinitionId;
+                SendColorCommand(transport, state, 5, new ResolveTriggerTargetCommand(
+                    choice.Id, choice.Candidates.Single(candidate =>
+                        candidate.DefinitionId == targetId).Token));
+                if (triggerId == "UA44BT/EVA-1-017R")
+                {
+                    CardSnapshot target = ReadColorSnapshot(transport.Snapshots[5],
+                        state, new PlayerId(1)).Players[0].FrontLine.Cards.Single(card =>
+                        card.InstanceId == "wire-color-target");
+                    Assert.That(target.Orientation, Is.EqualTo(CardOrientation.Rested));
+                    Assert.That(target.Modifiers.Single().Expiry,
+                        Is.EqualTo(EffectExpiry.NextActivation));
+                }
+                else
+                {
+                    Assert.That(state.Player(0).Outside.Single().TopInstanceId,
+                        Is.EqualTo("wire-color-target"));
+                }
+            }
+
+            foreach (ulong connection in new[] { 0UL, 5UL })
+            {
+                PlayerSnapshot completed = ReadColorSnapshot(
+                    transport.Snapshots[connection], state,
+                    new PlayerId(connection == 0 ? 0 : 1));
+                Assert.That(completed.AttackStep, Is.EqualTo(AttackStep.None));
+                Assert.That(completed.PendingAttack, Is.Null);
+                Assert.That(completed.PendingTriggerCheck, Is.Null);
+                Assert.That(completed.PendingEffectSession, Is.Null);
+                Assert.That(completed.Players[1].RevealedLife.Cards, Is.Empty);
+                Assert.That(completed.Players[1].Outside.Cards.Single(card =>
+                    card.InstanceId == "wire-color-life").DefinitionId,
+                    Is.EqualTo(triggerId));
+            }
         }
 
         [Test]
@@ -398,6 +539,175 @@ namespace FYP.UA.Networking.Tests
                         StringComparison.OrdinalIgnoreCase), Is.LessThan(0),
                         type.FullName + "." + member.Name);
                 }
+            }
+        }
+
+        private MatchState CreateProductionColorAttack(string triggerId)
+        {
+            // The test assembly cannot reference Assembly-CSharp directly;
+            // load the same database/adapter seam as production acceptance tests.
+            Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp", true);
+            Component database = (Component)databaseType.GetProperty("Instance",
+                BindingFlags.Public | BindingFlags.Static).GetValue(null);
+            if (database == null)
+            {
+                databaseObject = new GameObject("wire-production-color-database");
+                database = databaseObject.AddComponent(databaseType);
+            }
+            Type adapter = Type.GetType(
+                "FYP.UA.Network.Adapters.UACardCatalogAdapter, Assembly-CSharp", true);
+            string[] ids =
+            {
+                triggerId, "UA44BT/EVA-1-075R", "UA44BT/EVA-1-071R",
+                "UA44BT/EVA-1-085R", "UA44BT/EVA-1-037C",
+                "UA44BT/EVA-1-038U", "UA44BT/EVA-1-069C",
+                "UA44BT/EVA-1-073C", "UA44BT/EVA-1-084C"
+            };
+            var catalog = (IReadOnlyDictionary<string, CardDefinition>)adapter
+                .GetMethod("Adapt", new[] { databaseType, typeof(IEnumerable<string>) })
+                .Invoke(null, new object[] { database, ids });
+            Assert.That(catalog.Keys, Is.EquivalentTo(ids.Distinct()));
+            var state = new MatchState("wire-production-color", 4406,
+                new PlayerMatchState(new PlayerId(0)),
+                new PlayerMatchState(new PlayerId(1)))
+            {
+                Phase = UAPhase.Attack
+            };
+            state.Player(0).FrontLine.Add(new CardState("wire-color-attacker",
+                catalog["UA44BT/EVA-1-075R"], new PlayerId(0), CardZone.FrontLine)
+                { Slot = 0 });
+            state.Player(0).FrontLine.Add(new CardState("wire-color-target",
+                catalog[triggerId == "UA44BT/EVA-1-017R"
+                    ? "UA44BT/EVA-1-071R" : "UA44BT/EVA-1-085R"],
+                new PlayerId(0), CardZone.FrontLine) { Slot = 1 });
+            state.Player(1).Life.Add(new CardState("wire-color-life",
+                catalog[triggerId], new PlayerId(1), CardZone.Life));
+            state.Player(1).Life.Add(new CardState("wire-hidden-defender-life",
+                catalog["UA44BT/EVA-1-073C"], new PlayerId(1), CardZone.Life));
+            state.Player(0).Life.Add(new CardState("wire-hidden-attacker-life",
+                catalog["UA44BT/EVA-1-038U"], new PlayerId(0), CardZone.Life));
+            state.Player(0).Hand.Add(new CardState("wire-hidden-attacker-hand",
+                catalog["UA44BT/EVA-1-069C"], new PlayerId(0), CardZone.Hand));
+            state.Player(1).Hand.Add(new CardState("wire-hidden-defender-hand",
+                catalog["UA44BT/EVA-1-084C"], new PlayerId(1), CardZone.Hand));
+            if (triggerId == "UA44BT/EVA-1-039SR")
+            {
+                state.Player(1).Outside.Add(new CardState("wire-purple-outside",
+                    catalog["UA44BT/EVA-1-037C"], new PlayerId(1), CardZone.Outside));
+                state.Player(1).Removed.Add(new CardState("wire-purple-removed",
+                    catalog["UA44BT/EVA-1-037C"], new PlayerId(1), CardZone.Removed));
+            }
+            return state;
+        }
+
+        private static void SendColorCommand(ColorTriggerTransport transport,
+            MatchState state, ulong clientId, MatchCommand command)
+        {
+            long revision = state.Revision;
+            transport.ReceiveCommand(clientId, NetworkDtoMapper.SerializeCommand(
+                new MatchCommandEnvelope(state.MatchId, "color-wire-" + revision,
+                    revision, command)));
+            Assert.That(transport.Rejections, Is.Empty, command.GetType().Name);
+            Assert.That(state.Revision, Is.EqualTo(revision + 1),
+                command.GetType().Name);
+        }
+
+        private static PlayerSnapshot ReadColorSnapshot(byte[] payload,
+            MatchState state, PlayerId viewer)
+        {
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                out PlayerSnapshot restored, out IReadOnlyList<MatchEvent> events),
+                Is.True);
+            CollectionAssert.AreEqual(payload, NetworkDtoMapper.SerializeSnapshot(
+                restored, viewer, events));
+            Assert.That(restored.Revision, Is.EqualTo(state.Revision));
+            Assert.That(SnapshotPrivacyScanner.Scan(restored, state, viewer), Is.Empty);
+            string json = Encoding.UTF8.GetString(payload);
+            foreach (CardState hidden in state.Players.SelectMany(player => player.Life)
+                .Concat(state.Player(1 - viewer.Value).Hand))
+                Assert.That(json, Does.Not.Contain(hidden.TopInstanceId));
+            Assert.That(restored.Players.SelectMany(player => player.Life.Cards)
+                .Concat(restored.Players[1 - viewer.Value].Hand.Cards).All(card =>
+                    card.InstanceId == null && card.DefinitionId == null &&
+                    !string.IsNullOrEmpty(card.BackToken)), Is.True);
+
+            EffectSessionSnapshot expected = PlayerSnapshotBuilder.Build(state,
+                viewer).PendingEffectSession;
+            if (expected == null)
+            {
+                Assert.That(restored.PendingEffectSession, Is.Null);
+            }
+            else
+            {
+                EffectSessionSnapshot actual = restored.PendingEffectSession;
+                Assert.That(actual, Is.Not.Null);
+                Assert.That(actual.Id, Is.EqualTo(expected.Id));
+                Assert.That(actual.RuleId, Is.EqualTo(expected.RuleId));
+                Assert.That(actual.SourceInstanceId, Is.EqualTo(expected.SourceInstanceId));
+                Assert.That(actual.Owner, Is.EqualTo(expected.Owner));
+                Assert.That(actual.Step, Is.EqualTo(expected.Step));
+                Assert.That(actual.StepId, Is.EqualTo(expected.StepId));
+                Assert.That(actual.ChoiceKind, Is.EqualTo(expected.ChoiceKind));
+                Assert.That(actual.MinimumSelections, Is.EqualTo(expected.MinimumSelections));
+                Assert.That(actual.MaximumSelections, Is.EqualTo(expected.MaximumSelections));
+                Assert.That(actual.IsOptional, Is.EqualTo(expected.IsOptional));
+                Assert.That(actual.DeadlineUtcTicks, Is.EqualTo(expected.DeadlineUtcTicks));
+                Assert.That(actual.Candidates.Select(candidate =>
+                    (candidate.Token, candidate.DefinitionId, candidate.DisplayText)),
+                    Is.EqualTo(expected.Candidates.Select(candidate =>
+                        (candidate.Token, candidate.DefinitionId, candidate.DisplayText))));
+                Assert.That(actual.Candidates.All(candidate =>
+                    candidate.Token.StartsWith("ct_", StringComparison.Ordinal)), Is.True);
+            }
+            return restored;
+        }
+
+        private sealed class ColorTriggerTransport : IUALanTransport
+        {
+            public ulong ServerClientId => 0;
+            public bool IsHost { get; private set; }
+            public bool IsClient => IsHost;
+            public Dictionary<ulong, byte[]> Snapshots { get; } =
+                new Dictionary<ulong, byte[]>();
+            public List<byte[]> Rejections { get; } = new List<byte[]>();
+            public List<(ulong ClientId, UAReconnectMessage Message)> ReconnectMessages
+                { get; } = new List<(ulong, UAReconnectMessage)>();
+            public event Action<ulong> ClientConnected;
+            public event Action<ulong> ClientDisconnected;
+            public event Action<ulong, byte[]> CommandReceived;
+            public event Action<ulong, byte[]> SnapshotReceived { add { } remove { } }
+            public event Action<ulong, byte[]> RejectionReceived { add { } remove { } }
+            public event Action<ulong, UAReconnectMessage> ReconnectMessageReceived;
+
+            public bool StartHost(ushort port) => IsHost = port != 0;
+            public bool StartClient(string address, ushort port) => false;
+            public bool SendCommandToServer(byte[] payload) => false;
+            public void SendSnapshot(ulong clientId, byte[] payload) =>
+                Snapshots[clientId] = payload;
+            public void SendRejection(ulong clientId, byte[] payload) =>
+                Rejections.Add(payload);
+            public bool SendReconnectToServer(UAReconnectMessage message) => false;
+            public bool SendReconnect(ulong clientId, UAReconnectMessage message)
+            {
+                ReconnectMessages.Add((clientId, RoundTripReconnect(message)));
+                return true;
+            }
+            public bool RestartClient() => false;
+            public void DisconnectClient(ulong clientId) => Disconnect(clientId);
+            public void Connect(ulong clientId) => ClientConnected?.Invoke(clientId);
+            public void Disconnect(ulong clientId) => ClientDisconnected?.Invoke(clientId);
+            public void ReceiveCommand(ulong clientId, byte[] payload) =>
+                CommandReceived?.Invoke(clientId, payload);
+            public void ReceiveReconnect(ulong clientId, UAReconnectMessage message) =>
+                ReconnectMessageReceived?.Invoke(clientId, RoundTripReconnect(message));
+            public void Dispose() { }
+
+            private static UAReconnectMessage RoundTripReconnect(UAReconnectMessage message)
+            {
+                Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                    UAReconnectMessageCodec.Serialize(message),
+                    out UAReconnectMessage restored), Is.True);
+                return restored;
             }
         }
 

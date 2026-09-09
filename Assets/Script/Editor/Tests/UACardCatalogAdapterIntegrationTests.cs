@@ -10,6 +10,10 @@ namespace FYP.UA.EditorTests
 {
     public sealed class UACardCatalogAdapterIntegrationTests
     {
+        private const string YellowColor = "UA44BT/EVA-1-017R";
+        private const string PurpleColor = "UA44BT/EVA-1-039SR";
+        private const string RedColor = "UA44BT/EVA-1-075R";
+        private const string PurpleCharacter = "UA44BT/EVA-1-037C";
         private GameObject databaseObject;
 
         [TearDown]
@@ -483,6 +487,9 @@ namespace FYP.UA.EditorTests
                 deck.Catalog["UA44BT/EVA-1-069C"], new PlayerId(1),
                 CardZone.Outside);
             state.Player(1).Outside.Add(rei);
+            state.Player(1).Life.Add(new CardState("production-105-life",
+                deck.Catalog["UA44BT/EVA-1-069C"], new PlayerId(1),
+                CardZone.Life));
             CardState attacker = state.Player(0).FrontLine.Single();
             CardState blocker = state.Player(1).FrontLine.Single();
 
@@ -490,6 +497,7 @@ namespace FYP.UA.EditorTests
                 "production-105-attack",
                 new DeclareAttackCommand(attacker.TopInstanceId)).Accepted,
                 Is.True);
+            ReserveProductionLifeAndBeginBlock(state, "production-105");
             Assert.That(ProcessAs(state, new PlayerId(1),
                 "production-105-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
@@ -552,14 +560,17 @@ namespace FYP.UA.EditorTests
                 "production-079-attack",
                 new DeclareAttackCommand(impactAttacker.TopInstanceId))
                 .Accepted, Is.True);
+            ReserveProductionLifeAndBeginBlock(impact, "production-079");
             Assert.That(ProcessAs(impact, new PlayerId(1),
                 "production-079-block",
                 new DeclareBlockCommand(impactBlocker.TopInstanceId))
                 .Accepted, Is.True);
             Assert.That(impact.Player(1).FrontLine, Is.Empty,
                 "zero attached cards grants the production 079 its BP bonus");
-            Assert.That(impact.PendingEffectSession.RequiredSelectionCount,
+            Assert.That(impact.PendingAttack.EffectiveImpactTargetCount,
                 Is.EqualTo(3));
+            Assert.That(impact.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(2), "One Life was already reserved before blocking.");
 
             MatchState grouping = CreateMainPhaseMatch(deck);
             PlayerMatchState owner = grouping.Player(0);
@@ -616,6 +627,229 @@ namespace FYP.UA.EditorTests
                 })).Accepted, Is.True);
             Assert.That(owner.FrontLine.Single().FaceDownCards,
                 Has.Count.EqualTo(2));
+        }
+
+        // Official Color effects, Q85 and full-line replacement: see
+        // docs/research/2026-09-08-union-arena-trigger-rules.md.
+        [TestCase(YellowColor, UAColor.Yellow, "UA44BT/EVA-1-071R")]
+        [TestCase(RedColor, UAColor.Red, "UA44BT/EVA-1-085R")]
+        public void ProductionRemovalColorCompletesRealAttackChain(
+            string triggerId, UAColor color, string targetId)
+        {
+            EvaRedDeckDefinition deck = LoadProductionTriggerDeck();
+            MatchState state = CreateColorAttackMatch(deck, triggerId);
+            AddProductionLineCard(state.Player(0), deck, targetId,
+                CardZone.FrontLine);
+            string targetInstanceId = state.Player(0).FrontLine.Last()
+                .TopInstanceId;
+            Assert.That(deck.Catalog[triggerId].Colors,
+                Is.EqualTo(new[] { color }));
+
+            EffectSessionSnapshot target = OpenProductionColorTrigger(state);
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.ColorTriggerTarget));
+            string token = target.Candidates.Single(candidate =>
+                candidate.DefinitionId == targetId).Token;
+            CommandResult resolved = ProcessAs(state, new PlayerId(1),
+                "production-color-target", new ResolveTriggerTargetCommand(
+                    target.Id, token));
+            Assert.That(resolved.Accepted, Is.True, resolved.Reason.ToString());
+
+            PlayerMatchState opponent = state.Player(0);
+            if (color == UAColor.Yellow)
+            {
+                CardState rested = opponent.FrontLine.Single(card =>
+                    card.TopInstanceId == targetInstanceId);
+                Assert.That(rested.Orientation,
+                    Is.EqualTo(CardOrientation.Rested));
+                Assert.That(rested.Modifiers.Single().Expiry,
+                    Is.EqualTo(EffectExpiry.NextActivation));
+                Assert.That(rested.Modifiers.Single().Id,
+                    Is.EqualTo(target.Id + ":prevent-active"));
+                Assert.That(opponent.Outside, Is.Empty);
+            }
+            else
+            {
+                Assert.That(opponent.FrontLine.Select(card =>
+                    card.TopInstanceId), Does.Not.Contain(targetInstanceId));
+                Assert.That(opponent.Outside.Single().TopInstanceId,
+                    Is.EqualTo(targetInstanceId));
+                Assert.That(opponent.Outside.Single().Zone,
+                    Is.EqualTo(CardZone.Outside));
+                Assert.That(opponent.Removed, Is.Empty);
+            }
+            AssertProductionTriggerComplete(state, triggerId);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ProductionPurpleCompletesRealAttackFromOutsideToFront(
+            bool fullFront)
+        {
+            EvaRedDeckDefinition deck = LoadProductionTriggerDeck();
+            MatchState state = CreateColorAttackMatch(deck, PurpleColor);
+            PlayerMatchState defender = state.Player(1);
+            defender.Outside.Add(new CardState("production-purple-candidate",
+                deck.Catalog[PurpleCharacter], defender.Id, CardZone.Outside));
+            defender.Removed.Add(new CardState("production-purple-removed",
+                deck.Catalog[PurpleCharacter], defender.Id, CardZone.Removed));
+            defender.Outside.Add(new CardState("production-purple-wrong-color",
+                deck.Catalog["UA44BT/EVA-1-069C"], defender.Id,
+                CardZone.Outside));
+            if (fullFront)
+            {
+                for (int index = 0; index < 4; index++)
+                {
+                    AddProductionLineCard(defender, deck,
+                        "UA44BT/EVA-1-069C", CardZone.FrontLine);
+                    defender.FrontLine.Last().Orientation = CardOrientation.Rested;
+                }
+            }
+            int apBefore = defender.AvailableActionPoints;
+            string replacementId = fullFront
+                ? defender.FrontLine[0].TopInstanceId : null;
+
+            EffectSessionSnapshot choice = OpenProductionColorTrigger(state);
+            Assert.That(choice.RuleId, Is.EqualTo("system.trigger.color.purple"));
+            Assert.That(choice.Candidates.Select(candidate => candidate.DefinitionId),
+                Is.EqualTo(new[] { PurpleCharacter }));
+            Assert.That(choice.SourceInstanceId, Is.EqualTo("production-color-life"));
+            Assert.That(state.Player(1).RevealedLife.Single().DefinitionId,
+                Is.EqualTo(PurpleColor),
+                "The Trigger source remains revealed, outside its own candidate pool.");
+            CommandResult played = ProcessAs(state, new PlayerId(1),
+                "production-purple-play", new ChooseCardsCommand(choice.Id,
+                    new[] { choice.Candidates.Single().Token }));
+            Assert.That(played.Accepted, Is.True, played.Reason.ToString());
+            if (fullFront)
+            {
+                EffectSessionSnapshot replacement = PlayerSnapshotBuilder.Build(
+                    state, new PlayerId(1)).PendingEffectSession;
+                Assert.That(replacement.RuleId,
+                    Is.EqualTo("system.trigger.color.replace.front"));
+                Assert.That(state.Player(1).RevealedLife.Single().DefinitionId,
+                    Is.EqualTo(PurpleColor));
+                CommandResult replaced = ProcessAs(state, new PlayerId(1),
+                    "production-purple-replace", new ChooseCardsCommand(
+                        replacement.Id, new[] { replacement.Candidates[0].Token }));
+                Assert.That(replaced.Accepted, Is.True, replaced.Reason.ToString());
+            }
+
+            defender = state.Player(1);
+            CardState deployed = defender.FrontLine.Single(card =>
+                card.DefinitionId == PurpleCharacter);
+            Assert.That(deployed.TopInstanceId,
+                Is.EqualTo("production-purple-candidate"));
+            Assert.That(deployed.Orientation, Is.EqualTo(CardOrientation.Active));
+            Assert.That(deployed.Slot, Is.Zero);
+            Assert.That(defender.FrontLine, Has.Count.EqualTo(fullFront ? 4 : 1));
+            Assert.That(defender.EnergyLine, Is.Empty);
+            Assert.That(defender.AvailableActionPoints, Is.EqualTo(apBefore));
+            Assert.That(defender.Removed.Select(card => card.TopInstanceId),
+                Is.EquivalentTo(fullFront
+                    ? new[] { "production-purple-removed", replacementId }
+                    : new[] { "production-purple-removed" }));
+            Assert.That(defender.Outside.Select(card => card.TopInstanceId),
+                Is.EquivalentTo(new[]
+                {
+                    "production-purple-wrong-color", "production-color-life"
+                }));
+            AssertProductionTriggerComplete(state, PurpleColor);
+        }
+
+        private EvaRedDeckDefinition LoadProductionTriggerDeck()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            return new EvaRedDeckDefinition(deck.CardIds,
+                UACardCatalogAdapter.Adapt(
+                    databaseObject.GetComponent<UACardDatabase>(),
+                    deck.CardIds.Concat(new[]
+                    {
+                        YellowColor, PurpleColor, RedColor, PurpleCharacter
+                    })), deck.Sha256);
+        }
+
+        private static MatchState CreateColorAttackMatch(
+            EvaRedDeckDefinition deck, string triggerId)
+        {
+            MatchState state = CreateMainPhaseMatch(deck);
+            ClearZones(state.Player(0));
+            ClearZones(state.Player(1));
+            SetMatchProperty(state, nameof(MatchState.Phase),
+                FYP.UA.MatchCore.UAPhase.Attack);
+            AddProductionLineCard(state.Player(0), deck, RedColor,
+                CardZone.FrontLine);
+            PlayerMatchState defender = state.Player(1);
+            defender.Life.Add(new CardState("production-color-life",
+                deck.Catalog[triggerId], defender.Id, CardZone.Life));
+            defender.Life.Add(new CardState("production-color-unselected-life",
+                deck.Catalog["UA44BT/EVA-1-069C"], defender.Id, CardZone.Life));
+            return state;
+        }
+
+        private static void ReserveProductionLifeAndBeginBlock(
+            MatchState state, string actionPrefix)
+        {
+            EffectSessionSnapshot life = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0)).PendingEffectSession;
+            CommandResult reserved = ProcessAs(state, new PlayerId(0),
+                actionPrefix + "-reserve", new SelectLifeCardsCommand(life.Id,
+                    new[] { life.Candidates[0].Token }));
+            Assert.That(reserved.Accepted, Is.True, reserved.Reason.ToString());
+            CommandResult beginBlock = ProcessAs(state, new PlayerId(1),
+                actionPrefix + "-begin-block", new BeginBlockSelectionCommand());
+            Assert.That(beginBlock.Accepted, Is.True, beginBlock.Reason.ToString());
+        }
+
+        private static EffectSessionSnapshot OpenProductionColorTrigger(
+            MatchState state)
+        {
+            CommandResult attack = ProcessAs(state, new PlayerId(0),
+                "production-color-attack", new DeclareAttackCommand(
+                    state.Player(0).FrontLine[0].TopInstanceId));
+            Assert.That(attack.Accepted, Is.True, attack.Reason.ToString());
+            EffectSessionSnapshot life = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0)).PendingEffectSession;
+            Assert.That(life.Candidates.All(candidate =>
+                string.IsNullOrEmpty(candidate.DefinitionId)), Is.True);
+            CommandResult selected = ProcessAs(state, new PlayerId(0),
+                "production-color-select-life", new SelectLifeCardsCommand(
+                    life.Id, new[] { life.Candidates[0].Token }));
+            Assert.That(selected.Accepted, Is.True, selected.Reason.ToString());
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+            {
+                Assert.That(ProcessAs(state, new PlayerId(1),
+                    "production-color-pass-block", new PassBlockCommand())
+                    .Accepted, Is.True);
+            }
+            Assert.That(state.PendingAttack.BlockerInstanceId, Is.Null);
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
+            Assert.That(state.Player(1).RevealedLife.Single().TopInstanceId,
+                Is.EqualTo("production-color-life"));
+            EffectSessionSnapshot order = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(1)).PendingEffectSession;
+            CommandResult ordered = ProcessAs(state, new PlayerId(1),
+                "production-color-order", new OrderLifeTriggersCommand(
+                    order.Id, new[] { order.Candidates.Single().Token }));
+            Assert.That(ordered.Accepted, Is.True, ordered.Reason.ToString());
+            Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
+                Is.EqualTo("production-color-life"));
+            return PlayerSnapshotBuilder.Build(state, new PlayerId(1))
+                .PendingEffectSession;
+        }
+
+        private static void AssertProductionTriggerComplete(
+            MatchState state, string triggerId)
+        {
+            Assert.That(state.Player(1).Outside.Single(card =>
+                card.TopInstanceId == "production-color-life").DefinitionId,
+                Is.EqualTo(triggerId));
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingTriggerCheck, Is.Null);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
         }
 
         private EvaRedDeckDefinition LoadProductionDeck()

@@ -1005,6 +1005,12 @@ namespace FYP.UA.MatchCore
             }
 
             PlayerMatchState damaged = state.Player(trigger.DamagedPlayer);
+            bool currentTriggerIsRevealed =
+                string.IsNullOrEmpty(trigger.CurrentTriggerInstanceId) ||
+                damaged.RevealedLife.Any(card => string.Equals(
+                    card.TopInstanceId,
+                    trigger.CurrentTriggerInstanceId,
+                    StringComparison.Ordinal));
             if (trigger.DamageSourcePlayer != attack.AttackingPlayer ||
                 trigger.DamagedPlayer != attack.DefendingPlayer ||
                 trigger.RevealedInstanceIds.Count == 0 ||
@@ -1016,10 +1022,9 @@ namespace FYP.UA.MatchCore
                     !trigger.RevealedInstanceIds.Contains(
                         id,
                         StringComparer.Ordinal)) ||
-                (!string.IsNullOrEmpty(trigger.CurrentTriggerInstanceId) &&
-                    damaged.RevealedLife.All(card =>
-                        card.TopInstanceId !=
-                            trigger.CurrentTriggerInstanceId)) ||
+                (!currentTriggerIsRevealed &&
+                    !IsSuspendedRaidWhenPlayed(
+                        state, damaged, trigger)) ||
                 trigger.NextTriggerIndex < 0 ||
                 trigger.NextTriggerIndex >
                     trigger.OrderedTriggerInstanceIds.Count)
@@ -1027,6 +1032,30 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "Trigger Check state is not canonical.");
             }
+        }
+
+        private static bool IsSuspendedRaidWhenPlayed(
+            MatchState state,
+            PlayerMatchState damaged,
+            TriggerCheckState trigger)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            string currentId = trigger.CurrentTriggerInstanceId;
+            return session != null && session.Kind == EffectSessionKind.Generic &&
+                session.IsDeclarative && session.Owner == trigger.DamagedPlayer &&
+                string.Equals(session.SourceInstanceId, currentId,
+                    StringComparison.Ordinal) &&
+                trigger.NextTriggerIndex <
+                    trigger.OrderedTriggerInstanceIds.Count &&
+                string.Equals(
+                    trigger.OrderedTriggerInstanceIds[
+                        trigger.NextTriggerIndex],
+                    currentId,
+                    StringComparison.Ordinal) &&
+                damaged.FrontLine.Concat(damaged.EnergyLine).Any(card =>
+                    card.RaidStack.Count == 2 &&
+                    string.Equals(card.TopInstanceId, currentId,
+                        StringComparison.Ordinal));
         }
 
         private static bool IsAttackEndSystemRule(string ruleId)

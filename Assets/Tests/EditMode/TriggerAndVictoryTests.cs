@@ -382,6 +382,95 @@ namespace FYP.UA.MatchCore.Tests
                 Has.None.EqualTo(raidId));
         }
 
+        [Test]
+        public void RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(
+                state,
+                cardId: "UAPR/EVA-1-079UR");
+            const string targetId = "raid-when-played-base";
+            AddNamedFrontCharacter(
+                state, 1, "raid-when-played-base", "綾波 レイ");
+            AddColorCard(
+                state,
+                1,
+                "raid-when-played-rei",
+                CardZone.Outside,
+                UAColor.Red,
+                1,
+                1,
+                name: "綾波 レイ");
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+
+            CommandResult resolved = Process(
+                state,
+                new PlayerId(1),
+                "raid-when-played",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    raid.TokenMatching(value =>
+                        value.StartsWith("1|") &&
+                        value.Contains(targetId))));
+
+            Assert.That(resolved.Accepted, Is.True,
+                resolved.Reason.ToString());
+            Assert.That(state.PendingEffectSession, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.079.on-play.attach"));
+            CardState fieldCard = state.Player(1).FrontLine.Single();
+            Assert.That(fieldCard.RaidStack.Select(layer => layer.InstanceId),
+                Is.EqualTo(new[] { targetId, raidId }));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Not.Contain(raidId));
+            Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
+                Is.EqualTo(raidId));
+
+            MatchState mismatchedSession = state.DeepClone();
+            mismatchedSession.PendingEffectSession = new EffectSessionState(
+                mismatchedSession.PendingEffectSession.Id,
+                new PlayerId(1),
+                1,
+                new[] { "raid-when-played-rei" });
+            Assert.Throws<System.InvalidOperationException>(() =>
+                MatchStateInvariantValidator.AssertValid(mismatchedSession),
+                "an unrelated session cannot excuse a missing Trigger source");
+
+            EffectSessionState whenPlayed = state.PendingEffectSession;
+            CommandResult completed = Process(
+                state,
+                new PlayerId(1),
+                "raid-when-played-complete",
+                new CancelOptionalChoiceCommand(whenPlayed.Id));
+
+            Assert.That(completed.Accepted, Is.True,
+                completed.Reason.ToString());
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingTriggerCheck, Is.Null);
+            fieldCard = state.Player(1).FrontLine.Single();
+            Assert.That(fieldCard.RaidStack.Select(layer => layer.InstanceId),
+                Is.EqualTo(new[] { targetId, raidId }));
+        }
+
+        [Test]
+        public void NestedResumeRejectsMissingTriggerOutsideRaidStack()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(state);
+            OpenRaidTriggerSession(state, raidId);
+            PlayerMatchState player = state.Player(1);
+            CardState trigger = player.RevealedLife.Single();
+            player.RevealedLife.Remove(trigger);
+            trigger.Zone = CardZone.Outside;
+            player.Outside.Add(trigger);
+            state.PendingEffectSession = null;
+
+            RuleResult result = UATriggerEngine.ResumeAfterNestedEffect(state);
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
+        }
+
         [TestCase(TriggerKind.Get)]
         [TestCase(TriggerKind.Draw)]
         public void ImmediateTriggerKindsResolveWithoutCallbacks(
@@ -1318,7 +1407,8 @@ namespace FYP.UA.MatchCore.Tests
             int energy,
             CardType cardType = CardType.Character,
             string cardId = null,
-            string generatedEnergy = null)
+            string generatedEnergy = null,
+            string name = "")
         {
             string symbol = color == UAColor.Purple ? "紫" :
                 color == UAColor.Green ? "緑" : "赤";
@@ -1337,7 +1427,8 @@ namespace FYP.UA.MatchCore.Tests
                 string.Empty,
                 string.Empty,
                 TriggerKind.None,
-                string.Empty);
+                string.Empty,
+                name: name);
             PlayerMatchState player = state.Player(playerIndex);
             var card = new CardState(instanceId, definition, player.Id, zone)
             {
@@ -1584,12 +1675,13 @@ namespace FYP.UA.MatchCore.Tests
 
         private static string ReplaceLifeWithRaidTrigger(
             MatchState state,
-            EnergyRequirement requiredEnergy = null)
+            EnergyRequirement requiredEnergy = null,
+            string cardId = "TEST/RAID-TRIGGER")
         {
             PlayerMatchState player = state.Player(1);
             player.Life.Clear();
             var definition = new CardDefinition(
-                "TEST/RAID-TRIGGER",
+                cardId,
                 CardType.Character,
                 4000,
                 1,

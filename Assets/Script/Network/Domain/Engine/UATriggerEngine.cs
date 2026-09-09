@@ -340,7 +340,7 @@ namespace FYP.UA.MatchCore
                 player.RevealedLife.Remove(triggerCard);
                 target.Modifiers.Clear();
                 target.AddRaidLayer(triggerCard);
-                target.Orientation = CardOrientation.Active;
+                UAActivationEngine.TryActivate(target);
                 if (moveToFront)
                 {
                     player.EnergyLine.Remove(target);
@@ -348,6 +348,14 @@ namespace FYP.UA.MatchCore
                     player.FrontLine.Add(target);
                     NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
                     NormalizeLine(player.FrontLine, CardZone.FrontLine);
+                }
+
+                state.PendingEffectSession = null;
+                RuleResult played = EvaRedRuleRegistry.Shared.OnPlayed(
+                    state, check.DamagedPlayer, target);
+                if (!played.Accepted || state.PendingEffectSession != null)
+                {
+                    return played;
                 }
             }
             else
@@ -408,7 +416,11 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(state));
             }
 
-            if (CurrentTriggerCard(state) == null)
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (check == null ||
+                string.IsNullOrEmpty(check.CurrentTriggerInstanceId) ||
+                (CurrentTriggerCard(state) == null &&
+                 !CurrentTriggerIsRaidTop(state, check)))
             {
                 return RuleResult.Reject(RejectReason.InvalidState);
             }
@@ -858,6 +870,18 @@ namespace FYP.UA.MatchCore
                         card.TopInstanceId,
                         check.CurrentTriggerInstanceId,
                         StringComparison.Ordinal));
+        }
+
+        private static bool CurrentTriggerIsRaidTop(
+            MatchState state,
+            TriggerCheckState check)
+        {
+            return state.Player(check.DamagedPlayer).FrontLine.Concat(
+                    state.Player(check.DamagedPlayer).EnergyLine)
+                .Any(card => card.RaidStack.Count == 2 && string.Equals(
+                    card.TopInstanceId,
+                    check.CurrentTriggerInstanceId,
+                    StringComparison.Ordinal));
         }
 
         private static IEnumerable<CardState> FriendlyCharacters(

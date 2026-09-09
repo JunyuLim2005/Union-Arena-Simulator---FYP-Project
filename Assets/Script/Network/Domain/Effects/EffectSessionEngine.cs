@@ -114,6 +114,12 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
+            validated = UATriggerEngine.ValidateCardSelection(state, values);
+            if (!validated.Accepted)
+            {
+                return validated;
+            }
+
             return CompleteCurrentStep(state, values);
         }
 

@@ -1156,6 +1156,63 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(new[] { "green-purple-legal" }));
         }
 
+        [TestCase("left-hand")]
+        [TestCase("energy-increased")]
+        public void GreenRejectsStaleCardChoiceWithoutAdvancingSession(
+            string staleKind)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string triggerId = ReplaceLifeWithPlayColorTrigger(
+                state, UAColor.Green);
+            AddColorCard(state, 1, "green-stale-choice", CardZone.Hand,
+                UAColor.Green, 1, 3, CardType.Character,
+                "UA44BT/EVA-1-074U");
+            AddColorCard(state, 1, "green-valid-choice", CardZone.Hand,
+                UAColor.Green, 1, 2);
+            EffectSessionState session = OpenRaidTriggerSession(
+                state, triggerId);
+            string staleToken = session.TokenFor("green-stale-choice");
+            if (staleKind == "left-hand")
+            {
+                CardState moved = state.Player(1).Hand.Single(card =>
+                    card.TopInstanceId == "green-stale-choice");
+                state.Player(1).Hand.Remove(moved);
+                moved.Zone = CardZone.Outside;
+                state.Player(1).Outside.Add(moved);
+            }
+            else
+            {
+                AddColorCard(state, 1, "green-discount-ended",
+                    CardZone.FrontLine, UAColor.Green, 1, 0);
+            }
+            MatchStateInvariantValidator.AssertValid(state);
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult rejected = Process(
+                state,
+                new PlayerId(1),
+                "green-stale-choice-" + staleKind,
+                new ChooseCardsCommand(session.Id, new[] { staleToken }));
+
+            Assert.That(rejected.Accepted, Is.False);
+            Assert.That(rejected.Reason, Is.EqualTo(RejectReason.InvalidTarget));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            Assert.That(state.PendingEffectSession.StepId, Is.EqualTo("card"));
+            Assert.That(state.PendingEffectSession.SelectionsForStep("card"),
+                Is.Empty);
+            Assert.That(state.CompletedEffectSession, Is.Null);
+
+            CommandResult selected = Process(
+                state,
+                new PlayerId(1),
+                "green-reselect-" + staleKind,
+                new ChooseCardsCommand(session.Id,
+                    new[] { session.TokenFor("green-valid-choice") }));
+
+            Assert.That(selected.Accepted, Is.True, selected.Reason.ToString());
+            Assert.That(state.PendingEffectSession.StepId, Is.EqualTo("line"));
+        }
+
         [TestCase("front", CardZone.FrontLine)]
         [TestCase("energy", CardZone.EnergyLine)]
         public void GreenPlaysActiveToSelectedLine(

@@ -370,6 +370,27 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
+        internal static RuleResult ValidateCardSelection(
+            MatchState state,
+            IReadOnlyList<string> selectedInstanceIds)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            if (session.RuleId != GreenPlayRule || session.StepId != "card")
+            {
+                return RuleResult.Accept();
+            }
+
+            // Green commits its card choice before the separate line choice.
+            PlayerMatchState player = state.Player(session.Owner);
+            CardState selected = selectedInstanceIds.Count == 1
+                ? FindStandalone(player, CardZone.Hand, selectedInstanceIds[0])
+                : null;
+            return IsEligibleColorPlayCard(
+                    state, player, selected, UAColor.Green)
+                ? RuleResult.Accept()
+                : RuleResult.Reject(RejectReason.InvalidTarget);
+        }
+
         internal static bool TryResolveCompletedSession(
             MatchState state,
             out RuleResult result)

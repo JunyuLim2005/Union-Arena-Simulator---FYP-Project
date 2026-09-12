@@ -1,6 +1,6 @@
 # UNION ARENA 日本官方 Trigger 规则核对
 
-日期：2026-09-08  
+日期：2026-09-08
 范围：仅核对规则事实，未修改产品代码或 UI。
 
 ## 结论摘要（供实现）
@@ -128,4 +128,3 @@ Q1144 是特殊卡“有条件必须 Raid”的例外裁定：若其文本写明
 - 官方紫色 COLOR 例卡 UA44BT/EVA-1-039：https://www.unionarena-tcg.com/jp/cardlist/detail_iframe.php?card_no=UA44BT%2FEVA-1-039
 - 官方 Raid 例卡 UA44BT/EVA-1-033：https://www.unionarena-tcg.com/jp/cardlist/detail_iframe.php?card_no=UA44BT%2FEVA-1-033
 - 官方 FINAL/GET/DRAW/ACTIVE/SPECIAL 示例（同一产品卡表）：UA44BT/EVA-1-023、EVA-1-005、EVA-1-003、EVA-1-009、EVA-1-020，入口格式：`https://www.unionarena-tcg.com/jp/cardlist/detail_iframe.php?card_no=UA44BT%2FEVA-1-XXX`
-

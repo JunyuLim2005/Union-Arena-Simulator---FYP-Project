@@ -1,7 +1,7 @@
 # Trigger Effects Design
 
-**Date:** 2026-09-08  
-**Branch:** `trigger-effect`  
+**Date:** 2026-09-08
+**Branch:** `trigger-effect`
 **Status:** Approved
 
 ## Goal

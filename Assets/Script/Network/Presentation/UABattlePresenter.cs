@@ -233,6 +233,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
 
         var desired = new HashSet<string>(StringComparer.Ordinal);
+        ResetBoardBpBadges();
         foreach (PlayerStateSnapshot player in snapshot.Players)
             ReconcilePlayer(player, desired);
 
@@ -355,7 +356,31 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (zone == null || root == null)
             return;
         foreach (CardSnapshot card in zone.Cards)
+        {
             ReconcileCard(card, root, desired, liftOnHover, false);
+            if ((card.Zone == CardZone.FrontLine ||
+                 card.Zone == CardZone.EnergyLine) &&
+                card.Slot >= 0 && card.Slot < root.childCount)
+            {
+                UABoardBpBadge.Ensure(root.GetChild(card.Slot))
+                    .Apply(card.PrintedBP, card.CurrentBP);
+            }
+        }
+    }
+
+    private void ResetBoardBpBadges()
+    {
+        foreach (Transform root in new[]
+        {
+            playerFrontLine, playerEnergyLine,
+            opponentFrontLine, opponentEnergyLine
+        })
+        {
+            if (root == null)
+                continue;
+            for (int slot = 0; slot < Mathf.Min(4, root.childCount); slot++)
+                UABoardBpBadge.Ensure(root.GetChild(slot)).Apply(null, null);
+        }
     }
 
     private void ReconcileTopPreview(ZoneSnapshot zone, Transform root,

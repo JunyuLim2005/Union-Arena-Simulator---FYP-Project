@@ -808,6 +808,44 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BoardBpBadgesCoverBothLinesAndResetEmptySlots()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            CardSnapshot equal = Card("bp-equal", "BP/EQUAL", null, 0,
+                CardZone.FrontLine, 0, printedBP: 2500, currentBP: 2500);
+            CardSnapshot increased = Card("bp-up", "BP/UP", null, 0,
+                CardZone.EnergyLine, 1, printedBP: 2500, currentBP: 5500);
+            CardSnapshot decreased = Card("bp-down", "BP/DOWN", null, 1,
+                CardZone.FrontLine, 2, CardOrientation.Rested,
+                printedBP: 4000, currentBP: 3000);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(equal), energy: Zone(increased)),
+                Player(1, front: Zone(decreased))));
+
+            Assert.That(fixture.LineRoots().Sum(root => root
+                .GetComponentsInChildren<UABoardBpBadge>(true).Length),
+                Is.EqualTo(16));
+            AssertBadge(fixture.PlayerFront, 0, "2500",
+                UABoardBpBadge.EqualColor);
+            AssertBadge(fixture.PlayerEnergy, 1, "5500",
+                UABoardBpBadge.IncreasedColor);
+            AssertBadge(fixture.OpponentFront, 2, "3000",
+                UABoardBpBadge.DecreasedColor);
+            AssertBadge(fixture.OpponentEnergy, 0, "-",
+                UABoardBpBadge.NeutralColor);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0), Player(1)));
+
+            foreach (Transform root in fixture.LineRoots())
+            foreach (UABoardBpBadge badge in root
+                .GetComponentsInChildren<UABoardBpBadge>(true))
+                Assert.That(badge.GetComponentInChildren<TMP_Text>().text,
+                    Is.EqualTo("-"));
+        }
+
+        [Test]
         public void RedrawOfOpponentDoesNotRecycleLocalHandVisuals()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -4000,6 +4038,19 @@ namespace FYP.UA.Networking.Tests
                 $"Expected {safeKey} below {root.name}.");
         }
 
+        private static void AssertBadge(Transform root, int slot,
+            string text, Color color)
+        {
+            UABoardBpBadge badge = root.GetChild(slot)
+                .GetComponentInChildren<UABoardBpBadge>(true);
+            Assert.That(badge, Is.Not.Null);
+            TMP_Text label = badge.GetComponentInChildren<TMP_Text>(true);
+            Assert.That(label.text, Is.EqualTo(text));
+            Assert.That(label.color, Is.EqualTo(color));
+            Assert.That(badge.transform.localRotation,
+                Is.EqualTo(Quaternion.identity));
+        }
+
         private static int ActiveHandVisuals(Transform root, string prefix)
         {
             return root.GetComponentsInChildren<Transform>(true)
@@ -4116,12 +4167,13 @@ namespace FYP.UA.Networking.Tests
             string backToken, int owner, CardZone zone, int slot,
             CardOrientation orientation = CardOrientation.Active,
             IEnumerable<CardLayerSnapshot> raid = null,
-            IEnumerable<CardLayerSnapshot> attachments = null)
+            IEnumerable<CardLayerSnapshot> attachments = null,
+            int? printedBP = null, int? currentBP = null)
         {
             return new CardSnapshot(instanceId, definitionId, backToken,
                 new PlayerId(owner), new PlayerId(owner), zone, slot,
                 orientation, raid != null, raid, attachments,
-                Array.Empty<CardModifierSnapshot>());
+                Array.Empty<CardModifierSnapshot>(), printedBP, currentBP);
         }
 
         private static PlayerStateSnapshot Player(int id, int maxAp = 3,
@@ -4491,6 +4543,14 @@ namespace FYP.UA.Networking.Tests
             public Text OpponentAp;
             public Text Status;
             public Text EventLog;
+
+            public IEnumerable<Transform> LineRoots()
+            {
+                yield return PlayerFront;
+                yield return PlayerEnergy;
+                yield return OpponentFront;
+                yield return OpponentEnergy;
+            }
 
             public IEnumerable<(string, object)> Bindings()
             {

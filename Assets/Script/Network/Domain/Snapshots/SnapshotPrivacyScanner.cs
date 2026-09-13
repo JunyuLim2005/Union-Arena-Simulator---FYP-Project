@@ -67,6 +67,7 @@ namespace FYP.UA.MatchCore
             {
                 ValidatePlayer(
                     snapshot.Players[index],
+                    state,
                     state.Player(index),
                     viewer,
                     tokens,
@@ -220,6 +221,7 @@ namespace FYP.UA.MatchCore
 
         private static void ValidatePlayer(
             PlayerStateSnapshot snapshot,
+            MatchState match,
             PlayerMatchState state,
             PlayerId viewer,
             ISet<string> tokens,
@@ -235,20 +237,20 @@ namespace FYP.UA.MatchCore
             }
 
             ValidateDeck(snapshot.Deck, state.Deck, root + ".Deck", violations);
-            ValidateZone(snapshot.Hand, state.Hand, root + ".Hand",
+            ValidateZone(snapshot.Hand, match, state.Hand, root + ".Hand",
                 state.Id == viewer, false, viewer, tokens, violations);
-            ValidateZone(snapshot.Life, state.Life, root + ".Life",
+            ValidateZone(snapshot.Life, match, state.Life, root + ".Life",
                 false, false, viewer, tokens, violations);
-            ValidateZone(snapshot.RevealedLife, state.RevealedLife,
+            ValidateZone(snapshot.RevealedLife, match, state.RevealedLife,
                 root + ".RevealedLife", true, false, viewer, tokens,
                 violations);
-            ValidateZone(snapshot.FrontLine, state.FrontLine,
+            ValidateZone(snapshot.FrontLine, match, state.FrontLine,
                 root + ".FrontLine", true, true, viewer, tokens, violations);
-            ValidateZone(snapshot.EnergyLine, state.EnergyLine,
+            ValidateZone(snapshot.EnergyLine, match, state.EnergyLine,
                 root + ".EnergyLine", true, true, viewer, tokens, violations);
-            ValidateZone(snapshot.Outside, state.Outside, root + ".Outside",
+            ValidateZone(snapshot.Outside, match, state.Outside, root + ".Outside",
                 true, false, viewer, tokens, violations);
-            ValidateZone(snapshot.Removed, state.Removed, root + ".Removed",
+            ValidateZone(snapshot.Removed, match, state.Removed, root + ".Removed",
                 true, false, viewer, tokens, violations);
         }
 
@@ -274,6 +276,7 @@ namespace FYP.UA.MatchCore
 
         private static void ValidateZone(
             ZoneSnapshot snapshot,
+            MatchState match,
             IReadOnlyList<CardState> state,
             string path,
             bool identityVisible,
@@ -297,7 +300,8 @@ namespace FYP.UA.MatchCore
                 if (identityVisible)
                 {
                     ValidateVisibleCard(
-                        card, authoritative, cardPath, violations);
+                        card, match, authoritative, includeAttachments,
+                        cardPath, violations);
                 }
                 else
                 {
@@ -330,10 +334,19 @@ namespace FYP.UA.MatchCore
 
         private static void ValidateVisibleCard(
             CardSnapshot snapshot,
+            MatchState match,
             CardState state,
+            bool fieldZone,
             string path,
             ICollection<PrivacyViolation> violations)
         {
+            int? printedBP = fieldZone &&
+                state.TopDefinition.CardType == CardType.Character
+                ? state.TopDefinition.BP
+                : (int?)null;
+            int? currentBP = printedBP.HasValue
+                ? EvaRedRuleRegistry.Shared.CurrentBp(match, state)
+                : (int?)null;
             if (!string.Equals(snapshot.InstanceId, state.TopInstanceId,
                     StringComparison.Ordinal) ||
                 !string.Equals(snapshot.DefinitionId,
@@ -342,6 +355,8 @@ namespace FYP.UA.MatchCore
                 snapshot.Zone != state.Zone ||
                 snapshot.Slot != state.Slot ||
                 snapshot.Orientation != state.Orientation ||
+                snapshot.PrintedBP != printedBP ||
+                snapshot.CurrentBP != currentBP ||
                 snapshot.RaidLayers.Count != state.RaidStack.Count)
             {
                 AddMismatch(violations, path, "Public card differs.");

@@ -173,6 +173,25 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PrivacyScannerRejectsBpThatDiffersFromAuthority()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayRuleFixture.AddFront(state.Player(0), "snapshot-bp-tamper",
+                new CardDefinition("TEST/BP-TAMPER", CardType.Character,
+                    2500, 1, EnergyRequirement.None, EnergyRequirement.None,
+                    "-", "-", TriggerKind.None, string.Empty));
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            SetBackingField(snapshot.Players[0].FrontLine.Cards.Single(),
+                "CurrentBP", 9999);
+
+            Assert.That(SnapshotPrivacyScanner.Scan(
+                    snapshot, state, new PlayerId(1))
+                .Select(item => item.Code),
+                Does.Contain(PrivacyViolationCode.SnapshotStateMismatch));
+        }
+
+        [Test]
         public void BothViewersSeeOnlyTheirOwnHandIdentities()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();

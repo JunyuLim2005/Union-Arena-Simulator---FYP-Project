@@ -216,7 +216,9 @@ namespace FYP.UA.MatchCore
             bool raidAbilitiesEnabled,
             IEnumerable<CardLayerSnapshot> raidLayers,
             IEnumerable<CardLayerSnapshot> faceDownAttachments,
-            IEnumerable<CardModifierSnapshot> modifiers)
+            IEnumerable<CardModifierSnapshot> modifiers,
+            int? printedBP = null,
+            int? currentBP = null)
         {
             InstanceId = instanceId;
             DefinitionId = definitionId;
@@ -234,6 +236,8 @@ namespace FYP.UA.MatchCore
                     Enumerable.Empty<CardLayerSnapshot>()).ToArray());
             Modifiers = new ReadOnlyCollection<CardModifierSnapshot>(
                 (modifiers ?? Enumerable.Empty<CardModifierSnapshot>()).ToArray());
+            PrintedBP = printedBP;
+            CurrentBP = currentBP;
         }
 
         public string InstanceId { get; }
@@ -259,6 +263,10 @@ namespace FYP.UA.MatchCore
         public IReadOnlyList<CardLayerSnapshot> FaceDownAttachments { get; }
 
         public IReadOnlyList<CardModifierSnapshot> Modifiers { get; }
+
+        public int? PrintedBP { get; }
+
+        public int? CurrentBP { get; }
     }
 
     public sealed class CardLayerSnapshot

@@ -137,6 +137,42 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void PublicFieldSnapshotsExposePrintedAndCurrentBpForBothViewers()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            var characterDefinition = new CardDefinition(
+                "TEST/BP-CHARACTER", CardType.Character, 2500, 1,
+                EnergyRequirement.None, EnergyRequirement.None,
+                "-", "-", TriggerKind.None, string.Empty);
+            CardState character = PlayRuleFixture.AddFront(
+                player, "snapshot-bp-character", characterDefinition);
+            character.Modifiers.Add(new CardModifierState(
+                "snapshot-bp-plus", 3000, EnergyRequirement.None,
+                Array.Empty<Keyword>(), EffectExpiry.EndOfTurn));
+            PlayRuleFixture.AddEnergy(player, "snapshot-bp-field",
+                PlayRuleFixture.Definition(
+                    "TEST/BP-FIELD", CardType.Field));
+
+            foreach (int viewer in new[] { 0, 1 })
+            {
+                PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                    state, new PlayerId(viewer));
+                CardSnapshot visibleCharacter = snapshot.Players[0]
+                    .FrontLine.Cards.Single(card =>
+                        card.InstanceId == "snapshot-bp-character");
+                CardSnapshot visibleField = snapshot.Players[0]
+                    .EnergyLine.Cards.Single(card =>
+                        card.InstanceId == "snapshot-bp-field");
+
+                Assert.That(visibleCharacter.PrintedBP, Is.EqualTo(2500));
+                Assert.That(visibleCharacter.CurrentBP, Is.EqualTo(5500));
+                Assert.That(visibleField.PrintedBP, Is.Null);
+                Assert.That(visibleField.CurrentBP, Is.Null);
+            }
+        }
+
+        [Test]
         public void BothViewersSeeOnlyTheirOwnHandIdentities()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();

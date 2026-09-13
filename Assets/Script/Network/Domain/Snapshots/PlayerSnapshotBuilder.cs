@@ -16,7 +16,7 @@ namespace FYP.UA.MatchCore
             }
 
             PlayerStateSnapshot[] players = state.Players
-                .Select(player => BuildPlayer(player, viewer))
+                .Select(player => BuildPlayer(state, player, viewer))
                 .ToArray();
             RevealedIdentitySnapshot[] reveals = BuildReveals(
                 state, viewer).ToArray();
@@ -50,6 +50,7 @@ namespace FYP.UA.MatchCore
         }
 
         private static PlayerStateSnapshot BuildPlayer(
+            MatchState state,
             PlayerMatchState player,
             PlayerId viewer)
         {
@@ -62,16 +63,17 @@ namespace FYP.UA.MatchCore
                 player.TurnsStarted,
                 new ZoneSnapshot(player.Deck.Count,
                     Array.Empty<CardSnapshot>()),
-                BuildZone(player.Hand, ownsPrivateCards, false, viewer),
-                BuildZone(player.Life, false, false, viewer),
-                BuildZone(player.RevealedLife, true, false, viewer),
-                BuildZone(player.FrontLine, true, true, viewer),
-                BuildZone(player.EnergyLine, true, true, viewer),
-                BuildZone(player.Outside, true, false, viewer),
-                BuildZone(player.Removed, true, false, viewer));
+                BuildZone(state, player.Hand, ownsPrivateCards, false, viewer),
+                BuildZone(state, player.Life, false, false, viewer),
+                BuildZone(state, player.RevealedLife, true, false, viewer),
+                BuildZone(state, player.FrontLine, true, true, viewer),
+                BuildZone(state, player.EnergyLine, true, true, viewer),
+                BuildZone(state, player.Outside, true, false, viewer),
+                BuildZone(state, player.Removed, true, false, viewer));
         }
 
         private static ZoneSnapshot BuildZone(
+            MatchState state,
             IEnumerable<CardState> source,
             bool identityVisible,
             bool includeAttachments,
@@ -81,10 +83,11 @@ namespace FYP.UA.MatchCore
             return new ZoneSnapshot(
                 cards.Length,
                 cards.Select(card => BuildCard(
-                    card, identityVisible, includeAttachments, viewer)));
+                    state, card, identityVisible, includeAttachments, viewer)));
         }
 
         private static CardSnapshot BuildCard(
+            MatchState state,
             CardState card,
             bool identityVisible,
             bool includeAttachments,
@@ -93,6 +96,10 @@ namespace FYP.UA.MatchCore
             CardLayerState top = card.RaidStack[card.RaidStack.Count - 1];
             bool attachmentsVisible = includeAttachments &&
                 card.Controller == viewer;
+            int? printedBP = includeAttachments &&
+                top.Definition.CardType == CardType.Character
+                    ? top.Definition.BP
+                    : (int?)null;
             return new CardSnapshot(
                 identityVisible ? top.InstanceId : null,
                 identityVisible ? top.Definition.CardId : null,
@@ -115,7 +122,11 @@ namespace FYP.UA.MatchCore
                     : Array.Empty<CardLayerSnapshot>(),
                 identityVisible
                     ? card.Modifiers.Select(BuildModifier)
-                    : Array.Empty<CardModifierSnapshot>());
+                    : Array.Empty<CardModifierSnapshot>(),
+                printedBP,
+                printedBP.HasValue
+                    ? EvaRedRuleRegistry.Shared.CurrentBp(state, card)
+                    : (int?)null);
         }
 
         private static CardLayerSnapshot BuildVisibleLayer(

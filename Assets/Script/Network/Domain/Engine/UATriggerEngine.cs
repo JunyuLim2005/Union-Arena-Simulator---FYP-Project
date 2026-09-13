@@ -793,6 +793,11 @@ namespace FYP.UA.MatchCore
                     null,
                     null)
             };
+            var displayTexts = new List<string>
+            {
+                "Add to Hand",
+                "Send to Sideline"
+            };
             CardState[] eligibleTargets = player.FrontLine
                 .Concat(player.EnergyLine)
                 .Where(target => CanTriggerRaid(player, triggerCard, target))
@@ -802,6 +807,10 @@ namespace FYP.UA.MatchCore
                 candidates.Add(RaidChoiceToken(
                     RaidTriggerChoice.PerformRaidStay,
                     target.TopInstanceId,
+                    null));
+                displayTexts.Add(RaidDisplayText(
+                    RaidTriggerChoice.PerformRaidStay,
+                    target,
                     null));
                 if (target.Zone != CardZone.EnergyLine)
                 {
@@ -814,21 +823,59 @@ namespace FYP.UA.MatchCore
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target.TopInstanceId,
                         null));
+                    displayTexts.Add(RaidDisplayText(
+                        RaidTriggerChoice.PerformRaidMoveToFront,
+                        target,
+                        null));
                     continue;
                 }
 
-                candidates.AddRange(player.FrontLine.Select(replacement =>
-                    RaidChoiceToken(
+                foreach (CardState replacement in player.FrontLine)
+                {
+                    candidates.Add(RaidChoiceToken(
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target.TopInstanceId,
-                        replacement.TopInstanceId)));
+                        replacement.TopInstanceId));
+                    displayTexts.Add(RaidDisplayText(
+                        RaidTriggerChoice.PerformRaidMoveToFront,
+                        target,
+                        replacement.TopInstanceId));
+                }
             }
-            state.PendingEffectSession = new EffectSessionState(
+            var session = new EffectSessionState(
                 state.NextSessionId("raid-trigger"),
                 check.DamagedPlayer,
                 1,
                 candidates,
                 EffectSessionKind.RaidTriggerChoice);
+            session.SetCandidates(
+                candidates,
+                Enumerable.Repeat(string.Empty, candidates.Count),
+                displayTexts: displayTexts);
+            state.PendingEffectSession = session;
+        }
+
+        private static string RaidDisplayText(
+            RaidTriggerChoice choice,
+            CardState target,
+            string replacementInstanceId)
+        {
+            string targetName = string.IsNullOrWhiteSpace(
+                    target.TopDefinition.Name)
+                ? target.TopDefinition.CardId
+                : target.TopDefinition.Name;
+            if (choice == RaidTriggerChoice.PerformRaidStay)
+            {
+                string line = target.Zone == CardZone.FrontLine
+                    ? "Front Line"
+                    : "Energy Line";
+                return $"Raid: {targetName} (Stay in {line})";
+            }
+
+            return string.IsNullOrEmpty(replacementInstanceId)
+                ? $"Raid: {targetName} (Move to Front Line)"
+                : $"Raid: {targetName} (Move to Front Line, replace " +
+                    replacementInstanceId + ")";
         }
 
         private static void ResolveFinal(MatchState state)

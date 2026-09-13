@@ -558,6 +558,7 @@ namespace FYP.UA.MatchCore
         private readonly List<EffectChoiceStepDefinition> steps;
         private readonly Dictionary<string, string> tokenValues;
         private readonly Dictionary<string, string> tokenDefinitions;
+        private readonly Dictionary<string, string> tokenDisplayTexts;
         private readonly Dictionary<string, List<string>> stepCandidates;
         private readonly Dictionary<string, List<string>> stepSelections;
         private IReadOnlyList<string> candidateTokens;
@@ -612,6 +613,7 @@ namespace FYP.UA.MatchCore
             steps = new List<EffectChoiceStepDefinition>();
             tokenValues = new Dictionary<string, string>(StringComparer.Ordinal);
             tokenDefinitions = new Dictionary<string, string>(StringComparer.Ordinal);
+            tokenDisplayTexts = new Dictionary<string, string>(StringComparer.Ordinal);
             stepCandidates = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             stepSelections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             SetCandidates(candidates, candidates.Select(item => string.Empty));
@@ -630,6 +632,7 @@ namespace FYP.UA.MatchCore
             steps = new List<EffectChoiceStepDefinition>(request.Steps);
             tokenValues = new Dictionary<string, string>(StringComparer.Ordinal);
             tokenDefinitions = new Dictionary<string, string>(StringComparer.Ordinal);
+            tokenDisplayTexts = new Dictionary<string, string>(StringComparer.Ordinal);
             stepCandidates = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             stepSelections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             candidateTokens = Array.Empty<string>();
@@ -660,6 +663,9 @@ namespace FYP.UA.MatchCore
                 StringComparer.Ordinal);
             tokenDefinitions = new Dictionary<string, string>(
                 source.tokenDefinitions,
+                StringComparer.Ordinal);
+            tokenDisplayTexts = new Dictionary<string, string>(
+                source.tokenDisplayTexts,
                 StringComparer.Ordinal);
             stepCandidates = source.stepCandidates.ToDictionary(
                 pair => pair.Key,
@@ -733,7 +739,8 @@ namespace FYP.UA.MatchCore
             IEnumerable<string> values,
             IEnumerable<string> definitionIds,
             IEnumerable<string> displayValues = null,
-            IEnumerable<string> displayDefinitions = null)
+            IEnumerable<string> displayDefinitions = null,
+            IEnumerable<string> displayTexts = null)
         {
             string[] valueArray = values.ToArray();
             string[] definitionArray = definitionIds.ToArray();
@@ -748,8 +755,11 @@ namespace FYP.UA.MatchCore
             string[] displayValueArray = (displayValues ?? valueArray).ToArray();
             string[] displayDefinitionArray =
                 (displayDefinitions ?? definitionArray).ToArray();
+            string[] displayTextArray = (displayTexts ??
+                Enumerable.Repeat(string.Empty, valueArray.Length)).ToArray();
             ValidateCandidateValues(displayValueArray);
             if (displayDefinitionArray.Length != displayValueArray.Length ||
+                displayTextArray.Length != valueArray.Length ||
                 valueArray.Any(value => !displayValueArray.Contains(
                     value, StringComparer.Ordinal)))
             {
@@ -760,6 +770,7 @@ namespace FYP.UA.MatchCore
 
             tokenValues.Clear();
             tokenDefinitions.Clear();
+            tokenDisplayTexts.Clear();
             var tokens = new string[valueArray.Length];
             for (int index = 0; index < valueArray.Length; index++)
             {
@@ -767,6 +778,8 @@ namespace FYP.UA.MatchCore
                 tokens[index] = token;
                 tokenValues[token] = valueArray[index];
                 tokenDefinitions[token] = definitionArray[index] ?? string.Empty;
+                tokenDisplayTexts[token] =
+                    displayTextArray[index] ?? string.Empty;
             }
 
             candidateTokens = new ReadOnlyCollection<string>(tokens);
@@ -864,6 +877,16 @@ namespace FYP.UA.MatchCore
                 return new EffectSessionCandidateView(
                     token, definition, definition);
             }).ToArray();
+        }
+
+        internal IReadOnlyList<EffectSessionCandidateView>
+            CreateLegacyChoiceCandidatesView()
+        {
+            return candidateTokens.Select(token =>
+                new EffectSessionCandidateView(
+                    token,
+                    string.Empty,
+                    tokenDisplayTexts[token])).ToArray();
         }
 
         internal EffectSessionState DeepClone()

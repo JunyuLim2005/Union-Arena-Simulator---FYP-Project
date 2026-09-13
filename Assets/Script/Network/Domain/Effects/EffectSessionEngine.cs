@@ -231,6 +231,13 @@ namespace FYP.UA.MatchCore
                                 string.Empty)));
                 }
 
+                if (session.Kind == EffectSessionKind.RaidTriggerChoice)
+                {
+                    return new EffectSessionView(
+                        session,
+                        session.CreateLegacyChoiceCandidatesView());
+                }
+
                 return new EffectSessionView(
                     session,
                     session.CandidateTokens.Select((token, index) =>

@@ -431,6 +431,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private bool UsesCardSelectionView() => currentSession != null &&
         !UsesAttackEndDialog() &&
+        currentSession.RuleId !=
+            EffectSessionKind.RaidTriggerChoice.ToString() &&
         currentSession.ChoiceKind != EffectChoiceKind.Option;
 
     private bool UsesOptionSelectionView() => currentSession != null &&

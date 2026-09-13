@@ -2551,6 +2551,46 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RaidTriggerUsesReadableButtonsInsteadOfCardModal()
+        {
+            GameObject owner = Track(new GameObject("raid-trigger-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject sessionRoot = Track(new GameObject("session-root"));
+            GameObject candidateRoot = Track(new GameObject("candidates"));
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "sessionRoot", sessionRoot);
+            SetField(presenter, "candidateRoot", candidateRoot.transform);
+            SetField(presenter, "cardSelectionView", cardView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "raid-choice",
+                EffectSessionKind.RaidTriggerChoice,
+                new EffectSessionCandidateSnapshot(
+                    "opaque-hand", null, "Add to Hand"),
+                new EffectSessionCandidateSnapshot(
+                    "opaque-sideline", null, "Send to Sideline"));
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(sessionRoot.activeSelf, Is.True);
+            Assert.That(cardView.Request, Is.Null);
+            Assert.That(candidateRoot.GetComponentsInChildren<Text>(true)
+                    .Select(label => label.text),
+                Is.EqualTo(new[] { "Add to Hand", "Send to Sideline" }));
+            candidateRoot.GetComponentsInChildren<Button>(true)[1]
+                .onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            var command = commands.Single() as ResolveRaidTriggerCommand;
+            Assert.That(command, Is.Not.Null);
+            Assert.That(command.CandidateToken, Is.EqualTo("opaque-sideline"));
+        }
+
+        [Test]
         public void Eva085OptionSessionUsesOptionModalAndEmitsChosenToken()
         {
             GameObject owner = Track(new GameObject("eva-085-presenter"));

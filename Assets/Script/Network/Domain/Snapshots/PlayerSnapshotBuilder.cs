@@ -287,7 +287,9 @@ namespace FYP.UA.MatchCore
             for (int index = 0; index < view.Candidates.Count; index++)
             {
                 EffectSessionCandidateView candidate = view.Candidates[index];
-                bool displayAuthorized = session.IsDeclarative ||
+                bool displayAuthorized =
+                    session.Kind == EffectSessionKind.RaidTriggerChoice ||
+                    session.IsDeclarative ||
                     session.ChoiceKind == EffectChoiceKind.Option ||
                     (index < session.CandidateInstanceIds.Count &&
                      visibleIds.Contains(

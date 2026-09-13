@@ -785,6 +785,29 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void DrawTriggerSnapshotAddsTheDrawnCardToLocalHandVisuals()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject handRoot = Track(new GameObject("PlayerHand",
+                typeof(RectTransform)));
+            handRoot.AddComponent<HorizontalLayoutGroup>();
+            SetField(fixture.Presenter, "playerHand", handRoot.transform);
+            CardSnapshot initial = Card("draw-hand-initial", "DEF/INITIAL",
+                null, 0, CardZone.Hand, 0);
+            CardSnapshot drawn = Card("draw-hand-result", "DEF/DRAWN",
+                null, 0, CardZone.Hand, 1);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(initial)), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(initial, drawn)), Player(1)));
+
+            Assert.That(ActiveHandVisuals(handRoot.transform, "draw-hand-"),
+                Is.EqualTo(2));
+            AssertZoneHas(handRoot.transform, "draw-hand-result");
+        }
+
+        [Test]
         public void RedrawOfOpponentDoesNotRecycleLocalHandVisuals()
         {
             PresenterFixture fixture = CreatePresenterFixture();

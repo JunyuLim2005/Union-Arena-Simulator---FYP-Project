@@ -247,6 +247,158 @@ namespace FYP.UA.Networking.Tests
             }
         }
 
+        [TestCase("UA44BT/EVA-1-093C", TriggerKind.Get)]
+        [TestCase("UAPR/EVA-1-070U", TriggerKind.Draw)]
+        [TestCase("UA44BT/EVA-1-100U", TriggerKind.Final)]
+        public void ImmediateProductionTriggersReachBothViewerSnapshots(
+            string triggerId, TriggerKind triggerKind)
+        {
+            MatchState state = CreateProductionColorAttack(triggerId);
+            PlayerMatchState defender = state.Player(1);
+            if (triggerKind == TriggerKind.Final)
+            {
+                defender.Life.RemoveAt(1);
+            }
+            if (triggerKind == TriggerKind.Draw ||
+                triggerKind == TriggerKind.Final)
+            {
+                defender.Deck.Add(new CardState(
+                    "wire-immediate-deck-card",
+                    state.Player(0).Hand.Single().TopDefinition,
+                    defender.Id,
+                    CardZone.Deck));
+            }
+            int handBefore = defender.Hand.Count;
+            var transport = new ColorTriggerTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+
+            ResolveProductionTriggerOrder(transport, state);
+
+            foreach (ulong clientId in new[] { 0UL, 1UL })
+            {
+                PlayerSnapshot snapshot = ReadColorSnapshot(
+                    transport.Snapshots[clientId], state,
+                    new PlayerId((int)clientId));
+                Assert.That(snapshot.PendingEffectSession, Is.Null);
+                Assert.That(snapshot.PendingTriggerCheck, Is.Null);
+                Assert.That(snapshot.AttackStep, Is.EqualTo(AttackStep.None));
+            }
+
+            Assert.That(defender.RevealedLife, Is.Empty);
+            if (triggerKind == TriggerKind.Get)
+            {
+                Assert.That(defender.Hand.Select(card => card.DefinitionId),
+                    Does.Contain(triggerId));
+                Assert.That(defender.Hand, Has.Count.EqualTo(handBefore + 1));
+            }
+            else if (triggerKind == TriggerKind.Draw)
+            {
+                Assert.That(defender.Deck, Is.Empty);
+                Assert.That(defender.Hand.Select(card => card.TopInstanceId),
+                    Does.Contain("wire-immediate-deck-card"));
+                Assert.That(defender.Hand, Has.Count.EqualTo(handBefore + 1));
+                Assert.That(defender.Outside.Select(card => card.DefinitionId),
+                    Does.Contain(triggerId));
+            }
+            else
+            {
+                Assert.That(defender.Life.Select(card => card.TopInstanceId),
+                    Does.Contain("wire-immediate-deck-card"));
+                Assert.That(defender.Outside.Select(card => card.DefinitionId),
+                    Does.Contain(triggerId));
+            }
+        }
+
+        [TestCase("UA44BT/EVA-1-074U", EffectSessionKind.ActiveTriggerTarget)]
+        [TestCase("UA44BT/EVA-1-094C", EffectSessionKind.SpecialTriggerTarget)]
+        [TestCase("UA44ST/EVA-1-105SR", EffectSessionKind.RaidTriggerChoice)]
+        public void ChoiceProductionTriggersCompleteThroughNetworkCommands(
+            string triggerId, EffectSessionKind expectedKind)
+        {
+            MatchState state = CreateProductionColorAttack(triggerId);
+            PlayerMatchState defender = state.Player(1);
+            if (expectedKind == EffectSessionKind.ActiveTriggerTarget)
+            {
+                CardDefinition friendlyDefinition = defender.Life[1].TopDefinition;
+                Assert.That(friendlyDefinition.CardType,
+                    Is.EqualTo(CardType.Character));
+                defender.FrontLine.Add(new CardState(
+                    "wire-active-friendly",
+                    friendlyDefinition,
+                    defender.Id,
+                    CardZone.FrontLine)
+                {
+                    Slot = 0,
+                    Orientation = CardOrientation.Rested
+                });
+            }
+
+            var transport = new ColorTriggerTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+            ResolveProductionTriggerOrder(transport, state);
+
+            PlayerSnapshot pending = ReadColorSnapshot(
+                transport.Snapshots[1], state, new PlayerId(1));
+            EffectSessionSnapshot choice = pending.PendingEffectSession;
+            Assert.That(choice, Is.Not.Null);
+            Assert.That(choice.RuleId, Is.EqualTo(expectedKind.ToString()));
+            Assert.That(choice.Candidates, Is.Not.Empty);
+
+            if (expectedKind == EffectSessionKind.RaidTriggerChoice)
+            {
+                Assert.That(choice.Candidates.Select(candidate =>
+                        candidate.DisplayText),
+                    Does.Contain("Add to Hand")
+                        .And.Contain("Send to Sideline"));
+                string token = choice.Candidates.Single(candidate =>
+                    candidate.DisplayText == "Add to Hand").Token;
+                SendColorCommand(transport, state, 1,
+                    new ResolveRaidTriggerCommand(choice.Id, token));
+                Assert.That(defender.Hand.Select(card => card.DefinitionId),
+                    Does.Contain(triggerId));
+            }
+            else
+            {
+                string targetId = expectedKind ==
+                    EffectSessionKind.ActiveTriggerTarget
+                    ? "wire-active-friendly"
+                    : "wire-color-target";
+                CardState target = state.Players
+                    .SelectMany(player => player.FrontLine)
+                    .Single(card => card.TopInstanceId == targetId);
+                string token = choice.Candidates.Single(candidate =>
+                    candidate.DefinitionId == target.DefinitionId).Token;
+                SendColorCommand(transport, state, 1,
+                    new ResolveTriggerTargetCommand(choice.Id, token));
+                if (expectedKind == EffectSessionKind.ActiveTriggerTarget)
+                {
+                    target = state.Player(1).FrontLine.Single(card =>
+                        card.TopInstanceId == targetId);
+                    Assert.That(target.Orientation,
+                        Is.EqualTo(CardOrientation.Active));
+                    Assert.That(target.Modifiers.Single().BPDelta,
+                        Is.EqualTo(3000));
+                }
+                else
+                {
+                    Assert.That(state.Player(0).Outside.Select(card =>
+                            card.TopInstanceId),
+                        Does.Contain("wire-color-target"));
+                }
+            }
+
+            PlayerSnapshot completed = ReadColorSnapshot(
+                transport.Snapshots[1], state, new PlayerId(1));
+            Assert.That(completed.PendingEffectSession, Is.Null);
+            Assert.That(completed.PendingTriggerCheck, Is.Null);
+            Assert.That(completed.Players[1].RevealedLife.Cards, Is.Empty);
+            Assert.That(completed.AttackStep, Is.EqualTo(AttackStep.None));
+        }
+
         [Test]
         public void UnknownDiscriminatorRejectsSafely()
         {
@@ -610,6 +762,38 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.Rejections, Is.Empty, command.GetType().Name);
             Assert.That(state.Revision, Is.EqualTo(revision + 1),
                 command.GetType().Name);
+        }
+
+        private static void ResolveProductionTriggerOrder(
+            ColorTriggerTransport transport,
+            MatchState state)
+        {
+            SendColorCommand(transport, state, 0,
+                new DeclareAttackCommand("wire-color-attacker"));
+            PlayerSnapshot selection = ReadColorSnapshot(
+                transport.Snapshots[0], state, new PlayerId(0));
+            SendColorCommand(transport, state, 0,
+                new SelectLifeCardsCommand(
+                    selection.PendingEffectSession.Id,
+                    new[]
+                    {
+                        selection.PendingEffectSession.Candidates[0].Token
+                    }));
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+            {
+                SendColorCommand(transport, state, 1,
+                    new PassBlockCommand());
+            }
+
+            PlayerSnapshot order = ReadColorSnapshot(
+                transport.Snapshots[1], state, new PlayerId(1));
+            SendColorCommand(transport, state, 1,
+                new OrderLifeTriggersCommand(
+                    order.PendingEffectSession.Id,
+                    new[]
+                    {
+                        order.PendingEffectSession.Candidates.Single().Token
+                    }));
         }
 
         private static PlayerSnapshot ReadColorSnapshot(byte[] payload,

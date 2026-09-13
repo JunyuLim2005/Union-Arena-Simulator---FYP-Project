@@ -613,6 +613,8 @@ namespace FYP.UA.MatchCore
                 EffectSessionCandidateView authoritative =
                     expected.Candidates[index];
                 bool displayAuthorized =
+                    authoritativeSession.Kind ==
+                        EffectSessionKind.RaidTriggerChoice ||
                     authoritativeSession.IsDeclarative ||
                     authoritativeSession.ChoiceKind ==
                         EffectChoiceKind.Option ||

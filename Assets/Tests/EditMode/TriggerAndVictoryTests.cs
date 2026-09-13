@@ -373,13 +373,65 @@ namespace FYP.UA.MatchCore.Tests
                 "choose-raid-get",
                 new ResolveRaidTriggerCommand(
                     raid.Id,
-                    raid.TokenMatching(value => value.StartsWith("0|"))));
+                    raid.TokenMatching(value => value.StartsWith(
+                        RaidChoicePrefix(RaidTriggerChoice.AddToHand)))));
 
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.Player(1).Hand.Select(card => card.TopInstanceId),
                 Does.Contain(raidId));
             Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
                 Has.None.EqualTo(raidId));
+        }
+
+        [Test]
+        public void RaidTriggerAlwaysOffersHandAndSidelineWithoutLegalRaid()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(
+                state,
+                UACardDataParser.ParseRequiredEnergy("3赤1"));
+            AddRemainingLife(state, 1);
+
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+
+            Assert.That(raid.Kind,
+                Is.EqualTo(EffectSessionKind.RaidTriggerChoice));
+            Assert.That(raid.CandidateInstanceIds, Has.Count.EqualTo(2));
+            Assert.That(raid.CandidateInstanceIds, Has.Some.StartsWith(
+                ((int)RaidTriggerChoice.AddToHand).ToString() + "|"));
+            Assert.That(raid.CandidateInstanceIds, Has.Some.StartsWith(
+                ((int)RaidTriggerChoice.SendToSideline).ToString() + "|"));
+        }
+
+        [Test]
+        public void RaidTriggerChoiceCanSendRevealedCardToSideline()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            string raidId = ReplaceLifeWithRaidTrigger(state);
+            AddRemainingLife(state, 1);
+            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+            string sidelinePrefix =
+                ((int)RaidTriggerChoice.SendToSideline).ToString() + "|";
+
+            CommandResult result = Process(
+                state,
+                new PlayerId(1),
+                "choose-raid-sideline",
+                new ResolveRaidTriggerCommand(
+                    raid.Id,
+                    raid.TokenMatching(value =>
+                        value.StartsWith(sidelinePrefix))));
+
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+            Assert.That(state.Player(1).Outside.Select(card =>
+                    card.TopInstanceId),
+                Does.Contain(raidId));
+            Assert.That(state.Player(1).Hand.Select(card =>
+                    card.TopInstanceId),
+                Has.None.EqualTo(raidId));
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.PendingTriggerCheck, Is.Null);
         }
 
         [Test]
@@ -410,7 +462,8 @@ namespace FYP.UA.MatchCore.Tests
                 new ResolveRaidTriggerCommand(
                     raid.Id,
                     raid.TokenMatching(value =>
-                        value.StartsWith("1|") &&
+                        value.StartsWith(RaidChoicePrefix(
+                            RaidTriggerChoice.PerformRaidStay)) &&
                         value.Contains(targetId))));
 
             Assert.That(resolved.Accepted, Is.True,
@@ -691,7 +744,8 @@ namespace FYP.UA.MatchCore.Tests
                 new ResolveRaidTriggerCommand(
                     raid.Id,
                     raid.TokenMatching(value =>
-                        value.StartsWith("1|") &&
+                        value.StartsWith(RaidChoicePrefix(
+                            RaidTriggerChoice.PerformRaidStay)) &&
                         value.Contains("energy-rei"))));
 
             Assert.That(result.Accepted, Is.True);
@@ -720,7 +774,8 @@ namespace FYP.UA.MatchCore.Tests
                 new ResolveRaidTriggerCommand(
                     raid.Id,
                     raid.TokenMatching(value =>
-                        value.StartsWith("2|") &&
+                        value.StartsWith(RaidChoicePrefix(
+                            RaidTriggerChoice.PerformRaidMoveToFront)) &&
                         value.Contains("moving-rei"))));
 
             Assert.That(result.Accepted, Is.True);
@@ -766,7 +821,8 @@ namespace FYP.UA.MatchCore.Tests
                 new ResolveRaidTriggerCommand(
                     raid.Id,
                     raid.TokenMatching(value =>
-                        value.StartsWith("2|") &&
+                        value.StartsWith(RaidChoicePrefix(
+                            RaidTriggerChoice.PerformRaidMoveToFront)) &&
                         value.Contains("full-rei") &&
                         value.Contains("replace-2"))));
 
@@ -1569,6 +1625,11 @@ namespace FYP.UA.MatchCore.Tests
             SetProperty(state, nameof(MatchState.Phase), UAPhase.Attack);
             AddFrontCharacter(state, 0, "damage-attacker", 3000, damage);
             return state;
+        }
+
+        private static string RaidChoicePrefix(RaidTriggerChoice choice)
+        {
+            return ((int)choice).ToString() + "|";
         }
 
         private static MatchState CreateBlockedImpactMatch(int impact)

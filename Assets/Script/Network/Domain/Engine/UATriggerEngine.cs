@@ -290,6 +290,12 @@ namespace FYP.UA.MatchCore
                 MoveStandalone(triggerCard, CardZone.Hand);
                 player.Hand.Add(triggerCard);
             }
+            else if (choice == RaidTriggerChoice.SendToSideline)
+            {
+                player.RevealedLife.Remove(triggerCard);
+                MoveStandalone(triggerCard, CardZone.Outside);
+                player.Outside.Add(triggerCard);
+            }
             else if (choice == RaidTriggerChoice.PerformRaidStay ||
                 choice == RaidTriggerChoice.PerformRaidMoveToFront)
             {
@@ -780,6 +786,10 @@ namespace FYP.UA.MatchCore
             {
                 RaidChoiceToken(
                     RaidTriggerChoice.AddToHand,
+                    null,
+                    null),
+                RaidChoiceToken(
+                    RaidTriggerChoice.SendToSideline,
                     null,
                     null)
             };

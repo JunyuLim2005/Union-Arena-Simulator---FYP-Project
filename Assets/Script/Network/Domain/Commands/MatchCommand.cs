@@ -415,6 +415,7 @@ namespace FYP.UA.MatchCore
     public enum RaidTriggerChoice
     {
         AddToHand,
+        SendToSideline,
         PerformRaidStay,
         PerformRaidMoveToFront
     }

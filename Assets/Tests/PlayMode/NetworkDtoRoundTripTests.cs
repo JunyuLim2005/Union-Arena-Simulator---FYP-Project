@@ -468,6 +468,9 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new[] { "instance-☄" }));
             Assert.That(snapshot.ActivatableMainInstanceIds,
                 Is.EqualTo(new[] { "front-0" }));
+            CardSnapshot front = snapshot.Players[0].FrontLine.Cards.Single();
+            Assert.That(front.PrintedBP, Is.EqualTo(2500));
+            Assert.That(front.CurrentBP, Is.EqualTo(3000));
             CardSnapshot opaque = snapshot.Players[1].Hand.Cards.Single();
             Assert.That(opaque.InstanceId, Is.Null);
             Assert.That(opaque.DefinitionId, Is.Null);
@@ -1078,7 +1081,7 @@ namespace FYP.UA.Networking.Tests
             var front = new ZoneSnapshot(1, new[]
             {
                 VisibleCard("front-0", "UA44BT/EVA-1-001C",
-                    new PlayerId(0), CardZone.FrontLine, 0)
+                    new PlayerId(0), CardZone.FrontLine, 0, 2500, 3000)
             });
             var opponentFront = new ZoneSnapshot(1, new[]
             {
@@ -1199,7 +1202,8 @@ namespace FYP.UA.Networking.Tests
         }
 
         private static CardSnapshot VisibleCard(string instanceId,
-            string definitionId, PlayerId owner, CardZone zone, int slot)
+            string definitionId, PlayerId owner, CardZone zone, int slot,
+            int? printedBP = null, int? currentBP = null)
         {
             return new CardSnapshot(instanceId, definitionId, null, owner,
                 owner, zone, slot, CardOrientation.Active, false,
@@ -1208,7 +1212,7 @@ namespace FYP.UA.Networking.Tests
                     new CardLayerSnapshot(instanceId, definitionId, null,
                         owner, owner)
                 }, Array.Empty<CardLayerSnapshot>(),
-                Array.Empty<CardModifierSnapshot>());
+                Array.Empty<CardModifierSnapshot>(), printedBP, currentBP);
         }
 
         private static CardSnapshot HiddenCard(string backToken,

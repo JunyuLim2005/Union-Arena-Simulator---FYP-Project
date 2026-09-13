@@ -277,6 +277,12 @@ namespace FYP.UA.Networking
         public List<CardLayerDto> FaceDownAttachments;
         [JsonProperty("modifiers", Order = 11, Required = Required.Always)]
         public List<CardModifierDto> Modifiers;
+        [JsonProperty("printedBP", Order = 12,
+            NullValueHandling = NullValueHandling.Include)]
+        public int? PrintedBP;
+        [JsonProperty("currentBP", Order = 13,
+            NullValueHandling = NullValueHandling.Include)]
+        public int? CurrentBP;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

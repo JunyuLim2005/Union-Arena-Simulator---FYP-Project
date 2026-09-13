@@ -536,7 +536,9 @@ namespace FYP.UA.Networking
                 RaidLayers = source.RaidLayers.Select(ToLayerDto).ToList(),
                 FaceDownAttachments = source.FaceDownAttachments
                     .Select(ToLayerDto).ToList(),
-                Modifiers = source.Modifiers.Select(ToModifierDto).ToList()
+                Modifiers = source.Modifiers.Select(ToModifierDto).ToList(),
+                PrintedBP = source.PrintedBP,
+                CurrentBP = source.CurrentBP
             };
         }
 
@@ -710,7 +712,7 @@ namespace FYP.UA.Networking
                 dto.Slot, (CardOrientation)dto.Orientation,
                 dto.RaidAbilitiesEnabled, dto.RaidLayers.Select(ToLayer),
                 dto.FaceDownAttachments.Select(ToLayer),
-                dto.Modifiers.Select(ToModifier));
+                dto.Modifiers.Select(ToModifier), dto.PrintedBP, dto.CurrentBP);
         }
 
         private static CardLayerSnapshot ToLayer(CardLayerDto dto)
@@ -914,7 +916,12 @@ namespace FYP.UA.Networking
                         card.Orientation) || card.Slot < -1 || card.Slot > 3 ||
                     !ValidCollection(card.RaidLayers) ||
                     !ValidCollection(card.FaceDownAttachments) ||
-                    !ValidCollection(card.Modifiers))
+                    !ValidCollection(card.Modifiers) ||
+                    card.PrintedBP.HasValue != card.CurrentBP.HasValue ||
+                    (card.PrintedBP.HasValue && card.PrintedBP.Value < 0) ||
+                    (expected != CardZone.FrontLine &&
+                     expected != CardZone.EnergyLine &&
+                     (card.PrintedBP.HasValue || card.CurrentBP.HasValue)))
                     throw new FormatException("Invalid card snapshot.");
                 ValidateIdentity(card.InstanceId, card.DefinitionId,
                     card.BackToken, identityVisible);

@@ -606,8 +606,11 @@ namespace FYP.UA.MatchCore
             RuleId = kind.ToString();
             SourceInstanceId = string.Empty;
             MinimumSelections = requiredSelectionCount;
-            MaximumSelections = requiredSelectionCount;
+            MaximumSelections = kind == EffectSessionKind.LifeTriggerOrder
+                ? candidates.Length
+                : requiredSelectionCount;
             RequiredSelectionCount = requiredSelectionCount;
+            IsOptional = kind == EffectSessionKind.LifeTriggerOrder;
             StepId = "legacy";
             ChoiceKind = EffectChoiceKind.Cards;
             steps = new List<EffectChoiceStepDefinition>();

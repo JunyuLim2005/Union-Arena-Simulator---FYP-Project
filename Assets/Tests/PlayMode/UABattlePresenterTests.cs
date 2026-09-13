@@ -2612,6 +2612,85 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LifeTriggerOrderAllowsSelectingARevealedTrigger()
+        {
+            GameObject owner = Track(new GameObject("trigger-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            adapter.Configure(commands.Add, 1);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", cardView);
+
+            var state = new EffectSessionState("trigger-order",
+                new PlayerId(1), 0,
+                new[] { "draw-trigger", "raid-trigger" },
+                EffectSessionKind.LifeTriggerOrder);
+            EffectSessionCandidateSnapshot[] candidates = state.CandidateTokens
+                .Select((token, index) =>
+                    new EffectSessionCandidateSnapshot(token,
+                        "DEF/" + index, "Trigger " + index)).ToArray();
+            var view = new EffectSessionView(state, candidates.Select(item =>
+                new EffectSessionCandidateView(item.Token, item.DefinitionId,
+                    item.DisplayText)));
+
+            presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+                candidates), new PlayerId(1));
+            cardView.Confirm(new[]
+            {
+                candidates[1].Token,
+                candidates[0].Token
+            });
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<OrderLifeTriggersCommand>());
+            Assert.That(((OrderLifeTriggersCommand)commands[0])
+                .OrderedCandidateTokens, Is.EqualTo(new[]
+                {
+                    candidates[1].Token,
+                    candidates[0].Token
+                }));
+        }
+
+        [Test]
+        public void CancellingLifeTriggerOrderDeclinesAllTriggers()
+        {
+            GameObject owner = Track(new GameObject("trigger-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            adapter.Configure(commands.Add, 1);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", cardView);
+
+            var state = new EffectSessionState("trigger-order",
+                new PlayerId(1), 0, new[] { "draw-trigger" },
+                EffectSessionKind.LifeTriggerOrder);
+            var candidate = new EffectSessionCandidateSnapshot(
+                state.CandidateTokens[0], "DEF/DRAW", "Draw Trigger");
+            var view = new EffectSessionView(state, new[]
+            {
+                new EffectSessionCandidateView(candidate.Token,
+                    candidate.DefinitionId, candidate.DisplayText)
+            });
+
+            presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+                new[] { candidate }), new PlayerId(1));
+            cardView.Cancel();
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<OrderLifeTriggersCommand>());
+            Assert.That(((OrderLifeTriggersCommand)commands[0])
+                .OrderedCandidateTokens, Is.Empty);
+        }
+
+        [Test]
         public void RaidTriggerUsesReadableButtonsInsteadOfCardModal()
         {
             GameObject owner = Track(new GameObject("raid-trigger-presenter"));
@@ -3635,6 +3714,32 @@ namespace FYP.UA.Networking.Tests
                 Is.False,
                 "The modal stays visible but disabled until the snapshot advances.");
             effect.ApplySnapshot(null, new PlayerId(0));
+
+            var triggerCommands = new List<MatchCommand>();
+            adapter.Configure(triggerCommands.Add, 0);
+            var triggerState = new EffectSessionState("scene-trigger-order",
+                new PlayerId(0), 0, new[] { "scene-draw-trigger" },
+                EffectSessionKind.LifeTriggerOrder);
+            var triggerCandidate = new EffectSessionCandidateSnapshot(
+                triggerState.CandidateTokens[0], "DEF/MISSING",
+                "Draw Trigger");
+            var triggerView = new EffectSessionView(triggerState, new[]
+            {
+                new EffectSessionCandidateView(triggerCandidate.Token,
+                    triggerCandidate.DefinitionId,
+                    triggerCandidate.DisplayText)
+            });
+            effect.ApplySnapshot(new EffectSessionSnapshot(triggerView, null,
+                new[] { triggerCandidate }), new PlayerId(0));
+            GetField<Button>(effect, "cancelButton").onClick.Invoke();
+            Assert.That(triggerCommands, Has.Count.EqualTo(1),
+                "The real modal Cancel button must emit only one command.");
+            Assert.That(triggerCommands[0],
+                Is.TypeOf<OrderLifeTriggersCommand>());
+            Assert.That(((OrderLifeTriggersCommand)triggerCommands[0])
+                .OrderedCandidateTokens, Is.Empty);
+            effect.ApplySnapshot(null, new PlayerId(0));
+
             string smokeAddress = sceneArtResolver.GetType().GetMethod("Resolve")
                 ?.Invoke(sceneArtResolver, new object[] { "UA44BT/EVA-1-001C" })
                 as string;

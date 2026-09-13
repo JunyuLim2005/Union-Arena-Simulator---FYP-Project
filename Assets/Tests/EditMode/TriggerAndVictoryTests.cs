@@ -33,6 +33,11 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
             Assert.That(state.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.PendingEffectSession.MinimumSelections,
+                Is.Zero);
+            Assert.That(state.PendingEffectSession.MaximumSelections,
+                Is.EqualTo(2));
+            Assert.That(state.PendingEffectSession.IsOptional, Is.True);
             Assert.That(state.PendingEffectSession.CandidateInstanceIds.All(
                 id => !state.PendingEffectSession.Id.Contains(id)), Is.True);
         }

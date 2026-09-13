@@ -720,6 +720,12 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             return;
         awaitingCardSelectionSnapshot = true;
         cardSelectionView?.SetInteractionEnabled(false);
+        if (currentSession.RuleId ==
+            EffectSessionKind.LifeTriggerOrder.ToString())
+        {
+            OrderLifeTriggers(Array.Empty<string>());
+            return;
+        }
         CancelOptional();
     }
 

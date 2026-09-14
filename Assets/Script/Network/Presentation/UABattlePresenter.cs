@@ -262,13 +262,13 @@ public sealed class UABattlePresenter : MonoBehaviour
             recoveryInProgress = false;
         UpdateExtraDrawDialog(snapshot);
         effectSessionPresenter?.ApplySnapshot(
-            snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+            snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
         latestAcceptedSnapshot = snapshot;
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(true);
             effectSessionPresenter?.ApplySnapshot(
-                snapshot.PendingEffectSession, new PlayerId(localPlayerSeat));
+                snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
             inputAdapter?.SetInputEnabled(true);
         }
         RefreshPresentation();

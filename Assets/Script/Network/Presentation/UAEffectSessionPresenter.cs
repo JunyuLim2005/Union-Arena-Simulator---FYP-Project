@@ -39,6 +39,21 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private string presentedAttackEndFingerprint;
     private long attackEndPresentationVersion;
     private bool awaitingAttackEndSnapshot;
+    private PlayerSnapshot currentSnapshot;
+    private string presentedRaidFingerprint;
+    private long raidPresentationVersion;
+    private bool awaitingRaidSnapshot;
+    private RaidCandidate[] raidCandidates = Array.Empty<RaidCandidate>();
+    private string selectedRaidBody;
+    private bool? selectedRaidMove;
+
+    private sealed class RaidCandidate
+    {
+        internal string Token;
+        internal RaidTriggerChoice Choice;
+        internal string TargetId;
+        internal string ReplacementId;
+    }
 
     private void Awake()
     {
@@ -75,15 +90,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     }
 
     internal void ApplySnapshot(EffectSessionSnapshot session,
-        PlayerId localPlayer)
+        PlayerId localPlayer, PlayerSnapshot snapshot = null)
     {
+        currentSnapshot = snapshot;
         currentSession = session != null && session.Owner == localPlayer
             ? session
             : null;
+        if (!UsesRaidTriggerWizard())
+            ClearRaidWizard();
         selectedTokens.Clear();
         if (sessionRoot != null)
             sessionRoot.SetActive(currentSession != null &&
-                !UsesOptionSelectionView() && !UsesAttackEndDialog());
+                !UsesOptionSelectionView() && !UsesCardSelectionView() &&
+                !UsesRaidTriggerWizard() && !UsesAttackEndDialog());
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
@@ -95,12 +114,18 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         ReconcileCardSelectionView();
         ReconcileOptionSelectionView();
         ReconcileAttackEndDialog();
+        ReconcileRaidWizard();
     }
 
     internal void ResetForNewMatch()
     {
         currentSession = null;
+        currentSnapshot = null;
+        ClearRaidWizard();
         selectedTokens.Clear();
+        if (sessionRoot != null)
+            sessionRoot.SetActive(false);
+        ReconcileCandidates();
         presentedCardFingerprint = null;
         presentedOptionFingerprint = null;
         cardPresentationVersion++;
@@ -125,9 +150,9 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             awaitingAttackEndSnapshot = false;
         }
         cardSelectionView?.SetInteractionEnabled(
-            enabled && !awaitingCardSelectionSnapshot);
+            enabled && !awaitingCardSelectionSnapshot && !awaitingRaidSnapshot);
         optionSelectionView?.SetInteractionEnabled(
-            enabled && !awaitingOptionSelectionSnapshot);
+            enabled && !awaitingOptionSelectionSnapshot && !awaitingRaidSnapshot);
         foreach (GameObject candidate in candidateViews.Values)
         {
             Button button = candidate != null
@@ -256,7 +281,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         var desired = new HashSet<string>(StringComparer.Ordinal);
         IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
             UsesCardSelectionView() || UsesOptionSelectionView() ||
-            UsesAttackEndDialog()
+            UsesRaidTriggerWizard() || UsesAttackEndDialog()
             ? Array.Empty<EffectSessionCandidateSnapshot>()
             : currentSession?.Candidates ??
             (IReadOnlyList<EffectSessionCandidateSnapshot>)
@@ -294,6 +319,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             candidateViews.Remove(stale);
             if (item == null)
                 continue;
+            item.GetComponent<Button>()?.onClick.RemoveAllListeners();
+            item.SetActive(false);
             item.transform.SetParent(null, false);
             if (Application.isPlaying)
                 Destroy(item);
@@ -429,20 +456,216 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         (currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
          currentSession.RuleId == EffectSessionKind.LifeTriggerOrder.ToString());
 
+    private bool UsesRaidTriggerWizard() => currentSession != null &&
+        currentSession.RuleId == EffectSessionKind.RaidTriggerChoice.ToString() &&
+        optionSelectionView != null && cardSelectionView != null;
+
     private bool UsesCardSelectionView() => currentSession != null &&
-        !UsesAttackEndDialog() &&
-        currentSession.RuleId !=
-            EffectSessionKind.RaidTriggerChoice.ToString() &&
-        currentSession.ChoiceKind != EffectChoiceKind.Option;
+        !UsesAttackEndDialog() && !UsesRaidTriggerWizard() &&
+        currentSession.ChoiceKind != EffectChoiceKind.Option &&
+        cardSelectionView != null;
 
     private bool UsesOptionSelectionView() => currentSession != null &&
-        !UsesAttackEndDialog() &&
+        !UsesAttackEndDialog() && !UsesRaidTriggerWizard() &&
         currentSession.ChoiceKind == EffectChoiceKind.Option &&
-        currentSession.RuleId == Eva085OptionRule &&
         optionSelectionView != null;
 
     private bool UsesAttackEndDialog() => currentSession != null &&
         currentSession.RuleId == AttackEndActivationRule;
+
+    private void ClearRaidWizard()
+    {
+        if (presentedRaidFingerprint != null)
+        {
+            cardSelectionView?.Close();
+            optionSelectionView?.Close();
+        }
+        presentedRaidFingerprint = null;
+        raidCandidates = Array.Empty<RaidCandidate>();
+        selectedRaidBody = null;
+        selectedRaidMove = null;
+        raidPresentationVersion++;
+        awaitingRaidSnapshot = false;
+    }
+
+    private void ReconcileRaidWizard()
+    {
+        if (!UsesRaidTriggerWizard())
+            return;
+        string fingerprint = BuildOptionPresentationFingerprint(currentSession);
+        if (presentedRaidFingerprint == fingerprint)
+            return;
+        ClearRaidWizard();
+        presentedRaidFingerprint = fingerprint;
+        PlayerStateSnapshot owner = currentSnapshot?.Players.FirstOrDefault(
+            player => player.Id == currentSession.Owner);
+        var boardIds = new HashSet<string>((owner == null
+                ? Enumerable.Empty<CardSnapshot>()
+                : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards))
+            .Select(card => card.InstanceId), StringComparer.Ordinal);
+        var frontIds = new HashSet<string>(owner?.FrontLine.Cards
+            .Select(card => card.InstanceId) ?? Enumerable.Empty<string>(),
+            StringComparer.Ordinal);
+        var decoded = new List<RaidCandidate>();
+        foreach (EffectSessionCandidateSnapshot candidate in currentSession.Candidates)
+        {
+            if (!RaidTriggerChoiceTokenCodec.TryDecode(candidate.Token, out var choice))
+                continue;
+            bool raid = choice.Choice == RaidTriggerChoice.PerformRaidStay ||
+                choice.Choice == RaidTriggerChoice.PerformRaidMoveToFront;
+            if (raid ? string.IsNullOrWhiteSpace(choice.TargetInstanceId)
+                : choice.TargetInstanceId != null)
+                continue;
+            if (raid && !boardIds.Contains(choice.TargetInstanceId))
+                continue;
+            if (choice.Choice != RaidTriggerChoice.PerformRaidMoveToFront &&
+                choice.ReplacementInstanceId != null)
+                continue;
+            if (choice.ReplacementInstanceId != null &&
+                !frontIds.Contains(choice.ReplacementInstanceId))
+                continue;
+            decoded.Add(new RaidCandidate
+            {
+                Token = candidate.Token,
+                Choice = choice.Choice,
+                TargetId = choice.TargetInstanceId,
+                ReplacementId = choice.ReplacementInstanceId
+            });
+        }
+        RaidCandidate[] unique = decoded.GroupBy(candidate =>
+                (candidate.Choice, candidate.TargetId, candidate.ReplacementId))
+            .Where(group => group.Count() == 1).Select(group => group.Single()).ToArray();
+        var stayTargets = new HashSet<string>(unique.Where(candidate =>
+                candidate.Choice == RaidTriggerChoice.PerformRaidStay)
+            .Select(candidate => candidate.TargetId), StringComparer.Ordinal);
+        raidCandidates = unique.Where(candidate =>
+            candidate.Choice != RaidTriggerChoice.PerformRaidMoveToFront ||
+            stayTargets.Contains(candidate.TargetId)).ToArray();
+        var options = new List<UAEffectOptionSelectionItem>();
+        if (raidCandidates.Any(candidate => candidate.TargetId != null))
+            options.Add(new UAEffectOptionSelectionItem("raid", "RAID"));
+        if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.AddToHand))
+            options.Add(new UAEffectOptionSelectionItem("hand", "加入手牌"));
+        if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.SendToSideline))
+            options.Add(new UAEffectOptionSelectionItem("sideline", "不发动触发，送入场外"));
+        OpenRaidOptions("选择 RAID Trigger 效果", options, choice =>
+        {
+            if (choice == "raid")
+                PresentRaidBodies();
+            else
+                SubmitUniqueRaidCandidate(choice == "hand" ? RaidTriggerChoice.AddToHand
+                    : RaidTriggerChoice.SendToSideline, null, null);
+        });
+    }
+
+    private void PresentRaidBodies()
+    {
+        OpenRaidCards("选择 RAID 的基础角色", raidCandidates
+            .Where(candidate => candidate.TargetId != null)
+            .Select(candidate => candidate.TargetId), body =>
+        {
+            selectedRaidBody = body;
+            bool canMove = raidCandidates.Any(candidate => candidate.TargetId == body &&
+                candidate.Choice == RaidTriggerChoice.PerformRaidMoveToFront);
+            if (!canMove)
+            {
+                selectedRaidMove = false;
+                SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidStay, body, null);
+                return;
+            }
+            var options = new List<UAEffectOptionSelectionItem>();
+            if (raidCandidates.Any(candidate => candidate.TargetId == body &&
+                candidate.Choice == RaidTriggerChoice.PerformRaidStay))
+                options.Add(new UAEffectOptionSelectionItem("stay", "留在能量线"));
+            options.Add(new UAEffectOptionSelectionItem("move", "移到前线"));
+            OpenRaidOptions("选择 RAID 后的位置", options, choice =>
+            {
+                selectedRaidMove = choice == "move";
+                if (selectedRaidMove == false)
+                    SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidStay,
+                        selectedRaidBody, null);
+                else
+                    PresentRaidMove();
+            });
+        });
+    }
+
+    private void PresentRaidMove()
+    {
+        if (selectedRaidMove != true || selectedRaidBody == null)
+            return;
+        RaidCandidate[] moves = raidCandidates.Where(candidate =>
+            candidate.TargetId == selectedRaidBody &&
+            candidate.Choice == RaidTriggerChoice.PerformRaidMoveToFront).ToArray();
+        if (moves.Length == 1 && moves[0].ReplacementId == null)
+        {
+            SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
+                selectedRaidBody, null);
+            return;
+        }
+        OpenRaidCards("选择送入移除区的前线角色", moves
+            .Where(candidate => candidate.ReplacementId != null)
+            .Select(candidate => candidate.ReplacementId), replacement =>
+                SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
+                    selectedRaidBody, replacement));
+    }
+
+    private void OpenRaidOptions(string title,
+        IEnumerable<UAEffectOptionSelectionItem> options, Action<string> selected)
+    {
+        cardSelectionView.Close();
+        var request = new UAEffectOptionSelectionRequest(title, options, false);
+        string sessionId = currentSession.Id;
+        long version = ++raidPresentationVersion;
+        optionSelectionView.Open(request, token =>
+        {
+            if (CanResolveRaidStep(sessionId, version) &&
+                request.Options.Any(option => option.Token == token))
+                selected(token);
+        }, () => { });
+        optionSelectionView.SetInteractionEnabled(interactionEnabled);
+    }
+
+    private void OpenRaidCards(string title, IEnumerable<string> instanceIds,
+        Action<string> selected)
+    {
+        optionSelectionView.Close();
+        PlayerStateSnapshot owner = currentSnapshot?.Players.FirstOrDefault(
+            player => player.Id == currentSession.Owner);
+        CardSnapshot[] board = owner == null ? Array.Empty<CardSnapshot>()
+            : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards).ToArray();
+        var request = new UAEffectCardSelectionRequest(currentSession.Id,
+            title, 1, 1, false, false, instanceIds.Distinct(StringComparer.Ordinal)
+                .Select(id => new UAEffectCardCandidate(id,
+                    board.FirstOrDefault(card => card.InstanceId == id)?.DefinitionId, id)));
+        long version = ++raidPresentationVersion;
+        cardSelectionView.Open(request, tokens =>
+        {
+            if (CanResolveRaidStep(request.SessionId, version) &&
+                tokens != null && tokens.Count == 1 &&
+                request.Candidates.Any(candidate => candidate.Token == tokens[0]))
+                selected(tokens[0]);
+        }, () => { });
+        cardSelectionView.SetInteractionEnabled(interactionEnabled);
+    }
+
+    private bool CanResolveRaidStep(string sessionId, long version) =>
+        interactionEnabled && !awaitingRaidSnapshot && UsesRaidTriggerWizard() &&
+        currentSession.Id == sessionId && version == raidPresentationVersion;
+
+    private void SubmitUniqueRaidCandidate(RaidTriggerChoice choice,
+        string body, string replacement)
+    {
+        RaidCandidate[] matching = raidCandidates.Where(candidate =>
+            candidate.Choice == choice && candidate.TargetId == body &&
+            candidate.ReplacementId == replacement).ToArray();
+        if (matching.Length != 1)
+            return;
+        awaitingRaidSnapshot = true;
+        cardSelectionView.SetInteractionEnabled(false);
+        optionSelectionView.SetInteractionEnabled(false);
+        ResolveRaidTrigger(matching[0].Token);
+    }
 
     private void ReconcileCardSelectionView()
     {
@@ -545,7 +768,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
         session.RuleId == Eva085OptionRule
             ? "Choose EVA-1-085 Effect"
-            : "Choose Effect";
+            : "选择效果";
 
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
         session.RuleId == AttackEndSourceRule
@@ -642,12 +865,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             }
         }
 
-        string text = string.IsNullOrWhiteSpace(candidate.DisplayText)
-            ? candidate.DefinitionId
-            : candidate.DisplayText;
-        return string.IsNullOrWhiteSpace(text)
-            ? $"Effect {index + 1}"
-            : text;
+        if (!string.IsNullOrWhiteSpace(candidate.DisplayText))
+            return candidate.DisplayText;
+        return !string.IsNullOrWhiteSpace(session.StepId)
+            ? session.StepId : candidate.Token;
     }
 
     private void SubmitOptionViewSelection(

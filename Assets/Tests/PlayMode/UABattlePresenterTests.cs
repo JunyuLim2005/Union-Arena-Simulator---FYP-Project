@@ -2563,7 +2563,7 @@ namespace FYP.UA.Networking.Tests
             var snapshot = new EffectSessionSnapshot(view, null, candidates);
 
             presenter.ApplySnapshot(snapshot, new PlayerId(0));
-            Assert.That(sessionRoot.activeSelf, Is.True);
+            Assert.That(sessionRoot.activeSelf, Is.False);
             Assert.That(cardView.Request.Candidates,
                 Has.Count.EqualTo(candidates.Length));
             cardView.Confirm(new[] { candidates[0].Token });
@@ -2691,43 +2691,126 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void RaidTriggerUsesReadableButtonsInsteadOfCardModal()
+        public void RaidTriggerStartsWithThreeWayOptionAndHidesLegacyUi()
         {
-            GameObject owner = Track(new GameObject("raid-trigger-presenter"));
-            UAInputCommandAdapter adapter =
-                owner.AddComponent<UAInputCommandAdapter>();
-            UAEffectSessionPresenter presenter =
-                owner.AddComponent<UAEffectSessionPresenter>();
-            GameObject sessionRoot = Track(new GameObject("session-root"));
-            GameObject candidateRoot = Track(new GameObject("candidates"));
-            var commands = new List<MatchCommand>();
-            var cardView = new RecordingEffectCardView();
-            adapter.Configure(commands.Add, 0);
-            SetField(presenter, "inputAdapter", adapter);
-            SetField(presenter, "sessionRoot", sessionRoot);
-            SetField(presenter, "candidateRoot", candidateRoot.transform);
-            SetField(presenter, "cardSelectionView", cardView);
-            EffectSessionSnapshot session = CreateCardSession(
-                "raid-choice",
-                EffectSessionKind.RaidTriggerChoice,
-                new EffectSessionCandidateSnapshot(
-                    "opaque-hand", null, "Add to Hand"),
-                new EffectSessionCandidateSnapshot(
-                    "opaque-sideline", null, "Send to Sideline"));
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            Assert.That(ui.OptionView.Request, Is.Not.Null);
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
+                Is.EqualTo(new[] { "RAID", "加入手牌", "不发动触发，送入场外" }));
+            Assert.That(ui.CardView.Request, Is.Null);
+            Assert.That(ui.SessionRoot.activeSelf, Is.False);
+            Assert.That(ui.CandidateRoot.childCount, Is.Zero);
+        }
 
-            presenter.ApplySnapshot(session, new PlayerId(0));
+        [Test]
+        public void RaidTriggerWithoutEligibleBodyOmitsRaidOption()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            ui.Apply(RaidSession("no-body", RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline)));
+            Assert.That(ui.OptionView.Request, Is.Not.Null);
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
+                Is.EqualTo(new[] { "加入手牌", "不发动触发，送入场外" }));
+        }
 
-            Assert.That(sessionRoot.activeSelf, Is.True);
-            Assert.That(cardView.Request, Is.Null);
-            Assert.That(candidateRoot.GetComponentsInChildren<Text>(true)
-                    .Select(label => label.text),
-                Is.EqualTo(new[] { "Add to Hand", "Send to Sideline" }));
-            candidateRoot.GetComponentsInChildren<Button>(true)[1]
-                .onClick.Invoke();
-            Assert.That(commands, Has.Count.EqualTo(1));
-            var command = commands.Single() as ResolveRaidTriggerCommand;
-            Assert.That(command, Is.Not.Null);
-            Assert.That(command.CandidateToken, Is.EqualTo("opaque-sideline"));
+        [TestCase(false, false, 0)]
+        [TestCase(true, false, 0)]
+        [TestCase(true, true, 3)]
+        [TestCase(true, true, 4)]
+        public void RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(
+            bool energyBody, bool move, int frontCount)
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(energyBody, frontCount);
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request, Is.Not.Null);
+            Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
+                Is.EqualTo(new[] { "body" }));
+            Assert.That(ui.CardView.Request.Candidates.Single().DefinitionId,
+                Is.EqualTo("DEF/BODY"));
+            Assert.That(ui.Commands, Is.Empty);
+            Assert.That(ui.SessionRoot.activeSelf, Is.False);
+            ui.CardView.Confirm(new[] { "body" });
+            if (energyBody)
+            {
+                Assert.That(ui.Commands, Is.Empty);
+                Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
+                    Is.EqualTo(new[] { "留在能量线", "移到前线" }));
+                ui.OptionView.Choose(move ? "move" : "stay");
+            }
+            if (energyBody && move && frontCount == 4)
+            {
+                Assert.That(ui.Commands, Is.Empty);
+                Assert.That(ui.CardView.Request.Candidates.Select(x => x.DefinitionId),
+                    Is.EqualTo(Enumerable.Range(0, 4).Select(i => "DEF/FRONT-" + i)));
+                ui.CardView.Confirm(new[] { "replacement-2" });
+            }
+            Assert.That(ui.Commands, Has.Count.EqualTo(1));
+            Assert.That(((ResolveRaidTriggerCommand)ui.Commands.Single()).CandidateToken,
+                Is.EqualTo(RaidToken(move ? RaidTriggerChoice.PerformRaidMoveToFront
+                    : RaidTriggerChoice.PerformRaidStay, "body",
+                    move && frontCount == 4 ? "replacement-2" : null)));
+            ui.Presenter.SetInteractionEnabled(true);
+            ui.Apply(ui.Session);
+            ui.CardView.Confirm(new[] { "body" });
+            ui.OptionView.Choose(move ? "move" : "stay");
+            Assert.That(ui.Commands, Has.Count.EqualTo(1));
+        }
+
+        [TestCase("hand", RaidTriggerChoice.AddToHand)]
+        [TestCase("sideline", RaidTriggerChoice.SendToSideline)]
+        public void RaidRootSubmitsOriginalToken(string option, RaidTriggerChoice choice)
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            ui.OptionView.Choose(option);
+            ui.OptionView.Choose(option);
+            Assert.That(ui.Commands, Has.Count.EqualTo(1));
+            Assert.That(((ResolveRaidTriggerCommand)ui.Commands.Single()).CandidateToken,
+                Is.EqualTo(RaidToken(choice)));
+            Assert.That(ui.OptionView.InteractionEnabled, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(bool changeId)
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 4);
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request, Is.Not.Null);
+            Action<IReadOnlyList<string>> oldConfirm = ui.CardView.Confirm;
+            int opened = ui.OptionView.OpenCount + ui.CardView.OpenCount;
+            ui.Apply(ui.Session);
+            Assert.That(ui.OptionView.OpenCount + ui.CardView.OpenCount, Is.EqualTo(opened));
+            var next = RaidSession(changeId ? "new-id" : ui.Session.Id,
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline));
+            ui.Apply(next);
+            Assert.That(ui.OptionView.OpenCount, Is.EqualTo(2));
+            Assert.That(ui.CardView.CloseCount, Is.GreaterThan(0));
+            oldConfirm(new[] { "body" });
+            Assert.That(ui.Commands, Is.Empty);
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
+                Is.EqualTo(new[] { "hand", "sideline" }));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RaidWizardClearOrResetInvalidatesCallbacks(bool reset)
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 4);
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request, Is.Not.Null);
+            Action<IReadOnlyList<string>> oldConfirm = ui.CardView.Confirm;
+            if (reset) ui.Presenter.ResetForNewMatch();
+            else ui.Apply(null);
+            oldConfirm(new[] { "body" });
+            ui.OptionView.Choose("hand");
+            Assert.That(ui.Commands, Is.Empty);
+            Assert.That(ui.SessionRoot.activeSelf, Is.False);
+            Assert.That(ui.CandidateRoot.childCount, Is.Zero);
+            ui.Apply(ui.Session);
+            oldConfirm(new[] { "body" });
+            Assert.That(ui.OptionView.OpenCount, Is.EqualTo(2));
+            Assert.That(ui.Commands, Is.Empty);
         }
 
         [Test]
@@ -2784,14 +2867,16 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void NonEva085OptionSessionKeepsLegacyCandidateUi()
+        public void EveryOptionSessionUsesOptionModalWithoutLegacyCandidates()
         {
             GameObject owner = Track(new GameObject("other-option-presenter"));
             UAEffectSessionPresenter presenter =
                 owner.AddComponent<UAEffectSessionPresenter>();
             GameObject candidatesRoot = Track(new GameObject("candidates"));
+            GameObject sessionRoot = Track(new GameObject("session-root"));
             var optionView = new RecordingEffectOptionView();
             SetField(presenter, "candidateRoot", candidatesRoot.transform);
+            SetField(presenter, "sessionRoot", sessionRoot);
             SetField(presenter, "optionSelectionView", optionView);
             EffectSessionSnapshot session = CreateCardSession(
                 "other-options", EffectSessionKind.Generic, "option",
@@ -2800,12 +2885,15 @@ namespace FYP.UA.Networking.Tests
                     "front"),
                 new EffectSessionCandidateSnapshot("energy-token", string.Empty,
                     "energy"));
-            SetAutoProperty(session, "RuleId", "eva.other.option");
+            SetAutoProperty(session, "RuleId", "eva.105.when-sidelined.line");
 
             presenter.ApplySnapshot(session, new PlayerId(0));
 
-            Assert.That(optionView.OpenCount, Is.Zero);
-            Assert.That(candidatesRoot.transform.childCount, Is.EqualTo(2));
+            Assert.That(optionView.Request, Is.Not.Null);
+            Assert.That(optionView.Request.Options.Select(item => item.Text),
+                Is.EqualTo(new[] { "front", "energy" }));
+            Assert.That(sessionRoot.activeSelf, Is.False);
+            Assert.That(candidatesRoot.transform.childCount, Is.Zero);
         }
 
         [Test]
@@ -4348,6 +4436,155 @@ namespace FYP.UA.Networking.Tests
                 effectSession, Array.Empty<TimedEffectSnapshot>(),
                 revealedIdentities, events, null, playableHand,
                 activatableMain);
+        }
+
+        private static string RaidToken(RaidTriggerChoice choice,
+            string body = null, string replacement = null) =>
+            RaidTriggerChoiceTokenCodec.Encode(choice, body, replacement);
+
+        private static EffectSessionSnapshot RaidSession(string id, params string[] tokens) =>
+            CreateCardSession(id, EffectSessionKind.RaidTriggerChoice, "raid",
+                EffectChoiceKind.Option, false, tokens.Select(token =>
+                    new EffectSessionCandidateSnapshot(token, null, "服务器候选")).ToArray());
+
+        private RaidPresenterFixture CreateRaidWizardFixture(bool energyBody, int frontCount)
+        {
+            GameObject owner = Track(new GameObject("raid-presenter"));
+            var ui = new RaidPresenterFixture
+            {
+                Presenter = owner.AddComponent<UAEffectSessionPresenter>(),
+                SessionRoot = Track(new GameObject("session-root")),
+                CandidateRoot = Track(new GameObject("candidates")).transform
+            };
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(ui.Commands.Add, 0);
+            SetField(ui.Presenter, "inputAdapter", adapter);
+            SetField(ui.Presenter, "sessionRoot", ui.SessionRoot);
+            SetField(ui.Presenter, "candidateRoot", ui.CandidateRoot);
+            SetField(ui.Presenter, "cardSelectionView", ui.CardView);
+            SetField(ui.Presenter, "optionSelectionView", ui.OptionView);
+            var front = Enumerable.Range(0, frontCount).Select(i => Card(
+                "replacement-" + i, "DEF/FRONT-" + i, null, 0, CardZone.FrontLine, i)).ToList();
+            CardSnapshot body = Card("body", "DEF/BODY", null, 0,
+                energyBody ? CardZone.EnergyLine : CardZone.FrontLine, 0);
+            if (!energyBody) front.Add(body);
+            ui.Board = Snapshot(1, Player(0, front: new ZoneSnapshot(front.Count, front),
+                energy: energyBody ? new ZoneSnapshot(1, new[] { body }) : EmptyZone()), Player(1));
+            var tokens = new List<string>
+            {
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline),
+                RaidToken(RaidTriggerChoice.PerformRaidStay, "body")
+            };
+            if (energyBody)
+            {
+                if (frontCount == 4)
+                    tokens.AddRange(front.Select(card => RaidToken(
+                        RaidTriggerChoice.PerformRaidMoveToFront, "body", card.InstanceId)));
+                else
+                    tokens.Add(RaidToken(RaidTriggerChoice.PerformRaidMoveToFront, "body"));
+            }
+            ui.Session = RaidSession("raid-session", tokens.ToArray());
+            ui.Apply(ui.Session);
+            return ui;
+        }
+
+        [Test]
+        public void ExistingOptionModalIsRaisedAboveOtherPanels()
+        {
+            GameObject root = Track(new GameObject("canvas-root"));
+            GameObject modal = Track(new GameObject("multi-effect-panel"));
+            modal.transform.SetParent(root.transform);
+            var view = (IUAEffectOptionSelectionView)modal.AddComponent(
+                Type.GetType("UAOptionSelectionModalUI, Assembly-CSharp", true));
+            Track(new GameObject("other-panel")).transform.SetParent(root.transform);
+            view.Open(new UAEffectOptionSelectionRequest("选择效果",
+                Array.Empty<UAEffectOptionSelectionItem>(), false), _ => { }, () => { });
+            Assert.That(modal.transform.GetSiblingIndex(), Is.EqualTo(root.transform.childCount - 1));
+        }
+
+        [Test]
+        public void OfficialPanelClearsPreviouslyCreatedLegacyCandidateState()
+        {
+            GameObject owner = Track(new GameObject("legacy-presenter"));
+            var presenter = owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject root = Track(new GameObject("session-root"));
+            GameObject candidates = Track(new GameObject("candidates"));
+            SetField(presenter, "sessionRoot", root);
+            SetField(presenter, "candidateRoot", candidates.transform);
+            EffectSessionSnapshot session = RaidSession("old", RaidToken(RaidTriggerChoice.AddToHand));
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            Button staleButton = candidates.GetComponentInChildren<Button>();
+            var commands = new List<MatchCommand>();
+            var adapter = owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "optionSelectionView", new RecordingEffectOptionView());
+            SetField(presenter, "cardSelectionView", new RecordingEffectCardView());
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            Assert.That(root.activeSelf, Is.False);
+            Assert.That(candidates.transform.childCount, Is.Zero);
+            Assert.That(GetDictionaryCount(presenter, "candidateViews"), Is.Zero);
+            staleButton.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void RaidWizardIgnoresMalformedAndAmbiguousServerCandidates()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            string stay = RaidToken(RaidTriggerChoice.PerformRaidStay, "body");
+            ui.Apply(RaidSession("invalid", "invalid-token", stay, "0" + stay,
+                RaidToken(RaidTriggerChoice.AddToHand), RaidToken(RaidTriggerChoice.SendToSideline)));
+            Assert.That(ui.OptionView.Request, Is.Not.Null);
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
+                Is.EqualTo(new[] { "hand", "sideline" }));
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request, Is.Null);
+            Assert.That(ui.Commands, Is.Empty);
+        }
+
+        [Test]
+        public void RaidWizardRequiresStayMovePairForEnergyBody()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            ui.Apply(RaidSession("move-only",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline),
+                RaidToken(RaidTriggerChoice.PerformRaidMoveToFront, "body")));
+
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
+                Is.EqualTo(new[] { "hand", "sideline" }));
+        }
+
+        [Test]
+        public void RaidWizardOmitsBodiesMissingFromPublicSnapshot()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            ui.Apply(RaidSession("missing-body",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline),
+                RaidToken(RaidTriggerChoice.PerformRaidStay, "missing")));
+
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
+                Is.EqualTo(new[] { "hand", "sideline" }));
+        }
+
+        private sealed class RaidPresenterFixture
+        {
+            internal UAEffectSessionPresenter Presenter;
+            internal GameObject SessionRoot;
+            internal Transform CandidateRoot;
+            internal PlayerSnapshot Board;
+            internal EffectSessionSnapshot Session;
+            internal readonly RecordingEffectCardView CardView = new();
+            internal readonly RecordingEffectOptionView OptionView = new();
+            internal readonly List<MatchCommand> Commands = new();
+
+            internal void Apply(EffectSessionSnapshot session)
+            {
+                Presenter.ApplySnapshot(session, new PlayerId(0), Board);
+            }
         }
 
         private static EffectSessionSnapshot CreateCardSession(string id,

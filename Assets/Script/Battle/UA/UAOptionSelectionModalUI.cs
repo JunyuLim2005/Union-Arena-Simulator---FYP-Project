@@ -210,6 +210,7 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
     private void Show()
     {
         gameObject.SetActive(true);
+        transform.SetAsLastSibling();
 
         if (canvasGroup != null)
         {

@@ -37,7 +37,7 @@
 
 ---
 
-### 任务 1：共享 RAID token 编解码器并保持服务器行为不变
+### Task 1：共享 RAID token 编解码器并保持服务器行为不变
 
 **文件：**
 - 新建：`Assets/Script/Network/Domain/Commands/RaidTriggerChoiceTokenCodec.cs`
@@ -87,7 +87,7 @@ public void RaidChoiceTokenCodecRejectsMalformedTokens(string token)
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -TestFilter 'FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodec'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
 预期：编译失败，指出 `RaidTriggerChoiceTokenCodec`/`RaidTriggerChoiceToken` 不存在。
@@ -183,7 +183,7 @@ namespace FYP.UA.MatchCore
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -TestFilter 'FYP.UA.MatchCore.Tests.TriggerAndVictoryTests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
 预期：全部通过；既有加入手牌、送入场外、留线、移线与替换行为不变。
@@ -197,7 +197,7 @@ git commit -m 'refactor: share raid trigger token codec'
 
 ---
 
-### 任务 2：统一 RAID 专属能力门禁
+### Task 2：统一 RAID 专属能力门禁
 
 **文件：**
 - 修改：`Assets/Script/Network/Domain/Effects/EvaRedRuleRegistry.cs:12-150,320-520`
@@ -269,7 +269,7 @@ public void RaidStateAuthorizesQueuedEva105SidelinedEffectAtEventTime()
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -TestFilter 'FYP.UA.MatchCore.Tests.RaidTests|FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
 预期：新增普通登场测试失败，显示当前仍授予关键字、BP/Impact 或开启效果会话。
@@ -373,7 +373,7 @@ internal override EvaAbilityKind RaidRequiredAbilities =>
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -TestFilter 'FYP.UA.MatchCore.Tests.RaidTests|FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests|FYP.UA.MatchCore.Tests.AttackResolutionTests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
 预期：全部通过；普通登场能力关闭，RAID 登场及已授权延迟退场能力保持正常。
@@ -387,7 +387,7 @@ git commit -m 'fix: gate post-raid abilities by raid state'
 
 ---
 
-### 任务 3：用两个现有 panel 实现 RAID 分步向导并移除白色候选
+### Task 3：用两个现有 panel 实现 RAID 分步向导并移除白色候选
 
 **文件：**
 - 修改：`Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:1-690`
@@ -505,7 +505,7 @@ public void RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -TestFilter 'UABattlePresenterTests.RaidTrigger|UABattlePresenterTests.RaidWizard|UABattlePresenterTests.EveryOptionSession'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
 预期：现有 RaidTrigger 测试仍走旧白色按钮；新增 Option 与分步向导测试失败。
@@ -594,7 +594,7 @@ effectSessionPresenter?.ApplySnapshot(
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -TestFilter 'UABattlePresenterTests.RaidTrigger|UABattlePresenterTests.RaidWizard|UABattlePresenterTests.EveryOptionSession|UABattlePresenterTests.Eva085Option'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
 预期：全部通过；任何 Option/Card 正式视图期间 `sessionRoot` 与旧候选为空。
@@ -608,7 +608,7 @@ git commit -m 'fix: present raid triggers through existing modals'
 
 ---
 
-### 任务 4：完全重叠场上卡层并按查看者权限显示卡下列表
+### Task 4：完全重叠场上卡层并按查看者权限显示卡下列表
 
 **文件：**
 - 修改：`Assets/Script/Network/Presentation/UABattlePresenter.cs:18,440-590,880-960`
@@ -673,7 +673,7 @@ public void UnderCardViewerShowsAttachmentFrontOnlyToController()
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -TestFilter 'UABattlePresenterTests.RaidBodyAndFaceDownAttachments|UABattlePresenterTests.UnderCardViewer'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
 预期：叠层仍有 `-20/-40` 偏移；对方隐藏附属卡没有列表项或本方/对方显示权限不符合断言。
@@ -729,8 +729,8 @@ viewCardData = showCardBack ? null : cardData;
 运行：
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -TestFilter 'UABattlePresenterTests.RaidBodyAndFaceDownAttachments|UABattlePresenterTests.UnderCardViewer'
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -TestFilter 'FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests|FYP.UA.MatchCore.Tests.SnapshotPrivacyScannerTests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
 预期：全部通过；对方快照不泄露附属卡 Definition ID，UI 仍为每个隐藏附件渲染一张卡背。
@@ -744,7 +744,7 @@ git commit -m 'fix: overlap raid layers and preserve under-card privacy'
 
 ---
 
-### 任务 5：完整回归与工作区保护检查
+### Task 5：完整回归与工作区保护检查
 
 **文件：**
 - 不新增产品文件。

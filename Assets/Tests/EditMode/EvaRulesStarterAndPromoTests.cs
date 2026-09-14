@@ -162,19 +162,31 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateMainState();
             CardState eva105 = AddStandaloneToFront(state.Player(0),
-                "normal-105", Eva105);
+                "normal-105", PrintedRaidDefinition(Eva105,
+                    Keyword.DoubleBlock));
             CardState eva079 = AddStandaloneToFront(state.Player(0),
-                "normal-079", Eva079Promo);
+                "normal-079", PrintedRaidDefinition(Eva079Promo,
+                    Keyword.Impact, 3));
             CardState eva080 = AddStandaloneToFront(state.Player(0),
                 "normal-080", "UA44BT/EVA-1-080SR★");
             AddDeckTop(state.Player(0), Synthetic("normal-105-draw-one",
                 "draw one", 1000));
             AddDeckTop(state.Player(0), Synthetic("normal-105-draw-two",
                 "draw two", 1000));
+            Attach(eva079, NewCard("normal-079-attachment", Eva069,
+                state.Player(0).Id, CardZone.Outside));
+            AddOutside(state.Player(0), NewCard("normal-079-rei", Eva069,
+                state.Player(0).Id, CardZone.Outside));
 
             Assert.That(eva105.RaidAbilitiesEnabled, Is.False);
+            Assert.That(eva105.TopDefinition.HasKeyword(
+                Keyword.DoubleBlock), Is.True,
+                "the parsed definition keeps the printed RAID keyword");
             Assert.That(EvaRedRuleRegistry.Shared.HasKeyword(
                 eva105, Keyword.DoubleBlock), Is.False);
+            Assert.That(eva079.TopDefinition.HasKeyword(Keyword.Impact),
+                Is.True,
+                "the parsed definition keeps the printed Impact keyword");
             Assert.That(EvaRedRuleRegistry.Shared.CurrentBp(state, eva079),
                 Is.EqualTo(eva079.TopDefinition.BP));
             Assert.That(EvaRedRuleRegistry.Shared.CurrentImpactDamage(
@@ -1078,6 +1090,28 @@ namespace FYP.UA.MatchCore.Tests
         {
             return AddFront(player, NewCard(instanceId, cardId,
                 player.Id, CardZone.FrontLine));
+        }
+
+        private static CardState AddStandaloneToFront(
+            PlayerMatchState player,
+            string instanceId,
+            CardDefinition definition)
+        {
+            return AddFront(player, new CardState(instanceId, definition,
+                player.Id, CardZone.FrontLine));
+        }
+
+        private static CardDefinition PrintedRaidDefinition(
+            string cardId,
+            Keyword keyword,
+            int impactDamage = 0)
+        {
+            return new CardDefinition(cardId, CardType.Character, 5000, 1,
+                EnergyRequirement.None, EnergyRequirement.None, "", "",
+                TriggerKind.None, string.Empty,
+                new[] { Keyword.Raid, keyword }, "Printed raid",
+                new RaidRequirement(RaidRequirementKind.Name, "raid base"),
+                impactDamage);
         }
 
         private static CardState AddRaidStackToFront(

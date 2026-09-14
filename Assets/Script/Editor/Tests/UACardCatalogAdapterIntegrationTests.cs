@@ -62,6 +62,34 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void NormalProductionRaidCardsDoNotExposeRaidOnlyPrintedAbilities()
+        {
+            EvaRedDeckDefinition deck = LoadProductionDeck();
+            MatchState state = CreateMainPhaseMatch(deck);
+            ClearZones(state.Player(0));
+            ClearZones(state.Player(1));
+            var eva105 = new CardState("normal-production-105",
+                deck.Catalog["UA44ST/EVA-1-105SR"], new PlayerId(0),
+                CardZone.FrontLine);
+            var eva079 = new CardState("normal-production-079",
+                deck.Catalog["UAPR/EVA-1-079UR"], new PlayerId(0),
+                CardZone.FrontLine);
+            state.Player(0).FrontLine.Add(eva105);
+            state.Player(0).FrontLine.Add(eva079);
+            EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+
+            Assert.That(eva105.TopDefinition.HasKeyword(
+                Keyword.DoubleBlock), Is.True);
+            Assert.That(eva079.TopDefinition.HasKeyword(Keyword.Impact),
+                Is.True);
+            Assert.That(eva079.TopDefinition.ImpactDamage, Is.EqualTo(3));
+            Assert.That(HasKeyword(rules, eva105, Keyword.DoubleBlock),
+                Is.False);
+            Assert.That(HasKeyword(rules, eva079, Keyword.Impact), Is.False);
+            Assert.That(CurrentImpactDamage(rules, state, eva079), Is.Zero);
+        }
+
+        [Test]
         public void ProductionTaskEightCardsMapEveryExactRuleAndPrintedType()
         {
             EvaRedDeckDefinition deck = LoadProductionDeck();
@@ -475,16 +503,16 @@ namespace FYP.UA.EditorTests
             ClearZones(state.Player(1));
             SetMatchProperty(state, nameof(MatchState.Phase),
                 FYP.UA.MatchCore.UAPhase.Attack);
-            AddProductionLineCard(state.Player(0), deck,
-                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
-            AddProductionLineCard(state.Player(1), deck,
-                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
+            AddProductionRaidStack(state.Player(0), deck,
+                "UA44BT/EVA-1-069C", "UA44ST/EVA-1-105SR");
+            AddProductionRaidStack(state.Player(1), deck,
+                "UA44BT/EVA-1-069C", "UA44ST/EVA-1-105SR");
             AddProductionDeckCard(state.Player(1), deck,
                 "production-105-draw-one", "UA44BT/EVA-1-071R");
             AddProductionDeckCard(state.Player(1), deck,
                 "production-105-draw-two", "UA44BT/EVA-1-075R");
             var rei = new CardState("production-105-rei",
-                deck.Catalog["UA44BT/EVA-1-069C"], new PlayerId(1),
+                deck.Catalog["UAPR/EVA-1-070U"], new PlayerId(1),
                 CardZone.Outside);
             state.Player(1).Outside.Add(rei);
             state.Player(1).Life.Add(new CardState("production-105-life",
@@ -515,7 +543,7 @@ namespace FYP.UA.EditorTests
             Assert.That(ProcessAs(state, new PlayerId(1),
                 "production-105-deploy", new ChooseCardsCommand(deploy.Id,
                     new[] { deployView.Candidates.Single(candidate =>
-                        candidate.DefinitionId == "UA44BT/EVA-1-069C")
+                        candidate.DefinitionId == "UAPR/EVA-1-070U")
                         .Token })).Accepted,
                 Is.True);
             EffectSessionState line = state.PendingEffectSession;
@@ -529,7 +557,7 @@ namespace FYP.UA.EditorTests
 
             CardState deployed = state.Player(1).FrontLine.Single();
             Assert.That(deployed.TopDefinition.CardId,
-                Is.EqualTo("UA44BT/EVA-1-069C"));
+                Is.EqualTo("UAPR/EVA-1-070U"));
             Assert.That(deployed.Orientation, Is.EqualTo(CardOrientation.Rested));
         }
 
@@ -542,10 +570,10 @@ namespace FYP.UA.EditorTests
             ClearZones(impact.Player(1));
             SetMatchProperty(impact, nameof(MatchState.Phase),
                 FYP.UA.MatchCore.UAPhase.Attack);
-            AddProductionLineCard(impact.Player(0), deck,
-                "UAPR/EVA-1-079UR", CardZone.FrontLine);
-            AddProductionLineCard(impact.Player(1), deck,
-                "UA44ST/EVA-1-105SR", CardZone.FrontLine);
+            AddProductionRaidStack(impact.Player(0), deck,
+                "UA44BT/EVA-1-074U", "UAPR/EVA-1-079UR");
+            AddProductionRaidStack(impact.Player(1), deck,
+                "UA44BT/EVA-1-069C", "UA44ST/EVA-1-105SR");
             for (int index = 0; index < 4; index++)
             {
                 impact.Player(1).Life.Add(new CardState(
@@ -971,6 +999,29 @@ namespace FYP.UA.EditorTests
             line.Add(card);
         }
 
+        private static CardState AddProductionRaidStack(
+            PlayerMatchState player,
+            EvaRedDeckDefinition deck,
+            string baseCardId,
+            string raidCardId)
+        {
+            int index = player.FrontLine.Count + player.EnergyLine.Count;
+            var stack = new CardState("production-raid-base-" +
+                player.Id.Value + "-" + index,
+                deck.Catalog[baseCardId], player.Id, CardZone.FrontLine)
+            {
+                Slot = player.FrontLine.Count
+            };
+            var raid = new CardState("production-raid-top-" +
+                player.Id.Value + "-" + index,
+                deck.Catalog[raidCardId], player.Id, CardZone.Hand);
+            typeof(CardState).GetMethod("AddRaidLayer",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(
+                    stack, new object[] { raid });
+            player.FrontLine.Add(stack);
+            return stack;
+        }
+
         private static void AddProductionDeckCard(
             PlayerMatchState player,
             EvaRedDeckDefinition deck,
@@ -995,6 +1046,27 @@ namespace FYP.UA.EditorTests
                     "CreateView",
                     BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(engine, new object[] { state, viewer });
+        }
+
+        private static bool HasKeyword(
+            EvaRedRuleRegistry rules,
+            CardState card,
+            Keyword keyword)
+        {
+            return (bool)typeof(EvaRedRuleRegistry).GetMethod("HasKeyword",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(rules,
+                new object[] { card, keyword });
+        }
+
+        private static int CurrentImpactDamage(
+            EvaRedRuleRegistry rules,
+            MatchState state,
+            CardState card)
+        {
+            return (int)typeof(EvaRedRuleRegistry).GetMethod(
+                "CurrentImpactDamage",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(rules,
+                new object[] { state, card });
         }
 
         private static void AssertNamedRaid(

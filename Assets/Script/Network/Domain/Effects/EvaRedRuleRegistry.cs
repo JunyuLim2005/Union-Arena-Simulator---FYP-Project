@@ -517,13 +517,22 @@ namespace FYP.UA.MatchCore
 
         internal bool HasKeyword(CardState card, Keyword keyword)
         {
-            return card.TopDefinition.HasKeyword(keyword) ||
-                card.Modifiers.Any(modifier =>
-                    modifier.GrantedKeywords.Contains(keyword)) ||
-                (TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule) &&
-                 AbilityEnabled(card, rule, EvaAbilityKind.Keyword) &&
-                 rule.GrantsKeyword(keyword));
+            if (card.Modifiers.Any(modifier =>
+                    modifier.GrantedKeywords.Contains(keyword)))
+            {
+                return true;
+            }
+
+            if (!TryGetRule(card.TopDefinition.CardId,
+                    out EvaRedCardRule rule))
+            {
+                return card.TopDefinition.HasKeyword(keyword);
+            }
+
+            bool enabled = AbilityEnabled(card, rule, EvaAbilityKind.Keyword);
+            return (card.TopDefinition.HasKeyword(keyword) &&
+                    (enabled || !rule.GrantsKeyword(keyword))) ||
+                (enabled && rule.GrantsKeyword(keyword));
         }
 
         internal int CurrentBp(MatchState state, CardState card)
@@ -539,11 +548,15 @@ namespace FYP.UA.MatchCore
 
         internal int CurrentImpactDamage(MatchState state, CardState card)
         {
-            return TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule) &&
-                AbilityEnabled(card, rule, EvaAbilityKind.Impact)
+            if (!TryGetRule(card.TopDefinition.CardId,
+                    out EvaRedCardRule rule))
+            {
+                return card.TopDefinition.ImpactDamage;
+            }
+
+            return AbilityEnabled(card, rule, EvaAbilityKind.Impact)
                 ? rule.CurrentImpactDamage(state, card)
-                : card.TopDefinition.ImpactDamage;
+                : 0;
         }
 
         internal bool CanBeSelectedByOpponentTrigger(

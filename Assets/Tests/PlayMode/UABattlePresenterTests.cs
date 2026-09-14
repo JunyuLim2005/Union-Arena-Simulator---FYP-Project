@@ -656,7 +656,7 @@ namespace FYP.UA.Networking.Tests
             RectTransform layer = FindPresented(fixture.PlayerFront, "host")
                 .Find("RaidLayers/reused") as RectTransform;
             Assert.That(layer, Is.SameAs(original));
-            Assert.That(layer.localPosition.y, Is.EqualTo(-20f).Within(0.1f));
+            Assert.That(layer.localPosition, Is.EqualTo(Vector3.zero));
             CanvasGroup group = layer.GetComponent<CanvasGroup>();
             Assert.That(group.blocksRaycasts, Is.False);
             Assert.That(group.interactable, Is.False);
@@ -1867,7 +1867,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void UnderCardViewerShowsPublicRaidAndOnlyAuthorizedAttachments()
+        public void UnderCardViewerShowsAttachmentFrontOnlyToController()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             UseActionMenuCardPrefab(fixture.Presenter);
@@ -1875,18 +1875,22 @@ namespace FYP.UA.Networking.Tests
                 typeof(RectTransform), typeof(Canvas)));
             fixture.Presenter.transform.SetParent(canvas.transform, false);
             Component modal = CreateDefinitionViewer(canvas.transform);
+            GameObject overlay = Track(new GameObject("later-overlay",
+                typeof(RectTransform)));
+            overlay.transform.SetParent(canvas.transform, false);
+            EnsureCardDefinitions("TASK4/BASE", "TASK4/PRIVATE");
             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
                 .AddComponent<UAInputCommandAdapter>();
             adapter.Configure(_ => { }, 0);
             SetField(fixture.Presenter, "inputAdapter", adapter);
-            CardSnapshot local = Card("top", "DEF/TOP", null, 0,
+            CardSnapshot local = Card("top", "TASK4/TOP", null, 0,
                 CardZone.FrontLine, 0, CardOrientation.Active,
                 new[]
                 {
-                    Layer("base", "DEF/BASE", null, 0),
-                    Layer("top", "DEF/TOP", null, 0)
+                    Layer("base", "TASK4/BASE", null, 0),
+                    Layer("top", "TASK4/TOP", null, 0)
                 },
-                new[] { Layer("private", "DEF/PRIVATE", null, 0) });
+                new[] { Layer("private", "TASK4/PRIVATE", null, 0) });
 
             fixture.Presenter.ApplySnapshot(Snapshot(1,
                 Player(0, front: Zone(local)), Player(1)));
@@ -1896,15 +1900,28 @@ namespace FYP.UA.Networking.Tests
             ActionButton(canvas.transform, "Inspect Under Cards")
                 .GetComponent<Button>().onClick.Invoke();
 
+            Assert.That(modal.transform.GetSiblingIndex(),
+                Is.EqualTo(canvas.transform.childCount - 1),
+                "The reused selection panel must open above later UI.");
+            object[] localOptions = ViewerOptions(modal);
+            Assert.That(localOptions, Has.Length.EqualTo(2));
             Assert.That(ViewerDefinitionIds(modal),
-                Is.EqualTo(new[] { "DEF/BASE", "DEF/PRIVATE" }));
+                Is.EqualTo(new[] { "TASK4/BASE", "TASK4/PRIVATE" }));
+            Assert.That(localOptions.Select(option =>
+                GetField<object>(option, "viewCardData")),
+                Is.All.Not.Null,
+                "The controller sees the RAID body and attachment fronts.");
+            Assert.That(localOptions.Select(option =>
+                    ((Component)option).GetComponent<CardArtBinder>()),
+                Is.All.Not.Null,
+                "Each visible front must bind its definition art.");
 
-            CardSnapshot opponent = Card("opponent-top", "DEF/TOP", null,
+            CardSnapshot opponent = Card("opponent-top", "TASK4/TOP", null,
                 1, CardZone.FrontLine, 0, CardOrientation.Active,
                 new[]
                 {
-                    Layer("opponent-base", "DEF/BASE", null, 1),
-                    Layer("opponent-top", "DEF/TOP", null, 1)
+                    Layer("opponent-base", "TASK4/BASE", null, 1),
+                    Layer("opponent-top", "TASK4/TOP", null, 1)
                 },
                 new[] { Layer(null, null, "opaque-private", 1) });
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
@@ -1915,15 +1932,40 @@ namespace FYP.UA.Networking.Tests
             ActionButton(canvas.transform, "Inspect Under Cards")
                 .GetComponent<Button>().onClick.Invoke();
 
+            object[] opponentOptions = ViewerOptions(modal);
+            Assert.That(opponentOptions, Has.Length.EqualTo(2),
+                "Every under-card has its own viewer item.");
             Assert.That(ViewerDefinitionIds(modal),
-                Is.EqualTo(new[] { "DEF/BASE" }));
+                Is.EqualTo(new string[] { "TASK4/BASE", null }));
+            Assert.That(GetField<object>(opponentOptions[0], "viewCardData"),
+                Is.Not.Null, "The public RAID body stays face-up.");
+            Assert.That(((Component)opponentOptions[0])
+                .GetComponent<CardArtBinder>(), Is.Not.Null,
+                "The public RAID body must bind front art for both viewers.");
+            Assert.That(GetField<object>(opponentOptions[1], "viewCardData"),
+                Is.Null,
+                "A card-back item must not retain hover-detail front data.");
+            Assert.That(((Component)opponentOptions[1])
+                .GetComponent<CardArtBinder>(), Is.Null,
+                "A hidden attachment must never bind front art.");
+            Image hiddenImage = GetField<Image>(opponentOptions[1],
+                "cardImage");
+            Assert.That(hiddenImage.sprite, Is.SameAs(
+                GetField<Sprite>(opponentOptions[1], "unresolvedCardBack")));
+            Assert.That(opponentOptions.Select(option =>
+                    ((Component)option).GetComponent<Button>().interactable),
+                Is.All.False, "The under-card viewer is read-only.");
         }
 
         [Test]
-        public void OpponentHiddenAttachmentAloneDoesNotOfferViewer()
+        public void OpponentHiddenAttachmentAloneOffersCardBackViewer()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             UseActionMenuCardPrefab(fixture.Presenter);
+            GameObject canvas = Track(new GameObject("viewer-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            Component modal = CreateDefinitionViewer(canvas.transform);
             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
                 .AddComponent<UAInputCommandAdapter>();
             adapter.Configure(_ => { }, 0);
@@ -1938,8 +1980,17 @@ namespace FYP.UA.Networking.Tests
                 "opponent-top").gameObject, new PointerEventData(null),
                 ExecuteEvents.pointerClickHandler);
 
-            Assert.That(GetField<UAFieldCardActionMenu>(fixture.Presenter,
-                "fieldActionMenu"), Is.Null);
+            ActionButton(canvas.transform, "Inspect Under Cards")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(ViewerOptions(modal), Has.Length.EqualTo(1));
+
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            Component viewAdapter = modal.gameObject.AddComponent(adapterType);
+            SetField(viewAdapter, "modalUI", modal);
+            ((IUAEffectCardSelectionView)viewAdapter).Close();
+            Assert.That(modal.gameObject.activeSelf, Is.False,
+                "Effect/reset lifecycle close must dismiss a stale viewer.");
         }
 
         [Test]
@@ -3442,7 +3493,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void RaidBodyStaysUprightAndBehindRestedTopForBothViews()
+        public void RaidBodyAndFaceDownAttachmentsFullyOverlapTopCardForBothViews()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             GameObject prefab = Track(new GameObject("LayerGeometryPrefab"));
@@ -3455,15 +3506,26 @@ namespace FYP.UA.Networking.Tests
                 new[]
                 {
                     Layer("local-base", "DEF/LOCAL-BASE", null, 0),
+                    Layer("local-middle", "DEF/LOCAL-MIDDLE", null, 0),
                     Layer("local-top", "DEF/LOCAL-TOP", null, 0)
                 },
-                new[] { Layer(null, null, "local-attachment", 0) });
+                new[]
+                {
+                    Layer(null, null, "local-attachment-a", 0),
+                    Layer(null, null, "local-attachment-b", 0)
+                });
             CardSnapshot opponentHost = Card("opponent-host", "DEF/OPPONENT",
                 null, 1, CardZone.FrontLine, 0, CardOrientation.Rested,
                 new[]
                 {
                     Layer("opponent-base", "DEF/OPPONENT-BASE", null, 1),
+                    Layer("opponent-middle", "DEF/OPPONENT-MIDDLE", null, 1),
                     Layer("opponent-top", "DEF/OPPONENT-TOP", null, 1)
+                },
+                new[]
+                {
+                    Layer(null, null, "opponent-attachment-a", 1),
+                    Layer(null, null, "opponent-attachment-b", 1)
                 });
 
             fixture.Presenter.ApplySnapshot(Snapshot(1,
@@ -3473,17 +3535,17 @@ namespace FYP.UA.Networking.Tests
             Transform localHostVisual = FindPresented(fixture.PlayerFront,
                 "local-host");
             Transform localBase = localHostVisual.Find("RaidLayers/local-base");
-            Transform localAttachment = localHostVisual.Find(
-                "Attachments/local-attachment");
             Assert.That(localHostVisual.localRotation.eulerAngles.z,
                 Is.EqualTo(90f).Within(0.1f));
             Assert.That(localBase.rotation.eulerAngles.z,
                 Is.EqualTo(0f).Within(0.1f));
-            Assert.That(localBase.localPosition.y, Is.LessThan(0f));
+            Assert.That(localHostVisual.Find("RaidLayers").Cast<Transform>()
+                    .Concat(localHostVisual.Find("Attachments")
+                        .Cast<Transform>())
+                    .Select(layer => layer.localPosition),
+                Is.All.EqualTo(Vector3.zero));
             Assert.That(localBase.parent.GetSiblingIndex(),
                 Is.LessThan(localHostVisual.Find("Image").GetSiblingIndex()));
-            Assert.That(localAttachment.localPosition.y,
-                Is.LessThan(localBase.localPosition.y));
 
             Transform opponentHostVisual = FindPresented(fixture.OpponentFront,
                 "opponent-host");
@@ -3491,7 +3553,11 @@ namespace FYP.UA.Networking.Tests
                 "RaidLayers/opponent-base");
             Assert.That(opponentBase.rotation.eulerAngles.z,
                 Is.EqualTo(0f).Within(0.1f));
-            Assert.That(opponentBase.localPosition.y, Is.LessThan(0f));
+            Assert.That(opponentHostVisual.Find("RaidLayers").Cast<Transform>()
+                    .Concat(opponentHostVisual.Find("Attachments")
+                        .Cast<Transform>())
+                    .Select(layer => layer.localPosition),
+                Is.All.EqualTo(Vector3.zero));
         }
 
         [Test]
@@ -4278,14 +4344,57 @@ namespace FYP.UA.Networking.Tests
             Component optionPrefab = option.AddComponent(optionType);
             SetField(optionPrefab, "cardImage", option.GetComponent<Image>());
             SetField(optionPrefab, "button", option.GetComponent<Button>());
+            Texture2D texture = Track(new Texture2D(1, 1));
+            Sprite cardBack = Track(Sprite.Create(texture,
+                new Rect(0, 0, 1, 1), Vector2.zero));
+            SetField(optionPrefab, "unresolvedCardBack", cardBack);
             SetField(modal, "optionPrefab", optionPrefab);
             return modal;
         }
 
-        private static IReadOnlyList<string> ViewerDefinitionIds(Component modal)
+        private void EnsureCardDefinitions(params string[] definitionIds)
+        {
+            Type databaseType = Type.GetType(
+                "UACardDatabase, Assembly-CSharp", true);
+            Component database = databaseType.GetProperty("Instance",
+                    BindingFlags.Static | BindingFlags.Public)
+                .GetValue(null) as Component;
+            if (database == null)
+            {
+                database = Track(new GameObject("task-4-card-database"))
+                    .AddComponent(databaseType);
+            }
+            FieldInfo templatesField = databaseType.GetField("Templates",
+                BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.FlattenHierarchy);
+            var templates = (System.Collections.IDictionary)
+                templatesField.GetValue(database);
+            Type cardType = Type.GetType(
+                "UACardTemplate, Assembly-CSharp", true);
+            foreach (string definitionId in definitionIds)
+            {
+                object card = Activator.CreateInstance(cardType);
+                cardType.GetField("CardId",
+                        BindingFlags.Instance | BindingFlags.Public |
+                        BindingFlags.FlattenHierarchy)
+                    .SetValue(card, definitionId);
+                cardType.GetField("ImageUrl",
+                        BindingFlags.Instance | BindingFlags.Public |
+                        BindingFlags.FlattenHierarchy)
+                    .SetValue(card, "-");
+                templates[definitionId] = card;
+            }
+        }
+
+        private static object[] ViewerOptions(Component modal)
         {
             return ((System.Collections.IEnumerable)GetField<object>(modal,
-                    "optionUIs")).Cast<object>()
+                "optionUIs")).Cast<object>().ToArray();
+        }
+
+        private static IReadOnlyList<string> ViewerDefinitionIds(Component modal)
+        {
+            return ViewerOptions(modal)
                 .Select(option => GetField<string>(option,
                     "authoritativeDefinitionId"))
                 .ToArray();

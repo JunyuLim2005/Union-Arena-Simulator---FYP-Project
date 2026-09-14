@@ -145,7 +145,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         sourceCard = null;
         owner = modal;
         topDeckItem = null;
-        viewCardData = cardData;
+        viewCardData = showCardBack ? null : cardData;
         authoritativeToken = token;
         authoritativeDefinitionId = definitionId;
         SetSelectionOrder(0);

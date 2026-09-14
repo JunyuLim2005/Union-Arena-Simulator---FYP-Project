@@ -15,8 +15,6 @@ public interface IUACardDefinitionArtResolver
 
 public sealed class UABattlePresenter : MonoBehaviour
 {
-    private const float UnderCardOffset = 20f;
-
     [Header("Authoritative Source")]
     [SerializeField] private int localPlayerSeat;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
@@ -584,8 +582,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (previewVisuals.Remove(layerVisual))
                 RestoreNormalRectTransformGeometry(layerVisual);
             layerVisual.transform.SetParent(group, false);
-            layerVisual.transform.localPosition =
-                new Vector3(0f, -UnderCardOffset * ++depth, 0f);
+            layerVisual.transform.localPosition = Vector3.zero;
+            depth++;
             layerVisual.transform.localRotation = Quaternion.identity;
             layerVisual.transform.localScale = Vector3.one;
             SetCardInteraction(layerVisual, false);
@@ -880,9 +878,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             .Contains(card.InstanceId);
         bool canAttack = inputAdapter != null &&
             inputAdapter.CanRequestAttack(card);
-        IReadOnlyList<string> visibleUnderCards =
-            VisibleUnderCardDefinitionIds(card);
-        bool canInspect = visibleUnderCards.Count > 0;
+        IReadOnlyList<UAUnderCardViewerItem> underCards =
+            UnderCardViewerItems(card);
+        bool canInspect = underCards.Count > 0;
         if (!canInspect && !canActivate && !canAttack)
         {
             fieldActionMenu?.Hide();
@@ -916,24 +914,19 @@ public sealed class UABattlePresenter : MonoBehaviour
                 !string.IsNullOrWhiteSpace(card.DefinitionId));
     }
 
-    private IReadOnlyList<string> VisibleUnderCardDefinitionIds(
+    private IReadOnlyList<UAUnderCardViewerItem> UnderCardViewerItems(
         CardSnapshot card)
     {
-        return card.RaidLayers.Concat(card.FaceDownAttachments)
+        IEnumerable<UAUnderCardViewerItem> raidBodies = card.RaidLayers
             .Where(layer => !string.Equals(layer.InstanceId, card.InstanceId,
                 StringComparison.Ordinal))
-            .Select(VisibleLayerDefinitionId)
-            .Where(id => !string.IsNullOrWhiteSpace(id)).ToArray();
-    }
-
-    private string VisibleLayerDefinitionId(CardLayerSnapshot layer)
-    {
-        if (!string.IsNullOrWhiteSpace(layer.DefinitionId))
-            return layer.DefinitionId;
-        return !string.IsNullOrWhiteSpace(layer.BackToken) &&
-            identityCache.TryGetValue(layer.BackToken, out string definitionId)
-            ? definitionId
-            : null;
+            .Select(layer => new UAUnderCardViewerItem(layer.DefinitionId,
+                false));
+        IEnumerable<UAUnderCardViewerItem> attachments =
+            card.FaceDownAttachments.Select(layer =>
+                new UAUnderCardViewerItem(layer.DefinitionId,
+                    string.IsNullOrWhiteSpace(layer.DefinitionId)));
+        return raidBodies.Concat(attachments).ToArray();
     }
 
     private void OpenUnderCards(CardSnapshot card)
@@ -948,12 +941,12 @@ public sealed class UABattlePresenter : MonoBehaviour
                 .FirstOrDefault();
         if (modal == null)
             return;
-        modalType.GetMethod("OpenDefinitionViewer")?.Invoke(modal,
+        modalType.GetMethod("OpenUnderCardViewer")?.Invoke(modal,
             new object[]
             {
                 "under-card:" + card.InstanceId,
                 "卡下列表",
-                VisibleUnderCardDefinitionIds(card)
+                UnderCardViewerItems(card)
             });
     }
 

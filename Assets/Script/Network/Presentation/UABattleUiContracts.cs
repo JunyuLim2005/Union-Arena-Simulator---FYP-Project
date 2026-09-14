@@ -8,6 +8,18 @@ public interface IUACardDetailPresenter
     void ShowDetail(string definitionId);
 }
 
+public sealed class UAUnderCardViewerItem
+{
+    public UAUnderCardViewerItem(string definitionId, bool showCardBack)
+    {
+        DefinitionId = definitionId;
+        ShowCardBack = showCardBack;
+    }
+
+    public string DefinitionId { get; }
+    public bool ShowCardBack { get; }
+}
+
 public readonly struct UAEffectCardCandidate
 {
     public UAEffectCardCandidate(string token, string definitionId,

@@ -448,7 +448,7 @@ public class UACardSelectionModalUI : MonoBehaviour
 
     public void CloseAuthoritative()
     {
-        if (authoritativeRequest != null)
+        if (authoritativeRequest != null || CurrentViewerKey != null)
             Close();
     }
 
@@ -485,6 +485,50 @@ public class UACardSelectionModalUI : MonoBehaviour
                 Instantiate(optionPrefab, cardGridContent);
             option.InitAuthoritative(card, definitionId, null, this,
                 card == null);
+            Button optionButton = option.GetComponent<Button>();
+            if (optionButton != null)
+                optionButton.interactable = false;
+            optionUIs.Add(option);
+        }
+        SetCanvasVisible(true);
+    }
+
+    public void OpenUnderCardViewer(string viewerKey, string title,
+        IReadOnlyList<UAUnderCardViewerItem> items)
+    {
+        if (authoritativeRequest != null)
+            return;
+        ResetModesAndOptions();
+        CurrentViewerKey = viewerKey;
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
+        if (titleText != null)
+            titleText.text = title;
+        if (descriptionText != null)
+            descriptionText.text = string.Empty;
+        UAUnderCardViewerItem[] viewerItems =
+            (items ?? Array.Empty<UAUnderCardViewerItem>()).ToArray();
+        if (selectedCountText != null)
+            selectedCountText.text = viewerItems.Length.ToString();
+        if (confirmButton != null)
+            confirmButton.gameObject.SetActive(false);
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(true);
+            cancelButton.interactable = true;
+        }
+        if (cancelButtonText != null)
+            cancelButtonText.text = "Close";
+        foreach (UAUnderCardViewerItem item in viewerItems)
+        {
+            UACardTemplate card = string.IsNullOrWhiteSpace(item.DefinitionId) ||
+                UACardDatabase.Instance == null
+                ? null
+                : UACardDatabase.Instance.GetCardData(item.DefinitionId);
+            UACardSelectionOptionUI option =
+                Instantiate(optionPrefab, cardGridContent);
+            option.InitAuthoritative(card, item.DefinitionId, null, this,
+                item.ShowCardBack);
             Button optionButton = option.GetComponent<Button>();
             if (optionButton != null)
                 optionButton.interactable = false;

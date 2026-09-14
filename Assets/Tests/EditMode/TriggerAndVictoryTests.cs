@@ -11,6 +11,32 @@ namespace FYP.UA.MatchCore.Tests
             new MatchCommandProcessor();
 
         [Test]
+        public void RaidChoiceTokenCodecPreservesExistingOpaqueFormat()
+        {
+            string token = RaidTriggerChoiceTokenCodec.Encode(
+                RaidTriggerChoice.PerformRaidMoveToFront,
+                "body|含分隔符",
+                "replace:目标");
+
+            Assert.That(token, Is.EqualTo("3|9:body|含分隔符|10:replace:目标"));
+            Assert.That(RaidTriggerChoiceTokenCodec.TryDecode(
+                token, out RaidTriggerChoiceToken decoded), Is.True);
+            Assert.That(decoded.Choice,
+                Is.EqualTo(RaidTriggerChoice.PerformRaidMoveToFront));
+            Assert.That(decoded.TargetInstanceId, Is.EqualTo("body|含分隔符"));
+            Assert.That(decoded.ReplacementInstanceId, Is.EqualTo("replace:目标"));
+        }
+
+        [TestCase("")]
+        [TestCase("3|broken")]
+        [TestCase("999|0:|0:")]
+        public void RaidChoiceTokenCodecRejectsMalformedTokens(string token)
+        {
+            Assert.That(RaidTriggerChoiceTokenCodec.TryDecode(
+                token, out _), Is.False);
+        }
+
+        [Test]
         public void MultipleLifeCardsRevealTogetherAndDefenderOrdersTriggers()
         {
             MatchState state = CreateDirectDamageMatch(2);

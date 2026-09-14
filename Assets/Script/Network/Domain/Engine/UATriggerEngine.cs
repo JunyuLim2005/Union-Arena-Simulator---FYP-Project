@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace FYP.UA.MatchCore
@@ -261,14 +260,16 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Reject(RejectReason.WrongPlayer);
             }
 
-            if (!TryParseRaidChoiceToken(
+            if (!RaidTriggerChoiceTokenCodec.TryDecode(
                     choiceToken,
-                    out RaidTriggerChoice choice,
-                    out string targetInstanceId,
-                    out string replacementInstanceId))
+                    out RaidTriggerChoiceToken decoded))
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
+
+            RaidTriggerChoice choice = decoded.Choice;
+            string targetInstanceId = decoded.TargetInstanceId;
+            string replacementInstanceId = decoded.ReplacementInstanceId;
 
             PlayerMatchState player = state.Player(check.DamagedPlayer);
             CardState triggerCard = CurrentTriggerCard(state);
@@ -784,14 +785,19 @@ namespace FYP.UA.MatchCore
             CardState triggerCard = CurrentTriggerCard(state);
             var candidates = new List<string>
             {
-                RaidChoiceToken(
+                RaidTriggerChoiceTokenCodec.Encode(
                     RaidTriggerChoice.AddToHand,
                     null,
                     null),
-                RaidChoiceToken(
+                RaidTriggerChoiceTokenCodec.Encode(
                     RaidTriggerChoice.SendToSideline,
                     null,
                     null)
+            };
+            var definitionIds = new List<string>
+            {
+                string.Empty,
+                string.Empty
             };
             var displayTexts = new List<string>
             {
@@ -804,10 +810,11 @@ namespace FYP.UA.MatchCore
                 .ToArray();
             foreach (CardState target in eligibleTargets)
             {
-                candidates.Add(RaidChoiceToken(
+                candidates.Add(RaidTriggerChoiceTokenCodec.Encode(
                     RaidTriggerChoice.PerformRaidStay,
                     target.TopInstanceId,
                     null));
+                definitionIds.Add(target.TopDefinition.CardId);
                 displayTexts.Add(RaidDisplayText(
                     RaidTriggerChoice.PerformRaidStay,
                     target,
@@ -819,10 +826,11 @@ namespace FYP.UA.MatchCore
 
                 if (player.FrontLine.Count < 4)
                 {
-                    candidates.Add(RaidChoiceToken(
+                    candidates.Add(RaidTriggerChoiceTokenCodec.Encode(
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target.TopInstanceId,
                         null));
+                    definitionIds.Add(target.TopDefinition.CardId);
                     displayTexts.Add(RaidDisplayText(
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target,
@@ -832,10 +840,11 @@ namespace FYP.UA.MatchCore
 
                 foreach (CardState replacement in player.FrontLine)
                 {
-                    candidates.Add(RaidChoiceToken(
+                    candidates.Add(RaidTriggerChoiceTokenCodec.Encode(
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target.TopInstanceId,
                         replacement.TopInstanceId));
+                    definitionIds.Add(target.TopDefinition.CardId);
                     displayTexts.Add(RaidDisplayText(
                         RaidTriggerChoice.PerformRaidMoveToFront,
                         target,
@@ -850,7 +859,7 @@ namespace FYP.UA.MatchCore
                 EffectSessionKind.RaidTriggerChoice);
             session.SetCandidates(
                 candidates,
-                Enumerable.Repeat(string.Empty, candidates.Count),
+                definitionIds,
                 displayTexts: displayTexts);
             state.PendingEffectSession = session;
         }
@@ -1127,110 +1136,6 @@ namespace FYP.UA.MatchCore
                 return false;
             }
 
-            return true;
-        }
-
-        private static string RaidChoiceToken(
-            RaidTriggerChoice choice,
-            string targetInstanceId,
-            string replacementInstanceId)
-        {
-            return string.Join(
-                "|",
-                ((int)choice).ToString(CultureInfo.InvariantCulture),
-                EncodeNullableToken(targetInstanceId),
-                EncodeNullableToken(replacementInstanceId));
-        }
-
-        private static string EncodeNullableToken(string value)
-        {
-            return value == null
-                ? "-1:"
-                : value.Length.ToString(CultureInfo.InvariantCulture) +
-                    ":" + value;
-        }
-
-        private static bool TryParseRaidChoiceToken(
-            string token,
-            out RaidTriggerChoice choice,
-            out string targetInstanceId,
-            out string replacementInstanceId)
-        {
-            choice = default;
-            targetInstanceId = null;
-            replacementInstanceId = null;
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                return false;
-            }
-
-            int choiceEnd = token.IndexOf('|');
-            if (choiceEnd <= 0 ||
-                !int.TryParse(
-                    token.Substring(0, choiceEnd),
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out int choiceValue) ||
-                !Enum.IsDefined(typeof(RaidTriggerChoice), choiceValue))
-            {
-                return false;
-            }
-
-            int offset = choiceEnd + 1;
-            if (!TryReadNullableToken(
-                    token,
-                    ref offset,
-                    out targetInstanceId) ||
-                offset >= token.Length || token[offset] != '|')
-            {
-                return false;
-            }
-
-            offset++;
-            if (!TryReadNullableToken(
-                    token,
-                    ref offset,
-                    out replacementInstanceId) ||
-                offset != token.Length)
-            {
-                return false;
-            }
-
-            choice = (RaidTriggerChoice)choiceValue;
-            return true;
-        }
-
-        private static bool TryReadNullableToken(
-            string token,
-            ref int offset,
-            out string value)
-        {
-            value = null;
-            int colon = token.IndexOf(':', offset);
-            if (colon < offset ||
-                !int.TryParse(
-                    token.Substring(offset, colon - offset),
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out int length) ||
-                length < -1)
-            {
-                return false;
-            }
-
-            offset = colon + 1;
-            if (length == -1)
-            {
-                return true;
-            }
-
-            if (offset + length > token.Length)
-            {
-                return false;
-            }
-
-            value = token.Substring(offset, length);
-            offset += length;
             return true;
         }
 

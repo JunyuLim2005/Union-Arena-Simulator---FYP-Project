@@ -1052,9 +1052,17 @@ namespace FYP.UA.MatchCore.Tests
             else ReplaceLifeWithTriggers(state, TriggerKind.Special);
             var definition = new CardDefinition("UAPR/EVA-1-079UR",
                 CardType.Character, 1000, 0, EnergyRequirement.None,
+                EnergyRequirement.None, "", "", TriggerKind.None, "",
+                new[] { Keyword.Raid }, "Protected target",
+                new RaidRequirement(RaidRequirementKind.Name,
+                    "protected-target-base"));
+            var baseDefinition = new CardDefinition("TEST/PROTECTED-BASE",
+                CardType.Character, 1000, 0, EnergyRequirement.None,
                 EnergyRequirement.None, "", "", TriggerKind.None, "");
-            var target = new CardState("protected-target", definition,
+            var target = new CardState("protected-target-base", baseDefinition,
                 new PlayerId(0), CardZone.FrontLine) { Slot = 1 };
+            target.AddRaidLayer(new CardState("protected-target", definition,
+                new PlayerId(0), CardZone.Hand));
             state.Player(0).FrontLine.Add(target);
             target.AttachFaceDown(new CardState("attachment-0", definition,
                 new PlayerId(0), CardZone.Hand));

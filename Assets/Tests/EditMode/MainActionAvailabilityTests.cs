@@ -137,8 +137,11 @@ namespace FYP.UA.MatchCore.Tests
             AddOutsideRei(player, "rei-zero", 0);
             AddOutsideRei(player, "rei-two", 2);
             CardState eva080 = PlayRuleFixture.AddFront(player,
-                "eva-080-front", EvaRedFixture.CreateDeck().Catalog[
-                    "UA44BT/EVA-1-080SR★"]);
+                "eva-080-front-base", PlayRuleFixture.Definition(
+                    "TEST/EVA-080-BASE", CardType.Character));
+            eva080.AddRaidLayer(new CardState("eva-080-front",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"],
+                player.Id, CardZone.Hand));
             MainActionAvailability availability =
                 UAMainActionAvailability.Evaluate(state, player.Id);
 
@@ -198,8 +201,12 @@ namespace FYP.UA.MatchCore.Tests
                     name: "Base"));
             PlayRuleFixture.AddHand(player, "raid",
                 RaidDefinition("TEST/RAID", "Base", 1));
-            CardState eva080 = PlayRuleFixture.AddFront(player, "eva-080",
-                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"]);
+            CardState eva080 = PlayRuleFixture.AddFront(player,
+                "eva-080-base", PlayRuleFixture.Definition(
+                    "TEST/EVA-080-BASE", CardType.Character));
+            eva080.AddRaidLayer(new CardState("eva-080",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"],
+                player.Id, CardZone.Hand));
             CardState zeroAp = PlayRuleFixture.AddHand(player, "free-play",
                 new CardDefinition("TEST/FREE-PLAY", CardType.Character, 1000,
                     0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",

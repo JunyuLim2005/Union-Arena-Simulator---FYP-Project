@@ -14,6 +14,22 @@ namespace FYP.UA.MatchCore
         Raid
     }
 
+    [Flags]
+    internal enum EvaAbilityKind
+    {
+        None = 0,
+        OnPlayed = 1 << 0,
+        ActivateMain = 1 << 1,
+        WhenAttacking = 1 << 2,
+        AttackEnd = 1 << 3,
+        OnSidelined = 1 << 4,
+        Keyword = 1 << 5,
+        Bp = 1 << 6,
+        Impact = 1 << 7,
+        TriggerProtection = 1 << 8,
+        BeforeMainEnds = 1 << 9
+    }
+
     public abstract class EvaRedCardRule
     {
         private EvaRedRuleRegistry owningRegistry;
@@ -33,6 +49,9 @@ namespace FYP.UA.MatchCore
 
         public virtual EvaRedTriggerMode TriggerMode =>
             EvaRedTriggerMode.None;
+
+        internal virtual EvaAbilityKind RaidRequiredAbilities =>
+            EvaAbilityKind.None;
 
         internal void BindTo(EvaRedRuleRegistry registry)
         {
@@ -278,7 +297,8 @@ namespace FYP.UA.MatchCore
             CardState source = EvaRuleCards.FindControlled(
                 state.Player(actor), sourceInstanceId);
             if (source == null ||
-                !TryGetRule(source.TopDefinition.CardId, out EvaRedCardRule rule))
+                !TryGetRule(source.TopDefinition.CardId, out EvaRedCardRule rule) ||
+                !AbilityEnabled(source, rule, EvaAbilityKind.ActivateMain))
             {
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
@@ -336,7 +356,8 @@ namespace FYP.UA.MatchCore
             CardState card)
         {
             return TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule)
+                    out EvaRedCardRule rule) &&
+                AbilityEnabled(card, rule, EvaAbilityKind.OnPlayed)
                 ? rule.OnPlayed(state, actor, card)
                 : RuleResult.Accept();
         }
@@ -346,7 +367,8 @@ namespace FYP.UA.MatchCore
             CardState attacker)
         {
             return TryGetRule(attacker.TopDefinition.CardId,
-                    out EvaRedCardRule rule)
+                    out EvaRedCardRule rule) &&
+                AbilityEnabled(attacker, rule, EvaAbilityKind.WhenAttacking)
                 ? rule.OnWhenAttacking(state, attacker)
                 : RuleResult.Accept();
         }
@@ -360,6 +382,7 @@ namespace FYP.UA.MatchCore
                     .Concat(state.Player(owner).EnergyLine)
                     .Where(card => TryGetRule(card.TopDefinition.CardId,
                         out EvaRedCardRule rule) &&
+                        AbilityEnabled(card, rule, EvaAbilityKind.AttackEnd) &&
                         rule.CanTriggerAtAttackEnd(state, card, attack))
                     .Select(card => new AttackEndSourceState(
                         card.TopInstanceId,
@@ -377,7 +400,8 @@ namespace FYP.UA.MatchCore
                 : EvaRuleCards.FindAny(state, sourceInstanceId);
             if (source == null || !TryGetRule(
                     source.TopDefinition.CardId,
-                    out EvaRedCardRule rule))
+                    out EvaRedCardRule rule) ||
+                !AbilityEnabled(source, rule, EvaAbilityKind.AttackEnd))
             {
                 return RuleResult.Reject(RejectReason.InvalidTarget);
             }
@@ -425,7 +449,9 @@ namespace FYP.UA.MatchCore
             foreach (CardState card in cards)
             {
                 if (TryGetRule(card.TopDefinition.CardId,
-                        out EvaRedCardRule rule))
+                        out EvaRedCardRule rule) &&
+                    AbilityEnabled(card, rule,
+                        EvaAbilityKind.BeforeMainEnds))
                 {
                     rule.BeforeMainEnds(state, card);
                 }
@@ -444,21 +470,24 @@ namespace FYP.UA.MatchCore
 
         internal void OnSidelined(MatchState state, CardState source)
         {
-            if (TryGetRule(source.TopDefinition.CardId,
-                    out EvaRedCardRule rule))
+            if (!TryGetRule(source.TopDefinition.CardId,
+                    out EvaRedCardRule rule) ||
+                !AbilityEnabled(source, rule, EvaAbilityKind.OnSidelined))
             {
-                if (rule.DeferWhenNestedSidelined &&
-                    (state.PendingEffectSession != null ||
-                     state.CompletedEffectSession != null ||
-                     (state.PendingAttack != null &&
-                      state.AttackStep != AttackStep.AttackEnd)))
-                {
-                    state.QueueSidelinedEffect(source.TopInstanceId);
-                    return;
-                }
-
-                rule.OnSidelined(state, source);
+                return;
             }
+
+            if (rule.DeferWhenNestedSidelined &&
+                (state.PendingEffectSession != null ||
+                 state.CompletedEffectSession != null ||
+                 (state.PendingAttack != null &&
+                  state.AttackStep != AttackStep.AttackEnd)))
+            {
+                state.QueueSidelinedEffect(source.TopInstanceId);
+                return;
+            }
+
+            rule.OnSidelined(state, source);
         }
 
         internal void ResolvePostAttackEffects(MatchState state)
@@ -492,7 +521,9 @@ namespace FYP.UA.MatchCore
                 card.Modifiers.Any(modifier =>
                     modifier.GrantedKeywords.Contains(keyword)) ||
                 (TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule) && rule.GrantsKeyword(keyword));
+                    out EvaRedCardRule rule) &&
+                 AbilityEnabled(card, rule, EvaAbilityKind.Keyword) &&
+                 rule.GrantsKeyword(keyword));
         }
 
         internal int CurrentBp(MatchState state, CardState card)
@@ -500,7 +531,8 @@ namespace FYP.UA.MatchCore
             int printedAndModified = card.TopDefinition.BP +
                 card.Modifiers.Sum(modifier => modifier.BPDelta);
             return TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule)
+                    out EvaRedCardRule rule) &&
+                AbilityEnabled(card, rule, EvaAbilityKind.Bp)
                 ? rule.AdjustCurrentBp(state, card, printedAndModified)
                 : printedAndModified;
         }
@@ -508,7 +540,8 @@ namespace FYP.UA.MatchCore
         internal int CurrentImpactDamage(MatchState state, CardState card)
         {
             return TryGetRule(card.TopDefinition.CardId,
-                    out EvaRedCardRule rule)
+                    out EvaRedCardRule rule) &&
+                AbilityEnabled(card, rule, EvaAbilityKind.Impact)
                 ? rule.CurrentImpactDamage(state, card)
                 : card.TopDefinition.ImpactDamage;
         }
@@ -520,6 +553,8 @@ namespace FYP.UA.MatchCore
         {
             return !TryGetRule(card.TopDefinition.CardId,
                     out EvaRedCardRule rule) ||
+                !AbilityEnabled(card, rule,
+                    EvaAbilityKind.TriggerProtection) ||
                 rule.CanBeSelectedByOpponentTrigger(
                     state, card, triggerOwner);
         }
@@ -551,6 +586,15 @@ namespace FYP.UA.MatchCore
                 effect.Owner == player &&
                 effect.Id.StartsWith(Eva080Rule.DiscountPrefix,
                     StringComparison.Ordinal));
+        }
+
+        private static bool AbilityEnabled(
+            CardState card,
+            EvaRedCardRule rule,
+            EvaAbilityKind kind)
+        {
+            return (rule.RaidRequiredAbilities & kind) == 0 ||
+                card.RaidAbilitiesEnabled;
         }
 
         private static EnergyRequirement ReduceRequiredEnergy(

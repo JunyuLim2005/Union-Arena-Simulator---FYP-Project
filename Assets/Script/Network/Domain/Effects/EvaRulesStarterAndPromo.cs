@@ -206,6 +206,9 @@ namespace FYP.UA.MatchCore
         public override EvaRedTriggerMode TriggerMode =>
             EvaRedTriggerMode.Raid;
 
+        internal override EvaAbilityKind RaidRequiredAbilities =>
+            EvaAbilityKind.Keyword | EvaAbilityKind.OnSidelined;
+
         internal override bool DeferWhenNestedSidelined => true;
 
         internal override bool GrantsKeyword(Keyword keyword)
@@ -394,6 +397,11 @@ namespace FYP.UA.MatchCore
 
         public override EvaRedTriggerMode TriggerMode =>
             EvaRedTriggerMode.Raid;
+
+        internal override EvaAbilityKind RaidRequiredAbilities =>
+            EvaAbilityKind.OnPlayed | EvaAbilityKind.Keyword |
+            EvaAbilityKind.Bp | EvaAbilityKind.Impact |
+            EvaAbilityKind.TriggerProtection | EvaAbilityKind.AttackEnd;
 
         internal override bool GrantsKeyword(Keyword keyword)
         {

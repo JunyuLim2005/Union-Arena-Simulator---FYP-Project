@@ -448,7 +448,7 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateMainState();
             PlayerMatchState player = state.Player(0);
-            CardState source = AddLineCard(player, Eva080,
+            CardState source = AddRaidedEva080(player,
                 CardZone.FrontLine, CardOrientation.Active);
             CardState firstDraw = AddDeckTop(player, Eva084);
             CardState secondDraw = AddDeckTop(player, Eva085);
@@ -486,7 +486,7 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateMainState();
             PlayerMatchState player = state.Player(0);
             AddRedEnergy(player, 2);
-            CardState source = AddLineCard(player, Eva080,
+            CardState source = AddRaidedEva080(player,
                 CardZone.FrontLine, CardOrientation.Active);
             player.Deck.Clear();
 
@@ -538,9 +538,9 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateMainState();
             PlayerMatchState player = state.Player(0);
             AddRedEnergy(player, 1);
-            CardState first = AddLineCard(player, Eva080,
+            CardState first = AddRaidedEva080(player,
                 CardZone.FrontLine, CardOrientation.Active);
-            CardState second = AddLineCard(player, Eva080,
+            CardState second = AddRaidedEva080(player,
                 CardZone.FrontLine, CardOrientation.Active);
             player.Deck.Clear();
 
@@ -902,6 +902,18 @@ namespace FYP.UA.MatchCore.Tests
             card.Slot = line.Count;
             line.Add(card);
             return card;
+        }
+
+        private static CardState AddRaidedEva080(
+            PlayerMatchState player,
+            CardZone zone,
+            CardOrientation orientation)
+        {
+            CardState stack = AddLineCard(player, Eva069, zone, orientation);
+            stack.AddRaidLayer(NewCard("raid-" + Eva080 + "-" +
+                (player.FrontLine.Count + player.EnergyLine.Count),
+                Eva080, player.Id, CardZone.Hand));
+            return stack;
         }
 
         private static CardState NewCard(

@@ -158,6 +158,72 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void NormallyPlayedRaidCardsDoNotEnablePostRaidAbilities()
+        {
+            MatchState state = CreateMainState();
+            CardState eva105 = AddStandaloneToFront(state.Player(0),
+                "normal-105", Eva105);
+            CardState eva079 = AddStandaloneToFront(state.Player(0),
+                "normal-079", Eva079Promo);
+            CardState eva080 = AddStandaloneToFront(state.Player(0),
+                "normal-080", "UA44BT/EVA-1-080SR★");
+            AddDeckTop(state.Player(0), Synthetic("normal-105-draw-one",
+                "draw one", 1000));
+            AddDeckTop(state.Player(0), Synthetic("normal-105-draw-two",
+                "draw two", 1000));
+
+            Assert.That(eva105.RaidAbilitiesEnabled, Is.False);
+            Assert.That(EvaRedRuleRegistry.Shared.HasKeyword(
+                eva105, Keyword.DoubleBlock), Is.False);
+            Assert.That(EvaRedRuleRegistry.Shared.CurrentBp(state, eva079),
+                Is.EqualTo(eva079.TopDefinition.BP));
+            Assert.That(EvaRedRuleRegistry.Shared.CurrentImpactDamage(
+                state, eva079), Is.Zero);
+            Assert.That(EvaRedRuleRegistry.Shared.FindAttackEndSources(
+                state, AttackFor(eva079)), Is.Empty);
+            Assert.That(EvaRedRuleRegistry.Shared.ActivateMain(
+                state, state.Player(0).Id, eva080.TopInstanceId).Accepted,
+                Is.False);
+
+            UAAttackEngine.Sideline(state, eva105,
+                EvaRedRuleRegistry.Shared);
+
+            Assert.That(state.Player(0).Hand, Is.Empty,
+                "a normally played EVA-105 must not draw cards when sidelined");
+            Assert.That(EvaRedRuleRegistry.Shared.OnPlayed(
+                state, state.Player(0).Id, eva079).Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "a normally played EVA-079 must not open its attachment session");
+        }
+
+        [Test]
+        public void RaidStateAuthorizesQueuedEva105SidelinedEffectAtEventTime()
+        {
+            MatchState state = CreateMainState();
+            CardState raided105 = AddRaidStackToFront(state.Player(0),
+                "rei-body", "raid-105", Eva105);
+            AddDeckTop(state.Player(0), Synthetic("raid-105-draw-one",
+                "draw one", 1000));
+            AddDeckTop(state.Player(0), Synthetic("raid-105-draw-two",
+                "draw two", 1000));
+            OpenBlockingEffectSession(state);
+
+            UAAttackEngine.Sideline(state, raided105,
+                EvaRedRuleRegistry.Shared);
+
+            Assert.That(state.PendingSidelinedEffectInstanceIds,
+                Is.EqualTo(new[] { "raid-105" }));
+            Assert.That(state.Player(0).Outside.Single(card =>
+                    card.TopInstanceId == "raid-105").RaidAbilitiesEnabled,
+                Is.False, "the queued card is now an independent top card");
+
+            CompleteBlockingEffectAndResolve(state);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.105.when-sidelined.discard"));
+        }
+
+        [Test]
         public void Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn()
         {
             MatchState state = CreateAttackState();
@@ -165,9 +231,8 @@ namespace FYP.UA.MatchCore.Tests
                 Synthetic("105-attacker-one", "attacker", 1000));
             CardState second = AddFront(state.Player(0),
                 Synthetic("105-attacker-two", "attacker", 1000));
-            CardState blocker = AddFront(state.Player(1), NewCard(
-                "105-blocker", Eva105, new PlayerId(1),
-                CardZone.FrontLine));
+            CardState blocker = AddRaidStackToFront(state.Player(1),
+                "105-blocker-base", "105-blocker", Eva105);
 
             OpenBlockerSelection(state, first, "105-one");
             Assert.That(Process(state, 1, "105-block-one",
@@ -199,8 +264,8 @@ namespace FYP.UA.MatchCore.Tests
                 SyntheticOwned("105-draw-two", "draw two", defender.Id));
             CardState eligible = AddOutside(defender, NewCard(
                 "105-rei", Eva069, defender.Id, CardZone.Outside));
-            CardState blocker = AddFront(defender, NewCard(
-                "105-retired", Eva105, defender.Id, CardZone.FrontLine));
+            CardState blocker = AddRaidStackToFront(defender,
+                "105-retired-base", "105-retired", Eva105);
             CardState attacker = AddFront(state.Player(0),
                 Synthetic("105-big", "big", 6000));
 
@@ -252,8 +317,8 @@ namespace FYP.UA.MatchCore.Tests
             PlayerMatchState player = state.Player(0);
             AddDeckTop(player, Synthetic("105-decline-one", "one", 1000));
             AddDeckTop(player, Synthetic("105-decline-two", "two", 1000));
-            CardState source = AddFront(player, NewCard(
-                "105-decline", Eva105, player.Id, CardZone.FrontLine));
+            CardState source = AddRaidStackToFront(player,
+                "105-decline-base", "105-decline", Eva105);
 
             UAAttackEngine.Sideline(state, source);
             EffectSessionState discard = state.PendingEffectSession;
@@ -276,9 +341,8 @@ namespace FYP.UA.MatchCore.Tests
             CardState promo = AddOutside(player, NewCard(
                 "105-on-play-promo", Eva070Promo,
                 player.Id, CardZone.Outside));
-            CardState source = AddFront(player, NewCard(
-                "105-on-play-source", Eva105,
-                player.Id, CardZone.FrontLine));
+            CardState source = AddRaidStackToFront(player,
+                "105-on-play-source-base", "105-on-play-source", Eva105);
 
             UAAttackEngine.Sideline(state, source);
             EffectSessionState discard = state.PendingEffectSession;
@@ -313,9 +377,8 @@ namespace FYP.UA.MatchCore.Tests
             AddOutside(player, NewCard(
                 "105-chain-rei", Eva069, player.Id, CardZone.Outside));
             CardState eventCard = AddHand(player, "UA44BT/EVA-1-094C");
-            CardState target = AddFront(opponent, NewCard(
-                "105-chain-target", Eva105, opponent.Id,
-                CardZone.FrontLine));
+            CardState target = AddRaidStackToFront(opponent,
+                "105-chain-target-base", "105-chain-target", Eva105);
             AddDeckTop(opponent, SyntheticOwned(
                 "105-chain-draw-one", "draw one", opponent.Id));
             AddDeckTop(opponent, SyntheticOwned(
@@ -355,9 +418,8 @@ namespace FYP.UA.MatchCore.Tests
             AddDeckTop(defender, SyntheticOwned(
                 "105-impact-draw-two", "two", defender.Id));
             AddLife(defender, 2);
-            CardState blocker = AddFront(defender, NewCard(
-                "105-impact-blocker", Eva105, defender.Id,
-                CardZone.FrontLine));
+            CardState blocker = AddRaidStackToFront(defender,
+                "105-impact-blocker-base", "105-impact-blocker", Eva105);
             CardState attacker = AddFront(state.Player(0),
                 ImpactCharacter("105-impact-attacker", new PlayerId(0),
                     6000, 1));
@@ -381,14 +443,12 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateAttackState();
             PlayerMatchState attacking = state.Player(0);
             PlayerMatchState defending = state.Player(1);
-            CardState attacker = AddFront(attacking, NewCard(
-                "079-sequence", Eva079Promo, attacking.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(attacking,
+                "079-sequence-base", "079-sequence", Eva079Promo);
             Attach(attacker, NewCard("079-sequence-hidden", Eva069,
                 attacking.Id, CardZone.Outside));
-            CardState blocker = AddFront(defending, NewCard(
-                "105-sequence", Eva105, defending.Id,
-                CardZone.FrontLine));
+            CardState blocker = AddRaidStackToFront(defending,
+                "105-sequence-base", "105-sequence", Eva105);
             AddDeckTop(defending, SyntheticOwned(
                 "105-sequence-draw-one", "one", defending.Id));
             AddDeckTop(defending, SyntheticOwned(
@@ -468,9 +528,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackState();
             PlayerMatchState attackerPlayer = state.Player(0);
-            CardState attacker = AddFront(attackerPlayer, NewCard(
-                "079-dynamic", Eva079Promo, attackerPlayer.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(attackerPlayer,
+                "079-dynamic-base", "079-dynamic", Eva079Promo);
             AddLife(state.Player(1), 4);
             CardState blocker = AddFront(state.Player(1),
                 SyntheticOwned("079-9000", "blocker", new PlayerId(1),
@@ -498,9 +557,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackState();
             PlayerMatchState attackerPlayer = state.Player(0);
-            CardState attacker = AddFront(attackerPlayer, NewCard(
-                "079-no-bonus", Eva079Promo, attackerPlayer.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(attackerPlayer,
+                "079-no-bonus-base", "079-no-bonus", Eva079Promo);
             Attach(attacker, NewCard("079-hidden", Eva069,
                 attackerPlayer.Id, CardZone.Outside));
             CardState blocker = AddFront(state.Player(1),
@@ -527,9 +585,9 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateTriggerState();
             PlayerMatchState attacker = state.Player(0);
-            CardState target = AddFront(attacker, NewCard(
-                "079-protected-" + attachmentCount,
-                Eva079Promo, attacker.Id, CardZone.FrontLine));
+            CardState target = AddRaidStackToFront(attacker,
+                "079-protected-base-" + attachmentCount,
+                "079-protected-" + attachmentCount, Eva079Promo);
             for (int index = 0; index < attachmentCount; index++)
             {
                 Attach(target, NewCard("079-protection-hidden-" + index,
@@ -551,9 +609,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackState();
             PlayerMatchState attackerPlayer = state.Player(0);
-            CardState attacker = AddFront(attackerPlayer, NewCard(
-                "079-return", Eva079Promo, attackerPlayer.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(attackerPlayer,
+                "079-return-base", "079-return", Eva079Promo);
             CardState first = NewCard("079-return-one", Eva069,
                 attackerPlayer.Id, CardZone.Outside);
             CardState second = NewCard("079-return-two", Eva070Promo,
@@ -602,9 +659,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackState();
             PlayerMatchState owner = state.Player(0);
-            CardState attacker = AddFront(owner, NewCard(
-                "079-reorder", Eva079Promo, owner.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(owner,
+                "079-reorder-base", "079-reorder", Eva079Promo);
             CardState first = NewCard("079-reorder-first", Eva069,
                 owner.Id, CardZone.Outside);
             CardState returned = NewCard("079-reorder-returned", Eva070Promo,
@@ -665,9 +721,8 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateAttackState();
             PlayerMatchState owner = state.Player(0);
-            CardState attacker = AddFront(owner, NewCard(
-                "079-public", Eva079Promo, owner.Id,
-                CardZone.FrontLine));
+            CardState attacker = AddRaidStackToFront(owner,
+                "079-public-base", "079-public", Eva079Promo);
             CardState hidden = NewCard("079-public-hidden", Eva069,
                 owner.Id, CardZone.Outside);
             CardState returned = NewCard("079-public-returned", Eva070Promo,
@@ -755,9 +810,9 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state = CreateAttackState();
             CardState attacker = AddFront(state.Player(0), Synthetic(
                 "079-eligibility-attacker", "attacker", 1000));
-            CardState eva079 = AddFront(state.Player(0), NewCard(
-                "079-eligibility-source", Eva079Promo, new PlayerId(0),
-                CardZone.FrontLine));
+            CardState eva079 = AddRaidStackToFront(state.Player(0),
+                "079-eligibility-base", "079-eligibility-source",
+                Eva079Promo);
             state.PendingAttack = new PendingAttackState(
                 new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
             state.AttackStep = AttackStep.AttackEnd;
@@ -1014,6 +1069,50 @@ namespace FYP.UA.MatchCore.Tests
         {
             return new CardState(id,
                 EvaRedFixture.CreateDeck().Catalog[cardId], owner, zone);
+        }
+
+        private static CardState AddStandaloneToFront(
+            PlayerMatchState player,
+            string instanceId,
+            string cardId)
+        {
+            return AddFront(player, NewCard(instanceId, cardId,
+                player.Id, CardZone.FrontLine));
+        }
+
+        private static CardState AddRaidStackToFront(
+            PlayerMatchState player,
+            string baseInstanceId,
+            string raidInstanceId,
+            string raidCardId)
+        {
+            CardState stack = AddFront(player, SyntheticOwned(
+                baseInstanceId, "raid base", player.Id));
+            stack.AddRaidLayer(NewCard(raidInstanceId, raidCardId,
+                player.Id, CardZone.Hand));
+            return stack;
+        }
+
+        private static PendingAttackState AttackFor(CardState attacker)
+        {
+            return new PendingAttackState(attacker.Controller,
+                attacker.Controller == new PlayerId(0)
+                    ? new PlayerId(1)
+                    : new PlayerId(0),
+                attacker.TopInstanceId);
+        }
+
+        private static void OpenBlockingEffectSession(MatchState state)
+        {
+            state.PendingEffectSession = new EffectSessionState(
+                "raid-sidelined-blocker", new PlayerId(0), 0,
+                Array.Empty<string>());
+        }
+
+        private static void CompleteBlockingEffectAndResolve(MatchState state)
+        {
+            state.PendingEffectSession = null;
+            EvaRedRuleRegistry.Shared.ResolvePostAttackEffects(state);
         }
 
         private static CardState Synthetic(

@@ -108,8 +108,11 @@ namespace FYP.UA.MatchCore.Tests
             CardState source = AddProbeFrontCharacter(
                 state,
                 new PlayerId(0),
-                "composed-eva-080",
-                "UA44BT/EVA-1-080SR★");
+                "composed-eva-080-base",
+                "TEST/COMPOSED-EVA-080-BASE");
+            source.AddRaidLayer(new CardState("composed-eva-080",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-080SR★"],
+                new PlayerId(0), CardZone.Hand));
             CardState target = AddProbeFrontCharacter(
                 state,
                 new PlayerId(1),

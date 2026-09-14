@@ -665,6 +665,9 @@ namespace FYP.UA.MatchCore
         public override EvaRedTriggerMode TriggerMode =>
             EvaRedTriggerMode.Raid;
 
+        internal override EvaAbilityKind RaidRequiredAbilities =>
+            EvaAbilityKind.ActivateMain | EvaAbilityKind.OnSidelined;
+
         internal override RuleResult ActivateMain(
             MatchState state,
             PlayerId actor,

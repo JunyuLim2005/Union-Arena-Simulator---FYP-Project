@@ -480,7 +480,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void Eva100ActivatesChosenCountUpToTwoThroughOpaqueOptions()
+        public void Eva100PaysOneThenImmediatelyActivatesTwoAp()
         {
             MatchState state = CreateMainState();
             PlayerMatchState player = state.Player(0);
@@ -491,18 +491,14 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(Process(state, 0, "100-play",
                 new PlayEventCommand(eventCard.TopInstanceId)).Accepted,
                 Is.True);
-            Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
-            EffectSessionState session = state.PendingEffectSession;
-            Assert.That(session.RuleId, Is.EqualTo("eva.100.activate-ap"));
-            Assert.That(session.CandidateTokens,
-                Has.None.EqualTo("2"));
-            Assert.That(ResolveOption(state, 0, "100-choose-two", "2")
-                .Accepted, Is.True);
             Assert.That(player.AvailableActionPoints, Is.EqualTo(3));
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(Process(state, 0, "100-next-phase",
+                new AdvancePhaseCommand()).Accepted, Is.True);
         }
 
         [Test]
-        public void Eva100AllowsZeroAndNeverExceedsMaximumActionPoints()
+        public void Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints()
         {
             MatchState state = CreateMainState();
             PlayerMatchState player = state.Player(0);
@@ -510,14 +506,11 @@ namespace FYP.UA.MatchCore.Tests
             SetActionPoints(player, maximum: 3, available: 3);
             CardState eventCard = AddHandCard(player, Eva100);
 
-            Assert.That(Process(state, 0, "100-zero-play",
+            Assert.That(Process(state, 0, "100-capped-play",
                 new PlayEventCommand(eventCard.TopInstanceId)).Accepted,
                 Is.True);
-            EffectSessionState session = state.PendingEffectSession;
-            Assert.That(ResolveOption(state, 0, "100-zero", "0").Accepted,
-                Is.True);
-            Assert.That(player.AvailableActionPoints, Is.EqualTo(2),
-                "choosing no AP card leaves only the event's paid AP rested");
+            Assert.That(player.AvailableActionPoints, Is.EqualTo(3));
+            Assert.That(state.PendingEffectSession, Is.Null);
             MatchStateInvariantValidator.AssertValid(state);
         }
 
@@ -606,26 +599,6 @@ namespace FYP.UA.MatchCore.Tests
                 new OrderLifeTriggersCommand(order.Id,
                     cards.Select(card => order.TokenFor(card.TopInstanceId))));
             Assert.That(result.Accepted, Is.True);
-        }
-
-        private static CommandResult ResolveOption(
-            MatchState state,
-            int player,
-            string actionId,
-            string option)
-        {
-            EffectSessionState session = state.PendingEffectSession;
-            foreach (string token in session.CandidateTokens)
-            {
-                if (session.TryResolveTokens(new[] { token },
-                        out string[] values) && values.Single() == option)
-                {
-                    return Process(state, player, actionId,
-                        new ChooseOptionCommand(session.Id, token));
-                }
-            }
-
-            throw new AssertionException("Missing opaque option: " + option);
         }
 
         private static CommandResult Process(

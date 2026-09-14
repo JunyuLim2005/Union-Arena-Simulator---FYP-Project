@@ -391,6 +391,7 @@ public class UACardSelectionModalUI : MonoBehaviour
         authoritativeConfirm = onConfirm;
         authoritativeCancel = onCancel;
         gameObject.SetActive(true);
+        transform.SetAsLastSibling();
         if (titleText != null)
             titleText.text = request.Title;
         if (descriptionText != null)

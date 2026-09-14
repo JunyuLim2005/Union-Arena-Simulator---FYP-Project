@@ -3026,6 +3026,39 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void Eva093AuthoritativeSelectionOpensAboveLaterUiSiblings()
+        {
+            GameObject canvas = Track(new GameObject("canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            GameObject overlay = Track(new GameObject("later-overlay",
+                typeof(RectTransform)));
+            overlay.transform.SetParent(canvas.transform, false);
+            var request = new UAEffectCardSelectionRequest(
+                "eva-093-search", "EVA 093 Search", 0, 1, true, false,
+                new[]
+                {
+                    new UAEffectCardCandidate(
+                        "opaque-card", "DEF/EVA-093-TARGET", "Target")
+                });
+
+            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[]
+                {
+                    request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { })
+                });
+
+            CanvasGroup canvasGroup = modal.GetComponent<CanvasGroup>();
+            Assert.That(modal.transform.GetSiblingIndex(),
+                Is.EqualTo(canvas.transform.childCount - 1));
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(canvasGroup.alpha, Is.EqualTo(1f));
+            Assert.That(canvasGroup.blocksRaycasts, Is.True);
+        }
+
+        [Test]
         public void SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions()
         {
             PresenterFixture fixture = CreatePresenterFixture();

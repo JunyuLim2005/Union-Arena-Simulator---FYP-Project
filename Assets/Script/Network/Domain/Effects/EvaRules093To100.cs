@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace FYP.UA.MatchCore
@@ -327,8 +326,6 @@ namespace FYP.UA.MatchCore
 
     internal sealed class Eva100Rule : EvaRedCardRule
     {
-        private const string ActivateApRule = "eva.100.activate-ap";
-
         internal Eva100Rule() : base("UA44BT/EVA-1-100U")
         {
         }
@@ -339,49 +336,9 @@ namespace FYP.UA.MatchCore
             CardState source)
         {
             PlayerMatchState player = state.Player(actor);
-            int maximum = Math.Min(
-                2,
-                player.MaximumActionPoints - player.AvailableActionPoints);
-            string[] choices = Enumerable.Range(0, maximum + 1)
-                .Select(value => value.ToString(CultureInfo.InvariantCulture))
-                .ToArray();
-            return EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
-                ActivateApRule,
-                source.TopInstanceId,
-                actor,
-                EffectChoiceStepDefinition.ChooseOption(
-                    "count", false, choices)));
-        }
-
-        internal override RuleResult ResolveCompletedEffect(
-            MatchState state,
-            EffectSessionResolutionState resolution,
-            out bool handled)
-        {
-            handled = resolution.RuleId == ActivateApRule;
-            if (!handled)
-            {
-                return RuleResult.Accept();
-            }
-
-            string value = EvaRuleCards.Selection(resolution, "count")
-                .SingleOrDefault();
-            if (!int.TryParse(value, NumberStyles.None,
-                    CultureInfo.InvariantCulture, out int amount) ||
-                amount < 0 || amount > 2)
-            {
-                return RuleResult.Reject(RejectReason.InvalidSelection);
-            }
-
-            PlayerMatchState player = state.Player(resolution.Owner);
-            if (amount > player.MaximumActionPoints -
-                    player.AvailableActionPoints)
-            {
-                return RuleResult.Reject(RejectReason.InvalidSelection);
-            }
-
-            player.AvailableActionPoints += amount;
-            state.CompletedEffectSession = null;
+            player.AvailableActionPoints = Math.Min(
+                player.MaximumActionPoints,
+                player.AvailableActionPoints + 2);
             return RuleResult.Accept();
         }
     }

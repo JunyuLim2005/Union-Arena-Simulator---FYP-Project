@@ -267,7 +267,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(true);
-            effectSessionPresenter?.ApplySnapshot(
+            effectSessionPresenter?.ApplyRecoverySnapshot(
                 snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
             inputAdapter?.SetInputEnabled(true);
         }

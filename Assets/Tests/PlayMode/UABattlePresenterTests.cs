@@ -2769,6 +2769,89 @@ namespace FYP.UA.Networking.Tests
             Assert.That(ui.OptionView.InteractionEnabled, Is.False);
         }
 
+        [Test]
+        public void RaidRecoverySnapshotReopensSameSessionAndInvalidatesOldCallback()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var optionView = new RecordingEffectOptionView();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "cardSelectionView", new RecordingEffectCardView());
+            SetField(effect, "optionSelectionView", optionView);
+            EffectSessionSnapshot session = RaidSession("recovery-raid",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline));
+            PlayerSnapshot snapshot = Snapshot(1, Player(0), Player(1),
+                effectSession: session);
+
+            fixture.Presenter.ApplySnapshot(snapshot);
+            Action<string> oldChoose = optionView.ChooseCallback;
+            optionView.Choose("hand");
+            optionView.Choose("hand");
+            Assert.That(commands, Has.Count.EqualTo(1),
+                "An ordinary repeated choice must remain blocked.");
+
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(snapshot);
+
+            Assert.That(optionView.OpenCount, Is.EqualTo(2));
+            Assert.That(optionView.InteractionEnabled, Is.True);
+            oldChoose("sideline");
+            Assert.That(commands, Has.Count.EqualTo(1),
+                "The callback from before recovery must be invalidated.");
+            optionView.Choose("sideline");
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(((ResolveRaidTriggerCommand)commands.Last()).CandidateToken,
+                Is.EqualTo(RaidToken(RaidTriggerChoice.SendToSideline)));
+        }
+
+        [Test]
+        public void RaidWizardKeepsMoveCandidatesGroupedBySelectedBody()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 4);
+            PlayerStateSnapshot player = ui.Board.Players[0];
+            CardSnapshot secondBody = Card("body-2", "DEF/BODY-2", null, 0,
+                CardZone.EnergyLine, 1);
+            ui.Board = Snapshot(1, Player(0,
+                    front: player.FrontLine,
+                    energy: new ZoneSnapshot(2, new[]
+                    {
+                        player.EnergyLine.Cards.Single(), secondBody
+                    })),
+                Player(1));
+            string expected = "0" + RaidToken(
+                RaidTriggerChoice.PerformRaidMoveToFront,
+                "body-2", "replacement-1");
+            ui.Apply(RaidSession("two-bodies",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline),
+                RaidToken(RaidTriggerChoice.PerformRaidStay, "body"),
+                RaidToken(RaidTriggerChoice.PerformRaidMoveToFront,
+                    "body", "replacement-0"),
+                RaidToken(RaidTriggerChoice.PerformRaidStay, "body-2"),
+                expected));
+
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
+                Is.EqualTo(new[] { "body", "body-2" }));
+            ui.CardView.Confirm(new[] { "body-2" });
+            ui.OptionView.Choose("move");
+            Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
+                Is.EqualTo(new[] { "replacement-1" }));
+            ui.CardView.Confirm(new[] { "replacement-1" });
+
+            Assert.That(ui.Commands, Has.Count.EqualTo(1));
+            Assert.That(((ResolveRaidTriggerCommand)ui.Commands.Single())
+                .CandidateToken, Is.EqualTo(expected));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(bool changeId)
@@ -4855,6 +4938,7 @@ namespace FYP.UA.Networking.Tests
             public bool InteractionEnabled { get; private set; } = true;
             public int CloseCount { get; private set; }
             public int OpenCount { get; private set; }
+            public Action<string> ChooseCallback => choose;
 
             public void Open(UAEffectOptionSelectionRequest request,
                 Action<string> onSelected, Action onCancel)

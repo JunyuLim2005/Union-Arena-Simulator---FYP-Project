@@ -4778,7 +4778,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void OfficialPanelClearsPreviouslyCreatedLegacyCandidateState()
+        public void RaidSessionWithoutProvidersNeverCreatesLegacyCandidateState()
         {
             GameObject owner = Track(new GameObject("legacy-presenter"));
             var presenter = owner.AddComponent<UAEffectSessionPresenter>();
@@ -4788,19 +4788,20 @@ namespace FYP.UA.Networking.Tests
             SetField(presenter, "candidateRoot", candidates.transform);
             EffectSessionSnapshot session = RaidSession("old", RaidToken(RaidTriggerChoice.AddToHand));
             presenter.ApplySnapshot(session, new PlayerId(0));
-            Button staleButton = candidates.GetComponentInChildren<Button>();
-            var commands = new List<MatchCommand>();
-            var adapter = owner.AddComponent<UAInputCommandAdapter>();
-            adapter.Configure(commands.Add, 0);
-            SetField(presenter, "inputAdapter", adapter);
-            SetField(presenter, "optionSelectionView", new RecordingEffectOptionView());
-            SetField(presenter, "cardSelectionView", new RecordingEffectCardView());
+            Assert.That(root.activeSelf, Is.False);
+            Assert.That(candidates.transform.childCount, Is.Zero);
+            Assert.That(GetDictionaryCount(presenter, "candidateViews"), Is.Zero);
+
+            var optionView = new RecordingEffectOptionView();
+            var cardView = new RecordingEffectCardView();
+            SetField(presenter, "optionSelectionView", optionView);
+            SetField(presenter, "cardSelectionView", cardView);
             presenter.ApplySnapshot(session, new PlayerId(0));
             Assert.That(root.activeSelf, Is.False);
             Assert.That(candidates.transform.childCount, Is.Zero);
             Assert.That(GetDictionaryCount(presenter, "candidateViews"), Is.Zero);
-            staleButton.onClick.Invoke();
-            Assert.That(commands, Is.Empty);
+            Assert.That(optionView.OpenCount, Is.EqualTo(1));
+            Assert.That(cardView.OpenCount, Is.Zero);
         }
 
         [Test]
@@ -4829,6 +4830,119 @@ namespace FYP.UA.Networking.Tests
 
             Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
                 Is.EqualTo(new[] { "hand", "sideline" }));
+        }
+
+        [Test]
+        public void RaidWizardRejectsMoveCandidateForFrontLineBody()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
+            ui.Apply(RaidSession("front-cannot-move",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline),
+                RaidToken(RaidTriggerChoice.PerformRaidStay, "body"),
+                RaidToken(RaidTriggerChoice.PerformRaidMoveToFront, "body")));
+
+            Assert.That(ui.OptionView.Request.Options.Select(x => x.Token),
+                Is.EqualTo(new[] { "hand", "sideline" }));
+            ui.OptionView.Choose("raid");
+            Assert.That(ui.CardView.Request, Is.Null);
+            Assert.That(ui.Commands, Is.Empty);
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void RaidSessionWithoutBothProvidersFailsClosed(
+            bool hasCardProvider, bool hasOptionProvider)
+        {
+            GameObject owner = Track(new GameObject("partial-raid-presenter"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject sessionRoot = Track(new GameObject("session-root"));
+            Transform candidateRoot = Track(new GameObject("candidates")).transform;
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            SetField(presenter, "sessionRoot", sessionRoot);
+            SetField(presenter, "candidateRoot", candidateRoot);
+            if (hasCardProvider)
+                SetField(presenter, "cardSelectionView", cardView);
+            if (hasOptionProvider)
+                SetField(presenter, "optionSelectionView", optionView);
+
+            presenter.ApplySnapshot(RaidSession("partial-raid",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline)),
+                new PlayerId(0), Snapshot(1, Player(0), Player(1)));
+
+            Assert.That(sessionRoot.activeSelf, Is.False);
+            Assert.That(candidateRoot.childCount, Is.Zero,
+                "RAID codec metadata must never enter legacy candidate UI.");
+            Assert.That(cardView.OpenCount, Is.Zero);
+            Assert.That(optionView.OpenCount, Is.Zero);
+        }
+
+        [Test]
+        public void BindingRaidRejectionRetriesOnlyUnchangedAwaitingRaid()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject owner = fixture.Presenter.gameObject;
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "cardSelectionView", cardView);
+            SetField(effect, "optionSelectionView", optionView);
+            var transport = new RejectionBindingTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), fixture.Presenter, adapter, effect, null,
+                _ => { });
+            EffectSessionSnapshot raid = RaidSession("binding-raid",
+                RaidToken(RaidTriggerChoice.AddToHand),
+                RaidToken(RaidTriggerChoice.SendToSideline));
+            transport.ReceiveSnapshot(Snapshot(1, Player(0), Player(1),
+                effectSession: raid));
+            Action<string> staleRaidChoice = optionView.ChooseCallback;
+
+            optionView.Choose("hand");
+            Assert.That(transport.Commands, Has.Count.EqualTo(1));
+            Assert.That(optionView.InteractionEnabled, Is.False);
+            transport.ReceiveRejection(RejectReason.InvalidSelection);
+
+            Assert.That(optionView.OpenCount, Is.EqualTo(2));
+            Assert.That(optionView.InteractionEnabled, Is.True);
+            staleRaidChoice("hand");
+            Assert.That(transport.Commands, Has.Count.EqualTo(1),
+                "The callback from the rejected presentation is stale.");
+            transport.ReceiveRejection(RejectReason.InvalidSelection);
+            Assert.That(optionView.OpenCount, Is.EqualTo(2),
+                "A duplicate stale rejection cannot reopen again.");
+
+            optionView.Choose("hand");
+            Assert.That(transport.Commands, Has.Count.EqualTo(2));
+            EffectSessionSnapshot ordinary = CreateCardSession(
+                "replacement-option", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("ordinary", null, "Ordinary"));
+            transport.ReceiveSnapshot(Snapshot(2, Player(0), Player(1),
+                effectSession: ordinary));
+            int replacementOpenCount = optionView.OpenCount;
+            transport.ReceiveRejection(RejectReason.InvalidState);
+            Assert.That(optionView.OpenCount, Is.EqualTo(replacementOpenCount),
+                "A stale RAID rejection cannot restart a replacement session.");
+
+            optionView.Choose("ordinary");
+            Assert.That(optionView.InteractionEnabled, Is.False);
+            transport.ReceiveRejection(RejectReason.InvalidSelection);
+            Assert.That(optionView.InteractionEnabled, Is.False,
+                "An ordinary Option rejection is not a RAID retry signal.");
+            Assert.That(optionView.OpenCount, Is.EqualTo(replacementOpenCount));
         }
 
         [Test]
@@ -5157,6 +5271,68 @@ namespace FYP.UA.Networking.Tests
             }
 
             public void Choose(string token) => choose?.Invoke(token);
+        }
+
+        private sealed class RejectionBindingTransport : IUALanTransport
+        {
+            public ulong ServerClientId => 0;
+            public bool IsHost => false;
+            public bool IsClient { get; private set; }
+            public List<byte[]> Commands { get; } = new();
+            public event Action<ulong> ClientConnected;
+            public event Action<ulong> ClientDisconnected;
+            public event Action<ulong, byte[]> CommandReceived;
+            public event Action<ulong, byte[]> SnapshotReceived;
+            public event Action<ulong, byte[]> RejectionReceived;
+            public event Action<ulong, UAReconnectMessage>
+                ReconnectMessageReceived;
+
+            public bool StartHost(ushort port) => false;
+
+            public bool StartClient(string address, ushort port)
+            {
+                IsClient = !string.IsNullOrWhiteSpace(address) && port != 0;
+                return IsClient;
+            }
+
+            public bool SendCommandToServer(byte[] payload)
+            {
+                Commands.Add(payload);
+                return true;
+            }
+
+            public void SendSnapshot(ulong clientId, byte[] payload)
+            {
+            }
+
+            public void SendRejection(ulong clientId, byte[] payload)
+            {
+            }
+
+            public bool SendReconnectToServer(UAReconnectMessage message) =>
+                false;
+
+            public bool SendReconnect(ulong clientId,
+                UAReconnectMessage message) => false;
+
+            public bool RestartClient() => false;
+
+            public void DisconnectClient(ulong clientId)
+            {
+            }
+
+            public void ReceiveSnapshot(PlayerSnapshot snapshot) =>
+                SnapshotReceived?.Invoke(ServerClientId,
+                    NetworkDtoMapper.SerializeSnapshot(snapshot,
+                        new PlayerId(0), Array.Empty<MatchEvent>()));
+
+            public void ReceiveRejection(RejectReason reason) =>
+                RejectionReceived?.Invoke(ServerClientId,
+                    NetworkDtoMapper.SerializeRejection(reason));
+
+            public void Dispose()
+            {
+            }
         }
 
         private sealed class RecordingZonePanel :

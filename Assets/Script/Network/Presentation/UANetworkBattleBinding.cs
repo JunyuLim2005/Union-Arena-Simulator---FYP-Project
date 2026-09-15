@@ -97,7 +97,10 @@ public sealed class UANetworkBattleBinding : IDisposable
     private void HandleCommandRejected(RejectReason reason)
     {
         if (!disposed)
+        {
             inputAdapter.NotifyCommandRejected(reason);
+            effectPresenter.NotifyCommandRejected(reason);
+        }
     }
 
     private void HandleConnectionStatus(string status)

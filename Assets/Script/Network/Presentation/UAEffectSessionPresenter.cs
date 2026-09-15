@@ -102,6 +102,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         selectedTokens.Clear();
         if (sessionRoot != null)
             sessionRoot.SetActive(currentSession != null &&
+                !IsRaidTriggerSession() &&
                 !UsesOptionSelectionView() && !UsesCardSelectionView() &&
                 !UsesRaidTriggerWizard() && !UsesAttackEndDialog());
         ReconcileCandidates();
@@ -177,6 +178,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         }
         UpdateButtonState();
         ReconcileAttackEndDialog();
+    }
+
+    internal void NotifyCommandRejected(RejectReason reason)
+    {
+        if ((reason != RejectReason.InvalidSelection &&
+             reason != RejectReason.InvalidState) ||
+            !awaitingRaidSnapshot || !UsesRaidTriggerWizard() ||
+            presentedRaidFingerprint !=
+                BuildOptionPresentationFingerprint(currentSession))
+            return;
+
+        ClearRaidWizard();
+        ReconcileRaidWizard();
     }
 
     public void ChooseOption(string candidateToken)
@@ -294,8 +308,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EnsureCandidateLayout();
         var desired = new HashSet<string>(StringComparer.Ordinal);
         IReadOnlyList<EffectSessionCandidateSnapshot> candidates =
-            UsesCardSelectionView() || UsesOptionSelectionView() ||
-            UsesRaidTriggerWizard() || UsesAttackEndDialog()
+            IsRaidTriggerSession() || UsesCardSelectionView() ||
+            UsesOptionSelectionView() || UsesAttackEndDialog()
             ? Array.Empty<EffectSessionCandidateSnapshot>()
             : currentSession?.Candidates ??
             (IReadOnlyList<EffectSessionCandidateSnapshot>)
@@ -470,17 +484,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         (currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
          currentSession.RuleId == EffectSessionKind.LifeTriggerOrder.ToString());
 
-    private bool UsesRaidTriggerWizard() => currentSession != null &&
-        currentSession.RuleId == EffectSessionKind.RaidTriggerChoice.ToString() &&
+    private bool IsRaidTriggerSession() => currentSession != null &&
+        currentSession.RuleId == EffectSessionKind.RaidTriggerChoice.ToString();
+
+    private bool UsesRaidTriggerWizard() => IsRaidTriggerSession() &&
         optionSelectionView != null && cardSelectionView != null;
 
     private bool UsesCardSelectionView() => currentSession != null &&
-        !UsesAttackEndDialog() && !UsesRaidTriggerWizard() &&
+        !IsRaidTriggerSession() && !UsesAttackEndDialog() &&
         currentSession.ChoiceKind != EffectChoiceKind.Option &&
         cardSelectionView != null;
 
     private bool UsesOptionSelectionView() => currentSession != null &&
-        !UsesAttackEndDialog() && !UsesRaidTriggerWizard() &&
+        !IsRaidTriggerSession() && !UsesAttackEndDialog() &&
         currentSession.ChoiceKind == EffectChoiceKind.Option &&
         optionSelectionView != null;
 
@@ -517,10 +533,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 ? Enumerable.Empty<CardSnapshot>()
                 : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards))
             .Select(card => card.InstanceId), StringComparer.Ordinal);
+        var energyIds = new HashSet<string>(owner?.EnergyLine.Cards
+            .Select(card => card.InstanceId) ?? Enumerable.Empty<string>(),
+            StringComparer.Ordinal);
         var frontIds = new HashSet<string>(owner?.FrontLine.Cards
             .Select(card => card.InstanceId) ?? Enumerable.Empty<string>(),
             StringComparer.Ordinal);
         var decoded = new List<RaidCandidate>();
+        var invalidRaidTargets = new HashSet<string>(StringComparer.Ordinal);
         foreach (EffectSessionCandidateSnapshot candidate in currentSession.Candidates)
         {
             if (!RaidTriggerChoiceTokenCodec.TryDecode(
@@ -528,17 +548,23 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 continue;
             bool raid = choice.Choice == RaidTriggerChoice.PerformRaidStay ||
                 choice.Choice == RaidTriggerChoice.PerformRaidMoveToFront;
-            if (raid ? string.IsNullOrWhiteSpace(choice.TargetInstanceId)
-                : choice.TargetInstanceId != null)
+            bool invalid = raid
+                ? string.IsNullOrWhiteSpace(choice.TargetInstanceId) ||
+                  !boardIds.Contains(choice.TargetInstanceId) ||
+                  (choice.Choice == RaidTriggerChoice.PerformRaidMoveToFront &&
+                   !energyIds.Contains(choice.TargetInstanceId)) ||
+                  (choice.Choice == RaidTriggerChoice.PerformRaidStay &&
+                   choice.ReplacementInstanceId != null) ||
+                  (choice.ReplacementInstanceId != null &&
+                   !frontIds.Contains(choice.ReplacementInstanceId))
+                : choice.TargetInstanceId != null ||
+                  choice.ReplacementInstanceId != null;
+            if (invalid)
+            {
+                if (raid && !string.IsNullOrWhiteSpace(choice.TargetInstanceId))
+                    invalidRaidTargets.Add(choice.TargetInstanceId);
                 continue;
-            if (raid && !boardIds.Contains(choice.TargetInstanceId))
-                continue;
-            if (choice.Choice != RaidTriggerChoice.PerformRaidMoveToFront &&
-                choice.ReplacementInstanceId != null)
-                continue;
-            if (choice.ReplacementInstanceId != null &&
-                !frontIds.Contains(choice.ReplacementInstanceId))
-                continue;
+            }
             decoded.Add(new RaidCandidate
             {
                 Token = candidate.Token,
@@ -547,7 +573,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 ReplacementId = choice.ReplacementInstanceId
             });
         }
-        RaidCandidate[] unique = decoded.GroupBy(candidate =>
+        RaidCandidate[] unique = decoded.Where(candidate =>
+                candidate.TargetId == null ||
+                !invalidRaidTargets.Contains(candidate.TargetId))
+            .GroupBy(candidate =>
                 (candidate.Choice, candidate.TargetId, candidate.ReplacementId))
             .Where(group => group.Count() == 1).Select(group => group.Single()).ToArray();
         var stayTargets = new HashSet<string>(unique.Where(candidate =>

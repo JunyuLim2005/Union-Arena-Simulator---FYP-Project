@@ -34,6 +34,22 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void FutureMixedProbeWithNoRaidRequirementKeepsOrdinaryAbility()
+        {
+            MatchState state = CreateMainState();
+            var rule = new FutureMixedAbilityProbeRule();
+            var registry = new EvaRedRuleRegistry(new[] { rule });
+            CardState source = Synthetic("future-mixed-probe", "probe", 1000);
+
+            Assert.That(source.RaidAbilitiesEnabled, Is.False);
+            Assert.That(rule.RaidRequiredAbilities,
+                Is.EqualTo(EvaAbilityKind.None));
+            Assert.That(registry.OnPlayed(state, new PlayerId(0), source)
+                .Accepted, Is.True);
+            Assert.That(rule.OnPlayedCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest()
         {
             MatchState state = CreateMainState();
@@ -1300,6 +1316,23 @@ namespace FYP.UA.MatchCore.Tests
             player.EnergyLine.Clear();
             player.Outside.Clear();
             player.Removed.Clear();
+        }
+
+        private sealed class FutureMixedAbilityProbeRule : EvaRedCardRule
+        {
+            internal FutureMixedAbilityProbeRule()
+                : base("TEST/future-mixed-probe")
+            {
+            }
+
+            internal int OnPlayedCount { get; private set; }
+
+            internal override RuleResult OnPlayed(MatchState state,
+                PlayerId actor, CardState source)
+            {
+                OnPlayedCount++;
+                return RuleResult.Accept();
+            }
         }
     }
 }

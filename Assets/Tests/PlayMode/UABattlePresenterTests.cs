@@ -492,6 +492,49 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void AttackEndDialogClosesExistingSelectionViewsAndInvalidatesViewerCallback()
+        {
+            GameObject owner = Track(new GameObject("attack-end-panel-owner"));
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", cardView);
+            SetField(presenter, "optionSelectionView", optionView);
+            EffectSessionSnapshot viewer = CreateCardSession("graveyard-viewer",
+                EffectSessionKind.Generic, "Graveyard", EffectChoiceKind.Cards,
+                false, new EffectSessionCandidateSnapshot("viewer-card",
+                    "DEF/A", "A"));
+            presenter.ApplySnapshot(viewer, new PlayerId(0));
+            Action<IReadOnlyList<string>> staleViewerConfirm = cardView.Confirm;
+            optionView.Open(new UAEffectOptionSelectionRequest("Other panel",
+                Array.Empty<UAEffectOptionSelectionItem>(), false), _ => { },
+                () => { });
+            EffectSessionSnapshot activation = CreateCardSession(
+                "attack-end-activation", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot("opaque-yes", null, "yes"));
+            SetAutoProperty(activation, "RuleId",
+                "system.attack-end.activation");
+
+            presenter.ApplySnapshot(activation, new PlayerId(0));
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(presenter,
+                    "attackEndDialog");
+            Assert.That(cardView.IsOpen, Is.False);
+            Assert.That(optionView.IsOpen, Is.False);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            staleViewerConfirm(new[] { "viewer-card" });
+            Assert.That(commands, Is.Empty,
+                "A callback from the closed viewer must be stale.");
+        }
+
+        [Test]
         public void PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack()
         {
             PresenterFixture fixture = CreatePresenterFixture();

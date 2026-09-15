@@ -846,6 +846,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             return;
         }
 
+        CloseSelectionViewsForAttackEnd();
         string fingerprint = BuildOptionPresentationFingerprint(currentSession);
         if (presentedAttackEndFingerprint == fingerprint &&
             attackEndDialog != null && attackEndDialog.gameObject.activeSelf)
@@ -870,6 +871,18 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 presentationVersion, true),
             () => ResolveAttackEndDialog(sessionId, token,
                 presentationVersion, false));
+    }
+
+    private void CloseSelectionViewsForAttackEnd()
+    {
+        presentedCardFingerprint = null;
+        cardPresentationVersion++;
+        awaitingCardSelectionSnapshot = false;
+        cardSelectionView?.Close();
+        presentedOptionFingerprint = null;
+        optionPresentationVersion++;
+        awaitingOptionSelectionSnapshot = false;
+        optionSelectionView?.Close();
     }
 
     private void ResolveAttackEndDialog(string sessionId, string token,

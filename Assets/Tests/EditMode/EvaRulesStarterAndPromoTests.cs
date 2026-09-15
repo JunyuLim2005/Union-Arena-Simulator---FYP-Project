@@ -34,7 +34,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void FutureMixedProbeWithNoRaidRequirementKeepsOrdinaryAbility()
+        public void FutureMixedProbeKeepsOrdinaryOnPlayedWhileGatingRaidOnlyBp()
         {
             MatchState state = CreateMainState();
             var rule = new FutureMixedAbilityProbeRule();
@@ -43,10 +43,12 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(source.RaidAbilitiesEnabled, Is.False);
             Assert.That(rule.RaidRequiredAbilities,
-                Is.EqualTo(EvaAbilityKind.None));
+                Is.EqualTo(EvaAbilityKind.Bp));
             Assert.That(registry.OnPlayed(state, new PlayerId(0), source)
                 .Accepted, Is.True);
             Assert.That(rule.OnPlayedCount, Is.EqualTo(1));
+            Assert.That(registry.CurrentBp(state, source), Is.EqualTo(1000));
+            Assert.That(rule.BpAdjustmentCount, Is.Zero);
         }
 
         [Test]
@@ -1327,11 +1329,23 @@ namespace FYP.UA.MatchCore.Tests
 
             internal int OnPlayedCount { get; private set; }
 
+            internal int BpAdjustmentCount { get; private set; }
+
+            internal override EvaAbilityKind RaidRequiredAbilities =>
+                EvaAbilityKind.Bp;
+
             internal override RuleResult OnPlayed(MatchState state,
                 PlayerId actor, CardState source)
             {
                 OnPlayedCount++;
                 return RuleResult.Accept();
+            }
+
+            internal override int AdjustCurrentBp(MatchState state,
+                CardState card, int currentBp)
+            {
+                BpAdjustmentCount++;
+                return currentBp + 1000;
             }
         }
     }

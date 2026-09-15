@@ -173,6 +173,8 @@ namespace FYP.UA.MatchCore.Tests
                 "draw one", 1000));
             AddDeckTop(state.Player(0), Synthetic("normal-105-draw-two",
                 "draw two", 1000));
+            Assert.That(EvaRedRuleRegistry.Shared.CurrentBp(state, eva079),
+                Is.EqualTo(eva079.TopDefinition.BP));
             Attach(eva079, NewCard("normal-079-attachment", Eva069,
                 state.Player(0).Id, CardZone.Outside));
             AddOutside(state.Player(0), NewCard("normal-079-rei", Eva069,
@@ -187,8 +189,6 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(eva079.TopDefinition.HasKeyword(Keyword.Impact),
                 Is.True,
                 "the parsed definition keeps the printed Impact keyword");
-            Assert.That(EvaRedRuleRegistry.Shared.CurrentBp(state, eva079),
-                Is.EqualTo(eva079.TopDefinition.BP));
             Assert.That(EvaRedRuleRegistry.Shared.CurrentImpactDamage(
                 state, eva079), Is.Zero);
             Assert.That(EvaRedRuleRegistry.Shared.FindAttackEndSources(

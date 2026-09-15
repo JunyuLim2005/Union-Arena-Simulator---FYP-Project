@@ -67,7 +67,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private void OnDisable()
     {
-        attackEndDialog?.Hide();
+        ResetForNewMatch();
     }
 
     private void OnEnable()
@@ -77,6 +77,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        ResetForNewMatch();
         if (attackEndDialog == null)
             return;
 
@@ -522,7 +523,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         var decoded = new List<RaidCandidate>();
         foreach (EffectSessionCandidateSnapshot candidate in currentSession.Candidates)
         {
-            if (!RaidTriggerChoiceTokenCodec.TryDecode(candidate.Token, out var choice))
+            if (!RaidTriggerChoiceTokenCodec.TryDecode(
+                    candidate.DisplayText, out var choice))
                 continue;
             bool raid = choice.Choice == RaidTriggerChoice.PerformRaidStay ||
                 choice.Choice == RaidTriggerChoice.PerformRaidMoveToFront;
@@ -758,6 +760,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         var request = new UAEffectOptionSelectionRequest(
             BuildOptionTitle(currentSession), options,
             currentSession.IsOptional);
+        cardSelectionView?.Close();
         optionSelectionView.Open(request,
             token => SubmitOptionViewSelection(request, presentationVersion,
                 token),

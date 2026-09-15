@@ -434,12 +434,21 @@ namespace FYP.UA.MatchCore.Tests
                 ((int)RaidTriggerChoice.SendToSideline).ToString() + "|"));
             EffectSessionSnapshot snapshot = PlayerSnapshotBuilder.Build(
                 state, new PlayerId(1)).PendingEffectSession;
-            Assert.That(snapshot.Candidates.Select(candidate =>
-                    candidate.DisplayText),
-                Does.Contain("Add to Hand").And.Contain("Send to Sideline"));
             Assert.That(snapshot.Candidates.All(candidate =>
-                !string.IsNullOrWhiteSpace(candidate.Token) &&
-                !string.IsNullOrWhiteSpace(candidate.DisplayText)), Is.True);
+                candidate.Token.StartsWith("ct_",
+                    System.StringComparison.Ordinal) &&
+                RaidTriggerChoiceTokenCodec.TryDecode(
+                    candidate.DisplayText, out _)), Is.True);
+            Assert.That(snapshot.Candidates.Select(candidate =>
+            {
+                RaidTriggerChoiceTokenCodec.TryDecode(
+                    candidate.DisplayText, out var decoded);
+                return decoded.Choice;
+            }), Is.EquivalentTo(new[]
+            {
+                RaidTriggerChoice.AddToHand,
+                RaidTriggerChoice.SendToSideline
+            }));
         }
 
         [Test]

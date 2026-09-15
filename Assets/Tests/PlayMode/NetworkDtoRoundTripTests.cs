@@ -14,12 +14,15 @@ namespace FYP.UA.Networking.Tests
     public sealed class NetworkDtoRoundTripTests
     {
         private GameObject databaseObject;
+        private GameObject presenterObject;
 
         [TearDown]
         public void TearDown()
         {
             if (databaseObject != null)
                 UnityEngine.Object.DestroyImmediate(databaseObject);
+            if (presenterObject != null)
+                UnityEngine.Object.DestroyImmediate(presenterObject);
         }
 
         [TestCaseSource(nameof(SupportedCommands))]
@@ -350,14 +353,54 @@ namespace FYP.UA.Networking.Tests
 
             if (expectedKind == EffectSessionKind.RaidTriggerChoice)
             {
-                Assert.That(choice.Candidates.Select(candidate =>
-                        candidate.DisplayText),
-                    Does.Contain("Add to Hand")
-                        .And.Contain("Send to Sideline"));
-                string token = choice.Candidates.Single(candidate =>
-                    candidate.DisplayText == "Add to Hand").Token;
+                Assert.That(choice.Candidates.All(candidate =>
+                    candidate.Token.StartsWith("ct_", StringComparison.Ordinal)),
+                    Is.True);
+                Assert.That(choice.Candidates.All(candidate =>
+                    RaidTriggerChoiceTokenCodec.TryDecode(
+                        candidate.DisplayText, out _)), Is.True);
+                EffectSessionCandidateSnapshot hand = choice.Candidates.Single(
+                    candidate => RaidTriggerChoiceTokenCodec.TryDecode(
+                        candidate.DisplayText, out var decoded) &&
+                        decoded.Choice == RaidTriggerChoice.AddToHand);
+                EffectSessionCandidateSnapshot[] bodies = choice.Candidates
+                    .Where(candidate =>
+                        RaidTriggerChoiceTokenCodec.TryDecode(
+                            candidate.DisplayText, out var decoded) &&
+                        decoded.TargetInstanceId != null)
+                    .ToArray();
+                Assert.That(bodies, Is.Not.Empty);
+                Assert.That(bodies.All(candidate =>
+                    !string.IsNullOrWhiteSpace(candidate.DefinitionId)), Is.True);
+
+                PlayerSnapshot nonOwner = ReadColorSnapshot(
+                    transport.Snapshots[0], state, new PlayerId(0));
+                Assert.That(nonOwner.PendingEffectSession, Is.Null,
+                    "RAID codec metadata is visible only to the session owner.");
+
+                presenterObject = new GameObject("wire-raid-presenter");
+                UAInputCommandAdapter adapter =
+                    presenterObject.AddComponent<UAInputCommandAdapter>();
+                UAEffectSessionPresenter presenter =
+                    presenterObject.AddComponent<UAEffectSessionPresenter>();
+                var cardView = new PassiveRaidCardView();
+                var optionView = new RecordingRaidOptionView();
+                var commands = new List<MatchCommand>();
+                adapter.Configure(commands.Add, 1);
+                SetField(presenter, "inputAdapter", adapter);
+                SetField(presenter, "cardSelectionView", cardView);
+                SetField(presenter, "optionSelectionView", optionView);
+
+                presenter.ApplySnapshot(choice, new PlayerId(1), pending);
+                Assert.That(optionView.Request.Options.Select(option =>
+                    option.Token), Does.Contain("hand"));
+                optionView.Choose("hand");
+                ResolveRaidTriggerCommand command = commands.Single()
+                    as ResolveRaidTriggerCommand;
+                Assert.That(command, Is.Not.Null);
+                Assert.That(command.CandidateToken, Is.EqualTo(hand.Token));
                 SendColorCommand(transport, state, 1,
-                    new ResolveRaidTriggerCommand(choice.Id, token));
+                    command);
                 Assert.That(defender.Hand.Select(card => card.DefinitionId),
                     Does.Contain(triggerId));
             }
@@ -731,10 +774,24 @@ namespace FYP.UA.Networking.Tests
             state.Player(0).FrontLine.Add(new CardState("wire-color-attacker",
                 catalog["UA44BT/EVA-1-075R"], new PlayerId(0), CardZone.FrontLine)
                 { Slot = 0 });
-            state.Player(0).FrontLine.Add(new CardState("wire-color-target",
-                catalog[triggerId == "UA44BT/EVA-1-017R"
+            bool raid = triggerId == "UA44ST/EVA-1-105SR";
+            PlayerMatchState targetOwner = state.Player(raid ? 1 : 0);
+            targetOwner.FrontLine.Add(new CardState("wire-color-target",
+                catalog[triggerId == "UA44BT/EVA-1-017R" || raid
                     ? "UA44BT/EVA-1-071R" : "UA44BT/EVA-1-085R"],
-                new PlayerId(0), CardZone.FrontLine) { Slot = 1 });
+                targetOwner.Id, CardZone.FrontLine) { Slot = 1 });
+            if (raid)
+            {
+                targetOwner.EnergyLine.Add(new CardState(
+                    "wire-color-energy", catalog["UA44BT/EVA-1-069C"],
+                    targetOwner.Id, CardZone.EnergyLine) { Slot = 0 });
+                targetOwner.EnergyLine.Add(new CardState(
+                    "wire-color-energy-two", catalog["UA44BT/EVA-1-085R"],
+                    targetOwner.Id, CardZone.EnergyLine) { Slot = 1 });
+                targetOwner.EnergyLine.Add(new CardState(
+                    "wire-color-energy-three", catalog["UA44BT/EVA-1-069C"],
+                    targetOwner.Id, CardZone.EnergyLine) { Slot = 2 });
+            }
             state.Player(1).Life.Add(new CardState("wire-color-life",
                 catalog[triggerId], new PlayerId(1), CardZone.Life));
             state.Player(1).Life.Add(new CardState("wire-hidden-defender-life",
@@ -847,6 +904,56 @@ namespace FYP.UA.Networking.Tests
                     candidate.Token.StartsWith("ct_", StringComparison.Ordinal)), Is.True);
             }
             return restored;
+        }
+
+        private static void SetField(object target, string fieldName,
+            object value)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing field {fieldName}");
+            field.SetValue(target, value);
+        }
+
+        private sealed class PassiveRaidCardView : IUAEffectCardSelectionView
+        {
+            public void Open(UAEffectCardSelectionRequest request,
+                Action<IReadOnlyList<string>> confirm, Action cancel)
+            {
+            }
+
+            public void SetInteractionEnabled(bool enabled)
+            {
+            }
+
+            public void Close()
+            {
+            }
+        }
+
+        private sealed class RecordingRaidOptionView :
+            IUAEffectOptionSelectionView
+        {
+            private Action<string> choose;
+
+            internal UAEffectOptionSelectionRequest Request { get; private set; }
+
+            public void Open(UAEffectOptionSelectionRequest request,
+                Action<string> onSelected, Action onCancel)
+            {
+                Request = request;
+                choose = onSelected;
+            }
+
+            public void SetInteractionEnabled(bool enabled)
+            {
+            }
+
+            public void Close()
+            {
+            }
+
+            internal void Choose(string token) => choose?.Invoke(token);
         }
 
         private sealed class ColorTriggerTransport : IUALanTransport

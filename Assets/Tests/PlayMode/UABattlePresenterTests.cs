@@ -479,9 +479,13 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.gameObject.activeSelf, Is.False);
             fixture.Presenter.gameObject.SetActive(true);
             yield return null;
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "Re-enabling waits for the next authoritative snapshot.");
+            fixture.Presenter.ApplySnapshot(Snapshot(6, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: activation,
+                attackStep: AttackStep.AttackEnd));
             Assert.That(dialog.gameObject.activeSelf, Is.True,
-                "The same authoritative owner session must recover after a " +
-                "temporary canvas disable.");
+                "The next authoritative owner snapshot reopens the dialog.");
             UnityEngine.Object.Destroy(fixture.Presenter.gameObject);
             yield return null;
             Assert.That(dialog == null, Is.True);
@@ -2948,6 +2952,76 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void DisabledRaidPresenterClosesPanelsAndWaitsForNewSnapshot()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 0);
+            ui.OptionView.Choose("raid");
+            Action<IReadOnlyList<string>> oldConfirm = ui.CardView.Confirm;
+            Action<string> oldChoose = ui.OptionView.ChooseCallback;
+            int cardCloses = ui.CardView.CloseCount;
+            int optionCloses = ui.OptionView.CloseCount;
+            int opens = ui.CardView.OpenCount + ui.OptionView.OpenCount;
+
+            ui.Presenter.enabled = false;
+
+            Assert.That(ui.CardView.CloseCount, Is.GreaterThan(cardCloses));
+            Assert.That(ui.OptionView.CloseCount, Is.GreaterThan(optionCloses));
+            Assert.That(ui.CardView.IsOpen, Is.False);
+            Assert.That(ui.OptionView.IsOpen, Is.False);
+            Assert.That(GetField<EffectSessionSnapshot>(ui.Presenter,
+                "currentSession"), Is.Null);
+            Assert.That(GetField<PlayerSnapshot>(ui.Presenter,
+                "currentSnapshot"), Is.Null);
+            Assert.That(GetField<string>(ui.Presenter,
+                "presentedRaidFingerprint"), Is.Null);
+            Assert.That(GetField<string>(ui.Presenter,
+                "presentedCardFingerprint"), Is.Null);
+            Assert.That(GetField<string>(ui.Presenter,
+                "presentedOptionFingerprint"), Is.Null);
+            Assert.That(GetField<Array>(ui.Presenter, "raidCandidates").Length,
+                Is.Zero);
+            Assert.That(GetField<string>(ui.Presenter, "selectedRaidBody"),
+                Is.Null);
+            Assert.That(GetField<bool?>(ui.Presenter, "selectedRaidMove"),
+                Is.Null);
+            Assert.That(GetField<bool>(ui.Presenter, "awaitingRaidSnapshot"),
+                Is.False);
+
+            oldConfirm(new[] { "body" });
+            oldChoose("hand");
+            ui.Presenter.enabled = true;
+            Assert.That(ui.CardView.OpenCount + ui.OptionView.OpenCount,
+                Is.EqualTo(opens),
+                "Re-enabling waits for the next authoritative snapshot.");
+            Assert.That(ui.Commands, Is.Empty);
+
+            ui.Apply(ui.Session);
+            ui.OptionView.Choose("hand");
+            Assert.That(ui.Commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void DestroyedRaidPresenterClosesPanelsAndInvalidatesCallbacks()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 0);
+            Action<string> oldChoose = ui.OptionView.ChooseCallback;
+            int cardCloses = ui.CardView.CloseCount;
+            int optionCloses = ui.OptionView.CloseCount;
+            int opens = ui.CardView.OpenCount + ui.OptionView.OpenCount;
+
+            UnityEngine.Object.DestroyImmediate(ui.Presenter.gameObject);
+
+            Assert.That(ui.CardView.CloseCount, Is.GreaterThan(cardCloses));
+            Assert.That(ui.OptionView.CloseCount, Is.GreaterThan(optionCloses));
+            Assert.That(ui.CardView.IsOpen, Is.False);
+            Assert.That(ui.OptionView.IsOpen, Is.False);
+            oldChoose("hand");
+            Assert.That(ui.Commands, Is.Empty);
+            Assert.That(ui.CardView.OpenCount + ui.OptionView.OpenCount,
+                Is.EqualTo(opens));
+        }
+
+        [Test]
         public void Eva085OptionSessionUsesOptionModalAndEmitsChosenToken()
         {
             GameObject owner = Track(new GameObject("eva-085-presenter"));
@@ -3008,9 +3082,14 @@ namespace FYP.UA.Networking.Tests
                 owner.AddComponent<UAEffectSessionPresenter>();
             GameObject candidatesRoot = Track(new GameObject("candidates"));
             GameObject sessionRoot = Track(new GameObject("session-root"));
+            var cardView = new RecordingEffectCardView();
             var optionView = new RecordingEffectOptionView();
+            cardView.Open(new UAEffectCardSelectionRequest("viewer", "Graveyard",
+                0, 0, false, false, Array.Empty<UAEffectCardCandidate>()),
+                _ => { }, () => { });
             SetField(presenter, "candidateRoot", candidatesRoot.transform);
             SetField(presenter, "sessionRoot", sessionRoot);
+            SetField(presenter, "cardSelectionView", cardView);
             SetField(presenter, "optionSelectionView", optionView);
             EffectSessionSnapshot session = CreateCardSession(
                 "other-options", EffectSessionKind.Generic, "option",
@@ -3026,6 +3105,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(optionView.Request, Is.Not.Null);
             Assert.That(optionView.Request.Options.Select(item => item.Text),
                 Is.EqualTo(new[] { "front", "energy" }));
+            Assert.That(cardView.IsOpen, Is.False,
+                "An authoritative option must replace an existing card viewer.");
+            Assert.That(optionView.IsOpen, Is.True);
             Assert.That(sessionRoot.activeSelf, Is.False);
             Assert.That(candidatesRoot.transform.childCount, Is.Zero);
         }
@@ -4637,7 +4719,7 @@ namespace FYP.UA.Networking.Tests
         private static EffectSessionSnapshot RaidSession(string id, params string[] tokens) =>
             CreateCardSession(id, EffectSessionKind.RaidTriggerChoice, "raid",
                 EffectChoiceKind.Option, false, tokens.Select(token =>
-                    new EffectSessionCandidateSnapshot(token, null, "服务器候选")).ToArray());
+                    new EffectSessionCandidateSnapshot(token, null, token)).ToArray());
 
         private RaidPresenterFixture CreateRaidWizardFixture(bool energyBody, int frontCount)
         {
@@ -5022,11 +5104,13 @@ namespace FYP.UA.Networking.Tests
             public int CloseCount { get; private set; }
             public bool InteractionEnabled { get; private set; } = true;
             public int OpenCount { get; private set; }
+            public bool IsOpen { get; private set; }
 
             public void Open(UAEffectCardSelectionRequest request,
                 Action<IReadOnlyList<string>> confirm, Action cancel)
             {
                 OpenCount++;
+                IsOpen = true;
                 Request = request;
                 Confirm = confirm;
                 Cancel = cancel;
@@ -5035,7 +5119,11 @@ namespace FYP.UA.Networking.Tests
             public void SetInteractionEnabled(bool enabled) =>
                 InteractionEnabled = enabled;
 
-            public void Close() => CloseCount++;
+            public void Close()
+            {
+                CloseCount++;
+                IsOpen = false;
+            }
         }
 
         private sealed class RecordingEffectOptionView :
@@ -5048,11 +5136,13 @@ namespace FYP.UA.Networking.Tests
             public int CloseCount { get; private set; }
             public int OpenCount { get; private set; }
             public Action<string> ChooseCallback => choose;
+            public bool IsOpen { get; private set; }
 
             public void Open(UAEffectOptionSelectionRequest request,
                 Action<string> onSelected, Action onCancel)
             {
                 OpenCount++;
+                IsOpen = true;
                 Request = request;
                 choose = onSelected;
             }
@@ -5060,7 +5150,11 @@ namespace FYP.UA.Networking.Tests
             public void SetInteractionEnabled(bool enabled) =>
                 InteractionEnabled = enabled;
 
-            public void Close() => CloseCount++;
+            public void Close()
+            {
+                CloseCount++;
+                IsOpen = false;
+            }
 
             public void Choose(string token) => choose?.Invoke(token);
         }

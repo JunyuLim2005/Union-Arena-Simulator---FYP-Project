@@ -888,8 +888,8 @@ namespace FYP.UA.MatchCore
             return candidateTokens.Select(token =>
                 new EffectSessionCandidateView(
                     token,
-                    string.Empty,
-                    tokenDisplayTexts[token])).ToArray();
+                    tokenDefinitions[token],
+                    tokenValues[token])).ToArray();
         }
 
         internal EffectSessionState DeepClone()

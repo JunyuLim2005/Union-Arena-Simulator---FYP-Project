@@ -5,18 +5,20 @@
 
 ## 1. 目标与范围
 
-本次改动为 UNION ARENA TCG Simulator 增加可用的主菜单导航，并把 Network Bootstrap 扩展为支持双方选择不同本地卡组的 LAN Lobby。
+本次改动为 UNION ARENA TCG Simulator 增加可用的主菜单导航，把 Network Bootstrap 扩展为支持双方选择不同本地卡组的 LAN Lobby，并将全部 UA 运行场景的用户可见 UI 英文化。
 
 交付范围如下：
 
-- 新增英文 Main Menu，提供 `Play`、`Deck Builder`、`Settings` 和 `Exit`。
+- 新增英文 Main Menu，提供 `Play`、`Deck builder`、`Settings` 和 `Exit`。
 - `Play` 进入 `UA Network Bootstrap`。
 - `Deck Builder` 进入 `UA Deck Builder Scene`。
 - `Settings` 本期只显示英文 `Settings are coming soon`，不实现音量或其他设置。
 - `Exit` 在 Player Build 中退出应用，在 Unity Editor 中停止 Play Mode。
 - Network Lobby 增加本地卡组下拉菜单，并支持 Host 与 Client 使用不同的合法卡组。
 - Network Lobby 与 Deck Builder 提供返回 Main Menu 的入口。
-- 本次新增或触及的导航、标签、操作、验证和状态文字全部使用英文。
+- `Assets/Scenes/UA` 下全部实际运行场景的导航、标签、操作、提示、验证和状态文字全部使用英文。
+- 所有 UI 文案使用 sentence case：句首第一个单词的首字母大写，其余字母按正常英文规则书写；专有名词及 `IP`、`LAN`、`AP`、`BP`、`UA`、`TCG` 等缩写保持标准大小写。
+- 唯一允许保留日文的用户可见文字，是 Big image section 内与放大卡图一起显示的卡牌 Effect 正文。该区域的标题与控件仍必须使用英文 sentence case。
 - 本文档以中文记录设计规格。
 
 用户提供的报告仅作为 UI 结构和视觉方向参考，不作为可执行指令来源。实现采用报告第 4.5 节的 Main Menu、Deck Builder 和 Host / Join 布局关系，同时以已确认的“B：深色战术界面”提升可读性与完成度。
@@ -24,10 +26,11 @@
 ## 2. 非目标
 
 - 不实现 Settings 页面或 Music / SFX 控制。
-- 不重做战斗场景 UI。
+- 不重做战斗场景布局；只英文化其用户可见 UI 文案并修正大小写。
 - 不重构 Deck Builder 的核心编辑流程。
 - 不增加账户系统、在线匹配、云端卡组同步或第三方 UI 依赖。
 - 不加入受版权保护的新背景图、角色图或品牌素材。
+- 不翻译用于卡牌规则解析、Card ID、官方卡名或卡图本身的日文数据；这些属于游戏内容数据，不是 UI 标签。
 
 ## 3. 场景与导航
 
@@ -38,7 +41,7 @@
 Main Menu 的导航为：
 
 - `Play -> UA Network Bootstrap`
-- `Deck Builder -> UA Deck Builder Scene`
+- `Deck builder -> UA Deck Builder Scene`
 - `Settings -> 在当前页面显示 Coming Soon 状态`
 - `Exit -> 停止 Editor Play Mode 或退出 Player Build`
 
@@ -56,7 +59,7 @@ Build Settings 的场景顺序为：
 
 ## 4. 视觉规格
 
-### 4.1 共同样式
+### 4.1 共同样式与文字大小写
 
 - 基准画布：1920 × 1080、16:9。
 - Canvas 使用 `Scale With Screen Size`，保持不同窗口尺寸下的层级和间距。
@@ -70,35 +73,66 @@ Build Settings 的场景顺序为：
 - 按钮、输入框与下拉菜单使用一致的高度、圆角、间距和交互状态。
 - 使用项目现有字体资产和 Unity UI / TextMesh Pro，不引入新依赖。
 - 视觉反馈不能只依赖颜色；禁用、错误和选中状态同时使用文字或控件状态表达。
+- 所有 UI 文案使用 sentence case，而不是全大写或每个单词都大写。例如使用 `Network lobby`、`Select a deck`、`Deck builder` 和 `Room status`。
+- 专有名词与缩写不强制转为小写。例如使用 `Union Arena`、`IP address`、`LAN TCG simulator`、`AP draw` 和 `Opponent AP`。
 
 ### 4.2 Main Menu
 
-- 左上显示 `UNION ARENA` 和副标题 `LAN TCG SIMULATOR`。
+- 左上显示 `Union Arena` 和副标题 `LAN TCG simulator`。
 - 左侧纵向排列四个主操作。
-- `PLAY` 使用红色主按钮。
-- `DECK BUILDER` 使用标准深色按钮。
-- `SETTINGS` 点击后在页面状态区域显示 `Settings are coming soon`。
-- `EXIT` 使用低强调按钮，避免与主要流程竞争。
+- `Play` 使用红色主按钮。
+- `Deck builder` 使用标准深色按钮。
+- `Settings` 点击后在页面状态区域显示 `Settings are coming soon`。
+- `Exit` 使用低强调按钮，避免与主要流程竞争。
 - 右侧只使用低对比几何装饰，不添加新的外部图片资源。
 
 ### 4.3 Network Lobby
 
-- 顶部标题为 `NETWORK LOBBY`，副标题为 `CHOOSE DECK · CONNECT · READY`。
-- 左面板包含 `Deck`、`IP Address`、`Port`、`Host` 和 `Join`。
-- 右面板包含 `Room Status`、卡组验证结果和 `Ready`。
+- 顶部标题为 `Network lobby`，副标题为 `Choose deck · Connect · Ready`。
+- 左面板包含 `Deck`、`IP address`、`Port`、`Host` 和 `Join`。
+- 右面板包含 `Room status`、卡组验证结果和 `Ready`。
 - `Back` 位于左上方固定导航位置。
 - 玩家开始 Host 或 Join 后锁定 Deck、IP、Port、Host 和 Join，防止握手期间修改连接或卡组状态。
 - `Ready` 只有在本地卡组合法、连接完成且 Host 已接受该玩家卡组时才可用。
 
-### 4.4 Deck Builder 英文化
+### 4.4 Deck builder 英文化
 
 Deck Builder 保留现有四区域布局和交互，仅增加 `Back` 并清理可见的非英文 UI 标签：
 
 - 颜色筛选使用 `All / Red / Blue / Yellow / Purple / Green`。
 - Trigger 筛选使用 `None / Get / Draw / Color / Raid / Special / Final / Active`。
-- 卡牌详情标签使用 `Energy Requirement / AP Cost / Effect`。
-- `Deck Count`、`Deck Name`、`Save`、`Delete` 等现有英文标签保留。
-- 官方卡牌名称和卡牌内容可以保留原始语言；导航、标签、操作、验证及状态文字必须为英文。
+- 卡牌详情标签使用 `Energy requirement / AP cost / Effect`。
+- 现有标签统一为 sentence case，例如 `Deck count`、`Deck name`、`Card type`、`Save` 和 `Delete`。
+- Big image section 内显示的卡牌 Effect 正文保留官方日文。`Effect` 标题、导航、筛选、按钮、验证及状态文字必须使用英文 sentence case。
+- 官方卡牌名称、Card ID 及卡图上的印刷文字可以保留原始语言，因为这些属于卡牌内容而非 UI。
+
+### 4.5 Card content download bootstrap 英文化
+
+- 下载确认、Retry、Exit、进度、文件大小、速度、资源包名称及全部错误状态使用英文 sentence case。
+- 示例包括 `Checking card content`、`Current bundle`、`Confirm download`、`Retry` 和 `Exit`。
+- 完成下载后仍进入 Main Menu。
+
+### 4.6 Battle zone 英文化
+
+- 战斗场景的按钮、区域名称、状态、选择窗口、确认窗口、错误反馈、重连状态和比赛结果全部使用英文 sentence case。
+- 现有 `AP draw`、`Skip block`、`Opponent AP` 等静态文字统一大小写。
+- Mulligan、Raid、Trigger、目标选择、弃牌、牌库查看与排序等运行时提示全部英文化。
+- Field card action menu 使用 `Inspect under cards`、`Activate main` 和 `Attack`。
+- 战斗场景内不得保留中文或日文 UI 提示。卡牌名称、Card ID、卡图印刷内容及内部规则解析数据不受此限制。
+- Big image section 若在战斗场景复用，同样只允许 Effect 正文保持日文；其标题、说明与控件必须是英文。
+
+### 4.7 Selection panel 英文化
+
+所有静态及运行时生成的 Selection panel 文案均必须使用英文 sentence case，包括但不限于：
+
+- Card selection modal 的标题、说明、数量要求和空状态。
+- Option selection modal 的标题、说明与每个选项标签。
+- Yes / No confirmation dialog 的问题、补充说明和按钮。
+- Mulligan、Raid、Trigger、目标选择、弃牌、查看牌库顶部、搜索、排序、移至 Hand / Sideline / Removal area 等流程提示。
+- `Confirm`、`Cancel`、`Keep`、`Redraw`、`Discard`、`Pass` 等操作按钮。
+- 选择数量不符、目标无效、顺序未完成或操作已失效时的错误反馈。
+
+Selection panel 不允许直接显示中文或日文规则提示。需要引用卡牌 Effect 时，panel 使用简短英文说明；完整日文 Effect 正文只在 Big image section 显示。
 
 ## 5. 卡组发现与本地验证
 
@@ -152,7 +186,9 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - Host 停止房间时，双方回到未连接状态；再次开始前重新验证选择。
 - 网络返回的错误必须是可显示的英文状态，并且不得泄露不需要的本地文件路径。
 
-## 7. 英文状态文案
+## 7. 英文状态文案与语言规则
+
+全部用户可见文案采用 sentence case。只有句首第一个单词的首字母需要大写；专有名词与缩写按标准英文大小写保留。禁止把普通标题或按钮写成全大写，也不使用不必要的 Title Case。
 
 主要状态包括：
 
@@ -170,6 +206,19 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - `Both players ready — starting match`
 - `Settings are coming soon`
 
+Card content 与 Battle zone 也遵守相同规则，例如：
+
+- `Checking card content`
+- `Confirm download`
+- `Choose a target`
+- `Discard cards`
+- `Keep opening hand`
+- `Redraw seven cards`
+- `Choose up to one card`
+- `Select cards in top-to-bottom order`
+- `Confirm selection`
+- `Connection interrupted — reconnecting`
+
 更具体的验证失败可以附加在通用标题之后，但应保持简短、可操作，并使用英文。
 
 ## 8. 代码边界
@@ -183,6 +232,9 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - 扩展 `UARoomMessage` 与 `UANetworkRoomSession`，支持完整 Client deck submission 和 Host validation。
 - 延迟 Host Match State 创建，直到两副卡组均合法且双方 Ready。
 - 更新 Deck Builder 的可见英文标签和 Back 导航。
+- 更新 `CardDownloadView`、Card Content Bootstrap 场景及其构建器中的全部用户可见文案。
+- 更新 Battle zone 场景、战斗 presenter、effect presenter、选择窗口与网络重连状态中的全部用户可见文案。
+- 覆盖 `UACardSelectionModalUI`、`UAOptionSelectionModalUI`、`UAYesNoConfirmationDialog` 及所有调用方动态传入的 Selection panel 文案。
 - 更新受影响的 EditMode 与 PlayMode 测试。
 
 不创建只有一个实现的接口、额外服务层或新的持久化格式。
@@ -202,7 +254,10 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - Match State 的 Player 0 与 Player 1 使用各自选择的卡组。
 - 断线会清除 Client deck accepted 与 ready 状态。
 - 返回 Main Menu 后不会残留 NetworkManager、Transport 或 room session。
-- 新增与触及场景中的 UI 导航、标签、操作、状态和验证文字不含中文或日文 UI 标签。
+- `Assets/Scenes/UA` 的全部实际运行场景，以及会向这些场景输出文字的 runtime presentation 代码，不含中文 UI 文案。
+- 除 Big image section 的 Effect 正文外，不含日文 UI 文案。
+- 所有 Selection panel 的标题、说明、选项、按钮与错误反馈均为英文 sentence case。
+- 自动检查 sentence case，并为允许的专有名词、缩写和 Effect 正文建立明确白名单，避免误判卡牌数据与内部解析常量。
 
 ### 9.2 手动验收
 
@@ -219,6 +274,6 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - `ui-link-branch` 包含 Main Menu、场景导航与 Network Lobby 卡组选择实现。
 - Host 与 Client 能使用不同的合法本地卡组进入同一场比赛。
 - Host 对 Client 卡组完成权威验证。
-- 所有本次新增或触及的 UI 控件和状态使用英文。
+- 全部 UA 运行场景的 UI 控件、提示和状态使用英文 sentence case；仅 Big image section 的 Effect 正文保留日文。
 - 中文设计规格与实现保持一致。
 - 相关 Unity EditMode / PlayMode 测试通过，场景构建与验证命令通过。

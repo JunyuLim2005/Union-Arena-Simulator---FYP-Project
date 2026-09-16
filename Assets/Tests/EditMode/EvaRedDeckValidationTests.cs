@@ -137,6 +137,39 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ParallelPrintingsShareOfficialRestrictionCap()
+        {
+            var fixture = EvaRedFixture.CreateDeck();
+            var cards = fixture.CardIds.ToList();
+            cards[0] = "UA44BT/EVA-1-051";
+            cards[1] = "UA44BT/EVA-1-051★";
+            var catalog = new Dictionary<string, CardDefinition>(
+                fixture.Catalog)
+            {
+                ["UA44BT/EVA-1-051"] = fixture.Catalog.Values.First(),
+                ["UA44BT/EVA-1-051★"] = fixture.Catalog.Values.First()
+            };
+            var policy = new CardUsageRestrictionPolicy(
+                new Dictionary<string, int> { ["UA44BT/EVA-1-051"] = 1 });
+
+            DeckValidationResult result = DeckValidator.Validate(
+                cards, catalog, policy);
+
+            Assert.That(
+                result.Errors,
+                Does.Contain(DeckValidationError.RestrictedCardLimitExceeded));
+            Assert.That(
+                result.RestrictionViolations.Single().CardNumber,
+                Is.EqualTo("UA44BT/EVA-1-051"));
+            Assert.That(
+                result.RestrictionViolations.Single().ActualCopies,
+                Is.EqualTo(2));
+            Assert.That(
+                result.RestrictionViolations.Single().MaxCopies,
+                Is.EqualTo(1));
+        }
+
+        [Test]
         public void BaseDefinitionClassifiesAStarredPrintingTrigger()
         {
             var fixture = EvaRedFixture.CreateDeck();

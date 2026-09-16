@@ -13,18 +13,28 @@ namespace FYP.UA.MatchCore
         WrongWorkCode,
         TooManySpecialTriggers,
         TooManyColorTriggers,
-        TooManyFinalTriggers
+        TooManyFinalTriggers,
+        RestrictedCardLimitExceeded
     }
 
     public sealed class DeckValidationResult
     {
-        public DeckValidationResult(IEnumerable<DeckValidationError> errors)
+        public DeckValidationResult(
+            IEnumerable<DeckValidationError> errors,
+            IEnumerable<DeckRestrictionViolation> restrictionViolations = null)
         {
             Errors = new ReadOnlyCollection<DeckValidationError>(
                 errors.ToArray());
+            RestrictionViolations = new ReadOnlyCollection<DeckRestrictionViolation>(
+                (restrictionViolations ?? Enumerable.Empty<DeckRestrictionViolation>())
+                .ToArray());
         }
 
         public IReadOnlyList<DeckValidationError> Errors { get; }
+
+        public IReadOnlyList<DeckRestrictionViolation> RestrictionViolations {
+            get;
+        }
 
         public bool IsValid => Errors.Count == 0;
     }
@@ -37,7 +47,8 @@ namespace FYP.UA.MatchCore
 
         public static DeckValidationResult Validate(
             IReadOnlyList<string> ids,
-            IReadOnlyDictionary<string, CardDefinition> catalog)
+            IReadOnlyDictionary<string, CardDefinition> catalog,
+            CardUsageRestrictionPolicy restrictions = null)
         {
             if (ids == null)
             {
@@ -50,6 +61,9 @@ namespace FYP.UA.MatchCore
             }
 
             var errors = new HashSet<DeckValidationError>();
+            var restrictionViolations = new List<DeckRestrictionViolation>();
+            restrictions = restrictions ?? new CardUsageRestrictionPolicy(
+                new Dictionary<string, int>());
 
             if (ids.Count != DeckSize)
             {
@@ -61,10 +75,22 @@ namespace FYP.UA.MatchCore
                 errors.Add(DeckValidationError.UnknownCard);
             }
 
-            if (ids.GroupBy(CardNumber.Normalize)
-                .Any(group => group.Count() > CopyCap))
+            var groups = ids.GroupBy(CardNumber.Normalize).ToArray();
+            if (groups.Any(group => group.Count() > CopyCap))
             {
                 errors.Add(DeckValidationError.TooManyCopies);
+            }
+
+            foreach (IGrouping<string, string> group in groups)
+            {
+                int actualCopies = group.Count();
+                int maxCopies = restrictions.GetMaxCopies(group.Key);
+                if (actualCopies > maxCopies)
+                {
+                    errors.Add(DeckValidationError.RestrictedCardLimitExceeded);
+                    restrictionViolations.Add(new DeckRestrictionViolation(
+                        group.Key, actualCopies, maxCopies));
+                }
             }
 
             if (ids.Any(id => GetWorkCode(id) != EvaWorkCode))
@@ -90,7 +116,9 @@ namespace FYP.UA.MatchCore
                 TriggerKind.Final,
                 DeckValidationError.TooManyFinalTriggers,
                 errors);
-            return new DeckValidationResult(errors.OrderBy(error => error));
+            return new DeckValidationResult(
+                errors.OrderBy(error => error),
+                restrictionViolations.OrderBy(violation => violation.CardNumber));
         }
 
         private static void AddTriggerCapError(

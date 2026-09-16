@@ -366,11 +366,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     }
     private List<string> SortDeckNamesByDate(List<string> names)
     {
-#if UNITY_EDITOR
-        string folder = System.IO.Path.Combine(Application.dataPath, "Decks", "UA");
-#else
-    string folder = System.IO.Path.Combine(Application.persistentDataPath, "Decks", "UA");
-#endif
+        string folder = UADeckFileStore.ResolveFolder();
         return names.OrderByDescending(name =>
         {
             string path = System.IO.Path.Combine(folder, name + ".json");

@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using FYP.UA.MatchCore;
@@ -27,12 +29,73 @@ namespace FYP.UA.Networking.Tests
         [TearDown]
         public void TearDown()
         {
+            ResetDeckStoreFolderOverride();
             foreach (GameObject item in cleanup)
             {
                 if (item != null)
                     UnityEngine.Object.DestroyImmediate(item);
             }
             cleanup.Clear();
+        }
+
+        [Test]
+        public void DeckNamesAreJsonOnlyAndOrdinallySorted()
+        {
+            using var folder = TemporaryDeckFolder.Create(
+                "zeta.json", "Alpha.json", "note.txt");
+            Type store = DeckStoreType();
+            store.GetField("FolderOverrideForTests",
+                BindingFlags.Static | BindingFlags.Public).SetValue(null,
+                folder.Path);
+
+            string[] names = ((IEnumerable)store.GetMethod(
+                "GetAllDeckNames", BindingFlags.Static |
+                BindingFlags.Public).Invoke(null, null)).Cast<string>().ToArray();
+
+            Assert.That(names, Is.EqualTo(new[] { "Alpha", "zeta" }));
+        }
+
+        [UnityTest]
+        public IEnumerator RestrictedDeckIsNotWrittenOrOverwritten()
+        {
+            using var folder = TemporaryDeckFolder.Create();
+            Type store = DeckStoreType();
+            store.GetField("FolderOverrideForTests",
+                BindingFlags.Static | BindingFlags.Public).SetValue(null,
+                folder.Path);
+            Type managerType = Type.GetType("UADeckManager, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            GameObject managerObject = Track(new GameObject("Task 3 manager"));
+            Component manager = managerObject.AddComponent(managerType);
+            Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp");
+            Assert.That(databaseType, Is.Not.Null);
+            Track(new GameObject("Task 3 database")).AddComponent(databaseType);
+            FieldInfo deckList = managerType.GetField("deckList",
+                BindingFlags.Instance | BindingFlags.Public);
+            deckList.SetValue(manager, new List<string>
+            {
+                "UA44BT/EVA-1-051U", "UA44BT/EVA-1-051U"
+            });
+            MethodInfo definition = managerType.GetMethod(
+                "TryCreateDefinition", BindingFlags.Instance |
+                BindingFlags.Public);
+            Assert.That(definition, Is.Not.Null);
+
+            object[] arguments = { "Illegal", null };
+            bool saved = (bool)managerType.GetMethod("SaveDeck",
+                BindingFlags.Instance | BindingFlags.Public).Invoke(manager,
+                arguments);
+
+            Assert.That(saved, Is.False);
+            Assert.That((string)arguments[1], Does.StartWith(
+                "Deck violates the official card restriction list"));
+            Assert.That((string)arguments[1], Does.Contain(
+                "UA44BT/EVA-1-051"));
+            Assert.That((string)arguments[1], Does.Contain("2"));
+            Assert.That((string)arguments[1], Does.Contain("1"));
+            Assert.That(File.Exists(Path.Combine(folder.Path, "Illegal.json")),
+                Is.False);
+            yield break;
         }
 
         [Test]
@@ -605,6 +668,23 @@ namespace FYP.UA.Networking.Tests
             field.SetValue(target, value);
         }
 
+        private static Type DeckStoreType()
+        {
+            Type store = Type.GetType("UADeckFileStore, Assembly-CSharp");
+            Assert.That(store, Is.Not.Null,
+                "Task 3 requires the shared UA deck file store.");
+            return store;
+        }
+
+        private static void ResetDeckStoreFolderOverride()
+        {
+            Type store = Type.GetType("UADeckFileStore, Assembly-CSharp");
+            FieldInfo overrideFolder = store?.GetField(
+                "FolderOverrideForTests", BindingFlags.Static |
+                BindingFlags.Public);
+            overrideFolder?.SetValue(null, null);
+        }
+
         private static void AssertRejected(string json)
         {
             Assert.That(UARoomMessageCodec.TryDeserialize(
@@ -892,6 +972,34 @@ namespace FYP.UA.Networking.Tests
             public InputField Port;
             public Text Status;
             public FakeBootstrapSession Session;
+        }
+
+        private sealed class TemporaryDeckFolder : IDisposable
+        {
+            private TemporaryDeckFolder(string path)
+            {
+                Path = path;
+            }
+
+            public string Path { get; }
+
+            public static TemporaryDeckFolder Create(params string[] fileNames)
+            {
+                string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                    "fyp-ua-deck-tests-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(path);
+                foreach (string fileName in fileNames)
+                {
+                    File.WriteAllText(System.IO.Path.Combine(path, fileName), "{}");
+                }
+                return new TemporaryDeckFolder(path);
+            }
+
+            public void Dispose()
+            {
+                if (Directory.Exists(Path))
+                    Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using FYP.UA.MatchCore;
+using FYP.UA.Network.Adapters;
+using UnityEngine;
 
 public class UADeckManager : BaseDeckManager
 {
@@ -44,6 +47,60 @@ public class UADeckManager : BaseDeckManager
         UACardTemplate cardData = UACardDatabase.Instance.GetCardData(cardId);
         string identity = cardData != null ? cardData.GetBaseCardId() : cardId;
         return identity;
+    }
+
+    public bool TryCreateDefinition(CardUsageRestrictionPolicy policy,
+        out EvaRedDeckDefinition deck, out string error)
+    {
+        deck = null;
+        error = string.Empty;
+        if (policy == null)
+        {
+            error = "Official card restrictions are unavailable.";
+            return false;
+        }
+
+        if (UACardDatabase.Instance == null)
+        {
+            error = "Deck cannot be validated because the card database is unavailable.";
+            return false;
+        }
+
+        if (EvaRedDeckLoader.TryLoad(deckList, UACardDatabase.Instance, policy,
+            out deck, out DeckValidationResult validation))
+            return true;
+
+        DeckRestrictionViolation violation = validation.RestrictionViolations
+            .FirstOrDefault();
+        if (violation != null)
+        {
+            error = "Deck violates the official card restriction list: card number " +
+                violation.CardNumber + " has " + violation.ActualCopies +
+                " copies; cap is " + violation.MaxCopies + ".";
+            return false;
+        }
+
+        error = "Deck is invalid: " + string.Join(", ", validation.Errors) + ".";
+        return false;
+    }
+
+    public override bool SaveDeck(string deckName, out string errorMessage)
+    {
+        try
+        {
+            CardUsageRestrictionPolicy policy = EvaRedDeckLoader.LoadRestrictions(
+                Resources.Load<TextAsset>("UA-Rules/card_usage_restrictions_jp"));
+            if (!TryCreateDefinition(policy, out _, out errorMessage))
+                return false;
+
+            return base.SaveDeck(deckName, out errorMessage);
+        }
+        catch (System.Exception exception)
+        {
+            errorMessage = "Deck cannot be saved because official restrictions are unavailable: " +
+                exception.Message;
+            return false;
+        }
     }
 
 

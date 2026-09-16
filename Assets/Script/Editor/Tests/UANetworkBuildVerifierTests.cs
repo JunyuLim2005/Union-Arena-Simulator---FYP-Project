@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using FYP.UA.MatchCore;
+using FYP.UA.Network.Adapters;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FYP.UA.EditorTests
 {
@@ -23,6 +26,54 @@ namespace FYP.UA.EditorTests
             Assert.That(verify, Is.Not.Null);
             Assert.That(verify.ReturnType, Is.EqualTo(typeof(void)));
             Assert.That(verify.GetParameters(), Is.Empty);
+        }
+
+        [Test]
+        public void OfficialSnapshotLoadsExpectedLimitsAndReleasedCard()
+        {
+            TextAsset json = Resources.Load<TextAsset>(
+                "UA-Rules/card_usage_restrictions_jp");
+            CardUsageRestrictionPolicy policy =
+                EvaRedDeckLoader.LoadRestrictions(json);
+
+            Assert.That(policy.GetMaxCopies("UA44BT/EVA-1-051"),
+                Is.EqualTo(1));
+            Assert.That(policy.GetMaxCopies("UA44BT/EVA-1-041"),
+                Is.EqualTo(2));
+            Assert.That(policy.GetMaxCopies("EX08BT/SAO-2-029"),
+                Is.EqualTo(4));
+        }
+
+        [Test]
+        public void DuplicateRestrictionCardNumberIsRejected()
+        {
+            var json = new TextAsset(
+                "{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"2026-09-16\",\"entries\":[" +
+                "{\"cardNumber\":\"UA44BT/EVA-1-051\",\"cardName\":\"A\",\"maxCopies\":1}," +
+                "{\"cardNumber\":\"UA44BT/EVA-1-051★\",\"cardName\":\"B\",\"maxCopies\":1}]}" );
+
+            Assert.Throws<FormatException>(() =>
+                EvaRedDeckLoader.LoadRestrictions(json));
+        }
+
+        [Test]
+        public void ProductionRestrictionSnapshotPassesStrictVerification()
+        {
+            TextAsset snapshot = Resources.Load<TextAsset>(
+                "UA-Rules/card_usage_restrictions_jp");
+
+            Assert.That(snapshot, Is.Not.Null);
+            Assert.DoesNotThrow(() => EvaRedDeckLoader.LoadRestrictions(
+                snapshot));
+        }
+
+        [TestCase("{\"rulesetId\":\"\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"2026-09-16\",\"entries\":[]}")]
+        [TestCase("{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"\",\"verifiedAt\":\"2026-09-16\",\"entries\":[]}")]
+        [TestCase("{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"not-a-date\",\"entries\":[]}")]
+        public void InvalidSnapshotMetadataIsRejected(string rawJson)
+        {
+            Assert.Throws<FormatException>(() =>
+                EvaRedDeckLoader.LoadRestrictions(new TextAsset(rawJson)));
         }
 
         [Test]
@@ -308,6 +359,10 @@ namespace FYP.UA.EditorTests
         {
             return new[]
             {
+                "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
+                "DuplicateRestrictionCardNumberIsRejected",
+                "ProductionRestrictionSnapshotPassesStrictVerification",
+                "InvalidSnapshotMetadataIsRejected",
                 "WrongUnityVersionFailsClosed",
                 "WrongManifestOrResolvedPackageFailsClosed",
                 "WrongBuildSceneOrderFailsClosed",

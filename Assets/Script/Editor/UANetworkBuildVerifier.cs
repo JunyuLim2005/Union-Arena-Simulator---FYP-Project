@@ -50,6 +50,10 @@ namespace FYP.UA.Editor
 
         private static readonly string[] RequiredVerifierTests =
         {
+            "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
+            "DuplicateRestrictionCardNumberIsRejected",
+            "ProductionRestrictionSnapshotPassesStrictVerification",
+            "InvalidSnapshotMetadataIsRejected",
             "WrongUnityVersionFailsClosed",
             "WrongManifestOrResolvedPackageFailsClosed",
             "WrongBuildSceneOrderFailsClosed",
@@ -90,6 +94,7 @@ namespace FYP.UA.Editor
                     "Unity project root is unavailable.");
             ValidateProjectPackages(projectRoot);
             ValidateBuildSettingsAndScenes();
+            LoadProductionRestrictions();
 
             EvaRedDeckDefinition deck = LoadProductionDeck();
             EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
@@ -659,6 +664,16 @@ namespace FYP.UA.Editor
             {
                 UnityEngine.Object.DestroyImmediate(databaseObject);
             }
+        }
+
+        private static CardUsageRestrictionPolicy LoadProductionRestrictions()
+        {
+            TextAsset snapshot = Resources.Load<TextAsset>(
+                "UA-Rules/card_usage_restrictions_jp");
+            if (snapshot == null)
+                throw new InvalidOperationException(
+                    "Production card restriction snapshot is missing.");
+            return EvaRedDeckLoader.LoadRestrictions(snapshot);
         }
 
         private static void ValidateProductionSnapshots(

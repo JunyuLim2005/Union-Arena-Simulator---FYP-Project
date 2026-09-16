@@ -155,8 +155,52 @@ Network Lobby 与 Deck Builder 必须共享相同的 UA 卡组目录规则：
 - 卡组恰好包含 50 张卡。
 - 卡牌编号可以在本机卡牌数据库中解析。
 - 同卡限制、系列限制与 Trigger 限制符合现有 UA Deck Validator。
+- 卡组满足日本官方 Card usage restriction list；相同卡号的普通、平行和异画版本合并计数。
 
 合法卡组显示 `Deck valid — 50 cards`。没有卡组时显示 `No saved decks found`，并禁用 Host、Join 和 Ready。损坏或不合法的卡组显示具体英文原因，玩家留在 Lobby 中修正或更换选择。
+
+### 5.1 官方禁限卡规则
+
+实现依据 UNION ARENA 日本官网的 [Card usage restrictions](https://www.unionarena-tcg.com/jp/rules/limited.php)，并以 `docs/research/2026-09-16-union-arena-card-usage-restrictions.md` 作为本次核对记录。
+
+官方规则采用同一卡号的数量上限：
+
+- 普通卡号默认最多 4 张。
+- `Restricted to 1 copy` 的卡号最多 1 张。
+- `Restricted to 2 copies` 的卡号最多 2 张。
+- 官方当前页面没有列出 0 张完全禁止类别；数据格式仍使用 `maxCopies` 表达限制，不把“禁卡表”误写为一律禁止使用。
+- 相同卡号的不同插画、星标和平行版本必须先通过现有 `CardNumber.Normalize` 合并，再计算数量。
+
+按 2026-09-16 核对结果，当前规则快照至少包含：
+
+| 完整卡号 | 最大张数 | 状态 |
+|---|---:|---|
+| `UA44BT/EVA-1-051` | 1 | 2026-04-01 起生效 |
+| `UA44BT/EVA-1-063` | 1 | 2026-04-01 起生效 |
+| `UA44BT/EVA-1-004` | 1 | 2026-04-01 起生效 |
+| `UA44BT/EVA-1-041` | 2 | 2026-04-01 起生效 |
+| `UA01BT/CGH-1-083` | 1 | 官网当前施行中；原始生效日未在当前区块注明 |
+| `UA34BT/CGD-1-070` | 1 | 官网当前施行中；原始生效日未在当前区块注明 |
+
+`EX08BT/SAO-2-029` 已于 2026-04-01 解除 2 张限制，当前恢复默认最多 4 张，不得继续作为受限卡处理。
+
+### 5.2 规则快照与离线行为
+
+禁限卡规则以随项目版本化的只读 JSON 快照交付，不在玩家进入 LAN Lobby 时实时抓取官网。这样可确保离线 LAN、测试与重放使用同一规则，不因官网连接失败而绕过验证。
+
+规则快照至少保存：
+
+- `rulesetId`
+- `sourceUrl`
+- `verifiedAt`
+- `cardNumber`
+- 用于审计显示的 `cardName`
+- `maxCopies`
+- 可空的 `effectiveFrom` 与 `effectiveUntil`
+
+构建验证器必须拒绝缺少来源、重复 Card number、上限不在 0 至 4、日期无效或格式损坏的快照。发布新版本前需要重新核对官网并更新快照；UI 可显示当前 `rulesetId` 或核对日期，使玩家能够确认所用规则版本。
+
+Deck Builder 在保存前执行完整卡组验证。违反官方禁限卡规则时不写入或覆盖卡组文件，并在界面中以英文 sentence case 显示具体 Card number、实际张数和允许上限。对外部手动放入目录的旧卡组，Network Lobby 与 Host 仍会重新验证并阻止其用于比赛。
 
 ## 6. 双方不同卡组的网络流程
 
@@ -171,7 +215,7 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 3. Client 选择自己的本地卡组并连接 Host。
 4. Client 提交协议版本、卡组摘要及完整 `CardIds` 清单。
 5. Host 对消息结构、负载大小、卡牌数量和每个 Card ID 进行严格检查。
-6. Host 使用自己的卡牌数据库重新 canonicalize 并验证 Client 卡组。
+6. Host 使用自己的卡牌数据库和版本化官方禁限卡规则快照，重新 canonicalize 并验证 Client 卡组。
 7. Host 接受后返回验证结果；失败时保留房间并拒绝该 Client Ready。
 8. 双方 Ready 后，Host 使用 Host Deck 作为 Player 0、Client Deck 作为 Player 1 创建权威 Match State。
 9. Host 发送开始信号并通过 NGO 同步加载 Battle Scene。
@@ -196,6 +240,9 @@ Host 是卡组接受与比赛状态创建的唯一权威方。Client 的本地�
 - `No saved decks found`
 - `Deck valid — 50 cards`
 - `Deck validation failed`
+- `Deck violates the official card restriction list`
+- `This card is limited to 1 copy`
+- `This card is limited to 2 copies`
 - `Network service is not initialized`
 - `Enter a valid IP address or host name`
 - `Port must be an integer from 1 to 65535`
@@ -228,6 +275,7 @@ Card content 与 Battle zone 也遵守相同规则，例如：
 - 新增 Main Menu runtime controller、Editor scene builder、场景及相应测试。
 - 更新 `CardContentBuildSceneOrder`、Card Content Bootstrap 的 next scene 和 Build Settings 验证。
 - 新增最小共享 UA 卡组文件读取逻辑，并让现有 Base Deck Manager 复用目录规则。
+- 新增版本化官方禁限卡 JSON 快照及其最小读取、校验逻辑，并让 Deck Builder、Network Lobby 与 Host authoritative validation 共用同一规则。
 - 更新 `UANetworkBootstrapUI`、`UANetworkBootstrapRuntimeOwner` 和 Network Bootstrap scene builder。
 - 扩展 `UARoomMessage` 与 `UANetworkRoomSession`，支持完整 Client deck submission 和 Host validation。
 - 延迟 Host Match State 创建，直到两副卡组均合法且双方 Ready。
@@ -248,6 +296,10 @@ Card content 与 Battle zone 也遵守相同规则，例如：
 - Build Settings 顺序与规格完全一致。
 - 场景构建器连续运行两次仍只有一份必要对象与绑定。
 - 卡组列表覆盖无目录、空目录、合法文件、损坏 JSON 与非法卡组。
+- Deck Validator 对普通 4 张、限制 1 张、限制 2 张、平行版本合并计数与已解除限制卡分别给出正确结果。
+- 当前快照拒绝 `EVA-1-051`、`EVA-1-063`、`EVA-1-004` 的第 2 张，并拒绝 `EVA-1-041` 的第 3 张。
+- `SAO-2-029` 可使用最多 4 张，不受已解除的旧限制影响。
+- 规则快照缺失、格式损坏、Card number 重复、来源缺失或数量上限非法时构建验证失败。
 - 房间消息可 round-trip 两副不同的合法卡组资料，并拒绝畸形或超限负载。
 - Host 接受与自身不同的合法 Client 卡组。
 - Host 拒绝卡数错误、未知卡牌、违规重复或被篡改的 Client 卡组。
@@ -274,6 +326,7 @@ Card content 与 Battle zone 也遵守相同规则，例如：
 - `ui-link-branch` 包含 Main Menu、场景导航与 Network Lobby 卡组选择实现。
 - Host 与 Client 能使用不同的合法本地卡组进入同一场比赛。
 - Host 对 Client 卡组完成权威验证。
+- Deck Builder、本地 Lobby 验证与 Host 权威验证共同执行同一份版本化官方禁限卡规则快照。
 - 全部 UA 运行场景的 UI 控件、提示和状态使用英文 sentence case；仅 Big image section 的 Effect 正文保留日文。
 - 中文设计规格与实现保持一致。
 - 相关 Unity EditMode / PlayMode 测试通过，场景构建与验证命令通过。

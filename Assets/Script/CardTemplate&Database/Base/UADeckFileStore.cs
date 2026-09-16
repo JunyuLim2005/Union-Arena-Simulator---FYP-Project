@@ -7,7 +7,7 @@ using UnityEngine;
 
 public static class UADeckFileStore
 {
-    public static string FolderOverrideForTests;
+    private static string FolderOverrideForTests;
 
     public static string ResolveFolder()
     {
@@ -115,6 +115,8 @@ public static class UADeckFileStore
         error = string.Empty;
         if (string.IsNullOrWhiteSpace(deckName) ||
             Path.IsPathRooted(deckName) ||
+            deckName.IndexOf('/') >= 0 ||
+            deckName.IndexOf('\\') >= 0 ||
             deckName.IndexOf(Path.DirectorySeparatorChar) >= 0 ||
             deckName.IndexOf(Path.AltDirectorySeparatorChar) >= 0 ||
             deckName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)

@@ -44,9 +44,7 @@ namespace FYP.UA.Networking.Tests
             using var folder = TemporaryDeckFolder.Create(
                 "zeta.json", "Alpha.json", "note.txt");
             Type store = DeckStoreType();
-            store.GetField("FolderOverrideForTests",
-                BindingFlags.Static | BindingFlags.Public).SetValue(null,
-                folder.Path);
+            SetDeckStoreFolderOverride(store, folder.Path);
 
             string[] names = ((IEnumerable)store.GetMethod(
                 "GetAllDeckNames", BindingFlags.Static |
@@ -55,14 +53,32 @@ namespace FYP.UA.Networking.Tests
             Assert.That(names, Is.EqualTo(new[] { "Alpha", "zeta" }));
         }
 
+        [TestCase("bad/name")]
+        [TestCase("bad\\name")]
+        public void DeckNamesRejectEitherDirectorySeparator(string deckName)
+        {
+            using var folder = TemporaryDeckFolder.Create();
+            Type store = DeckStoreType();
+            SetDeckStoreFolderOverride(store, folder.Path);
+            MethodInfo write = store.GetMethod("TryWrite",
+                BindingFlags.Static | BindingFlags.Public);
+            object[] arguments =
+            {
+                deckName, null, null
+            };
+
+            bool written = (bool)write.Invoke(null, arguments);
+
+            Assert.That(written, Is.False);
+            Assert.That(arguments[2], Is.EqualTo("Deck name is invalid."));
+        }
+
         [UnityTest]
         public IEnumerator RestrictedDeckIsNotWrittenOrOverwritten()
         {
             using var folder = TemporaryDeckFolder.Create();
             Type store = DeckStoreType();
-            store.GetField("FolderOverrideForTests",
-                BindingFlags.Static | BindingFlags.Public).SetValue(null,
-                folder.Path);
+            SetDeckStoreFolderOverride(store, folder.Path);
             Type managerType = Type.GetType("UADeckManager, Assembly-CSharp");
             Assert.That(managerType, Is.Not.Null);
             GameObject managerObject = Track(new GameObject("Task 3 manager"));
@@ -81,20 +97,34 @@ namespace FYP.UA.Networking.Tests
                 BindingFlags.Public);
             Assert.That(definition, Is.Not.Null);
 
+            object[] definitionArguments =
+            {
+                new CardUsageRestrictionPolicy(new Dictionary<string, int>
+                {
+                    { "UA44BT/EVA-1-051", 1 }
+                }), null, null
+            };
+            bool definitionCreated = (bool)definition.Invoke(manager,
+                definitionArguments);
+            Assert.That(definitionCreated, Is.False);
+            Assert.That(definitionArguments[1], Is.Null);
+            Assert.That((string)definitionArguments[2], Is.EqualTo(
+                "Deck violates the official card restriction list: card number " +
+                "UA44BT/EVA-1-051 has 2 copies; cap is 1."));
+
+            string sentinel = "do-not-overwrite";
+            string path = System.IO.Path.Combine(folder.Path, "Illegal.json");
+            File.WriteAllText(path, sentinel);
             object[] arguments = { "Illegal", null };
             bool saved = (bool)managerType.GetMethod("SaveDeck",
                 BindingFlags.Instance | BindingFlags.Public).Invoke(manager,
                 arguments);
 
             Assert.That(saved, Is.False);
-            Assert.That((string)arguments[1], Does.StartWith(
-                "Deck violates the official card restriction list"));
-            Assert.That((string)arguments[1], Does.Contain(
-                "UA44BT/EVA-1-051"));
-            Assert.That((string)arguments[1], Does.Contain("2"));
-            Assert.That((string)arguments[1], Does.Contain("1"));
-            Assert.That(File.Exists(Path.Combine(folder.Path, "Illegal.json")),
-                Is.False);
+            Assert.That((string)arguments[1], Is.EqualTo(
+                (string)definitionArguments[2]));
+            Assert.That(File.Exists(path), Is.True);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(sentinel));
             yield break;
         }
 
@@ -676,12 +706,23 @@ namespace FYP.UA.Networking.Tests
             return store;
         }
 
+        private static void SetDeckStoreFolderOverride(Type store,
+            string folder)
+        {
+            FieldInfo overrideFolder = store.GetField(
+                "FolderOverrideForTests", BindingFlags.Static |
+                BindingFlags.NonPublic);
+            Assert.That(overrideFolder, Is.Not.Null,
+                "FolderOverrideForTests must remain non-public.");
+            overrideFolder.SetValue(null, folder);
+        }
+
         private static void ResetDeckStoreFolderOverride()
         {
             Type store = Type.GetType("UADeckFileStore, Assembly-CSharp");
             FieldInfo overrideFolder = store?.GetField(
                 "FolderOverrideForTests", BindingFlags.Static |
-                BindingFlags.Public);
+                BindingFlags.NonPublic);
             overrideFolder?.SetValue(null, null);
         }
 

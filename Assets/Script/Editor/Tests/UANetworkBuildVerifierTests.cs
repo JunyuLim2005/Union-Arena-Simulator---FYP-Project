@@ -13,6 +13,16 @@ namespace FYP.UA.EditorTests
     {
         private const string VerifierTypeName =
             "FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor";
+        private GameObject restrictionDatabaseObject;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (restrictionDatabaseObject != null)
+            {
+                UnityEngine.Object.DestroyImmediate(restrictionDatabaseObject);
+            }
+        }
 
         [Test]
         public void PublicStaticVerifyEntryPointIsDiscoverable()
@@ -74,6 +84,50 @@ namespace FYP.UA.EditorTests
         {
             Assert.Throws<FormatException>(() =>
                 EvaRedDeckLoader.LoadRestrictions(new TextAsset(rawJson)));
+        }
+
+        [TestCase("UA44BT/EVA-1-051U", "UA44BT/EVA-1-051", 1)]
+        [TestCase("UA44BT/EVA-1-063U", "UA44BT/EVA-1-063", 1)]
+        [TestCase("UA44BT/EVA-1-004R", "UA44BT/EVA-1-004", 1)]
+        [TestCase("UA44BT/EVA-1-041R", "UA44BT/EVA-1-041", 2)]
+        [TestCase("UA01BT/CGH-1-083R", "UA01BT/CGH-1-083", 1)]
+        [TestCase("UA34BT/CGD-1-070R", "UA34BT/CGD-1-070", 1)]
+        [TestCase("EX08BT/SAO-2-029C", "EX08BT/SAO-2-029", 4)]
+        public void TryLoadUsesSnapshotLimitForProductionRaritySuffix(
+            string cardId, string expectedNumber, int expectedLimit)
+        {
+            bool loaded = EvaRedDeckLoader.TryLoad(
+                Enumerable.Repeat(cardId, 50).ToArray(),
+                CreateRestrictionDatabase(), LoadProductionRestrictions(),
+                out EvaRedDeckDefinition deck,
+                out DeckValidationResult validation);
+
+            Assert.That(loaded, Is.False);
+            Assert.That(deck, Is.Null);
+            DeckRestrictionViolation violation = validation
+                .RestrictionViolations.Single();
+            Assert.That(violation.CardNumber, Is.EqualTo(expectedNumber));
+            Assert.That(violation.ActualCopies, Is.EqualTo(50));
+            Assert.That(violation.MaxCopies, Is.EqualTo(expectedLimit));
+        }
+
+        [Test]
+        public void TryLoadGroupsRarityAndStarParallelUnderOfficialNumber()
+        {
+            string[] cardIds = Enumerable.Repeat("UA44BT/EVA-1-004R", 25)
+                .Concat(Enumerable.Repeat("UA44BT/EVA-1-004R★", 25))
+                .ToArray();
+
+            EvaRedDeckLoader.TryLoad(cardIds, CreateRestrictionDatabase(),
+                LoadProductionRestrictions(), out _,
+                out DeckValidationResult validation);
+
+            DeckRestrictionViolation violation = validation
+                .RestrictionViolations.Single();
+            Assert.That(violation.CardNumber,
+                Is.EqualTo("UA44BT/EVA-1-004"));
+            Assert.That(violation.ActualCopies, Is.EqualTo(50));
+            Assert.That(violation.MaxCopies, Is.EqualTo(1));
         }
 
         [Test]
@@ -342,6 +396,26 @@ namespace FYP.UA.EditorTests
                 ["com.unity.multiplayer.playmode"] = "1.3.3",
                 ["com.unity.multiplayer.tools"] = "2.2.6"
             };
+        }
+
+        private UACardDatabase CreateRestrictionDatabase()
+        {
+            restrictionDatabaseObject = new GameObject(
+                "UA restriction test database");
+            var database = restrictionDatabaseObject.AddComponent<
+                UACardDatabase>();
+            typeof(UACardDatabase).GetMethod("Awake",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(database, null);
+            Assert.That(database.Templates, Is.Not.Empty);
+            return database;
+        }
+
+        private static CardUsageRestrictionPolicy LoadProductionRestrictions()
+        {
+            return EvaRedDeckLoader.LoadRestrictions(
+                Resources.Load<TextAsset>(
+                    "UA-Rules/card_usage_restrictions_jp"));
         }
 
         private static string[] ExpectedScenes()

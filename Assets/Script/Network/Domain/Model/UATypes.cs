@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 
 namespace FYP.UA.MatchCore
 {
@@ -151,11 +152,16 @@ namespace FYP.UA.MatchCore
 
     public static class CardNumber
     {
+        private static readonly Regex CatalogRaritySuffix = new Regex(
+            @"^((?:UA|EX)[0-9A-Z]+/[A-Z]+-[0-9]+-[0-9]{3})(?:OBC|PcC|SR|SP|UR|PR|C|U|R)$");
+
         public static string Normalize(string cardId)
         {
-            return string.IsNullOrWhiteSpace(cardId)
+            string normalized = string.IsNullOrWhiteSpace(cardId)
                 ? string.Empty
                 : cardId.Trim().TrimEnd('★');
+            Match suffix = CatalogRaritySuffix.Match(normalized);
+            return suffix.Success ? suffix.Groups[1].Value : normalized;
         }
     }
 }

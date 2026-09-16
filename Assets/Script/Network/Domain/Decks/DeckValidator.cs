@@ -143,7 +143,11 @@ namespace FYP.UA.MatchCore
             IReadOnlyDictionary<string, CardDefinition> catalog,
             out CardDefinition definition)
         {
+            string unstarredPrinting = id == null
+                ? string.Empty
+                : id.Trim().TrimEnd('★');
             return catalog.TryGetValue(id ?? string.Empty, out definition) ||
+                catalog.TryGetValue(unstarredPrinting, out definition) ||
                 catalog.TryGetValue(CardNumber.Normalize(id), out definition);
         }
 

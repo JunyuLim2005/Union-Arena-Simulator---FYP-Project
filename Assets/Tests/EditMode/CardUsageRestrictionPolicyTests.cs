@@ -13,6 +13,17 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(policy.GetMaxCopies(cardNumber), Is.EqualTo(expected));
         }
+
+        [TestCase("UA44BT/EVA-1-051U", "UA44BT/EVA-1-051")]
+        [TestCase("UA44BT/EVA-1-004R★", "UA44BT/EVA-1-004")]
+        [TestCase("UA01NC/KMY-2-001SP", "UA01NC/KMY-2-001")]
+        [TestCase("EX08BT/SAO-2-029C", "EX08BT/SAO-2-029")]
+        [TestCase("UA44BT/EVA-1-051XYZ", "UA44BT/EVA-1-051XYZ")]
+        public void CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(
+            string cardId, string expected)
+        {
+            Assert.That(CardNumber.Normalize(cardId), Is.EqualTo(expected));
+        }
     }
 
     internal static class CurrentRestrictionFixture

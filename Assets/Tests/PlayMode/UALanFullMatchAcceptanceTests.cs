@@ -383,7 +383,7 @@ namespace FYP.UA.Networking.Tests
             FlushHostOutput(ReconnectedClientId);
             Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
-                Does.Contain("Host 已结束对局").And.Contain("对局结束"));
+                Does.Contain("Host ended the match"));
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
                 Does.Not.Contain("迁移"));
             Assert.That(input.InputEnabled, Is.False);
@@ -427,7 +427,7 @@ namespace FYP.UA.Networking.Tests
                     new DecideMulliganCommand(false))), Is.False,
                 "A safely-ended client must reject further input.");
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
-                Does.Contain("Host").And.Contain("对局结束"));
+                Does.Contain("Host").And.Contain("match ended"));
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
                 Does.Not.Contain("迁移"));
             Assert.That(state.Revision, Is.EqualTo(revisionBeforeDrop));
@@ -482,6 +482,11 @@ namespace FYP.UA.Networking.Tests
 
         private void BuildProductionPeerSeam(EvaRedDeckDefinition deck)
         {
+            // Keep the scripted 30-card gameplay state and seed positions;
+            // the room protocol independently requires a full 50-card submission.
+            EvaRedDeckDefinition roomDeck = EvaRedDeckCanonicalizer.Create(
+                deck.CardIds.Concat(Enumerable.Repeat(deck.CardIds[0],
+                    50 - deck.CardIds.Count)), deck.Catalog);
             GameObject hostObject = Track(new GameObject("acceptance-host"));
             hostManager =
                 hostObject.AddComponent<NetworkManager>();
@@ -500,11 +505,11 @@ namespace FYP.UA.Networking.Tests
                 hostManager, hostChannel);
             clientService = UALanConnectionService.CreateWithInjectedChannel(
                 clientManager, clientChannel);
-            UADeckIdentity identity = UADeckIdentity.FromDeck(deck);
-            hostRoom = new UANetworkRoomSession(hostService, identity,
-                () => state, () => new UAReconnectService(clock));
-            clientRoom = new UANetworkRoomSession(clientService, identity,
-                () => null, () => new UAReconnectService(clock));
+            hostRoom = new UANetworkRoomSession(hostService, roomDeck,
+                ids => ids.SequenceEqual(roomDeck.CardIds) ? roomDeck : null,
+                (host, client) => state, () => new UAReconnectService(clock));
+            clientRoom = new UANetworkRoomSession(clientService, roomDeck,
+                ids => null, (host, client) => null, () => new UAReconnectService(clock));
         }
 
         private IEnumerator CompleteRoomHandshake()
@@ -719,7 +724,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False,
                 "Client status: " + clientRoom.Coordinator.ConnectionStatus);
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
-                Does.Contain("重连成功"));
+                Does.Contain("Reconnected"));
         }
 
         private void FlushClientCommandAndHostOutput(ulong clientId)

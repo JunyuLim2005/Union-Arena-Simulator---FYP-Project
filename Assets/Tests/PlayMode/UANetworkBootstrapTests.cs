@@ -26,6 +26,173 @@ namespace FYP.UA.Networking.Tests
             "f513f00ea3d31eabcabfdc97ff857b70dc80ab85832a5032c263b1980f206cb1";
         private readonly List<GameObject> cleanup = new List<GameObject>();
 
+        [Test]
+        public void DeckMessageRoundTripsExactlyFiftyCardIds()
+        {
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            byte[] payload = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
+                1, UADeckIdentity.FromDeck(deck), deck.CardIds));
+            Assert.That(UARoomMessageCodec.TryDeserialize(payload,
+                out UARoomMessage decoded), Is.True);
+            Assert.That(decoded.CardIds, Is.EqualTo(deck.CardIds));
+        }
+
+        [TestCase(49)]
+        [TestCase(51)]
+        public void DeckMessageRejectsWrongCardCount(int count)
+        {
+            AssertRejected(DeckWire(Enumerable.Repeat("card", count)));
+        }
+
+        [TestCase("")]
+        [TestCase(" ")]
+        [TestCase(null)]
+        public void DeckMessageRejectsBlankCardId(string invalidId)
+        {
+            string[] ids = CreateRoomDeck().CardIds.ToArray();
+            ids[17] = invalidId;
+            AssertRejected(DeckWire(ids));
+        }
+
+        [Test]
+        public void DeckMessageRejectsOversizedCardId()
+        {
+            string[] ids = CreateRoomDeck().CardIds.ToArray();
+            ids[17] = new string('X', 129);
+            AssertRejected(DeckWire(ids));
+            ids[17] = new string('X', 128);
+            Assert.That(UARoomMessageCodec.TryDeserialize(
+                System.Text.Encoding.UTF8.GetBytes(DeckWire(ids)), out _), Is.True);
+        }
+
+        [TestCase("{}")]
+        [TestCase("[17]")]
+        [TestCase("[\"card\",]")]
+        [TestCase("[\"card\",/*comment*/\"card\"]")]
+        public void DeckMessageRejectsMalformedCardIdArrays(string array)
+        {
+            AssertRejected("{\"version\":1,\"kind\":1,\"seat\":1," +
+                "\"deckVersion\":1,\"sha256\":\"" + DeckHash +
+                "\",\"cardIds\":" + array + "}");
+        }
+
+        [Test]
+        public void DeckMessageRejectsWrongVersionAndDirection()
+        {
+            string valid = DeckWire(CreateRoomDeck().CardIds);
+            AssertRejected(valid.Replace("\"version\":1", "\"version\":2"));
+            AssertRejected(valid.Replace("\"deckVersion\":1", "\"deckVersion\":2"));
+            AssertRejected(valid.Replace("\"seat\":1", "\"seat\":0"));
+        }
+
+        [Test]
+        public void HostBuildsStateFromDifferentAcceptedDecksOnlyAfterBothReady()
+        {
+            var transport = new FakeRoomTransport();
+            EvaRedDeckDefinition host = CreateRoomDeck();
+            EvaRedDeckDefinition client = CreateRoomDeck(20);
+            MatchState created = null;
+            int creations = 0;
+            using var room = new UANetworkRoomSession(transport, host,
+                ids => ids.SequenceEqual(client.CardIds) ? client : null,
+                (first, second) =>
+                {
+                    creations++;
+                    return created = MatchSetupEngine.Create("different", first, second, 17);
+                }, () => new UAReconnectService());
+            Assert.That(room.StartHost(7777), Is.True);
+            Assert.That(created, Is.Null);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(client), client.CardIds));
+            room.SetReady();
+            Assert.That(created, Is.Null);
+            transport.BeforeRoomSend = message =>
+            {
+                if (message.Kind == UARoomMessageKind.Start)
+                    Assert.That(GetField<MatchState>(room.Coordinator, "hostState"),
+                        Is.SameAs(created).And.Not.Null);
+            };
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            Assert.That(creations, Is.EqualTo(1));
+            Assert.That(created.Player(0).Deck.Concat(created.Player(0).Hand)
+                .Select(card => card.DefinitionId), Is.EquivalentTo(host.CardIds));
+            Assert.That(created.Player(1).Deck.Concat(created.Player(1).Hand)
+                .Select(card => card.DefinitionId), Is.EquivalentTo(client.CardIds));
+            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InvalidRemoteDeckLeavesRoomActiveAndCannotReady(bool throws)
+        {
+            var transport = new FakeRoomTransport();
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            using var room = new UANetworkRoomSession(transport, deck,
+                ids => throws ? throw new ArgumentException("Invalid deck") : null,
+                (host, client) => throw new AssertionException("Must not create match"),
+                () => new UAReconnectService());
+            room.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            room.SetReady();
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            Assert.That(room.IsConnected, Is.True);
+            Assert.That(GetField<bool[]>(room, "deckAccepted")[1], Is.False);
+            Assert.That(GetField<bool[]>(room, "ready")[1], Is.False);
+            Assert.That(transport.SceneLoads, Is.Empty);
+        }
+
+        [Test]
+        public void DisconnectClearsRemoteAcceptanceAndReadyAndAllowsFreshClient()
+        {
+            var transport = new FakeRoomTransport();
+            using var room = CreateHostRoom(transport);
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            room.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+            Assert.That(GetField<bool[]>(room, "ready")[1], Is.True);
+            transport.Disconnect(1);
+            Assert.That(GetField<bool[]>(room, "deckAccepted")[1], Is.False);
+            Assert.That(GetField<bool[]>(room, "ready")[1], Is.False);
+            transport.Connect(2);
+            transport.ReceiveRoom(2, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            room.SetReady();
+            transport.ReceiveRoom(2, UARoomMessage.Ready(1));
+            Assert.That(room.Coordinator.IsMatchPaused, Is.False);
+            Assert.That(room.Coordinator.TryGetSeat(2, out PlayerId seat), Is.True);
+            Assert.That(seat, Is.EqualTo(new PlayerId(1)));
+            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+        }
+
+        private static string DeckWire(IEnumerable<string> ids) =>
+            "{\"version\":1,\"kind\":1,\"seat\":1,\"deckVersion\":1," +
+            "\"sha256\":\"" + DeckHash + "\",\"cardIds\":" +
+            CardIdsJson(ids) + "}";
+
+        private static string CardIdsJson(IEnumerable<string> ids) =>
+            "[" + string.Join(",", ids.Select(id => id == null ? "null" :
+                "\"" + id.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"")) + "]";
+
+        private static EvaRedDeckDefinition CreateRoomDeck(int firstNumber = 1)
+        {
+            var catalog = Enumerable.Range(firstNumber, 13).Select(number =>
+                new CardDefinition($"UA44BT/EVA-1-{number:000}C",
+                    CardType.Character, 3000, 0, EnergyRequirement.None,
+                    EnergyRequirement.None, "-", "-", TriggerKind.Draw,
+                    string.Empty, new[] { Keyword.Step }, "Network test", null,
+                    0, 1)).ToDictionary(card => card.CardId);
+            return new EvaRedDeckDefinition(catalog.Keys.SelectMany(id =>
+                Enumerable.Repeat(id, 4)).Take(50), catalog,
+                firstNumber == 1 ? DeckHash : new string('a', 64));
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -215,7 +382,7 @@ namespace FYP.UA.Networking.Tests
             transport.Connect(1);
 
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, new string('0', 64))));
+                1, new UADeckIdentity(1, new string('0', 64)), CreateRoomDeck().CardIds));
             room.SetReady();
             transport.ReceiveRoom(1, UARoomMessage.Start(0));
             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
@@ -236,7 +403,7 @@ namespace FYP.UA.Networking.Tests
             transport.Connect(1);
 
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             room.SetReady();
             Assert.That(starts, Is.Zero);
             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
@@ -262,7 +429,7 @@ namespace FYP.UA.Networking.Tests
             room.StartHost(7777);
             transport.Connect(1);
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             room.SetReady();
             transport.RoomSendSucceeds = false;
 
@@ -270,7 +437,7 @@ namespace FYP.UA.Networking.Tests
 
             Assert.That(starts, Is.Zero);
             Assert.That(transport.SceneLoads, Is.Empty);
-            Assert.That(room.Status, Does.Contain("发送"));
+            Assert.That(room.Status, Does.Contain("send"));
 
             transport.RoomSendSucceeds = true;
             room.SetReady();
@@ -291,13 +458,13 @@ namespace FYP.UA.Networking.Tests
             room.StartHost(7777);
             transport.Connect(1);
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             room.SetReady();
 
             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
 
             Assert.That(starts, Is.Zero);
-            Assert.That(room.Status, Does.Contain("场景"));
+            Assert.That(room.Status, Does.Contain("scene"));
             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
 
             transport.SceneLoadSucceeds = true;
@@ -317,9 +484,9 @@ namespace FYP.UA.Networking.Tests
             transport.Connect(1);
 
             transport.ReceiveRoom(99, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                0, new UADeckIdentity(1, DeckHash)));
+                0, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             transport.ReceiveRoom(1, null);
             transport.ReceiveRoom(1, UARoomMessage.Ready(2));
             room.SetReady();
@@ -327,7 +494,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(starts, Is.Zero);
 
             transport.ReceiveRoom(1, UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
             Assert.That(starts, Is.EqualTo(1));
         }
@@ -372,7 +539,7 @@ namespace FYP.UA.Networking.Tests
                     "\"deckVersion\":1,\"sha256\":\"" + DeckHash + "\"}"),
                 out _), Is.False);
             byte[] valid = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
-                1, new UADeckIdentity(1, DeckHash)));
+                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
             Assert.That(UARoomMessageCodec.TryDeserialize(valid,
                 out UARoomMessage decoded), Is.True);
             Assert.That(decoded.Seat, Is.EqualTo(1));
@@ -598,14 +765,15 @@ namespace FYP.UA.Networking.Tests
 
         private UANetworkRoomSession CreateHostRoom(FakeRoomTransport transport)
         {
-            return new UANetworkRoomSession(transport,
-                new UADeckIdentity(1, DeckHash), CreateState);
+            return new UANetworkRoomSession(transport, CreateRoomDeck(),
+                ids => ids.SequenceEqual(CreateRoomDeck().CardIds) ? CreateRoomDeck() : null,
+                (host, client) => MatchSetupEngine.Create("bootstrap-test", host, client, 1414),
+                () => new UAReconnectService());
         }
 
         private UANetworkRoomSession CreateClientRoom(FakeRoomTransport transport)
         {
-            return new UANetworkRoomSession(transport,
-                new UADeckIdentity(1, DeckHash), CreateState);
+            return CreateHostRoom(transport);
         }
 
         private UiFixture CreateUi()
@@ -762,7 +930,7 @@ namespace FYP.UA.Networking.Tests
             string[] allFields =
             {
                 "version", "kind", "seat", "deckVersion", "sha256",
-                "accepted", "status"
+                "accepted", "status", "cardIds"
             };
             foreach (RoomWireShape shape in RoomWireShapes())
             {
@@ -826,8 +994,9 @@ namespace FYP.UA.Networking.Tests
                     {
                         ["version"] = "1", ["kind"] = "1", ["seat"] = "1",
                         ["deckVersion"] = "1", ["sha256"] = "\"" +
-                            DeckHash + "\""
-                    }, "version", "kind", "seat", "deckVersion", "sha256"),
+                            DeckHash + "\"",
+                        ["cardIds"] = CardIdsJson(CreateRoomDeck().CardIds)
+                    }, "version", "kind", "seat", "deckVersion", "sha256", "cardIds"),
                 new RoomWireShape("Ready", UARoomMessageKind.Ready,
                     new Dictionary<string, string>
                     {
@@ -934,6 +1103,7 @@ namespace FYP.UA.Networking.Tests
             public List<string> SceneLoads { get; } = new List<string>();
             public bool RoomSendSucceeds { get; set; } = true;
             public bool SceneLoadSucceeds { get; set; } = true;
+            public Action<UARoomMessage> BeforeRoomSend { get; set; }
 
             public event Action<ulong> ClientConnected;
             public event Action<ulong> ClientDisconnected;
@@ -974,6 +1144,7 @@ namespace FYP.UA.Networking.Tests
 
             public bool SendRoomMessage(ulong clientId, UARoomMessage message)
             {
+                BeforeRoomSend?.Invoke(message);
                 RoomToClients.Add(new RoomDelivery(clientId, message));
                 return RoomSendSucceeds;
             }
@@ -986,6 +1157,8 @@ namespace FYP.UA.Networking.Tests
 
             public void Connect(ulong clientId) =>
                 ClientConnected?.Invoke(clientId);
+            public void Disconnect(ulong clientId) =>
+                ClientDisconnected?.Invoke(clientId);
             public void ReceiveRoom(ulong clientId, UARoomMessage message) =>
                 RoomMessageReceived?.Invoke(clientId, message);
             public void Dispose() { }

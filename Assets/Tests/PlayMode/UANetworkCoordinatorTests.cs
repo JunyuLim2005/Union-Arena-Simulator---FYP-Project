@@ -22,6 +22,30 @@ namespace FYP.UA.Networking.Tests
         private readonly List<GameObject> objects = new List<GameObject>();
         private readonly List<Action> restorations = new List<Action>();
 
+        [Test]
+        public void HostStartsWithoutStateAndInitializesExactlyOnce()
+        {
+            var transport = new FakeLanTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            MatchState state = CreateState();
+            Assert.That(coordinator.InitializeHostState(state), Is.False);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            Assert.That(coordinator.TryGetSeat(0, out _), Is.True);
+            Assert.That(coordinator.Submit(new MatchCommandEnvelope(state.MatchId,
+                "early", 0, new DecideMulliganCommand(false))), Is.False);
+            transport.ReceiveCommand(0, Command(state, "early-remote",
+                new DecideMulliganCommand(false)));
+            Assert.That(Rejection(transport.Rejections.Single().Payload),
+                Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(coordinator.InitializeHostState(null), Is.False);
+            Assert.That(coordinator.InitializeHostState(state), Is.True);
+            Assert.That(coordinator.InitializeHostState(CreateState()), Is.False);
+            Assert.That(coordinator.Submit(new DecideMulliganCommand(false)), Is.True);
+            Assert.That(state.Revision, Is.EqualTo(1));
+            coordinator.Dispose();
+            Assert.That(coordinator.InitializeHostState(CreateState()), Is.False);
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -608,7 +632,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(coordinator.IsMatchPaused, Is.True);
             Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host 已断线").And.Contain("对局结束"));
+                Does.Contain("Host disconnected").And.Contain("match ended"));
         }
 
         [Test]
@@ -633,7 +657,7 @@ namespace FYP.UA.Networking.Tests
 
             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host 已断线").And.Contain("对局结束"));
+                Does.Contain("Host disconnected").And.Contain("match ended"));
         }
 
         [UnityTest]
@@ -695,11 +719,14 @@ namespace FYP.UA.Networking.Tests
                 clientUnity, new FakeNetworkStarter(), clientChannel,
                 new RecordingNgoSceneAdapter());
             MatchState state = CreateState();
-            var identity = new UADeckIdentity(1, new string('a', 64));
-            using var hostRoom = new UANetworkRoomSession(hostService, identity,
-                () => state);
+            CardDefinition definition = state.Player(0).Deck[0].Definition;
+            var deck = new EvaRedDeckDefinition(Enumerable.Repeat(definition.CardId, 50),
+                new Dictionary<string, CardDefinition> { [definition.CardId] = definition },
+                new string('a', 64));
+            using var hostRoom = new UANetworkRoomSession(hostService, deck,
+                ids => deck, (host, client) => state, () => new UAReconnectService());
             using var clientRoom = new UANetworkRoomSession(clientService,
-                identity, () => null);
+                deck, ids => null, (host, client) => null, () => new UAReconnectService());
             Assert.That(hostRoom.StartHost(8123), Is.True);
             Assert.That(clientRoom.StartClient("127.0.0.1", 8123), Is.True);
 
@@ -731,7 +758,7 @@ namespace FYP.UA.Networking.Tests
             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
             Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False);
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
-                Does.Contain("重连成功"));
+                Does.Contain("Reconnected"));
 
             GameObject runtimeObject = NewObject("runtime-owner-smoke");
             runtimeObject.SetActive(false);
@@ -772,7 +799,7 @@ namespace FYP.UA.Networking.Tests
                 clientChannel, 0);
             Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(clientRoom.Coordinator.ConnectionStatus,
-                Does.Contain("Host 已结束对局").And.Contain("对局结束"));
+                Does.Contain("Host ended the match"));
             Assert.That(input.InputEnabled, Is.False);
         }
 

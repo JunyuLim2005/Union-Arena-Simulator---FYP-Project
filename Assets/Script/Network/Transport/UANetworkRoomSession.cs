@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -91,17 +92,23 @@ namespace FYP.UA.Networking
             NullValueHandling = NullValueHandling.Ignore)]
         public bool? Accepted { get; private set; }
 
-        [JsonProperty("status", Order = 6,
+        [JsonProperty("cardIds", Order = 6,
+            NullValueHandling = NullValueHandling.Ignore)]
+        public IReadOnlyList<string> CardIds { get; private set; }
+
+        [JsonProperty("status", Order = 7,
             NullValueHandling = NullValueHandling.Ignore)]
         public string Status { get; private set; }
 
-        public static UARoomMessage Deck(int seat, UADeckIdentity identity) =>
+        public static UARoomMessage Deck(int seat, UADeckIdentity identity,
+            IReadOnlyList<string> cardIds) =>
             new UARoomMessage
             {
                 Kind = UARoomMessageKind.Deck,
                 Seat = seat,
                 DeckVersion = identity.Version,
-                Sha256 = identity.Sha256
+                Sha256 = identity.Sha256,
+                CardIds = cardIds?.ToArray()
             };
 
         public static UARoomMessage Ready(int seat) => new UARoomMessage
@@ -213,11 +220,14 @@ namespace FYP.UA.Networking
             {
                 case UARoomMessageKind.Deck:
                     return HasExactMembers(wireObject, "version", "kind",
-                            "seat", "deckVersion", "sha256") &&
+                            "seat", "deckVersion", "sha256", "cardIds") &&
                         MemberHasType(wireObject, "deckVersion",
                             JTokenType.Integer) &&
                         MemberHasType(wireObject, "sha256",
-                            JTokenType.String);
+                            JTokenType.String) &&
+                        MemberHasType(wireObject, "cardIds", JTokenType.Array) &&
+                        wireObject["cardIds"].Count() == 50 &&
+                        wireObject["cardIds"].All(id => id.Type == JTokenType.String);
                 case UARoomMessageKind.Ready:
                 case UARoomMessageKind.Start:
                     return HasExactMembers(wireObject, "version", "kind",
@@ -301,10 +311,32 @@ namespace FYP.UA.Networking
                 char current = source[index];
                 if (current == '"')
                     return ReadString();
+                if (current == '[')
+                    return ReadStringArray();
                 if (current == '-' || IsDigit(current))
                     return ReadInteger();
                 return ReadLiteral("true") || ReadLiteral("false") ||
                     ReadLiteral("null");
+            }
+
+            private bool ReadStringArray()
+            {
+                if (!Take('['))
+                    return false;
+                SkipWhitespace();
+                if (Take(']'))
+                    return true;
+                while (true)
+                {
+                    if (!ReadString())
+                        return false;
+                    SkipWhitespace();
+                    if (Take(']'))
+                        return true;
+                    if (!Take(','))
+                        return false;
+                    SkipWhitespace();
+                }
             }
 
             private bool ReadInteger()
@@ -441,17 +473,22 @@ namespace FYP.UA.Networking
             }
         }
 
-        private static bool Valid(UARoomMessage message)
+        internal static bool Valid(UARoomMessage message)
         {
             if (message == null || message.Version != 1 ||
                 !Enum.IsDefined(typeof(UARoomMessageKind), message.Kind) ||
                 message.Seat < 0 || message.Seat > 1)
                 return false;
+            if (message.Kind != UARoomMessageKind.Deck && message.CardIds != null)
+                return false;
             switch (message.Kind)
             {
                 case UARoomMessageKind.Deck:
-                    return message.DeckVersion == 1 &&
+                    return message.Seat == 1 && message.DeckVersion == 1 &&
                         ValidHash(message.Sha256) &&
+                        message.CardIds != null && message.CardIds.Count == 50 &&
+                        message.CardIds.All(id => !string.IsNullOrWhiteSpace(id) &&
+                            id.Length <= 128) &&
                         message.Accepted == null && message.Status == null;
                 case UARoomMessageKind.Ready:
                 case UARoomMessageKind.Start:
@@ -483,12 +520,15 @@ namespace FYP.UA.Networking
         public const string BattleSceneName = "UA Battle Zone";
 
         private readonly IUARoomTransport transport;
-        private readonly UADeckIdentity authoritativeDeck;
-        private readonly Func<MatchState> hostStateFactory;
+        private readonly EvaRedDeckDefinition localDeck;
+        private readonly Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory;
+        private readonly Func<EvaRedDeckDefinition, EvaRedDeckDefinition, MatchState> hostStateFactory;
         private readonly Func<UAReconnectService> reconnectServiceFactory;
         private readonly bool[] deckAccepted = new bool[2];
         private readonly bool[] ready = new bool[2];
         private UANetworkCoordinator coordinator;
+        private EvaRedDeckDefinition remoteDeck;
+        private bool hostStateInitialized;
         private ulong? remoteConnectionId;
         private bool disposed;
         private bool started;
@@ -496,35 +536,39 @@ namespace FYP.UA.Networking
 
         public UANetworkRoomSession(UALanConnectionService connectionService,
             EvaRedDeckDefinition deck)
-            : this((IUARoomTransport)connectionService,
-                UADeckIdentity.FromDeck(deck), () => MatchSetupEngine.Create(
-                    "ua-lan-" + Guid.NewGuid().ToString("N"), deck, deck,
-                    CreateHostSeed()))
+            : this(connectionService, deck, ids => null)
         {
         }
 
-        internal UANetworkRoomSession(IUARoomTransport transport,
-            UADeckIdentity authoritativeDeck,
-            Func<MatchState> hostStateFactory)
-            : this(transport, authoritativeDeck, hostStateFactory,
+        public UANetworkRoomSession(UALanConnectionService connectionService,
+            EvaRedDeckDefinition deck,
+            Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory)
+            : this((IUARoomTransport)connectionService, deck, remoteDeckFactory,
+                (host, client) => MatchSetupEngine.Create(
+                    "ua-lan-" + Guid.NewGuid().ToString("N"), host, client,
+                    CreateHostSeed()),
                 () => new UAReconnectService())
         {
         }
 
         internal UANetworkRoomSession(IUARoomTransport transport,
-            UADeckIdentity authoritativeDeck,
-            Func<MatchState> hostStateFactory,
+            EvaRedDeckDefinition localDeck,
+            Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory,
+            Func<EvaRedDeckDefinition, EvaRedDeckDefinition, MatchState> hostStateFactory,
             Func<UAReconnectService> reconnectServiceFactory)
         {
             this.transport = transport ??
                 throw new ArgumentNullException(nameof(transport));
-            this.authoritativeDeck = authoritativeDeck;
+            this.localDeck = localDeck ??
+                throw new ArgumentNullException(nameof(localDeck));
+            this.remoteDeckFactory = remoteDeckFactory ??
+                throw new ArgumentNullException(nameof(remoteDeckFactory));
             this.hostStateFactory = hostStateFactory ??
                 throw new ArgumentNullException(nameof(hostStateFactory));
             this.reconnectServiceFactory = reconnectServiceFactory ??
                 throw new ArgumentNullException(
                     nameof(reconnectServiceFactory));
-            Status = "未连接";
+            Status = "Not connected";
             transport.ClientConnected += HandleConnected;
             transport.ClientDisconnected += HandleDisconnected;
             transport.RoomMessageReceived += HandleRoomMessage;
@@ -535,7 +579,7 @@ namespace FYP.UA.Networking
             (role == RoomRole.Host && deckAccepted[0] ||
              role == RoomRole.Client && deckAccepted[1]);
         public string Status { get; private set; }
-        public UADeckIdentity LocalDeckIdentity => authoritativeDeck;
+        public UADeckIdentity LocalDeckIdentity => UADeckIdentity.FromDeck(localDeck);
         public UANetworkCoordinator Coordinator => coordinator;
         public PlayerId? LocalPlayer => role == RoomRole.Host
             ? new PlayerId(0)
@@ -547,19 +591,8 @@ namespace FYP.UA.Networking
         public bool StartHost(ushort port)
         {
             if (disposed || role != RoomRole.None || port == 0)
-                return Fail("无法启动 Host，请检查端口。", false);
-            MatchState state;
-            try
-            {
-                state = hostStateFactory();
-            }
-            catch (Exception)
-            {
-                return Fail("无法加载指定 EVA Red 牌组。", false);
-            }
-            if (state == null)
-                return Fail("无法创建 Host 权威比赛。", false);
-            coordinator = new UANetworkCoordinator(transport, state,
+                return Fail("Cannot start host — check the port", false);
+            coordinator = new UANetworkCoordinator(transport, null,
                 reconnectServiceFactory());
             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
             if (!coordinator.StartHost(port))
@@ -567,12 +600,12 @@ namespace FYP.UA.Networking
                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
                 coordinator.Dispose();
                 coordinator = null;
-                return Fail("Host 启动失败。", false);
+                return Fail("Host failed to start", false);
             }
             role = RoomRole.Host;
             IsConnected = true;
             deckAccepted[0] = true;
-            SetStatus("Host 已启动，等待客户端连接。", true);
+            SetStatus("Host connected — waiting for opponent", true);
             return true;
         }
 
@@ -580,7 +613,7 @@ namespace FYP.UA.Networking
         {
             if (disposed || role != RoomRole.None || port == 0 ||
                 !ValidAddress(address))
-                return Fail("无法连接，请检查主机地址和端口。", false);
+                return Fail("Cannot connect — check the host address and port", false);
             coordinator = new UANetworkCoordinator(transport, null,
                 reconnectServiceFactory());
             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
@@ -589,28 +622,28 @@ namespace FYP.UA.Networking
                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
                 coordinator.Dispose();
                 coordinator = null;
-                return Fail("客户端连接启动失败。", false);
+                return Fail("Client failed to connect", false);
             }
             role = RoomRole.Client;
-            SetStatus("正在连接 Host…", true);
+            SetStatus("Connecting to host", true);
             return true;
         }
 
         public bool SetReady()
         {
             if (!CanReady)
-                return Fail("牌组尚未通过校验，不能准备。", false);
+                return Fail("Deck has not been accepted — cannot ready", false);
             if (role == RoomRole.Host)
             {
                 ready[0] = true;
-                SetStatus("Host 已准备，等待客户端。", true);
+                SetStatus("Host ready — waiting for opponent", true);
                 TryStartMatch();
                 return true;
             }
             if (!transport.SendRoomMessageToServer(UARoomMessage.Ready(1)))
-                return Fail("发送准备状态失败。", false);
+                return Fail("Failed to send ready status", false);
             ready[1] = true;
-            SetStatus("已准备，等待 Host 开始。", true);
+            SetStatus("Ready — waiting for host", true);
             return true;
         }
 
@@ -625,7 +658,7 @@ namespace FYP.UA.Networking
             if (coordinator != null)
             {
                 if (role == RoomRole.Host && started)
-                    coordinator.EndMatch("Host 已结束对局，对局结束。");
+                    coordinator.EndMatch("Host ended the match");
                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
             }
             coordinator?.Dispose();
@@ -660,19 +693,19 @@ namespace FYP.UA.Networking
                     return;
                 }
                 remoteConnectionId = connectionId;
-                SetStatus("客户端已连接，等待牌组校验。", true);
+                SetStatus("Opponent connected — validating deck", true);
                 return;
             }
             if (role != RoomRole.Client || IsConnected)
                 return;
             IsConnected = true;
             if (!transport.SendRoomMessageToServer(UARoomMessage.Deck(
-                    1, authoritativeDeck)))
+                    1, LocalDeckIdentity, localDeck.CardIds)))
             {
-                Fail("提交牌组摘要失败。", false);
+                Fail("Failed to submit deck", false);
                 return;
             }
-            SetStatus("已连接，等待 Host 校验牌组。", true);
+            SetStatus("Connected — waiting for host to validate deck", true);
         }
 
         private void HandleDisconnected(ulong connectionId)
@@ -686,14 +719,14 @@ namespace FYP.UA.Networking
                 remoteConnectionId = null;
                 deckAccepted[1] = false;
                 ready[1] = false;
-                SetStatus("客户端已断开。", true);
+                SetStatus("Client disconnected", true);
             }
             else if (role == RoomRole.Client)
             {
                 IsConnected = false;
                 deckAccepted[1] = false;
                 ready[1] = false;
-                SetStatus("与 Host 的连接已断开。", true);
+                SetStatus("Host disconnected", true);
             }
         }
 
@@ -701,6 +734,11 @@ namespace FYP.UA.Networking
         {
             if (disposed || started)
                 return;
+            if (!UARoomMessageCodec.Valid(message))
+            {
+                Fail("Invalid room message", false);
+                return;
+            }
             if (role == RoomRole.Host)
                 HandleHostMessage(sender, message);
             else if (role == RoomRole.Client)
@@ -713,38 +751,55 @@ namespace FYP.UA.Networking
                 sender != remoteConnectionId.Value || message == null ||
                 message.Seat != 1)
             {
-                RejectRoomInput(sender, "收到非法房间消息。", false);
+                RejectRoomInput(sender, "Invalid room message", false);
                 return;
             }
             switch (message.Kind)
             {
                 case UARoomMessageKind.Deck:
-                    var identity = new UADeckIdentity(
-                        message.DeckVersion.GetValueOrDefault(), message.Sha256);
-                    if (!identity.Equals(authoritativeDeck))
+                    if (hostStateInitialized)
                     {
-                        deckAccepted[1] = false;
-                        ready[1] = false;
-                        RejectRoomInput(sender, "牌组摘要或版本不匹配。", true);
+                        RejectRoomInput(sender, "Match decks are already locked", true);
+                        return;
+                    }
+                    ready[1] = false;
+                    deckAccepted[1] = false;
+                    remoteDeck = null;
+                    try
+                    {
+                        remoteDeck = remoteDeckFactory(message.CardIds);
+                    }
+                    catch (Exception)
+                    {
+                        // Validation failures leave the room available for another deck.
+                    }
+                    if (remoteDeck == null ||
+                        !UADeckIdentity.FromDeck(remoteDeck).Equals(new UADeckIdentity(
+                            message.DeckVersion.Value, message.Sha256)) ||
+                        !remoteDeck.CardIds.SequenceEqual(message.CardIds))
+                    {
+                        remoteDeck = null;
+                        transport.SendRoomMessage(sender, UARoomMessage.Validation(1, false));
+                        RejectRoomInput(sender, "Opponent deck rejected", true);
                         return;
                     }
                     deckAccepted[1] = true;
                     transport.SendRoomMessage(sender,
                         UARoomMessage.Validation(1, true));
-                    SetStatus("双方 EVA Red 牌组校验通过。", true);
+                    SetStatus("Opponent deck accepted", true);
                     break;
                 case UARoomMessageKind.Ready:
                     if (!deckAccepted[1])
                     {
-                        RejectRoomInput(sender, "牌组尚未校验，不能准备。", true);
+                        RejectRoomInput(sender, "Deck has not been accepted — cannot ready", true);
                         return;
                     }
                     ready[1] = true;
-                    SetStatus("客户端已准备。", true);
+                    SetStatus("Client ready", true);
                     TryStartMatch();
                     break;
                 default:
-                    RejectRoomInput(sender, "客户端消息方向非法。", true);
+                    RejectRoomInput(sender, "Invalid client message direction", true);
                     break;
             }
         }
@@ -753,7 +808,7 @@ namespace FYP.UA.Networking
         {
             if (sender != transport.ServerClientId || message == null)
             {
-                Fail("忽略非法 Host 消息。", false);
+                Fail("Ignored invalid host message", false);
                 return;
             }
             switch (message.Kind)
@@ -761,11 +816,13 @@ namespace FYP.UA.Networking
                 case UARoomMessageKind.Validation:
                     if (message.Seat != 1 || message.Accepted != true)
                     {
-                        Fail("牌组校验失败。", false);
+                        deckAccepted[1] = false;
+                        ready[1] = false;
+                        Fail("Deck rejected", false);
                         return;
                     }
                     deckAccepted[1] = true;
-                    SetStatus("牌组校验通过，可以准备。", true);
+                    SetStatus("Deck accepted — ready available", true);
                     break;
                 case UARoomMessageKind.Error:
                     if (message.Seat == 1)
@@ -774,14 +831,14 @@ namespace FYP.UA.Networking
                 case UARoomMessageKind.Start:
                     if (message.Seat != 0 || !deckAccepted[1] || !ready[1])
                     {
-                        Fail("忽略未经授权的开始信号。", false);
+                        Fail("Ignored unauthorized start signal", false);
                         return;
                     }
                     started = true;
-                    SetStatus("Host 已授权，等待 NGO 同步比赛场景。", true);
+                    SetStatus("Host authorized match — waiting for scene synchronization", true);
                     break;
                 default:
-                    Fail("Host 消息方向非法。", false);
+                    Fail("Invalid host message direction", false);
                     break;
             }
         }
@@ -792,22 +849,39 @@ namespace FYP.UA.Networking
                 !deckAccepted[0] || !deckAccepted[1] ||
                 !ready[0] || !ready[1] || !remoteConnectionId.HasValue)
                 return;
+            if (!hostStateInitialized)
+            {
+                try
+                {
+                    hostStateInitialized = coordinator.InitializeHostState(
+                        hostStateFactory(localDeck, remoteDeck));
+                }
+                catch (Exception)
+                {
+                    hostStateInitialized = false;
+                }
+                if (!hostStateInitialized)
+                {
+                    Fail("Cannot create the host match", false);
+                    return;
+                }
+            }
             if (!transport.SendRoomMessage(remoteConnectionId.Value,
                     UARoomMessage.Start(0)))
             {
-                Fail("开始信号发送失败，双方仍在房间。", false);
+                Fail("Failed to send start signal — both players remain in room", false);
                 return;
             }
             if (!transport.TryLoadScene(BattleSceneName))
             {
                 transport.SendRoomMessage(remoteConnectionId.Value,
                     UARoomMessage.Error(1,
-                        "Host 场景启动失败，双方仍在房间。"));
-                Fail("Host 场景启动失败，双方仍在房间。", false);
+                        "Host scene failed to start — both players remain in room"));
+                Fail("Host scene failed to start — both players remain in room", false);
                 return;
             }
             started = true;
-            SetStatus("双方已准备，正在进入比赛。", true);
+            SetStatus("Both players ready — starting match", true);
             MatchStarting?.Invoke();
         }
 

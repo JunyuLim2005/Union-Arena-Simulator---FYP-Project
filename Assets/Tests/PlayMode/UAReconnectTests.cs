@@ -596,13 +596,13 @@ namespace FYP.UA.Networking.Tests
                 revision));
 
             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
-            Assert.That(coordinator.ConnectionStatus, Does.Contain("超时"));
+            Assert.That(coordinator.ConnectionStatus, Does.Contain("timed out"));
             Assert.That(state.Revision, Is.EqualTo(revision));
             Assert.That(transport.DisconnectedClients, Does.Contain(3UL));
             Assert.That(transport.ReconnectToClients.Any(item =>
                 item.ClientId == 3 && item.Message.Kind ==
                 UAReconnectMessageKind.End &&
-                item.Message.Status.Contains("重连超时")), Is.True);
+                item.Message.Status.Contains("timed out")), Is.True);
         }
 
         [Test]
@@ -644,7 +644,7 @@ namespace FYP.UA.Networking.Tests
             transport.ReceiveReconnect(0, UAReconnectMessage.Grant(token));
 
             Assert.That(coordinator.RequestSnapshot(9), Is.True);
-            Assert.That(coordinator.ConnectionStatus, Does.Contain("正在重连"));
+            Assert.That(coordinator.ConnectionStatus, Does.Contain("reconnecting"));
             Assert.That(transport.ReconnectToServer.Single().Kind,
                 Is.EqualTo(UAReconnectMessageKind.Request));
             Assert.That(transport.ReconnectToServer.Single().Token,
@@ -673,7 +673,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(coordinator.IsMatchEndedSafely, Is.False);
             Assert.That(coordinator.IsMatchPaused, Is.True);
             Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("正在重连"));
+                Does.Contain("reconnecting"));
             Assert.That(transport.ClientRestartRequests, Is.EqualTo(1));
             Assert.That(transport.ReconnectToServer, Has.Count.EqualTo(1));
             Assert.That(transport.ReconnectToServer[0].Kind,
@@ -704,7 +704,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(coordinator.IsMatchPaused, Is.True);
             Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host 已断线").And.Contain("对局结束"));
+                Does.Contain("Host disconnected").And.Contain("match ended"));
         }
 
         [Test]
@@ -725,7 +725,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(client.IsMatchEndedSafely, Is.True);
             Assert.That(client.IsMatchPaused, Is.True);
             Assert.That(client.ConnectionStatus,
-                Does.Contain("Host 已断线").And.Contain("对局结束"));
+                Does.Contain("Host disconnected").And.Contain("match ended"));
             Assert.That(transport.HostMigrationStarts, Is.Zero);
             Assert.That(client.Submit(new AdvancePhaseCommand()), Is.False);
         }

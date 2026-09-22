@@ -20,6 +20,12 @@ namespace FYP.UA.Editor
             "Assets/TextMesh Pro/Fonts/SimHei.ttf";
         private const string UiTmpFontPath =
             "Assets/TextMesh Pro/Fonts/SimHei SDF.asset";
+        private static readonly Color Background = Hex("#090D16");
+        private static readonly Color Panel = Hex("#101827");
+        private static readonly Color Control = Hex("#172033");
+        private static readonly Color Accent = Hex("#C93636");
+        private static readonly Color PrimaryText = Hex("#F8FAFC");
+        private static readonly Color SecondaryText = Hex("#94A3B8");
 
         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
         public static void Build()
@@ -53,37 +59,72 @@ namespace FYP.UA.Editor
                 databaseObject.AddComponent<UACardDatabase>();
 
             Canvas canvas = CreateCanvas();
-            Text title = CreateText(canvas.transform, "Title",
-                "Union Arena EVA Red LAN", font, 28,
-                new Vector2(0f, 210f), new Vector2(620f, 50f));
+            Image background = CreatePanel(canvas.transform, "Background",
+                Background, Vector2.zero, new Vector2(1920f, 1080f));
+            Image lobby = CreatePanel(background.transform, "Lobby panel",
+                Panel, Vector2.zero, new Vector2(920f, 820f));
+            Text title = CreateText(lobby.transform, "Title",
+                "Network lobby", font, 42, new Vector2(0f, 340f),
+                new Vector2(760f, 58f));
             title.alignment = TextAnchor.MiddleCenter;
-            InputField address = CreateInput(canvas.transform, "IP",
-                "127.0.0.1", "IP / 主机名", font,
-                new Vector2(-130f, 110f));
-            InputField port = CreateInput(canvas.transform, "Port", "7777",
-                "端口", font, new Vector2(150f, 110f));
+            title.color = PrimaryText;
+            Text subtitle = CreateText(lobby.transform, "Subtitle",
+                "Choose deck · Connect · Ready", font, 21,
+                new Vector2(0f, 290f), new Vector2(760f, 40f));
+            subtitle.alignment = TextAnchor.MiddleCenter;
+            subtitle.color = SecondaryText;
+
+            CreateFieldLabel(lobby.transform, "Deck label", "Deck", font,
+                new Vector2(0f, 225f), new Vector2(720f, 32f));
+            TMP_Dropdown deckDropdown = CreateDropdown(lobby.transform,
+                tmpFont, new Vector2(0f, 175f), new Vector2(720f, 54f));
+
+            CreateFieldLabel(lobby.transform, "IP label", "IP address", font,
+                new Vector2(-195f, 100f), new Vector2(330f, 32f));
+            CreateFieldLabel(lobby.transform, "Port label", "Port", font,
+                new Vector2(250f, 100f), new Vector2(180f, 32f));
+            InputField address = CreateInput(lobby.transform, "IP address",
+                "127.0.0.1", "IP address", font,
+                new Vector2(-195f, 52f), new Vector2(330f, 54f));
+            InputField port = CreateInput(lobby.transform, "Port", "7777",
+                "Port", font, new Vector2(250f, 52f),
+                new Vector2(180f, 54f));
             port.contentType = InputField.ContentType.IntegerNumber;
-            Button host = CreateButton(canvas.transform, "Host", "建立 Host",
-                font, new Vector2(-190f, 30f));
-            Button join = CreateButton(canvas.transform, "Join", "加入",
-                font, new Vector2(0f, 30f));
-            Button ready = CreateButton(canvas.transform, "Ready", "准备",
-                font, new Vector2(190f, 30f));
+            Button host = CreateButton(lobby.transform, "Host", "Host",
+                font, new Vector2(-185f, -40f), Accent,
+                new Vector2(350f, 58f));
+            Button join = CreateButton(lobby.transform, "Join", "Join",
+                font, new Vector2(185f, -40f), Accent,
+                new Vector2(350f, 58f));
+            CreateFieldLabel(lobby.transform, "Room status label",
+                "Room status", font, new Vector2(0f, -125f),
+                new Vector2(720f, 32f));
+            TMP_Text status = CreateTmpText(lobby.transform, "Status",
+                "Not connected", tmpFont, 20f, new Vector2(0f, -190f),
+                new Vector2(720f, 80f));
+            status.color = SecondaryText;
+            status.alignment = TextAlignmentOptions.TopLeft;
+            Button ready = CreateButton(lobby.transform, "Ready", "Ready",
+                font, new Vector2(-185f, -300f), Accent,
+                new Vector2(350f, 58f));
             ready.interactable = false;
-            TMP_Text status = CreateTmpText(canvas.transform, "Status",
-                "未连接", tmpFont, 20f, new Vector2(0f, -70f),
-                new Vector2(700f, 120f));
-            status.alignment = TextAlignmentOptions.Top;
+            Button back = CreateButton(lobby.transform, "Back", "Back",
+                font, new Vector2(185f, -300f), Control,
+                new Vector2(350f, 58f));
 
             UANetworkBootstrapUI ui = canvas.gameObject
                 .AddComponent<UANetworkBootstrapUI>();
-            BindUi(ui, host, join, ready, address, port, status);
-            TextAsset deck = AssetDatabase.LoadAssetAtPath<TextAsset>(
+            BindUi(ui, host, join, ready, back, deckDropdown, address, port,
+                status);
+            TextAsset restrictions = AssetDatabase.LoadAssetAtPath<TextAsset>(
+                "Assets/Resources/UA-Rules/card_usage_restrictions_jp.json");
+            TextAsset legacyDeck = AssetDatabase.LoadAssetAtPath<TextAsset>(
                 "Assets/Decks/UA/Eva Red.json");
-            if (deck == null)
+            if (restrictions == null || legacyDeck == null)
                 throw new InvalidOperationException(
-                    "Production Eva Red.json was not found.");
-            BindOwner(owner, manager, transport, ui, deck, database);
+                    "Production deck or restriction snapshot was not found.");
+            BindOwner(owner, manager, transport, ui, legacyDeck, restrictions,
+                database);
 
             new GameObject("EventSystem", typeof(EventSystem),
                 typeof(StandaloneInputModule));
@@ -663,52 +704,57 @@ namespace FYP.UA.Editor
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             CanvasScaler scaler = gameObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode =
+                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
             return canvas;
         }
 
         private static Button CreateButton(Transform parent, string name,
-            string caption, Font font, Vector2 position)
+            string caption, Font font, Vector2 position,
+            Color? background = null, Vector2? dimensions = null)
         {
             GameObject gameObject = new GameObject(name,
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
                 typeof(Button));
             gameObject.transform.SetParent(parent, false);
             RectTransform rect = gameObject.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(170f, 52f);
+            rect.sizeDelta = dimensions ?? new Vector2(170f, 52f);
             rect.anchoredPosition = position;
             Image image = gameObject.GetComponent<Image>();
-            image.color = new Color(0.18f, 0.28f, 0.42f, 1f);
+            image.color = background ??
+                new Color(0.18f, 0.28f, 0.42f, 1f);
             Text label = CreateText(gameObject.transform, "Label", caption,
                 font, 20, Vector2.zero, rect.sizeDelta);
             label.alignment = TextAnchor.MiddleCenter;
+            label.color = PrimaryText;
             label.raycastTarget = false;
             return gameObject.GetComponent<Button>();
         }
 
         private static InputField CreateInput(Transform parent, string name,
             string value, string placeholderValue, Font font,
-            Vector2 position)
+            Vector2 position, Vector2? dimensions = null)
         {
             GameObject gameObject = new GameObject(name,
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
                 typeof(InputField));
             gameObject.transform.SetParent(parent, false);
             RectTransform rect = gameObject.GetComponent<RectTransform>();
-            rect.sizeDelta = name == "Port"
+            rect.sizeDelta = dimensions ?? (name == "Port"
                 ? new Vector2(180f, 48f)
-                : new Vector2(350f, 48f);
+                : new Vector2(350f, 48f));
             rect.anchoredPosition = position;
-            gameObject.GetComponent<Image>().color =
-                new Color(0.94f, 0.94f, 0.94f, 1f);
+            gameObject.GetComponent<Image>().color = Control;
             Text text = CreateText(gameObject.transform, "Text", value, font,
                 18, Vector2.zero, rect.sizeDelta - new Vector2(24f, 8f));
-            text.color = Color.black;
+            text.color = PrimaryText;
             text.alignment = TextAnchor.MiddleLeft;
             Text placeholder = CreateText(gameObject.transform, "Placeholder",
                 placeholderValue, font, 18, Vector2.zero,
                 rect.sizeDelta - new Vector2(24f, 8f));
-            placeholder.color = new Color(0.35f, 0.35f, 0.35f, 0.7f);
+            placeholder.color = SecondaryText;
             placeholder.fontStyle = FontStyle.Italic;
             placeholder.alignment = TextAnchor.MiddleLeft;
             InputField input = gameObject.GetComponent<InputField>();
@@ -716,6 +762,56 @@ namespace FYP.UA.Editor
             input.placeholder = placeholder;
             input.text = value;
             return input;
+        }
+
+        private static Image CreatePanel(Transform parent, string name,
+            Color color, Vector2 position, Vector2 dimensions)
+        {
+            GameObject gameObject = new GameObject(name,
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+            Image image = gameObject.GetComponent<Image>();
+            image.color = color;
+            return image;
+        }
+
+        private static Text CreateFieldLabel(Transform parent, string name,
+            string value, Font font, Vector2 position, Vector2 dimensions)
+        {
+            Text label = CreateText(parent, name, value, font, 19, position,
+                dimensions);
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = SecondaryText;
+            return label;
+        }
+
+        private static TMP_Dropdown CreateDropdown(Transform parent,
+            TMP_FontAsset font, Vector2 position, Vector2 dimensions)
+        {
+            GameObject gameObject = TMP_DefaultControls.CreateDropdown(
+                new TMP_DefaultControls.Resources());
+            gameObject.name = "Deck dropdown";
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+            TMP_Dropdown dropdown = gameObject.GetComponent<TMP_Dropdown>();
+            gameObject.GetComponent<Image>().color = Control;
+            foreach (TMP_Text text in gameObject.GetComponentsInChildren<
+                TMP_Text>(true))
+            {
+                text.font = font;
+                text.color = PrimaryText;
+                text.fontSize = 19f;
+            }
+            Image template = dropdown.template.GetComponent<Image>();
+            if (template != null)
+                template.color = Panel;
+            dropdown.ClearOptions();
+            return dropdown;
         }
 
         private static Text CreateText(Transform parent, string name,
@@ -756,13 +852,16 @@ namespace FYP.UA.Editor
         }
 
         private static void BindUi(UANetworkBootstrapUI ui, Button host,
-            Button join, Button ready, InputField address, InputField port,
-            UnityEngine.Object status)
+            Button join, Button ready, Button back, TMP_Dropdown deckDropdown,
+            InputField address, InputField port, UnityEngine.Object status)
         {
             SerializedObject serialized = new SerializedObject(ui);
             serialized.FindProperty("hostButton").objectReferenceValue = host;
             serialized.FindProperty("joinButton").objectReferenceValue = join;
             serialized.FindProperty("readyButton").objectReferenceValue = ready;
+            serialized.FindProperty("backButton").objectReferenceValue = back;
+            serialized.FindProperty("deckDropdown").objectReferenceValue =
+                deckDropdown;
             serialized.FindProperty("addressInput").objectReferenceValue =
                 address;
             serialized.FindProperty("portInput").objectReferenceValue = port;
@@ -772,7 +871,8 @@ namespace FYP.UA.Editor
 
         private static void BindOwner(UANetworkBootstrapRuntimeOwner owner,
             NetworkManager manager, UnityTransport transport,
-            UANetworkBootstrapUI ui, TextAsset deck, UACardDatabase database)
+            UANetworkBootstrapUI ui, TextAsset legacyDeck,
+            TextAsset restrictionSnapshot, UACardDatabase database)
         {
             SerializedObject serialized = new SerializedObject(owner);
             serialized.FindProperty("networkManager").objectReferenceValue =
@@ -781,10 +881,19 @@ namespace FYP.UA.Editor
                 transport;
             serialized.FindProperty("bootstrapUI").objectReferenceValue = ui;
             serialized.FindProperty("evaRedDeckJson").objectReferenceValue =
-                deck;
+                legacyDeck;
+            serialized.FindProperty("restrictionSnapshot").objectReferenceValue =
+                restrictionSnapshot;
             serialized.FindProperty("cardDatabase").objectReferenceValue =
                 database;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Color Hex(string value)
+        {
+            if (!ColorUtility.TryParseHtmlString(value, out Color color))
+                throw new ArgumentException("Invalid UI color.", nameof(value));
+            return color;
         }
 
         private static void RequireSingle<T>(GameObject[] roots,

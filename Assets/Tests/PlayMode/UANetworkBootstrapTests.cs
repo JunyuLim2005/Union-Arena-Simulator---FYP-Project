@@ -296,7 +296,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void BootstrapUiDefaultsTo7777AndRejectsInvalidJoinValuesInChinese()
+        public void BootstrapUiDefaultsTo7777AndRejectsInvalidJoinValuesInEnglish()
         {
             UiFixture fixture = CreateUi();
 
@@ -306,23 +306,68 @@ namespace FYP.UA.Networking.Tests
             fixture.Address.text = " ";
             fixture.Join.onClick.Invoke();
             Assert.That(fixture.Session.ClientStarts, Is.Empty);
-            Assert.That(fixture.Status.text, Does.Contain("主机"));
+            Assert.That(fixture.Status.text, Does.Contain("host"));
 
             fixture.Address.text = "bad host";
             fixture.Join.onClick.Invoke();
             Assert.That(fixture.Session.ClientStarts, Is.Empty);
-            Assert.That(fixture.Status.text, Does.Contain("有效"));
+            Assert.That(fixture.Status.text, Does.Contain("valid"));
 
             fixture.Address.text = "192.168.1.20";
             fixture.Port.text = "0";
             fixture.Join.onClick.Invoke();
             Assert.That(fixture.Session.ClientStarts, Is.Empty);
-            Assert.That(fixture.Status.text, Does.Contain("端口"));
+            Assert.That(fixture.Status.text, Does.Contain("Port"));
 
             fixture.Port.text = "65536";
             fixture.Join.onClick.Invoke();
             Assert.That(fixture.Session.ClientStarts, Is.Empty);
-            Assert.That(fixture.Status.text, Does.Contain("端口"));
+            Assert.That(fixture.Status.text, Does.Contain("Port"));
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyDeckListDisablesConnectionControls()
+        {
+            UiFixture fixture = CreateUi();
+
+            fixture.Ui.ConfigureDecks(Array.Empty<string>(), _ =>
+                DeckSelectionResult.Invalid("No saved decks found"));
+
+            Assert.That(fixture.DeckDropdown.interactable, Is.False);
+            Assert.That(fixture.Host.interactable, Is.False);
+            Assert.That(fixture.Join.interactable, Is.False);
+            Assert.That(fixture.Status.text,
+                Is.EqualTo("No saved decks found"));
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator StartingConnectionLocksDeckAndAddressInputs()
+        {
+            UiFixture fixture = CreateUi();
+            fixture.Ui.ConfigureDecks(new[]
+            {
+                "Eva Red", "Second legal deck"
+            }, _ => DeckSelectionResult.Valid("Deck valid — 50 cards"));
+
+            fixture.Host.onClick.Invoke();
+
+            Assert.That(fixture.DeckDropdown.interactable, Is.False);
+            Assert.That(fixture.Address.interactable, Is.False);
+            Assert.That(fixture.Port.interactable, Is.False);
+            yield break;
+        }
+
+        [Test]
+        public void BackInvokesBoundNavigation()
+        {
+            UiFixture fixture = CreateUi();
+            int calls = 0;
+            fixture.Ui.BindBack(() => calls++);
+
+            fixture.Back.onClick.Invoke();
+
+            Assert.That(calls, Is.EqualTo(1));
         }
 
         [Test]
@@ -786,6 +831,8 @@ namespace FYP.UA.Networking.Tests
                 Host = ButtonChild(root, "Host"),
                 Join = ButtonChild(root, "Join"),
                 Ready = ButtonChild(root, "Ready"),
+                Back = ButtonChild(root, "Back"),
+                DeckDropdown = DropdownChild(root, "Deck"),
                 Address = InputChild(root, "Address"),
                 Port = InputChild(root, "Port"),
                 Status = TextChild(root, "Status"),
@@ -794,6 +841,8 @@ namespace FYP.UA.Networking.Tests
             SetField(ui, "hostButton", fixture.Host);
             SetField(ui, "joinButton", fixture.Join);
             SetField(ui, "readyButton", fixture.Ready);
+            SetField(ui, "backButton", fixture.Back);
+            SetField(ui, "deckDropdown", fixture.DeckDropdown);
             SetField(ui, "addressInput", fixture.Address);
             SetField(ui, "portInput", fixture.Port);
             SetField(ui, "statusText", fixture.Status);
@@ -824,6 +873,15 @@ namespace FYP.UA.Networking.Tests
             InputField input = child.GetComponent<InputField>();
             input.textComponent = text;
             return input;
+        }
+
+        private static TMP_Dropdown DropdownChild(GameObject parent,
+            string name)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(TMP_Dropdown));
+            child.transform.SetParent(parent.transform);
+            return child.GetComponent<TMP_Dropdown>();
         }
 
         private static Text TextChild(GameObject parent, string name)
@@ -1049,7 +1107,7 @@ namespace FYP.UA.Networking.Tests
         {
             public bool IsConnected { get; private set; }
             public bool CanReady { get; private set; }
-            public string Status { get; private set; } = "未连接";
+            public string Status { get; private set; } = "Not connected";
             public List<ushort> HostStarts { get; } = new List<ushort>();
             public List<(string, ushort)> ClientStarts { get; } =
                 new List<(string, ushort)>();
@@ -1182,6 +1240,8 @@ namespace FYP.UA.Networking.Tests
             public Button Host;
             public Button Join;
             public Button Ready;
+            public Button Back;
+            public TMP_Dropdown DeckDropdown;
             public InputField Address;
             public InputField Port;
             public Text Status;

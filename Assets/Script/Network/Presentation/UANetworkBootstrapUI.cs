@@ -1,10 +1,34 @@
 using System;
+using System.Collections.Generic;
 using FYP.UA.Networking;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace FYP.UA.Presentation
 {
+    public readonly struct DeckSelectionResult
+    {
+        private DeckSelectionResult(bool isValid, string displayStatus,
+            string selectedDeckName)
+        {
+            IsValid = isValid;
+            DisplayStatus = displayStatus ?? string.Empty;
+            SelectedDeckName = selectedDeckName;
+        }
+
+        public bool IsValid { get; }
+        public string DisplayStatus { get; }
+        public string SelectedDeckName { get; }
+
+        public static DeckSelectionResult Valid(string displayStatus,
+            string selectedDeckName = null) => new DeckSelectionResult(true,
+                displayStatus, selectedDeckName);
+
+        public static DeckSelectionResult Invalid(string displayStatus) =>
+            new DeckSelectionResult(false, displayStatus, null);
+    }
+
     public sealed class UANetworkBootstrapUI : MonoBehaviour
     {
         public const ushort DefaultPort = 7777;
@@ -16,13 +40,19 @@ namespace FYP.UA.Presentation
         [SerializeField] private Button hostButton;
         [SerializeField] private Button joinButton;
         [SerializeField] private Button readyButton;
+        [SerializeField] private Button backButton;
+        [SerializeField] private TMP_Dropdown deckDropdown;
         [SerializeField] private InputField addressInput;
         [SerializeField] private InputField portInput;
         [SerializeField] private UnityEngine.Object statusText;
 
         private IUANetworkBootstrapSession session;
         private Action loadBattleScene;
+        private Action loadMainMenu;
+        private Func<string, DeckSelectionResult> selectDeck;
         private bool controlsWired;
+        private bool deckIsValid;
+        private bool connectionStarted;
 
         private void Awake()
         {
@@ -51,6 +81,38 @@ namespace FYP.UA.Presentation
             SetStatus(status);
         }
 
+        public void ConfigureDecks(IReadOnlyList<string> deckNames,
+            Func<string, DeckSelectionResult> selectDeck)
+        {
+            if (deckNames == null)
+                throw new ArgumentNullException(nameof(deckNames));
+            this.selectDeck = selectDeck ??
+                throw new ArgumentNullException(nameof(selectDeck));
+            WireControls();
+            connectionStarted = false;
+            deckDropdown.ClearOptions();
+            deckDropdown.AddOptions(new List<string>(deckNames));
+            if (deckNames.Count == 0)
+            {
+                deckIsValid = false;
+                deckDropdown.interactable = false;
+                SetConnectionControls(false);
+                SetStatus("No saved decks found");
+                return;
+            }
+
+            deckDropdown.interactable = true;
+            deckDropdown.SetValueWithoutNotify(0);
+            SelectDeck(deckNames[0]);
+        }
+
+        public void BindBack(Action injectedMainMenuLoader)
+        {
+            loadMainMenu = injectedMainMenuLoader ??
+                throw new ArgumentNullException(nameof(injectedMainMenuLoader));
+            WireControls();
+        }
+
         private void OnDestroy()
         {
             UnsubscribeSession();
@@ -65,6 +127,10 @@ namespace FYP.UA.Presentation
             hostButton.onClick.AddListener(OnHostClicked);
             joinButton.onClick.AddListener(OnJoinClicked);
             readyButton.onClick.AddListener(OnReadyClicked);
+            if (backButton != null)
+                backButton.onClick.AddListener(OnBackClicked);
+            if (deckDropdown != null)
+                deckDropdown.onValueChanged.AddListener(OnDeckChanged);
             controlsWired = true;
         }
 
@@ -76,19 +142,21 @@ namespace FYP.UA.Presentation
                 addressInput.text = "127.0.0.1";
             RefreshReady();
             if (statusText != null && string.IsNullOrEmpty(GetText(statusText)))
-                SetText(statusText, "未连接");
+                SetText(statusText, "Not connected");
         }
 
         private void OnHostClicked()
         {
             if (session == null)
             {
-                SetStatus("网络服务尚未初始化。");
+                SetStatus("Select a valid deck first");
                 return;
             }
             if (!TryReadPort(out ushort port))
                 return;
-            if (!session.StartHost(port))
+            if (session.StartHost(port))
+                LockConnectionInputs();
+            else
                 SetStatus(session.Status);
             RefreshReady();
         }
@@ -97,18 +165,20 @@ namespace FYP.UA.Presentation
         {
             if (session == null)
             {
-                SetStatus("网络服务尚未初始化。");
+                SetStatus("Select a valid deck first");
                 return;
             }
             string address = addressInput?.text;
             if (!ValidAddress(address))
             {
-                SetStatus("请输入有效的 IP 或主机名。");
+                SetStatus("Enter a valid IP address or host name");
                 return;
             }
             if (!TryReadPort(out ushort port))
                 return;
-            if (!session.StartClient(address, port))
+            if (session.StartClient(address, port))
+                LockConnectionInputs();
+            else
                 SetStatus(session.Status);
             RefreshReady();
         }
@@ -117,7 +187,7 @@ namespace FYP.UA.Presentation
         {
             if (session == null || !session.CanReady)
             {
-                SetStatus("连接并通过牌组校验后才能准备。");
+                SetStatus("Connect and pass deck validation before readying");
                 RefreshReady();
                 return;
             }
@@ -130,7 +200,7 @@ namespace FYP.UA.Presentation
         {
             if (!ushort.TryParse(portInput?.text, out port) || port == 0)
             {
-                SetStatus("端口必须是 1 至 65535 的整数。");
+                SetStatus("Port must be an integer from 1 to 65535");
                 return false;
             }
             return true;
@@ -144,8 +214,50 @@ namespace FYP.UA.Presentation
 
         private void HandleMatchStarting()
         {
-            SetStatus("Host 已授权，正在进入比赛。");
+            SetStatus("Host authorized — entering the match");
             loadBattleScene?.Invoke();
+        }
+
+        private void OnDeckChanged(int index)
+        {
+            if (connectionStarted || selectDeck == null ||
+                deckDropdown == null || index < 0 ||
+                index >= deckDropdown.options.Count)
+                return;
+            SelectDeck(deckDropdown.options[index].text);
+        }
+
+        private void SelectDeck(string deckName)
+        {
+            DeckSelectionResult result = selectDeck(deckName);
+            deckIsValid = result.IsValid;
+            SetStatus(result.DisplayStatus);
+            SetConnectionControls(deckIsValid);
+        }
+
+        private void LockConnectionInputs()
+        {
+            connectionStarted = true;
+            if (deckDropdown != null)
+                deckDropdown.interactable = false;
+            if (addressInput != null)
+                addressInput.interactable = false;
+            if (portInput != null)
+                portInput.interactable = false;
+            SetConnectionControls(false);
+        }
+
+        private void SetConnectionControls(bool interactable)
+        {
+            if (hostButton != null)
+                hostButton.interactable = interactable;
+            if (joinButton != null)
+                joinButton.interactable = interactable;
+        }
+
+        private void OnBackClicked()
+        {
+            loadMainMenu?.Invoke();
         }
 
         private void RefreshReady()

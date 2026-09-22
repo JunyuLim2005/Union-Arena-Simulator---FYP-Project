@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using FYP.UA.Network.Adapters;
+using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 using FYP.UA.Presentation;
 using Unity.Netcode;
@@ -14,11 +16,13 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
     [SerializeField] private UnityTransport unityTransport;
     [SerializeField] private UANetworkBootstrapUI bootstrapUI;
     [SerializeField] private TextAsset evaRedDeckJson;
+    [SerializeField] private TextAsset restrictionSnapshot;
     [SerializeField] private UACardDatabase cardDatabase;
 
     private static UANetworkBootstrapRuntimeOwner instance;
     private UANetworkRoomSession roomSession;
     private UANetworkBattleBinding battleBinding;
+    private CardUsageRestrictionPolicy restrictions;
 
     private void Awake()
     {
@@ -38,22 +42,88 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
         try
         {
             if (networkManager == null || unityTransport == null ||
-                bootstrapUI == null || evaRedDeckJson == null ||
+                bootstrapUI == null || restrictionSnapshot == null ||
                 cardDatabase == null)
                 throw new InvalidOperationException(
                     "Bootstrap scene references are incomplete.");
-            FYP.UA.MatchCore.EvaRedDeckDefinition deck = EvaRedDeckLoader.Load(
-                evaRedDeckJson, cardDatabase);
-            var connection = new UALanConnectionService(networkManager);
-            roomSession = new UANetworkRoomSession(connection, deck);
-            bootstrapUI.Bind(roomSession);
+            restrictions = EvaRedDeckLoader.LoadRestrictions(
+                restrictionSnapshot);
+            bootstrapUI.BindBack(ReturnToMainMenu);
+            bootstrapUI.ConfigureDecks(UADeckFileStore.GetAllDeckNames(),
+                SelectDeck);
             SceneManager.sceneLoaded += HandleSceneLoaded;
         }
         catch (Exception exception)
         {
-            Debug.LogError("UA LAN Bootstrap 初始化失败: " + exception);
-            bootstrapUI?.ShowStatus("网络初始化失败，请检查 EVA Red 牌组资源。");
+            Debug.LogError("UA LAN bootstrap failed: " + exception);
+            bootstrapUI?.ShowStatus(
+                "Network setup failed — check the card database and rules");
         }
+    }
+
+    private DeckSelectionResult SelectDeck(string deckName)
+    {
+        if (roomSession != null && roomSession.IsConnected)
+            return DeckSelectionResult.Invalid(
+                "Deck selection is locked after connecting");
+        if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
+                out string error))
+            return DeckSelectionResult.Invalid(error);
+
+        try
+        {
+            if (!EvaRedDeckLoader.TryLoad(data.CardIds, cardDatabase,
+                    restrictions, out EvaRedDeckDefinition deck,
+                    out DeckValidationResult validation))
+                return DeckSelectionResult.Invalid(ValidationStatus(validation));
+
+            var replacement = new UANetworkRoomSession(
+                new UALanConnectionService(networkManager), deck,
+                ValidateRemoteDeck);
+            roomSession?.Dispose();
+            roomSession = replacement;
+            bootstrapUI.Bind(roomSession);
+            return DeckSelectionResult.Valid(
+                $"Deck valid — {deck.CardIds.Count} cards", deckName);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Saved deck validation failed: " + exception);
+            return DeckSelectionResult.Invalid("Deck could not be validated");
+        }
+    }
+
+    private EvaRedDeckDefinition ValidateRemoteDeck(
+        IReadOnlyList<string> cardIds)
+    {
+        return EvaRedDeckLoader.TryLoad(cardIds, cardDatabase, restrictions,
+            out EvaRedDeckDefinition deck, out _) ? deck : null;
+    }
+
+    private static string ValidationStatus(DeckValidationResult validation)
+    {
+        if (validation?.RestrictionViolations.Count > 0)
+        {
+            var violation = validation.RestrictionViolations[0];
+            return $"Deck invalid — {violation.CardNumber} allows " +
+                $"{violation.MaxCopies} copies";
+        }
+        return "Deck invalid — check the deck rules";
+    }
+
+    private void ReturnToMainMenu()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        battleBinding?.Dispose();
+        battleBinding = null;
+        roomSession?.Dispose();
+        roomSession = null;
+        if (networkManager != null && networkManager.IsListening)
+            networkManager.Shutdown();
+        if (instance == this)
+            instance = null;
+        Destroy(gameObject);
+        SceneManager.LoadScene("UA Main Menu");
     }
 
     private void Update()

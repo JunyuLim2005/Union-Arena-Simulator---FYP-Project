@@ -48,6 +48,42 @@ namespace FYP.UA.EditorTests
             AssertSingle<Canvas>(roots);
             AssertSingle<EventSystem>(roots);
             AssertSingle<UANetworkBootstrapUI>(roots);
+            AssertSingle<TMP_Dropdown>(roots);
+            Assert.That(roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Button>(true))
+                .Count(button => button.name == "Back"), Is.EqualTo(1));
+            CanvasScaler scaler = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<CanvasScaler>(true))
+                .Single();
+            Assert.That(scaler.uiScaleMode,
+                Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+            Assert.That(scaler.referenceResolution,
+                Is.EqualTo(new Vector2(1920f, 1080f)));
+            string[] copy = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<TMP_Text>(true))
+                .Select(text => text.text).Concat(roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true))
+                .Select(text => text.text)).ToArray();
+            foreach (string expected in new[]
+            {
+                "Network lobby", "Choose deck · Connect · Ready", "Deck",
+                "IP address", "Port", "Host", "Join", "Room status",
+                "Ready", "Back"
+            })
+                Assert.That(copy, Does.Contain(expected), expected);
+            UANetworkBootstrapUI ui = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UANetworkBootstrapUI>(true))
+                .Single();
+            SerializedObject uiState = new SerializedObject(ui);
+            Assert.That(uiState.FindProperty("deckDropdown")
+                .objectReferenceValue, Is.Not.Null);
+            Assert.That(uiState.FindProperty("backButton")
+                .objectReferenceValue, Is.Not.Null);
+            UANetworkBootstrapRuntimeOwner owner = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<
+                        UANetworkBootstrapRuntimeOwner>(true)).Single();
+            Assert.That(new SerializedObject(owner).FindProperty(
+                "restrictionSnapshot").objectReferenceValue, Is.Not.Null);
             CollectionAssert.AreEqual(new[]
             {
                 "Assets/Scenes/UA/Card Content Download Bootstrap.unity",

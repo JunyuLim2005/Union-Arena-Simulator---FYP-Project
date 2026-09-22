@@ -23,6 +23,8 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
     private UANetworkRoomSession roomSession;
     private UANetworkBattleBinding battleBinding;
     private CardUsageRestrictionPolicy restrictions;
+    private Action<string> loadScene = sceneName => SceneManager.LoadScene(
+        sceneName);
 
     private void Awake()
     {
@@ -68,7 +70,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
                 "Deck selection is locked after connecting");
         if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
                 out string error))
-            return DeckSelectionResult.Invalid(error);
+            return DeckSelectionResult.Invalid("Deck could not be loaded");
 
         try
         {
@@ -123,7 +125,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
         if (instance == this)
             instance = null;
         Destroy(gameObject);
-        SceneManager.LoadScene("UA Main Menu");
+        loadScene("UA Main Menu");
     }
 
     private void Update()

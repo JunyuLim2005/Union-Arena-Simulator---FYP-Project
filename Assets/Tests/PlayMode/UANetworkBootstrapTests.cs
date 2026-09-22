@@ -8,6 +8,8 @@ using FYP.UA.MatchCore;
 using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -368,6 +370,159 @@ namespace FYP.UA.Networking.Tests
             fixture.Back.onClick.Invoke();
 
             Assert.That(calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OwnerMapsStorageFailureBeforePresentationBoundary()
+        {
+            using var folder = TemporaryDeckFolder.Create("Locked.json");
+            Type store = DeckStoreType();
+            SetDeckStoreFolderOverride(store, folder.Path);
+            string path = Path.Combine(folder.Path, "Locked.json");
+            using var locked = new FileStream(path, FileMode.Open,
+                FileAccess.ReadWrite, FileShare.None);
+            Component owner = CreateOwner("storage-error-owner");
+
+            DeckSelectionResult result = InvokeOwner<DeckSelectionResult>(
+                owner, "SelectDeck", "Locked");
+
+            Assert.That(result.IsValid, Is.False);
+            Assert.That(result.DisplayStatus,
+                Is.EqualTo("Deck could not be loaded"));
+            Assert.That(result.DisplayStatus, Does.Not.Contain(folder.Path));
+            Assert.That(result.DisplayStatus,
+                Does.Not.Contain("process cannot access"));
+        }
+
+        [Test]
+        public void OwnerUsesProductionValidationAndReplacesOnlyWhileDisconnected()
+        {
+            using var folder = TemporaryDeckFolder.Create();
+            File.Copy(Path.Combine(Application.dataPath, "Decks", "UA",
+                "Eva Red.json"), Path.Combine(folder.Path, "Eva Red.json"));
+            SetDeckStoreFolderOverride(DeckStoreType(), folder.Path);
+            UiFixture ui = CreateUi();
+            GameObject databaseObject = Track(new GameObject(
+                "selection-production-database"));
+            Type databaseType = Type.GetType("UACardDatabase, " +
+                "Assembly-CSharp", true);
+            databaseType.GetField("<Instance>k__BackingField",
+                BindingFlags.Static | BindingFlags.NonPublic).SetValue(null,
+                    null);
+            Component database = databaseObject.AddComponent(databaseType);
+            GameObject networkObject = Track(new GameObject(
+                "selection-production-owner"));
+            UnityTransport transport =
+                networkObject.AddComponent<UnityTransport>();
+            NetworkManager manager =
+                networkObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            Type ownerType = Type.GetType("UANetworkBootstrapRuntimeOwner, " +
+                "Assembly-CSharp", true);
+            ownerType.GetField("instance", BindingFlags.Static |
+                BindingFlags.NonPublic).SetValue(null, null);
+            Component owner = networkObject.AddComponent(ownerType);
+            SetField(owner, "networkManager", manager);
+            SetField(owner, "unityTransport", transport);
+            SetField(owner, "bootstrapUI", ui.Ui);
+            SetField(owner, "restrictionSnapshot", Resources.Load<TextAsset>(
+                "UA-Rules/card_usage_restrictions_jp"));
+            SetField(owner, "cardDatabase", database);
+
+            InvokeOwner<object>(owner, "Start");
+            UANetworkRoomSession first = GetField<UANetworkRoomSession>(owner,
+                "roomSession");
+            EvaRedDeckDefinition deck = GetField<EvaRedDeckDefinition>(first,
+                "localDeck");
+            Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteFactory =
+                GetField<Func<IReadOnlyList<string>, EvaRedDeckDefinition>>(
+                    first, "remoteDeckFactory");
+
+            Assert.That(remoteFactory(deck.CardIds).CardIds,
+                Is.EqualTo(deck.CardIds));
+            Assert.That(remoteFactory(Enumerable.Repeat(
+                "not-a-production-card", 50).ToArray()), Is.Null);
+
+            DeckSelectionResult replacement = InvokeOwner<DeckSelectionResult>(
+                owner, "SelectDeck", "Eva Red");
+            UANetworkRoomSession second = GetField<UANetworkRoomSession>(owner,
+                "roomSession");
+            Assert.That(replacement.IsValid, Is.True);
+            Assert.That(second, Is.Not.SameAs(first));
+            Assert.That(GetField<bool>(first, "disposed"), Is.True);
+
+            second.Dispose();
+            var connectedTransport = new FakeRoomTransport();
+            var connected = new UANetworkRoomSession(connectedTransport, deck,
+                remoteFactory, (host, client) => MatchSetupEngine.Create(
+                    "owner-lock-test", host, client, 9),
+                () => new UAReconnectService());
+            Assert.That(connected.StartHost(7777), Is.True);
+            SetField(owner, "roomSession", connected);
+
+            DeckSelectionResult locked = InvokeOwner<DeckSelectionResult>(
+                owner, "SelectDeck", "Eva Red");
+
+            Assert.That(locked.IsValid, Is.False);
+            Assert.That(GetField<UANetworkRoomSession>(owner, "roomSession"),
+                Is.SameAs(connected));
+            Assert.That(connectedTransport.Disposed, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnToMainMenuTearsDownBeforeExactSceneRequest()
+        {
+            GameObject managerObject = Track(new GameObject(
+                "teardown-network-manager"));
+            UnityTransport transport =
+                managerObject.AddComponent<UnityTransport>();
+            NetworkManager manager =
+                managerObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = transport
+            };
+            manager.SetSingleton();
+            transport.SetConnectionData("127.0.0.1", 17895, "127.0.0.1");
+            Assert.That(manager.StartHost(), Is.True);
+            Assert.That(manager.IsListening, Is.True);
+
+            Component owner = CreateOwner("teardown-owner");
+            Type ownerType = owner.GetType();
+            SetField(owner, "networkManager", manager);
+            var roomTransport = new FakeRoomTransport();
+            var room = new UANetworkRoomSession(roomTransport,
+                CreateRoomDeck(), ids => null,
+                (host, client) => MatchSetupEngine.Create(
+                    "teardown-owner-test", host, client, 17),
+                () => new UAReconnectService());
+            SetField(owner, "roomSession", room);
+            FieldInfo singleton = ownerType.GetField("instance",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(singleton, Is.Not.Null);
+            singleton.SetValue(null, owner);
+            FieldInfo sceneLoader = ownerType.GetField("loadScene",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(sceneLoader, Is.Not.Null,
+                "Owner needs a narrow scene-load seam until Task 6 adds the scene.");
+            string requestedScene = null;
+            sceneLoader.SetValue(owner, (Action<string>)(sceneName =>
+            {
+                requestedScene = sceneName;
+                Assert.That(roomTransport.Disposed, Is.True);
+                Assert.That(manager.ShutdownInProgress, Is.True);
+                Assert.That(singleton.GetValue(null), Is.Null);
+            }));
+
+            InvokeOwner<object>(owner, "ReturnToMainMenu");
+
+            Assert.That(requestedScene, Is.EqualTo("UA Main Menu"));
+            Assert.That(GetField<UANetworkRoomSession>(owner, "roomSession"),
+                Is.Null);
+            yield return null;
+            yield return null;
+            Assert.That(owner == null, Is.True);
+            Assert.That(manager.IsListening, Is.False);
         }
 
         [Test]
@@ -856,6 +1011,22 @@ namespace FYP.UA.Networking.Tests
             return value;
         }
 
+        private Component CreateOwner(string name)
+        {
+            return Track(new GameObject(name)).AddComponent(Type.GetType(
+                "UANetworkBootstrapRuntimeOwner, Assembly-CSharp", true));
+        }
+
+        private static T InvokeOwner<T>(Component owner, string method,
+            params object[] arguments)
+        {
+            MethodInfo target = owner.GetType().GetMethod(method,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(target, Is.Not.Null, method);
+            object result = target.Invoke(owner, arguments);
+            return result == null ? default : (T)result;
+        }
+
         private static Button ButtonChild(GameObject parent, string name)
         {
             GameObject child = new GameObject(name, typeof(RectTransform),
@@ -1161,6 +1332,7 @@ namespace FYP.UA.Networking.Tests
             public List<string> SceneLoads { get; } = new List<string>();
             public bool RoomSendSucceeds { get; set; } = true;
             public bool SceneLoadSucceeds { get; set; } = true;
+            public bool Disposed { get; private set; }
             public Action<UARoomMessage> BeforeRoomSend { get; set; }
 
             public event Action<ulong> ClientConnected;
@@ -1219,7 +1391,7 @@ namespace FYP.UA.Networking.Tests
                 ClientDisconnected?.Invoke(clientId);
             public void ReceiveRoom(ulong clientId, UARoomMessage message) =>
                 RoomMessageReceived?.Invoke(clientId, message);
-            public void Dispose() { }
+            public void Dispose() => Disposed = true;
         }
 
         private readonly struct RoomDelivery

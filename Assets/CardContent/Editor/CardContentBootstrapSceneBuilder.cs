@@ -30,6 +30,7 @@ namespace FYP.CardContent.Editor
             serialized.FindProperty("nextScene").stringValue =
                 CardDownloadView.NextSceneName;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            ApplyEnglishCopy(scene);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException(
@@ -40,6 +41,47 @@ namespace FYP.CardContent.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("Card Content Bootstrap scene and Build Settings built.");
+        }
+
+        private static void ApplyEnglishCopy(Scene scene)
+        {
+            foreach (TMP_Text text in scene.GetRootGameObjects()
+                         .SelectMany(root => root.GetComponentsInChildren<
+                             TMP_Text>(true)))
+            {
+                string translated = TranslateBootstrapCopy(text.text);
+                if (translated != null)
+                    text.text = translated;
+            }
+            foreach (Text text in scene.GetRootGameObjects()
+                         .SelectMany(root => root.GetComponentsInChildren<Text>(
+                             true)))
+            {
+                string translated = TranslateBootstrapCopy(text.text);
+                if (translated != null)
+                    text.text = translated;
+            }
+        }
+
+        private static string TranslateBootstrapCopy(string value)
+        {
+            switch (value)
+            {
+                case "Checking Card Image Resources...":
+                    return "Checking card image resources...";
+                case "Content Preparing":
+                    return "Content preparing";
+                case "退出":
+                    return "Exit";
+                case "重试":
+                    return "Retry";
+                case "确认下载":
+                    return "Confirm download";
+                case "检测到移动网络，是否继续下载卡图？":
+                    return "Mobile data detected. Continue downloading card content?";
+                default:
+                    return null;
+            }
         }
 
         public static void BuildTwiceAndValidate()

@@ -42,7 +42,7 @@ public class UAActionExecutor : MonoBehaviour
         {
             Debug.Log($"[UAActionExecutor] 触发多选项: {rule.RuleId}");
             UAOptionSelectionModalUI.Instance.Open(
-                rule.DisplayText,
+                "Choose an effect",
                 rule.ChoiceOptions,
                 (chosenOptionRule) =>
                 {
@@ -108,10 +108,10 @@ public class UAActionExecutor : MonoBehaviour
         {
             UACardSelectionRequest request = new UACardSelectionRequest
             {
-                Title = "选择目标",
-                Description = $"请选择 {targetRule.Amount} 张卡牌",
-                ConfirmText = "确认",
-                CancelText = "取消",
+                Title = "Choose a target",
+                Description = $"Choose {targetRule.Amount} card(s)",
+                ConfirmText = "Confirm selection",
+                CancelText = "Cancel",
                 MinSelectCount = targetRule.Optional ? 0 : targetRule.Amount,
                 MaxSelectCount = targetRule.Amount,
                 AllowCancel = targetRule.Optional,
@@ -264,10 +264,10 @@ public class UAActionExecutor : MonoBehaviour
 
         UACardSelectionRequest request = new UACardSelectionRequest
         {
-            Title = "丢弃手牌",
-            Description = $"请选择 {amount} 张手牌送入场外(墓地)。",
-            ConfirmText = "丢弃",
-            CancelText = "取消",
+            Title = "Discard cards",
+            Description = $"Choose {amount} card(s) to move to the sideline",
+            ConfirmText = "Discard",
+            CancelText = "Cancel",
             MinSelectCount = amount,
             MaxSelectCount = amount,
             Cards = handCards,
@@ -360,11 +360,11 @@ public class UAActionExecutor : MonoBehaviour
         UATopDeckSelectionRequest request =
             new UATopDeckSelectionRequest
             {
-                Title = "山札の上を見る",
+                Title = "Choose cards from the top of the deck",
                 Description =
-                    $"場外に置くカードを0～{maxOutsideCount}枚選ぶ",
-                ConfirmText = "場外を決定",
-                CancelText = "キャンセル",
+                    $"Choose up to {maxOutsideCount} card(s) for the removal area",
+                ConfirmText = "Confirm selection",
+                CancelText = "Cancel",
                 MinSelectCount = 0,
                 MaxSelectCount = maxOutsideCount,
                 AllowCancel = false,
@@ -425,11 +425,11 @@ public class UAActionExecutor : MonoBehaviour
         UATopDeckSelectionRequest request =
             new UATopDeckSelectionRequest
             {
-                Title = "山札の上を並べ替える",
+                Title = "Order cards on top of the deck",
                 Description =
-                    "山札の上から順にカードを選ぶ。1が一番上。",
-                ConfirmText = "順番を決定",
-                CancelText = "キャンセル",
+                    "Select cards in top-to-bottom order",
+                ConfirmText = "Confirm order",
+                CancelText = "Cancel",
                 MinSelectCount = remainingCards.Count,
                 MaxSelectCount = remainingCards.Count,
                 AllowCancel = false,
@@ -571,11 +571,11 @@ public class UAActionExecutor : MonoBehaviour
         UATopDeckSelectionRequest request =
             new UATopDeckSelectionRequest
             {
-                Title = $"山札を{action.Amount}枚見る",
+                Title = $"Look at the top {action.Amount} cards of the deck",
                 Description =
-                    "「零号機」か「初号機」を含むキャラカードを1枚まで手札に加える。",
-                ConfirmText = "決定",
-                CancelText = "",
+                    $"Choose up to {Mathf.Max(0, action.Value)} matching card(s) to add to your hand",
+                ConfirmText = "Confirm selection",
+                CancelText = "Cancel",
                 MinSelectCount = 0,
                 MaxSelectCount =
                     Mathf.Clamp(action.Value, 0, viewedCards.Count),
@@ -725,11 +725,11 @@ public class UAActionExecutor : MonoBehaviour
         UATopDeckSelectionRequest request =
             new UATopDeckSelectionRequest
             {
-                Title = "山札の下に置く順番",
+                Title = "Order cards on the bottom of the deck",
                 Description =
-                    "山札の上に近い順に選ぶ。1が最初に引くカード。",
-                ConfirmText = "決定",
-                CancelText = "",
+                    "Select cards in top-to-bottom order",
+                ConfirmText = "Confirm order",
+                CancelText = "Cancel",
                 MinSelectCount = orderableCards.Count,
                 MaxSelectCount = orderableCards.Count,
                 AllowCancel = false,

@@ -66,7 +66,7 @@ namespace FYP.UA.EditorTests
                 .Select(text => text.text)).ToArray();
             foreach (string expected in new[]
             {
-                "Network lobby", "Choose deck · Connect · Ready", "Deck",
+                "Network lobby", "Choose deck · connect · ready", "Deck",
                 "IP address", "Port", "Host", "Join", "Room status",
                 "Ready", "Back"
             })
@@ -226,7 +226,7 @@ namespace FYP.UA.EditorTests
             Transform nextPhase = allTransforms.Single(item =>
                 item.name == "Switch Phase Button");
             Assert.That(nextPhase.GetComponentInChildren<TextMeshProUGUI>(
-                true).text, Is.EqualTo("Next Phase"));
+                true).text, Is.EqualTo("Next phase"));
         }
 
         [Test]

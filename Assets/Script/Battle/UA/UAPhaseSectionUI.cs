@@ -68,11 +68,11 @@ public class UAPhaseSectionUI : MonoBehaviour
                 FindFirstObjectByType<Canvas>();
             Transform host = canvas != null ? canvas.transform : transform;
             phaseConfirmationDialog = UAYesNoConfirmationDialog.Create(
-                host, "Phase Advance Confirmation");
+                host, "Phase advance confirmation");
         }
 
         phaseConfirmationDialog.Show(
-            "Phase Confirmation", "Proceed to the next phase?", "Yes", "No",
+            "Phase confirmation", "Proceed to the next phase?", "Yes", "No",
             AdvanceConfirmed, null);
     }
 

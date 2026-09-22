@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using FYP.CardContent.Editor;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace FYP.UA.Tests.EditMode
+{
+    public sealed class UAEnglishUiAuditTests
+    {
+        private const string BattleEffectBodyPath =
+            "Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText";
+        private const string DeckEffectBodyPath =
+            "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
+
+        [Test]
+        public void AllRuntimeSceneUiCopyIsEnglishExceptBigImageEffectBody()
+        {
+            foreach (string path in CardContentBuildSceneOrder.Paths)
+            {
+                Scene scene = EditorSceneManager.OpenScene(path,
+                    OpenSceneMode.Single);
+                foreach (UiString uiString in UiStrings(scene))
+                    Assert.That(uiString.Value, Does.Not.Match(
+                        "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
+                        path + ": " + uiString.Path + ": " + uiString.Value);
+            }
+        }
+
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath,
+            BattleEffectBodyPath, "UABattleDetailPanel", "effectText")]
+        [TestCase(CardContentBuildSceneOrder.DeckBuilderScenePath,
+            DeckEffectBodyPath, "UADeckBuilderUI", "cardEffectText")]
+        public void JapaneseEffectCopyIsBoundToExactDetailBodyOnly(
+            string scenePath, string bodyPath, string ownerType,
+            string fieldName)
+        {
+            Scene scene = EditorSceneManager.OpenScene(scenePath,
+                OpenSceneMode.Single);
+            Transform[] transforms = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .ToArray();
+            TMP_Text[] bodies = transforms
+                .Where(item => UiHierarchyPath(item) == bodyPath)
+                .Select(item => item.GetComponent<TMP_Text>())
+                .Where(item => item != null)
+                .ToArray();
+            Assert.That(bodies, Has.Length.EqualTo(1), scenePath);
+            MonoBehaviour[] owners = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true))
+                .Where(item => item != null && item.GetType().Name == ownerType)
+                .ToArray();
+            Assert.That(owners, Has.Length.EqualTo(1), scenePath);
+            FieldInfo field = owners[0].GetType().GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            Assert.That(field.GetValue(owners[0]), Is.SameAs(bodies[0]));
+            Assert.That(bodyPath, Does.Not.Contain("Selection"));
+            Assert.That(bodyPath, Does.Not.Contain("Status"));
+        }
+
+        [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Confirm download")]
+        [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Checking card image resources...")]
+        [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "Deck builder")]
+        [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "LAN TCG simulator")]
+        [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Network lobby")]
+        [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Choose deck · connect · ready")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "AP draw")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Skip block")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Opponent AP 0/0")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Next phase")]
+        [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck count:")]
+        [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck name")]
+        [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Card type")]
+        [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Search...")]
+        public void FixedSceneOwnedCopyExistsInSentenceCase(string path,
+            string label)
+        {
+            Scene scene = EditorSceneManager.OpenScene(path,
+                OpenSceneMode.Single);
+            Assert.That(UiStrings(scene).Select(item => item.Value),
+                Does.Contain(label), path);
+            Assert.That(StartsWithUppercaseLetter(label), Is.True, label);
+            Assert.That(HasOrdinarySecondCapital(label), Is.False, label);
+        }
+
+        [TestCase("Network Lobby", true)]
+        [TestCase("Deck Builder", true)]
+        [TestCase("Card Type", true)]
+        [TestCase("Current Bundle", true)]
+        [TestCase("UA room code", false)]
+        [TestCase("LAN TCG simulator", false)]
+        [TestCase("Opponent AP", false)]
+        public void SceneOwnedLabelsUseEnglishSentenceCase(string label,
+            bool hasOrdinarySecondCapital)
+        {
+            Assert.That(HasOrdinarySecondCapital(label),
+                Is.EqualTo(hasOrdinarySecondCapital), label);
+        }
+
+        private static IEnumerable<UiString> UiStrings(Scene scene)
+        {
+            foreach (Transform transform in scene.GetRootGameObjects()
+                         .SelectMany(root => root.GetComponentsInChildren<
+                             Transform>(true)))
+            {
+                string path = UiHierarchyPath(transform);
+                if (scene.path == CardContentBuildSceneOrder.BattleScenePath &&
+                        path == BattleEffectBodyPath ||
+                    scene.path == CardContentBuildSceneOrder.DeckBuilderScenePath &&
+                        path == DeckEffectBodyPath)
+                    continue;
+                TMP_Text tmp = transform.GetComponent<TMP_Text>();
+                if (tmp != null)
+                    yield return new UiString(path, tmp.text);
+                Text text = transform.GetComponent<Text>();
+                if (text != null)
+                    yield return new UiString(path, text.text);
+                InputField input = transform.GetComponent<InputField>();
+                if (input?.placeholder is Text placeholder)
+                    yield return new UiString(path + "/Placeholder",
+                        placeholder.text);
+                TMP_InputField tmpInput =
+                    transform.GetComponent<TMP_InputField>();
+                if (tmpInput?.placeholder is TMP_Text tmpPlaceholder)
+                    yield return new UiString(path + "/Placeholder",
+                        tmpPlaceholder.text);
+                TMP_Dropdown dropdown = transform.GetComponent<TMP_Dropdown>();
+                if (dropdown != null)
+                    foreach (TMP_Dropdown.OptionData option in dropdown.options)
+                        yield return new UiString(path + "/Option",
+                            option.text);
+            }
+        }
+
+        private static bool HasOrdinarySecondCapital(string value) =>
+            Regex.IsMatch(value ?? string.Empty,
+                "\\b(?!IP\\b|LAN\\b|AP\\b|BP\\b|UA\\b|TCG\\b)[A-Z][a-z]+\\b.*\\b[A-Z][a-z]+\\b");
+
+        private static bool StartsWithUppercaseLetter(string value)
+        {
+            Match first = Regex.Match(value ?? string.Empty, "[A-Za-z]");
+            return first.Success && char.IsUpper(first.Value[0]);
+        }
+
+        private static string UiHierarchyPath(Transform transform)
+        {
+            var parts = new Stack<string>();
+            for (Transform current = transform; current != null;
+                 current = current.parent)
+                parts.Push(current.name);
+            return string.Join("/", parts);
+        }
+
+        private readonly struct UiString
+        {
+            public UiString(string path, string value)
+            {
+                Path = path;
+                Value = value;
+            }
+
+            public string Path { get; }
+            public string Value { get; }
+        }
+    }
+}

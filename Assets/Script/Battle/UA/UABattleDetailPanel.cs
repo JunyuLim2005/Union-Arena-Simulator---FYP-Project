@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class UABattleDetailPanel : BaseBattleDetailPanel<UACardTemplate>
 {
-    // UA×¨ÓÃµÄµ¥Àı
+    // UAä¸“ç”¨çš„å•ä¾‹
     public static UABattleDetailPanel Instance { get; private set; }
 
     private void Awake()
@@ -17,7 +17,7 @@ public class UABattleDetailPanel : BaseBattleDetailPanel<UACardTemplate>
     {
         if (effectText != null)
         {
-            // 1. ¡¾·ÅÆú·´Éä£¬»Ø¹é×îÎÈ¹ÌµÄÖ±½Ó¶ÁÈ¡¡¿£ºÒ»ÌõÒ»Ìõ¼ì²é£¬¾ø²»Â©µô
+            // 1. ã€æ”¾å¼ƒåå°„ï¼Œå›å½’æœ€ç¨³å›ºçš„ç›´æ¥è¯»å–ã€‘ï¼šä¸€æ¡ä¸€æ¡æ£€æŸ¥ï¼Œç»ä¸æ¼æ‰
             string fullEffect = "";
 
             if (!string.IsNullOrEmpty(data.EffectText1)) fullEffect += data.EffectText1 + "\n";
@@ -31,31 +31,31 @@ public class UABattleDetailPanel : BaseBattleDetailPanel<UACardTemplate>
             if (!string.IsNullOrEmpty(data.EffectText9)) fullEffect += data.EffectText9 + "\n";
             if (!string.IsNullOrEmpty(data.EffectText10)) fullEffect += data.EffectText10 + "\n";
 
-            // 2. Æ´½Ó Trigger Ğ§¹û
+            // 2. æ‹¼æ¥ Trigger æ•ˆæœ
             if (!string.IsNullOrEmpty(data.TriggerEffect))
             {
                 fullEffect += "\n[Trigger] " + data.TriggerEffect;
             }
 
-            // ÇåÀíÄ©Î²¶àÓàµÄ¿ÕĞĞ
+            // æ¸…ç†æœ«å°¾å¤šä½™çš„ç©ºè¡Œ
             fullEffect = fullEffect.TrimEnd();
 
-            // 3. Õ¹ÏÖ×îÖÕ×é×°µÄÎÄ±¾Êı¾İ
-            effectText.text = $"<b>¡¾{data.Name}¡¿</b>\n" +
-                              $"BP: {data.BP} | ÄÜÁ¿ĞèÇó: {data.EnergyReq} | ÏûºÄ: {data.APConsumption}\n\n" +
-                              $"[Ğ§¹û]\n{fullEffect}";
+            // 3. å±•ç°æœ€ç»ˆç»„è£…çš„æ–‡æœ¬æ•°æ®
+            effectText.text = $"<b>{data.Name}</b>\n" +
+                              $"BP: {data.BP} | Energy requirement: {data.EnergyReq} | Cost: {data.APConsumption}\n\n" +
+                              $"[Effect]\n{fullEffect}";
 
-            // 4. Ç¿ÖÆ TextMeshPro Á¢¿ÌÖØĞÂ¼ÆËã×îĞÂ¸ß¶È
+            // 4. å¼ºåˆ¶ TextMeshPro ç«‹åˆ»é‡æ–°è®¡ç®—æœ€æ–°é«˜åº¦
             effectText.ForceMeshUpdate();
 
-            // 5. Ç¿ĞĞÈÃ¸¸ÎïÌå£¨Content£©ÖØĞÂÅÅ°æ£¬³Å¿ª¹ö¶¯ÇøÓò
+            // 5. å¼ºè¡Œè®©çˆ¶ç‰©ä½“ï¼ˆContentï¼‰é‡æ–°æ’ç‰ˆï¼Œæ’‘å¼€æ»šåŠ¨åŒºåŸŸ
             RectTransform contentRT = effectText.transform.parent as RectTransform;
             if (contentRT != null)
             {
                 UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(effectText.rectTransform);
                 UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(contentRT);
 
-                // Ã¿´ÎÇĞ»»ĞÂ¿¨ÅÆ£¬¹ö¶¯Ìõ×Ô¶¯ÖØÖÃ»Øµ½×î¶¥¶Ë
+                // æ¯æ¬¡åˆ‡æ¢æ–°å¡ç‰Œï¼Œæ»šåŠ¨æ¡è‡ªåŠ¨é‡ç½®å›åˆ°æœ€é¡¶ç«¯
                 contentRT.anchoredPosition = new Vector2(contentRT.anchoredPosition.x, 0);
             }
         }

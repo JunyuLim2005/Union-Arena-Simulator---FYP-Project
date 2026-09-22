@@ -589,10 +589,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         if (raidCandidates.Any(candidate => candidate.TargetId != null))
             options.Add(new UAEffectOptionSelectionItem("raid", "RAID"));
         if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.AddToHand))
-            options.Add(new UAEffectOptionSelectionItem("hand", "加入手牌"));
+            options.Add(new UAEffectOptionSelectionItem("hand", "Add to hand"));
         if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.SendToSideline))
-            options.Add(new UAEffectOptionSelectionItem("sideline", "不发动触发，送入场外"));
-        OpenRaidOptions("选择 RAID Trigger 效果", options, choice =>
+            options.Add(new UAEffectOptionSelectionItem("sideline",
+                "Skip trigger and move to sideline"));
+        OpenRaidOptions("Choose Raid trigger effect", options, choice =>
         {
             if (choice == "raid")
                 PresentRaidBodies();
@@ -604,7 +605,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private void PresentRaidBodies()
     {
-        OpenRaidCards("选择 RAID 的基础角色", raidCandidates
+        OpenRaidCards("Choose Raid base character", raidCandidates
             .Where(candidate => candidate.TargetId != null)
             .Select(candidate => candidate.TargetId), body =>
         {
@@ -620,9 +621,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             var options = new List<UAEffectOptionSelectionItem>();
             if (raidCandidates.Any(candidate => candidate.TargetId == body &&
                 candidate.Choice == RaidTriggerChoice.PerformRaidStay))
-                options.Add(new UAEffectOptionSelectionItem("stay", "留在能量线"));
-            options.Add(new UAEffectOptionSelectionItem("move", "移到前线"));
-            OpenRaidOptions("选择 RAID 后的位置", options, choice =>
+                options.Add(new UAEffectOptionSelectionItem("stay",
+                    "Stay on the energy line"));
+            options.Add(new UAEffectOptionSelectionItem("move",
+                "Move to the front line"));
+            OpenRaidOptions("Choose a position after Raid", options, choice =>
             {
                 selectedRaidMove = choice == "move";
                 if (selectedRaidMove == false)
@@ -647,7 +650,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 selectedRaidBody, null);
             return;
         }
-        OpenRaidCards("选择送入移除区的前线角色", moves
+        OpenRaidCards("Choose a front line character for the removal area", moves
             .Where(candidate => candidate.ReplacementId != null)
             .Select(candidate => candidate.ReplacementId), replacement =>
                 SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
@@ -753,7 +756,9 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                     EffectSessionKind.LifeTriggerOrder.ToString(),
             candidates.Select(candidate =>
                 new UAEffectCardCandidate(candidate.Token,
-                    candidate.DefinitionId, candidate.DisplayText)));
+                    candidate.DefinitionId, candidate.DisplayText)),
+            BuildCardDescription(currentSession),
+            BuildCardConfirmText(currentSession), "Cancel");
         cardSelectionView?.Open(request,
             tokens => SubmitCardViewSelection(request.SessionId,
                 presentationVersion, tokens),
@@ -812,13 +817,30 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
         session.RuleId == Eva085OptionRule
-            ? "Choose EVA-1-085 Effect"
-            : "选择效果";
+            ? "Choose EVA-1-085 effect"
+            : "Choose an effect";
 
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
-        session.RuleId == AttackEndSourceRule
-            ? "Choose an Attack End Effect"
-            : session.StepId;
+        session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
+        session.StepId == "target" ? "Choose a target" :
+        session.StepId == "discard" ? "Discard cards" :
+        session.StepId == "outside" ? "Choose cards from the top of the deck" :
+        session.StepId == "top" ? "Order cards on top of the deck" :
+        string.IsNullOrEmpty(session.StepId) ? "Choose cards" :
+        char.ToUpperInvariant(session.StepId[0]) + session.StepId.Substring(1);
+
+    private static string BuildCardDescription(EffectSessionSnapshot session) =>
+        session.StepId == "discard"
+            ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
+        session.StepId == "outside"
+            ? $"Choose up to {session.MaximumSelections} card(s) for the removal area" :
+        session.StepId == "top" ? "Select cards in top-to-bottom order" :
+        $"Choose {session.MaximumSelections} card(s)";
+
+    private static string BuildCardConfirmText(EffectSessionSnapshot session) =>
+        session.StepId == "discard" ? "Discard" :
+        session.StepId == "top" ? "Confirm order" :
+        "Confirm selection";
 
     private void ReconcileAttackEndDialog()
     {
@@ -865,7 +887,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
         string sessionId = currentSession.Id;
         string token = candidates[0].Token;
-        attackEndDialog.Show("Attack End Effect", "Activate this effect?",
+        attackEndDialog.Show("Attack end effect", "Activate this effect?",
             "Yes", "No",
             () => ResolveAttackEndDialog(sessionId, token,
                 presentationVersion, true),
@@ -918,8 +940,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             if (candidate.DefinitionId == "move" ||
                 candidate.DisplayText == "move")
             {
-                return "Effect 2: Move a character between the Front Line " +
-                    "and Energy Line.";
+                return "Effect 2: Move a character between the front line " +
+                    "and energy line.";
             }
         }
 

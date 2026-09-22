@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 {
-    [Header("UA 专属筛选 UI")]
+    [Header("UA filters")]
     public TMP_Dropdown typeDropdown;
     public TMP_Dropdown colorDropdown;
     public TMP_Dropdown energyDropdown;
@@ -17,8 +17,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     public UADeckManager deckManager;
 
-    [Header("存档UI")]
-    public TMP_InputField deckNameInput;   // 输入卡组名
+    [Header("Saved decks")]
+    public TMP_InputField deckNameInput;
     public Button saveDeckButton;
     public Button deleteDeckButton;
     public TMP_Dropdown savedDecksDropdown;
@@ -68,8 +68,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         // 2. 【核心合并】：组合卡牌基础信息（名字、BP、能量需求、AP消耗）与上面拼好的效果
         // 这样组卡界面的大图文本框就会和战斗面板长得一模一样了！
         string finalDisplay = $"<b>【{data.Name}】</b>\n" +
-                              $"BP: {data.BP} | 能量需求: {data.EnergyReq} | 消耗: {data.APConsumption}\n\n" +
-                              $"[效果]\n{fullEffect}";
+                              $"BP: {data.BP} | Energy requirement: {data.EnergyReq} | Cost: {data.APConsumption}\n\n" +
+                              $"[Effect]\n{fullEffect}";
 
         return finalDisplay;
     }
@@ -92,9 +92,12 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
         string realTrigger = selTrigger.Contains("(") ? selTrigger.Split('(')[0].Trim() : selTrigger;
         string realType = selType.Contains("(") ? selType.Split('(')[0].Trim() : selType;
+        string triggerToken = TriggerDataToken(realTrigger);
+        string typeToken = CardTypeDataToken(realType);
+        string colorToken = ColorDataToken(selColor);
 
         bool matchSearch = string.IsNullOrEmpty(searchKeyword) || (cardData.Name != null && cardData.Name.ToLower().Contains(searchKeyword));
-        bool matchType = selType == "All" || (cardData.CardType != null && cardData.CardType.Contains(realType));
+        bool matchType = selType == "All" || (cardData.CardType != null && cardData.CardType.Contains(typeToken));
         bool matchSeries = selSeries == "All" || (cardData.Series != null && cardData.Series == selSeries);
         bool matchTrait = selTrait == "All" || (cardData.Traits != null && cardData.Traits.Contains(selTrait));
 
@@ -103,17 +106,69 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         string cardEnergyNum = new string(reqStr.Where(char.IsDigit).ToArray());
         string cardTotalCost = new string(reqStr.TakeWhile(char.IsDigit).ToArray());
         bool matchEnergy = selEnergy == "All" || cardTotalCost == selEnergy;
-        bool matchColor = selColor == "All" || cardColor.Contains(selColor);
+        bool matchColor = selColor == "All" || cardColor.Contains(colorToken);
         bool matchAP = selAP == "All" || cardData.APConsumption.ToString() == selAP;
 
         bool matchTrigger = true;
         if (selTrigger != "All")
         {
-            if (selTrigger == "无触发器" || selTrigger == "-") matchTrigger = string.IsNullOrEmpty(cardData.TriggerEffect) || cardData.TriggerEffect == "-";
-            else matchTrigger = !string.IsNullOrEmpty(cardData.TriggerEffect) && cardData.TriggerEffect.Contains(realTrigger);
+            if (selTrigger == "None" || selTrigger == "No trigger" || selTrigger == "-") matchTrigger = string.IsNullOrEmpty(cardData.TriggerEffect) || cardData.TriggerEffect == "-";
+            else matchTrigger = !string.IsNullOrEmpty(cardData.TriggerEffect) && cardData.TriggerEffect.Contains(triggerToken);
         }
 
         return matchSearch && matchType && matchColor && matchEnergy && matchAP && matchTrigger && matchSeries && matchTrait;
+    }
+
+    private static string CardTypeDataToken(string value)
+    {
+        switch (value)
+        {
+            case "Character": return "キャラクター";
+            case "Field": return "フィールド";
+            case "Event": return "イベント";
+            case "Action point": return "アクションポイント";
+            default: return value;
+        }
+    }
+
+    private static string CardTypeDisplayName(string value)
+    {
+        switch (value)
+        {
+            case "キャラクター": return "Character";
+            case "フィールド": return "Field";
+            case "イベント": return "Event";
+            case "アクションポイント": return "Action point";
+            default: return value;
+        }
+    }
+
+    private static string ColorDataToken(string value)
+    {
+        switch (value)
+        {
+            case "Red": return "赤";
+            case "Blue": return "青";
+            case "Yellow": return "黄";
+            case "Purple": return "紫";
+            case "Green": return "緑";
+            default: return value;
+        }
+    }
+
+    private static string TriggerDataToken(string value)
+    {
+        switch (value)
+        {
+            case "Get": return "ゲット";
+            case "Draw": return "ドロー";
+            case "Color": return "カラー";
+            case "Raid": return "レイド";
+            case "Special": return "スペシャル";
+            case "Final": return "ファイナル";
+            case "Active": return "アクティブ";
+            default: return value;
+        }
     }
 
     private void InitDynamicDropdowns()
@@ -130,7 +185,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
                 allSeries.Add(data.Series.Trim());
 
             if (data != null && !string.IsNullOrEmpty(data.CardType) && data.CardType != "-")
-                allTypes.Add(data.CardType.Trim());
+                allTypes.Add(CardTypeDisplayName(data.CardType.Trim()));
 
             // 新增：只提取 EnergyReq 里的数字部分
             if (data != null && !string.IsNullOrEmpty(data.EnergyReq) && data.EnergyReq != "0")

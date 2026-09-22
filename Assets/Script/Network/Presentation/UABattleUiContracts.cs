@@ -40,10 +40,15 @@ public sealed class UAEffectCardSelectionRequest
     public UAEffectCardSelectionRequest(string sessionId, string title,
         int minimumSelections, int maximumSelections, bool allowCancel,
         bool showSelectionOrder,
-        IEnumerable<UAEffectCardCandidate> candidates)
+        IEnumerable<UAEffectCardCandidate> candidates,
+        string description = null, string confirmText = null,
+        string cancelText = null)
     {
         SessionId = sessionId;
         Title = title;
+        Description = description ?? string.Empty;
+        ConfirmText = confirmText ?? string.Empty;
+        CancelText = cancelText ?? string.Empty;
         MinimumSelections = minimumSelections;
         MaximumSelections = maximumSelections;
         AllowCancel = allowCancel;
@@ -54,6 +59,9 @@ public sealed class UAEffectCardSelectionRequest
 
     public string SessionId { get; }
     public string Title { get; }
+    public string Description { get; }
+    public string ConfirmText { get; }
+    public string CancelText { get; }
     public int MinimumSelections { get; }
     public int MaximumSelections { get; }
     public bool AllowCancel { get; }

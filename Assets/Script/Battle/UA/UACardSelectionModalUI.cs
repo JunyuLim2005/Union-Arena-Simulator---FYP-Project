@@ -395,15 +395,19 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (titleText != null)
             titleText.text = request.Title;
         if (descriptionText != null)
-            descriptionText.text = string.Empty;
+            descriptionText.text = request.Description;
         if (confirmButton != null)
             confirmButton.gameObject.SetActive(true);
         if (cancelButton != null)
             cancelButton.gameObject.SetActive(request.AllowCancel);
         if (confirmButtonText != null)
-            confirmButtonText.text = "Confirm";
+            confirmButtonText.text = string.IsNullOrEmpty(request.ConfirmText)
+                ? "Confirm"
+                : request.ConfirmText;
         if (cancelButtonText != null)
-            cancelButtonText.text = "Cancel";
+            cancelButtonText.text = string.IsNullOrEmpty(request.CancelText)
+                ? "Cancel"
+                : request.CancelText;
         foreach (UAEffectCardCandidate candidate in request.Candidates)
         {
             UACardTemplate card = string.IsNullOrWhiteSpace(

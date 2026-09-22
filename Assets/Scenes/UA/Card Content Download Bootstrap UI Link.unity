@@ -157,7 +157,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Checking Card Image Resources...
+  m_text: Checking card image resources...
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
@@ -313,7 +313,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u9000\u51FA"
+  m_text: Exit
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
@@ -1025,7 +1025,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u91CD\u8BD5"
+  m_text: Retry
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
@@ -1618,7 +1618,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u786E\u8BA4\u4E0B\u8F7D"
+  m_text: Confirm download
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
@@ -1755,7 +1755,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Content Preparing
+  m_text: Content preparing
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
@@ -2416,7 +2416,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u68C0\u6D4B\u5230\u79FB\u52A8\u7F51\u7EDC\uFF0C\u662F\u5426\u7EE7\u7EED\u4E0B\u8F7D\u5361\u56FE\uFF1F"
+  m_text: Mobile data detected. Continue downloading card content?
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}
   m_sharedMaterial: {fileID: -8295115270174231233, guid: 82b97626a3739704fb766a8c6631de5e, type: 2}

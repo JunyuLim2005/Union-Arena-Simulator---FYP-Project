@@ -150,7 +150,8 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
             .FindFirstObjectByType<UAInMemoryMatchHost>();
         if (presenter == null || adapter == null || effect == null)
         {
-            bootstrapUI.ShowStatus("比赛场景网络接线不完整，对局结束。");
+            bootstrapUI.ShowStatus(
+                "Battle scene network wiring is incomplete. Match ended.");
             return;
         }
         battleBinding = new UANetworkBattleBinding(roomSession.Coordinator,

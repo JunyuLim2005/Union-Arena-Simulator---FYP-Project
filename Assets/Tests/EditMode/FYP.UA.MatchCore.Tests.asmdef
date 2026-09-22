@@ -1,7 +1,12 @@
 {
   "name": "FYP.UA.MatchCore.Tests",
   "rootNamespace": "FYP.UA.MatchCore.Tests",
-  "references": ["FYP.UA.MatchCore"],
+  "references": [
+    "FYP.UA.MatchCore",
+    "FYP.CardContent.Editor",
+    "Unity.TextMeshPro",
+    "Unity.ugui"
+  ],
   "optionalUnityReferences": ["TestAssemblies"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false

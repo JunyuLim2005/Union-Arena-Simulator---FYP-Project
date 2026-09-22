@@ -48,6 +48,40 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void BigCardDetailsKeepOfficialJapaneseEffectUnderEnglishHeading()
+        {
+            Type cardType = Type.GetType("UACardTemplate, Assembly-CSharp", true);
+            object card = Activator.CreateInstance(cardType);
+            cardType.GetField("Name").SetValue(card, "Test card");
+            cardType.GetField("EnergyReq").SetValue(card, "1");
+            cardType.GetField("EffectText1").SetValue(card,
+                "攻撃時にカードを引く");
+            GameObject battleRoot = Track(new GameObject("battle-detail"));
+            Type battleType = Type.GetType(
+                "UABattleDetailPanel, Assembly-CSharp", true);
+            Component battle = battleRoot.AddComponent(battleType);
+            TextMeshProUGUI battleBody = Track(new GameObject("effect-body",
+                typeof(RectTransform), typeof(TextMeshProUGUI)))
+                .GetComponent<TextMeshProUGUI>();
+            battleType.GetField("effectText").SetValue(battle, battleBody);
+            battleType.GetMethod("UpdateTextDisplay",
+                BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(battle, new object[] { card });
+            Assert.That(battleBody.text, Does.Contain("[Effect]\n攻撃時にカードを引く"));
+            Assert.That(battleBody.text, Does.Contain("Energy requirement: 1"));
+
+            Type deckType = Type.GetType("UADeckBuilderUI, Assembly-CSharp", true);
+            Component deck = Track(new GameObject("deck-detail"))
+                .AddComponent(deckType);
+            string deckBody = (string)deckType
+                .GetMethod("GetFormattedEffect",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(deck, new object[] { card });
+            Assert.That(deckBody, Does.Contain("[Effect]\n攻撃時にカードを引く"));
+            Assert.That(deckBody, Does.Contain("Energy requirement: 1"));
+        }
+
+        [Test]
         public void YesNoDialogInvokesOnlyTheChosenCallbackAndCloses()
         {
             GameObject host = Track(new GameObject("dialog-host",
@@ -57,7 +91,7 @@ namespace FYP.UA.Networking.Tests
             int yesCount = 0;
             int noCount = 0;
 
-            dialog.Show("阶段确认", "是否前往下一个阶段？", "是", "否",
+            dialog.Show("Phase confirmation", "Proceed to the next phase?", "Yes", "No",
                 () => yesCount++, () => noCount++);
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
 
@@ -65,7 +99,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(noCount, Is.Zero);
             Assert.That(dialog.gameObject.activeSelf, Is.False);
 
-            dialog.Show("阶段确认", "是否前往下一个阶段？", "是", "否",
+            dialog.Show("Phase confirmation", "Proceed to the next phase?", "Yes", "No",
                 () => yesCount++, () => noCount++);
             GetField<Button>(dialog, "noButton").onClick.Invoke();
 
@@ -385,7 +419,7 @@ namespace FYP.UA.Networking.Tests
                 UAPhase.Attack, new PlayerId(0),
                 attackStep: AttackStep.None));
 
-            Assert.That(fixture.Status.text, Does.StartWith("Attack Phase"));
+            Assert.That(fixture.Status.text, Does.StartWith("Attack phase"));
             Assert.That(fixture.Status.text, Does.Not.Contain("AttackEnd"));
         }
 
@@ -422,7 +456,7 @@ namespace FYP.UA.Networking.Tests
                 GetField<UAYesNoConfirmationDialog>(effect,
                     "attackEndDialog");
             Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
-                Is.EqualTo("Attack End Effect"));
+                Is.EqualTo("Attack end effect"));
             Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
                 Is.EqualTo("Activate this effect?"));
             Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
@@ -460,7 +494,7 @@ namespace FYP.UA.Networking.Tests
                 UAPhase.Attack, new PlayerId(0), effectSession: source,
                 attackStep: AttackStep.AttackEnd));
             Assert.That(cardView.Request.Title,
-                Is.EqualTo("Choose an Attack End Effect"));
+                Is.EqualTo("Choose an attack end effect"));
             Assert.That(dialog.gameObject.activeSelf, Is.False);
 
             SetAutoProperty(activation, "Owner", new PlayerId(1));
@@ -773,9 +807,11 @@ namespace FYP.UA.Networking.Tests
         {
             PresenterFixture fixture = CreatePresenterFixture();
 
-            fixture.Presenter.ShowConnectionStatus("正在重连…");
+            fixture.Presenter.ShowConnectionStatus(
+                "Connection interrupted — reconnecting");
 
-            Assert.That(fixture.Status.text, Does.Contain("正在重连"));
+            Assert.That(fixture.Status.text,
+                Is.EqualTo("Connection interrupted — reconnecting"));
         }
 
         [Test]
@@ -804,6 +840,16 @@ namespace FYP.UA.Networking.Tests
                 "mulliganKeepButton");
             Assert.That(redraw, Is.Not.Null);
             Assert.That(keep, Is.Not.Null);
+            Assert.That(dialog.GetComponentsInChildren<TMP_Text>(true)
+                .Single(text => text.name == "Title").text,
+                Is.EqualTo("Redraw opening hand?"));
+            Assert.That(dialog.GetComponentsInChildren<TMP_Text>(true)
+                .Single(text => text.name == "Description").text,
+                Is.EqualTo("Redraw seven cards"));
+            Assert.That(redraw.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Redraw"));
+            Assert.That(keep.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Keep"));
 
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
                 decision: new PendingDecisionSnapshot(
@@ -1081,7 +1127,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(legacyButton.gameObject.activeSelf, Is.False);
             Assert.That(dialog.gameObject.activeSelf, Is.True);
             Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
-                Is.EqualTo("AP Draw"));
+                Is.EqualTo("AP draw"));
             Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
                 Is.EqualTo("Pay 1 AP to draw 1 extra card?"));
             Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
@@ -1459,8 +1505,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(frontVisual.Find("Attachments/attachment-back"),
                 Is.Not.Null);
             Assert.That(fixture.LocalAp.text, Is.EqualTo("AP 2/5"));
-            Assert.That(fixture.LocalEnergy.text, Is.EqualTo("ENERGY: 5"));
-            Assert.That(fixture.OpponentAp.text, Is.EqualTo("对手 AP 1/4"));
+            Assert.That(fixture.LocalEnergy.text, Is.EqualTo("Energy: 5"));
+            Assert.That(fixture.OpponentAp.text,
+                Is.EqualTo("Opponent AP 1/4"));
             Assert.That(fixture.Status.text, Does.Contain("Attack"));
             Assert.That(fixture.Status.text, Does.Contain("Player 1"));
             Assert.That(fixture.Status.text, Does.Contain("ExtraDraw"));
@@ -1798,12 +1845,21 @@ namespace FYP.UA.Networking.Tests
                 ExecuteEvents.pointerClickHandler);
 
             Assert.That(commands, Is.Empty);
-            Assert.That(ActionButton(fixture.Presenter, "Inspect Under Cards")
-                .activeSelf, Is.True);
-            Assert.That(ActionButton(fixture.Presenter, "Activate Main")
-                .activeSelf, Is.True);
-            Assert.That(ActionButton(fixture.Presenter, "Attack").activeSelf,
-                Is.False);
+            GameObject inspect =
+                ActionButton(fixture.Presenter, "Inspect Under Cards");
+            GameObject activate =
+                ActionButton(fixture.Presenter, "Activate Main");
+            GameObject attack =
+                ActionButton(fixture.Presenter, "Attack");
+            Assert.That(inspect.activeSelf, Is.True);
+            Assert.That(activate.activeSelf, Is.True);
+            Assert.That(attack.activeSelf, Is.False);
+            Assert.That(inspect.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Inspect under cards"));
+            Assert.That(activate.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Activate main"));
+            Assert.That(attack.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Attack"));
             ActionButton(fixture.Presenter, "Activate Main")
                 .GetComponent<Button>().onClick.Invoke();
             Assert.That(commands.Single(), Is.TypeOf<ActivateMainCommand>());
@@ -2319,7 +2375,7 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
             SetField(fixture.Presenter, "inputAdapter", adapter);
             Button cancel = ButtonChild(fixture.Presenter.gameObject,
-                "Cancel Blocking");
+                "Cancel blocking");
             Text caption = TextChild(cancel.gameObject, "Label");
             SetField(fixture.Presenter, "passBlockButton", cancel);
             CardSnapshot active = Card("active", "DEF/ACTIVE", null, 1,
@@ -2356,7 +2412,7 @@ namespace FYP.UA.Networking.Tests
                 ?.enabled ?? false, Is.False);
             Assert.That(fieldVisual.GetComponent<CanvasGroup>().interactable,
                 Is.False);
-            Assert.That(caption.text, Is.EqualTo("Cancel Blocking"));
+            Assert.That(caption.text, Is.EqualTo("Cancel blocking"));
             Assert.That(cancel.interactable, Is.True);
             cancel.onClick.Invoke();
 
@@ -2483,7 +2539,7 @@ namespace FYP.UA.Networking.Tests
                     new EffectSessionCandidateSnapshot("b", null, null)),
                 attackStep: AttackStep.SelectingInitialLife));
             Assert.That(fixture.Status.text,
-                Does.Contain("Choose 2 Life Cards"));
+                Does.Contain("Choose 2 life cards"));
 
             var expanding = new PendingAttackSnapshot(new PlayerId(0),
                 new PlayerId(1), "attacker", null, 0,
@@ -2497,7 +2553,7 @@ namespace FYP.UA.Networking.Tests
                     new EffectSessionCandidateSnapshot("b", null, null)),
                 attackStep: AttackStep.AdjustingImpactLife));
             Assert.That(fixture.Status.text,
-                Does.Contain("Choose 2 more Life Cards for Impact (3)"));
+                Does.Contain("Choose 2 more life cards for impact (3)"));
 
             var reducing = new PendingAttackSnapshot(new PlayerId(0),
                 new PlayerId(1), "attacker", null, 0,
@@ -2510,7 +2566,7 @@ namespace FYP.UA.Networking.Tests
                     new EffectSessionCandidateSnapshot("a", null, null)),
                 attackStep: AttackStep.AdjustingImpactLife));
             Assert.That(fixture.Status.text, Does.Contain(
-                "Choose 1 of the previously selected Life Cards for Impact (1)"));
+                "Choose 1 of the previously selected life cards for impact (1)"));
         }
 
         [Test]
@@ -2793,8 +2849,15 @@ namespace FYP.UA.Networking.Tests
         {
             RaidPresenterFixture ui = CreateRaidWizardFixture(false, 0);
             Assert.That(ui.OptionView.Request, Is.Not.Null);
+            Assert.That(ui.OptionView.Request.Title,
+                Is.EqualTo("Choose Raid trigger effect"));
             Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
-                Is.EqualTo(new[] { "RAID", "加入手牌", "不发动触发，送入场外" }));
+                Is.EqualTo(new[]
+                {
+                    "RAID",
+                    "Add to hand",
+                    "Skip trigger and move to sideline"
+                }));
             Assert.That(ui.CardView.Request, Is.Null);
             Assert.That(ui.SessionRoot.activeSelf, Is.False);
             Assert.That(ui.CandidateRoot.childCount, Is.Zero);
@@ -2808,7 +2871,11 @@ namespace FYP.UA.Networking.Tests
                 RaidToken(RaidTriggerChoice.SendToSideline)));
             Assert.That(ui.OptionView.Request, Is.Not.Null);
             Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
-                Is.EqualTo(new[] { "加入手牌", "不发动触发，送入场外" }));
+                Is.EqualTo(new[]
+                {
+                    "Add to hand",
+                    "Skip trigger and move to sideline"
+                }));
         }
 
         [TestCase(false, false, 0)]
@@ -2821,6 +2888,8 @@ namespace FYP.UA.Networking.Tests
             RaidPresenterFixture ui = CreateRaidWizardFixture(energyBody, frontCount);
             ui.OptionView.Choose("raid");
             Assert.That(ui.CardView.Request, Is.Not.Null);
+            Assert.That(ui.CardView.Request.Title,
+                Is.EqualTo("Choose Raid base character"));
             Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
                 Is.EqualTo(new[] { "body" }));
             Assert.That(ui.CardView.Request.Candidates.Single().DefinitionId,
@@ -2831,13 +2900,22 @@ namespace FYP.UA.Networking.Tests
             if (energyBody)
             {
                 Assert.That(ui.Commands, Is.Empty);
+                Assert.That(ui.OptionView.Request.Title,
+                    Is.EqualTo("Choose a position after Raid"));
                 Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
-                    Is.EqualTo(new[] { "留在能量线", "移到前线" }));
+                    Is.EqualTo(new[]
+                    {
+                        "Stay on the energy line",
+                        "Move to the front line"
+                    }));
                 ui.OptionView.Choose(move ? "move" : "stay");
             }
             if (energyBody && move && frontCount == 4)
             {
                 Assert.That(ui.Commands, Is.Empty);
+                Assert.That(ui.CardView.Request.Title,
+                    Is.EqualTo(
+                        "Choose a front line character for the removal area"));
                 Assert.That(ui.CardView.Request.Candidates.Select(x => x.DefinitionId),
                     Is.EqualTo(Enumerable.Range(0, 4).Select(i => "DEF/FRONT-" + i)));
                 ui.CardView.Confirm(new[] { "replacement-2" });
@@ -3089,12 +3167,12 @@ namespace FYP.UA.Networking.Tests
             presenter.ApplySnapshot(session, new PlayerId(0));
 
             Assert.That(optionView.Request.Title,
-                Is.EqualTo("Choose EVA-1-085 Effect"));
+                Is.EqualTo("Choose EVA-1-085 effect"));
             Assert.That(optionView.Request.Options.Select(item => item.Text),
                 Is.EqualTo(new[]
                 {
                     "Effect 1: Give another character +1000 BP until end of turn.",
-                    "Effect 2: Move a character between the Front Line and Energy Line."
+                    "Effect 2: Move a character between the front line and energy line."
                 }));
             optionView.Choose("opaque-buff");
 
@@ -3187,6 +3265,45 @@ namespace FYP.UA.Networking.Tests
                 "Recovery must allow retrying a still-pending server session.");
             presenter.ApplySnapshot(null, new PlayerId(0));
             Assert.That(view.CloseCount, Is.EqualTo(1));
+        }
+
+        [TestCase("target", EffectChoiceKind.Cards, 1, 1,
+            "Choose a target", "Choose 1 card(s)", "Confirm selection")]
+        [TestCase("discard", EffectChoiceKind.Cards, 2, 2,
+            "Discard cards", "Choose 2 card(s) to move to the sideline",
+            "Discard")]
+        [TestCase("outside", EffectChoiceKind.Cards, 0, 2,
+            "Choose cards from the top of the deck",
+            "Choose up to 2 card(s) for the removal area",
+            "Confirm selection")]
+        [TestCase("top", EffectChoiceKind.OrderCards, 2, 2,
+            "Order cards on top of the deck",
+            "Select cards in top-to-bottom order", "Confirm order")]
+        public void CardEffectSelectionCopyUsesEnglishMatrixForKnownSteps(
+            string stepId, EffectChoiceKind choiceKind, int minimumSelections,
+            int maximumSelections, string title, string description,
+            string confirmText)
+        {
+            GameObject owner = Track(new GameObject(
+                "effect-card-copy-view"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectCardView();
+            SetField(presenter, "cardSelectionView", view);
+            EffectSessionSnapshot session = CreateCardSession(
+                "copy-" + stepId, EffectSessionKind.Generic, stepId,
+                choiceKind, false,
+                new EffectSessionCandidateSnapshot("card-a", "DEF/A", "A"),
+                new EffectSessionCandidateSnapshot("card-b", "DEF/B", "B"));
+            SetAutoProperty(session, "MinimumSelections", minimumSelections);
+            SetAutoProperty(session, "MaximumSelections", maximumSelections);
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(view.Request.Title, Is.EqualTo(title));
+            Assert.That(view.Request.Description, Is.EqualTo(description));
+            Assert.That(view.Request.ConfirmText, Is.EqualTo(confirmText));
+            Assert.That(view.Request.CancelText, Is.EqualTo("Cancel"));
         }
 
         [Test]
@@ -3336,19 +3453,31 @@ namespace FYP.UA.Networking.Tests
                 new object[] { "Player:graveyard", "Player Graveyard",
                     Array.Empty<string>() });
             IReadOnlyList<string> confirmedTokens = null;
-            var request = new UAEffectCardSelectionRequest("session", "Discard",
+            var request = new UAEffectCardSelectionRequest("session",
+                "Discard cards",
                 1, 1, false, false, new[]
                 {
                     new UAEffectCardCandidate(
                         "token", "DEF/MISSING", "Missing"),
                     new UAEffectCardCandidate(
                         "hidden-token", null, "Hidden")
-                });
+                },
+                description: "Choose 1 card(s) to move to the sideline",
+                confirmText: "Discard",
+                cancelText: "Cancel");
             view.Open(request, tokens => confirmedTokens = tokens, () => { });
 
             Assert.That(modalType.GetProperty("CurrentViewerKey")
                 .GetValue(modal), Is.Null,
                 "Forced selection must replace the ordinary viewer.");
+            Assert.That(GetField<TMP_Text>(modal, "titleText").text,
+                Is.EqualTo("Discard cards"));
+            Assert.That(GetField<TMP_Text>(modal, "descriptionText").text,
+                Is.EqualTo("Choose 1 card(s) to move to the sideline"));
+            Assert.That(GetField<TMP_Text>(modal, "confirmButtonText").text,
+                Is.EqualTo("Discard"));
+            Assert.That(GetField<TMP_Text>(modal, "cancelButtonText").text,
+                Is.EqualTo("Cancel"));
             Component[] options = modal.GetComponentsInChildren(optionType, true);
             Assert.That(options, Has.Length.EqualTo(2));
             foreach (Component option in options)
@@ -3805,7 +3934,7 @@ namespace FYP.UA.Networking.Tests
                 GetField<UAYesNoConfirmationDialog>(phaseUi,
                     "phaseConfirmationDialog");
             Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
-                Is.EqualTo("Phase Confirmation"));
+                Is.EqualTo("Phase confirmation"));
             Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
                 Is.EqualTo("Proceed to the next phase?"));
             Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
@@ -4175,7 +4304,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(((Component)opponentApTarget).transform.parent,
                 Is.Not.EqualTo(info.transform),
                 "Opponent AP must not appear as a duplicate under local Energy.");
-            Assert.That(ReadText(opponentApTarget), Does.StartWith("对手 AP"));
+            Assert.That(ReadText(opponentApTarget),
+                Does.StartWith("Opponent AP"));
 
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
             Component phaseUi = SceneManager.GetActiveScene()
@@ -4185,7 +4315,7 @@ namespace FYP.UA.Networking.Tests
             Button nextPhaseButton = GetField<Button>(phaseUi,
                 "nextPhaseButton");
             Assert.That(nextPhaseButton.GetComponentInChildren<TextMeshProUGUI>(
-                true).text, Is.EqualTo("Next Phase"));
+                true).text, Is.EqualTo("Next phase"));
             UnityEngine.Object phaseText = GetField<UnityEngine.Object>(
                 phaseUi, "phaseText");
             string authoritativePhase = ReadText(phaseText);
@@ -4815,7 +4945,7 @@ namespace FYP.UA.Networking.Tests
             var view = (IUAEffectOptionSelectionView)modal.AddComponent(
                 Type.GetType("UAOptionSelectionModalUI, Assembly-CSharp", true));
             Track(new GameObject("other-panel")).transform.SetParent(root.transform);
-            view.Open(new UAEffectOptionSelectionRequest("选择效果",
+            view.Open(new UAEffectOptionSelectionRequest("Choose an effect",
                 Array.Empty<UAEffectOptionSelectionItem>(), false), _ => { }, () => { });
             Assert.That(modal.transform.GetSiblingIndex(), Is.EqualTo(root.transform.childCount - 1));
         }

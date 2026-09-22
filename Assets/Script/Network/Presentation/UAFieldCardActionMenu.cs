@@ -34,9 +34,11 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         layout.spacing = 4f;
 
         UAFieldCardActionMenu menu = root.GetComponent<UAFieldCardActionMenu>();
-        menu.inspectButton = menu.CreateButton("Inspect Under Cards", "查看卡下");
-        menu.activateButton = menu.CreateButton("Activate Main", "发动效果");
-        menu.attackButton = menu.CreateButton("Attack", "攻击");
+        menu.inspectButton = menu.CreateButton("Inspect Under Cards",
+            "Inspect under cards");
+        menu.activateButton = menu.CreateButton("Activate Main",
+            "Activate main");
+        menu.attackButton = menu.CreateButton("Attack", "Attack");
         root.SetActive(false);
         return menu;
     }

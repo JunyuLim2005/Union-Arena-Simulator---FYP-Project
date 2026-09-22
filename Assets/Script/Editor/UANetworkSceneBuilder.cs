@@ -69,7 +69,7 @@ namespace FYP.UA.Editor
             title.alignment = TextAnchor.MiddleCenter;
             title.color = PrimaryText;
             Text subtitle = CreateText(lobby.transform, "Subtitle",
-                "Choose deck · Connect · Ready", font, 21,
+                "Choose deck · connect · ready", font, 21,
                 new Vector2(0f, 290f), new Vector2(760f, 40f));
             subtitle.alignment = TextAnchor.MiddleCenter;
             subtitle.color = SecondaryText;
@@ -303,14 +303,14 @@ namespace FYP.UA.Editor
             Button button = existing != null
                 ? existing.GetComponent<Button>()
                 : CreateButton(canvas.transform, "Pass Block Button",
-                    "跳过阻挡", font, Vector2.zero);
+                    "Skip block", font, Vector2.zero);
             if (button == null)
                 throw new InvalidOperationException(
                     "Pass Block Button is missing its Button component.");
             Button drawButton = existingDraw != null
                 ? existingDraw.GetComponent<Button>()
                 : CreateButton(canvas.transform, "AP Draw Button",
-                    "AP 抽卡", font, Vector2.zero);
+                    "AP draw", font, Vector2.zero);
             if (drawButton == null)
                 throw new InvalidOperationException(
                     "AP Draw Button is missing its Button component.");
@@ -326,21 +326,27 @@ namespace FYP.UA.Editor
                 Mathf.Max(phaseRect.sizeDelta.y, 203f));
             Text buttonLabel = button.GetComponentInChildren<Text>(true);
             if (buttonLabel != null)
+            {
                 buttonLabel.font = font;
+                buttonLabel.text = "Skip block";
+            }
             Transform nextPhase = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Switch Phase Button");
             TextMeshProUGUI nextPhaseLabel =
                 nextPhase.GetComponentInChildren<TextMeshProUGUI>(true);
             if (nextPhaseLabel != null)
-                nextPhaseLabel.text = "Next Phase";
+                nextPhaseLabel.text = "Next phase";
             Text legacyNextPhaseLabel =
                 nextPhase.GetComponentInChildren<Text>(true);
             if (legacyNextPhaseLabel != null)
-                legacyNextPhaseLabel.text = "Next Phase";
+                legacyNextPhaseLabel.text = "Next phase";
             Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
             if (drawLabel != null)
+            {
                 drawLabel.font = font;
+                drawLabel.text = "AP draw";
+            }
             SerializedObject serialized = new SerializedObject(presenter);
             serialized.FindProperty("passBlockButton").objectReferenceValue =
                 button;
@@ -362,7 +368,7 @@ namespace FYP.UA.Editor
             opponentAp.alignment = TextAlignmentOptions.Center;
             opponentAp.font = tmpFont;
             opponentAp.fontSize = 28f;
-            opponentAp.text = "对手 AP 0/0";
+            opponentAp.text = "Opponent AP 0/0";
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))

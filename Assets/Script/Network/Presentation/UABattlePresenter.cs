@@ -633,11 +633,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             SetText(localActionPointsText,
                 $"AP {local.AvailableActionPoints}/{local.MaximumActionPoints}");
-            SetText(localEnergyText, $"ENERGY: {local.GeneratedEnergyTotal}");
+            SetText(localEnergyText, $"Energy: {local.GeneratedEnergyTotal}");
         }
         if (opponent != null)
             SetText(opponentActionPointsText,
-                $"对手 AP {opponent.AvailableActionPoints}/" +
+                $"Opponent AP {opponent.AvailableActionPoints}/" +
                 opponent.MaximumActionPoints);
         if (matchStatusText == null)
             return;
@@ -668,7 +668,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private static string BuildPhaseStatus(PlayerSnapshot snapshot)
     {
         string phase = snapshot.Phase == UAPhase.Attack
-            ? "Attack Phase"
+            ? "Attack phase"
             : snapshot.Phase.ToString();
         return $"{phase} - Player {snapshot.ActivePlayer.Value}";
     }
@@ -723,7 +723,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             passBlockButton.gameObject.SetActive(selectingBlocker);
             passBlockButton.interactable = canPassBlock;
             if (selectingBlocker)
-                SetButtonText(passBlockButton, "Cancel Blocking");
+                SetButtonText(passBlockButton, "Cancel blocking");
         }
 
         UpdateAttackOutlinesAndCardIntents(snapshot, selectingBlocker,
@@ -945,7 +945,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             new object[]
             {
                 "under-card:" + card.InstanceId,
-                "卡下列表",
+                "Cards under this card",
                 UnderCardViewerItems(card)
             });
     }
@@ -1076,8 +1076,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             int count = attack.DirectHitTargetCount;
             return count == 1
-                ? "Choose 1 Life Card"
-                : $"Choose {count} Life Cards";
+                ? "Choose 1 life card"
+                : $"Choose {count} life cards";
         }
 
         if (snapshot.AttackStep != AttackStep.AdjustingImpactLife)
@@ -1086,13 +1086,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         int impact = attack.EffectiveImpactTargetCount;
         if (impact > reserved)
         {
-            return $"Choose {impact - reserved} more Life Cards for " +
-                $"Impact ({impact})";
+            return $"Choose {impact - reserved} more life cards for " +
+                $"impact ({impact})";
         }
         if (impact < reserved)
         {
-            return $"Choose {impact} of the previously selected Life Cards " +
-                $"for Impact ({impact})";
+            return $"Choose {impact} of the previously selected life cards " +
+                $"for impact ({impact})";
         }
         return null;
     }
@@ -1127,11 +1127,11 @@ public sealed class UABattlePresenter : MonoBehaviour
                 FindFirstObjectByType<Canvas>();
             Transform host = canvas != null ? canvas.transform : transform;
             extraDrawDialog = UAYesNoConfirmationDialog.Create(
-                host, "AP Draw Confirmation");
+                host, "AP draw confirmation");
         }
 
         extraDrawDialog.Show(
-            "AP Draw",
+            "AP draw",
             "Pay 1 AP to draw 1 extra card?",
             "Yes", "No",
             () => inputAdapter?.RequestExtraDraw(true),
@@ -1198,7 +1198,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         titleRect.pivot = new Vector2(0.5f, 1f);
         titleRect.anchoredPosition = new Vector2(0f, -28f);
         titleRect.sizeDelta = new Vector2(-32f, 58f);
-        title.text = "是否重新抽取初始手牌？";
+        title.text = "Redraw opening hand?";
         title.fontSize = 40f;
 
         TextMeshProUGUI description = CreateDialogLabel(panel.transform,
@@ -1209,16 +1209,15 @@ public sealed class UABattlePresenter : MonoBehaviour
         descriptionRect.pivot = new Vector2(0.5f, 1f);
         descriptionRect.anchoredPosition = new Vector2(0f, -110f);
         descriptionRect.sizeDelta = new Vector2(-64f, 130f);
-        description.text =
-            "选择重新抽取后，将当前 7 张手牌洗回牌库，并重新抽取 7 张。";
+        description.text = "Redraw seven cards";
         description.fontSize = 28f;
 
         mulliganRedrawButton = CreateDialogButton(panel.transform,
-            "Redraw Button", "重新抽取 7 张",
+            "Redraw Button", "Redraw",
             new Color(0.80f, 0.22f, 0.18f, 1f),
             new Vector2(-178f, -272f));
         mulliganKeepButton = CreateDialogButton(panel.transform,
-            "Keep Button", "保留手牌",
+            "Keep Button", "Keep",
             new Color(0.24f, 0.28f, 0.38f, 1f),
             new Vector2(178f, -272f));
         mulliganRedrawButton.onClick.AddListener(

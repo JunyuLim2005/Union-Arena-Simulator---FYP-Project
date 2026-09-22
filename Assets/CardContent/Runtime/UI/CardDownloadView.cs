@@ -8,7 +8,7 @@ namespace FYP.CardContent
 {
     public sealed class CardDownloadView : MonoBehaviour
     {
-        public const string NextSceneName = "UA Network Bootstrap";
+        public const string NextSceneName = "UA Main Menu";
 
         [SerializeField] private CardContentBootstrapper bootstrapper;
         [SerializeField] private TMP_Text statusText;

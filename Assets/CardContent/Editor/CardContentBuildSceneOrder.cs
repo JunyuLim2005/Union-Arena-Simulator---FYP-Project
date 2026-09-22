@@ -6,8 +6,12 @@ namespace FYP.CardContent.Editor
 {
     public static class CardContentBuildSceneOrder
     {
-        public const string CardContentBootstrapScenePath =
+        public const string CardContentComparisonScenePath =
             "Assets/Scenes/UA/Card Content Download Bootstrap.unity";
+        public const string CardContentBootstrapScenePath =
+            "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity";
+        public const string MainMenuScenePath =
+            "Assets/Scenes/UA/UA Main Menu.unity";
         public const string NetworkBootstrapScenePath =
             "Assets/Scenes/UA/UA Network Bootstrap.unity";
         public const string BattleScenePath =
@@ -19,6 +23,7 @@ namespace FYP.CardContent.Editor
             Array.AsReadOnly(new[]
             {
                 CardContentBootstrapScenePath,
+                MainMenuScenePath,
                 NetworkBootstrapScenePath,
                 BattleScenePath,
                 DeckBuilderScenePath

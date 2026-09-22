@@ -86,7 +86,8 @@ namespace FYP.UA.EditorTests
                 "restrictionSnapshot").objectReferenceValue, Is.Not.Null);
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
@@ -97,7 +98,7 @@ namespace FYP.UA.EditorTests
         public void BattleSceneUsesOnlyAuthoredRectTransformPositions()
         {
             Scene scene = EditorSceneManager.OpenScene(
-                CardContentBuildSceneOrder.Paths[2], OpenSceneMode.Single);
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
             Type layoutType = Type.GetType(
                 "UABattleRelativeLayout, Assembly-CSharp");
 
@@ -112,7 +113,7 @@ namespace FYP.UA.EditorTests
         public void LeftDetailPanelContainsVisibleScrollableEffectText()
         {
             Scene scene = EditorSceneManager.OpenScene(
-                CardContentBuildSceneOrder.Paths[2], OpenSceneMode.Single);
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
             Transform leftPanel = scene.GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(item => item.name == "Left_Detail_Panel");

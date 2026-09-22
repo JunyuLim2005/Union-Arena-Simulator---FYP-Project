@@ -434,7 +434,7 @@ namespace FYP.UA.Editor
             EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
             if (settings.Any(scene => !scene.enabled))
                 throw new InvalidOperationException(
-                    "Build Settings contain a disabled scene; only the four " +
+                    "Build Settings contain a disabled scene; only the five " +
                     "required enabled scenes are allowed.");
             ValidateBuildScenePaths(settings.Select(scene => scene.path));
             foreach (string path in CardContentBuildSceneOrder.Paths)
@@ -449,9 +449,11 @@ namespace FYP.UA.Editor
             try
             {
                 ValidateCardContentScene();
+                ValidateMainMenuScene();
                 ValidateBootstrapScene();
                 ValidateBattleScene();
-                ValidateMissingScripts(CardContentBuildSceneOrder.Paths[3]);
+                ValidateMissingScripts(
+                    CardContentBuildSceneOrder.DeckBuilderScenePath);
             }
             finally
             {
@@ -493,12 +495,34 @@ namespace FYP.UA.Editor
                 "Card Content Bootstrap scene");
         }
 
-        private static void ValidateBootstrapScene()
+        private static void ValidateMainMenuScene()
         {
-            Scene scene = OpenScene(CardContentBuildSceneOrder.Paths[1]);
+            Scene scene = OpenScene(CardContentBuildSceneOrder.MainMenuScenePath);
             GameObject[] roots = scene.GetRootGameObjects();
             ValidateMissingScripts(scene,
-                CardContentBuildSceneOrder.Paths[1]);
+                CardContentBuildSceneOrder.MainMenuScenePath);
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(UAMainMenuUI)] = Count<UAMainMenuUI>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots)
+            }, "Main menu scene");
+
+            UAMainMenuUI menu = FindSingle<UAMainMenuUI>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, menu, "playButton",
+                "deckBuilderButton", "settingsButton", "exitButton",
+                "statusText");
+            ValidateSerializedReferences(references, "Main menu scene");
+        }
+
+        private static void ValidateBootstrapScene()
+        {
+            Scene scene = OpenScene(
+                CardContentBuildSceneOrder.NetworkBootstrapScenePath);
+            GameObject[] roots = scene.GetRootGameObjects();
+            ValidateMissingScripts(scene,
+                CardContentBuildSceneOrder.NetworkBootstrapScenePath);
             ValidateRequiredComponentCounts(new Dictionary<string, int>
             {
                 [nameof(NetworkManager)] = Count<NetworkManager>(roots),
@@ -522,8 +546,8 @@ namespace FYP.UA.Editor
                 "networkManager", "unityTransport", "bootstrapUI",
                 "evaRedDeckJson", "cardDatabase");
             AddSerializedReferences(references, ui,
-                "hostButton", "joinButton", "readyButton", "addressInput",
-                "portInput", "statusText");
+                "hostButton", "joinButton", "readyButton", "backButton",
+                "addressInput", "portInput", "statusText");
             references["NetworkManager.NetworkTransport"] =
                 manager.NetworkConfig?.NetworkTransport == transport;
             ValidateSerializedReferences(references, "Bootstrap scene");
@@ -541,10 +565,10 @@ namespace FYP.UA.Editor
 
         private static void ValidateBattleScene()
         {
-            Scene scene = OpenScene(CardContentBuildSceneOrder.Paths[2]);
+            Scene scene = OpenScene(CardContentBuildSceneOrder.BattleScenePath);
             GameObject[] roots = scene.GetRootGameObjects();
             ValidateMissingScripts(scene,
-                CardContentBuildSceneOrder.Paths[2]);
+                CardContentBuildSceneOrder.BattleScenePath);
             ValidateRequiredComponentCounts(new Dictionary<string, int>
             {
                 [nameof(UABattlePresenter)] = Count<UABattlePresenter>(roots),

@@ -422,7 +422,8 @@ namespace FYP.UA.EditorTests
         {
             return new[]
             {
-                "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"

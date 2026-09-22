@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using TMPro;
 using UnityEditor;
@@ -20,73 +21,15 @@ namespace FYP.CardContent.Editor
         [MenuItem("Tools/Card Content/Build Bootstrap Scene")]
         public static void Build()
         {
-            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
-                TmpFontPath);
-            if (font == null)
-                throw new InvalidOperationException(
-                    "NotoSansJP TMP font asset is required for the card-content UI.");
-
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
-                NewSceneMode.Single);
-            var bootstrapObject = new GameObject("Card Content Runtime");
-            CardContentBootstrapper bootstrapper =
-                bootstrapObject.AddComponent<CardContentBootstrapper>();
-
-            Canvas canvas = CreateCanvas();
-            Image backdrop = CreateImage(canvas.transform, "Backdrop",
-                new Color(0.035f, 0.055f, 0.09f, 1f), Vector2.zero,
-                new Vector2(1920, 1080));
-            backdrop.rectTransform.anchorMin = Vector2.zero;
-            backdrop.rectTransform.anchorMax = Vector2.one;
-            backdrop.rectTransform.sizeDelta = Vector2.zero;
-
-            TMP_Text title = CreateText(canvas.transform, "Title",
-                "卡图内容准备", font, 42, new Vector2(0, 260),
-                new Vector2(900, 70));
-            title.alignment = TextAlignmentOptions.Center;
-            TMP_Text status = CreateText(canvas.transform, "Status",
-                "正在检查卡图内容…", font, 28, new Vector2(0, 155),
-                new Vector2(1000, 80));
-            status.alignment = TextAlignmentOptions.Center;
-            TMP_Text bundle = CreateText(canvas.transform, "Current Bundle",
-                string.Empty, font, 22, new Vector2(0, 85),
-                new Vector2(1000, 55));
-            bundle.alignment = TextAlignmentOptions.Center;
-            Slider slider = CreateSlider(canvas.transform,
-                new Vector2(0, 15), new Vector2(900, 34));
-            TMP_Text bytes = CreateText(canvas.transform, "Bytes",
-                "0 B / 0 B", font, 20, new Vector2(-225, -42),
-                new Vector2(450, 45));
-            bytes.alignment = TextAlignmentOptions.Left;
-            TMP_Text speed = CreateText(canvas.transform, "Speed",
-                "0.00 MiB/s", font, 20, new Vector2(300, -42),
-                new Vector2(300, 45));
-            speed.alignment = TextAlignmentOptions.Right;
-
-            GameObject consentPanel = CreatePanel(canvas.transform,
-                "Mobile Data Confirmation", new Vector2(0, -135),
-                new Vector2(900, 125));
-            TMP_Text consentText = CreateText(consentPanel.transform,
-                "Message", "检测到移动网络，是否继续下载卡图？", font, 22,
-                new Vector2(-105, 20), new Vector2(620, 55));
-            consentText.alignment = TextAlignmentOptions.Center;
-            Button confirm = CreateButton(consentPanel.transform, "Confirm",
-                "确认下载", font, new Vector2(315, 0), new Vector2(190, 58));
-
-            Button retry = CreateButton(canvas.transform, "Retry", "重试",
-                font, new Vector2(-115, -250), new Vector2(190, 62));
-            Button exit = CreateButton(canvas.transform, "Exit", "退出",
-                font, new Vector2(115, -250), new Vector2(190, 62));
-
-            CardDownloadView view = canvas.gameObject
-                .AddComponent<CardDownloadView>();
-            BindView(view, bootstrapper, status, bundle, bytes, speed, slider,
-                consentPanel, confirm, retry, exit);
-
-            new GameObject("EventSystem", typeof(EventSystem),
-                typeof(StandaloneInputModule));
-            consentPanel.SetActive(false);
-            retry.gameObject.SetActive(false);
+            EnsureModifiableSceneExists();
+            Scene scene = EditorSceneManager.OpenScene(ScenePath,
+                OpenSceneMode.Single);
+            CardDownloadView view = scene.GetRootGameObjects().SelectMany(root =>
+                root.GetComponentsInChildren<CardDownloadView>(true)).Single();
+            SerializedObject serialized = new SerializedObject(view);
+            serialized.FindProperty("nextScene").stringValue =
+                CardDownloadView.NextSceneName;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException(
@@ -101,8 +44,14 @@ namespace FYP.CardContent.Editor
 
         public static void BuildTwiceAndValidate()
         {
+            byte[] comparisonBefore = File.ReadAllBytes(
+                CardContentBuildSceneOrder.CardContentComparisonScenePath);
             Build();
             Build();
+            if (!comparisonBefore.SequenceEqual(File.ReadAllBytes(
+                    CardContentBuildSceneOrder.CardContentComparisonScenePath)))
+                throw new InvalidOperationException(
+                    "Comparison Bootstrap scene was modified by the builder.");
             GameObject[] roots = SceneManager.GetActiveScene()
                 .GetRootGameObjects();
             RequireSingle<CardContentBootstrapper>(roots);
@@ -118,6 +67,18 @@ namespace FYP.CardContent.Editor
                     StringComparer.Ordinal))
                 throw new InvalidOperationException(
                     "Build Settings are not in the required exact order.");
+        }
+
+        private static void EnsureModifiableSceneExists()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
+                return;
+            if (!AssetDatabase.CopyAsset(
+                    CardContentBuildSceneOrder.CardContentComparisonScenePath,
+                    ScenePath))
+                throw new InvalidOperationException(
+                    "Failed to copy the comparison Bootstrap scene.");
+            AssetDatabase.Refresh();
         }
 
         private static Canvas CreateCanvas()
@@ -272,7 +233,7 @@ namespace FYP.CardContent.Editor
             if (serialized.FindProperty("nextScene").stringValue !=
                 CardDownloadView.NextSceneName)
                 throw new InvalidOperationException(
-                    "CardDownloadView next scene is not the network bootstrap.");
+                    "CardDownloadView next scene is not the main menu.");
         }
 
         private static void ValidateNoMissingScripts(GameObject[] roots)

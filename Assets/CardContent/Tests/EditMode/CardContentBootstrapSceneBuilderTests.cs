@@ -16,7 +16,8 @@ namespace FYP.CardContent.Tests.EditMode
         {
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
@@ -24,15 +25,16 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void CurrentBuildSettingsContainOnlyFourEnabledScenes()
+        public void CurrentBuildSettingsContainOnlyFiveEnabledScenes()
         {
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
-            Assert.That(scenes, Has.Length.EqualTo(4));
+            Assert.That(scenes, Has.Length.EqualTo(5));
             Assert.That(scenes.All(scene => scene.enabled), Is.True);
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
@@ -60,6 +62,9 @@ namespace FYP.CardContent.Tests.EditMode
         public void BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder()
         {
             byte[] battleBefore = File.ReadAllBytes(BattleScenePath);
+            byte[] comparisonBefore = File.ReadAllBytes(
+                FYP.CardContent.Editor.CardContentBuildSceneOrder
+                    .CardContentComparisonScenePath);
 
             FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
             byte[] firstScene = File.ReadAllBytes(
@@ -72,13 +77,18 @@ namespace FYP.CardContent.Tests.EditMode
 
             CollectionAssert.AreEqual(battleBefore,
                 File.ReadAllBytes(BattleScenePath));
+            CollectionAssert.AreEqual(comparisonBefore, File.ReadAllBytes(
+                FYP.CardContent.Editor.CardContentBuildSceneOrder
+                    .CardContentComparisonScenePath),
+                "The comparison scene must remain byte-identical.");
             CollectionAssert.AreEqual(firstScene, secondScene,
                 "Repeated builds must serialize byte-identical scene YAML.");
             FYP.CardContent.Editor.CardContentBootstrapSceneBuilder
                 .BuildTwiceAndValidate();
             CollectionAssert.AreEqual(new[]
             {
-                "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"

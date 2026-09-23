@@ -263,7 +263,9 @@ namespace FYP.UA.Editor
                     if (member.Name.IndexOf("DeckOrder",
                             StringComparison.OrdinalIgnoreCase) >= 0 ||
                         member.Name.Equals("CardIds",
-                            StringComparison.OrdinalIgnoreCase))
+                            StringComparison.OrdinalIgnoreCase) &&
+                        type != typeof(UANetworkCoordinator).Assembly.GetType(
+                            "FYP.UA.Networking.UARoomMessage"))
                         throw new InvalidOperationException(
                             $"Deck order or full deck identity is forbidden: " +
                             $"{type.FullName}.{member.Name}.");
@@ -332,12 +334,12 @@ namespace FYP.UA.Editor
                 StringComparer.Ordinal).ToArray();
             string[] missingCommands = wire.Except(commands,
                 StringComparer.Ordinal).ToArray();
-            if (commands.Length != 21 || wire.Length != 21 ||
+            if (commands.Length != 22 || wire.Length != 22 ||
                 missingDiscriminators.Length != 0 ||
                 missingCommands.Length != 0)
                 throw new InvalidOperationException(
                     "MatchCommand/DTO discriminator coverage must be exact " +
-                    "and contain 21 entries. Missing discriminator: " +
+                    "and contain 22 entries. Missing discriminator: " +
                     string.Join(", ", missingDiscriminators) +
                     "; missing command: " +
                     string.Join(", ", missingCommands) + ".");
@@ -397,10 +399,10 @@ namespace FYP.UA.Editor
             int concreteCommandCount, int discoveredCases,
             int executedPassedCases)
         {
-            if (concreteCommandCount != 21 || discoveredCases != 21 ||
-                executedPassedCases != 21)
+            if (concreteCommandCount != 22 || discoveredCases != 22 ||
+                executedPassedCases != 22)
                 throw new InvalidOperationException(
-                    "Every one of the 21 concrete commands must have an " +
+                    "Every one of the 22 concrete commands must have an " +
                     "executed, passed full-field mapper round-trip case.");
         }
 
@@ -576,8 +578,6 @@ namespace FYP.UA.Editor
                     Count<UAInputCommandAdapter>(roots),
                 [nameof(UAEffectSessionPresenter)] =
                     Count<UAEffectSessionPresenter>(roots),
-                [nameof(UABattleRelativeLayout)] =
-                    Count<UABattleRelativeLayout>(roots),
                 [nameof(UAAuthoritativeSelectionViewAdapter)] =
                     Count<UAAuthoritativeSelectionViewAdapter>(roots),
                 [nameof(UAInMemoryMatchHost)] =
@@ -597,8 +597,6 @@ namespace FYP.UA.Editor
                 FindSingle<UAInputCommandAdapter>(roots);
             UAEffectSessionPresenter effect =
                 FindSingle<UAEffectSessionPresenter>(roots);
-            UABattleRelativeLayout layout =
-                FindSingle<UABattleRelativeLayout>(roots);
             UAAuthoritativeSelectionViewAdapter selection =
                 FindSingle<UAAuthoritativeSelectionViewAdapter>(roots);
             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
@@ -626,9 +624,6 @@ namespace FYP.UA.Editor
                 "sessionRoot", "sessionSummaryText", "inputAdapter",
                 "candidateRoot", "submitButton", "cancelButton",
                 "cardSelectionViewProvider", "optionSelectionViewProvider");
-            AddSerializedReferences(references, layout,
-                "battleField", "opponentEnergy", "opponentAp",
-                "playerFront", "playerEnergy", "playerHand");
             AddSerializedReferences(references, selection, "modalUI");
             foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
             {
@@ -847,6 +842,8 @@ namespace FYP.UA.Editor
                     if (method.CustomAttributes.Any(attribute =>
                         attribute.AttributeType.FullName ==
                             "NUnit.Framework.TestAttribute" ||
+                        attribute.AttributeType.FullName ==
+                            "NUnit.Framework.TestCaseAttribute" ||
                         attribute.AttributeType.FullName ==
                             "NUnit.Framework.TestCaseSourceAttribute" ||
                         attribute.AttributeType.FullName ==

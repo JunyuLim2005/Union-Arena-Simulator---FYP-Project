@@ -259,6 +259,20 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void OnlyRoomDeckSubmissionMayExposeCardIds()
+        {
+            AssertPass("ValidateWireSurface", new object[]
+            {
+                new[] { typeof(FYP.UA.Networking.UANetworkCoordinator)
+                    .Assembly.GetType("FYP.UA.Networking.UARoomMessage", true) }
+            });
+            AssertFailure("ValidateWireSurface", new object[]
+            {
+                new[] { typeof(ForbiddenCardIdsWire) }
+            }, "full deck identity");
+        }
+
+        [Test]
         public void PublicNgoClientIdSeamFailsClosed()
         {
             AssertFailure("ValidatePublicNetworkSurface",
@@ -279,14 +293,14 @@ namespace FYP.UA.EditorTests
         [Test]
         public void MissingCommandOrDiscriminatorFailsClosed()
         {
-            string[] commands = Enumerable.Range(1, 21)
+            string[] commands = Enumerable.Range(1, 22)
                 .Select(index => "Command" + index).ToArray();
-            string[] missing = commands.Take(20).ToArray();
+            string[] missing = commands.Take(21).ToArray();
 
             AssertFailure("ValidateCommandCoverage",
-                new object[] { commands, missing }, "Command21");
+                new object[] { commands, missing }, "Command22");
             AssertFailure("ValidateCommandCoverage",
-                new object[] { missing, commands }, "Command21");
+                new object[] { missing, commands }, "Command22");
             AssertPass("ValidateCommandCoverage",
                 new object[] { commands, commands });
         }
@@ -353,6 +367,20 @@ namespace FYP.UA.EditorTests
                 }));
         }
 
+        [Test]
+        public void ParameterizedTestCaseIsDiscoverable()
+        {
+            string[] discovered = (string[])VerifierMethod(
+                "DiscoverAttributedTestNames").Invoke(null, new object[]
+            {
+                new[] { typeof(UANetworkBuildVerifierTests).Assembly },
+                new[] { nameof(InvalidSnapshotMetadataIsRejected) }
+            });
+
+            Assert.That(discovered,
+                Does.Contain(nameof(InvalidSnapshotMetadataIsRejected)));
+        }
+
         // [Test] public void CommentedOutFakeVerifierProof() { }
 
         [Test]
@@ -374,9 +402,16 @@ namespace FYP.UA.EditorTests
                 "ValidateExecutedCommandRoundTripEvidence");
 
             AssertFailure("ValidateExecutedCommandRoundTripEvidence",
-                new object[] { 21, 20, 20 }, "executed");
+                new object[] { 22, 21, 21 }, "executed");
             Assert.DoesNotThrow(() => method.Invoke(null,
-                new object[] { 21, 21, 21 }));
+                new object[] { 22, 22, 22 }));
+        }
+
+        [Test]
+        public void BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout()
+        {
+            Assert.DoesNotThrow(() =>
+                VerifierMethod("ValidateBattleScene").Invoke(null, null));
         }
 
         [Test]
@@ -495,6 +530,11 @@ namespace FYP.UA.EditorTests
         {
             public int Version;
             public string Status;
+        }
+
+        public sealed class ForbiddenCardIdsWire
+        {
+            public string[] CardIds;
         }
 
         public sealed class ForbiddenPublicBytes

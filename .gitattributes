@@ -1,2 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Unity serializes empty YAML fields with a trailing space.
+*.unity whitespace=-trailing-space
+*.meta whitespace=-trailing-space
+
+# The design document uses a Markdown hard line break.
+docs/superpowers/specs/2026-09-16-ui-link-and-deck-selection-design.md whitespace=-trailing-space

@@ -29,6 +29,17 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     private readonly Dictionary<string, string> traitAliases = new Dictionary<string, string>();
 
     private bool isDeckModified = false;
+    private UAYesNoConfirmationDialog saveErrorDialog;
+
+    private void OnDestroy()
+    {
+        if (saveErrorDialog == null) return;
+        if (Application.isPlaying)
+            Destroy(saveErrorDialog.gameObject);
+        else
+            DestroyImmediate(saveErrorDialog.gameObject);
+    }
+
     protected override void OnInit()
     {
         if (seriesDropdown != null)
@@ -434,6 +445,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
         if (deckManager.SaveDeck(newName, out string error))
         {
+            saveErrorDialog?.Hide();
             Debug.Log($"[存档] 保存成功: {newName}");
             isDeckModified = false;
             RefreshSavedDecksList();
@@ -448,7 +460,19 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
                 isInitializingDropdown = false;
             }
         }
-        else Debug.LogWarning($"[存档] 失败: {error}");
+        else
+        {
+            Debug.LogWarning($"[存档] 失败: {error}");
+            if (saveErrorDialog == null)
+            {
+                Canvas canvas = GetComponentInParent<Canvas>() ??
+                    FindFirstObjectByType<Canvas>();
+                saveErrorDialog = UAYesNoConfirmationDialog.Create(
+                    canvas != null ? canvas.transform : transform,
+                    "Deck save error");
+            }
+            saveErrorDialog.ShowMessage("Deck not saved", error);
+        }
     }
 
     private bool isInitializingDropdown = false;

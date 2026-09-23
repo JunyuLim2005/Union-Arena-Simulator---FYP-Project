@@ -2,6 +2,7 @@ using FYP.UA.MatchCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -650,7 +651,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 selectedRaidBody, null);
             return;
         }
-        OpenRaidCards("Choose a front line character for the removal area", moves
+        OpenRaidCards("Choose a front line character for the sideline", moves
             .Where(candidate => candidate.ReplacementId != null)
             .Select(candidate => candidate.ReplacementId), replacement =>
                 SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
@@ -826,6 +827,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.StepId == "discard" ? "Discard cards" :
         session.StepId == "outside" ? "Choose cards from the top of the deck" :
         session.StepId == "top" ? "Order cards on top of the deck" :
+        session.StepId == "add" ? "Choose a character to add to your hand" :
+        session.StepId == "bottom" ? "Order cards on the bottom of the deck" :
         string.IsNullOrEmpty(session.StepId) ? "Choose cards" :
         char.ToUpperInvariant(session.StepId[0]) + session.StepId.Substring(1);
 
@@ -833,13 +836,18 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.StepId == "discard"
             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
         session.StepId == "outside"
-            ? $"Choose up to {session.MaximumSelections} card(s) for the removal area" :
+            ? $"Choose up to {session.MaximumSelections} card(s) for the sideline" :
         session.StepId == "top" ? "Select cards in top-to-bottom order" :
+        session.StepId == "add"
+            ? $"Choose up to {session.MaximumSelections} card(s) from the top of the deck" :
+        session.StepId == "bottom"
+            ? "Select cards in top-to-bottom order on the bottom of the deck" :
         $"Choose {session.MaximumSelections} card(s)";
 
     private static string BuildCardConfirmText(EffectSessionSnapshot session) =>
         session.StepId == "discard" ? "Discard" :
         session.StepId == "top" ? "Confirm order" :
+        session.StepId == "bottom" ? "Confirm bottom order" :
         "Confirm selection";
 
     private void ReconcileAttackEndDialog()
@@ -945,10 +953,42 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(candidate.DisplayText))
-            return candidate.DisplayText;
-        return !string.IsNullOrWhiteSpace(session.StepId)
-            ? session.StepId : candidate.Token;
+        string display = candidate.DisplayText?.Trim();
+        if (IsEnglishSentenceCase(display))
+            return display;
+        if (display == "front" || candidate.DefinitionId == "front" ||
+            candidate.Token == "front")
+            return "Front line";
+        if (display == "energy" || candidate.DefinitionId == "energy" ||
+            candidate.Token == "energy")
+            return "Energy line";
+        return $"Option {index + 1}";
+    }
+
+    private static bool IsEnglishSentenceCase(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) ||
+            text.Any(character => character < ' ' || character > '~' ||
+                character == '_' || character == '/'))
+            return false;
+        int wordCount = 0;
+        foreach (string sentence in Regex.Split(text, @"[.!?]+"))
+        {
+            MatchCollection words = Regex.Matches(sentence, @"\b[A-Za-z]+\b");
+            wordCount += words.Count;
+            if (words.Count == 0)
+                continue;
+            if (!char.IsUpper(words[0].Value[0]))
+                return false;
+            for (int index = 1; index < words.Count; index++)
+            {
+                string word = words[index].Value;
+                if (char.IsUpper(word[0]) &&
+                    word.Skip(1).Any(char.IsLower))
+                    return false;
+            }
+        }
+        return wordCount > 1;
     }
 
     private void SubmitOptionViewSelection(

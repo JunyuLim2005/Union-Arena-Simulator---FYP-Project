@@ -41,6 +41,9 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
     public void Show(string title, string description,
         string yesCaption, string noCaption, Action yes, Action no)
     {
+        ((RectTransform)yesButton.transform).anchoredPosition =
+            new Vector2(-178f, -250f);
+        noButton.gameObject.SetActive(true);
         titleText.text = title ?? string.Empty;
         descriptionText.text = description ?? string.Empty;
         yesButtonText.text = yesCaption ?? string.Empty;
@@ -49,6 +52,14 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
         onNo = no;
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
+    }
+
+    public void ShowMessage(string title, string description)
+    {
+        Show(title, description, "Close", string.Empty, null, null);
+        noButton.gameObject.SetActive(false);
+        ((RectTransform)yesButton.transform).anchoredPosition =
+            new Vector2(0f, -250f);
     }
 
     public void Hide()

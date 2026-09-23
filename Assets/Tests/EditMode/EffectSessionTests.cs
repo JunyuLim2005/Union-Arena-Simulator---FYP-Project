@@ -308,10 +308,18 @@ namespace FYP.UA.MatchCore.Tests
             "Discard")]
         [TestCase("outside", EffectChoiceKind.Cards, 0, 2,
             "Choose cards from the top of the deck",
-            "Choose up to 2 card(s) for the removal area", "Confirm selection")]
+            "Choose up to 2 card(s) for the sideline", "Confirm selection")]
         [TestCase("top", EffectChoiceKind.OrderCards, 2, 2,
             "Order cards on top of the deck",
             "Select cards in top-to-bottom order", "Confirm order")]
+        [TestCase("add", EffectChoiceKind.Cards, 0, 1,
+            "Choose a character to add to your hand",
+            "Choose up to 1 card(s) from the top of the deck",
+            "Confirm selection")]
+        [TestCase("bottom", EffectChoiceKind.OrderCards, 2, 2,
+            "Order cards on the bottom of the deck",
+            "Select cards in top-to-bottom order on the bottom of the deck",
+            "Confirm bottom order")]
         public void EffectSessionCardCopyProjectsSentenceCaseSelectionModel(
             string stepId, EffectChoiceKind choiceKind, int minimum,
             int maximum, string expectedTitle, string expectedDescription,
@@ -374,6 +382,33 @@ namespace FYP.UA.MatchCore.Tests
                 .SceneCopyIsSentenceCase(title), Is.True, title);
             Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
                 .SceneCopyIsSentenceCase(option), Is.True, option);
+        }
+
+        [TestCase("front", "Front line")]
+        [TestCase("energy", "Energy line")]
+        [TestCase("eva.093.internal_option", "Option 1")]
+        [TestCase("EVA.093.bottom", "Option 1")]
+        [TestCase("Front Line", "Option 1")]
+        [TestCase("Internal", "Option 1")]
+        [TestCase("Front", "Option 1")]
+        [TestCase("移動先", "Option 1")]
+        public void EffectSessionOptionCopyHidesInternalAndNonEnglishText(
+            string rawText, string expectedText)
+        {
+            EffectSessionSnapshot session = CreatePresentationSnapshot(
+                "copy-option-fallback", "test-rule", "option",
+                EffectChoiceKind.Option, 0, 1, false,
+                new[] { rawText });
+            Type presenter = Type.GetType(
+                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+            string actual = (string)presenter.GetMethod(
+                "BuildOptionDisplayText", BindingFlags.Static |
+                BindingFlags.NonPublic).Invoke(null,
+                new object[] { session, session.Candidates[0], 0 });
+
+            Assert.That(actual, Is.EqualTo(expectedText));
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(actual), Is.True, actual);
         }
 
         private static EffectSessionSnapshot CreatePresentationSnapshot(

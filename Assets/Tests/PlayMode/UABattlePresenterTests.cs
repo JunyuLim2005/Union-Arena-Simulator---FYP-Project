@@ -407,6 +407,74 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RejectedDeckSaveShowsExactErrorAndKeepsDeckCount()
+        {
+            Type managerType = Type.GetType("UADeckManager, Assembly-CSharp", true);
+            Type builderType = Type.GetType("UADeckBuilderUI, Assembly-CSharp", true);
+            Component manager = Track(new GameObject("invalid-deck"))
+                .AddComponent(managerType);
+            object[] validation = { "Unsaved deck", null };
+            Assert.That((bool)managerType.GetMethod("SaveDeck")
+                .Invoke(manager, validation), Is.False);
+            string error = (string)validation[1];
+            Assert.That(error, Is.Not.Empty);
+
+            GameObject host = Track(new GameObject("deck-builder-host",
+                typeof(RectTransform), typeof(Canvas)));
+            Component builder = host.AddComponent(builderType);
+            TMP_InputField deckName = Track(new GameObject("deck-name",
+                typeof(RectTransform), typeof(TMP_InputField)))
+                .GetComponent<TMP_InputField>();
+            deckName.text = "Unsaved deck";
+            TextMeshProUGUI count = Track(new GameObject("deck-count",
+                typeof(RectTransform), typeof(TextMeshProUGUI)))
+                .GetComponent<TextMeshProUGUI>();
+            count.text = "0 / 50";
+            builderType.GetField("deckManager").SetValue(builder, manager);
+            builderType.GetField("deckNameInput").SetValue(builder, deckName);
+            builderType.BaseType.GetField("deckCountText").SetValue(builder, count);
+
+            builderType.GetMethod("OnSaveDeck", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(builder, null);
+
+            Transform dialog = host.transform.Find("Deck save error");
+            Assert.That(dialog, Is.Not.Null);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            Assert.That(dialog.Find("Panel/Description")
+                .GetComponent<TMP_Text>().text, Is.EqualTo(error));
+            Assert.That(dialog.Find("Panel/Title")
+                .GetComponent<TMP_Text>().text, Is.EqualTo("Deck not saved"));
+            Assert.That(dialog.Find("Panel/Yes Button/Label")
+                .GetComponent<TMP_Text>().text, Is.EqualTo("Close"));
+            Assert.That(dialog.Find("Panel/No Button").gameObject.activeSelf,
+                Is.False);
+            Assert.That(((RectTransform)dialog.Find("Panel/Yes Button"))
+                .anchoredPosition.x, Is.Zero);
+            Assert.That(count.text, Is.EqualTo("0 / 50"));
+            dialog.Find("Panel/Yes Button").GetComponent<Button>()
+                .onClick.Invoke();
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(count.text, Is.EqualTo("0 / 50"));
+
+            UAYesNoConfirmationDialog confirmation =
+                dialog.GetComponent<UAYesNoConfirmationDialog>();
+            confirmation.Show("Confirm", "Continue?", "Yes", "No",
+                null, null);
+            Assert.That(dialog.Find("Panel/No Button").gameObject.activeSelf,
+                Is.True);
+            Assert.That(((RectTransform)dialog.Find("Panel/Yes Button"))
+                .anchoredPosition.x, Is.EqualTo(-178f));
+            confirmation.Hide();
+
+            builderType.BaseType.GetField("deckContentParent").SetValue(
+                builder, Track(new GameObject("deck-content")).transform);
+            count.text = "stale";
+            builderType.GetMethod("RefreshDeckUI", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(builder, null);
+            Assert.That(count.text, Is.EqualTo("0 / 50"));
+        }
+
+        [Test]
         public void NewRevisionReusesMovesAndRemovesVisualCards()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -3215,7 +3283,7 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(ui.Commands, Is.Empty);
                 Assert.That(ui.CardView.Request.Title,
                     Is.EqualTo(
-                        "Choose a front line character for the removal area"));
+                        "Choose a front line character for the sideline"));
                 Assert.That(ui.CardView.Request.Candidates.Select(x => x.DefinitionId),
                     Is.EqualTo(Enumerable.Range(0, 4).Select(i => "DEF/FRONT-" + i)));
                 ui.CardView.Confirm(new[] { "replacement-2" });
@@ -3499,8 +3567,12 @@ namespace FYP.UA.Networking.Tests
         public void EveryOptionSessionUsesOptionModalWithoutLegacyCandidates()
         {
             GameObject owner = Track(new GameObject("other-option-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
             UAEffectSessionPresenter presenter =
                 owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
             GameObject candidatesRoot = Track(new GameObject("candidates"));
             GameObject sessionRoot = Track(new GameObject("session-root"));
             var cardView = new RecordingEffectCardView();
@@ -3509,6 +3581,7 @@ namespace FYP.UA.Networking.Tests
                 0, 0, false, false, Array.Empty<UAEffectCardCandidate>()),
                 _ => { }, () => { });
             SetField(presenter, "candidateRoot", candidatesRoot.transform);
+            SetField(presenter, "inputAdapter", adapter);
             SetField(presenter, "sessionRoot", sessionRoot);
             SetField(presenter, "cardSelectionView", cardView);
             SetField(presenter, "optionSelectionView", optionView);
@@ -3525,12 +3598,17 @@ namespace FYP.UA.Networking.Tests
 
             Assert.That(optionView.Request, Is.Not.Null);
             Assert.That(optionView.Request.Options.Select(item => item.Text),
-                Is.EqualTo(new[] { "front", "energy" }));
+                Is.EqualTo(new[] { "Front line", "Energy line" }));
+            Assert.That(optionView.Request.Options.Select(item => item.Token),
+                Is.EqualTo(new[] { "front-token", "energy-token" }));
             Assert.That(cardView.IsOpen, Is.False,
                 "An authoritative option must replace an existing card viewer.");
             Assert.That(optionView.IsOpen, Is.True);
             Assert.That(sessionRoot.activeSelf, Is.False);
             Assert.That(candidatesRoot.transform.childCount, Is.Zero);
+            optionView.Choose("front-token");
+            Assert.That(((ChooseOptionCommand)commands.Single()).OptionToken,
+                Is.EqualTo("front-token"));
         }
 
         [Test]
@@ -3602,11 +3680,19 @@ namespace FYP.UA.Networking.Tests
             "Discard")]
         [TestCase("outside", EffectChoiceKind.Cards, 0, 2,
             "Choose cards from the top of the deck",
-            "Choose up to 2 card(s) for the removal area",
+            "Choose up to 2 card(s) for the sideline",
             "Confirm selection")]
         [TestCase("top", EffectChoiceKind.OrderCards, 2, 2,
             "Order cards on top of the deck",
             "Select cards in top-to-bottom order", "Confirm order")]
+        [TestCase("add", EffectChoiceKind.Cards, 0, 1,
+            "Choose a character to add to your hand",
+            "Choose up to 1 card(s) from the top of the deck",
+            "Confirm selection")]
+        [TestCase("bottom", EffectChoiceKind.OrderCards, 2, 2,
+            "Order cards on the bottom of the deck",
+            "Select cards in top-to-bottom order on the bottom of the deck",
+            "Confirm bottom order")]
         public void CardEffectSelectionCopyUsesEnglishMatrixForKnownSteps(
             string stepId, EffectChoiceKind choiceKind, int minimumSelections,
             int maximumSelections, string title, string description,

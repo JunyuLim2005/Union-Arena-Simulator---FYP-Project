@@ -362,7 +362,7 @@ public class UAActionExecutor : MonoBehaviour
             {
                 Title = "Choose cards from the top of the deck",
                 Description =
-                    $"Choose up to {maxOutsideCount} card(s) for the removal area",
+                    $"Choose up to {maxOutsideCount} card(s) for the sideline",
                 ConfirmText = "Confirm selection",
                 CancelText = "Cancel",
                 MinSelectCount = 0,

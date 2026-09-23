@@ -67,6 +67,6 @@ public class UABattleZonePanelUI : MonoBehaviour
         if (zoneViewer == null || battleManager == null)
             return;
 
-        zoneViewer.Open("Remove Area", battleManager.GetRemoveAreaCards());
+        zoneViewer.Open("Removal area", battleManager.GetRemoveAreaCards());
     }
 }

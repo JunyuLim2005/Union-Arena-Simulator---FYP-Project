@@ -42,7 +42,7 @@ namespace FYP.UA.Tests.EditMode
                 Scene scene = EditorSceneManager.OpenScene(path,
                     OpenSceneMode.Single);
                 foreach (UiString uiString in UiStrings(scene))
-                    if (HasOrdinarySecondCapital(uiString.Value))
+                    if (!SceneCopyIsSentenceCase(uiString.Value))
                         violations.Add(path + ": " + uiString.Path + ": " +
                             uiString.Value);
             }
@@ -51,12 +51,14 @@ namespace FYP.UA.Tests.EditMode
 
         [TestCase("Network Lobby")]
         [TestCase("Deck Builder")]
+        [TestCase("DRAW PHASE")]
+        [TestCase("deck builder")]
         public void InjectedTitleCaseUiStringFailsSentenceCaseAudit(
             string injectedValue)
         {
             var injected = new UiString("Canvas/Injected", injectedValue);
             Assert.Throws<AssertionException>(() => Assert.That(
-                HasOrdinarySecondCapital(injected.Value), Is.False,
+                SceneCopyIsSentenceCase(injected.Value), Is.True,
                 injected.Path + ": " + injected.Value));
         }
 
@@ -132,6 +134,17 @@ namespace FYP.UA.Tests.EditMode
                 Is.EqualTo(hasOrdinarySecondCapital), label);
         }
 
+        [TestCase("Union Arena")]
+        [TestCase("IP draw")]
+        [TestCase("LAN TCG simulator")]
+        [TestCase("Opponent AP")]
+        [TestCase("Opponent BP")]
+        [TestCase("UA room code")]
+        public void SentenceCaseAuditPreservesProperNounsAndAcronyms(string label)
+        {
+            Assert.That(SceneCopyIsSentenceCase(label), Is.True, label);
+        }
+
         private static IEnumerable<UiString> UiStrings(Scene scene)
         {
             foreach (Transform transform in scene.GetRootGameObjects()
@@ -179,6 +192,44 @@ namespace FYP.UA.Tests.EditMode
             }
             return false;
         }
+
+        private static bool SceneCopyIsSentenceCase(string value)
+        {
+            foreach (string sentence in Regex.Split(value ?? string.Empty,
+                         "[.!?\\r\\n]+"))
+            {
+                MatchCollection words = Regex.Matches(sentence, "\\b[A-Za-z]+\\b");
+                if (words.Count == 0)
+                    continue;
+
+                if (!char.IsUpper(words[0].Value[0]) ||
+                    IsOrdinaryAllCaps(words[0].Value))
+                    return false;
+
+                for (int i = 1; i < words.Count; i++)
+                {
+                    string word = words[i].Value;
+                    string previous = words[i - 1].Value;
+                    bool properNoun = previous == "Union" && word == "Arena";
+                    if (properNoun || IsAllowedAcronym(word))
+                        continue;
+
+                    if (IsOrdinaryAllCaps(word) ||
+                        char.IsUpper(word[0]) && word.Skip(1).Any(char.IsLower))
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool IsAllowedAcronym(string word) =>
+            word is "IP" or "LAN" or "AP" or "BP" or "UA" or "TCG";
+
+        private static bool IsOrdinaryAllCaps(string word) =>
+            word.Length > 1 && word.All(character =>
+                !char.IsLetter(character) || !char.IsLower(character)) &&
+            word.Any(char.IsLetter) && !IsAllowedAcronym(word);
 
         private static bool StartsWithUppercaseLetter(string value)
         {

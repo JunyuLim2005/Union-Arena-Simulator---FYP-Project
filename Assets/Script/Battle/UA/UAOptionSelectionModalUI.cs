@@ -141,9 +141,16 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
             else
             {
                 UAEffectRule selectedRule = currentOptions[selectedIndex];
-                effectText.text = string.IsNullOrEmpty(selectedRule.DisplayText)
-                    ? selectedRule.RuleId
-                    : selectedRule.DisplayText;
+                effectText.text = selectedRule.RuleId switch
+                {
+                    "eva_085r_option_bp_1000" =>
+                        "Give another character BP +1000 this turn",
+                    "eva_085r_option_move_line" =>
+                        "Move one of your characters to another line",
+                    _ => string.IsNullOrEmpty(selectedRule.DisplayText)
+                        ? selectedRule.RuleId
+                        : selectedRule.DisplayText
+                };
             }
         }
     }

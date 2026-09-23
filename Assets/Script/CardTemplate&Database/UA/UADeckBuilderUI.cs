@@ -423,8 +423,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
             ? savedDecksDropdown.options[savedDecksDropdown.value].text
             : "";
 
-        bool isRenamed = newName != currentName && currentName != "No Save Deck";
-        bool needToSave = isDeckModified || isRenamed || currentName == "No Save Deck";
+        bool isRenamed = newName != currentName && currentName != "No saved decks";
+        bool needToSave = isDeckModified || isRenamed || currentName == "No saved decks";
 
         if (!needToSave)
         {
@@ -465,7 +465,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         names = SortDeckNamesByDate(names);
 
         savedDecksDropdown.ClearOptions();
-        savedDecksDropdown.AddOptions(names.Count > 0 ? names : new List<string> { "No Save Deck" });
+        savedDecksDropdown.AddOptions(names.Count > 0 ? names : new List<string> { "No saved decks" });
 
         if (names.Count > 0)
         {
@@ -518,7 +518,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         if (savedDecksDropdown == null || deckManager == null) return;
 
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No Save Deck") return;
+        if (name == "No saved decks") return;
 
         if (deckManager.LoadDeck(name, out string error))
         {
@@ -532,7 +532,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     {
         if (savedDecksDropdown == null || deckManager == null) return;
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No Save Deck") return;
+        if (name == "No saved decks") return;
         
         deckManager.DeleteDeck(name);
         deckManager.deckList.Clear();
@@ -545,7 +545,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     {
         if (deckNameInput == null || savedDecksDropdown == null) return;
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No Save Deck") return;
+        if (name == "No saved decks") return;
         deckNameInput.text = name;
         isDeckModified = false;  // 刚加载，未修改
     }

@@ -82,6 +82,154 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LegacyEffectOptionsShowEnglishWithoutChangingRuleIdentity()
+        {
+            Type modalType = Type.GetType(
+                "UAOptionSelectionModalUI, Assembly-CSharp", true);
+            Component modal = Track(new GameObject("legacy-options"))
+                .AddComponent(modalType);
+            TMP_Text body = Track(new GameObject("effect-body",
+                typeof(RectTransform), typeof(TextMeshProUGUI)))
+                .GetComponent<TMP_Text>();
+            SetField(modal, "effectText", body);
+            SetField(modal, "tabContent", Track(new GameObject("tabs")).transform);
+            Type tabType = Type.GetType("UAEffectOptionTabUI, Assembly-CSharp", true);
+            SetField(modal, "tabPrefab", Track(new GameObject("tab"))
+                .AddComponent(tabType));
+            Type ruleType = Type.GetType("UAEffectRule, Assembly-CSharp", true);
+            object first = Activator.CreateInstance(ruleType);
+            ruleType.GetField("RuleId").SetValue(first,
+                "eva_085r_option_bp_1000");
+            ruleType.GetField("DisplayText").SetValue(first,
+                "自分の場の他のキャラを1枚まで選び、このターン中、BP+1000。");
+            object second = Activator.CreateInstance(ruleType);
+            ruleType.GetField("RuleId").SetValue(second,
+                "eva_085r_option_move_line");
+            ruleType.GetField("DisplayText").SetValue(second,
+                "自分の場のキャラを1枚まで選び、別のラインに移動させる。");
+            var options = (System.Collections.IList)Activator.CreateInstance(
+                typeof(List<>).MakeGenericType(ruleType));
+            options.Add(first);
+            options.Add(second);
+            object parent = Activator.CreateInstance(ruleType);
+            ruleType.GetField("RuleId").SetValue(parent,
+                "eva_085r_on_play_choose_1");
+            ruleType.GetField("ChoiceOptions").SetValue(parent, options);
+            Type executorType = Type.GetType("UAActionExecutor, Assembly-CSharp", true);
+            Component executor = Track(new GameObject("legacy-executor"))
+                .AddComponent(executorType);
+            executorType.GetMethod("ExecuteRule").Invoke(executor,
+                new object[] { parent, null });
+
+            Assert.That(body.text,
+                Is.EqualTo("Give another character BP +1000 this turn"));
+            Assert.That(GetField<object>(modal,
+                "currentOptions"), Is.SameAs(options));
+            modalType.GetMethod("SelectTab", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, new object[] { 1 });
+            Assert.That(body.text,
+                Is.EqualTo("Move one of your characters to another line"));
+            Assert.That(ruleType.GetField("DisplayText").GetValue(first),
+                Does.Contain("自分"));
+            Assert.That(ruleType.GetField("DisplayText").GetValue(second),
+                Does.Contain("自分"));
+        }
+
+        [Test]
+        public void LegacyPhaseDisplayShowsSentenceCaseForEveryPhaseAndFallback()
+        {
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
+            Component rule = Track(new GameObject("phase-rules"))
+                .AddComponent(ruleType);
+            Type legacyPhaseType = Type.GetType("UAPhase, Assembly-CSharp", true);
+            var expected = new[]
+            {
+                ("Draw", "Draw phase"),
+                ("Move", "Move phase"),
+                ("Main", "Main phase"),
+                ("Battle", "Battle phase"),
+                ("End", "End phase"),
+                ("999", "Draw phase")
+            };
+            foreach (var item in expected)
+            {
+                object phase = item.Item1 == "999"
+                    ? Enum.ToObject(legacyPhaseType, 999)
+                    : Enum.Parse(legacyPhaseType, item.Item1);
+                SetField(rule, "currentPhase", phase);
+                Assert.That(ruleType.GetMethod("GetPhaseDisplayText")
+                    .Invoke(rule, null), Is.EqualTo(item.Item2), item.Item1);
+            }
+        }
+
+        [Test]
+        public void EmptySavedDeckDropdownShowsSentenceCaseSentinel()
+        {
+            FieldInfo folderOverride = Type.GetType(
+                "UADeckFileStore, Assembly-CSharp", true).GetField(
+                "FolderOverrideForTests", BindingFlags.Static |
+                BindingFlags.NonPublic);
+            object previous = folderOverride.GetValue(null);
+            folderOverride.SetValue(null, System.IO.Path.Combine(
+                Application.temporaryCachePath, "missing-decks-" +
+                Guid.NewGuid().ToString("N")));
+            try
+            {
+                Type managerType = Type.GetType("UADeckManager, Assembly-CSharp", true);
+                Type builderType = Type.GetType("UADeckBuilderUI, Assembly-CSharp", true);
+                Component manager = Track(new GameObject("empty-deck-manager"))
+                    .AddComponent(managerType);
+                Component builder = Track(new GameObject("empty-deck-builder"))
+                    .AddComponent(builderType);
+                TMP_Dropdown dropdown = Track(new GameObject("saved-decks",
+                    typeof(RectTransform), typeof(TMP_Dropdown)))
+                    .GetComponent<TMP_Dropdown>();
+                builderType.GetField("deckManager").SetValue(builder, manager);
+                builderType.GetField("savedDecksDropdown").SetValue(builder,
+                    dropdown);
+                builderType.GetMethod("RefreshSavedDecksList",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(builder, null);
+                Assert.That(dropdown.options.Select(item => item.text),
+                    Is.EqualTo(new[] { "No saved decks" }));
+                Assert.DoesNotThrow(() => builderType.GetMethod("OnLoadDeck",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(builder, null));
+            }
+            finally
+            {
+                folderOverride.SetValue(null, previous);
+            }
+        }
+
+        [Test]
+        public void LegacyRemovalZoneViewerUsesSentenceCaseTitle()
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+            Type zoneType = Type.GetType("UABattleZonePanelUI, Assembly-CSharp", true);
+            Type viewerType = Type.GetType("UAZoneViewerUI, Assembly-CSharp", true);
+            Type modalType = Type.GetType("UACardSelectionModalUI, Assembly-CSharp", true);
+            Component manager = Track(new GameObject("zone-manager"))
+                .AddComponent(managerType);
+            Component modal = Track(new GameObject("zone-modal"))
+                .AddComponent(modalType);
+            TMP_Text title = Track(new GameObject("zone-title",
+                typeof(RectTransform), typeof(TextMeshProUGUI)))
+                .GetComponent<TMP_Text>();
+            SetField(modal, "titleText", title);
+            Component viewer = Track(new GameObject("zone-viewer"))
+                .AddComponent(viewerType);
+            SetField(viewer, "modalUI", modal);
+            Component zone = Track(new GameObject("zone-panel"))
+                .AddComponent(zoneType);
+            SetField(zone, "battleManager", manager);
+            SetField(zone, "zoneViewer", viewer);
+            zoneType.GetMethod("OpenRemoveArea", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(zone, null);
+            Assert.That(title.text, Is.EqualTo("Removal area"));
+        }
+
+        [Test]
         public void DeckFiltersDisplayEnglishAliasesButUseRawSeriesAndTraits()
         {
             Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp", true);
@@ -2940,10 +3088,12 @@ namespace FYP.UA.Networking.Tests
             Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
                 Is.EqualTo(new[]
                 {
-                    "RAID",
+                    "Raid",
                     "Add to hand",
                     "Skip trigger and move to sideline"
                 }));
+            Assert.That(ui.OptionView.Request.Options[0].Token,
+                Is.EqualTo("raid"));
             Assert.That(ui.CardView.Request, Is.Null);
             Assert.That(ui.SessionRoot.activeSelf, Is.False);
             Assert.That(ui.CandidateRoot.childCount, Is.Zero);

@@ -587,7 +587,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             stayTargets.Contains(candidate.TargetId)).ToArray();
         var options = new List<UAEffectOptionSelectionItem>();
         if (raidCandidates.Any(candidate => candidate.TargetId != null))
-            options.Add(new UAEffectOptionSelectionItem("raid", "RAID"));
+            options.Add(new UAEffectOptionSelectionItem("raid", "Raid"));
         if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.AddToHand))
             options.Add(new UAEffectOptionSelectionItem("hand", "Add to hand"));
         if (raidCandidates.Any(candidate => candidate.Choice == RaidTriggerChoice.SendToSideline))

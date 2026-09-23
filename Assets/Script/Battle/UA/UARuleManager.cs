@@ -268,12 +268,12 @@ public class UARuleManager : MonoBehaviour
     {
         return currentPhase switch
         {
-            UAPhase.Draw => "DRAW PHASE",
-            UAPhase.Move => "MOVE PHASE",
-            UAPhase.Main => "MAIN PHASE",
-            UAPhase.Battle => "BATTLE PHASE",
-            UAPhase.End => "END PHASE",
-            _ => "DRAW PHASE"
+            UAPhase.Draw => "Draw phase",
+            UAPhase.Move => "Move phase",
+            UAPhase.Main => "Main phase",
+            UAPhase.Battle => "Battle phase",
+            UAPhase.End => "End phase",
+            _ => "Draw phase"
         };
     }
 

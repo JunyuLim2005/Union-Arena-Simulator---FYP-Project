@@ -82,6 +82,92 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void DeckFiltersDisplayEnglishAliasesButUseRawSeriesAndTraits()
+        {
+            Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp", true);
+            Component database = UnityEngine.Object.FindFirstObjectByType(
+                databaseType) as Component;
+            if (database == null)
+                database = Track(new GameObject("alias-database"))
+                    .AddComponent(databaseType);
+            FieldInfo templatesField = databaseType.GetField("Templates",
+                BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.FlattenHierarchy);
+            object originalTemplates = templatesField.GetValue(database);
+            Type cardType = Type.GetType("UACardTemplate, Assembly-CSharp", true);
+            Array cards = Array.CreateInstance(cardType, 3);
+            string[] ids = { "EX02BT/CGH-2-001C", "EX02BT/CGH-2-002C",
+                "EX01BT/HTR-2-009U" };
+            string[] series = { "コードギアス 反逆のルルーシュ",
+                "コードギアス 反逆のルルーシュ", "HUNTER×HUNTER" };
+            string[] traits = { "念獣", "念獣化", "念獣" };
+            var templates = (System.Collections.IDictionary)Activator.CreateInstance(
+                typeof(Dictionary<,>).MakeGenericType(typeof(string), cardType));
+            for (int index = 0; index < cards.Length; index++)
+            {
+                object card = Activator.CreateInstance(cardType);
+                cardType.GetField("CardId", BindingFlags.Instance |
+                    BindingFlags.Public | BindingFlags.FlattenHierarchy)
+                    .SetValue(card, ids[index]);
+                cardType.GetField("Series").SetValue(card, series[index]);
+                cardType.GetField("Traits").SetValue(card, traits[index]);
+                templates[ids[index]] = card;
+                cards.SetValue(card, index);
+            }
+
+            try
+            {
+                templatesField.SetValue(database, templates);
+                Type deckType = Type.GetType("UADeckBuilderUI, Assembly-CSharp", true);
+                Component deck = Track(new GameObject("alias-deck"))
+                    .AddComponent(deckType);
+                TMP_Dropdown seriesDropdown = Track(new GameObject("series",
+                    typeof(RectTransform), typeof(TMP_Dropdown)))
+                    .GetComponent<TMP_Dropdown>();
+                TMP_Dropdown traitsDropdown = Track(new GameObject("traits",
+                    typeof(RectTransform), typeof(TMP_Dropdown)))
+                    .GetComponent<TMP_Dropdown>();
+                deckType.GetField("seriesDropdown").SetValue(deck, seriesDropdown);
+                deckType.GetField("traitsDropdown").SetValue(deck, traitsDropdown);
+                deckType.GetMethod("InitDynamicDropdowns",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(deck, null);
+
+                Assert.That(seriesDropdown.options.Select(item => item.text)
+                    .Concat(traitsDropdown.options.Select(item => item.text)),
+                    Is.All.Not.Matches("[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"));
+                Assert.That(seriesDropdown.options.Select(item => item.text),
+                    Is.EquivalentTo(new[] { "All", "HUNTER HUNTER",
+                        "CGH series" }));
+                seriesDropdown.value = seriesDropdown.options.FindIndex(item =>
+                    item.text.Contains("CGH"));
+                Assert.That(seriesDropdown.value, Is.GreaterThan(0));
+                deckType.GetMethod("UpdateTraitsDropdown",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(deck, null);
+                Assert.That(traitsDropdown.options, Has.Count.EqualTo(3));
+                Assert.That(traitsDropdown.options.Select(item => item.text),
+                    Is.EqualTo(new[] { "All", "CGH trait 01",
+                        "CGH trait 02" }));
+                traitsDropdown.value = traitsDropdown.options.FindIndex(item =>
+                    item.text.Contains("trait"));
+                Assert.That(traitsDropdown.value, Is.GreaterThan(0));
+                MethodInfo match = deckType.GetMethod("IsCardMatchFilters",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(match.Invoke(deck, new[] { cards.GetValue(0), "" }),
+                    Is.EqualTo(true));
+                Assert.That(match.Invoke(deck, new[] { cards.GetValue(1), "" }),
+                    Is.EqualTo(false));
+                Assert.That(match.Invoke(deck, new[] { cards.GetValue(2), "" }),
+                    Is.EqualTo(false));
+            }
+            finally
+            {
+                templatesField.SetValue(database, originalTemplates);
+            }
+        }
+
+        [Test]
         public void YesNoDialogInvokesOnlyTheChosenCallbackAndCloses()
         {
             GameObject host = Track(new GameObject("dialog-host",
@@ -845,7 +931,7 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo("Redraw opening hand?"));
             Assert.That(dialog.GetComponentsInChildren<TMP_Text>(true)
                 .Single(text => text.name == "Description").text,
-                Is.EqualTo("Redraw seven cards"));
+                Is.EqualTo("Redraw seven cards\nKeep opening hand"));
             Assert.That(redraw.GetComponentInChildren<TMP_Text>(true).text,
                 Is.EqualTo("Redraw"));
             Assert.That(keep.GetComponentInChildren<TMP_Text>(true).text,
@@ -1510,7 +1596,7 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo("Opponent AP 1/4"));
             Assert.That(fixture.Status.text, Does.Contain("Attack"));
             Assert.That(fixture.Status.text, Does.Contain("Player 1"));
-            Assert.That(fixture.Status.text, Does.Contain("ExtraDraw"));
+            Assert.That(fixture.Status.text, Does.Contain("Extra draw"));
             Assert.That(fixture.Status.text, Does.Contain("won"));
         }
 
@@ -3265,6 +3351,34 @@ namespace FYP.UA.Networking.Tests
                 "Recovery must allow retrying a still-pending server session.");
             presenter.ApplySnapshot(null, new PlayerId(0));
             Assert.That(view.CloseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void MatchStatusHumanizesDecisionAttackAndEffectSteps()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                    new PlayerId(0))));
+            Assert.That(fixture.Status.text,
+                Is.EqualTo("Main - Player 0 | Extra draw"));
+
+            var attack = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, pendingAttack: attack,
+                attackStep: AttackStep.SelectingBlocker));
+            Assert.That(fixture.Status.text,
+                Is.EqualTo("Attack phase - Player 0 | Selecting blocker"));
+
+            EffectSessionSnapshot effect = CreateCardSession("status-target",
+                EffectSessionKind.Generic, "target", EffectChoiceKind.Cards,
+                false, new EffectSessionCandidateSnapshot("target-card",
+                    "DEF/TARGET", "Target card"));
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                effectSession: effect));
+            Assert.That(fixture.Status.text,
+                Is.EqualTo("Main - Player 0 | Target"));
         }
 
         [TestCase("target", EffectChoiceKind.Cards, 1, 1,

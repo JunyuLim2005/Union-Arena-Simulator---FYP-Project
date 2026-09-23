@@ -33,6 +33,33 @@ namespace FYP.UA.Tests.EditMode
             }
         }
 
+        [Test]
+        public void EveryActualSceneOwnedUiStringUsesSentenceCase()
+        {
+            var violations = new List<string>();
+            foreach (string path in CardContentBuildSceneOrder.Paths)
+            {
+                Scene scene = EditorSceneManager.OpenScene(path,
+                    OpenSceneMode.Single);
+                foreach (UiString uiString in UiStrings(scene))
+                    if (HasOrdinarySecondCapital(uiString.Value))
+                        violations.Add(path + ": " + uiString.Path + ": " +
+                            uiString.Value);
+            }
+            Assert.That(violations, Is.Empty, string.Join("\n", violations));
+        }
+
+        [TestCase("Network Lobby")]
+        [TestCase("Deck Builder")]
+        public void InjectedTitleCaseUiStringFailsSentenceCaseAudit(
+            string injectedValue)
+        {
+            var injected = new UiString("Canvas/Injected", injectedValue);
+            Assert.Throws<AssertionException>(() => Assert.That(
+                HasOrdinarySecondCapital(injected.Value), Is.False,
+                injected.Path + ": " + injected.Value));
+        }
+
         [TestCase(CardContentBuildSceneOrder.BattleScenePath,
             BattleEffectBodyPath, "UABattleDetailPanel", "effectText")]
         [TestCase(CardContentBuildSceneOrder.DeckBuilderScenePath,
@@ -140,9 +167,18 @@ namespace FYP.UA.Tests.EditMode
             }
         }
 
-        private static bool HasOrdinarySecondCapital(string value) =>
-            Regex.IsMatch(value ?? string.Empty,
-                "\\b(?!IP\\b|LAN\\b|AP\\b|BP\\b|UA\\b|TCG\\b)[A-Z][a-z]+\\b.*\\b[A-Z][a-z]+\\b");
+        private static bool HasOrdinarySecondCapital(string value)
+        {
+            foreach (string sentence in Regex.Split(value ?? string.Empty,
+                         "[.!?\\r\\n]+"))
+            {
+                string text = Regex.Replace(sentence,
+                    "\\bUnion Arena\\b", "Union arena");
+                if (Regex.Matches(text, "\\b[A-Z][a-z]+\\b").Count > 1)
+                    return true;
+            }
+            return false;
+        }
 
         private static bool StartsWithUppercaseLetter(string value)
         {

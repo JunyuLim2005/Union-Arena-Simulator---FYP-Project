@@ -646,12 +646,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             BuildPhaseStatus(snapshot)
         };
         if (snapshot.PendingDecision != null)
-            parts.Add(snapshot.PendingDecision.Kind.ToString());
+            parts.Add(HumanizeStatusToken(snapshot.PendingDecision.Kind.ToString()));
         if (snapshot.PendingAttack != null &&
             snapshot.AttackStep != AttackStep.AttackEnd)
-            parts.Add(snapshot.AttackStep.ToString());
+            parts.Add(HumanizeStatusToken(snapshot.AttackStep.ToString()));
         if (snapshot.PendingEffectSession != null)
-            parts.Add(snapshot.PendingEffectSession.StepId);
+            parts.Add(HumanizeStatusToken(snapshot.PendingEffectSession.StepId));
         string lifeInstruction = BuildLifeSelectionInstruction(snapshot,
             new PlayerId(localPlayerSeat));
         if (!string.IsNullOrWhiteSpace(lifeInstruction))
@@ -663,6 +663,15 @@ public sealed class UABattlePresenter : MonoBehaviour
                 : snapshot.Outcome.ToString());
         }
         SetText(matchStatusText, string.Join(" | ", parts));
+    }
+
+    private static string HumanizeStatusToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return string.Empty;
+        string words = System.Text.RegularExpressions.Regex.Replace(token,
+            "(?<=[a-z])(?=[A-Z])|[_-]+", " ").Trim().ToLowerInvariant();
+        return char.ToUpperInvariant(words[0]) + words.Substring(1);
     }
 
     private static string BuildPhaseStatus(PlayerSnapshot snapshot)
@@ -1209,7 +1218,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         descriptionRect.pivot = new Vector2(0.5f, 1f);
         descriptionRect.anchoredPosition = new Vector2(0f, -110f);
         descriptionRect.sizeDelta = new Vector2(-64f, 130f);
-        description.text = "Redraw seven cards";
+        description.text = "Redraw seven cards\nKeep opening hand";
         description.fontSize = 28f;
 
         mulliganRedrawButton = CreateDialogButton(panel.transform,

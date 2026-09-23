@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using TMPro;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine.UI;
 
 public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
@@ -22,6 +23,10 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     public Button saveDeckButton;
     public Button deleteDeckButton;
     public TMP_Dropdown savedDecksDropdown;
+
+    private readonly List<string> seriesTokens = new List<string> { "All" };
+    private readonly List<string> traitTokens = new List<string> { "All" };
+    private readonly Dictionary<string, string> traitAliases = new Dictionary<string, string>();
 
     private bool isDeckModified = false;
     protected override void OnInit()
@@ -87,8 +92,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         string selEnergy = energyDropdown != null ? energyDropdown.options[energyDropdown.value].text.Trim() : "All";
         string selAP = apDropdown != null ? apDropdown.options[apDropdown.value].text.Trim() : "All";
         string selTrigger = triggerDropdown != null ? triggerDropdown.options[triggerDropdown.value].text.Trim() : "All";
-        string selSeries = seriesDropdown != null ? seriesDropdown.options[seriesDropdown.value].text.Trim() : "All";
-        string selTrait = traitsDropdown != null ? traitsDropdown.options[traitsDropdown.value].text.Trim() : "All";
+        string selSeries = SelectedRawToken(seriesDropdown, seriesTokens);
+        string selTrait = SelectedRawToken(traitsDropdown, traitTokens);
 
         string realTrigger = selTrigger.Contains("(") ? selTrigger.Split('(')[0].Trim() : selTrigger;
         string realType = selType.Contains("(") ? selType.Split('(')[0].Trim() : selType;
@@ -99,7 +104,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         bool matchSearch = string.IsNullOrEmpty(searchKeyword) || (cardData.Name != null && cardData.Name.ToLower().Contains(searchKeyword));
         bool matchType = selType == "All" || (cardData.CardType != null && cardData.CardType.Contains(typeToken));
         bool matchSeries = selSeries == "All" || (cardData.Series != null && cardData.Series == selSeries);
-        bool matchTrait = selTrait == "All" || (cardData.Traits != null && cardData.Traits.Contains(selTrait));
+        bool matchTrait = selTrait == "All" || (cardData.Traits != null &&
+            cardData.Traits.Split('/').Any(trait => trait.Trim() == selTrait));
 
         string reqStr = cardData.EnergyReq ?? "";
         string cardColor = new string(reqStr.Where(c => !char.IsDigit(c)).ToArray());
@@ -176,13 +182,23 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         if (UACardDatabase.Instance == null || UACardDatabase.Instance.Templates == null) return;
 
         HashSet<string> allSeries = new HashSet<string>();
+        var seriesCodes = new Dictionary<string, string>();
+        var traitCodes = new Dictionary<string, string>();
         HashSet<string> allTypes = new HashSet<string>();
         HashSet<string> allEnergies = new HashSet<string>(); // 新增
 
         foreach (var data in UACardDatabase.Instance.Templates.Values)
         {
             if (data != null && !string.IsNullOrEmpty(data.Series))
+            {
                 allSeries.Add(data.Series.Trim());
+                RememberCode(seriesCodes, data.Series.Trim(), data.CardId);
+            }
+
+            if (data != null && !string.IsNullOrWhiteSpace(data.Traits))
+                foreach (string trait in data.Traits.Split('/'))
+                    if (!string.IsNullOrWhiteSpace(trait) && trait.Trim() != "-")
+                        RememberCode(traitCodes, trait.Trim(), data.CardId);
 
             if (data != null && !string.IsNullOrEmpty(data.CardType) && data.CardType != "-")
                 allTypes.Add(CardTypeDisplayName(data.CardType.Trim()));
@@ -198,7 +214,23 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
             }
         }
 
-        UpdateDropdownOptions(seriesDropdown, allSeries.ToList());
+        List<string> rawSeries = allSeries.OrderBy(item => item,
+            System.StringComparer.Ordinal).ToList();
+        seriesTokens.Clear();
+        seriesTokens.Add("All");
+        seriesTokens.AddRange(rawSeries);
+        if (seriesDropdown != null)
+        {
+            seriesDropdown.ClearOptions();
+            seriesDropdown.AddOptions(new List<string> { "All" }.Concat(
+                BuildAliases(rawSeries, seriesCodes, "series")).ToList());
+        }
+        traitAliases.Clear();
+        List<string> rawTraits = traitCodes.Keys.OrderBy(item => item,
+            System.StringComparer.Ordinal).ToList();
+        List<string> displayTraits = BuildAliases(rawTraits, traitCodes, "trait");
+        for (int index = 0; index < rawTraits.Count; index++)
+            traitAliases[rawTraits[index]] = displayTraits[index];
         UpdateDropdownOptions(typeDropdown, allTypes.ToList());
         UpdateDropdownOptions(energyDropdown, allEnergies.ToList()); // 新增
         UpdateTraitsDropdown();
@@ -207,8 +239,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     private void UpdateTraitsDropdown()
     {
         if (UACardDatabase.Instance == null || traitsDropdown == null) return;
-        string selSeries = seriesDropdown != null ? seriesDropdown.options[seriesDropdown.value].text.Trim() : "All";
-        string currentSelectedTrait = traitsDropdown.options.Count > 0 ? traitsDropdown.options[traitsDropdown.value].text : "All";
+        string selSeries = SelectedRawToken(seriesDropdown, seriesTokens);
+        string currentSelectedTrait = SelectedRawToken(traitsDropdown, traitTokens);
         HashSet<string> validTraits = new HashSet<string>();
 
         foreach (var data in UACardDatabase.Instance.Templates.Values)
@@ -224,14 +256,64 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         }
         traitsDropdown.ClearOptions();
         List<string> options = validTraits.ToList();
-        options.Sort();
+        options.Sort(System.StringComparer.Ordinal);
         List<string> finalOptions = new List<string> { "All" };
-        finalOptions.AddRange(options);
+        finalOptions.AddRange(options.Select(raw => traitAliases.TryGetValue(raw,
+            out string alias) ? alias : raw));
         traitsDropdown.AddOptions(finalOptions);
 
-        int newIndex = finalOptions.IndexOf(currentSelectedTrait);
+        traitTokens.Clear();
+        traitTokens.Add("All");
+        traitTokens.AddRange(options);
+        int newIndex = traitTokens.IndexOf(currentSelectedTrait);
         traitsDropdown.value = newIndex >= 0 ? newIndex : 0;
         traitsDropdown.RefreshShownValue();
+    }
+
+    private static string SelectedRawToken(TMP_Dropdown dropdown,
+        List<string> tokens) => dropdown != null && dropdown.value >= 0 &&
+        dropdown.value < tokens.Count ? tokens[dropdown.value] : "All";
+
+    private static void RememberCode(Dictionary<string, string> codes,
+        string token, string cardId)
+    {
+        Match match = Regex.Match(cardId ?? string.Empty,
+            @"/([A-Za-z0-9]+)-");
+        string code = match.Success ? match.Groups[1].Value : "UA";
+        if (!codes.TryGetValue(token, out string previous) ||
+            string.CompareOrdinal(code, previous) < 0)
+            codes[token] = code;
+    }
+
+    private static List<string> BuildAliases(List<string> tokens,
+        Dictionary<string, string> codes, string kind)
+    {
+        var aliases = new List<string>();
+        var used = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        var ordinals = new Dictionary<string, int>();
+        foreach (string raw in tokens)
+        {
+            string ascii = Regex.Replace(raw, @"[^\x20-\x7E]", " ");
+            ascii = Regex.Replace(ascii, @"\s+", " ").Trim(' ', '-', '/');
+            string code = codes[raw];
+            string label = ascii;
+            if (!Regex.IsMatch(ascii, "[A-Za-z]{2,}"))
+            {
+                if (kind == "trait")
+                {
+                    ordinals.TryGetValue(code, out int ordinal);
+                    ordinals[code] = ++ordinal;
+                    label = $"{code} trait {ordinal:00}";
+                }
+                else
+                    label = code + " series";
+            }
+            string unique = label;
+            for (int suffix = 2; !used.Add(unique); suffix++)
+                unique = label + " " + suffix;
+            aliases.Add(unique);
+        }
+        return aliases;
     }
 
     private void UpdateDropdownOptions(TMP_Dropdown dropdown, List<string> options)
@@ -256,8 +338,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         string keyword = searchInput != null ? searchInput.text.ToLower().Trim() : "";
 
         // 判断是否选了具体系列
-        bool isAllSeries = seriesDropdown == null ||
-                           seriesDropdown.options[seriesDropdown.value].text.Trim() == "All";
+        bool isAllSeries = SelectedRawToken(seriesDropdown, seriesTokens) == "All";
 
         int count = 0;
 

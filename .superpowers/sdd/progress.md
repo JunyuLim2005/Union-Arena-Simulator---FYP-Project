@@ -115,3 +115,16 @@ Task 4: complete (commit 86a119fb, lifecycle RED/GREEN, Networking PlayMode 312/
 Final review: approved after commit 2fb6a018; blocked-click reopening and Chinese label fit fixed; fresh verification PlayMode 313/313 and MatchCore EditMode 338/338; internal report removed from branch at d8c8b659
 Task 3: complete (commit cad05546, viewer/hidden/privacy focused GREEN, Networking PlayMode 311/311 GREEN, review clean)
 
+Plan: docs/superpowers/plans/2026-09-16-ui-link-deck-selection-and-english-ui.md
+Mode: in-place on ui-link-branch, explicitly selected subagent-driven development
+Baseline: HEAD 39872383; branch merge-base with main 4052de7b
+Protected state: preserve and never stage existing .plastic files, UA card catalog JSON files, NotoSansJP font asset, Recovery scenes, .superpowers scratch except this ledger, tmp, and unrelated docs/audits
+Task 1: complete (commit 4f1e19c5 on concurrent user commit 8760923a; implementer MatchCore EditMode 394/394 GREEN; task review approved 0 Critical/0 Important/0 Minor; controller rerun blocked before tests by Unity Licensing Client timeout and produced no result XML)
+Task 2: complete (commits 6381cf71..b2b86d70; offline strict JP snapshot plus real UA/EX rarity-suffix normalization; full EditMode 708/711 with only three unrelated existing catalog/dirty-scene/layout failures; review fix applied and approved 0 Critical/0 Important/0 Minor)
+Task 3: complete (commits 5cca0e35..46e3f328; shared path-safe UA deck store, validation-before-save, sentinel overwrite preservation; Networking PlayMode 358/358 GREEN; review fixes applied and approved 0 Critical/0 Important/0 Minor)
+Task 4: complete (commit b2becae4; strict 50-card Host/Client deck protocol, Host-authoritative remote validation seam, deferred two-deck match initialization, pre-start disconnect reset; Networking PlayMode 381/381 GREEN; task review approved 0 Critical/0 Important/0 Minor)
+Task 5: complete (commits 62fcc5e2..de481d5a; validated deck dropdown, real snapshot/database validation for local and remote decks, disconnected-only replacement, input locking, B-style Network lobby, path-safe errors, owner-level teardown/selection coverage; Networking PlayMode 387/387 GREEN; full EditMode 709/711 with only two protected unrelated dirty-state failures; re-review approved 0 Critical/0 Important/0 Minor; Main menu target deferred to Task 6 by plan)
+Task 6: complete (commit 0b652f7; main comparison Bootstrap scene preserved byte-identically, new UI Link copy at build index 0, B-style Main menu, exact five runtime scenes, Card Content/Main/Network/Deck navigation and Back controls; Networking PlayMode 387/387 GREEN; full EditMode 713/715 with only two protected unrelated dirty-state failures; waited standalone BuildTwiceAndValidate exit 0 with two builds; review approved 0 Critical/0 Important; two nonblocking Minors deferred: Paths[0] semantic constant and dead legacy Bootstrap builder helpers)
+Task 7: complete (commits 0b652f7..6d12edd0; English runtime/Selection UI with only exact Big image Effect bodies retaining Japanese, dynamic aliases/status/legacy option and phase copy, separate saved-deck empty-state identity, focused TDD RED/GREEN; Networking PlayMode 399/399, full EditMode 754/756 with only the two protected unrelated failures; third re-review approved 0 Critical/0 Important/0 Minor)
+Task 8: pending
+

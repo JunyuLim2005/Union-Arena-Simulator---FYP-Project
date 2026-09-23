@@ -1,81 +1,136 @@
-# Task 2 report: field-card yellow action menu
+# Task 2 report: versioned card restriction snapshot
 
-## Implementation
+## Status
 
-- Added `UAFieldCardActionMenu`, a runtime `RectTransform` with a
-  `HorizontalLayoutGroup` and three gold buttons: `Inspect Under Cards`
-  (`查看卡下`), `Activate Main` (`发动效果`), and `Attack` (`攻击`).  It replaces
-  click listeners for each display, positions itself above its selected card,
-  and closes after a click outside both the menu and selected card.
-- Changed ordinary `UAInputCommandAdapter.ReportCardClick` handling to publish
-  `CardClicked`; direct blocker selection remains unchanged. Added
-  `RequestActivateMain` and conservative `CanRequestAttack` gating.
-- Wired `UABattlePresenter` to select safe, visible top cards only from the
-  latest Front/Energy snapshot and show applicable actions. Activating and
-  attacking only emit their command after their button is clicked.
-- Added the two requested PlayMode tests. The fixture uses a rect-backed card
-  prefab because the menu contract deliberately accepts a `RectTransform`
-  target.
+Implemented the offline JP restriction snapshot, strict snapshot loader, shared
+validated deck-construction entry point, and build-verifier coverage.
 
-## Test commands and results
+Commit: `6381cf71 feat: load versioned card restriction rules`.
 
-`Tools/RunUnityTests.ps1` has no `-TestFilter` parameter, so the focused
-commands used Unity's native `-testFilter` option.
+`CardUsageRestrictionPolicyTests.cs` remains a MatchCore-only test assembly.
+The snapshot tests are in the existing editor verifier test assembly so they
+can legitimately access `TextAsset`, `Resources`, and `EvaRedDeckLoader`
+without broadening the MatchCore dependency boundary.
 
-RED:
+## TDD evidence
+
+### RED
+
+Exact command:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task2-PlayMode-RED.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.FieldClickShowsApplicableActionsWithoutSendingCommand' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task2-PlayMode-RED.log'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode
 ```
 
-Result: failed 1/1 as expected. The direct click emitted
-`ActivateMainCommand` (`Expected: <empty>; But was: <ActivateMainCommand>`).
+Result: exit code 1, as expected before implementation. The runner log
+`Logs\UnityTests-EditMode-20260916T133412214Z.log` records four CS0117
+compiler errors at lines 37, 56, 66, and 76 of
+`UANetworkBuildVerifierTests.cs`: `EvaRedDeckLoader` has no definition for
+`LoadRestrictions`.
 
-Focused GREEN:
+The first in-sandbox invocation and its one allowed retry were blocked before
+compilation by Unity Licensing Client IPC. Their logs record
+`Channel LicenseClient-Inori doesn't exist` and
+`Timed-out after 60.00s, waiting for channel: "LicenseClient-Inori"`.
+The observable RED above was then run outside that sandbox restriction.
+
+### GREEN
+
+Exact command:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task2-PlayMode-GREEN-Main.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.FieldClickShowsApplicableActionsWithoutSendingCommand' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task2-PlayMode-GREEN-Main.log'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode
 ```
 
-Result: passed 1/1, failed 0.
+Result: `TestResults-EditMode.xml` reports 698 total, 694 passed, 4 failed.
+All six new snapshot cases passed:
 
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task2-PlayMode-GREEN-Attack.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.AttackButtonSendsOneDeclareAttackCommand' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task2-PlayMode-GREEN-Attack.log'
-```
+- `OfficialSnapshotLoadsExpectedLimitsAndReleasedCard`
+- `DuplicateRestrictionCardNumberIsRejected`
+- `ProductionRestrictionSnapshotPassesStrictVerification`
+- all three `InvalidSnapshotMetadataIsRejected` cases
 
-Result: passed 1/1, failed 0.
+The four remaining full-suite failures are unrelated pre-existing dirty-scene
+or card-content invariants:
 
-Full affected assembly:
+- `ProductionEva094And100EventsInvokeTheirTypedHandlers`
+- `CurrentProjectPassesEveryCollectedInvariant` (Battle Zone has 0
+  `UABattleRelativeLayout`)
+- `LeftDetailPanelContainsVisibleScrollableEffectText`
+- `BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder`
 
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task2-PlayMode-FULL.xml' -assemblyNames 'FYP.UA.Networking.Tests' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task2-PlayMode-FULL.log'
-```
+The GREEN log is
+`Logs\UnityTests-EditMode-20260916T134022833Z.log`.
 
-Result: passed 309/309, failed 0, skipped 0. `git diff --check` produced no
-diff errors.
+## Implementation and self-review
 
-## Files changed
-
-- `Assets/Script/Network/Presentation/UAFieldCardActionMenu.cs`
-- `Assets/Script/Network/Presentation/UAFieldCardActionMenu.cs.meta`
-- `Assets/Script/Network/Presentation/UAInputCommandAdapter.cs`
-- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
-- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
-
-## Self-review
-
-- Ordinary field clicks no longer emit attack or activate-main commands.
-- Blocker selection remains an adapter-local direct command path.
-- Attack availability verifies input, match, turn, phase, pending state,
-  pending attack, local control, Front Line, active orientation, and visible
-  Character type.
-- Presenter lookup only accepts an authoritative, visible top card associated
-  with a safe presentation key; it never uses a hidden layer as a menu target.
-- No scene, prefab, DTO, MatchState, rule, or dependency files were changed.
+- Added the exact six-entry `JP-2026-09-16` snapshot at the Resources path,
+  intentionally excluding `EX08BT/SAO-2-029` so its default maximum remains 4.
+- `LoadRestrictions` uses a private DTO and rejects missing/blank ruleset IDs,
+  non-exact official HTTPS source URLs, non-ISO dates, null/invalid entries,
+  missing or out-of-range caps, blank audit names, and duplicate normalized
+  card numbers.
+- `TryLoad` reuses `UACardCatalogAdapter`, `DeckValidator.Validate` with the
+  supplied restrictions, and `EvaRedDeckCanonicalizer`; it leaves `deck` null
+  when validation fails.
+- The production verifier loads the same Resources `TextAsset` through the
+  strict loader and requires all snapshot tests to be discoverable.
+- The staged Task 2 source and JSON diff passed `git diff --cached --check`.
+  Unity-generated `.meta` files contain Unity's standard blank YAML values,
+  which `git diff --check` flags as trailing whitespace; they were left
+  unmodified to preserve Unity serialization.
 
 ## Concerns
 
-- The `OpenUnderCards` callback is deliberately a no-op seam in this task;
-  Task 3 supplies the read-only, privacy-filtered under-card viewer.
-- Unity generated test-result XML and unrelated existing workspace changes
-  remain unstaged.
+- The full EditMode suite is not all-green because of the four unrelated
+  failures listed above; the Task 2 snapshot behavior and verifier path passed.
+- Existing unrelated dirty workspace files, including `.plastic`, card catalog
+  JSON, font asset, Recovery scene, `.superpowers` artifacts, `tmp`, docs,
+  `FYP.slnx`, and `TestResults-EditMode.xml`, remain unstaged.
+
+## Follow-up: production rarity suffix normalization
+
+### RED
+
+The first valid regression RED command was:
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+`Logs\UnityTests-EditMode-20260916T135516957Z.log` showed all seven
+catalog-backed suffixed restriction cases, the real `R`/`R★` grouping case,
+and the initial `U`/`R`/`SP` normalization cases fail because rarity suffixes
+were not normalized. After the first minimal shared fix, the same command in
+`Logs\UnityTests-EditMode-20260916T135730142Z.log` isolated two additional
+RED regressions: `EX08BT/SAO-2-029C` remained suffixed, and a starred
+`UA44BT/EVA-1-094C★` lost the catalog's unstarred `...094C` definition.
+The explicit EX normalizer test was then added and verified RED in
+`Logs\UnityTests-EditMode-20260916T140022935Z.log` before the final fixes.
+
+### GREEN
+
+Exact command:
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+`Logs\UnityTests-EditMode-20260916T140207092Z.log` and its XML report 711
+total, 708 passed, 3 failed, and 0 skipped. The six active restrictions, the
+released SAO default, `R`/`R★` grouping, snapshot `TryLoad` behavior, all
+normalizer cases, and the starred-printing lookup regression all pass.
+
+The remaining failures are unrelated existing catalog integration, dirty
+Battle Zone verifier, and detail-layout tests.
+
+### Implementation and self-review
+
+- Follow-up commit: `b2b86d70 fix: normalize official card restriction numbers`.
+- `CardNumber.Normalize` is the sole official-number normalizer. It removes
+  only the actual catalog rarity suffixes (`C`, `U`, `R`, `SR`, `SP`, `UR`,
+  `PR`, `OBC`, `PcC`) from strict `UA` or `EX` card-number shapes, after
+  trimming `★`; arbitrary suffixes remain unchanged.
+- `DeckValidator` retains catalog compatibility by looking up a trimmed,
+  unstarred printing before trying the official normalized number. This does
+  not introduce another official-number normalizer.

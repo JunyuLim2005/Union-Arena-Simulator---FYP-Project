@@ -1,87 +1,62 @@
-# Task 3 report: read-only under-card viewer with viewer privacy
+# Task 3 Report: Shared Deck Storage and Save Validation
 
-## Implementation
+## Scope
 
-- `UABattlePresenter` builds the under-card viewer list from raid layers and
-  face-down attachments, excludes the current top-card instance, and includes
-  a layer only when its definition is directly present in the snapshot or its
-  opaque back token already has an authoritative `identityCache` mapping.
-- Clicking `Inspect Under Cards` locates the existing
-  `UACardSelectionModalUI` within the presenter's Canvas and opens its
-  read-only `OpenDefinitionViewer` with the stable key
-  `under-card:<instanceId>` and title `卡下列表`.
-- The presenter assembly cannot directly reference the modal's
-  `Assembly-CSharp` type, so the existing public viewer API is resolved and
-  invoked by runtime type. No DTO, state, rules, scene, prefab, or modal files
-  changed.
-- Added the requested PlayMode tests covering public raid/base disclosure,
-  local attachment disclosure, opaque opponent-attachment suppression,
-  duplicate-top exclusion, and no viewer action for an opaque attachment alone.
+- Added `UADeckFileStore` for the fixed UA editor and player deck folders.
+- Routed `BaseDeckManager` persistence and `UADeckBuilderUI` folder lookup through the shared store.
+- Added `UADeckManager.TryCreateDefinition` and validation-before-save using the packaged official restriction snapshot.
+- Added PlayMode coverage for JSON-only ordinal name sorting and a restricted deck save that leaves no file behind.
 
-## Test commands and results
+## RED evidence
 
-`Tools/RunUnityTests.ps1` has no `-TestFilter` parameter, so focused checks
-used Unity's native `-testFilter` option with elevated shared-cache access.
-
-RED:
+Controller ran the required escalated command before any production implementation:
 
 ```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task3-PlayMode-RED.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.UnderCardViewerShowsPublicRaidAndOnlyAuthorizedAttachments' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task3-PlayMode-RED.log'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
-Result: failed 1/1 as expected with the empty `OpenUnderCards` seam: expected
-`DEF/BASE`, `DEF/PRIVATE`; viewer contained zero IDs.
+Result: 356 total, 354 passed, 2 failed. The only failures were the two new Task 3 tests:
 
-Focused GREEN:
+- `DeckNamesAreJsonOnlyAndOrdinallySorted`
+- `RestrictedDeckIsNotWrittenOrOverwritten`
 
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task3-PlayMode-GREEN-Viewer.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.UnderCardViewerShowsPublicRaidAndOnlyAuthorizedAttachments' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task3-PlayMode-GREEN-Viewer.log'
-```
+Both failed for the expected reason: `UADeckFileStore` was absent.
+The command log was `Logs\UnityTests-PlayMode-20260916T141008042Z.log`.
 
-Result: passed 1/1, failed 0.
+## GREEN evidence
 
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task3-PlayMode-GREEN-Hidden.xml' -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentHiddenAttachmentAloneDoesNotOfferViewer' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task3-PlayMode-GREEN-Hidden.log'
-```
+Controller reran the same required escalated command after implementation.
 
-Result: passed 1/1, failed 0.
+Result: `Unity PlayMode tests passed: 356`. `TestResults-PlayMode.xml` records 356 total, 356 passed, 0 failed, at `2026-09-16 14:16:45Z` through `14:16:54Z`.
+The command log was `Logs\UnityTests-PlayMode-20260916T141621011Z.log`.
 
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform EditMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task3-EditMode-Privacy.xml' -assemblyNames 'FYP.UA.MatchCore.Tests' -testFilter 'FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task3-EditMode-Privacy.log'
-```
+## Files
 
-Result: passed 1/1, failed 0.
-
-Full affected PlayMode assembly:
-
-```powershell
-& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Task3-PlayMode-FULL.xml' -assemblyNames 'FYP.UA.Networking.Tests' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-Task3-PlayMode-FULL.log'
-```
-
-Result: passed 311/311, failed 0, skipped 0. `git diff --check` passed.
-
-## Files changed
-
-- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
-- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs`
+- `Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs.meta`
+- `Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs`
+- `Assets/Script/CardTemplate&Database/UA/UADeckManager.cs`
+- `Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs`
+- `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
 
 ## Self-review
 
-- The viewer has no mutation callback and uses the existing modal's
-  non-interactive definition-viewer mode.
-- Direct snapshot identities take precedence; cached identities are used only
-  for an already-authoritatively-revealed back token.
-- Opaque tokens without a cache entry do not contribute an ID or expose a
-  viewer action.
-- The top card's own layer is excluded by instance ID, preventing duplicate
-  display.
-- The modal lookup is limited to the presenter's Canvas; absent modal/type is a
-  safe no-op.
+- `ResolveFolder` uses exactly `Assets/Decks/UA` in the Editor and `Application.persistentDataPath/Decks/UA` in players.
+- The store checks blank, rooted, separator-containing, and invalid-filename names before combining a file path; read, write, and delete all use that guard.
+- Enumeration is direct-folder JSON-only discovery with deterministic ordinal case-insensitive ordering.
+- `DeckSaveData` is serialized with its existing Newtonsoft JSON shape.
+- `UADeckManager.SaveDeck` loads the packaged restriction snapshot and calls `EvaRedDeckLoader.TryLoad` before delegating to the physical write.
+- Restriction failures report the normalized card number, actual copies, and cap in sentence-case English.
+- The restricted-save test asserts no `Illegal.json` is created in its temporary override folder.
 
 ## Concerns
 
-- The initial default-sandbox Unity processes stalled before producing output.
-  Elevated shared-cache execution resolved this; the stale test processes were
-  stopped after confirmation from the parent task owner.
-- Generated test result XML/logs, this report, and pre-existing unrelated
-  workspace changes remain unstaged.
+- None for Task 3. Existing unrelated dirty/generated files were neither edited intentionally nor staged.
+
+## Follow-up review
+
+- RED was rerun after adding the review coverage: 358 total, 354 passed, and 4 failed. The four failures were the new private-override/separator/restricted-save cases, which correctly exposed the still-public `FolderOverrideForTests` field. The command log was `Logs\\UnityTests-PlayMode-20260916T183025934Z.log`.
+- The minimum production fix made `FolderOverrideForTests` private and rejects both literal `/` and `\\` before path combination on every platform.
+- The restricted-save test now invokes `TryCreateDefinition` with an official-policy equivalent, checks the null definition and exact normalized card/count/cap message, then verifies a pre-existing `Illegal.json` sentinel is unchanged after the rejected save.
+- GREEN passed with the exact Networking PlayMode command: 358 total, 358 passed, 0 failed. `TestResults-PlayMode.xml` records the pass from `2026-09-16 18:34:30Z` through `18:34:41Z`; the command log was `Logs\\UnityTests-PlayMode-20260916T183405053Z.log`.
+- Self-review found no remaining Task 3 concerns. The follow-up stages only the two changed Task 3 source/test files; unrelated dirty/generated files remain unstaged.

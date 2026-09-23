@@ -1,0 +1,423 @@
+# Review package: 4f1e19c5..6381cf71
+
+## Commits
+6381cf71 feat: load versioned card restriction rules
+
+## Files changed
+ Assets/Resources/UA-Rules.meta                     |   8 ++
+ .../UA-Rules/card_usage_restrictions_jp.json       |  13 +++
+ .../UA-Rules/card_usage_restrictions_jp.json.meta  |   7 ++
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    |  55 ++++++++++
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     |  15 +++
+ Assets/Script/Network/Adapters/EvaRedDeckLoader.cs | 121 +++++++++++++++++++++
+ 6 files changed, 219 insertions(+)
+
+## Diff
+diff --git a/Assets/Resources/UA-Rules.meta b/Assets/Resources/UA-Rules.meta
+new file mode 100644
+index 00000000..8eced838
+--- /dev/null
++++ b/Assets/Resources/UA-Rules.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 88df614954403ab41b63d1dac22c9031
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json b/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json
+new file mode 100644
+index 00000000..c695c937
+--- /dev/null
++++ b/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json
+@@ -0,0 +1,13 @@
++{
++  "rulesetId": "JP-2026-09-16",
++  "sourceUrl": "https://www.unionarena-tcg.com/jp/rules/limited.php",
++  "verifiedAt": "2026-09-16",
++  "entries": [
++    { "cardNumber": "UA44BT/EVA-1-051", "cardName": "式波・アスカ・ラングレー", "maxCopies": 1, "effectiveFrom": "2026-04-01" },
++    { "cardNumber": "UA44BT/EVA-1-063", "cardName": "ガイウスの槍", "maxCopies": 1, "effectiveFrom": "2026-04-01" },
++    { "cardNumber": "UA44BT/EVA-1-004", "cardName": "綾波 レイ", "maxCopies": 1, "effectiveFrom": "2026-04-01" },
++    { "cardNumber": "UA44BT/EVA-1-041", "cardName": "エヴァンゲリオン改2号機", "maxCopies": 2, "effectiveFrom": "2026-04-01" },
++    { "cardNumber": "UA01BT/CGH-1-083", "cardName": "ナナリー・ランペルージ", "maxCopies": 1, "effectiveFrom": null },
++    { "cardNumber": "UA34BT/CGD-1-070", "cardName": "ファウルバウト", "maxCopies": 1, "effectiveFrom": null }
++  ]
++}
+diff --git a/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json.meta b/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json.meta
+new file mode 100644
+index 00000000..eb14436d
+--- /dev/null
++++ b/Assets/Resources/UA-Rules/card_usage_restrictions_jp.json.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 47bed4107b50bb84bba286f86c5f97de
++TextScriptImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index 6db83de6..a152501f 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -1,15 +1,18 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
++using FYP.UA.MatchCore;
++using FYP.UA.Network.Adapters;
+ using NUnit.Framework;
++using UnityEngine;
+ 
+ namespace FYP.UA.EditorTests
+ {
+     public sealed class UANetworkBuildVerifierTests
+     {
+         private const string VerifierTypeName =
+             "FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor";
+ 
+         [Test]
+         public void PublicStaticVerifyEntryPointIsDiscoverable()
+@@ -18,20 +21,68 @@ namespace FYP.UA.EditorTests
+ 
+             Assert.That(verifier, Is.Not.Null,
+                 "Task 16 requires the Editor build verifier type.");
+             MethodInfo verify = verifier.GetMethod("Verify",
+                 BindingFlags.Public | BindingFlags.Static);
+             Assert.That(verify, Is.Not.Null);
+             Assert.That(verify.ReturnType, Is.EqualTo(typeof(void)));
+             Assert.That(verify.GetParameters(), Is.Empty);
+         }
+ 
++        [Test]
++        public void OfficialSnapshotLoadsExpectedLimitsAndReleasedCard()
++        {
++            TextAsset json = Resources.Load<TextAsset>(
++                "UA-Rules/card_usage_restrictions_jp");
++            CardUsageRestrictionPolicy policy =
++                EvaRedDeckLoader.LoadRestrictions(json);
++
++            Assert.That(policy.GetMaxCopies("UA44BT/EVA-1-051"),
++                Is.EqualTo(1));
++            Assert.That(policy.GetMaxCopies("UA44BT/EVA-1-041"),
++                Is.EqualTo(2));
++            Assert.That(policy.GetMaxCopies("EX08BT/SAO-2-029"),
++                Is.EqualTo(4));
++        }
++
++        [Test]
++        public void DuplicateRestrictionCardNumberIsRejected()
++        {
++            var json = new TextAsset(
++                "{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"2026-09-16\",\"entries\":[" +
++                "{\"cardNumber\":\"UA44BT/EVA-1-051\",\"cardName\":\"A\",\"maxCopies\":1}," +
++                "{\"cardNumber\":\"UA44BT/EVA-1-051★\",\"cardName\":\"B\",\"maxCopies\":1}]}" );
++
++            Assert.Throws<FormatException>(() =>
++                EvaRedDeckLoader.LoadRestrictions(json));
++        }
++
++        [Test]
++        public void ProductionRestrictionSnapshotPassesStrictVerification()
++        {
++            TextAsset snapshot = Resources.Load<TextAsset>(
++                "UA-Rules/card_usage_restrictions_jp");
++
++            Assert.That(snapshot, Is.Not.Null);
++            Assert.DoesNotThrow(() => EvaRedDeckLoader.LoadRestrictions(
++                snapshot));
++        }
++
++        [TestCase("{\"rulesetId\":\"\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"2026-09-16\",\"entries\":[]}")]
++        [TestCase("{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"\",\"verifiedAt\":\"2026-09-16\",\"entries\":[]}")]
++        [TestCase("{\"rulesetId\":\"JP-test\",\"sourceUrl\":\"https://www.unionarena-tcg.com/jp/rules/limited.php\",\"verifiedAt\":\"not-a-date\",\"entries\":[]}")]
++        public void InvalidSnapshotMetadataIsRejected(string rawJson)
++        {
++            Assert.Throws<FormatException>(() =>
++                EvaRedDeckLoader.LoadRestrictions(new TextAsset(rawJson)));
++        }
++
+         [Test]
+         public void WrongUnityVersionFailsClosed()
+         {
+             AssertFailure("ValidateUnityVersion",
+                 new object[] { "6000.3.8f1" }, "6000.3.9f1");
+             AssertPass("ValidateUnityVersion",
+                 new object[] { "6000.3.9f1" });
+         }
+ 
+         [Test]
+@@ -301,20 +352,24 @@ namespace FYP.UA.EditorTests
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             };
+         }
+ 
+         private static string[] RequiredVerifierTests()
+         {
+             return new[]
+             {
++                "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
++                "DuplicateRestrictionCardNumberIsRejected",
++                "ProductionRestrictionSnapshotPassesStrictVerification",
++                "InvalidSnapshotMetadataIsRejected",
+                 "WrongUnityVersionFailsClosed",
+                 "WrongManifestOrResolvedPackageFailsClosed",
+                 "WrongBuildSceneOrderFailsClosed",
+                 "MissingOrDuplicateRequiredComponentFailsClosed",
+                 "MissingSerializedReferenceFailsClosed",
+                 "WrongDeckCountOrExactRuleCoverageFailsClosed",
+                 "AnyPrivacyViolationFailsClosed",
+                 "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+                 "PublicNgoClientIdSeamFailsClosed",
+                 "HostPersistedRawReconnectTokenFailsClosed",
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 1d92510b..660c9703 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -43,20 +43,24 @@ namespace FYP.UA.Editor
+             "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
+             "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
+             "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
+             "EverySupportedCommandRoundTrips",
+             "AllowedInjectedSocketSeamCompletesFaultedLanMatch",
+             "RealNgoHostDropDuringMatchEndsClientWithoutMigration"
+         };
+ 
+         private static readonly string[] RequiredVerifierTests =
+         {
++            "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
++            "DuplicateRestrictionCardNumberIsRejected",
++            "ProductionRestrictionSnapshotPassesStrictVerification",
++            "InvalidSnapshotMetadataIsRejected",
+             "WrongUnityVersionFailsClosed",
+             "WrongManifestOrResolvedPackageFailsClosed",
+             "WrongBuildSceneOrderFailsClosed",
+             "MissingOrDuplicateRequiredComponentFailsClosed",
+             "MissingSerializedReferenceFailsClosed",
+             "WrongDeckCountOrExactRuleCoverageFailsClosed",
+             "AnyPrivacyViolationFailsClosed",
+             "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+             "PublicNgoClientIdSeamFailsClosed",
+             "HostPersistedRawReconnectTokenFailsClosed",
+@@ -83,20 +87,21 @@ namespace FYP.UA.Editor
+         }
+ 
+         internal static void VerifyProject()
+         {
+             ValidateUnityVersion(Application.unityVersion);
+             string projectRoot = Directory.GetParent(Application.dataPath)
+                 ?.FullName ?? throw new InvalidOperationException(
+                     "Unity project root is unavailable.");
+             ValidateProjectPackages(projectRoot);
+             ValidateBuildSettingsAndScenes();
++            LoadProductionRestrictions();
+ 
+             EvaRedDeckDefinition deck = LoadProductionDeck();
+             EvaRedRuleRegistry rules = EvaRedRuleRegistry.Create();
+             ValidateDeckAndRuleCoverage(deck.CardIds.Count,
+                 deck.CardIds.Distinct(StringComparer.Ordinal), rules.CardIds);
+             ValidateProductionSnapshots(deck);
+ 
+             Assembly networkingAssembly = typeof(UANetworkCoordinator).Assembly;
+             Type[] wireTypes = networkingAssembly.GetTypes().Where(type =>
+                     type.Namespace == "FYP.UA.Networking" &&
+@@ -654,20 +659,30 @@ namespace FYP.UA.Editor
+                     throw new InvalidOperationException(
+                         "Production UACardDatabase loaded no templates.");
+                 return EvaRedDeckLoader.Load(deckJson, database);
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(databaseObject);
+             }
+         }
+ 
++        private static CardUsageRestrictionPolicy LoadProductionRestrictions()
++        {
++            TextAsset snapshot = Resources.Load<TextAsset>(
++                "UA-Rules/card_usage_restrictions_jp");
++            if (snapshot == null)
++                throw new InvalidOperationException(
++                    "Production card restriction snapshot is missing.");
++            return EvaRedDeckLoader.LoadRestrictions(snapshot);
++        }
++
+         private static void ValidateProductionSnapshots(
+             EvaRedDeckDefinition deck)
+         {
+             MatchState state = MatchSetupEngine.Create(
+                 "ua-build-verifier", deck, deck, 16016);
+             var counts = new List<int>();
+             for (int viewer = 0; viewer < 2; viewer++)
+             {
+                 PlayerId player = new PlayerId(viewer);
+                 PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+diff --git a/Assets/Script/Network/Adapters/EvaRedDeckLoader.cs b/Assets/Script/Network/Adapters/EvaRedDeckLoader.cs
+index 907451fa..68e2370f 100644
+--- a/Assets/Script/Network/Adapters/EvaRedDeckLoader.cs
++++ b/Assets/Script/Network/Adapters/EvaRedDeckLoader.cs
+@@ -1,20 +1,24 @@
+ using System;
+ using System.Collections.Generic;
++using System.Globalization;
+ using FYP.UA.MatchCore;
+ using Newtonsoft.Json;
+ using UnityEngine;
+ 
+ namespace FYP.UA.Network.Adapters
+ {
+     public static class EvaRedDeckLoader
+     {
++        private const string OfficialRestrictionSourceUrl =
++            "https://www.unionarena-tcg.com/jp/rules/limited.php";
++
+         public static EvaRedDeckDefinition Load(
+             TextAsset deckJson,
+             UACardDatabase database)
+         {
+             if (deckJson == null)
+             {
+                 throw new ArgumentNullException(nameof(deckJson));
+             }
+ 
+             if (database == null)
+@@ -27,16 +31,133 @@ namespace FYP.UA.Network.Adapters
+             if (data?.CardIds == null)
+             {
+                 throw new FormatException("Deck JSON does not contain CardIds.");
+             }
+ 
+             IReadOnlyDictionary<string, CardDefinition> catalog =
+                 UACardCatalogAdapter.Adapt(database, data.CardIds);
+             return EvaRedDeckCanonicalizer.Create(data.CardIds, catalog);
+         }
+ 
++        public static CardUsageRestrictionPolicy LoadRestrictions(
++            TextAsset json)
++        {
++            if (json == null)
++            {
++                throw new ArgumentNullException(nameof(json));
++            }
++
++            try
++            {
++                var snapshot = JsonConvert.DeserializeObject<
++                    RestrictionSnapshotData>(json.text);
++                ValidateSnapshot(snapshot);
++
++                var limits = new Dictionary<string, int>(
++                    StringComparer.Ordinal);
++                foreach (RestrictionEntryData entry in snapshot.Entries)
++                {
++                    if (entry == null)
++                    {
++                        throw new FormatException(
++                            "Restriction snapshot entry is invalid.");
++                    }
++
++                    string cardNumber = CardNumber.Normalize(
++                        entry.CardNumber);
++                    if (string.IsNullOrWhiteSpace(cardNumber) ||
++                        string.IsNullOrWhiteSpace(entry.CardName) ||
++                        !entry.MaxCopies.HasValue ||
++                        entry.MaxCopies.Value < 0 ||
++                        entry.MaxCopies.Value > 4 ||
++                        limits.ContainsKey(cardNumber) ||
++                        !IsIsoDateOrNull(entry.EffectiveFrom))
++                    {
++                        throw new FormatException(
++                            "Restriction snapshot entry is invalid.");
++                    }
++                    limits.Add(cardNumber, entry.MaxCopies.Value);
++                }
++
++                return new CardUsageRestrictionPolicy(limits);
++            }
++            catch (JsonException exception)
++            {
++                throw new FormatException(
++                    "Restriction snapshot JSON is invalid.", exception);
++            }
++        }
++
++        public static bool TryLoad(IReadOnlyList<string> cardIds,
++            UACardDatabase database, CardUsageRestrictionPolicy restrictions,
++            out EvaRedDeckDefinition deck, out DeckValidationResult validation)
++        {
++            IReadOnlyDictionary<string, CardDefinition> catalog =
++                UACardCatalogAdapter.Adapt(database, cardIds);
++            validation = DeckValidator.Validate(cardIds, catalog, restrictions);
++            deck = validation.IsValid
++                ? EvaRedDeckCanonicalizer.Create(cardIds, catalog)
++                : null;
++            return validation.IsValid;
++        }
++
++        private static void ValidateSnapshot(RestrictionSnapshotData snapshot)
++        {
++            if (snapshot == null ||
++                string.IsNullOrWhiteSpace(snapshot.RulesetId) ||
++                snapshot.Entries == null || !IsOfficialSourceUrl(
++                    snapshot.SourceUrl) || !IsIsoDate(snapshot.VerifiedAt))
++            {
++                throw new FormatException(
++                    "Restriction snapshot metadata is invalid.");
++            }
++        }
++
++        private static bool IsOfficialSourceUrl(string value)
++        {
++            return Uri.TryCreate(value, UriKind.Absolute, out Uri url) &&
++                url.Scheme == Uri.UriSchemeHttps &&
++                string.Equals(url.AbsoluteUri, OfficialRestrictionSourceUrl,
++                    StringComparison.Ordinal);
++        }
++
++        private static bool IsIsoDateOrNull(string value)
++        {
++            return value == null || IsIsoDate(value);
++        }
++
++        private static bool IsIsoDate(string value)
++        {
++            return !string.IsNullOrWhiteSpace(value) &&
++                DateTime.TryParseExact(value, "yyyy-MM-dd",
++                    CultureInfo.InvariantCulture, DateTimeStyles.None,
++                    out _);
++        }
++
+         private sealed class DeckJsonData
+         {
+             public List<string> CardIds { get; set; }
+         }
++
++        private sealed class RestrictionSnapshotData
++        {
++            public string RulesetId { get; set; }
++
++            public string SourceUrl { get; set; }
++
++            public string VerifiedAt { get; set; }
++
++            public List<RestrictionEntryData> Entries { get; set; }
++        }
++
++        private sealed class RestrictionEntryData
++        {
++            public string CardNumber { get; set; }
++
++            public string CardName { get; set; }
++
++            public int? MaxCopies { get; set; }
++
++            public string EffectiveFrom { get; set; }
++        }
+     }
+ }

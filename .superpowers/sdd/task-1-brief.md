@@ -1,106 +1,109 @@
-### Task 1: 修正 RAID 与盖卡叠放几何
+### Task 1: Add the official restriction policy to MatchCore
 
 **Files:**
-- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
-- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Create: `Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs`
+- Create: `Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs`
+- Modify: `Assets/Script/Network/Domain/Decks/DeckValidator.cs`
+- Modify: `Assets/Tests/EditMode/EvaRedDeckValidationTests.cs`
 
 **Interfaces:**
-- Consumes: `CardSnapshot.RaidLayers`、`CardSnapshot.FaceDownAttachments`、`CardSnapshot.Orientation`。
-- Produces: `private int ReconcileLayers(GameObject visual, string groupName, IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired, int depth)`，返回下一层深度。
+- Produces: `CardUsageRestrictionPolicy(IReadOnlyDictionary<string, int> maxCopiesByCardNumber)`.
+- Produces: `int CardUsageRestrictionPolicy.GetMaxCopies(string cardId)`.
+- Produces: `DeckRestrictionViolation(string cardNumber, int actualCopies, int maxCopies)`.
+- Changes: `DeckValidator.Validate(ids, catalog, CardUsageRestrictionPolicy restrictions = null)`.
+- Changes: `DeckValidationResult.RestrictionViolations` and `DeckValidationError.RestrictedCardLimitExceeded`.
 
-- [ ] **Step 1: 写失败的双方视角叠放测试**
-
-在 `UABattlePresenterTests` 增加 `RaidBodyStaysUprightAndBehindRestedTopForBothViews`。为本地和对手前线各创建一张 `Rested` RAID host，`RaidLayers` 为 base、top；应用快照后验证：
-
-```csharp
-Assert.That(localHost.localRotation.eulerAngles.z,
-    Is.EqualTo(90f).Within(0.1f));
-Transform localBase = localHost.Find("RaidLayers/local-base");
-Assert.That(localBase.rotation.eulerAngles.z,
-    Is.EqualTo(0f).Within(0.1f));
-Assert.That(localBase.localPosition.y, Is.LessThan(0f));
-Assert.That(localBase.parent.GetSiblingIndex(),
-    Is.LessThan(localHost.Find("Image").GetSiblingIndex()));
-
-Transform opponentBase = opponentHost.Find("RaidLayers/opponent-base");
-Assert.That(opponentBase.rotation.eulerAngles.z,
-    Is.EqualTo(0f).Within(0.1f));
-Assert.That(opponentBase.localPosition.y, Is.LessThan(0f));
-```
-
-同一测试加入一个盖卡并断言其纵向偏移量比 RAID base 更深，避免两组层完全重合。
-
-- [ ] **Step 2: 运行测试并确认失败**
-
-Run:
-
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests' -TestFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyStaysUprightAndBehindRestedTopForBothViews'
-```
-
-Expected: FAIL；当前 base 继承 90° 旋转，且没有负向 Y 偏移。
-
-- [ ] **Step 3: 实现最小层布局**
-
-在 `ReconcileCard` 中连续传递深度：
+- [ ] **Step 1: Write failing restriction-policy tests**
 
 ```csharp
-int depth = ReconcileLayers(visual, "RaidLayers", card.RaidLayers,
-    desired, 0);
-ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-    desired, depth);
-```
-
-在 `ReconcileLayers` 中让 group 抵消 host 的旋转、位于卡面之前，并重置每个复用层的几何：
-
-```csharp
-private const float UnderCardOffset = 20f;
-
-private int ReconcileLayers(GameObject visual, string groupName,
-    IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired, int depth)
+[Test]
+public void ParallelPrintingsShareOfficialRestrictionCap()
 {
-    Transform group = EnsureMarker(visual.transform, groupName);
-    group.SetAsFirstSibling();
-    group.localPosition = Vector3.zero;
-    group.localRotation = Quaternion.Inverse(visual.transform.localRotation);
-    group.localScale = Vector3.one;
-    foreach (CardLayerSnapshot layer in layers)
+    var fixture = EvaRedFixture.CreateDeck();
+    var cards = fixture.CardIds.ToList();
+    cards[0] = "UA44BT/EVA-1-051";
+    cards[1] = "UA44BT/EVA-1-051★";
+    var catalog = new Dictionary<string, CardDefinition>(fixture.Catalog)
     {
-        string safeKey = SafeKey(layer.InstanceId, layer.BackToken);
-        string name = DisplayKey(layer.InstanceId, layer.BackToken);
-        if (safeKey == null || name == null || !desired.Add(safeKey))
-            continue;
-        GameObject layerVisual = GetOrCreateVisual(safeKey);
-        layerVisual.name = name;
-        layerVisual.transform.SetParent(group, false);
-        layerVisual.transform.localPosition =
-            new Vector3(0f, -UnderCardOffset * ++depth, 0f);
-        layerVisual.transform.localRotation = Quaternion.identity;
-        layerVisual.transform.localScale = Vector3.one;
-        SetCardInteraction(layerVisual, false);
-        ApplyLayerIdentity(layerVisual, layer);
-    }
-    return depth;
+        ["UA44BT/EVA-1-051"] = fixture.Catalog.Values.First(),
+        ["UA44BT/EVA-1-051★"] = fixture.Catalog.Values.First()
+    };
+    var policy = new CardUsageRestrictionPolicy(
+        new Dictionary<string, int> { ["UA44BT/EVA-1-051"] = 1 });
+
+    DeckValidationResult result = DeckValidator.Validate(cards, catalog, policy);
+
+    Assert.That(result.Errors,
+        Does.Contain(DeckValidationError.RestrictedCardLimitExceeded));
+    Assert.That(result.RestrictionViolations.Single().CardNumber,
+        Is.EqualTo("UA44BT/EVA-1-051"));
+    Assert.That(result.RestrictionViolations.Single().ActualCopies, Is.EqualTo(2));
+    Assert.That(result.RestrictionViolations.Single().MaxCopies, Is.EqualTo(1));
+}
+
+[TestCase("UA44BT/EVA-1-041", 2)]
+[TestCase("EX08BT/SAO-2-029", 4)]
+public void PolicyReturnsCurrentOfficialCap(string cardNumber, int expected)
+{
+    var policy = CurrentRestrictionFixture.Create();
+    Assert.That(policy.GetMaxCopies(cardNumber), Is.EqualTo(expected));
 }
 ```
 
-`ApplyLayerIdentity` 使用 `DefinitionId`，或在 `BackToken` 已经存在于 `identityCache` 时使用被权威展示过的身份；详情 hover 绑定同一个最终可见定义 ID。
-
-- [ ] **Step 4: 运行目标测试及现有层复用测试**
+- [ ] **Step 2: Run the focused EditMode tests and confirm RED**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests' -TestFilter 'FYP.UA.Networking.Tests.UABattlePresenterTests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
 ```
 
-Expected: PASS；`RealPrefabNamesAndLayerCardsAreReconciled` 继续复用相同视觉实例。
+Expected: compilation/test failure because `CardUsageRestrictionPolicy`, `RestrictionViolations`, and `RestrictedCardLimitExceeded` do not exist.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 3: Implement the minimal policy and validator integration**
+
+```csharp
+public sealed class CardUsageRestrictionPolicy
+{
+    private readonly IReadOnlyDictionary<string, int> limits;
+
+    public CardUsageRestrictionPolicy(
+        IReadOnlyDictionary<string, int> maxCopiesByCardNumber)
+    {
+        if (maxCopiesByCardNumber == null)
+            throw new ArgumentNullException(nameof(maxCopiesByCardNumber));
+        var normalized = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in maxCopiesByCardNumber)
+        {
+            string cardNumber = CardNumber.Normalize(item.Key);
+            if (string.IsNullOrWhiteSpace(cardNumber) || item.Value < 0 ||
+                item.Value > 4 || normalized.ContainsKey(cardNumber))
+                throw new ArgumentException("Invalid restriction policy.");
+            normalized.Add(cardNumber, item.Value);
+        }
+        limits = new ReadOnlyDictionary<string, int>(normalized);
+    }
+
+    public int GetMaxCopies(string cardId) =>
+        limits.TryGetValue(CardNumber.Normalize(cardId), out int limit)
+            ? limit
+            : 4;
+}
+```
+
+In `DeckValidator.Validate`, group once by normalized Card number, retain the existing ordinary four-copy check, and add a `DeckRestrictionViolation` whenever `group.Count() > restrictions.GetMaxCopies(group.Key)`. Passing `null` uses an empty policy and preserves existing callers.
+
+- [ ] **Step 4: Run MatchCore tests and confirm GREEN**
+
+Run the Step 2 command.
+
+Expected: all `FYP.UA.MatchCore.Tests` tests pass with zero failures.
+
+- [ ] **Step 5: Commit the domain rule**
 
 ```powershell
-git add -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
-git commit -m "fix: present raid undercards upright"
+git add -- 'Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs' 'Assets/Script/Network/Domain/Decks/DeckValidator.cs' 'Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs' 'Assets/Tests/EditMode/EvaRedDeckValidationTests.cs'
+git commit -m "feat: enforce official card usage limits"
 ```
 
 ---

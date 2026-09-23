@@ -1,0 +1,331 @@
+# Review package: 8760923a..4f1e19c5
+
+## Commits
+4f1e19c5 feat: enforce official card usage limits
+
+## Files changed
+ .../Domain/Decks/CardUsageRestrictionPolicy.cs     | 59 ++++++++++++++++++++++
+ .../Decks/CardUsageRestrictionPolicy.cs.meta       |  2 +
+ .../Script/Network/Domain/Decks/DeckValidator.cs   | 40 ++++++++++++---
+ .../EditMode/CardUsageRestrictionPolicyTests.cs    | 34 +++++++++++++
+ .../CardUsageRestrictionPolicyTests.cs.meta        |  2 +
+ Assets/Tests/EditMode/EvaRedDeckValidationTests.cs | 33 ++++++++++++
+ 6 files changed, 164 insertions(+), 6 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs b/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs
+new file mode 100644
+index 00000000..c4aa42bd
+--- /dev/null
++++ b/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs
+@@ -0,0 +1,59 @@
++using System;
++using System.Collections.Generic;
++using System.Collections.ObjectModel;
++
++namespace FYP.UA.MatchCore
++{
++    public sealed class CardUsageRestrictionPolicy
++    {
++        private readonly IReadOnlyDictionary<string, int> limits;
++
++        public CardUsageRestrictionPolicy(
++            IReadOnlyDictionary<string, int> maxCopiesByCardNumber)
++        {
++            if (maxCopiesByCardNumber == null)
++            {
++                throw new ArgumentNullException(nameof(maxCopiesByCardNumber));
++            }
++
++            var normalized = new Dictionary<string, int>(StringComparer.Ordinal);
++            foreach (KeyValuePair<string, int> item in maxCopiesByCardNumber)
++            {
++                string cardNumber = CardNumber.Normalize(item.Key);
++                if (string.IsNullOrWhiteSpace(cardNumber) || item.Value < 0 ||
++                    item.Value > 4 || normalized.ContainsKey(cardNumber))
++                {
++                    throw new ArgumentException("Invalid restriction policy.");
++                }
++
++                normalized.Add(cardNumber, item.Value);
++            }
++
++            limits = new ReadOnlyDictionary<string, int>(normalized);
++        }
++
++        public int GetMaxCopies(string cardId)
++        {
++            return limits.TryGetValue(CardNumber.Normalize(cardId), out int limit)
++                ? limit
++                : 4;
++        }
++    }
++
++    public sealed class DeckRestrictionViolation
++    {
++        public DeckRestrictionViolation(
++            string cardNumber, int actualCopies, int maxCopies)
++        {
++            CardNumber = cardNumber;
++            ActualCopies = actualCopies;
++            MaxCopies = maxCopies;
++        }
++
++        public string CardNumber { get; }
++
++        public int ActualCopies { get; }
++
++        public int MaxCopies { get; }
++    }
++}
+diff --git a/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs.meta b/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs.meta
+new file mode 100644
+index 00000000..43cab7f0
+--- /dev/null
++++ b/Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 88b012774851dc747a80f366fd3a4af9
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Domain/Decks/DeckValidator.cs b/Assets/Script/Network/Domain/Decks/DeckValidator.cs
+index 3e5aa134..8e892640 100644
+--- a/Assets/Script/Network/Domain/Decks/DeckValidator.cs
++++ b/Assets/Script/Network/Domain/Decks/DeckValidator.cs
+@@ -6,74 +6,100 @@ using System.Linq;
+ namespace FYP.UA.MatchCore
+ {
+     public enum DeckValidationError
+     {
+         NotFiftyCards,
+         UnknownCard,
+         TooManyCopies,
+         WrongWorkCode,
+         TooManySpecialTriggers,
+         TooManyColorTriggers,
+-        TooManyFinalTriggers
++        TooManyFinalTriggers,
++        RestrictedCardLimitExceeded
+     }
+ 
+     public sealed class DeckValidationResult
+     {
+-        public DeckValidationResult(IEnumerable<DeckValidationError> errors)
++        public DeckValidationResult(
++            IEnumerable<DeckValidationError> errors,
++            IEnumerable<DeckRestrictionViolation> restrictionViolations = null)
+         {
+             Errors = new ReadOnlyCollection<DeckValidationError>(
+                 errors.ToArray());
++            RestrictionViolations = new ReadOnlyCollection<DeckRestrictionViolation>(
++                (restrictionViolations ?? Enumerable.Empty<DeckRestrictionViolation>())
++                .ToArray());
+         }
+ 
+         public IReadOnlyList<DeckValidationError> Errors { get; }
+ 
++        public IReadOnlyList<DeckRestrictionViolation> RestrictionViolations {
++            get;
++        }
++
+         public bool IsValid => Errors.Count == 0;
+     }
+ 
+     public static class DeckValidator
+     {
+         private const int DeckSize = 50;
+         private const int CopyCap = 4;
+         private const string EvaWorkCode = "EVA";
+ 
+         public static DeckValidationResult Validate(
+             IReadOnlyList<string> ids,
+-            IReadOnlyDictionary<string, CardDefinition> catalog)
++            IReadOnlyDictionary<string, CardDefinition> catalog,
++            CardUsageRestrictionPolicy restrictions = null)
+         {
+             if (ids == null)
+             {
+                 throw new ArgumentNullException(nameof(ids));
+             }
+ 
+             if (catalog == null)
+             {
+                 throw new ArgumentNullException(nameof(catalog));
+             }
+ 
+             var errors = new HashSet<DeckValidationError>();
++            var restrictionViolations = new List<DeckRestrictionViolation>();
++            restrictions = restrictions ?? new CardUsageRestrictionPolicy(
++                new Dictionary<string, int>());
+ 
+             if (ids.Count != DeckSize)
+             {
+                 errors.Add(DeckValidationError.NotFiftyCards);
+             }
+ 
+             if (ids.Any(id => !TryGetDefinition(id, catalog, out _)))
+             {
+                 errors.Add(DeckValidationError.UnknownCard);
+             }
+ 
+-            if (ids.GroupBy(CardNumber.Normalize)
+-                .Any(group => group.Count() > CopyCap))
++            var groups = ids.GroupBy(CardNumber.Normalize).ToArray();
++            if (groups.Any(group => group.Count() > CopyCap))
+             {
+                 errors.Add(DeckValidationError.TooManyCopies);
+             }
+ 
++            foreach (IGrouping<string, string> group in groups)
++            {
++                int actualCopies = group.Count();
++                int maxCopies = restrictions.GetMaxCopies(group.Key);
++                if (actualCopies > maxCopies)
++                {
++                    errors.Add(DeckValidationError.RestrictedCardLimitExceeded);
++                    restrictionViolations.Add(new DeckRestrictionViolation(
++                        group.Key, actualCopies, maxCopies));
++                }
++            }
++
+             if (ids.Any(id => GetWorkCode(id) != EvaWorkCode))
+             {
+                 errors.Add(DeckValidationError.WrongWorkCode);
+             }
+ 
+             AddTriggerCapError(
+                 ids,
+                 catalog,
+                 TriggerKind.Special,
+                 DeckValidationError.TooManySpecialTriggers,
+@@ -83,21 +109,23 @@ namespace FYP.UA.MatchCore
+                 catalog,
+                 TriggerKind.Color,
+                 DeckValidationError.TooManyColorTriggers,
+                 errors);
+             AddTriggerCapError(
+                 ids,
+                 catalog,
+                 TriggerKind.Final,
+                 DeckValidationError.TooManyFinalTriggers,
+                 errors);
+-            return new DeckValidationResult(errors.OrderBy(error => error));
++            return new DeckValidationResult(
++                errors.OrderBy(error => error),
++                restrictionViolations.OrderBy(violation => violation.CardNumber));
+         }
+ 
+         private static void AddTriggerCapError(
+             IEnumerable<string> ids,
+             IReadOnlyDictionary<string, CardDefinition> catalog,
+             TriggerKind trigger,
+             DeckValidationError error,
+             ISet<DeckValidationError> errors)
+         {
+             int count = ids.Count(id =>
+diff --git a/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs b/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs
+new file mode 100644
+index 00000000..95a1b23e
+--- /dev/null
++++ b/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs
+@@ -0,0 +1,34 @@
++using NUnit.Framework;
++
++namespace FYP.UA.MatchCore.Tests
++{
++    public sealed class CardUsageRestrictionPolicyTests
++    {
++        [TestCase("UA44BT/EVA-1-041", 2)]
++        [TestCase("EX08BT/SAO-2-029", 4)]
++        public void PolicyReturnsCurrentOfficialCap(
++            string cardNumber, int expected)
++        {
++            var policy = CurrentRestrictionFixture.Create();
++
++            Assert.That(policy.GetMaxCopies(cardNumber), Is.EqualTo(expected));
++        }
++    }
++
++    internal static class CurrentRestrictionFixture
++    {
++        public static CardUsageRestrictionPolicy Create()
++        {
++            return new CardUsageRestrictionPolicy(
++                new System.Collections.Generic.Dictionary<string, int>
++                {
++                    ["UA44BT/EVA-1-051"] = 1,
++                    ["UA44BT/EVA-1-063"] = 1,
++                    ["UA44BT/EVA-1-004"] = 1,
++                    ["UA44BT/EVA-1-041"] = 2,
++                    ["UA01BT/CGH-1-083"] = 1,
++                    ["UA34BT/CGD-1-070"] = 1
++                });
++        }
++    }
++}
+diff --git a/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs.meta b/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs.meta
+new file mode 100644
+index 00000000..a6789133
+--- /dev/null
++++ b/Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: c50c67ea0128679418ad6548d55a65ca
+\ No newline at end of file
+diff --git a/Assets/Tests/EditMode/EvaRedDeckValidationTests.cs b/Assets/Tests/EditMode/EvaRedDeckValidationTests.cs
+index e26c544f..dabe535f 100644
+--- a/Assets/Tests/EditMode/EvaRedDeckValidationTests.cs
++++ b/Assets/Tests/EditMode/EvaRedDeckValidationTests.cs
+@@ -129,20 +129,53 @@ namespace FYP.UA.MatchCore.Tests
+                 [baseCardId] = fixture.Catalog["UA44BT/EVA-1-080SR★"]
+             };
+ 
+             var result = DeckValidator.Validate(cards, catalog);
+ 
+             Assert.That(
+                 result.Errors,
+                 Does.Contain(DeckValidationError.TooManyCopies));
+         }
+ 
++        [Test]
++        public void ParallelPrintingsShareOfficialRestrictionCap()
++        {
++            var fixture = EvaRedFixture.CreateDeck();
++            var cards = fixture.CardIds.ToList();
++            cards[0] = "UA44BT/EVA-1-051";
++            cards[1] = "UA44BT/EVA-1-051★";
++            var catalog = new Dictionary<string, CardDefinition>(
++                fixture.Catalog)
++            {
++                ["UA44BT/EVA-1-051"] = fixture.Catalog.Values.First(),
++                ["UA44BT/EVA-1-051★"] = fixture.Catalog.Values.First()
++            };
++            var policy = new CardUsageRestrictionPolicy(
++                new Dictionary<string, int> { ["UA44BT/EVA-1-051"] = 1 });
++
++            DeckValidationResult result = DeckValidator.Validate(
++                cards, catalog, policy);
++
++            Assert.That(
++                result.Errors,
++                Does.Contain(DeckValidationError.RestrictedCardLimitExceeded));
++            Assert.That(
++                result.RestrictionViolations.Single().CardNumber,
++                Is.EqualTo("UA44BT/EVA-1-051"));
++            Assert.That(
++                result.RestrictionViolations.Single().ActualCopies,
++                Is.EqualTo(2));
++            Assert.That(
++                result.RestrictionViolations.Single().MaxCopies,
++                Is.EqualTo(1));
++        }
++
+         [Test]
+         public void BaseDefinitionClassifiesAStarredPrintingTrigger()
+         {
+             var fixture = EvaRedFixture.CreateDeck();
+             const string starredCardId = "UA44BT/EVA-1-094C★";
+             var cards = fixture.CardIds.ToList();
+             cards[0] = cards[1] = cards[2] = cards[3] = cards[4] =
+                 starredCardId;
+             var catalog = new Dictionary<string, CardDefinition>(
+                 fixture.Catalog);

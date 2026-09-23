@@ -193,7 +193,7 @@ namespace FYP.UA.Tests.EditMode
             return false;
         }
 
-        private static bool SceneCopyIsSentenceCase(string value)
+        internal static bool SceneCopyIsSentenceCase(string value)
         {
             foreach (string sentence in Regex.Split(value ?? string.Empty,
                          "[.!?\\r\\n]+"))

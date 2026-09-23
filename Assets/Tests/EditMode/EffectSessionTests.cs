@@ -301,6 +301,108 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(engine.CreateView(state, new PlayerId(1)), Is.Null);
         }
 
+        [TestCase("target", EffectChoiceKind.Cards, 1, 1,
+            "Choose a target", "Choose 1 card(s)", "Confirm selection")]
+        [TestCase("discard", EffectChoiceKind.Cards, 2, 2,
+            "Discard cards", "Choose 2 card(s) to move to the sideline",
+            "Discard")]
+        [TestCase("outside", EffectChoiceKind.Cards, 0, 2,
+            "Choose cards from the top of the deck",
+            "Choose up to 2 card(s) for the removal area", "Confirm selection")]
+        [TestCase("top", EffectChoiceKind.OrderCards, 2, 2,
+            "Order cards on top of the deck",
+            "Select cards in top-to-bottom order", "Confirm order")]
+        public void EffectSessionCardCopyProjectsSentenceCaseSelectionModel(
+            string stepId, EffectChoiceKind choiceKind, int minimum,
+            int maximum, string expectedTitle, string expectedDescription,
+            string expectedConfirm)
+        {
+            EffectSessionSnapshot session = CreatePresentationSnapshot(
+                "copy-" + stepId, "test-rule", stepId, choiceKind,
+                minimum, maximum, false, new[] { "Add to hand" });
+            Type presenter = Type.GetType(
+                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+            string title = (string)presenter.GetMethod("BuildCardTitle",
+                BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { session });
+            string description = (string)presenter.GetMethod(
+                "BuildCardDescription", BindingFlags.Static |
+                BindingFlags.NonPublic).Invoke(null, new object[] { session });
+            string confirm = (string)presenter.GetMethod(
+                "BuildCardConfirmText", BindingFlags.Static |
+                BindingFlags.NonPublic).Invoke(null, new object[] { session });
+
+            Assert.That(title, Is.EqualTo(expectedTitle));
+            Assert.That(description, Is.EqualTo(expectedDescription));
+            Assert.That(confirm, Is.EqualTo(expectedConfirm));
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(title), Is.True, title);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(description), Is.True, description);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(confirm), Is.True, confirm);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase("Cancel"), Is.True);
+        }
+
+        [TestCase("Add to hand")]
+        [TestCase("Skip trigger and move to sideline")]
+        public void EffectSessionOptionCopyPreservesSentenceCaseModelText(
+            string expectedOption)
+        {
+            EffectSessionSnapshot session = CreatePresentationSnapshot(
+                "copy-option", "test-rule", "option",
+                EffectChoiceKind.Option, 0, 1, false,
+                new[] { expectedOption });
+            Type presenter = Type.GetType(
+                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+            string title = (string)presenter.GetMethod("BuildOptionTitle",
+                BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { session });
+            Type candidateType = typeof(EffectSessionCandidateSnapshot);
+            object candidate = Activator.CreateInstance(candidateType,
+                BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { "option-token", null, expectedOption }, null);
+            string option = (string)presenter.GetMethod(
+                "BuildOptionDisplayText", BindingFlags.Static |
+                BindingFlags.NonPublic).Invoke(null,
+                new[] { (object)session, candidate, 0 });
+
+            Assert.That(title, Is.EqualTo("Choose an effect"));
+            Assert.That(option, Is.EqualTo(expectedOption));
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(title), Is.True, title);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(option), Is.True, option);
+        }
+
+        private static EffectSessionSnapshot CreatePresentationSnapshot(
+            string id, string ruleId, string stepId,
+            EffectChoiceKind choiceKind, int minimum, int maximum,
+            bool optional, string[] displayTexts)
+        {
+            Type candidateType = typeof(EffectSessionCandidateSnapshot);
+            Array candidates = Array.CreateInstance(candidateType,
+                displayTexts.Length);
+            for (int index = 0; index < displayTexts.Length; index++)
+            {
+                object candidate = Activator.CreateInstance(candidateType,
+                    BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new object[] { "candidate-" + index, "DEF/" + index,
+                        displayTexts[index] }, null);
+                candidates.SetValue(candidate, index);
+            }
+
+            ConstructorInfo constructor = typeof(EffectSessionSnapshot)
+                .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
+                .Single(item => item.GetParameters().Length == 12);
+            return (EffectSessionSnapshot)constructor.Invoke(new object[]
+            {
+                id, ruleId, "source", new PlayerId(0), 0, stepId,
+                choiceKind, minimum, maximum, optional, null, candidates
+            });
+        }
+
         [Test]
         public void ChooseCardsRejectsWrongOwnerSessionAndCardinality()
         {

@@ -423,8 +423,8 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
             ? savedDecksDropdown.options[savedDecksDropdown.value].text
             : "";
 
-        bool isRenamed = newName != currentName && currentName != "No saved decks";
-        bool needToSave = isDeckModified || isRenamed || currentName == "No saved decks";
+        bool isRenamed = newName != currentName && hasSavedDecks;
+        bool needToSave = isDeckModified || isRenamed || !hasSavedDecks;
 
         if (!needToSave)
         {
@@ -452,6 +452,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     }
 
     private bool isInitializingDropdown = false;
+    private bool hasSavedDecks;
 
     private void RefreshSavedDecksList()
     {
@@ -460,6 +461,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         isInitializingDropdown = true;
 
         List<string> names = deckManager.GetAllDeckNames();
+        hasSavedDecks = names.Count > 0;
 
         // 按文件修改时间排序，最新的排第一
         names = SortDeckNamesByDate(names);
@@ -467,7 +469,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         savedDecksDropdown.ClearOptions();
         savedDecksDropdown.AddOptions(names.Count > 0 ? names : new List<string> { "No saved decks" });
 
-        if (names.Count > 0)
+        if (hasSavedDecks)
         {
             savedDecksDropdown.SetValueWithoutNotify(0);
             savedDecksDropdown.RefreshShownValue();
@@ -518,7 +520,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         if (savedDecksDropdown == null || deckManager == null) return;
 
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No saved decks") return;
+        if (!hasSavedDecks) return;
 
         if (deckManager.LoadDeck(name, out string error))
         {
@@ -532,7 +534,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     {
         if (savedDecksDropdown == null || deckManager == null) return;
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No saved decks") return;
+        if (!hasSavedDecks) return;
         
         deckManager.DeleteDeck(name);
         deckManager.deckList.Clear();
@@ -545,7 +547,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     {
         if (deckNameInput == null || savedDecksDropdown == null) return;
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (name == "No saved decks") return;
+        if (!hasSavedDecks) return;
         deckNameInput.text = name;
         isDeckModified = false;  // 刚加载，未修改
     }

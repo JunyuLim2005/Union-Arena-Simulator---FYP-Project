@@ -195,6 +195,70 @@ namespace FYP.UA.Networking.Tests
                 Assert.DoesNotThrow(() => builderType.GetMethod("OnLoadDeck",
                     BindingFlags.Instance | BindingFlags.NonPublic)
                     .Invoke(builder, null));
+                Assert.DoesNotThrow(() => builderType.GetMethod("OnDeleteDeck",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(builder, null));
+            }
+            finally
+            {
+                folderOverride.SetValue(null, previous);
+            }
+        }
+
+        [Test]
+        public void SavedDeckNamedLikeEmptyPlaceholderCanBeDeleted()
+        {
+            const string deckName = "No saved decks";
+            FieldInfo folderOverride = Type.GetType(
+                "UADeckFileStore, Assembly-CSharp", true).GetField(
+                "FolderOverrideForTests", BindingFlags.Static |
+                BindingFlags.NonPublic);
+            object previous = folderOverride.GetValue(null);
+            string folder = System.IO.Path.Combine(
+                Application.temporaryCachePath, "named-placeholder-deck-" +
+                Guid.NewGuid().ToString("N"));
+            folderOverride.SetValue(null, folder);
+            try
+            {
+                Type storeType = Type.GetType(
+                    "UADeckFileStore, Assembly-CSharp", true);
+                Type saveDataType = Type.GetType(
+                    "DeckSaveData, Assembly-CSharp", true);
+                object saveData = Activator.CreateInstance(saveDataType,
+                    deckName, "UA", new List<string>());
+                object[] saveArgs = { deckName, saveData, null };
+                bool saved = (bool)storeType.GetMethod("TryWrite",
+                    BindingFlags.Static | BindingFlags.Public)
+                    .Invoke(null, saveArgs);
+                Assert.That(saved, Is.True, saveArgs[2]?.ToString());
+
+                Type managerType = Type.GetType(
+                    "UADeckManager, Assembly-CSharp", true);
+                Type builderType = Type.GetType(
+                    "UADeckBuilderUI, Assembly-CSharp", true);
+                Component manager = Track(new GameObject("named-deck-manager"))
+                    .AddComponent(managerType);
+                Component builder = Track(new GameObject("named-deck-builder"))
+                    .AddComponent(builderType);
+                TMP_Dropdown dropdown = Track(new GameObject("saved-decks",
+                    typeof(RectTransform), typeof(TMP_Dropdown)))
+                    .GetComponent<TMP_Dropdown>();
+                builderType.GetField("deckManager").SetValue(builder, manager);
+                builderType.GetField("savedDecksDropdown").SetValue(builder,
+                    dropdown);
+                builderType.GetMethod("RefreshSavedDecksList",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(builder, null);
+
+                Assert.That(dropdown.options.Select(item => item.text),
+                    Is.EqualTo(new[] { deckName }));
+                builderType.GetMethod("OnDeleteDeck",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(builder, null);
+                Assert.That(System.IO.File.Exists(System.IO.Path.Combine(
+                    folder, deckName + ".json")), Is.False);
+                Assert.That(dropdown.options.Select(item => item.text),
+                    Is.EqualTo(new[] { "No saved decks" }));
             }
             finally
             {

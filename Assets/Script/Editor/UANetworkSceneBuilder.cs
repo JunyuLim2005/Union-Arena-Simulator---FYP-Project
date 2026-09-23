@@ -274,79 +274,31 @@ namespace FYP.UA.Editor
             UABattlePresenter presenter = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UABattlePresenter>(true))
                 .Single();
-            Canvas canvas = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Canvas>(true))
-                .First();
-            CanvasScaler canvasScaler =
-                canvas.GetComponent<CanvasScaler>() ??
-                canvas.gameObject.AddComponent<CanvasScaler>();
-            canvasScaler.uiScaleMode =
-                CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
-            canvasScaler.screenMatchMode =
-                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            canvasScaler.matchWidthOrHeight = 0.5f;
-            Transform existing = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .SingleOrDefault(transform =>
-                    transform.name == "Pass Block Button");
-            Transform existingDraw = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .SingleOrDefault(transform =>
-                    transform.name == "AP Draw Button");
-            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
-            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
-                UiTmpFontPath);
-            if (font == null || tmpFont == null)
+            Button button = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Button>(true))
+                .SingleOrDefault(control => control.name == "Pass Block Button");
+            Button drawButton = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Button>(true))
+                .SingleOrDefault(control => control.name == "AP Draw Button");
+            if (button == null || drawButton == null)
                 throw new InvalidOperationException(
-                    "NotoSansJP UI fonts were not found.");
-            Button button = existing != null
-                ? existing.GetComponent<Button>()
-                : CreateButton(canvas.transform, "Pass Block Button",
-                    "Skip block", font, Vector2.zero);
-            if (button == null)
-                throw new InvalidOperationException(
-                    "Pass Block Button is missing its Button component.");
-            Button drawButton = existingDraw != null
-                ? existingDraw.GetComponent<Button>()
-                : CreateButton(canvas.transform, "AP Draw Button",
-                    "AP draw", font, Vector2.zero);
-            if (drawButton == null)
-                throw new InvalidOperationException(
-                    "AP Draw Button is missing its Button component.");
-            Transform phaseSection = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .Single(transform => transform.name == "Phase Section");
-            button.transform.SetParent(phaseSection, false);
-            button.transform.SetAsLastSibling();
-            drawButton.transform.SetParent(phaseSection, false);
-            drawButton.transform.SetAsLastSibling();
-            RectTransform phaseRect = (RectTransform)phaseSection;
-            phaseRect.sizeDelta = new Vector2(phaseRect.sizeDelta.x,
-                Mathf.Max(phaseRect.sizeDelta.y, 203f));
+                    "Authored Battle buttons or Button components are missing.");
             Text buttonLabel = button.GetComponentInChildren<Text>(true);
-            if (buttonLabel != null)
-            {
-                buttonLabel.font = font;
-                buttonLabel.text = "Skip block";
-            }
+            Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
+            if (buttonLabel == null || drawLabel == null)
+                throw new InvalidOperationException(
+                    "Authored Battle button labels are missing.");
+            buttonLabel.text = "Skip block";
+            drawLabel.text = "AP draw";
             Transform nextPhase = roots.SelectMany(root =>
                     root.GetComponentsInChildren<Transform>(true))
                 .Single(transform => transform.name == "Switch Phase Button");
-            TextMeshProUGUI nextPhaseLabel =
-                nextPhase.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (nextPhaseLabel != null)
-                nextPhaseLabel.text = "Next phase";
-            Text legacyNextPhaseLabel =
-                nextPhase.GetComponentInChildren<Text>(true);
-            if (legacyNextPhaseLabel != null)
-                legacyNextPhaseLabel.text = "Next phase";
-            Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
-            if (drawLabel != null)
-            {
-                drawLabel.font = font;
-                drawLabel.text = "AP draw";
-            }
+            TMP_Text nextPhaseLabel =
+                nextPhase.GetComponentInChildren<TMP_Text>(true);
+            if (nextPhaseLabel == null)
+                throw new InvalidOperationException(
+                    "Authored next-phase label is missing.");
+            nextPhaseLabel.text = "Next phase";
             SerializedObject serialized = new SerializedObject(presenter);
             serialized.FindProperty("passBlockButton").objectReferenceValue =
                 button;
@@ -362,12 +314,6 @@ namespace FYP.UA.Editor
             if (opponentAp == null)
                 throw new InvalidOperationException(
                     "Opponent AP text is missing.");
-            Transform battleField = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<Transform>(true))
-                .Single(transform => transform.name == "Right_Battle_Field");
-            opponentAp.alignment = TextAlignmentOptions.Center;
-            opponentAp.font = tmpFont;
-            opponentAp.fontSize = 28f;
             opponentAp.text = "Opponent AP 0/0";
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
@@ -378,9 +324,6 @@ namespace FYP.UA.Editor
                 .Single();
             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
                 optionModal);
-            EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
-                (RectTransform)battleField, roots);
-            EnsureReferenceBattleUi(roots, tmpFont);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.BattleScenePath))
                 throw new InvalidOperationException(

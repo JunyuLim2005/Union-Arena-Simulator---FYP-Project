@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Text;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using NUnit.Framework;
@@ -134,6 +138,60 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void BattleSceneMatchesLocalMainExceptUiText()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string scenePath = CardContentBuildSceneOrder.BattleScenePath;
+            string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
+            string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
+
+            Assert.That(WithoutUiText(workingScene),
+                Is.EqualTo(WithoutUiText(localMainScene)),
+                "Battle UI must match the local main ref except m_text/m_Text values.");
+        }
+
+        [Test]
+        public void BattleSceneHasAccurateEnglishDefaultsWithoutPlaceholders()
+        {
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            string[] copy = scene.GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<TMP_Text>(true))
+                .Select(text => text.text)
+                .Concat(scene.GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true)).Select(text => text.text))
+                .ToArray();
+
+            Assert.That(copy, Does.Contain("AP draw"));
+            Assert.That(copy, Does.Contain("Skip block"));
+            Assert.That(copy, Does.Contain("Opponent AP 0/0"));
+            Assert.That(copy, Does.Contain("Current phase"));
+            Assert.That(copy, Does.Contain("Next phase"));
+            Assert.That(copy, Does.Contain("Choose an effect"));
+            Assert.That(copy, Does.Not.Contain("New Text"));
+            Assert.That(copy, Does.Not.Contain("New text"));
+            Assert.That(copy, Does.Not.Contain("Choose 1 effect"));
+        }
+
+        [Test]
+        public void BattleWiringPassPreservesAuthoredLocalMainUi()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string scenePath = CardContentBuildSceneOrder.BattleScenePath;
+            string before = File.ReadAllText(Path.Combine(projectRoot, scenePath));
+
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+
+            string after = File.ReadAllText(Path.Combine(projectRoot, scenePath));
+            Assert.That(WithoutUiText(after), Is.EqualTo(WithoutUiText(before)),
+                "Battle wiring may change copy but must preserve authored UI.");
+            Assert.That(WithoutUiText(after),
+                Is.EqualTo(WithoutUiText(ReadLocalMainBattleScene(
+                    projectRoot, scenePath))));
+        }
+
+        [Test]
         public void BattleButtonBuilderRunsTwiceWithoutDuplicates()
         {
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
@@ -149,31 +207,20 @@ namespace FYP.UA.EditorTests
                 .Where(item => item.name == "AP Draw Button").ToArray();
             Assert.That(passBlocks, Has.Length.EqualTo(1));
             Assert.That(drawButtons, Has.Length.EqualTo(1));
-            CanvasScaler canvasScaler = roots.SelectMany(root =>
-                    root.GetComponentsInChildren<CanvasScaler>(true))
-                .Single();
-            Assert.That(canvasScaler.uiScaleMode,
-                Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
-            Assert.That(canvasScaler.referenceResolution,
-                Is.EqualTo(new Vector2(1920f, 1080f)));
-            Assert.That(canvasScaler.screenMatchMode, Is.EqualTo(
-                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight));
-            Assert.That(canvasScaler.matchWidthOrHeight,
-                Is.EqualTo(0.5f).Within(0.001f));
-
-            Transform phaseSection = allTransforms.Single(item =>
-                item.name == "Phase Section");
-            Assert.That(passBlocks[0].parent, Is.EqualTo(phaseSection));
-            Assert.That(drawButtons[0].parent, Is.EqualTo(phaseSection));
-            Assert.That(drawButtons[0].GetSiblingIndex(),
-                Is.GreaterThan(passBlocks[0].GetSiblingIndex()));
-            Assert.That(((RectTransform)phaseSection).sizeDelta.y,
-                Is.GreaterThanOrEqualTo(203f));
+            Assert.That(passBlocks[0].GetComponent<Button>(), Is.Not.Null);
+            Assert.That(drawButtons[0].GetComponent<Button>(), Is.Not.Null);
+            Assert.That(passBlocks[0].GetComponentInChildren<Text>(true).text,
+                Is.EqualTo("Skip block"));
+            Assert.That(drawButtons[0].GetComponentInChildren<Text>(true).text,
+                Is.EqualTo("AP draw"));
 
             UABattlePresenter presenter = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UABattlePresenter>(true))
                 .Single();
             SerializedObject serialized = new SerializedObject(presenter);
+            Assert.That(serialized.FindProperty("passBlockButton")
+                .objectReferenceValue, Is.EqualTo(
+                passBlocks[0].GetComponent<Button>()));
             Assert.That(serialized.FindProperty("apDrawCardButton")
                 .objectReferenceValue, Is.EqualTo(
                 drawButtons[0].GetComponent<Button>()));
@@ -191,9 +238,6 @@ namespace FYP.UA.EditorTests
             Assert.That(allTransforms.Select(item =>
                     item.GetComponent(layoutType))
                 .Where(item => item != null), Is.Empty);
-
-            RectTransform battleField = allTransforms.Single(item =>
-                item.name == "Right_Battle_Field") as RectTransform;
 
             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
@@ -219,10 +263,6 @@ namespace FYP.UA.EditorTests
                         $"{panel.name}.{fieldName}");
                 }
             }
-            AssertMirroredZoneCenters(battleField,
-                panelsByKey["Player"], panelsByKey["Opponent"]);
-            Assert.That(drawButtons[0].GetSiblingIndex(),
-                Is.EqualTo(passBlocks[0].GetSiblingIndex() + 1));
             Transform nextPhase = allTransforms.Single(item =>
                 item.name == "Switch Phase Button");
             Assert.That(nextPhase.GetComponentInChildren<TextMeshProUGUI>(
@@ -230,7 +270,7 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
-        public void BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions()
+        public void BattleZonePanelsRetainRuntimeReferences()
         {
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
@@ -244,28 +284,6 @@ namespace FYP.UA.EditorTests
             Assert.That(byKey.Keys, Is.EquivalentTo(new[] { "Player", "Opponent" }));
             UAAuthoritativeZonePanelUI player = byKey["Player"];
             UAAuthoritativeZonePanelUI opponent = byKey["Opponent"];
-
-            Assert.That(GetZoneTileRect(player, "deckCountText").anchorMin,
-                Is.EqualTo(new Vector2(0.75f, 0.48f)));
-            Assert.That(GetZoneTileRect(player, "graveyardButton").anchorMin,
-                Is.EqualTo(new Vector2(0.75f, 0.30f)));
-            Assert.That(GetZoneTileRect(player, "removeAreaButton").anchorMin,
-                Is.EqualTo(new Vector2(0.25f, 0.30f)));
-            foreach (string fieldName in new[]
-            {
-                "deckCountText", "graveyardButton", "removeAreaButton"
-            })
-            {
-                Assert.That(GetZoneTileRect(player, fieldName).sizeDelta,
-                    Is.EqualTo(new Vector2(100f, 140f)), fieldName);
-            }
-
-            AssertZoneTile(GetZoneTileRect(player, "deckCountText"),
-                GetZoneTileRect(opponent, "deckCountText"), "Deck", false);
-            AssertZoneTile(GetZoneTileRect(player, "graveyardButton"),
-                GetZoneTileRect(opponent, "graveyardButton"), "Graveyard", true);
-            AssertZoneTile(GetZoneTileRect(player, "removeAreaButton"),
-                GetZoneTileRect(opponent, "removeAreaButton"), "Remove", true);
 
             Assert.That((player.GetComponent<UABattleZonePanelUI>()).enabled,
                 Is.False);
@@ -294,24 +312,19 @@ namespace FYP.UA.EditorTests
             Assert.That(presenterState.FindProperty("opponentRemoved")
                 .objectReferenceValue,
                 Is.EqualTo(GetZoneTileRect(opponent, "removeAreaButton")));
-
-            Transform phase = roots.SelectMany(root =>
-                root.GetComponentsInChildren<Transform>(true)).Single(item =>
-                item.name == "Phase Section");
-            Assert.That(((RectTransform)phase).anchoredPosition,
-                Is.EqualTo(new Vector2(627.8f, -170f)));
-            Assert.That(((RectTransform)opponent.transform).anchoredPosition,
-                Is.EqualTo(Vector2.zero));
-            TMP_FontAsset simHei = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
-                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
-            Assert.That(simHei, Is.Not.Null);
-            foreach (TMP_Text text in roots.SelectMany(root =>
-                root.GetComponentsInChildren<TMP_Text>(true)))
-            {
-                if (text.font == simHei)
-                    Assert.That(text.fontSharedMaterial,
-                        Is.EqualTo(simHei.material), text.name);
-            }
+            UAAuthoritativeSelectionViewAdapter adapter = roots.SelectMany(
+                root => root.GetComponentsInChildren<
+                    UAAuthoritativeSelectionViewAdapter>(true)).Single();
+            Assert.That(new SerializedObject(adapter).FindProperty("modalUI")
+                .objectReferenceValue, Is.Not.Null);
+            UAEffectSessionPresenter effectPresenter = roots.SelectMany(
+                root => root.GetComponentsInChildren<
+                    UAEffectSessionPresenter>(true)).Single();
+            SerializedObject effectState = new SerializedObject(effectPresenter);
+            Assert.That(effectState.FindProperty("cardSelectionViewProvider")
+                .objectReferenceValue, Is.EqualTo(adapter));
+            Assert.That(effectState.FindProperty("optionSelectionViewProvider")
+                .objectReferenceValue, Is.Not.Null);
         }
 
         private static RectTransform GetZoneTileRect(
@@ -325,25 +338,6 @@ namespace FYP.UA.EditorTests
                 : control.transform as RectTransform;
         }
 
-        private static void AssertZoneTile(RectTransform player,
-            RectTransform opponent, string title, bool interactive)
-        {
-            foreach (RectTransform tile in new[] { player, opponent })
-            {
-                Image background = tile.GetComponent<Image>();
-                Assert.That(background, Is.Not.Null, title);
-                Assert.That(background.color, Is.EqualTo(
-                    new Color(0.12f, 0.17f, 0.24f, 0.9f)), title);
-                TMP_Text label = tile.Find("Label").GetComponent<TMP_Text>();
-                TMP_Text count = tile.Find("Count").GetComponent<TMP_Text>();
-                Assert.That(label.text, Is.EqualTo(title));
-                Assert.That(count, Is.Not.Null);
-                Assert.That(tile.GetComponents<Button>(), interactive
-                    ? Has.Length.EqualTo(1) : Is.Empty, title);
-                Assert.That(tile.childCount, Is.EqualTo(2), title);
-            }
-        }
-
         private static void AssertSingle<T>(GameObject[] roots)
             where T : Component
         {
@@ -351,36 +345,67 @@ namespace FYP.UA.EditorTests
                 root.GetComponentsInChildren<T>(true)).Count(), Is.EqualTo(1));
         }
 
-        private static void AssertMirroredZoneCenters(RectTransform battleField,
-            UAAuthoritativeZonePanelUI player,
-            UAAuthoritativeZonePanelUI opponent)
+        private static string ReadLocalMainBattleScene(string projectRoot,
+            string scenePath)
         {
-            var playerState = new SerializedObject(player);
-            var opponentState = new SerializedObject(opponent);
-            foreach (string fieldName in new[]
+            var start = new ProcessStartInfo
             {
-                "deckCountText", "graveyardButton", "removeAreaButton"
-            })
+                FileName = "git",
+                Arguments = $"show \"main:{scenePath.Replace('\\', '/')}\"",
+                WorkingDirectory = projectRoot,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (Process process = Process.Start(start))
             {
-                Component playerControl = playerState.FindProperty(fieldName)
-                    .objectReferenceValue as Component;
-                Component opponentControl = opponentState.FindProperty(fieldName)
-                    .objectReferenceValue as Component;
-                RectTransform playerRect = fieldName == "deckCountText"
-                    ? playerControl.transform.parent as RectTransform
-                    : playerControl.transform as RectTransform;
-                RectTransform opponentRect = fieldName == "deckCountText"
-                    ? opponentControl.transform.parent as RectTransform
-                    : opponentControl.transform as RectTransform;
-                Vector3 playerCenter = battleField.InverseTransformPoint(
-                    playerRect.TransformPoint(playerRect.rect.center));
-                Vector3 opponentCenter = battleField.InverseTransformPoint(
-                    opponentRect.TransformPoint(opponentRect.rect.center));
-                Assert.That(opponentCenter.x,
-                    Is.EqualTo(playerCenter.x).Within(0.5f), fieldName);
-                Assert.That(opponentCenter.y,
-                    Is.EqualTo(-playerCenter.y).Within(0.5f), fieldName);
+                string output = process.StandardOutput.ReadToEnd();
+                string error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                Assert.That(process.ExitCode, Is.Zero,
+                    "Unable to read local main Battle Scene: " + error);
+                return output;
             }
+        }
+
+        private static string WithoutUiText(string yaml)
+        {
+            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
+                .Split('\n');
+            var result = new StringBuilder(yaml.Length);
+            for (int index = 0; index < lines.Length; index++)
+            {
+                string line = lines[index];
+                string trimmed = line.TrimStart();
+                string property = trimmed.StartsWith("m_text:",
+                        StringComparison.Ordinal)
+                    ? "m_text:"
+                    : trimmed.StartsWith("m_Text:", StringComparison.Ordinal)
+                        ? "m_Text:"
+                        : null;
+                if (property == null)
+                {
+                    result.AppendLine(line);
+                    continue;
+                }
+
+                int propertyOffset = line.IndexOf(property, StringComparison.Ordinal);
+                string scalar = trimmed.Substring(property.Length).TrimStart();
+                result.Append(line.Substring(0, propertyOffset))
+                    .AppendLine("<ui-text>");
+                if (!scalar.StartsWith("'", StringComparison.Ordinal) ||
+                    scalar.Length > 1 && scalar.EndsWith("'", StringComparison.Ordinal))
+                    continue;
+
+                while (index + 1 < lines.Length)
+                {
+                    index++;
+                    if (lines[index].EndsWith("'", StringComparison.Ordinal))
+                        break;
+                }
+            }
+            return result.ToString();
         }
     }
 }

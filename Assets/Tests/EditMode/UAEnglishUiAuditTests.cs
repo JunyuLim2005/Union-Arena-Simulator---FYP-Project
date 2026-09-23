@@ -105,6 +105,7 @@ namespace FYP.UA.Tests.EditMode
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Skip block")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Opponent AP 0/0")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Next phase")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Choose an effect")]
         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck count:")]
         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck name")]
         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Card type")]

@@ -605,9 +605,11 @@ namespace FYP.UA.MatchCore
             Kind = kind;
             RuleId = kind.ToString();
             SourceInstanceId = string.Empty;
-            MinimumSelections = requiredSelectionCount;
+            MinimumSelections = kind == EffectSessionKind.LifeTriggerOrder
+                ? 1
+                : requiredSelectionCount;
             MaximumSelections = kind == EffectSessionKind.LifeTriggerOrder
-                ? candidates.Length
+                ? 1
                 : requiredSelectionCount;
             RequiredSelectionCount = requiredSelectionCount;
             IsOptional = kind == EffectSessionKind.LifeTriggerOrder;

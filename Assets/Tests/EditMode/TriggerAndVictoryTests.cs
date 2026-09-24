@@ -60,12 +60,132 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
             Assert.That(state.PendingEffectSession.MinimumSelections,
-                Is.Zero);
+                Is.EqualTo(1));
             Assert.That(state.PendingEffectSession.MaximumSelections,
-                Is.EqualTo(2));
+                Is.EqualTo(1));
             Assert.That(state.PendingEffectSession.IsOptional, Is.True);
             Assert.That(state.PendingEffectSession.CandidateInstanceIds.All(
                 id => !state.PendingEffectSession.Id.Contains(id)), Is.True);
+        }
+
+        [Test]
+        public void SelectingOneImmediateTriggerReopensSelectionForTheOther()
+        {
+            MatchState state = CreateDirectDamageMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
+            AddRemainingLife(state, 1);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-two-triggers",
+                state.PendingEffectSession.CandidateTokens.Take(2));
+            EffectSessionState first = state.PendingEffectSession;
+            string drawId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
+            string finalId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Final).TopInstanceId;
+            int deckBefore = state.Player(1).Deck.Count;
+
+            CommandResult chosen = Process(state, new PlayerId(1),
+                "choose-draw-first", new OrderLifeTriggersCommand(first.Id,
+                    new[] { first.TokenFor(drawId) }));
+
+            Assert.That(chosen.Accepted, Is.True);
+            Assert.That(state.Player(1).Deck, Has.Count.EqualTo(deckBefore - 1));
+            Assert.That(state.Player(1).Outside.Select(card =>
+                card.TopInstanceId), Does.Contain(drawId));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Is.EqualTo(new[] { finalId }));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(state.PendingEffectSession.Id, Is.Not.EqualTo(first.Id));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EqualTo(new[] { finalId }));
+        }
+
+        [Test]
+        public void MultipleTriggerTokensAreRejectedWithoutMutation()
+        {
+            MatchState state = CreateDirectDamageMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-invalid-trigger-order",
+                state.PendingEffectSession.CandidateTokens);
+            EffectSessionState order = state.PendingEffectSession;
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(state, new PlayerId(1),
+                "invalid-multi-trigger", new OrderLifeTriggersCommand(order.Id,
+                    order.CandidateTokens));
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void CancelAfterOneTriggerDeclinesOnlyTheRemainingTrigger()
+        {
+            MatchState state = CreateDirectDamageMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
+            AddRemainingLife(state, 1);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-before-cancel",
+                state.PendingEffectSession.CandidateTokens.Take(2));
+            EffectSessionState first = state.PendingEffectSession;
+            string drawId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
+            string finalId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Final).TopInstanceId;
+            int deckBefore = state.Player(1).Deck.Count;
+            Assert.That(Process(state, new PlayerId(1), "draw-before-cancel",
+                new OrderLifeTriggersCommand(first.Id,
+                    new[] { first.TokenFor(drawId) })).Accepted, Is.True);
+            EffectSessionState second = state.PendingEffectSession;
+
+            CommandResult cancelled = Process(state, new PlayerId(1),
+                "cancel-remaining-trigger",
+                new OrderLifeTriggersCommand(second.Id, new string[0]));
+
+            Assert.That(cancelled.Accepted, Is.True);
+            Assert.That(state.Player(1).Deck, Has.Count.EqualTo(deckBefore - 1));
+            Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
+            Assert.That(state.Player(1).Outside.Select(card =>
+                card.TopInstanceId), Is.SupersetOf(new[] { drawId, finalId }));
+            Assert.That(state.PendingTriggerCheck, Is.Null);
+            Assert.That(state.PendingEffectSession, Is.Null);
+        }
+
+        [Test]
+        public void TargetTriggerFinishesBeforeNextTriggerPanelOpens()
+        {
+            MatchState state = CreateDirectDamageMatch(2);
+            ReplaceLifeWithTriggers(state, TriggerKind.Active, TriggerKind.Draw);
+            AddRemainingLife(state, 1);
+            AddFrontCharacter(state, 1, "friendly-target", 1000);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-target-and-draw",
+                state.PendingEffectSession.CandidateTokens.Take(2));
+            EffectSessionState first = state.PendingEffectSession;
+            string activeId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
+            string drawId = state.Player(1).RevealedLife.Single(card =>
+                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
+
+            Assert.That(Process(state, new PlayerId(1), "choose-active-first",
+                new OrderLifeTriggersCommand(first.Id,
+                    new[] { first.TokenFor(activeId) })).Accepted, Is.True);
+            EffectSessionState target = state.PendingEffectSession;
+            Assert.That(target.Kind,
+                Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(drawId));
+
+            Assert.That(Process(state, new PlayerId(1), "resolve-active-first",
+                new ResolveTriggerTargetCommand(target.Id,
+                    target.TokenFor("friendly-target"))).Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EqualTo(new[] { drawId }));
         }
 
         [Test]
@@ -262,8 +382,15 @@ namespace FYP.UA.MatchCore.Tests
                 "ordered-sequence",
                 new OrderLifeTriggersCommand(
                     order.Id,
-                    order.TokensFor(new[] { draw, active })));
+                    new[] { order.TokenFor(draw) }));
 
+            Assert.That(result.Accepted, Is.True);
+            EffectSessionState next = state.PendingEffectSession;
+            Assert.That(next.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            result = Process(state, new PlayerId(1), "choose-active-next",
+                new OrderLifeTriggersCommand(next.Id,
+                    new[] { next.TokenFor(active) }));
             Assert.That(result.Accepted, Is.True);
             Assert.That(state.PendingEffectSession.Kind,
                 Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
@@ -633,13 +760,18 @@ namespace FYP.UA.MatchCore.Tests
             Process(state, new PlayerId(1), "sequence-order",
                 new OrderLifeTriggersCommand(
                     order.Id,
-                    order.TokensFor(new[] { draw, active })));
+                    new[] { order.TokenFor(draw) }));
+            EffectSessionState next = state.PendingEffectSession;
+            Process(state, new PlayerId(1), "sequence-next",
+                new OrderLifeTriggersCommand(next.Id,
+                    new[] { next.TokenFor(active) }));
             EffectSessionState target = state.PendingEffectSession;
 
             Assert.That(lifeSelection.Id, Does.EndWith(":s1"));
             Assert.That(order.Id, Does.EndWith(":s2"));
-            Assert.That(target.Id, Does.EndWith(":s3"));
-            Assert.That(state.SessionSequence, Is.EqualTo(3));
+            Assert.That(next.Id, Does.EndWith(":s3"));
+            Assert.That(target.Id, Does.EndWith(":s4"));
+            Assert.That(state.SessionSequence, Is.EqualTo(4));
             string before = CanonicalStateWriter.Write(state);
 
             CommandResult stale = Process(

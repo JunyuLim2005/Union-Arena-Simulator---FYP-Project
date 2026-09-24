@@ -74,28 +74,25 @@ namespace FYP.UA.MatchCore
             var candidates = new HashSet<string>(
                 session.CandidateInstanceIds,
                 StringComparer.Ordinal);
-            if (ordered.Distinct(StringComparer.Ordinal).Count() !=
+            if (ordered.Length > 1 ||
+                ordered.Distinct(StringComparer.Ordinal).Count() !=
                     ordered.Length ||
                 ordered.Any(id => !candidates.Contains(id)))
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);
             }
 
-            check.SetOrder(ordered);
             state.PendingEffectSession = null;
-
-            // Cards omitted by the defender are explicit trigger declines.
-            PlayerMatchState defender = state.Player(check.DamagedPlayer);
-            foreach (CardState card in defender.RevealedLife.ToArray())
+            if (ordered.Length == 0)
             {
-                if (!ordered.Contains(card.TopInstanceId,
-                        StringComparer.Ordinal))
-                {
-                    MoveRevealedOutside(defender, card);
-                }
+                CompleteTriggerCheck(state);
+            }
+            else
+            {
+                check.SetOrder(ordered);
+                ResolveUntilInput(state);
             }
 
-            ResolveUntilInput(state);
             return RuleResult.Accept();
         }
 
@@ -749,7 +746,7 @@ namespace FYP.UA.MatchCore
 
             if (check != null)
             {
-                CompleteTriggerCheck(state);
+                BeginTriggerCheck(state);
             }
         }
 

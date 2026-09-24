@@ -594,11 +594,15 @@ namespace FYP.UA.MatchCore.Tests
             MatchState state,
             params CardState[] cards)
         {
-            EffectSessionState order = state.PendingEffectSession;
-            CommandResult result = Process(state, 1, "trigger-order-task9",
-                new OrderLifeTriggersCommand(order.Id,
-                    cards.Select(card => order.TokenFor(card.TopInstanceId))));
-            Assert.That(result.Accepted, Is.True);
+            for (int index = 0; index < cards.Length; index++)
+            {
+                EffectSessionState order = state.PendingEffectSession;
+                CommandResult result = Process(state, 1,
+                    "trigger-order-task9-" + index,
+                    new OrderLifeTriggersCommand(order.Id,
+                        new[] { order.TokenFor(cards[index].TopInstanceId) }));
+                Assert.That(result.Accepted, Is.True);
+            }
         }
 
         private static CommandResult Process(

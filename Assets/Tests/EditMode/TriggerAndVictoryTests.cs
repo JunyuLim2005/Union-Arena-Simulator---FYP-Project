@@ -63,6 +63,8 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(1));
             Assert.That(state.PendingEffectSession.MaximumSelections,
                 Is.EqualTo(1));
+            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
+                Is.EqualTo(1));
             Assert.That(state.PendingEffectSession.IsOptional, Is.True);
             Assert.That(state.PendingEffectSession.CandidateInstanceIds.All(
                 id => !state.PendingEffectSession.Id.Contains(id)), Is.True);
@@ -612,10 +614,17 @@ namespace FYP.UA.MatchCore.Tests
         [Test]
         public void RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck()
         {
-            MatchState state = CreateDirectDamageMatch(1);
+            MatchState state = CreateDirectDamageMatch(2);
             string raidId = ReplaceLifeWithRaidTrigger(
                 state,
                 cardId: "UAPR/EVA-1-079UR");
+            var drawDefinition = new CardDefinition(
+                "TEST/SECOND-DRAW-TRIGGER", CardType.Event, 0, 0,
+                EnergyRequirement.None, EnergyRequirement.None,
+                string.Empty, string.Empty, TriggerKind.Draw, "Draw");
+            const string drawId = "second-draw-trigger";
+            state.Player(1).Life.Add(new CardState(drawId, drawDefinition,
+                new PlayerId(1), CardZone.Life));
             const string targetId = "raid-when-played-base";
             AddNamedFrontCharacter(
                 state, 1, "raid-when-played-base", "綾波 レイ");
@@ -628,7 +637,15 @@ namespace FYP.UA.MatchCore.Tests
                 1,
                 1,
                 name: "綾波 レイ");
-            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-raid-and-draw",
+                state.PendingEffectSession.CandidateTokens);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Process(state, new PlayerId(1),
+                "choose-raid-before-draw",
+                new OrderLifeTriggersCommand(order.Id,
+                    new[] { order.TokenFor(raidId) })).Accepted, Is.True);
+            EffectSessionState raid = state.PendingEffectSession;
 
             CommandResult resolved = Process(
                 state,
@@ -651,6 +668,8 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(new[] { targetId, raidId }));
             Assert.That(state.Player(1).RevealedLife.Select(card =>
                 card.TopInstanceId), Does.Not.Contain(raidId));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(drawId));
             Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
                 Is.EqualTo(raidId));
 
@@ -673,8 +692,11 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(completed.Accepted, Is.True,
                 completed.Reason.ToString());
-            Assert.That(state.PendingEffectSession, Is.Null);
-            Assert.That(state.PendingTriggerCheck, Is.Null);
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EqualTo(new[] { drawId }));
+            Assert.That(state.PendingTriggerCheck, Is.Not.Null);
             fieldCard = state.Player(1).FrontLine.Single();
             Assert.That(fieldCard.RaidStack.Select(layer => layer.InstanceId),
                 Is.EqualTo(new[] { targetId, raidId }));

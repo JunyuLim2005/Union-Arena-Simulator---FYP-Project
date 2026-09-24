@@ -1524,7 +1524,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [TestCase(3, 1, AttackStep.AdjustingImpactLife, 2)]
-        [TestCase(1, 1, AttackStep.TriggerCheck, 0)]
+        [TestCase(1, 1, AttackStep.TriggerCheck, 1)]
         [TestCase(1, 2, AttackStep.AdjustingImpactLife, 1)]
         public void WonBattleReconcilesImpactAgainstInitialReservation(
             int impact,

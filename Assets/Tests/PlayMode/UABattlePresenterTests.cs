@@ -3171,19 +3171,24 @@ namespace FYP.UA.Networking.Tests
 
             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
                 candidates), new PlayerId(1));
+            Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
+            Assert.That(cardView.Request.MinimumSelections, Is.EqualTo(1));
+            Assert.That(cardView.Request.MaximumSelections, Is.EqualTo(1));
+            Assert.That(cardView.Request.AllowCancel, Is.True);
             cardView.Confirm(new[]
             {
                 candidates[1].Token,
                 candidates[0].Token
             });
+            Assert.That(commands, Is.Empty);
+            cardView.Confirm(new[] { candidates[1].Token });
 
             Assert.That(commands, Has.Count.EqualTo(1));
             Assert.That(commands[0], Is.TypeOf<OrderLifeTriggersCommand>());
             Assert.That(((OrderLifeTriggersCommand)commands[0])
                 .OrderedCandidateTokens, Is.EqualTo(new[]
                 {
-                    candidates[1].Token,
-                    candidates[0].Token
+                    candidates[1].Token
                 }));
         }
 
@@ -3202,18 +3207,17 @@ namespace FYP.UA.Networking.Tests
             SetField(presenter, "cardSelectionView", cardView);
 
             var state = new EffectSessionState("trigger-order",
-                new PlayerId(1), 0, new[] { "draw-trigger" },
+                new PlayerId(1), 0, new[] { "draw-trigger", "final-trigger" },
                 EffectSessionKind.LifeTriggerOrder);
-            var candidate = new EffectSessionCandidateSnapshot(
-                state.CandidateTokens[0], "DEF/DRAW", "Draw Trigger");
-            var view = new EffectSessionView(state, new[]
-            {
-                new EffectSessionCandidateView(candidate.Token,
-                    candidate.DefinitionId, candidate.DisplayText)
-            });
+            EffectSessionCandidateSnapshot[] candidates = state.CandidateTokens
+                .Select((token, index) => new EffectSessionCandidateSnapshot(
+                    token, "DEF/" + index, "Trigger " + index)).ToArray();
+            var view = new EffectSessionView(state, candidates.Select(item =>
+                new EffectSessionCandidateView(item.Token,
+                    item.DefinitionId, item.DisplayText)));
 
             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
-                new[] { candidate }), new PlayerId(1));
+                candidates), new PlayerId(1));
             cardView.Cancel();
 
             Assert.That(commands, Has.Count.EqualTo(1));

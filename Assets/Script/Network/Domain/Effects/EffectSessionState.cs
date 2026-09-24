@@ -611,7 +611,7 @@ namespace FYP.UA.MatchCore
             MaximumSelections = kind == EffectSessionKind.LifeTriggerOrder
                 ? 1
                 : requiredSelectionCount;
-            RequiredSelectionCount = requiredSelectionCount;
+            RequiredSelectionCount = MinimumSelections;
             IsOptional = kind == EffectSessionKind.LifeTriggerOrder;
             StepId = "legacy";
             ChoiceKind = EffectChoiceKind.Cards;

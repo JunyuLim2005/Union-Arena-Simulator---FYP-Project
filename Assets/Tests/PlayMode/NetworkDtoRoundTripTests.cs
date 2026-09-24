@@ -520,8 +520,19 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo("wire-093"));
             Assert.That(owner.PendingEffectSession.Candidates,
                 Has.Count.EqualTo(5));
-            Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
-                !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
+            Assert.That(owner.PendingEffectSession.Candidates.Select(candidate =>
+                candidate.DefinitionId), Is.EqualTo(new[]
+                {
+                    "TEST/ELIGIBLE", "TEST/OTHER-0", "TEST/OTHER-1",
+                    "TEST/OTHER-2", "TEST/OTHER-3"
+                }));
+            EffectSessionCandidateSnapshot eligible =
+                owner.PendingEffectSession.Candidates.Single(candidate =>
+                    candidate.DefinitionId == "TEST/ELIGIBLE");
+            Assert.That(eligible.Token, Is.Not.Empty);
+            Assert.That(owner.PendingEffectSession.Candidates.Where(candidate =>
+                candidate.DefinitionId != "TEST/ELIGIBLE").All(candidate =>
+                    candidate.Token == string.Empty), Is.True);
             Assert.That(PlayerSnapshotBuilder.Build(state,
                 new PlayerId(1)).PendingEffectSession, Is.Null);
             Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
@@ -531,13 +542,15 @@ namespace FYP.UA.Networking.Tests
             Assert.That(delivered.PendingEffectSession.Candidates,
                 Has.Count.EqualTo(5));
             Assert.That(delivered.PendingEffectSession.Candidates.Select(
-                candidate => candidate.Token), Is.EqualTo(
-                owner.PendingEffectSession.Candidates.Select(
-                    candidate => candidate.Token)));
+                candidate => (candidate.Token, candidate.DefinitionId,
+                    candidate.DisplayText)), Is.EqualTo(
+                owner.PendingEffectSession.Candidates.Select(candidate =>
+                    (candidate.Token, candidate.DefinitionId,
+                        candidate.DisplayText))));
 
             EffectSessionState add = state.PendingEffectSession;
             Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
-                new[] { add.CandidateTokens.Single() })).Accepted, Is.True);
+                new[] { eligible.Token })).Accepted, Is.True);
             EffectSessionState order = state.PendingEffectSession;
             Assert.That(Send("order", new OrderCardsCommand(order.Id,
                 order.CandidateTokens)).Accepted, Is.True);

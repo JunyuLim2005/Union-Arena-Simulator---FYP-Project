@@ -11,6 +11,8 @@
     "Unity.TextMeshPro",
     "Unity.ugui"
   ],
+  "overrideReferences": true,
+  "precompiledReferences": ["Newtonsoft.Json.dll"],
   "optionalUnityReferences": ["TestAssemblies"],
   "includePlatforms": [],
   "autoReferenced": false

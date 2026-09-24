@@ -1815,8 +1815,10 @@ namespace FYP.UA.Networking.Tests
                 "Cross-match visual keys must be released, not retained.");
             Assert.That(GetDictionaryCount(fixture.Presenter, "visuals"),
                 Is.EqualTo(1));
-            Assert.That(fixture.EventLog.text,
-                Is.EqualTo("0:0 CommandApplied new-event"));
+            Assert.That(fixture.EventLog.text, Is.Empty);
+            Assert.That(fixture.EventLog.gameObject.activeSelf, Is.False);
+            Assert.That(GetField<List<string>>(fixture.Presenter,
+                "acceptedEventLines"), Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -2057,7 +2059,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void EventsAreOrderedAndDuplicateOrOldEventsAreIgnored()
+        public void EventsRemainDeduplicatedWhileVisibleLogStaysHidden()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
@@ -2069,15 +2071,25 @@ namespace FYP.UA.Networking.Tests
                 new MatchEvent(2, 1, MatchEventType.CardPlayed, "duplicate")
             });
 
-            Assert.That(fixture.EventLog.text,
-                Is.EqualTo("2:0 CommandApplied first\n2:1 CardPlayed second"));
+            Assert.That(fixture.EventLog.text, Is.Empty);
+            Assert.That(fixture.EventLog.gameObject.activeSelf, Is.False);
+            Assert.That(GetField<List<string>>(fixture.Presenter,
+                "acceptedEventLines"), Is.EqualTo(new[]
+                {
+                    "2:0 CommandApplied first",
+                    "2:1 CardPlayed second"
+                }));
             fixture.Presenter.ApplyEvents(new[]
             {
                 new MatchEvent(2, 0, MatchEventType.CommandApplied, "again"),
                 new MatchEvent(1, 9, MatchEventType.MatchEnded, "older")
             });
-            Assert.That(fixture.EventLog.text,
-                Is.EqualTo("2:0 CommandApplied first\n2:1 CardPlayed second"));
+            Assert.That(GetField<List<string>>(fixture.Presenter,
+                "acceptedEventLines"), Is.EqualTo(new[]
+                {
+                    "2:0 CommandApplied first",
+                    "2:1 CardPlayed second"
+                }));
         }
 
         [Test]

@@ -101,6 +101,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (opponentZonePanelProvider != null)
             opponentZonePanel =
                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
+        HideEventLog();
         UpdateAttackPresentation(snapshot: null);
         if (apDrawCardButton != null)
             apDrawCardButton.gameObject.SetActive(false);
@@ -131,6 +132,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnEnable()
     {
+        HideEventLog();
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
         {
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
@@ -300,7 +302,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         eventIndex = -1;
         latestAcceptedSnapshot = null;
         recoveryInProgress = false;
-        SetText(eventLogText, string.Empty);
+        HideEventLog();
         SetText(matchStatusText, string.Empty);
     }
 
@@ -322,7 +324,16 @@ public sealed class UABattlePresenter : MonoBehaviour
                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
                 item.Payload);
         }
-        SetText(eventLogText, string.Join("\n", acceptedEventLines));
+        HideEventLog();
+    }
+
+    private void HideEventLog()
+    {
+        SetText(eventLogText, string.Empty);
+        if (eventLogText is Component component)
+            component.gameObject.SetActive(false);
+        else if (eventLogText is GameObject gameObject)
+            gameObject.SetActive(false);
     }
 
     private void ReconcilePlayer(PlayerStateSnapshot player,

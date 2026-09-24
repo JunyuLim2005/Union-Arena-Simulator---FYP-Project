@@ -1055,9 +1055,16 @@ namespace FYP.UA.Networking
                 dto.MinimumSelections < 0 || dto.MaximumSelections <
                     dto.MinimumSelections || !ValidCollection(dto.Candidates))
                 throw new FormatException("Invalid effect session.");
+            var selectableTokens = new HashSet<string>(StringComparer.Ordinal);
             foreach (EffectSessionCandidateDto candidate in dto.Candidates)
             {
-                if (candidate == null || !Required(candidate.Token) ||
+                if (candidate == null || candidate.Token == null ||
+                    candidate.Token.Length > MaximumStringLength ||
+                    candidate.Token.Length > 0 && !Required(candidate.Token) ||
+                    dto.ChoiceKind == (int)EffectChoiceKind.Option &&
+                        candidate.Token.Length == 0 ||
+                    !string.IsNullOrEmpty(candidate.Token) &&
+                        !selectableTokens.Add(candidate.Token) ||
                     !Optional(candidate.DefinitionId) ||
                     !Optional(candidate.DisplayText))
                     throw new FormatException("Invalid effect candidate.");

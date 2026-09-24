@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -479,6 +480,94 @@ namespace FYP.UA.Networking.Tests
                     payload, out _), Is.False,
                     Encoding.UTF8.GetString(payload.Take(160).ToArray()));
             }
+        }
+
+        [Test]
+        public void Eva093FieldPlaySnapshotRoundTripsAndResumes()
+        {
+            static CardDefinition Definition(string id, CardType type,
+                string name) => new CardDefinition(id, type, 0, 1,
+                    EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                    TriggerKind.None, string.Empty, Array.Empty<Keyword>(),
+                    name);
+
+            var state = new MatchState("wire-093", 93,
+                new PlayerMatchState(new PlayerId(0)),
+                new PlayerMatchState(new PlayerId(1))) { Phase = UAPhase.Main };
+            state.Player(0).MaximumActionPoints = 3;
+            state.Player(0).AvailableActionPoints = 3;
+            state.Player(0).Hand.Add(new CardState("wire-093",
+                Definition("UA44BT/EVA-1-093C", CardType.Field, "作戦室"),
+                new PlayerId(0), CardZone.Hand));
+            state.Player(0).Deck.Add(new CardState("eligible",
+                Definition("TEST/ELIGIBLE", CardType.Character, "零号機"),
+                new PlayerId(0), CardZone.Deck));
+            for (int index = 0; index < 4; index++)
+                state.Player(0).Deck.Add(new CardState("other-" + index,
+                    Definition("TEST/OTHER-" + index, CardType.Event, "Other"),
+                    new PlayerId(0), CardZone.Deck));
+
+            var processor = new MatchCommandProcessor();
+            CommandResult Send(string id, MatchCommand command) => processor.Process(
+                state, new PlayerId(0), new MatchCommandEnvelope(state.MatchId,
+                    id, state.Revision, command));
+            Assert.That(Send("play", new PlayFieldCommand("wire-093",
+                CardZone.EnergyLine)).Accepted, Is.True);
+            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0));
+            Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
+            Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
+                Is.EqualTo("wire-093"));
+            Assert.That(owner.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(5));
+            Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
+                !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
+            Assert.That(PlayerSnapshotBuilder.Build(state,
+                new PlayerId(1)).PendingEffectSession, Is.Null);
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
+                    Array.Empty<MatchEvent>()), out PlayerSnapshot delivered,
+                out _), Is.True);
+            Assert.That(delivered.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(5));
+            Assert.That(delivered.PendingEffectSession.Candidates.Select(
+                candidate => candidate.Token), Is.EqualTo(
+                owner.PendingEffectSession.Candidates.Select(
+                    candidate => candidate.Token)));
+
+            EffectSessionState add = state.PendingEffectSession;
+            Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
+                new[] { add.CandidateTokens.Single() })).Accepted, Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Send("order", new OrderCardsCommand(order.Id,
+                order.CandidateTokens)).Accepted, Is.True);
+            Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted,
+                Is.True);
+        }
+
+        [Test]
+        public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
+        {
+            byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
+                new PlayerId(0), Array.Empty<MatchEvent>());
+            JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
+            JArray duplicateCandidates = (JArray)duplicate["snapshot"]
+                ["pendingEffectSession"]["candidates"];
+            duplicateCandidates[1]["token"] =
+                duplicateCandidates[0]["token"].Value<string>();
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(duplicate.ToString(
+                    Newtonsoft.Json.Formatting.None)), out _, out _),
+                Is.False);
+
+            JObject emptyOption = JObject.Parse(Encoding.UTF8.GetString(valid));
+            JToken effect = emptyOption["snapshot"]["pendingEffectSession"];
+            effect["choiceKind"] = (int)EffectChoiceKind.Option;
+            effect["candidates"][1]["token"] = "";
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                Encoding.UTF8.GetBytes(emptyOption.ToString(
+                    Newtonsoft.Json.Formatting.None)), out _, out _),
+                Is.False);
         }
 
         [Test]

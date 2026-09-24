@@ -3916,6 +3916,63 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SelectionModalButtonsStaySingleLineAndSizeToTheirLabels()
+        {
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp", true);
+            GameObject root = Track(new GameObject("selection-modal",
+                typeof(RectTransform), typeof(CanvasGroup)));
+            Component modal = root.AddComponent(modalType);
+            SetField(modal, "canvasGroup", root.GetComponent<CanvasGroup>());
+            SetField(modal, "cardGridContent", Child(root, "Cards"));
+            GameObject footer = Track(new GameObject("Footer",
+                typeof(RectTransform), typeof(HorizontalLayoutGroup)));
+            footer.transform.SetParent(root.transform, false);
+            HorizontalLayoutGroup group =
+                footer.GetComponent<HorizontalLayoutGroup>();
+            group.spacing = 12f;
+            Button cancel = ButtonChild(footer, "Cancel");
+            Button confirm = ButtonChild(footer, "Confirm");
+            LayoutElement cancelLayout =
+                cancel.gameObject.AddComponent<LayoutElement>();
+            LayoutElement confirmLayout =
+                confirm.gameObject.AddComponent<LayoutElement>();
+            TMP_Text cancelLabel = TmpChild(cancel.gameObject, "CancelText");
+            TMP_Text confirmLabel =
+                TmpChild(confirm.gameObject, "ConfirmText");
+            SetField(modal, "cancelButton", cancel);
+            SetField(modal, "confirmButton", confirm);
+            SetField(modal, "cancelButtonText", cancelLabel);
+            SetField(modal, "confirmButtonText", confirmLabel);
+
+            var request = new UAEffectCardSelectionRequest(
+                "layout", "Order cards", 0, 0, true, true,
+                Array.Empty<UAEffectCardCandidate>(),
+                confirmText: "Confirm bottom order", cancelText: "Cancel");
+            modalType.GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[]
+                {
+                    request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { })
+                });
+
+            Assert.That(confirmLabel.enableWordWrapping, Is.False);
+            Assert.That(cancelLabel.enableWordWrapping, Is.False);
+            Assert.That(confirmLayout.preferredWidth,
+                Is.EqualTo(Mathf.Max(160f,
+                    confirmLabel.preferredWidth + 32f)).Within(0.01f));
+            Assert.That(cancelLayout.preferredWidth,
+                Is.EqualTo(Mathf.Max(160f,
+                    cancelLabel.preferredWidth + 32f)).Within(0.01f));
+            Assert.That(confirmLayout.preferredWidth,
+                Is.GreaterThanOrEqualTo(160f));
+            Assert.That(cancelLayout.preferredWidth,
+                Is.GreaterThanOrEqualTo(160f));
+            Assert.That(group.spacing, Is.EqualTo(12f));
+        }
+
+        [Test]
         public void Eva093AuthoritativeSelectionOpensAboveLaterUiSiblings()
         {
             GameObject canvas = Track(new GameObject("canvas",

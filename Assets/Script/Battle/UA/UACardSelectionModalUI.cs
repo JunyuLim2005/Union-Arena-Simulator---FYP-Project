@@ -7,6 +7,9 @@ using UnityEngine.UI;
 
 public class UACardSelectionModalUI : MonoBehaviour
 {
+    private const float MinimumButtonWidth = 160f;
+    private const float ButtonHorizontalPadding = 32f;
+
     [Header("Root")]
     [SerializeField] private CanvasGroup canvasGroup;
 
@@ -67,11 +70,10 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (descriptionText != null)
             descriptionText.text = request.Description;
 
-        if (confirmButtonText != null)
-            confirmButtonText.text = string.IsNullOrEmpty(request.ConfirmText) ? "Confirm" : request.ConfirmText;
-
-        if (cancelButtonText != null)
-            cancelButtonText.text = string.IsNullOrEmpty(request.CancelText) ? "Cancel" : request.CancelText;
+        SetButtonText(confirmButton, confirmButtonText,
+            request.ConfirmText, "Confirm");
+        SetButtonText(cancelButton, cancelButtonText,
+            request.CancelText, "Cancel");
 
         if (cancelButton != null)
         {
@@ -128,21 +130,10 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (descriptionText != null)
             descriptionText.text = request.Description;
 
-        if (confirmButtonText != null)
-        {
-            confirmButtonText.text =
-                string.IsNullOrEmpty(request.ConfirmText)
-                    ? "Confirm"
-                    : request.ConfirmText;
-        }
-
-        if (cancelButtonText != null)
-        {
-            cancelButtonText.text =
-                string.IsNullOrEmpty(request.CancelText)
-                    ? "Cancel"
-                    : request.CancelText;
-        }
+        SetButtonText(confirmButton, confirmButtonText,
+            request.ConfirmText, "Confirm");
+        SetButtonText(cancelButton, cancelButtonText,
+            request.CancelText, "Cancel");
 
         if (cancelButton != null)
         {
@@ -354,8 +345,7 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (confirmButton != null)
             confirmButton.gameObject.SetActive(false);
 
-        if (cancelButtonText != null)
-            cancelButtonText.text = "Close";
+        SetButtonText(cancelButton, cancelButtonText, "Close", "Cancel");
 
         if (cancelButton != null)
         {
@@ -400,14 +390,10 @@ public class UACardSelectionModalUI : MonoBehaviour
             confirmButton.gameObject.SetActive(true);
         if (cancelButton != null)
             cancelButton.gameObject.SetActive(request.AllowCancel);
-        if (confirmButtonText != null)
-            confirmButtonText.text = string.IsNullOrEmpty(request.ConfirmText)
-                ? "Confirm"
-                : request.ConfirmText;
-        if (cancelButtonText != null)
-            cancelButtonText.text = string.IsNullOrEmpty(request.CancelText)
-                ? "Cancel"
-                : request.CancelText;
+        SetButtonText(confirmButton, confirmButtonText,
+            request.ConfirmText, "Confirm");
+        SetButtonText(cancelButton, cancelButtonText,
+            request.CancelText, "Cancel");
         foreach (UAEffectCardCandidate candidate in request.Candidates)
         {
             UACardTemplate card = string.IsNullOrWhiteSpace(
@@ -478,8 +464,7 @@ public class UACardSelectionModalUI : MonoBehaviour
             cancelButton.gameObject.SetActive(true);
             cancelButton.interactable = true;
         }
-        if (cancelButtonText != null)
-            cancelButtonText.text = "Close";
+        SetButtonText(cancelButton, cancelButtonText, "Close", "Cancel");
         foreach (string definitionId in ids)
         {
             UACardTemplate card = UACardDatabase.Instance == null
@@ -521,8 +506,7 @@ public class UACardSelectionModalUI : MonoBehaviour
             cancelButton.gameObject.SetActive(true);
             cancelButton.interactable = true;
         }
-        if (cancelButtonText != null)
-            cancelButtonText.text = "Close";
+        SetButtonText(cancelButton, cancelButtonText, "Close", "Cancel");
         foreach (UAUnderCardViewerItem item in viewerItems)
         {
             UACardTemplate card = string.IsNullOrWhiteSpace(item.DefinitionId) ||
@@ -560,6 +544,28 @@ public class UACardSelectionModalUI : MonoBehaviour
         canvasGroup.alpha = visible ? 1f : 0f;
         canvasGroup.interactable = visible;
         canvasGroup.blocksRaycasts = visible;
+    }
+
+    private static void SetButtonText(Button button, TMP_Text label,
+        string value, string fallback)
+    {
+        if (label == null)
+            return;
+
+        label.text = string.IsNullOrEmpty(value) ? fallback : value;
+        label.enableWordWrapping = false;
+        if (button == null)
+            return;
+
+        LayoutElement layout = button.GetComponent<LayoutElement>();
+        if (layout == null)
+            return;
+
+        label.ForceMeshUpdate();
+        layout.preferredWidth = Mathf.Max(MinimumButtonWidth,
+            label.preferredWidth + ButtonHorizontalPadding);
+        if (button.transform.parent is RectTransform parent)
+            LayoutRebuilder.MarkLayoutForRebuild(parent);
     }
 
     private int CurrentMinSelectCount =>

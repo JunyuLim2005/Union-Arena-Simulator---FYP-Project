@@ -1058,8 +1058,8 @@ namespace FYP.UA.Networking.Tests
                 Is.SameAs(fixture.PlayerFront.GetChild(0)));
             Assert.That(visual.anchorMin, Is.EqualTo(prefabRect.anchorMin));
             Assert.That(visual.anchorMax, Is.EqualTo(prefabRect.anchorMax));
-            Assert.That(visual.offsetMin, Is.EqualTo(prefabRect.offsetMin));
-            Assert.That(visual.offsetMax, Is.EqualTo(prefabRect.offsetMax));
+            Assert.That(visual.pivot, Is.EqualTo(prefabRect.pivot));
+            Assert.That(visual.localPosition, Is.EqualTo(Vector3.zero));
             Assert.That(visual.sizeDelta, Is.EqualTo(prefabRect.sizeDelta));
             Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
                 Is.True);
@@ -1071,6 +1071,79 @@ namespace FYP.UA.Networking.Tests
             Assert.That(visual.parent, Is.SameAs(layoutHand));
             Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
                 Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ReusedOutsidePreviewMatchesColdOpponentFieldGeometry()
+        {
+            foreach (CardZone targetZone in new[]
+            {
+                CardZone.FrontLine, CardZone.EnergyLine
+            })
+            {
+                PresenterFixture owner = CreatePresenterFixture();
+                PresenterFixture opponent = CreatePresenterFixture();
+                SetField(opponent.Presenter, "localPlayerSeat", 1);
+                GameObject prefab = Track(new GameObject(
+                    "Eva105RectCardPrefab-" + targetZone,
+                    typeof(RectTransform)));
+                RectTransform prefabRect = prefab.GetComponent<RectTransform>();
+                prefabRect.anchorMin = new Vector2(0.2f, 0.3f);
+                prefabRect.anchorMax = new Vector2(0.4f, 0.7f);
+                prefabRect.pivot = new Vector2(0.35f, 0.65f);
+                prefabRect.offsetMin = new Vector2(17f, 23f);
+                prefabRect.offsetMax = new Vector2(151f, 287f);
+                new GameObject("Front").transform.SetParent(prefab.transform);
+                new GameObject("Back").transform.SetParent(prefab.transform);
+                SetField(owner.Presenter, "cardPrefab", prefab);
+                SetField(opponent.Presenter, "cardPrefab", prefab);
+
+                CardSnapshot outside = Card("eva105-rei", "UA44BT/EVA-1-069C",
+                    null, 0, CardZone.Outside, 0);
+                owner.Presenter.ApplySnapshot(Snapshot(1,
+                    Player(0, outside: Zone(outside)), Player(1),
+                    matchId: "eva105-owner-" + targetZone));
+                yield return null;
+
+                CardSnapshot deployed = Card("eva105-rei",
+                    "UA44BT/EVA-1-069C", null, 0, targetZone, 0,
+                    CardOrientation.Rested);
+                PlayerStateSnapshot deployedOwner = targetZone ==
+                    CardZone.FrontLine
+                    ? Player(0, front: Zone(deployed))
+                    : Player(0, energy: Zone(deployed));
+                owner.Presenter.ApplySnapshot(Snapshot(2, deployedOwner,
+                    Player(1), matchId: "eva105-owner-" + targetZone));
+                opponent.Presenter.ApplySnapshot(Snapshot(1, deployedOwner,
+                    Player(1), matchId: "eva105-opponent-" + targetZone));
+                yield return null;
+
+                Transform ownerRoot = targetZone == CardZone.FrontLine
+                    ? owner.PlayerFront : owner.PlayerEnergy;
+                Transform opponentRoot = targetZone == CardZone.FrontLine
+                    ? opponent.OpponentFront : opponent.OpponentEnergy;
+                RectTransform reused = FindPresented(ownerRoot,
+                    "eva105-rei") as RectTransform;
+                RectTransform cold = FindPresented(opponentRoot,
+                    "eva105-rei") as RectTransform;
+
+                Assert.That(reused, Is.Not.Null);
+                Assert.That(cold, Is.Not.Null);
+                Assert.That(reused.parent, Is.SameAs(ownerRoot.GetChild(0)));
+                Assert.That(cold.parent, Is.SameAs(opponentRoot.GetChild(0)));
+                Assert.That(reused.anchorMin, Is.EqualTo(cold.anchorMin));
+                Assert.That(reused.anchorMax, Is.EqualTo(cold.anchorMax));
+                Assert.That(reused.pivot, Is.EqualTo(cold.pivot));
+                Assert.That(reused.anchoredPosition,
+                    Is.EqualTo(cold.anchoredPosition));
+                Assert.That(reused.sizeDelta, Is.EqualTo(cold.sizeDelta));
+                Assert.That(reused.localScale, Is.EqualTo(cold.localScale));
+                Assert.That(Mathf.DeltaAngle(reused.localEulerAngles.z,
+                        cold.localEulerAngles.z),
+                    Is.EqualTo(0f).Within(0.01f));
+                Assert.That(Mathf.DeltaAngle(reused.localEulerAngles.z, 90f),
+                    Is.EqualTo(0f).Within(0.01f));
+            }
         }
 
         [Test]

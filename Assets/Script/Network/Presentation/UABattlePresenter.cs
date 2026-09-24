@@ -428,6 +428,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         else
         {
+            if (previewVisuals.Remove(visual))
+                RestoreNormalRectTransformGeometry(visual);
             Transform parent = ResolveParent(root, card.Slot,
                 card.Zone == CardZone.FrontLine ||
                 card.Zone == CardZone.EnergyLine);
@@ -443,8 +445,6 @@ public sealed class UABattlePresenter : MonoBehaviour
                     : card.Orientation == CardOrientation.Rested
                         ? Quaternion.Euler(0f, 0f, 90f)
                         : Quaternion.identity;
-            if (previewVisuals.Remove(visual))
-                RestoreNormalRectTransformGeometry(visual);
             CanvasGroup group = visual.GetComponent<CanvasGroup>();
             if (group != null)
             {

@@ -735,14 +735,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         awaitingCardSelectionSnapshot = false;
         EffectSessionCandidateSnapshot[] candidates =
             currentSession.Candidates.ToArray();
-        bool invalidTokens = candidates.Any(candidate =>
-                string.IsNullOrWhiteSpace(candidate.Token)) ||
-            candidates.GroupBy(candidate => candidate.Token,
+        bool invalidTokens = candidates
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
+            .GroupBy(candidate => candidate.Token,
                 StringComparer.Ordinal).Any(group => group.Count() != 1);
         if (invalidTokens)
         {
             Debug.LogError(
-                "Effect session contains an empty or duplicate token.");
+                "Effect session contains a duplicate token.");
             awaitingCardSelectionSnapshot = true;
             cardSelectionView?.Close();
             return;

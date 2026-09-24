@@ -3821,11 +3821,84 @@ namespace FYP.UA.Networking.Tests
                 new EffectSessionCandidateSnapshot("duplicate", "DEF/B", "B"));
 
             LogAssert.Expect(LogType.Error,
-                "Effect session contains an empty or duplicate token.");
+                "Effect session contains a duplicate token.");
             presenter.ApplySnapshot(invalid, new PlayerId(0));
 
             Assert.That(view.Request, Is.Null);
             Assert.That(view.CloseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Eva093DisplayOnlyCandidatesOpenCardViewAndSubmitEligibleToken()
+        {
+            GameObject owner = Track(new GameObject("eva-093-effect-view"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            var view = new RecordingEffectCardView();
+            SetField(presenter, "cardSelectionView", view);
+            SetField(presenter, "inputAdapter", adapter);
+            EffectSessionSnapshot session = CreateCardSession("093",
+                EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true,
+                new EffectSessionCandidateSnapshot("", "DEF/OTHER", "Other"),
+                new EffectSessionCandidateSnapshot(
+                    "eligible-token", "DEF/UNIT", "Unit"));
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(view.Request, Is.Not.Null);
+            Assert.That(view.Request.Candidates.Select(candidate =>
+                candidate.Token), Is.EqualTo(new[] { "", "eligible-token" }));
+            view.Confirm(new[] { "" });
+            Assert.That(commands, Is.Empty);
+            view.Confirm(new[] { "eligible-token" });
+            Assert.That(commands.OfType<ChooseCardsCommand>().Count(),
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Eva093DisplayOnlyCandidatesRemainDisabledInRealModal()
+        {
+            Component modal = CreateDefinitionViewer(Track(new GameObject(
+                "canvas", typeof(RectTransform))).transform);
+            var request = new UAEffectCardSelectionRequest("093", "Choose cards",
+                0, 1, true, false, new[]
+                {
+                    new UAEffectCardCandidate("", "DEF/OTHER", "Other"),
+                    new UAEffectCardCandidate(
+                        "eligible-token", "DEF/UNIT", "Unit")
+                });
+            IReadOnlyList<string> submitted = null;
+
+            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[] { request,
+                    new Action<IReadOnlyList<string>>(
+                        tokens => submitted = tokens),
+                    new Action(() => { }) });
+
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component[] options = modal.GetComponentsInChildren(
+                optionType, true);
+            Assert.That(options, Has.Length.EqualTo(2));
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.False);
+            modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled")
+                .Invoke(modal, new object[] { true });
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.False);
+            modal.GetType().GetMethod("ToggleSelection")
+                .Invoke(modal, new object[] { options[0] });
+            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text,
+                Is.EqualTo("0 / 1"));
+            modal.GetType().GetMethod("ToggleSelection")
+                .Invoke(modal, new object[] { options[1] });
+            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Assert.That(submitted, Is.EqualTo(new[] { "eligible-token" }));
         }
 
         [Test]

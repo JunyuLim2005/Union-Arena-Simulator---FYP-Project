@@ -164,7 +164,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
         {
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => owner.ToggleSelection(this));
-            button.interactable = true;
+            button.interactable = !string.IsNullOrWhiteSpace(token);
         }
     }
 

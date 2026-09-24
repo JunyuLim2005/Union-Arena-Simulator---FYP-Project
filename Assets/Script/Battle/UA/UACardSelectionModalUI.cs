@@ -164,6 +164,10 @@ public class UACardSelectionModalUI : MonoBehaviour
         if (option == null)
             return;
 
+        if (authoritativeRequest != null &&
+            string.IsNullOrWhiteSpace(option.AuthoritativeToken))
+            return;
+
         if (option.TopDeckItem != null &&
             !option.TopDeckItem.IsSelectable)
         {
@@ -432,7 +436,8 @@ public class UACardSelectionModalUI : MonoBehaviour
                 ? null
                 : option.GetComponent<Button>();
             if (optionButton != null)
-                optionButton.interactable = enabled;
+                optionButton.interactable = enabled &&
+                    !string.IsNullOrWhiteSpace(option.AuthoritativeToken);
         }
     }
 

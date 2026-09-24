@@ -11,15 +11,32 @@
 
 实现必须沿用现有权威规则、快照、Selection panel 和卡牌视觉，不建立 UI 侧卡牌规则副本，也不新增专用网络协议。
 
-## 问题 1：隐藏内部 Legacy 文案
+## 问题 1：所有 Selection 文案隐藏内部 Legacy
 
-现有 `UAEffectSessionPresenter.BuildCardTitle` 已将 `EffectSessionKind.LifeTriggerOrder` 映射为：
+`EffectSessionState` 的兼容构造器会为多个旧式权威会话设置内部 `StepId = "legacy"`。该值只用于内部状态兼容，任何玩家可见 UI 都不得直接显示 `Legacy`、`legacy`，也不得仅把内部值首字母大写后显示。
 
-```text
-Trigger Effect
-```
+审计范围包括三条玩家可见路径：
 
-该行为继续保留。回归测试必须证明使用内部 `StepId = "legacy"` 的 Life Trigger Selection panel 标题仍为 `Trigger Effect`。普通未知步骤可继续使用既有的人类可读 fallback；本修复不更改内部 `StepId`、候选 token 或联网流程。
+- Selection panel 标题；
+- 没有专用 Selection view 时使用的旧 fallback summary；
+- Battle 状态栏中的 pending effect session 状态。
+
+旧式会话按 `RuleId`／`EffectSessionKind` 显示以下精确文案：
+
+| 会话种类 | Selection panel 标题 | Battle 状态文案 |
+| --- | --- | --- |
+| `HandLimit` | `Discard to hand limit` | `Discard to hand limit` |
+| `LifeDamageSelection` | `Choose life cards` | 使用现有攻击步骤专用说明，例如 `Choose 2 life cards`，不再额外附加通用 `Legacy` |
+| `LifeTriggerOrder` | `Trigger Effect` | `Choose trigger order` |
+| `ActiveTriggerTarget` | `Choose an active trigger target` | `Choose an active trigger target` |
+| `ColorTriggerTarget` | `Choose a color trigger target` | `Choose a color trigger target` |
+| `SpecialTriggerTarget` | `Choose a special trigger target` | `Choose a special trigger target` |
+| `RaidTriggerChoice` | 使用现有 Raid wizard 的分步标题 | `Choose a raid trigger effect` |
+| 未知兼容会话 | `Choose cards` | `Choose cards` |
+
+声明式会话继续优先使用现有明确的 step 文案，例如 `Choose a target`、`Discard cards`、`Order cards on top of the deck`。如果声明式 step id 未知，也必须采用安全的人类可读 fallback，而不能显示 `legacy`。
+
+Selection panel 的说明与确认按钮继续按实际动作显示，例如手牌上限使用弃牌说明和 `Discard`，Trigger target 使用目标选择说明和 `Confirm`。本修复不更改内部 `StepId`、候选 token、命令类型或联网流程。
 
 ## 问题 2：EVA-1-105 登场后的本地卡牌位置
 
@@ -120,6 +137,7 @@ Energy line
 - `UABattleUiContracts`：让公开区域 viewer 项目保留 instance id、definition id 和可发动状态；
 - `UACardSelectionModalUI`、`UACardSelectionOptionUI`：支持只读与可选择项目混排、确认发动，以及候选位置标签；
 - `PlayerSnapshotBuilder`、`UAEffectSessionPresenter`：通过现有 `DisplayText` 投影 Front/Energy 位置；
+- `UAEffectSessionPresenter`、`UABattlePresenter`：集中生成与会话类型匹配的玩家可见 Selection／状态文案，绝不显示内部 `legacy`；
 - 相关 EditMode、PlayMode 与联网 DTO 测试。
 
 不得新增第三套 Selection panel，不得在 UI 中写死 EVA-075 卡号或发动条件，也不得修改玩家现有的字体资源改动。
@@ -128,7 +146,7 @@ Energy line
 
 自动化验证至少覆盖：
 
-1. 内部 `legacy` Life Trigger 标题为 `Trigger Effect`；
+1. 所有旧式 `EffectSessionKind` 的标题和状态文案符合映射矩阵，生产 UI 不再显示 `Legacy`／`legacy`；
 2. EVA-105 完整退场链在 Sideline 顶牌／非顶牌及 Front/Energy 目的地中，双方视角的场上几何一致且正确；
 3. 满足与不满足各项条件的 EVA-075 分别进入或不进入可发动列表；
 4. 可发动 Sideline id 能通过 DTO round trip，不能出现在对手快照，伪造的非公开／非本地 id 被拒绝；
@@ -138,3 +156,5 @@ Energy line
 8. 同卡号角色分处 Front/Energy 时分别显示正确位置标签；
 9. 非场线候选不显示错误的位置标签；
 10. 现有场上角色可发动金框、普通 Sideline 只读查看、Selection token 隐私和其他卡牌效果继续通过回归测试。
+
+另需加入生产代码审计，禁止任何玩家可见文案直接由 `StepId = "legacy"` 生成；测试 fixture、协议字段和内部兼容状态中的字面值不属于违规。

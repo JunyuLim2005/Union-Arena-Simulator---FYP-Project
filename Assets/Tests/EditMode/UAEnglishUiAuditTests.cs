@@ -67,6 +67,23 @@ namespace FYP.UA.Tests.EditMode
             }
         }
 
+        [Test]
+        public void ProductionSelectionCopyNeverHumanizesLegacyStepIds()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath)
+                .FullName;
+            string effectPresenter = File.ReadAllText(Path.Combine(projectRoot,
+                "Assets/Script/Network/Presentation/" +
+                "UAEffectSessionPresenter.cs"));
+            string battlePresenter = File.ReadAllText(Path.Combine(projectRoot,
+                "Assets/Script/Network/Presentation/UABattlePresenter.cs"));
+
+            Assert.That(effectPresenter, Does.Not.Contain(
+                "$\"{currentSession.StepId} \""));
+            Assert.That(battlePresenter, Does.Not.Contain(
+                "HumanizeStatusToken(snapshot.PendingEffectSession.StepId)"));
+        }
+
         [TestCase("Network Lobby")]
         [TestCase("Deck Builder")]
         [TestCase("DRAW PHASE")]

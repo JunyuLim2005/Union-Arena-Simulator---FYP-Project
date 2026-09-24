@@ -662,7 +662,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             snapshot.AttackStep != AttackStep.AttackEnd)
             parts.Add(HumanizeStatusToken(snapshot.AttackStep.ToString()));
         if (snapshot.PendingEffectSession != null)
-            parts.Add(HumanizeStatusToken(snapshot.PendingEffectSession.StepId));
+        {
+            string effectStatus = UAEffectSessionPresenter
+                .BuildPendingEffectStatus(snapshot.PendingEffectSession);
+            if (!string.IsNullOrWhiteSpace(effectStatus))
+                parts.Add(effectStatus);
+        }
         string lifeInstruction = BuildLifeSelectionInstruction(snapshot,
             new PlayerId(localPlayerSeat));
         if (!string.IsNullOrWhiteSpace(lifeInstruction))

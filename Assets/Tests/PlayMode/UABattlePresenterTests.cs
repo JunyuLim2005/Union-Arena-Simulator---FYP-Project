@@ -2918,6 +2918,7 @@ namespace FYP.UA.Networking.Tests
                 attackStep: AttackStep.SelectingInitialLife));
             Assert.That(fixture.Status.text,
                 Does.Contain("Choose 2 life cards"));
+            Assert.That(fixture.Status.text, Does.Not.Contain("Legacy"));
 
             var expanding = new PendingAttackSnapshot(new PlayerId(0),
                 new PlayerId(1), "attacker", null, 0,
@@ -2945,6 +2946,23 @@ namespace FYP.UA.Networking.Tests
                 attackStep: AttackStep.AdjustingImpactLife));
             Assert.That(fixture.Status.text, Does.Contain(
                 "Choose 1 of the previously selected life cards for impact (1)"));
+        }
+
+        [Test]
+        public void SpecialTriggerStatusUsesPlayerFacingTargetCopy()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            EffectSessionSnapshot session = CreateCardSession(
+                "special-target", EffectSessionKind.SpecialTriggerTarget,
+                new EffectSessionCandidateSnapshot(
+                    "target", "DEF/TARGET", "Target"));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Main, new PlayerId(0), effectSession: session));
+
+            Assert.That(fixture.Status.text,
+                Does.Contain("Choose a special trigger target"));
+            Assert.That(fixture.Status.text, Does.Not.Contain("Legacy"));
         }
 
         [Test]

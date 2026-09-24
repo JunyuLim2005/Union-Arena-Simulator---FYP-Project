@@ -371,6 +371,49 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(title, Is.EqualTo("Trigger Effect"));
         }
 
+        [TestCase(EffectSessionKind.HandLimit,
+            "Discard to hand limit", "Choose 1 card(s) to move to the sideline",
+            "Discard", "Discard to hand limit")]
+        [TestCase(EffectSessionKind.LifeDamageSelection,
+            "Choose life cards", "Choose 1 card(s)", "Confirm", "")]
+        [TestCase(EffectSessionKind.LifeTriggerOrder,
+            "Trigger Effect", "Choose 1 card(s)", "Confirm",
+            "Choose trigger order")]
+        [TestCase(EffectSessionKind.ActiveTriggerTarget,
+            "Choose an active trigger target", "Choose 1 card(s)", "Confirm",
+            "Choose an active trigger target")]
+        [TestCase(EffectSessionKind.ColorTriggerTarget,
+            "Choose a color trigger target", "Choose 1 card(s)", "Confirm",
+            "Choose a color trigger target")]
+        [TestCase(EffectSessionKind.SpecialTriggerTarget,
+            "Choose a special trigger target", "Choose 1 card(s)", "Confirm",
+            "Choose a special trigger target")]
+        [TestCase(EffectSessionKind.RaidTriggerChoice,
+            "Choose cards", "Choose 1 card(s)", "Confirm",
+            "Choose a raid trigger effect")]
+        [TestCase(EffectSessionKind.Generic,
+            "Choose cards", "Choose 1 card(s)", "Confirm", "Choose cards")]
+        public void LegacySelectionCopyUsesPlayerFacingKindText(
+            EffectSessionKind kind, string title, string description,
+            string confirm, string status)
+        {
+            EffectSessionSnapshot session = CreatePresentationSnapshot(
+                "legacy-" + kind, kind.ToString(), "legacy",
+                EffectChoiceKind.Cards, 1, 1, false,
+                new[] { "Candidate" });
+            Type presenter = Type.GetType(
+                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+
+            Assert.That(InvokeCopy(presenter, "BuildCardTitle", session),
+                Is.EqualTo(title));
+            Assert.That(InvokeCopy(presenter, "BuildCardDescription", session),
+                Is.EqualTo(description));
+            Assert.That(InvokeCopy(presenter, "BuildCardConfirmText", session),
+                Is.EqualTo(confirm));
+            Assert.That(InvokeCopy(presenter, "BuildPendingEffectStatus", session),
+                Is.EqualTo(status));
+        }
+
         [TestCase("Add to hand")]
         [TestCase("Skip trigger and move to sideline")]
         public void EffectSessionOptionCopyPreservesSentenceCaseModelText(
@@ -454,6 +497,16 @@ namespace FYP.UA.MatchCore.Tests
                 id, ruleId, "source", new PlayerId(0), 0, stepId,
                 choiceKind, minimum, maximum, optional, null, candidates
             });
+        }
+
+        private static string InvokeCopy(Type presenter, string methodName,
+            EffectSessionSnapshot session)
+        {
+            MethodInfo method = presenter.GetMethod(methodName,
+                BindingFlags.Static | BindingFlags.NonPublic |
+                BindingFlags.Public);
+            Assert.That(method, Is.Not.Null, methodName);
+            return (string)method.Invoke(null, new object[] { session });
         }
 
         [Test]

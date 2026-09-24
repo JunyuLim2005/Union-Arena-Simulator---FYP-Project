@@ -109,10 +109,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
-        SetText(currentSession == null
+        string summary = BuildPendingEffectStatus(currentSession);
+        SetText(string.IsNullOrWhiteSpace(summary)
             ? string.Empty
-            : $"{currentSession.StepId} " +
-              $"({currentSession.MinimumSelections}-" +
+            : $"{summary} ({currentSession.MinimumSelections}-" +
               $"{currentSession.MaximumSelections})");
         ReconcileCardSelectionView();
         ReconcileOptionSelectionView();
@@ -821,7 +821,26 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             ? "Choose EVA-1-085 effect"
             : "Choose an effect";
 
+    private static bool IsLegacy(EffectSessionSnapshot session) =>
+        string.Equals(session?.StepId, "legacy",
+            StringComparison.OrdinalIgnoreCase);
+
+    private static string BuildLegacyTitle(string ruleId) => ruleId switch
+    {
+        nameof(EffectSessionKind.HandLimit) => "Discard to hand limit",
+        nameof(EffectSessionKind.LifeDamageSelection) => "Choose life cards",
+        nameof(EffectSessionKind.LifeTriggerOrder) => "Trigger Effect",
+        nameof(EffectSessionKind.ActiveTriggerTarget) =>
+            "Choose an active trigger target",
+        nameof(EffectSessionKind.ColorTriggerTarget) =>
+            "Choose a color trigger target",
+        nameof(EffectSessionKind.SpecialTriggerTarget) =>
+            "Choose a special trigger target",
+        _ => "Choose cards"
+    };
+
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
+        IsLegacy(session) ? BuildLegacyTitle(session.RuleId) :
         session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
             ? "Trigger Effect" :
         session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
@@ -831,10 +850,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.StepId == "top" ? "Order cards on top of the deck" :
         session.StepId == "add" ? "Choose a character to add to your hand" :
         session.StepId == "bottom" ? "Order cards on the bottom of the deck" :
-        string.IsNullOrEmpty(session.StepId) ? "Choose cards" :
-        char.ToUpperInvariant(session.StepId[0]) + session.StepId.Substring(1);
+        session.StepId == "Order" ? "Order" :
+        session.StepId == "Choose" ? "Choose" :
+        "Choose cards";
 
     private static string BuildCardDescription(EffectSessionSnapshot session) =>
+        IsLegacy(session) &&
+        session.RuleId == nameof(EffectSessionKind.HandLimit)
+            ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
         session.StepId == "discard"
             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
         session.StepId == "outside"
@@ -847,10 +870,38 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         $"Choose {session.MaximumSelections} card(s)";
 
     private static string BuildCardConfirmText(EffectSessionSnapshot session) =>
+        IsLegacy(session) &&
+        session.RuleId == nameof(EffectSessionKind.HandLimit) ? "Discard" :
         session.StepId == "discard" ? "Discard" :
         session.StepId == "top" ? "Confirm order" :
         session.StepId == "bottom" ? "Confirm bottom order" :
         "Confirm";
+
+    internal static string BuildPendingEffectStatus(
+        EffectSessionSnapshot session)
+    {
+        if (session == null || session.RuleId ==
+            nameof(EffectSessionKind.LifeDamageSelection))
+            return string.Empty;
+        if (session.RuleId == nameof(EffectSessionKind.LifeTriggerOrder))
+            return "Choose trigger order";
+        if (session.RuleId == nameof(EffectSessionKind.RaidTriggerChoice))
+            return "Choose a raid trigger effect";
+        if (IsLegacy(session))
+            return BuildLegacyTitle(session.RuleId);
+        return session.StepId switch
+        {
+            "target" => "Target",
+            "discard" => "Discard",
+            "outside" => "Choose cards from the top of the deck",
+            "top" => "Order cards on top of the deck",
+            "add" => "Choose a character to add to your hand",
+            "bottom" => "Order cards on the bottom of the deck",
+            "Order" => "Order",
+            "Choose" => "Choose",
+            _ => "Choose cards"
+        };
+    }
 
     private void ReconcileAttackEndDialog()
     {

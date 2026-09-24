@@ -193,6 +193,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         HideBlockDecisionDialog();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
+        UpdateZonePanels(latestAcceptedSnapshot);
     }
 
     public void ShowConnectionStatus(string status)
@@ -252,11 +253,6 @@ public sealed class UABattlePresenter : MonoBehaviour
             eventIndex = -1;
         }
         UpdateStatus(snapshot);
-        UpdateZonePanels(
-            snapshot.Players.FirstOrDefault(item =>
-                item.Id.Value == localPlayerSeat),
-            snapshot.Players.FirstOrDefault(item =>
-                item.Id.Value != localPlayerSeat));
         UpdateMulliganDialog(snapshot);
         if (recovery)
             recoveryInProgress = false;
@@ -271,6 +267,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
             inputAdapter?.SetInputEnabled(true);
         }
+        UpdateZonePanels(snapshot);
         RefreshPresentation();
     }
 
@@ -698,22 +695,42 @@ public sealed class UABattlePresenter : MonoBehaviour
         return $"{phase} - Player {snapshot.ActivePlayer.Value}";
     }
 
-    private void UpdateZonePanels(PlayerStateSnapshot local,
-        PlayerStateSnapshot opponent)
+    private void UpdateZonePanels(PlayerSnapshot snapshot)
     {
+        PlayerStateSnapshot local = snapshot?.Players.FirstOrDefault(item =>
+            item.Id.Value == localPlayerSeat);
+        PlayerStateSnapshot opponent = snapshot?.Players.FirstOrDefault(item =>
+            item.Id.Value != localPlayerSeat);
+        ISet<string> activatable = CanPresentMainActions(snapshot)
+            ? new HashSet<string>(snapshot.ActivatableMainInstanceIds,
+                StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
         if (local != null)
-            localZonePanel?.Apply(ToZonePanelView(local));
+            localZonePanel?.Apply(ToZonePanelView(local, activatable));
         if (opponent != null)
-            opponentZonePanel?.Apply(ToZonePanelView(opponent));
+            opponentZonePanel?.Apply(ToZonePanelView(opponent,
+                new HashSet<string>(StringComparer.Ordinal)));
     }
 
     private static UAPublicZonePanelView ToZonePanelView(
-        PlayerStateSnapshot player) => new(
+        PlayerStateSnapshot player, ISet<string> activatable) => new(
             player.Deck.Count,
             player.Outside.Count,
             player.Removed.Count,
-            player.Outside.Cards.Select(card => card.DefinitionId),
+            player.Outside.Cards.Select(card => new UAPublicZoneCardView(
+                card.InstanceId, card.DefinitionId,
+                activatable.Contains(card.InstanceId))),
             player.Removed.Cards.Select(card => card.DefinitionId));
+
+    private bool CanPresentMainActions(PlayerSnapshot snapshot) =>
+        isActiveAndEnabled && snapshot != null && !recoveryInProgress &&
+        snapshot.Phase == UAPhase.Main &&
+        snapshot.ActivePlayer.Value == localPlayerSeat &&
+        snapshot.Outcome == MatchOutcome.InProgress &&
+        snapshot.PendingDecision == null && snapshot.PendingAttack == null &&
+        snapshot.PendingEffectSession == null &&
+        snapshot.PendingTriggerCheck == null &&
+        (inputAdapter == null || inputAdapter.InputEnabled);
 
     private void UpdateAttackPresentation(PlayerSnapshot snapshot)
     {
@@ -811,13 +828,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (snapshot == null || snapshot.Phase != UAPhase.Main)
             return;
         ClearActionableOutlines();
-        if (recoveryInProgress ||
-            snapshot.Outcome != MatchOutcome.InProgress ||
-            snapshot.ActivePlayer.Value != localPlayerSeat ||
-            snapshot.PendingDecision != null ||
-            snapshot.PendingAttack != null ||
-            snapshot.PendingEffectSession != null ||
-            snapshot.PendingTriggerCheck != null)
+        if (!CanPresentMainActions(snapshot))
             return;
 
         PlayerStateSnapshot local = snapshot.Players.FirstOrDefault(player =>

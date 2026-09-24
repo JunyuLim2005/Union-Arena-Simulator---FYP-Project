@@ -37,6 +37,8 @@ namespace FYP.UA.EditorTests
                 "SetAuthoritativeInteractionEnabled"), Is.Not.Null);
             Assert.That(modalType.GetMethod("CloseAuthoritative"), Is.Not.Null);
             Assert.That(modalType.GetMethod("OpenDefinitionViewer"), Is.Not.Null);
+            Assert.That(modalType.GetMethod("OpenDefinitionSelectionViewer"),
+                Is.Not.Null);
         }
 
         [Test]
@@ -314,9 +316,17 @@ namespace FYP.UA.EditorTests
             Assert.That(byKey.Keys, Is.EquivalentTo(new[] { "Player", "Opponent" }));
             UAAuthoritativeZonePanelUI player = byKey["Player"];
             UAAuthoritativeZonePanelUI opponent = byKey["Opponent"];
+            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
+                .Single();
 
             Assert.That((player.GetComponent<UABattleZonePanelUI>()).enabled,
                 Is.False);
+            Assert.That(new SerializedObject(player).FindProperty(
+                "inputAdapter").objectReferenceValue,
+                Is.SameAs(inputAdapter));
+            Assert.That(new SerializedObject(opponent).FindProperty(
+                "inputAdapter").objectReferenceValue, Is.Null);
             UABattlePresenter presenter = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
             SerializedObject presenterState = new SerializedObject(presenter);
@@ -409,6 +419,10 @@ namespace FYP.UA.EditorTests
             {
                 string line = lines[index];
                 string trimmed = line.TrimStart();
+                if (trimmed.StartsWith("inputAdapter:",
+                        StringComparison.Ordinal) &&
+                    IsZonePanelBlock(lines, index))
+                    continue;
                 const string backgroundProperty = "m_BackGroundColor:";
                 if (trimmed.StartsWith(backgroundProperty,
                         StringComparison.Ordinal))
@@ -450,6 +464,21 @@ namespace FYP.UA.EditorTests
                 "Battle YAML must contain exactly one Camera background " +
                 "scalar.");
             return result.ToString();
+        }
+
+        private static bool IsZonePanelBlock(string[] lines, int index)
+        {
+            for (int current = index - 1; current >= 0; current--)
+            {
+                if (lines[current].StartsWith("--- !u!",
+                        StringComparison.Ordinal))
+                    return false;
+                string trimmed = lines[current].TrimStart();
+                if (trimmed == "panelKey: Player" ||
+                    trimmed == "panelKey: Opponent")
+                    return true;
+            }
+            return false;
         }
     }
 }

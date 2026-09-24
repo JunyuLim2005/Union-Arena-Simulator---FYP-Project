@@ -113,23 +113,54 @@ public interface IUAEffectOptionSelectionView
     void Close();
 }
 
+public readonly struct UAPublicZoneCardView
+{
+    public UAPublicZoneCardView(string instanceId, string definitionId,
+        bool canActivate)
+    {
+        InstanceId = instanceId;
+        DefinitionId = definitionId;
+        CanActivate = canActivate;
+    }
+
+    public string InstanceId { get; }
+    public string DefinitionId { get; }
+    public bool CanActivate { get; }
+}
+
 public sealed class UAPublicZonePanelView
 {
     public UAPublicZonePanelView(int deckCount, int graveyardCount,
         int removedCount,
-        IEnumerable<string> graveyardDefinitionIds,
+        IEnumerable<UAPublicZoneCardView> graveyardCards,
         IEnumerable<string> removedDefinitionIds)
     {
         DeckCount = deckCount;
         GraveyardCount = graveyardCount;
         RemovedCount = removedCount;
-        GraveyardDefinitionIds = Copy(graveyardDefinitionIds);
+        GraveyardCards = new ReadOnlyCollection<UAPublicZoneCardView>(
+            (graveyardCards ?? Array.Empty<UAPublicZoneCardView>()).ToArray());
+        GraveyardDefinitionIds = Copy(GraveyardCards.Select(card =>
+            card.DefinitionId));
         RemovedDefinitionIds = Copy(removedDefinitionIds);
+    }
+
+    public UAPublicZonePanelView(int deckCount, int graveyardCount,
+        int removedCount,
+        IEnumerable<string> graveyardDefinitionIds,
+        IEnumerable<string> removedDefinitionIds)
+        : this(deckCount, graveyardCount, removedCount,
+            (graveyardDefinitionIds ?? Array.Empty<string>()).Select(
+                definitionId => new UAPublicZoneCardView(
+                    string.Empty, definitionId, false)),
+            removedDefinitionIds)
+    {
     }
 
     public int DeckCount { get; }
     public int GraveyardCount { get; }
     public int RemovedCount { get; }
+    public IReadOnlyList<UAPublicZoneCardView> GraveyardCards { get; }
     public IReadOnlyList<string> GraveyardDefinitionIds { get; }
     public IReadOnlyList<string> RemovedDefinitionIds { get; }
 

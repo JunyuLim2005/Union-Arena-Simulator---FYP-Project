@@ -487,6 +487,29 @@ public class UACardSelectionModalUI : MonoBehaviour
         SetCanvasVisible(true);
     }
 
+    public void OpenDefinitionSelectionViewer(string viewerKey, string title,
+        IReadOnlyList<UAPublicZoneCardView> items,
+        Action<string> onConfirm)
+    {
+        if (authoritativeRequest != null && CurrentViewerKey == null)
+            return;
+        var request = new UAEffectCardSelectionRequest(viewerKey, title,
+            1, 1, true, false,
+            (items ?? Array.Empty<UAPublicZoneCardView>()).Select(item =>
+                new UAEffectCardCandidate(
+                    item.CanActivate ? item.InstanceId : string.Empty,
+                    item.DefinitionId, string.Empty)),
+            "Choose a card to activate", "Confirm", "Cancel");
+        OpenAuthoritative(request, tokens =>
+        {
+            if (tokens != null && tokens.Count == 1 &&
+                !string.IsNullOrWhiteSpace(tokens[0]))
+                onConfirm?.Invoke(tokens[0]);
+        }, Close);
+        CurrentViewerKey = viewerKey;
+        SetAuthoritativeInteractionEnabled(true);
+    }
+
     public void OpenUnderCardViewer(string viewerKey, string title,
         IReadOnlyList<UAUnderCardViewerItem> items)
     {

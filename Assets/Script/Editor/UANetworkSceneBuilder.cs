@@ -324,12 +324,31 @@ namespace FYP.UA.Editor
                 .Single();
             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
                 optionModal);
+            BindExistingZonePanelInputs(roots);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.BattleScenePath))
                 throw new InvalidOperationException(
                     "Failed to save Battle pass-block wiring.");
             AssetDatabase.SaveAssets();
             Debug.Log("UA Battle pass-block button wired.");
+        }
+
+        private static void BindExistingZonePanelInputs(GameObject[] roots)
+        {
+            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
+                .Single();
+            foreach (UAAuthoritativeZonePanelUI panel in roots.SelectMany(root =>
+                         root.GetComponentsInChildren<
+                             UAAuthoritativeZonePanelUI>(true)))
+            {
+                var state = new SerializedObject(panel);
+                state.FindProperty("inputAdapter").objectReferenceValue =
+                    state.FindProperty("panelKey").stringValue == "Player"
+                        ? inputAdapter
+                        : null;
+                state.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         private static void EnsureAuthoritativeSelectionAdapter(
@@ -363,6 +382,9 @@ namespace FYP.UA.Editor
             UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
             TMP_FontAsset font, RectTransform battleField, GameObject[] roots)
         {
+            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
+                .Single();
             UABattleZonePanelUI legacy = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UABattleZonePanelUI>(true))
                 .Single();
@@ -423,7 +445,7 @@ namespace FYP.UA.Editor
                 GetOrAdd<UAAuthoritativeZonePanelUI>(legacy.gameObject);
             BindZonePanel(playerPanel, "Player", selectionModal, playerDeck,
                 playerGraveyard, playerRemoved, playerGraveyardButton,
-                playerRemovedButton);
+                playerRemovedButton, inputAdapter);
             legacy.enabled = false;
 
             RectTransform opponentRoot = FindOrCreateRect(battleField,
@@ -450,7 +472,7 @@ namespace FYP.UA.Editor
                 GetOrAdd<UAAuthoritativeZonePanelUI>(opponentRoot.gameObject);
             BindZonePanel(opponentPanel, "Opponent", selectionModal,
                 opponentDeck, opponentGraveyard, opponentRemoved,
-                opponentGraveyardButton, opponentRemovedButton);
+                opponentGraveyardButton, opponentRemovedButton, null);
             SetSerializedReference(presenter, "localZonePanelProvider",
                 playerPanel);
             SetSerializedReference(presenter, "opponentZonePanelProvider",
@@ -469,7 +491,7 @@ namespace FYP.UA.Editor
         private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,
             string key, UACardSelectionModalUI modal, TMP_Text deck,
             TMP_Text graveyard, TMP_Text removed, Button graveyardButton,
-            Button removedButton)
+            Button removedButton, UAInputCommandAdapter inputAdapter)
         {
             var state = new SerializedObject(panel);
             state.FindProperty("panelKey").stringValue = key;
@@ -483,6 +505,8 @@ namespace FYP.UA.Editor
                 graveyardButton;
             state.FindProperty("removeAreaButton").objectReferenceValue =
                 removedButton;
+            state.FindProperty("inputAdapter").objectReferenceValue =
+                inputAdapter;
             state.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -4220,6 +4220,116 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SnapshotProjectsOwnerOnlyActivatableGraveyardItems()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            var localPanel = new RecordingZonePanel();
+            var opponentPanel = new RecordingZonePanel();
+            SetField(fixture.Presenter, "localZonePanel", localPanel);
+            SetField(fixture.Presenter, "opponentZonePanel", opponentPanel);
+            CardSnapshot local = Card("local-main", "DEF/LOCAL", null, 0,
+                CardZone.Outside, 0);
+            CardSnapshot opponent = Card("opponent-main", "DEF/OPPONENT",
+                null, 1, CardZone.Outside, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(local)),
+                Player(1, outside: Zone(opponent)),
+                activatableMain: new[] { local.InstanceId }));
+
+            PropertyInfo cardsProperty = typeof(UAPublicZonePanelView)
+                .GetProperty("GraveyardCards");
+            Assert.That(cardsProperty, Is.Not.Null);
+            object localItem = ((IEnumerable)cardsProperty
+                    .GetValue(localPanel.Last)).Cast<object>().Single();
+            object opponentItem = ((IEnumerable)cardsProperty
+                    .GetValue(opponentPanel.Last)).Cast<object>().Single();
+            Assert.That(localItem.GetType().GetProperty("InstanceId")
+                ?.GetValue(localItem), Is.EqualTo(local.InstanceId));
+            Assert.That(localItem.GetType().GetProperty("DefinitionId")
+                ?.GetValue(localItem), Is.EqualTo(local.DefinitionId));
+            Assert.That(localItem.GetType().GetProperty("CanActivate")
+                ?.GetValue(localItem), Is.EqualTo(true));
+            Assert.That(opponentItem.GetType().GetProperty("CanActivate")
+                ?.GetValue(opponentItem), Is.EqualTo(false));
+        }
+
+        [UnityTest]
+        public IEnumerator ActivatableGraveyardUsesGoldSelectionAndConfirmCommand()
+        {
+            GameObject canvas = Track(new GameObject("sideline-canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            GameObject panelObject = Track(new GameObject("sideline-panel"));
+            Type panelType = Type.GetType(
+                "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
+            Component panel = panelObject.AddComponent(panelType);
+            UAInputCommandAdapter adapter = panelObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            Button graveyard = ButtonChild(panelObject, "Graveyard");
+            SetField(panel, "panelKey", "Player");
+            SetField(panel, "modalUI", modal);
+            SetField(panel, "graveyardButton", graveyard);
+            SetField(panel, "inputAdapter", adapter);
+            panelType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(panel, null);
+            var first = new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("view-a", "DEF/A", false),
+                new UAPublicZoneCardView("activate", "DEF/ACTIVE", true),
+                new UAPublicZoneCardView("view-b", "DEF/B", false)
+            }, Array.Empty<string>());
+
+            ((IUAAuthoritativeZonePanelView)panel).Apply(first);
+
+            Outline outline = graveyard.targetGraphic.GetComponent<Outline>();
+            Assert.That(outline, Is.Not.Null);
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(outline.effectColor,
+                Is.EqualTo((Color)new Color32(255, 196, 64, 255)));
+            graveyard.onClick.Invoke();
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component[] options = modal.GetComponentsInChildren(optionType,
+                true).Cast<Component>().ToArray();
+            Assert.That(options, Has.Length.EqualTo(3));
+            Assert.That(optionType.GetProperty("AuthoritativeToken")
+                .GetValue(options[0]), Is.EqualTo("activate"));
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.True);
+            Assert.That(options.Skip(1).All(option =>
+                !option.GetComponent<Button>().interactable), Is.True);
+
+            options[0].GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Assert.That(commands.OfType<ActivateMainCommand>()
+                .Select(command => command.SourceInstanceId),
+                Is.EqualTo(new[] { "activate" }));
+
+            ((IUAAuthoritativeZonePanelView)panel).Apply(
+                new UAPublicZonePanelView(0, 3, 0, new[]
+                {
+                    new UAPublicZoneCardView("view-a", "DEF/A", false),
+                    new UAPublicZoneCardView("activate", "DEF/ACTIVE", false),
+                    new UAPublicZoneCardView("view-b", "DEF/B", false)
+                }, Array.Empty<string>()));
+            yield return null;
+
+            Assert.That(outline.enabled, Is.False);
+            options = modal.GetComponentsInChildren(optionType, true)
+                .Cast<Component>().ToArray();
+            Assert.That(options, Has.Length.EqualTo(3));
+            Assert.That(options.All(option =>
+                !option.GetComponent<Button>().interactable), Is.True);
+            Assert.That(GetField<Button>(modal, "confirmButton")
+                .gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
         public void Eva084PostDrawHandSelectsOneImageCandidateThenUpdatesGraveyard()
         {
             PresenterFixture fixture = CreatePresenterFixture();

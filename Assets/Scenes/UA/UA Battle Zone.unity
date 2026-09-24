@@ -1092,6 +1092,7 @@ MonoBehaviour:
   removeAreaCountText: {fileID: 137297091}
   graveyardButton: {fileID: 1080793102}
   removeAreaButton: {fileID: 1826596404}
+  inputAdapter: {fileID: 0}
 --- !u!1 &221811785
 GameObject:
   m_ObjectHideFlags: 0
@@ -12348,6 +12349,7 @@ MonoBehaviour:
   removeAreaCountText: {fileID: 1544055255}
   graveyardButton: {fileID: 221811789}
   removeAreaButton: {fileID: 1476452188}
+  inputAdapter: {fileID: 1195515415}
 --- !u!1001 &1756386386
 PrefabInstance:
   m_ObjectHideFlags: 0

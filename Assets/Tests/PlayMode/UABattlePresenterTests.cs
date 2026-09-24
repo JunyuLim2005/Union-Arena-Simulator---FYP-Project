@@ -3993,6 +3993,55 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void AuthoritativeCardOptionsShowExactFieldLineLabels()
+        {
+            Component modal = CreateDefinitionViewer(Track(new GameObject(
+                "line-label-canvas", typeof(RectTransform))).transform);
+            var request = new UAEffectCardSelectionRequest(
+                "line-labels", "Choose cards", 1, 1, false, false,
+                new[]
+                {
+                    new UAEffectCardCandidate(
+                        "front-token", "DEF/SAME", "Front line"),
+                    new UAEffectCardCandidate(
+                        "energy-token", "DEF/SAME", "Energy line"),
+                    new UAEffectCardCandidate(
+                        "hand-token", "DEF/SAME", string.Empty)
+                });
+
+            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
+                new object[]
+                {
+                    request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { })
+                });
+
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component[] options = modal.GetComponentsInChildren(
+                optionType, true);
+            Assert.That(options, Has.Length.EqualTo(3));
+            TMP_Text front = options[0].transform.Find("ZoneLabel")
+                ?.GetComponent<TMP_Text>();
+            TMP_Text energy = options[1].transform.Find("ZoneLabel")
+                ?.GetComponent<TMP_Text>();
+            TMP_Text hand = options[2].transform.Find("ZoneLabel")
+                ?.GetComponent<TMP_Text>();
+            Assert.That(front, Is.Not.Null);
+            Assert.That(front.text, Is.EqualTo("Front line"));
+            Assert.That(front.gameObject.activeSelf, Is.True);
+            Assert.That(front.enableWordWrapping, Is.False);
+            Assert.That(front.raycastTarget, Is.False);
+            Assert.That(energy, Is.Not.Null);
+            Assert.That(energy.text, Is.EqualTo("Energy line"));
+            Assert.That(energy.gameObject.activeSelf, Is.True);
+            Assert.That(hand, Is.Not.Null);
+            Assert.That(hand.text, Is.Empty);
+            Assert.That(hand.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
         public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
         {
             Type databaseType = Type.GetType(

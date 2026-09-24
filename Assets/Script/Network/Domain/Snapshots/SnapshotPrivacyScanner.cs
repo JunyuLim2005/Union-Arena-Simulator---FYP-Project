@@ -669,7 +669,9 @@ namespace FYP.UA.MatchCore
                             authoritative.DefinitionId,
                             StringComparison.Ordinal) ||
                          !string.Equals(candidate.DisplayText,
-                            authoritative.DisplayText,
+                            PlayerSnapshotBuilder.BuildCandidateDisplayText(
+                                state, authoritativeSession, authoritative,
+                                index),
                             StringComparison.Ordinal))
                 {
                     AddMismatch(violations, candidatePath,

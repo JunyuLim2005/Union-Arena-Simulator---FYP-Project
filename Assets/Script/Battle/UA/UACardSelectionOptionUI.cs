@@ -20,6 +20,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     private string authoritativeToken;
     private string authoritativeDefinitionId;
     private TMP_Text fallbackText;
+    private TMP_Text zoneLabel;
 
     public UABattleCardUI SourceCard => sourceCard;
     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
@@ -140,7 +141,8 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     }
 
     public void InitAuthoritative(UACardTemplate cardData, string definitionId,
-        string token, UACardSelectionModalUI modal, bool showCardBack)
+        string token, string displayText, UACardSelectionModalUI modal,
+        bool showCardBack)
     {
         sourceCard = null;
         owner = modal;
@@ -157,6 +159,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
                 BindCardArt(cardData);
         }
         SetFallback(string.Empty);
+        SetZoneLabel(displayText);
         SetSelected(false);
         if (button == null)
             button = GetComponent<Button>();
@@ -166,6 +169,31 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             button.onClick.AddListener(() => owner.ToggleSelection(this));
             button.interactable = !string.IsNullOrWhiteSpace(token);
         }
+    }
+
+    private void SetZoneLabel(string value)
+    {
+        if (zoneLabel == null)
+        {
+            Transform existing = transform.Find("ZoneLabel");
+            zoneLabel = existing == null
+                ? new GameObject("ZoneLabel", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(TextMeshProUGUI))
+                    .GetComponent<TextMeshProUGUI>()
+                : existing.GetComponent<TMP_Text>();
+            zoneLabel.transform.SetParent(transform, false);
+            RectTransform rect = zoneLabel.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -4f);
+            rect.sizeDelta = new Vector2(0f, 24f);
+            zoneLabel.alignment = TextAlignmentOptions.Center;
+            zoneLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            zoneLabel.raycastTarget = false;
+        }
+        zoneLabel.text = value ?? string.Empty;
+        zoneLabel.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
     }
 
     private void SetFallback(string value)

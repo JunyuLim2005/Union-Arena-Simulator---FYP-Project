@@ -559,6 +559,32 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SelectionFieldLineLabelsRoundTrip()
+        {
+            var state = new EffectSessionState("line-label-session",
+                new PlayerId(0), 1, new[] { "front-card", "energy-card" });
+            var view = new EffectSessionView(state,
+                state.CandidateTokens.Select((token, index) =>
+                    new EffectSessionCandidateView(token, "DEF/SAME",
+                        index == 0 ? "Front line" : "Energy line")));
+            var effectSession = new EffectSessionSnapshot(view, "front-0",
+                view.Candidates.Select(candidate =>
+                    new EffectSessionCandidateSnapshot(candidate.Token,
+                        candidate.DefinitionId, candidate.DisplayText)));
+            PlayerSnapshot source = RichSnapshot(effectSession: effectSession);
+
+            byte[] payload = NetworkDtoMapper.SerializeSnapshot(source,
+                new PlayerId(0), Array.Empty<MatchEvent>());
+
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                out PlayerSnapshot restored,
+                out IReadOnlyList<MatchEvent> _), Is.True);
+            Assert.That(restored.PendingEffectSession.Candidates.Select(
+                    candidate => candidate.DisplayText),
+                Is.EqualTo(new[] { "Front line", "Energy line" }));
+        }
+
+        [Test]
         public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
         {
             byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
@@ -1299,7 +1325,8 @@ namespace FYP.UA.Networking.Tests
         }
 
         private static PlayerSnapshot RichSnapshot(
-            AttackEndQueueSnapshot pendingAttackEnd = null)
+            AttackEndQueueSnapshot pendingAttackEnd = null,
+            EffectSessionSnapshot effectSession = null)
         {
             ZoneSnapshot empty = new ZoneSnapshot(0,
                 Array.Empty<CardSnapshot>());
@@ -1368,7 +1395,7 @@ namespace FYP.UA.Networking.Tests
                     "front-0", null, 0, new[] { "opaque-life-1" },
                     directHitTargetCount: 2,
                     effectiveImpactTargetCount: 3),
-                null, sessionSnapshot,
+                null, effectSession ?? sessionSnapshot,
                 new[]
                 {
                     new TimedEffectSnapshot("timed-1", new PlayerId(0),

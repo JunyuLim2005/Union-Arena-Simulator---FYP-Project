@@ -395,7 +395,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void GenericPublicCandidateKeepsPresenterIdentity()
+        public void GenericPublicCandidateKeepsIdentityAndShowsItsLine()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
             CardState candidate = PlayRuleFixture.AddFront(
@@ -414,7 +414,79 @@ namespace FYP.UA.MatchCore.Tests
                 .Candidates.Single();
 
             Assert.That(view.DefinitionId, Is.EqualTo(candidate.DefinitionId));
-            Assert.That(view.DisplayText, Is.EqualTo(candidate.DefinitionId));
+            Assert.That(view.DisplayText, Is.EqualTo("Front line"));
+        }
+
+        [Test]
+        public void CharacterSelectionCandidatesShowTheirExactFieldLine()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            CardDefinition definition = PlayRuleFixture.Definition(
+                "TEST/SAME-CHARACTER", CardType.Character);
+            CardState front = PlayRuleFixture.AddFront(player,
+                "line-front", definition);
+            CardState energy = PlayRuleFixture.AddEnergy(player,
+                "line-energy", definition);
+            CardState hand = PlayRuleFixture.AddHand(player,
+                "line-hand", definition);
+            var outside = new CardState("line-outside", definition,
+                player.Id, CardZone.Outside);
+            player.Outside.Add(outside);
+            var request = new EffectChoiceRequest(
+                "test.selection-lines",
+                front.TopInstanceId,
+                player.Id,
+                EffectChoiceStepDefinition.ChooseCards(
+                    "choose",
+                    1,
+                    1,
+                    false,
+                    EffectCandidateQuery.FixedInstances(new[]
+                    {
+                        front.TopInstanceId,
+                        energy.TopInstanceId,
+                        hand.TopInstanceId,
+                        outside.TopInstanceId
+                    })));
+            Assert.That(new EffectSessionEngine().OpenChoice(state, request)
+                .Accepted, Is.True);
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
+                state, player.Id);
+
+            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
+                    candidate => candidate.DefinitionId),
+                Is.EqualTo(Enumerable.Repeat(definition.CardId, 4)));
+            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
+                    candidate => candidate.DisplayText),
+                Is.EqualTo(new[]
+                {
+                    "Front line", "Energy line", string.Empty, string.Empty
+                }));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state, player.Id),
+                Is.Empty);
+        }
+
+        [Test]
+        public void OptionSelectionCandidateKeepsItsAuthoredDisplayText()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerId owner = state.Player(0).Id;
+            var request = new EffectChoiceRequest(
+                "test.option-copy",
+                "source-card",
+                owner,
+                EffectChoiceStepDefinition.ChooseOption(
+                    "destination", false, new[] { "Front", "Energy" }));
+            Assert.That(new EffectSessionEngine().OpenChoice(state, request)
+                .Accepted, Is.True);
+
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state, owner);
+
+            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
+                    candidate => candidate.DisplayText),
+                Is.EqualTo(new[] { "Front", "Energy" }));
         }
 
         [Test]

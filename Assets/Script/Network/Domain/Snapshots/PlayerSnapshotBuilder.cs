@@ -308,8 +308,36 @@ namespace FYP.UA.MatchCore
                 yield return new EffectSessionCandidateSnapshot(
                     candidate.Token,
                     displayAuthorized ? candidate.DefinitionId : null,
-                    displayAuthorized ? candidate.DisplayText : null);
+                    displayAuthorized
+                        ? BuildCandidateDisplayText(
+                            state, session, candidate, index)
+                        : null);
             }
+        }
+
+        internal static string BuildCandidateDisplayText(
+            MatchState state,
+            EffectSessionState session,
+            EffectSessionCandidateView candidate,
+            int index)
+        {
+            if (session.ChoiceKind == EffectChoiceKind.Option ||
+                session.Kind == EffectSessionKind.RaidTriggerChoice)
+                return candidate.DisplayText;
+            if (index < 0 || index >= session.DisplayInstanceIds.Count)
+                return string.Empty;
+
+            string instanceId = session.DisplayInstanceIds[index];
+            CardState card = state.Players.SelectMany(player =>
+                    player.Hand.Concat(player.Deck).Concat(player.Life)
+                        .Concat(player.FrontLine).Concat(player.EnergyLine)
+                        .Concat(player.Outside).Concat(player.Removed))
+                .FirstOrDefault(item => item.TopInstanceId == instanceId);
+            if (card?.TopDefinition.CardType != CardType.Character)
+                return string.Empty;
+            return card.Zone == CardZone.FrontLine ? "Front line" :
+                card.Zone == CardZone.EnergyLine ? "Energy line" :
+                string.Empty;
         }
 
         private static IEnumerable<RevealedIdentitySnapshot> BuildReveals(

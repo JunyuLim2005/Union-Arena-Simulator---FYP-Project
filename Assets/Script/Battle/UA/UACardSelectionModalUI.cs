@@ -408,7 +408,7 @@ public class UACardSelectionModalUI : MonoBehaviour
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
             option.InitAuthoritative(card, candidate.DefinitionId,
-                candidate.Token, this, card == null);
+                candidate.Token, candidate.DisplayText, this, card == null);
             optionUIs.Add(option);
         }
         SetCanvasVisible(true);
@@ -477,7 +477,8 @@ public class UACardSelectionModalUI : MonoBehaviour
                 : UACardDatabase.Instance.GetCardData(definitionId);
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
-            option.InitAuthoritative(card, definitionId, null, this,
+            option.InitAuthoritative(card, definitionId, null, string.Empty,
+                this,
                 card == null);
             Button optionButton = option.GetComponent<Button>();
             if (optionButton != null)
@@ -543,8 +544,8 @@ public class UACardSelectionModalUI : MonoBehaviour
                 : UACardDatabase.Instance.GetCardData(item.DefinitionId);
             UACardSelectionOptionUI option =
                 Instantiate(optionPrefab, cardGridContent);
-            option.InitAuthoritative(card, item.DefinitionId, null, this,
-                item.ShowCardBack);
+            option.InitAuthoritative(card, item.DefinitionId, null,
+                string.Empty, this, item.ShowCardBack);
             Button optionButton = option.GetComponent<Button>();
             if (optionButton != null)
                 optionButton.interactable = false;

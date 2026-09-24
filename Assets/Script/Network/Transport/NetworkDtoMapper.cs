@@ -889,6 +889,7 @@ namespace FYP.UA.Networking
                     .Select(card => card.InstanceId), StringComparer.Ordinal);
             ISet<string> visibleMain = new HashSet<string>(
                 viewer.FrontLine.Cards.Concat(viewer.EnergyLine.Cards)
+                    .Concat(viewer.Outside.Cards)
                     .Where(card => card.InstanceId != null &&
                         card.DefinitionId != null &&
                         card.ControllerSeat == viewerSeat)

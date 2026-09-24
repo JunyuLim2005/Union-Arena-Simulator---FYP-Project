@@ -187,15 +187,17 @@ namespace FYP.UA.MatchCore
             {
                 string id = ids[index];
                 CardState card = player.FrontLine.Concat(player.EnergyLine)
-                    .FirstOrDefault(item => string.Equals(
-                        item.TopInstanceId, id, StringComparison.Ordinal));
+                    .Concat(player.Outside).FirstOrDefault(item =>
+                        string.Equals(item.TopInstanceId, id,
+                            StringComparison.Ordinal));
                 if (card == null || card.Controller != player.Id ||
                     (card.Zone != CardZone.FrontLine &&
-                     card.Zone != CardZone.EnergyLine))
+                     card.Zone != CardZone.EnergyLine &&
+                     card.Zone != CardZone.Outside))
                 {
                     AddMismatch(violations,
                         "ActivatableMainInstanceIds[" + index + "]",
-                        "Activatable id must identify a viewer-controlled Front or Energy line card.");
+                        "Activatable id must identify a viewer-controlled public card.");
                 }
             }
         }

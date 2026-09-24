@@ -649,6 +649,39 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SnapshotRoundTripPreservesOwnersActivatableOutsideId()
+        {
+            ZoneSnapshot empty = new ZoneSnapshot(0,
+                Array.Empty<CardSnapshot>());
+            var outside = new ZoneSnapshot(1, new[]
+            {
+                VisibleCard("outside-main", "UA44BT/EVA-1-075R",
+                    new PlayerId(0), CardZone.Outside, 0)
+            });
+            var players = new[]
+            {
+                new PlayerStateSnapshot(new PlayerId(0), 3, 1, 4, 1,
+                    empty, empty, empty, empty, empty, empty, outside, empty),
+                new PlayerStateSnapshot(new PlayerId(1), 3, 3, 0, 1,
+                    empty, empty, empty, empty, empty, empty, empty, empty)
+            };
+            var source = new PlayerSnapshot("outside-main-wire", 1, 1,
+                new PlayerId(0), UAPhase.Main, AttackStep.None,
+                MatchOutcome.InProgress, null, players, null, null, null,
+                null, Array.Empty<TimedEffectSnapshot>(),
+                Array.Empty<RevealedIdentitySnapshot>(),
+                Array.Empty<PlayerSnapshotEvent>(), null, null,
+                new[] { "outside-main" });
+
+            byte[] payload = NetworkDtoMapper.SerializeSnapshot(source,
+                new PlayerId(0), Array.Empty<MatchEvent>());
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                out PlayerSnapshot restored, out _), Is.True);
+            Assert.That(restored.ActivatableMainInstanceIds,
+                Is.EqualTo(new[] { "outside-main" }));
+        }
+
+        [Test]
         public void AttackEndQueueRoundTripsWithPublicSourcesAndCurrentOwner()
         {
             PlayerSnapshot source = RichSnapshot(new AttackEndQueueSnapshot(

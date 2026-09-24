@@ -37,6 +37,39 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void SnapshotPublishesOnlyOwnersActivatableOutsideCard()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < 4; index++)
+            {
+                PlayRuleFixture.AddEnergy(player, "snapshot-075-energy-" + index,
+                    "UA44BT/EVA-1-069C");
+            }
+            PlayRuleFixture.AddHand(player, "snapshot-075-hand-a",
+                "UA44BT/EVA-1-084C");
+            PlayRuleFixture.AddHand(player, "snapshot-075-hand-b",
+                "UA44BT/EVA-1-085R");
+            var source = new CardState("snapshot-075-outside",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-075R"],
+                player.Id, CardZone.Outside);
+            player.Outside.Add(source);
+
+            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(0));
+            PlayerSnapshot opponent = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(1));
+
+            Assert.That(owner.ActivatableMainInstanceIds,
+                Does.Contain(source.TopInstanceId));
+            Assert.That(opponent.ActivatableMainInstanceIds, Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(owner, state,
+                new PlayerId(0)), Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(opponent, state,
+                new PlayerId(1)), Is.Empty);
+        }
+
+        [Test]
         public void SnapshotClearsMainActionAvailabilityOutsideQueryGate()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(1);

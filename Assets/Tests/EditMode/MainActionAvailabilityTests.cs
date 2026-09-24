@@ -154,6 +154,48 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void FindsEva075InOutsideOnlyWhileItsRealActivationAccepts()
+        {
+            (MatchState valid, CardState validSource) = Eva075State();
+            Assert.That(UAMainActionAvailability.Evaluate(valid,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Contain(validSource.TopInstanceId));
+
+            (MatchState shortHand, CardState shortHandSource) = Eva075State();
+            shortHand.Player(0).Hand.RemoveAt(0);
+            Assert.That(UAMainActionAvailability.Evaluate(shortHand,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Not.Contain(shortHandSource.TopInstanceId));
+
+            (MatchState noAp, CardState noApSource) = Eva075State();
+            noAp.Player(0).AvailableActionPoints = 0;
+            Assert.That(UAMainActionAvailability.Evaluate(noAp,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Not.Contain(noApSource.TopInstanceId));
+
+            (MatchState lowEnergy, CardState lowEnergySource) = Eva075State();
+            lowEnergy.Player(0).EnergyLine.RemoveAt(0);
+            Assert.That(UAMainActionAvailability.Evaluate(lowEnergy,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Not.Contain(lowEnergySource.TopInstanceId));
+
+            (MatchState fullLines, CardState fullLinesSource) = Eva075State();
+            FillLine(fullLines.Player(0), CardZone.FrontLine, 4);
+            Assert.That(UAMainActionAvailability.Evaluate(fullLines,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Not.Contain(fullLinesSource.TopInstanceId));
+
+            (MatchState wrongPhase, CardState wrongPhaseSource) = Eva075State();
+            wrongPhase.Phase = UAPhase.Attack;
+            Assert.That(UAMainActionAvailability.Evaluate(wrongPhase,
+                    new PlayerId(0)).ActivatableMainInstanceIds,
+                Does.Not.Contain(wrongPhaseSource.TopInstanceId));
+            Assert.That(UAMainActionAvailability.Evaluate(valid,
+                    new PlayerId(1)).ActivatableMainInstanceIds,
+                Does.Not.Contain(validSource.TopInstanceId));
+        }
+
+        [Test]
         public void ReturnsEmptyOutsideAvailableMainActionState()
         {
             MatchState wrongPhase = StateWithPlayableHand();
@@ -235,6 +277,26 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(availability.PlayableHandInstanceIds, Is.Empty);
             Assert.That(availability.ActivatableMainInstanceIds, Is.Empty);
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        private static (MatchState state, CardState source) Eva075State()
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < 4; index++)
+            {
+                PlayRuleFixture.AddEnergy(player, "eva075-energy-" + index,
+                    "UA44BT/EVA-1-069C");
+            }
+            PlayRuleFixture.AddHand(player, "eva075-hand-a",
+                "UA44BT/EVA-1-084C");
+            PlayRuleFixture.AddHand(player, "eva075-hand-b",
+                "UA44BT/EVA-1-085R");
+            var source = new CardState("eva075-outside",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-075R"],
+                player.Id, CardZone.Outside);
+            player.Outside.Add(source);
+            return (state, source);
         }
 
         private static MatchState StateWithPlayableHand()

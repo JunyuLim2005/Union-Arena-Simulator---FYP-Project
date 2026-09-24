@@ -69,8 +69,9 @@ namespace FYP.UA.MatchCore
             }
 
             var activatable = new List<string>();
-            foreach (CardState source in player.FrontLine.Concat(
-                         player.EnergyLine).ToArray())
+            foreach (CardState source in player.FrontLine
+                         .Concat(player.EnergyLine)
+                         .Concat(player.Outside).ToArray())
             {
                 if (EvaRedRuleRegistry.Shared.ActivateMain(
                         state.DeepClone(), viewer, source.TopInstanceId)

@@ -114,6 +114,35 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void DeckBuilderAndBattleUseMainMenuThemeBackground()
+        {
+            var expected = new Color(0.035f, 0.055f, 0.09f, 1f);
+            Scene mainMenu = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.MainMenuScenePath,
+                OpenSceneMode.Single);
+            Image background = mainMenu.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Image>(true))
+                .Single(image => image.name == "Background");
+            Assert.That(background.color, Is.EqualTo(expected));
+
+            foreach (string path in new[]
+            {
+                CardContentBuildSceneOrder.DeckBuilderScenePath,
+                CardContentBuildSceneOrder.BattleScenePath
+            })
+            {
+                Scene scene = EditorSceneManager.OpenScene(path,
+                    OpenSceneMode.Single);
+                Camera camera = scene.GetRootGameObjects()
+                    .SelectMany(root =>
+                        root.GetComponentsInChildren<Camera>(true))
+                    .Single(item => item.name == "Main Camera");
+                Assert.That(camera.backgroundColor, Is.EqualTo(expected),
+                    path);
+            }
+        }
+
+        [Test]
         public void LeftDetailPanelContainsVisibleScrollableEffectText()
         {
             Scene scene = EditorSceneManager.OpenScene(
@@ -145,8 +174,8 @@ namespace FYP.UA.EditorTests
             string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
             string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
 
-            Assert.That(WithoutUiText(workingScene),
-                Is.EqualTo(WithoutUiText(localMainScene)),
+            Assert.That(WithoutUiTextOrThemeBackground(workingScene),
+                Is.EqualTo(WithoutUiTextOrThemeBackground(localMainScene)),
                 "Battle UI must match the local main ref except m_text/m_Text values.");
         }
 
@@ -184,11 +213,12 @@ namespace FYP.UA.EditorTests
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
 
             string after = File.ReadAllText(Path.Combine(projectRoot, scenePath));
-            Assert.That(WithoutUiText(after), Is.EqualTo(WithoutUiText(before)),
+            Assert.That(WithoutUiTextOrThemeBackground(after),
+                Is.EqualTo(WithoutUiTextOrThemeBackground(before)),
                 "Battle wiring may change copy but must preserve authored UI.");
-            Assert.That(WithoutUiText(after),
-                Is.EqualTo(WithoutUiText(ReadLocalMainBattleScene(
-                    projectRoot, scenePath))));
+            Assert.That(WithoutUiTextOrThemeBackground(after),
+                Is.EqualTo(WithoutUiTextOrThemeBackground(
+                    ReadLocalMainBattleScene(projectRoot, scenePath))));
         }
 
         [Test]
@@ -369,15 +399,26 @@ namespace FYP.UA.EditorTests
             }
         }
 
-        private static string WithoutUiText(string yaml)
+        private static string WithoutUiTextOrThemeBackground(string yaml)
         {
             string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
                 .Split('\n');
             var result = new StringBuilder(yaml.Length);
+            int themeBackgroundCount = 0;
             for (int index = 0; index < lines.Length; index++)
             {
                 string line = lines[index];
                 string trimmed = line.TrimStart();
+                const string backgroundProperty = "m_BackGroundColor:";
+                if (trimmed.StartsWith(backgroundProperty,
+                        StringComparison.Ordinal))
+                {
+                    themeBackgroundCount++;
+                    result.Append(line.Substring(0, line.IndexOf(
+                            backgroundProperty, StringComparison.Ordinal)))
+                        .AppendLine("<theme-background>");
+                    continue;
+                }
                 string property = trimmed.StartsWith("m_text:",
                         StringComparison.Ordinal)
                     ? "m_text:"
@@ -405,6 +446,9 @@ namespace FYP.UA.EditorTests
                         break;
                 }
             }
+            Assert.That(themeBackgroundCount, Is.EqualTo(1),
+                "Battle YAML must contain exactly one Camera background " +
+                "scalar.");
             return result.ToString();
         }
     }

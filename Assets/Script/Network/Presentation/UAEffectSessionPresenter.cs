@@ -822,6 +822,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             : "Choose an effect";
 
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
+        session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
+            ? "Trigger Effect" :
         session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
         session.StepId == "target" ? "Choose a target" :
         session.StepId == "discard" ? "Discard cards" :
@@ -848,7 +850,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.StepId == "discard" ? "Discard" :
         session.StepId == "top" ? "Confirm order" :
         session.StepId == "bottom" ? "Confirm bottom order" :
-        "Confirm selection";
+        "Confirm";
 
     private void ReconcileAttackEndDialog()
     {

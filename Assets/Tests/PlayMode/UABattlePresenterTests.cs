@@ -3674,21 +3674,21 @@ namespace FYP.UA.Networking.Tests
         }
 
         [TestCase("target", EffectChoiceKind.Cards, 1, 1,
-            "Choose a target", "Choose 1 card(s)", "Confirm selection")]
+            "Choose a target", "Choose 1 card(s)", "Confirm")]
         [TestCase("discard", EffectChoiceKind.Cards, 2, 2,
             "Discard cards", "Choose 2 card(s) to move to the sideline",
             "Discard")]
         [TestCase("outside", EffectChoiceKind.Cards, 0, 2,
             "Choose cards from the top of the deck",
             "Choose up to 2 card(s) for the sideline",
-            "Confirm selection")]
+            "Confirm")]
         [TestCase("top", EffectChoiceKind.OrderCards, 2, 2,
             "Order cards on top of the deck",
             "Select cards in top-to-bottom order", "Confirm order")]
         [TestCase("add", EffectChoiceKind.Cards, 0, 1,
             "Choose a character to add to your hand",
             "Choose up to 1 card(s) from the top of the deck",
-            "Confirm selection")]
+            "Confirm")]
         [TestCase("bottom", EffectChoiceKind.OrderCards, 2, 2,
             "Order cards on the bottom of the deck",
             "Select cards in top-to-bottom order on the bottom of the deck",

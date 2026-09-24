@@ -110,7 +110,7 @@ public class UAActionExecutor : MonoBehaviour
             {
                 Title = "Choose a target",
                 Description = $"Choose {targetRule.Amount} card(s)",
-                ConfirmText = "Confirm selection",
+                ConfirmText = "Confirm",
                 CancelText = "Cancel",
                 MinSelectCount = targetRule.Optional ? 0 : targetRule.Amount,
                 MaxSelectCount = targetRule.Amount,
@@ -363,7 +363,7 @@ public class UAActionExecutor : MonoBehaviour
                 Title = "Choose cards from the top of the deck",
                 Description =
                     $"Choose up to {maxOutsideCount} card(s) for the sideline",
-                ConfirmText = "Confirm selection",
+                ConfirmText = "Confirm",
                 CancelText = "Cancel",
                 MinSelectCount = 0,
                 MaxSelectCount = maxOutsideCount,
@@ -574,7 +574,7 @@ public class UAActionExecutor : MonoBehaviour
                 Title = $"Look at the top {action.Amount} cards of the deck",
                 Description =
                     $"Choose up to {Mathf.Max(0, action.Value)} matching card(s) to add to your hand",
-                ConfirmText = "Confirm selection",
+                ConfirmText = "Confirm",
                 CancelText = "Cancel",
                 MinSelectCount = 0,
                 MaxSelectCount =

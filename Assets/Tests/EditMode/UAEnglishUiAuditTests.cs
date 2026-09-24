@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -47,6 +48,23 @@ namespace FYP.UA.Tests.EditMode
                             uiString.Value);
             }
             Assert.That(violations, Is.Empty, string.Join("\n", violations));
+        }
+
+        [Test]
+        public void ProductionSelectionCopyNeverUsesConfirmSelection()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath)
+                .FullName;
+            foreach (string path in new[]
+            {
+                "Assets/Script/Battle/UA/UAActionExecutor.cs",
+                "Assets/Script/Network/Presentation/" +
+                    "UAEffectSessionPresenter.cs"
+            })
+            {
+                Assert.That(File.ReadAllText(Path.Combine(projectRoot, path)),
+                    Does.Not.Contain("\"Confirm selection\""), path);
+            }
         }
 
         [TestCase("Network Lobby")]

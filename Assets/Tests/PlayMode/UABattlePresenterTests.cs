@@ -526,6 +526,13 @@ namespace FYP.UA.Networking.Tests
                 playableHand: new[] { "hand-action" },
                 activatableMain: new[] { "front-action", "energy-action",
                     "opponent-action" }));
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand), front: Zone(front),
+                    energy: Zone(energy)),
+                Player(1, front: Zone(opponent)),
+                playableHand: new[] { "hand-action" },
+                activatableMain: new[] { "front-action", "energy-action",
+                    "opponent-action" }));
 
             AssertActionableOutline(fixture.PlayerHand, "hand-action",
                 new Color32(40, 150, 255, 255));
@@ -5605,13 +5612,13 @@ namespace FYP.UA.Networking.Tests
             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
         }
 
+        private static Transform ActionableFace(Transform visual) =>
+            visual?.Find("Front") ?? visual?.Find("Image");
+
         private static bool EnabledOutline(Transform visual)
         {
-            if (visual == null)
-                return false;
-            Image border = visual.Find("ActionableOutline")
-                ?.GetComponent<Image>();
-            return border != null && border.enabled;
+            Outline outline = ActionableFace(visual)?.GetComponent<Outline>();
+            return outline != null && outline.enabled;
         }
 
         private static void AssertActionableOutline(Transform root,
@@ -5619,17 +5626,16 @@ namespace FYP.UA.Networking.Tests
         {
             Transform visual = FindPresented(root, key);
             Assert.That(visual, Is.Not.Null);
-            Transform borderTransform = visual.Find("ActionableOutline");
-            Assert.That(borderTransform, Is.Not.Null);
-            Image border = borderTransform.GetComponent<Image>();
-            Assert.That(border, Is.Not.Null);
-            Assert.That(border.enabled, Is.True);
-            Assert.That(border.color, Is.EqualTo(expectedColor));
-            Assert.That(border.raycastTarget, Is.False);
-            Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
-            RectTransform rect = (RectTransform)borderTransform;
-            Assert.That(rect.offsetMin, Is.EqualTo(new Vector2(-5f, -5f)));
-            Assert.That(rect.offsetMax, Is.EqualTo(new Vector2(5f, 5f)));
+            Assert.That(visual.Find("ActionableOutline"), Is.Null,
+                "Actionable visuals use the same face Outline design as Sideline.");
+            Transform face = ActionableFace(visual);
+            Assert.That(face, Is.Not.Null);
+            Outline[] outlines = face.GetComponents<Outline>();
+            Assert.That(outlines, Has.Length.EqualTo(1));
+            Assert.That(outlines[0].enabled, Is.True);
+            Assert.That(outlines[0].effectColor, Is.EqualTo(expectedColor));
+            Assert.That(outlines[0].effectDistance,
+                Is.EqualTo(new Vector2(5f, -5f)));
         }
 
         private static void AssertNoEnabledOutline(Transform root, string key)

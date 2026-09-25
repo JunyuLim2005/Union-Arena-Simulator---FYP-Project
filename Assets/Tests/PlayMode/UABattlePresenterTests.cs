@@ -526,13 +526,23 @@ namespace FYP.UA.Networking.Tests
                 playableHand: new[] { "hand-action" },
                 activatableMain: new[] { "front-action", "energy-action",
                     "opponent-action" }));
-            fixture.Presenter.ApplySnapshot(Snapshot(1,
+            Transform handFace = ActionableFace(FindPresented(fixture.PlayerHand,
+                "hand-action"));
+            Assert.That(handFace, Is.Not.Null);
+            Outline originalOutline = handFace.GetComponent<Outline>();
+            Assert.That(originalOutline, Is.Not.Null);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
                 Player(0, hand: Zone(hand), front: Zone(front),
                     energy: Zone(energy)),
                 Player(1, front: Zone(opponent)),
                 playableHand: new[] { "hand-action" },
                 activatableMain: new[] { "front-action", "energy-action",
                     "opponent-action" }));
+            Transform reconciledFace = ActionableFace(FindPresented(
+                fixture.PlayerHand, "hand-action"));
+            Assert.That(reconciledFace, Is.SameAs(handFace));
+            Assert.That(reconciledFace.GetComponents<Outline>(),
+                Is.EqualTo(new[] { originalOutline }));
 
             AssertActionableOutline(fixture.PlayerHand, "hand-action",
                 new Color32(40, 150, 255, 255));
@@ -3376,6 +3386,7 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new[] { "body" }));
             Assert.That(ui.CardView.Request.Candidates.Single().DefinitionId,
                 Is.EqualTo("DEF/BODY"));
+            string bodyDisplayText = ui.CardView.Request.Candidates.Single().DisplayText;
             Assert.That(ui.Commands, Is.Empty);
             Assert.That(ui.SessionRoot.activeSelf, Is.False);
             ui.CardView.Confirm(new[] { "body" });
@@ -3400,8 +3411,14 @@ namespace FYP.UA.Networking.Tests
                         "Choose a front line character for the sideline"));
                 Assert.That(ui.CardView.Request.Candidates.Select(x => x.DefinitionId),
                     Is.EqualTo(Enumerable.Range(0, 4).Select(i => "DEF/FRONT-" + i)));
+                Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
+                    Is.EqualTo(Enumerable.Range(0, 4).Select(i => "replacement-" + i)));
+                Assert.That(ui.CardView.Request.Candidates.Select(x => x.DisplayText),
+                    Is.EqualTo(Enumerable.Repeat("Front line", 4)));
                 ui.CardView.Confirm(new[] { "replacement-2" });
             }
+            Assert.That(bodyDisplayText,
+                Is.EqualTo(energyBody ? "Energy line" : "Front line"));
             Assert.That(ui.Commands, Has.Count.EqualTo(1));
             Assert.That(((ResolveRaidTriggerCommand)ui.Commands.Single()).CandidateToken,
                 Is.EqualTo(RaidToken(move ? RaidTriggerChoice.PerformRaidMoveToFront

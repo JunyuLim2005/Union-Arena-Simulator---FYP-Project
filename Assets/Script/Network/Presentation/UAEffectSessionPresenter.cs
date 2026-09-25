@@ -684,8 +684,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards).ToArray();
         var request = new UAEffectCardSelectionRequest(currentSession.Id,
             title, 1, 1, false, false, instanceIds.Distinct(StringComparer.Ordinal)
-                .Select(id => new UAEffectCardCandidate(id,
-                    board.FirstOrDefault(card => card.InstanceId == id)?.DefinitionId, id)));
+                .Select(id =>
+                {
+                    CardSnapshot card = board.FirstOrDefault(candidate =>
+                        candidate.InstanceId == id);
+                    string zoneLabel = card?.Zone == CardZone.FrontLine ? "Front line" :
+                        card?.Zone == CardZone.EnergyLine ? "Energy line" : string.Empty;
+                    return new UAEffectCardCandidate(id, card?.DefinitionId, zoneLabel);
+                }));
         long version = ++raidPresentationVersion;
         cardSelectionView.Open(request, tokens =>
         {

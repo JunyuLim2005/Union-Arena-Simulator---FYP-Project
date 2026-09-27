@@ -4402,6 +4402,112 @@ namespace FYP.UA.Networking.Tests
                 .gameObject.activeSelf, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator OpenGraveyardRefreshesActionabilityBeforeConfirmation()
+        {
+            GameObject canvas = Track(new GameObject("live-sideline-canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            GameObject panelObject = Track(new GameObject("live-sideline-panel"));
+            Type panelType = Type.GetType(
+                "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
+            Component panel = panelObject.AddComponent(panelType);
+            UAInputCommandAdapter adapter = panelObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            Button graveyard = ButtonChild(panelObject, "Graveyard");
+            SetField(panel, "panelKey", "Player");
+            SetField(panel, "modalUI", modal);
+            SetField(panel, "graveyardButton", graveyard);
+            SetField(panel, "inputAdapter", adapter);
+            panelType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(panel, null);
+            IUAAuthoritativeZonePanelView view =
+                (IUAAuthoritativeZonePanelView)panel;
+            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("a", "DEF/A", false),
+                new UAPublicZoneCardView("b", "DEF/B", true),
+                new UAPublicZoneCardView("c", "DEF/C", false)
+            }, Array.Empty<string>()));
+            graveyard.onClick.Invoke();
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component[] options = modal.GetComponentsInChildren(optionType,
+                true).Cast<Component>().ToArray();
+            Assert.That(optionType.GetProperty("AuthoritativeToken")
+                .GetValue(options[0]), Is.EqualTo("b"));
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.True);
+
+            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("a", "DEF/A", true),
+                new UAPublicZoneCardView("b", "DEF/B", false),
+                new UAPublicZoneCardView("c", "DEF/C", false)
+            }, Array.Empty<string>()));
+            yield return null;
+
+            Outline outline = graveyard.targetGraphic.GetComponent<Outline>();
+            options = modal.GetComponentsInChildren(optionType, true)
+                .Cast<Component>().ToArray();
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.EqualTo("Player:graveyard"));
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(options, Has.Length.EqualTo(3));
+            Assert.That(optionType.GetProperty("AuthoritativeToken")
+                .GetValue(options[0]), Is.EqualTo("a"));
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.True);
+            Assert.That(options.Skip(1).All(option =>
+                !option.GetComponent<Button>().interactable), Is.True);
+            Assert.That(GetField<Button>(modal, "confirmButton").interactable,
+                Is.False);
+            Assert.That(commands, Is.Empty);
+
+            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("a", "DEF/A", false),
+                new UAPublicZoneCardView("b", "DEF/B", false),
+                new UAPublicZoneCardView("c", "DEF/C", false)
+            }, Array.Empty<string>()));
+            yield return null;
+
+            options = modal.GetComponentsInChildren(optionType, true)
+                .Cast<Component>().ToArray();
+            Assert.That(outline.enabled, Is.False);
+            Assert.That(options.All(option =>
+                !option.GetComponent<Button>().interactable), Is.True);
+            Assert.That(GetField<Button>(modal, "confirmButton")
+                .gameObject.activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+
+            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("a", "DEF/A", false),
+                new UAPublicZoneCardView("b", "DEF/B", false),
+                new UAPublicZoneCardView("c", "DEF/C", true)
+            }, Array.Empty<string>()));
+            yield return null;
+
+            options = modal.GetComponentsInChildren(optionType, true)
+                .Cast<Component>().ToArray();
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(optionType.GetProperty("AuthoritativeToken")
+                .GetValue(options[0]), Is.EqualTo("c"));
+            Assert.That(options[0].GetComponent<Button>().interactable,
+                Is.True);
+            options[0].GetComponent<Button>().onClick.Invoke();
+            Assert.That(GetField<Button>(modal, "confirmButton").interactable,
+                Is.True);
+            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Assert.That(commands.OfType<ActivateMainCommand>()
+                .Select(command => command.SourceInstanceId),
+                Is.EqualTo(new[] { "c" }));
+        }
+
         [Test]
         public void Eva084PostDrawHandSelectsOneImageCandidateThenUpdatesGraveyard()
         {

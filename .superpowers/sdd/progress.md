@@ -150,3 +150,9 @@ Final: Ruling: ordinal trait aliases and menu/lobby arrangement differences stan
 Final: Ruling: pre-existing Deck Builder save-selection ordering, silent load/delete diagnostics, and unfinished-deck preservation are left for a separate workflow review — cost if wrong: those older workflows may still feel unclear or preserve state differently than a player expects.
 Final: Ruling: hypothetical unsupported future selection rules and hostile-host copy injection are not current reachable failures; safe fallbacks remain the present boundary — cost if wrong: a future extension could need additional sanitization or dedicated English mappings.
 
+Plan: docs/superpowers/plans/2026-09-25-actionable-outline-style.md
+Mode: in-place on sideline-effect, explicitly selected subagent-driven development
+Protected state: preserve and never stage Assets/Scenes/UA/UA Network Bootstrap.unity and Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset
+Task 1: complete (commit dc839eda..8161064c, TDD RED 406/414 with expected actionable-outline failures, GREEN Networking PlayMode 414/414, task review approved 0 Critical/0 Important/0 Minor)
+Task 2: complete (verification-only at 8161064c, fresh Networking PlayMode 414/414, committed diff check clean, task review approved 0 Critical/0 Important/0 Minor)
+

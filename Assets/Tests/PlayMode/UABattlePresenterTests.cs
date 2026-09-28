@@ -4099,6 +4099,8 @@ namespace FYP.UA.Networking.Tests
                 "ConfirmText"));
             SetField(modal, "cancelButtonText", TmpChild(cancel.gameObject,
                 "CancelText"));
+            modalType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
             GameObject optionObject = Track(new GameObject("OptionPrefab",
                 typeof(RectTransform), typeof(Image), typeof(Button)));
             Component optionPrefab = optionObject.AddComponent(optionType);
@@ -4120,6 +4122,7 @@ namespace FYP.UA.Networking.Tests
                 new object[] { "Player:graveyard", "Player Graveyard",
                     Array.Empty<string>() });
             IReadOnlyList<string> confirmedTokens = null;
+            bool cancelled = false;
             var request = new UAEffectCardSelectionRequest("session",
                 "Discard cards",
                 1, 1, false, false, new[]
@@ -4132,11 +4135,18 @@ namespace FYP.UA.Networking.Tests
                 description: "Choose 1 card(s) to move to the sideline",
                 confirmText: "Discard",
                 cancelText: "Cancel");
-            view.Open(request, tokens => confirmedTokens = tokens, () => { });
+            view.Open(request, tokens => confirmedTokens = tokens,
+                () => cancelled = true);
 
             Assert.That(modalType.GetProperty("CurrentViewerKey")
                 .GetValue(modal), Is.Null,
                 "Forced selection must replace the ordinary viewer.");
+            cancel.onClick.Invoke();
+            Assert.That(root.activeSelf, Is.True,
+                "Mandatory selection cannot be dismissed through Cancel.");
+            Assert.That(cancelled, Is.False,
+                "Cancel must not submit the mandatory request's callback.");
+            Assert.That(confirmedTokens, Is.Null);
             Assert.That(GetField<TMP_Text>(modal, "titleText").text,
                 Is.EqualTo("Discard cards"));
             Assert.That(GetField<TMP_Text>(modal, "descriptionText").text,
@@ -4444,6 +4454,8 @@ namespace FYP.UA.Networking.Tests
             GameObject canvas = Track(new GameObject("live-sideline-canvas",
                 typeof(RectTransform)));
             Component modal = CreateDefinitionViewer(canvas.transform);
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
             GameObject panelObject = Track(new GameObject("live-sideline-panel"));
             Type panelType = Type.GetType(
                 "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
@@ -4542,6 +4554,24 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands.OfType<ActivateMainCommand>()
                 .Select(command => command.SourceInstanceId),
                 Is.EqualTo(new[] { "c" }));
+
+            GetField<Button>(modal, "cancelButton").onClick.Invoke();
+            Assert.That(modal.gameObject.activeSelf, Is.False);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null);
+
+            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
+            {
+                new UAPublicZoneCardView("a", "DEF/A", true),
+                new UAPublicZoneCardView("b", "DEF/B", false),
+                new UAPublicZoneCardView("c", "DEF/C", false)
+            }, Array.Empty<string>()));
+            yield return null;
+
+            Assert.That(modal.gameObject.activeSelf, Is.False,
+                "A later snapshot must not reopen a dismissed viewer.");
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null);
         }
 
         [Test]

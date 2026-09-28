@@ -4377,6 +4377,100 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpponentSidelineCloseSurvivesApDrawDecisionRefresh()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject canvas = Track(new GameObject("opponent-ap-draw-canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Component panel = CreateZonePanel("Opponent", modal,
+                out Button graveyard, out _);
+            SetField(fixture.Presenter, "opponentZonePanel",
+                (IUAAuthoritativeZonePanelView)panel);
+            CardSnapshot before = Card("before", "DEF/BEFORE", null, 1,
+                CardZone.Outside, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, outside: Zone(before)), UAPhase.Draw,
+                new PlayerId(1), decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(1))));
+            graveyard.onClick.Invoke();
+
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/BEFORE" }));
+
+            CardSnapshot after = Card("after", "DEF/AFTER", null, 1,
+                CardZone.Outside, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1, outside: Zone(after)), UAPhase.Draw,
+                new PlayerId(1)));
+            yield return null;
+
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.EqualTo("Opponent:graveyard"));
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/AFTER" }));
+            Button close = GetField<Button>(modal, "cancelButton");
+            Assert.That(close.interactable, Is.True);
+            close.onClick.Invoke();
+            Assert.That(modal.gameObject.activeSelf, Is.False);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator OpponentRemoveAreaCloseSurvivesRemoteEffectResolution()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            GameObject canvas = Track(new GameObject("opponent-effect-canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Component panel = CreateZonePanel("Opponent", modal,
+                out _, out Button removed);
+            SetField(fixture.Presenter, "opponentZonePanel",
+                (IUAAuthoritativeZonePanelView)panel);
+            CardSnapshot before = Card("removed-before", "DEF/REMOVED-BEFORE",
+                null, 0, CardZone.Removed, 0);
+            EffectSessionSnapshot effect = CreateCardSession("remote-effect",
+                EffectSessionKind.Generic, new EffectSessionCandidateSnapshot(
+                    "remote-token", "DEF/TARGET", "Target"));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, removed: Zone(before)), Player(1), UAPhase.Main,
+                new PlayerId(0), effectSession: effect));
+            removed.onClick.Invoke();
+
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/REMOVED-BEFORE" }));
+
+            CardSnapshot after = Card("removed-after", "DEF/REMOVED-AFTER",
+                null, 0, CardZone.Removed, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, removed: Zone(after)), Player(1), UAPhase.Main,
+                new PlayerId(0)));
+            yield return null;
+
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.EqualTo("Opponent:removed"));
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/REMOVED-AFTER" }));
+            Button close = GetField<Button>(modal, "cancelButton");
+            Assert.That(close.interactable, Is.True);
+            close.onClick.Invoke();
+            Assert.That(modal.gameObject.activeSelf, Is.False);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator ActivatableGraveyardUsesGoldSelectionAndConfirmCommand()
         {
             GameObject canvas = Track(new GameObject("sideline-canvas",
@@ -5614,6 +5708,24 @@ namespace FYP.UA.Networking.Tests
             SetField(optionPrefab, "unresolvedCardBack", cardBack);
             SetField(modal, "optionPrefab", optionPrefab);
             return modal;
+        }
+
+        private Component CreateZonePanel(string panelKey, Component modal,
+            out Button graveyard, out Button removed)
+        {
+            GameObject root = Track(new GameObject(panelKey + " Zone Panel"));
+            Type panelType = Type.GetType(
+                "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
+            Component panel = root.AddComponent(panelType);
+            graveyard = ButtonChild(root, "Graveyard");
+            removed = ButtonChild(root, "Removed");
+            SetField(panel, "panelKey", panelKey);
+            SetField(panel, "modalUI", modal);
+            SetField(panel, "graveyardButton", graveyard);
+            SetField(panel, "removeAreaButton", removed);
+            panelType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(panel, null);
+            return panel;
         }
 
         private void EnsureCardDefinitions(params string[] definitionIds)

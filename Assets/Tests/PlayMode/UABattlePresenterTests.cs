@@ -4168,6 +4168,42 @@ namespace FYP.UA.Networking.Tests
             Assert.That(root.activeSelf, Is.False);
         }
 
+        [TestCase("Player:graveyard")]
+        [TestCase("Player:removed")]
+        [TestCase("field:under-cards")]
+        public void SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked(
+            string viewerKey)
+        {
+            Component modal = CreateDefinitionViewer(Track(new GameObject(
+                "shared-viewer-canvas", typeof(RectTransform))).transform);
+            Type modalType = modal.GetType();
+            modalType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            var cards = new[]
+            {
+                new UAPublicZoneCardView("instance", "DEF/CARD", true)
+            };
+
+            modalType.GetMethod("OpenDefinitionSelectionViewer").Invoke(modal,
+                new object[]
+                {
+                    viewerKey,
+                    "Viewer",
+                    cards,
+                    new Action<string>(_ => { })
+                });
+            modalType.GetMethod("SetAuthoritativeInteractionEnabled").Invoke(
+                modal, new object[] { false });
+
+            Button close = GetField<Button>(modal, "cancelButton");
+            Assert.That(close.interactable, Is.True,
+                "Viewer dismissal is local and must not be command-gated.");
+            close.onClick.Invoke();
+            Assert.That(modal.gameObject.activeSelf, Is.False);
+            Assert.That(modalType.GetProperty("CurrentViewerKey").GetValue(modal),
+                Is.Null);
+        }
+
         [Test]
         public void SelectionModalButtonsStaySingleLineAndSizeToTheirLabels()
         {

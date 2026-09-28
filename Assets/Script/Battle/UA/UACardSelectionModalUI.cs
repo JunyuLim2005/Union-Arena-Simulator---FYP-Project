@@ -427,8 +427,8 @@ public class UACardSelectionModalUI : MonoBehaviour
         }
         if (cancelButton != null)
         {
-            cancelButton.interactable = enabled &&
-                authoritativeRequest.AllowCancel;
+            cancelButton.interactable = CurrentViewerKey != null ||
+                enabled && authoritativeRequest.AllowCancel;
         }
         foreach (UACardSelectionOptionUI option in optionUIs)
         {

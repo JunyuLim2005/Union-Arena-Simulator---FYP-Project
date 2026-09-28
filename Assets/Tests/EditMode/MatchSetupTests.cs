@@ -128,6 +128,27 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void RedrawDrawsReplacementBeforeReturningRejectedHand()
+        {
+            MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
+            string[] rejected = state.Player(0).Hand
+                .Select(card => card.InstanceId)
+                .ToArray();
+
+            Assert.That(MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(0), true).Accepted, Is.True);
+
+            string[] replacement = state.Player(0).Hand
+                .Select(card => card.InstanceId)
+                .ToArray();
+            Assert.That(replacement.Intersect(rejected), Is.Empty,
+                "Rejected cards cannot be drawn back into the replacement hand.");
+            Assert.That(state.Player(0).Deck.Select(card => card.InstanceId),
+                Is.SupersetOf(rejected),
+                "Every rejected card returns to the deck after replacements are drawn.");
+        }
+
+        [Test]
         public void RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand()
         {
             MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);

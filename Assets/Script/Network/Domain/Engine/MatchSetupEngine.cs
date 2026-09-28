@@ -154,15 +154,19 @@ namespace FYP.UA.MatchCore
             MatchState state,
             PlayerMatchState player)
         {
-            foreach (CardState card in player.Hand)
+            var rejected = new List<CardState>(player.Hand);
+            player.Hand.Clear();
+
+            DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
+
+            foreach (CardState card in rejected)
             {
                 card.Zone = CardZone.Deck;
+                card.Slot = -1;
                 player.Deck.Add(card);
             }
 
-            player.Hand.Clear();
             Shuffle(state, player.Deck);
-            DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
         }
 
         private static void Shuffle(MatchState state, IList<CardState> cards)

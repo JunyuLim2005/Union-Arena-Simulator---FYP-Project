@@ -4405,7 +4405,7 @@ namespace FYP.UA.Networking.Tests
             CardSnapshot after = Card("after", "DEF/AFTER", null, 1,
                 CardZone.Outside, 0);
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
-                Player(1, outside: Zone(after)), UAPhase.Draw,
+                Player(1, outside: Zone(after)), UAPhase.Move,
                 new PlayerId(1)));
             yield return null;
 
@@ -4432,6 +4432,16 @@ namespace FYP.UA.Networking.Tests
             Component modal = CreateDefinitionViewer(canvas.transform);
             modal.GetType().GetMethod("Awake", BindingFlags.Instance |
                 BindingFlags.NonPublic).Invoke(modal, null);
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            Component selectionAdapter = modal.gameObject.AddComponent(
+                adapterType);
+            SetField(selectionAdapter, "modalUI", modal);
+            UAEffectSessionPresenter effectPresenter = fixture.Presenter
+                .gameObject.AddComponent<UAEffectSessionPresenter>();
+            SetField(effectPresenter, "cardSelectionView", selectionAdapter);
+            SetField(fixture.Presenter, "effectSessionPresenter",
+                effectPresenter);
             Component panel = CreateZonePanel("Opponent", modal,
                 out _, out Button removed);
             SetField(fixture.Presenter, "opponentZonePanel",
@@ -4446,9 +4456,12 @@ namespace FYP.UA.Networking.Tests
                 Player(0, removed: Zone(before)), Player(1), UAPhase.Main,
                 new PlayerId(0), effectSession: effect));
             removed.onClick.Invoke();
+            effectPresenter.SetInteractionEnabled(false);
 
             Assert.That(ViewerDefinitionIds(modal),
                 Is.EqualTo(new[] { "DEF/REMOVED-BEFORE" }));
+            Button close = GetField<Button>(modal, "cancelButton");
+            Assert.That(close.interactable, Is.True);
 
             CardSnapshot after = Card("removed-after", "DEF/REMOVED-AFTER",
                 null, 0, CardZone.Removed, 0);
@@ -4462,7 +4475,6 @@ namespace FYP.UA.Networking.Tests
                 .GetValue(modal), Is.EqualTo("Opponent:removed"));
             Assert.That(ViewerDefinitionIds(modal),
                 Is.EqualTo(new[] { "DEF/REMOVED-AFTER" }));
-            Button close = GetField<Button>(modal, "cancelButton");
             Assert.That(close.interactable, Is.True);
             close.onClick.Invoke();
             Assert.That(modal.gameObject.activeSelf, Is.False);

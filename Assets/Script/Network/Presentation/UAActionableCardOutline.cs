@@ -11,7 +11,7 @@ public enum ActionableOutlineState
 public sealed class UAActionableCardOutline : MonoBehaviour
 {
     private static readonly Color PlayableBlue =
-        new Color32(40, 150, 255, 255);
+        new Color32(0, 200, 255, 255);
     private static readonly Color ActivatableGold =
         new Color32(255, 196, 64, 255);
     private static readonly Vector2 EffectDistance = new Vector2(5f, -5f);

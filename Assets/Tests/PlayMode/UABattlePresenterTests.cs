@@ -512,6 +512,8 @@ namespace FYP.UA.Networking.Tests
             UseGraphicCardPrefab(fixture.Presenter);
             CardSnapshot hand = Card("hand-action", "DEF/HAND", null, 0,
                 CardZone.Hand, 0);
+            CardSnapshot idleHand = Card("hand-idle", "DEF/IDLE", null, 0,
+                CardZone.Hand, 1);
             CardSnapshot front = Card("front-action", "DEF/FRONT", null, 0,
                 CardZone.FrontLine, 0);
             CardSnapshot energy = Card("energy-action", "DEF/ENERGY", null,
@@ -520,7 +522,7 @@ namespace FYP.UA.Networking.Tests
                 1, CardZone.FrontLine, 0);
 
             fixture.Presenter.ApplySnapshot(Snapshot(1,
-                Player(0, hand: Zone(hand), front: Zone(front),
+                Player(0, hand: Zone(hand, idleHand), front: Zone(front),
                     energy: Zone(energy)),
                 Player(1, front: Zone(opponent)),
                 playableHand: new[] { "hand-action" },
@@ -532,7 +534,7 @@ namespace FYP.UA.Networking.Tests
             Outline originalOutline = handFace.GetComponent<Outline>();
             Assert.That(originalOutline, Is.Not.Null);
             fixture.Presenter.ApplySnapshot(Snapshot(2,
-                Player(0, hand: Zone(hand), front: Zone(front),
+                Player(0, hand: Zone(hand, idleHand), front: Zone(front),
                     energy: Zone(energy)),
                 Player(1, front: Zone(opponent)),
                 playableHand: new[] { "hand-action" },
@@ -545,7 +547,8 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new[] { originalOutline }));
 
             AssertActionableOutline(fixture.PlayerHand, "hand-action",
-                new Color32(40, 150, 255, 255));
+                new Color32(0, 200, 255, 255));
+            AssertNoEnabledOutline(fixture.PlayerHand, "hand-idle");
             AssertActionableOutline(fixture.PlayerFront, "front-action",
                 new Color32(255, 196, 64, 255));
             AssertActionableOutline(fixture.PlayerEnergy, "energy-action",

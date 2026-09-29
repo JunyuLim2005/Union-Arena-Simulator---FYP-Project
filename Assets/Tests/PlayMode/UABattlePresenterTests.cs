@@ -528,11 +528,11 @@ namespace FYP.UA.Networking.Tests
                 playableHand: new[] { "hand-action" },
                 activatableMain: new[] { "front-action", "energy-action",
                     "opponent-action" }));
-            Transform handFace = ActionableFace(FindPresented(fixture.PlayerHand,
-                "hand-action"));
-            Assert.That(handFace, Is.Not.Null);
-            Outline originalOutline = handFace.GetComponent<Outline>();
-            Assert.That(originalOutline, Is.Not.Null);
+            Transform handVisual = FindPresented(fixture.PlayerHand,
+                "hand-action");
+            Image originalBorder = handVisual.Find("ActionableOutline")
+                ?.GetComponent<Image>();
+            Assert.That(originalBorder, Is.Not.Null);
             fixture.Presenter.ApplySnapshot(Snapshot(2,
                 Player(0, hand: Zone(hand, idleHand), front: Zone(front),
                     energy: Zone(energy)),
@@ -540,11 +540,11 @@ namespace FYP.UA.Networking.Tests
                 playableHand: new[] { "hand-action" },
                 activatableMain: new[] { "front-action", "energy-action",
                     "opponent-action" }));
-            Transform reconciledFace = ActionableFace(FindPresented(
-                fixture.PlayerHand, "hand-action"));
-            Assert.That(reconciledFace, Is.SameAs(handFace));
-            Assert.That(reconciledFace.GetComponents<Outline>(),
-                Is.EqualTo(new[] { originalOutline }));
+            Transform reconciledVisual = FindPresented(fixture.PlayerHand,
+                "hand-action");
+            Assert.That(reconciledVisual, Is.SameAs(handVisual));
+            Assert.That(reconciledVisual.Find("ActionableOutline")
+                ?.GetComponent<Image>(), Is.SameAs(originalBorder));
 
             AssertActionableOutline(fixture.PlayerHand, "hand-action",
                 new Color32(0, 200, 255, 255));
@@ -6003,13 +6003,11 @@ namespace FYP.UA.Networking.Tests
             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
         }
 
-        private static Transform ActionableFace(Transform visual) =>
-            visual?.Find("Front") ?? visual?.Find("Image");
-
         private static bool EnabledOutline(Transform visual)
         {
-            Outline outline = ActionableFace(visual)?.GetComponent<Outline>();
-            return outline != null && outline.enabled;
+            Image border = visual?.Find("ActionableOutline")
+                ?.GetComponent<Image>();
+            return border != null && border.enabled;
         }
 
         private static void AssertActionableOutline(Transform root,
@@ -6017,16 +6015,21 @@ namespace FYP.UA.Networking.Tests
         {
             Transform visual = FindPresented(root, key);
             Assert.That(visual, Is.Not.Null);
-            Assert.That(visual.Find("ActionableOutline"), Is.Null,
-                "Actionable visuals use the same face Outline design as Sideline.");
-            Transform face = ActionableFace(visual);
-            Assert.That(face, Is.Not.Null);
-            Outline[] outlines = face.GetComponents<Outline>();
-            Assert.That(outlines, Has.Length.EqualTo(1));
-            Assert.That(outlines[0].enabled, Is.True);
-            Assert.That(outlines[0].effectColor, Is.EqualTo(expectedColor));
-            Assert.That(outlines[0].effectDistance,
-                Is.EqualTo(new Vector2(5f, -5f)));
+            Transform borderTransform = visual.Find("ActionableOutline");
+            Assert.That(borderTransform, Is.Not.Null);
+            Image border = borderTransform.GetComponent<Image>();
+            Assert.That(border, Is.Not.Null);
+            Assert.That(border.enabled, Is.True);
+            Assert.That(border.color, Is.EqualTo(expectedColor));
+            Assert.That(border.raycastTarget, Is.False);
+            Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
+            RectTransform rect = (RectTransform)borderTransform;
+            Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(rect.offsetMin,
+                Is.EqualTo(new Vector2(-5f, -5f)));
+            Assert.That(rect.offsetMax,
+                Is.EqualTo(new Vector2(5f, 5f)));
         }
 
         private static void AssertNoEnabledOutline(Transform root, string key)

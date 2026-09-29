@@ -4183,6 +4183,8 @@ namespace FYP.UA.Networking.Tests
 
         [TestCase("Player:graveyard")]
         [TestCase("Player:removed")]
+        [TestCase("Opponent:graveyard")]
+        [TestCase("Opponent:removed")]
         [TestCase("field:under-cards")]
         public void SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked(
             string viewerKey)
@@ -4377,6 +4379,63 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator LocalSidelineCloseSurvivesOpponentDecisionRefresh()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject canvas = Track(new GameObject("local-decision-canvas",
+                typeof(RectTransform)));
+            Component modal = CreateDefinitionViewer(canvas.transform);
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(modal, null);
+            Component panel = CreateZonePanel("Player", modal,
+                out Button graveyard, out _);
+            SetField(fixture.Presenter, "localZonePanel",
+                (IUAAuthoritativeZonePanelView)panel);
+            CardSnapshot before = Card("local-before", "DEF/LOCAL-BEFORE",
+                null, 0, CardZone.Outside, 0);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(before)), Player(1), UAPhase.Draw,
+                new PlayerId(1), decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(1))));
+            graveyard.onClick.Invoke();
+
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.EqualTo("Player:graveyard"));
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/LOCAL-BEFORE" }));
+
+            CardSnapshot after = Card("local-after", "DEF/LOCAL-AFTER",
+                null, 0, CardZone.Outside, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, outside: Zone(after)), Player(1), UAPhase.Main,
+                new PlayerId(0),
+                activatableMain: new[] { after.InstanceId }));
+            yield return null;
+
+            Assert.That(modal.gameObject.activeSelf, Is.True);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.EqualTo("Player:graveyard"));
+            Assert.That(ViewerDefinitionIds(modal),
+                Is.EqualTo(new[] { "DEF/LOCAL-AFTER" }));
+            Button close = GetField<Button>(modal, "cancelButton");
+            Assert.That(close.interactable, Is.True);
+            close.onClick.Invoke();
+            Assert.That(modal.gameObject.activeSelf, Is.False);
+            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(modal), Is.Null);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, outside: Zone(after)), Player(1), UAPhase.Main,
+                new PlayerId(0),
+                activatableMain: new[] { after.InstanceId }));
+            yield return null;
+            Assert.That(modal.gameObject.activeSelf, Is.False,
+                "A dismissed viewer must not reopen on a later snapshot.");
+        }
+
+        [UnityTest]
         public IEnumerator OpponentSidelineCloseSurvivesApDrawDecisionRefresh()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -4385,6 +4444,21 @@ namespace FYP.UA.Networking.Tests
             Component modal = CreateDefinitionViewer(canvas.transform);
             modal.GetType().GetMethod("Awake", BindingFlags.Instance |
                 BindingFlags.NonPublic).Invoke(modal, null);
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            Component selectionAdapter = modal.gameObject.AddComponent(
+                adapterType);
+            SetField(selectionAdapter, "modalUI", modal);
+            UAEffectSessionPresenter effectPresenter = fixture.Presenter
+                .gameObject.AddComponent<UAEffectSessionPresenter>();
+            SetField(effectPresenter, "cardSelectionView", selectionAdapter);
+            SetField(effectPresenter, "sessionRoot", modal.gameObject);
+            SetField(effectPresenter, "submitButton",
+                GetField<Button>(modal, "confirmButton"));
+            SetField(effectPresenter, "cancelButton",
+                GetField<Button>(modal, "cancelButton"));
+            SetField(fixture.Presenter, "effectSessionPresenter",
+                effectPresenter);
             Component panel = CreateZonePanel("Opponent", modal,
                 out Button graveyard, out _);
             SetField(fixture.Presenter, "opponentZonePanel",
@@ -4407,6 +4481,7 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
                 Player(1, outside: Zone(after)), UAPhase.Move,
                 new PlayerId(1)));
+            effectPresenter.SetInteractionEnabled(true);
             yield return null;
 
             Assert.That(modal.gameObject.activeSelf, Is.True);

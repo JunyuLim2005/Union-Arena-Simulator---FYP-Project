@@ -102,10 +102,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             ClearRaidWizard();
         selectedTokens.Clear();
         if (sessionRoot != null)
-            sessionRoot.SetActive(currentSession != null &&
-                !IsRaidTriggerSession() &&
-                !UsesOptionSelectionView() && !UsesCardSelectionView() &&
-                !UsesRaidTriggerWizard() && !UsesAttackEndDialog());
+            sessionRoot.SetActive(UsesInlineSelectionView());
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
@@ -503,6 +500,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private bool UsesAttackEndDialog() => currentSession != null &&
         currentSession.RuleId == AttackEndActivationRule;
+
+    private bool UsesInlineSelectionView() => currentSession != null &&
+        !IsRaidTriggerSession() && !UsesOptionSelectionView() &&
+        !UsesCardSelectionView() && !UsesRaidTriggerWizard() &&
+        !UsesAttackEndDialog();
 
     private void ClearRaidWizard()
     {
@@ -1151,6 +1153,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private void UpdateButtonState()
     {
+        if (!UsesInlineSelectionView())
+            return;
         if (submitButton != null)
             submitButton.interactable = interactionEnabled &&
                 CanSubmitSelection();

@@ -156,3 +156,10 @@ Protected state: preserve and never stage Assets/Scenes/UA/UA Network Bootstrap.
 Task 1: complete (commit dc839eda..8161064c, TDD RED 406/414 with expected actionable-outline failures, GREEN Networking PlayMode 414/414, task review approved 0 Critical/0 Important/0 Minor)
 Task 2: complete (verification-only at 8161064c, fresh Networking PlayMode 414/414, committed diff check clean, task review approved 0 Critical/0 Important/0 Minor)
 
+Plan: docs/superpowers/plans/2026-09-29-solid-actionable-card-border.md
+Mode: in-place on panel-update, explicitly selected subagent-driven development
+Protected state: preserve and never stage .plastic files, TestResults-PlayMode.xml, and unrelated generated or user files
+Task 1: complete (commit bdb8e188, TDD RED confirmed actionable-border failures, GREEN Networking PlayMode 423/423, task review static spec and quality approved with verification gap subsequently closed by fresh user run)
+Task 2: complete (verification-only at bdb8e188, fresh Networking PlayMode 423/423, linker files restored, committed diff check clean, task review approved)
+Final review: ready to merge at bdb8e188; 0 Critical / 0 Important / 1 deferred Minor (outdated UABattlePresenter Graphic Outline comment); fresh Networking PlayMode 423/423.
+

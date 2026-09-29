@@ -1,110 +1,165 @@
-### Task 1: Add the official restriction policy to MatchCore
+### Task 1: Render an independent solid frame
 
 **Files:**
-- Create: `Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs`
-- Create: `Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs`
-- Modify: `Assets/Script/Network/Domain/Decks/DeckValidator.cs`
-- Modify: `Assets/Tests/EditMode/EvaRedDeckValidationTests.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:509-557,6009-6037`
+- Modify: `Assets/Script/Network/Presentation/UAActionableCardOutline.cs:10-46`
 
 **Interfaces:**
-- Produces: `CardUsageRestrictionPolicy(IReadOnlyDictionary<string, int> maxCopiesByCardNumber)`.
-- Produces: `int CardUsageRestrictionPolicy.GetMaxCopies(string cardId)`.
-- Produces: `DeckRestrictionViolation(string cardNumber, int actualCopies, int maxCopies)`.
-- Changes: `DeckValidator.Validate(ids, catalog, CardUsageRestrictionPolicy restrictions = null)`.
-- Changes: `DeckValidationResult.RestrictionViolations` and `DeckValidationError.RestrictedCardLimitExceeded`.
+- Consumes: `UAActionableCardOutline.SetState(ActionableOutlineState state)` and the existing `Front` or `Image` face lookup.
+- Produces: one child `Image` named `ActionableOutline`, enabled and colored for actionable states and disabled for `None`.
 
-- [ ] **Step 1: Write failing restriction-policy tests**
+- [ ] **Step 1: Change the PlayMode test to require a reusable solid child frame**
+
+In `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally`, replace the face `Outline` reuse assertions with child-frame reuse assertions:
 
 ```csharp
-[Test]
-public void ParallelPrintingsShareOfficialRestrictionCap()
+Transform handVisual = FindPresented(fixture.PlayerHand, "hand-action");
+Image originalBorder = handVisual.Find("ActionableOutline")
+    ?.GetComponent<Image>();
+Assert.That(originalBorder, Is.Not.Null);
+fixture.Presenter.ApplySnapshot(Snapshot(2,
+    Player(0, hand: Zone(hand, idleHand), front: Zone(front),
+        energy: Zone(energy)),
+    Player(1, front: Zone(opponent)),
+    playableHand: new[] { "hand-action" },
+    activatableMain: new[] { "front-action", "energy-action",
+        "opponent-action" }));
+Transform reconciledVisual = FindPresented(fixture.PlayerHand,
+    "hand-action");
+Assert.That(reconciledVisual, Is.SameAs(handVisual));
+Assert.That(reconciledVisual.Find("ActionableOutline")
+    ?.GetComponent<Image>(), Is.SameAs(originalBorder));
+```
+
+Replace the actionable helpers with:
+
+```csharp
+private static bool EnabledOutline(Transform visual)
 {
-    var fixture = EvaRedFixture.CreateDeck();
-    var cards = fixture.CardIds.ToList();
-    cards[0] = "UA44BT/EVA-1-051";
-    cards[1] = "UA44BT/EVA-1-051★";
-    var catalog = new Dictionary<string, CardDefinition>(fixture.Catalog)
-    {
-        ["UA44BT/EVA-1-051"] = fixture.Catalog.Values.First(),
-        ["UA44BT/EVA-1-051★"] = fixture.Catalog.Values.First()
-    };
-    var policy = new CardUsageRestrictionPolicy(
-        new Dictionary<string, int> { ["UA44BT/EVA-1-051"] = 1 });
-
-    DeckValidationResult result = DeckValidator.Validate(cards, catalog, policy);
-
-    Assert.That(result.Errors,
-        Does.Contain(DeckValidationError.RestrictedCardLimitExceeded));
-    Assert.That(result.RestrictionViolations.Single().CardNumber,
-        Is.EqualTo("UA44BT/EVA-1-051"));
-    Assert.That(result.RestrictionViolations.Single().ActualCopies, Is.EqualTo(2));
-    Assert.That(result.RestrictionViolations.Single().MaxCopies, Is.EqualTo(1));
+    Image border = visual?.Find("ActionableOutline")
+        ?.GetComponent<Image>();
+    return border != null && border.enabled;
 }
 
-[TestCase("UA44BT/EVA-1-041", 2)]
-[TestCase("EX08BT/SAO-2-029", 4)]
-public void PolicyReturnsCurrentOfficialCap(string cardNumber, int expected)
+private static void AssertActionableOutline(Transform root,
+    string key, Color expectedColor)
 {
-    var policy = CurrentRestrictionFixture.Create();
-    Assert.That(policy.GetMaxCopies(cardNumber), Is.EqualTo(expected));
+    Transform visual = FindPresented(root, key);
+    Assert.That(visual, Is.Not.Null);
+    Transform borderTransform = visual.Find("ActionableOutline");
+    Assert.That(borderTransform, Is.Not.Null);
+    Image border = borderTransform.GetComponent<Image>();
+    Assert.That(border, Is.Not.Null);
+    Assert.That(border.enabled, Is.True);
+    Assert.That(border.color, Is.EqualTo(expectedColor));
+    Assert.That(border.raycastTarget, Is.False);
+    Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
+    RectTransform rect = (RectTransform)borderTransform;
+    Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
+    Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
+    Assert.That(rect.offsetMin, Is.EqualTo(new Vector2(-5f, -5f)));
+    Assert.That(rect.offsetMax, Is.EqualTo(new Vector2(5f, 5f)));
 }
 ```
 
-- [ ] **Step 2: Run the focused EditMode tests and confirm RED**
+- [ ] **Step 2: Run the changed test assembly and verify RED**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
-Expected: compilation/test failure because `CardUsageRestrictionPolicy`, `RestrictionViolations`, and `RestrictedCardLimitExceeded` do not exist.
+Expected: `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally` fails because the current implementation does not create `ActionableOutline`.
 
-- [ ] **Step 3: Implement the minimal policy and validator integration**
+- [ ] **Step 3: Replace the face outline with the minimum solid-frame implementation**
+
+Replace the body of `UAActionableCardOutline` with:
 
 ```csharp
-public sealed class CardUsageRestrictionPolicy
+public sealed class UAActionableCardOutline : MonoBehaviour
 {
-    private readonly IReadOnlyDictionary<string, int> limits;
+    private const string BorderName = "ActionableOutline";
+    private static readonly Color PlayableBlue =
+        new Color32(0, 200, 255, 255);
+    private static readonly Color ActivatableGold =
+        new Color32(255, 196, 64, 255);
+    private static readonly Vector2 BorderInset = new Vector2(5f, 5f);
+    private Image ownedBorder;
 
-    public CardUsageRestrictionPolicy(
-        IReadOnlyDictionary<string, int> maxCopiesByCardNumber)
+    public void SetState(ActionableOutlineState state)
     {
-        if (maxCopiesByCardNumber == null)
-            throw new ArgumentNullException(nameof(maxCopiesByCardNumber));
-        var normalized = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var item in maxCopiesByCardNumber)
+        Transform face = transform.Find("Front") ?? transform.Find("Image");
+        if (face == null || face.GetComponent<Graphic>() == null)
         {
-            string cardNumber = CardNumber.Normalize(item.Key);
-            if (string.IsNullOrWhiteSpace(cardNumber) || item.Value < 0 ||
-                item.Value > 4 || normalized.ContainsKey(cardNumber))
-                throw new ArgumentException("Invalid restriction policy.");
-            normalized.Add(cardNumber, item.Value);
+            if (ownedBorder != null)
+                ownedBorder.enabled = false;
+            return;
         }
-        limits = new ReadOnlyDictionary<string, int>(normalized);
+
+        if (state == ActionableOutlineState.None)
+        {
+            if (ownedBorder != null)
+                ownedBorder.enabled = false;
+            return;
+        }
+
+        EnsureBorder();
+        ownedBorder.color = state == ActionableOutlineState.Playable
+            ? PlayableBlue
+            : ActivatableGold;
+        ownedBorder.enabled = true;
     }
 
-    public int GetMaxCopies(string cardId) =>
-        limits.TryGetValue(CardNumber.Normalize(cardId), out int limit)
-            ? limit
-            : 4;
+    private void EnsureBorder()
+    {
+        if (ownedBorder != null)
+            return;
+
+        Transform existing = transform.Find(BorderName);
+        if (existing != null)
+            ownedBorder = existing.GetComponent<Image>();
+        if (ownedBorder == null)
+        {
+            var border = new GameObject(BorderName, typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            border.transform.SetParent(transform, false);
+            ownedBorder = border.GetComponent<Image>();
+        }
+
+        RectTransform rect = (RectTransform)ownedBorder.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = -BorderInset;
+        rect.offsetMax = BorderInset;
+        rect.SetAsFirstSibling();
+        ownedBorder.raycastTarget = false;
+    }
 }
 ```
 
-In `DeckValidator.Validate`, group once by normalized Card number, retain the existing ordinary four-copy check, and add a `DeckRestrictionViolation` whenever `group.Count() > restrictions.GetMaxCopies(group.Key)`. Passing `null` uses an empty policy and preserves existing callers.
+- [ ] **Step 4: Run the networking PlayMode assembly and verify GREEN**
 
-- [ ] **Step 4: Run MatchCore tests and confirm GREEN**
+Run the command from Step 2 again.
 
-Run the Step 2 command.
+Expected: `Unity PlayMode tests passed: 423` or a larger passing count, with zero failures.
 
-Expected: all `FYP.UA.MatchCore.Tests` tests pass with zero failures.
+- [ ] **Step 5: Verify the implementation boundary**
 
-- [ ] **Step 5: Commit the domain rule**
+Run:
 
 ```powershell
-git add -- 'Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs' 'Assets/Script/Network/Domain/Decks/DeckValidator.cs' 'Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs' 'Assets/Tests/EditMode/EvaRedDeckValidationTests.cs'
-git commit -m "feat: enforce official card usage limits"
+rg -n "ActionableOutline|BorderInset|PlayableBlue|ActivatableGold|effectDistance" 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git diff --check
+git diff -- 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
 ```
 
----
+Expected: production code creates only the solid child `Image`; existing presenter state logic is absent from the diff; no whitespace errors exist.
+
+- [ ] **Step 6: Commit only production and test changes**
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m "style: render solid actionable card borders"
+```
 

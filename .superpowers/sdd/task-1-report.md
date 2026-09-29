@@ -1,101 +1,34 @@
-# Task 1 report: official card usage restriction policy
+# Task 1 report: Render an independent solid frame
 
-## Status
+Status: DONE_WITH_CONCERNS
 
-Implemented the normalized, offline card-number restriction policy and integrated
-it with `DeckValidator` while preserving the existing four-copy validation and
-two-argument callers.
+## Implementation
 
-The current official fixture covers the six restrictions recorded in
-`docs/research/2026-09-16-union-arena-card-usage-restrictions.md`:
-
-- `UA44BT/EVA-1-051`: 1
-- `UA44BT/EVA-1-063`: 1
-- `UA44BT/EVA-1-004`: 1
-- `UA44BT/EVA-1-041`: 2
-- `UA01BT/CGH-1-083`: 1
-- `UA34BT/CGD-1-070`: 1
-
-`EX08BT/SAO-2-029` is intentionally absent and therefore has the default cap
-of 4 after its official restriction was lifted.
+- Replaced the face `Outline` component with a reusable child `Image` named `ActionableOutline`.
+- The frame spans the visual with 5-pixel outward offsets, sits at sibling index zero, does not receive raycasts, and uses the required blue/gold colors. `None` or a missing graphic face disables the owned frame.
+- Reasserted sibling index zero when reusing the frame. Presenter reconciliation brings its marker children forward between snapshots, so the frame must restore its required ordering when it is re-enabled.
+- Updated the PlayMode assertions to verify frame geometry, color, raycast behavior, and reuse across snapshot reconciliation.
 
 ## TDD evidence
 
-### RED
+- RED: the protected `TestResults-PlayMode.xml` currently records 423 total, 422 passed, and 1 failed. The failed case is `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally`, at the assertion that expects `ActionableOutline` before production code creates it. The task handoff described an earlier RED count of 415 passed / 8 failures; that count does not match the current artifact.
+- The first candidate implementation then failed a fresh PlayMode result at the first-child assertion: expected sibling index 0, got 2. Presenter reconciliation moves marker children to the front after the first snapshot; the reused frame previously did not restore its position. This was fixed by restoring the frame's sibling index in `EnsureBorder` on reuse.
+- GREEN: not verified after the fix. The prescribed script removes and overwrites `TestResults-PlayMode.xml`, which was explicitly protected, so focused and full assembly runs used temporary result paths under `%TEMP%\FYP-task1-playmode-verification`. Both Unity attempts hit LicensingClient IPC refusal, timed out waiting for `LicenseClient-Inori`, reported licensing initialization failure, and produced no result files. The full-run Unity process was stopped after the licensing failure.
 
-Exact required command:
+## Verification and self-review
 
-```powershell
-& '.\\Tools\\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
-```
-
-Result: exit code 1 as expected. Unity compiled the new tests and failed with
-the missing production API:
-
-```text
-Assets\\Tests\\EditMode\\CardUsageRestrictionPolicyTests.cs(20,23): error CS0246:
-The type or namespace name 'CardUsageRestrictionPolicy' could not be found
-```
-
-The remaining missing `DeckValidator` members were hidden by the first compile
-error, as expected for this test-first checkpoint.
-
-### GREEN
-
-Exact required command:
-
-```powershell
-& '.\\Tools\\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
-```
-
-Result:
-
-```text
-Unity EditMode tests passed: 394
-```
-
-The generated `TestResults-EditMode.xml` reports total 394, passed 394,
-failed 0, skipped 0. `git diff --check` passed for all Task 1 source/test
-changes.
+- `rg` boundary check: the component creates only the solid child frame; no `Outline` or `effectDistance` implementation remains in the component.
+- `git diff --check`: passed (Git emitted line-ending warnings for unrelated files).
+- Reviewed the diff against the brief. Existing presenter state logic is untouched, and only the two requested Task 1 source/test files are included in the implementation commit.
 
 ## Files changed
 
-- `Assets/Script/Network/Domain/Decks/CardUsageRestrictionPolicy.cs`
-  - Adds `CardUsageRestrictionPolicy` with normalized keys, default maximum 4,
-    explicit bounds 0..4, duplicate-normalized-key rejection, and a defensive
-    read-only copy.
-  - Adds immutable `DeckRestrictionViolation`.
-- `Assets/Script/Network/Domain/Decks/DeckValidator.cs`
-  - Adds the optional policy parameter, restriction error and violation list.
-  - Groups normalized card numbers once, retains the ordinary four-copy error,
-    and records every effective-cap violation deterministically.
-- `Assets/Tests/EditMode/CardUsageRestrictionPolicyTests.cs`
-  - Covers the current 041 cap and the restored default 029 cap.
-- `Assets/Tests/EditMode/EvaRedDeckValidationTests.cs`
-  - Covers parallel printings sharing the explicit 051 restriction cap.
-- Unity-generated `.meta` files for the two new scripts are included with the
-  corresponding Task 1 assets.
+- `Assets/Script/Network/Presentation/UAActionableCardOutline.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
 
-## Self-review
-
-- `CardNumber.Normalize` is the sole card-number normalization path, so base and
-  starred parallel printings share both ordinary and official caps.
-- Null policy construction at the validator boundary uses an empty policy,
-  whose unmatched/default cap is 4; existing two-argument calls remain valid.
-- Explicit policy values 0, 1, 2, 3, and 4 are accepted; negative and values
-  above 4 are rejected, as are blank and normalized-duplicate keys.
-- `RestrictionViolations` is exposed as a read-only list and the policy stores a
-  defensive read-only dictionary copy.
-- The production files use only BCL and MatchCore types; no Unity dependency or
-  new package was introduced.
-- Only Task 1 source/test assets are intended for the commit. Existing dirty
-  `.plastic`, card-catalog JSON, font, Recovery, `.superpowers`, `tmp`, and
-  audit files remain unstaged.
+The required report is saved at `.superpowers/sdd/task-1-report.md` and is not part of the implementation commit.
 
 ## Concerns
 
-- The repository runner has no test-filter parameter, so the exact required
-  command was used for both RED and GREEN and ran the complete MatchCore
-  EditMode assembly.
-- Unity also regenerated unrelated `FYP.slnx` and `TestResults-EditMode.xml`
-  workspace files; they remain unstaged and are not part of this task commit.
+- GREEN remains unverified because Unity could not initialize licensing. Do not treat this as a passing test run. The fixed code has not yet been rerun successfully.
+- The pre-existing RED evidence differs from the failure count in the handoff, as described above.

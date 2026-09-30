@@ -81,6 +81,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
     private UACombatAnimationController combatAnimation;
+    private UACombatPreparedSequence deferredTriggerSequence;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -130,6 +131,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void OnDisable()
     {
         combatAnimation?.CancelAll();
+        deferredTriggerSequence = null;
         fieldActionMenu?.Hide();
         if (extraDrawDialog != null)
             extraDrawDialog.Hide();
@@ -141,6 +143,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         HideEventLog();
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
         {
+            if (IsLifeTriggerSession(latestAcceptedSnapshot))
+            {
+                effectSessionPresenter?.ApplySnapshot(
+                    latestAcceptedSnapshot.PendingEffectSession,
+                    new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
+            }
             UpdateExtraDrawDialog(latestAcceptedSnapshot);
             RefreshPresentation();
         }
@@ -195,6 +203,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         recoveryInProgress = true;
         combatAnimation?.CancelAll();
+        deferredTriggerSequence = null;
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         extraDrawDialog?.Hide();
@@ -219,7 +228,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
+        {
             combatAnimation?.CancelAll();
+            deferredTriggerSequence = null;
+        }
         if (currentMatchId != null &&
             !string.Equals(currentMatchId, snapshot.MatchId,
                 StringComparison.Ordinal))
@@ -241,8 +253,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool startsLifeDamageAnimation =
             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
             preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
+        if (!IsLifeTriggerSession(snapshot))
+            deferredTriggerSequence = null;
         bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
-            (startsLifeDamageAnimation || combatAnimation?.IsPlaying == true);
+            (startsLifeDamageAnimation || deferredTriggerSequence != null);
+        if (startsLifeDamageAnimation && deferTriggerPanel)
+            deferredTriggerSequence = preparedAnimation;
 
         ClearActionableOutlines();
         RetireLegacyVisuals();
@@ -298,8 +314,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery)
         {
             combatAnimation?.Enqueue(preparedAnimation,
-                startsLifeDamageAnimation
-                    ? () => PresentDeferredTriggerPanel(snapshot.MatchId)
+                startsLifeDamageAnimation && deferTriggerPanel
+                    ? () => PresentDeferredTriggerPanel(preparedAnimation)
                     : null);
         }
     }
@@ -309,10 +325,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         snapshot.PendingEffectSession?.RuleId ==
             nameof(EffectSessionKind.LifeTriggerOrder);
 
-    private void PresentDeferredTriggerPanel(string matchId)
+    private void PresentDeferredTriggerPanel(UACombatPreparedSequence sequence)
     {
-        if (recoveryInProgress || latestAcceptedSnapshot == null ||
-            !string.Equals(currentMatchId, matchId, StringComparison.Ordinal) ||
+        if (deferredTriggerSequence != sequence)
+            return;
+        deferredTriggerSequence = null;
+        if (recoveryInProgress || !isActiveAndEnabled ||
             !IsLifeTriggerSession(latestAcceptedSnapshot))
         {
             return;
@@ -326,6 +344,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ResetForNewMatch()
     {
         combatAnimation?.CancelAll();
+        deferredTriggerSequence = null;
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();

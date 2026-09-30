@@ -91,6 +91,80 @@ namespace FYP.UA.Networking.Tests
             Assert.That(cue.DefeatedKey, Is.EqualTo("instance:blocker"));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots(
+            int viewerSeat)
+        {
+            var attackerOwner = new PlayerId(0);
+            var defenderOwner = new PlayerId(1);
+            var state = new MatchState("double-block-evidence", 1,
+                new PlayerMatchState(attackerOwner),
+                new PlayerMatchState(defenderOwner))
+            {
+                Phase = UAPhase.Attack,
+                AttackStep = AttackStep.SelectingBlocker,
+                Revision = 1,
+                PendingAttack = new PendingAttackState(attackerOwner,
+                    defenderOwner, "attacker")
+            };
+            CardDefinition Definition(string id, int bp,
+                params Keyword[] keywords) => new CardDefinition(id,
+                    CardType.Character, bp, 0, EnergyRequirement.None,
+                    EnergyRequirement.None, string.Empty, string.Empty,
+                    TriggerKind.None, string.Empty, keywords);
+            state.Player(0).FrontLine.Add(new CardState("attacker",
+                Definition("TEST/ATTACKER", 1000), attackerOwner,
+                CardZone.FrontLine)
+                { Slot = 0, Orientation = CardOrientation.Rested });
+            for (int index = 0; index < 2; index++)
+            {
+                state.Player(1).FrontLine.Add(new CardState("blocker-" + index,
+                    Definition("TEST/DOUBLE", 4000, Keyword.DoubleBlock),
+                    defenderOwner, CardZone.FrontLine) { Slot = index });
+            }
+            state.Player(1).Life.Add(new CardState("reserved-life",
+                Definition("TEST/LIFE", 1000), defenderOwner, CardZone.Life)
+                { Slot = 0 });
+            state.PendingAttack.SetReservedLife(new[] { "reserved-life" });
+
+            MatchState otherBlockerState = state.DeepClone();
+            var viewer = new PlayerId(viewerSeat);
+            PlayerSnapshot before = PlayerSnapshotBuilder.Build(state, viewer);
+            string Json(object value) =>
+                Newtonsoft.Json.JsonConvert.SerializeObject(value);
+            Assert.That(Json(PlayerSnapshotBuilder.Build(otherBlockerState,
+                viewer)), Is.EqualTo(Json(before)));
+
+            var engine = new UAAttackEngine();
+            Assert.That(engine.DeclareBlock(state, defenderOwner, "blocker-0")
+                .Accepted, Is.True);
+            Assert.That(engine.DeclareBlock(otherBlockerState, defenderOwner,
+                "blocker-1").Accepted, Is.True);
+            state.Revision++;
+            otherBlockerState.Revision++;
+            PlayerSnapshot after = PlayerSnapshotBuilder.Build(state, viewer);
+            PlayerSnapshot otherAfter = PlayerSnapshotBuilder.Build(
+                otherBlockerState, viewer);
+
+            Assert.That(state.DoubleBlockUsedInstanceIds,
+                Is.EqualTo(new[] { "blocker-0" }));
+            Assert.That(otherBlockerState.DoubleBlockUsedInstanceIds,
+                Is.EqualTo(new[] { "blocker-1" }));
+            Assert.That(Json(after), Is.EqualTo(Json(otherAfter)),
+                "Different authoritative blockers produce identical public snapshots.");
+            Assert.That(Json(after.Players), Is.EqualTo(Json(before.Players)));
+            Assert.That(after.PendingAttack, Is.Null);
+            Assert.That(after.PendingAttackEnd, Is.Null);
+            Assert.That(after.PendingEffectSession, Is.Null);
+            Assert.That(after.PendingTriggerCheck, Is.Null);
+            Assert.That(after.AttackStep, Is.EqualTo(AttackStep.None));
+            Assert.That(after.Events, Is.Empty);
+            // The public snapshots cannot distinguish the chosen blocker.
+            // Keep this limitation explicit instead of guessing an animation.
+            Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
+        }
+
         [Test]
         public void RemovedDefendingLifeProducesLifeDamageCue()
         {
@@ -626,6 +700,24 @@ namespace FYP.UA.Networking.Tests
         [UnityTest]
         public IEnumerator PresenterShowsLatestLifeTriggerOnlyAfterAnimation()
         {
+            return CheckDeferredLifeTrigger();
+        }
+
+        [UnityTest]
+        public IEnumerator ReenableRestoresDeferredLifeTriggerWithoutNewRevision()
+        {
+            return CheckDeferredLifeTrigger(reenable: true);
+        }
+
+        [UnityTest]
+        public IEnumerator EarlierNonTriggerDamageCannotRevealQueuedTrigger()
+        {
+            return CheckDeferredLifeTrigger(queueEarlierDamage: true);
+        }
+
+        private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
+            bool queueEarlierDamage = false)
+        {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
             GameObject owner = new GameObject("presenter", typeof(RectTransform));
@@ -678,11 +770,31 @@ namespace FYP.UA.Networking.Tests
                     new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
                     1, 1, true, null, new[] { candidate });
 
-                presenter.ApplySnapshot(Snapshot(1,
+                long revision = 1;
+                if (queueEarlierDamage)
+                {
+                    CardSnapshot firstAttacker = Card("first-attacker", 0,
+                        CardZone.FrontLine, 1, CardOrientation.Rested);
+                    var firstAttack = new PendingAttackSnapshot(new PlayerId(0),
+                        new PlayerId(1), "first-attacker", null, 1);
+                    presenter.ApplySnapshot(Snapshot(revision++,
+                        Player(0, front: Zone(firstAttacker, attacker)),
+                        Player(1, life: Zone(damaged,
+                            HiddenLife("first-life", 1, 1))), firstAttack,
+                        AttackStep.AwaitingBlockDecision));
+                    presenter.ApplySnapshot(Snapshot(revision++,
+                        Player(0, front: Zone(firstAttacker, attacker)),
+                        Player(1, life: Zone(damaged))));
+                    Assert.That(owner.GetComponent<UACombatAnimationController>()
+                        .IsPlaying, Is.True);
+                    Assert.That(cardView.IsOpen, Is.False);
+                }
+
+                presenter.ApplySnapshot(Snapshot(revision++,
                     Player(0, front: Zone(attacker)),
                     Player(1, life: Zone(damaged)), attack,
                     AttackStep.AwaitingBlockDecision));
-                PlayerSnapshot damage = Snapshot(2,
+                PlayerSnapshot damage = Snapshot(revision++,
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
                     AttackStep.TriggerCheck, trigger, session);
@@ -698,16 +810,33 @@ namespace FYP.UA.Networking.Tests
                     nameof(EffectSessionKind.LifeTriggerOrder), null,
                     new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
                     1, 1, true, null, new[] { candidate });
-                presenter.ApplySnapshot(Snapshot(3,
+                presenter.ApplySnapshot(Snapshot(revision++,
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
                     AttackStep.TriggerCheck, trigger, latestSession));
                 Assert.That(cardView.IsOpen, Is.False,
                     "A newer revision must not reveal the panel during animation.");
 
-                while (controller.IsPlaying)
-                    yield return null;
+                if (reenable)
+                {
+                    owner.SetActive(false);
+                    Assert.That(controller.IsPlaying, Is.False);
+                    owner.SetActive(true);
+                    Assert.That(cardView.IsOpen, Is.True,
+                        "Re-enable must restore the latest trigger without another revision.");
+                    Assert.That(cardView.InteractionEnabled, Is.True);
+                }
 
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (controller.IsPlaying &&
+                    Time.realtimeSinceStartup < deadline)
+                {
+                    Assert.That(cardView.IsOpen, Is.False,
+                        "An earlier sequence must not reveal the queued trigger.");
+                    yield return null;
+                }
+
+                Assert.That(controller.IsPlaying, Is.False);
                 Assert.That(cardView.IsOpen, Is.True);
                 Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
                 Assert.That(cardView.Request.SessionId,
@@ -841,6 +970,7 @@ namespace FYP.UA.Networking.Tests
             public UAEffectCardSelectionRequest Request { get; private set; }
             public bool IsOpen { get; private set; }
             public int OpenCount { get; private set; }
+            public bool InteractionEnabled { get; private set; }
 
             public void Open(UAEffectCardSelectionRequest request,
                 Action<IReadOnlyList<string>> confirm, Action cancel)
@@ -850,7 +980,8 @@ namespace FYP.UA.Networking.Tests
                 OpenCount++;
             }
 
-            public void SetInteractionEnabled(bool enabled) { }
+            public void SetInteractionEnabled(bool enabled) =>
+                InteractionEnabled = enabled;
 
             public void Close() => IsOpen = false;
         }

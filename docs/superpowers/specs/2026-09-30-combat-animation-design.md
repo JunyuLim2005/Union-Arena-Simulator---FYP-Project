@@ -51,6 +51,14 @@
 - Recovery、Disable 或新对局会取消延迟 Panel 回调。
 - 动画期间到达的新 revision 不得提前显示同一个 Life Trigger Panel；动画结束时只呈现当时最新权威快照内仍有效的 session。
 
+## 已知限制：首次 DoubleBlock 存活阻挡
+
+首次 DoubleBlock 阻挡后若阻挡卡存活，规则会立即把它恢复为 Active，并在攻击结束时清除 PendingAttack。当前公开快照没有 `MatchState.DoubleBlockUsedInstanceIds`，也没有已完成战斗的阻挡卡 id；因此这一情况的 Block 动画暂时被权威信息不足阻断。
+
+定向 PlayMode 测试 `SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots` 构造两张 4000 BP 的 DoubleBlock 卡阻挡 1000 BP 攻击者，通过真实 `UAAttackEngine.DeclareBlock` 和 `PlayerSnapshotBuilder` 验证双方视角：选择任意一张后，整份公开快照完全相同，而内部已使用 DoubleBlock 的实例 id 不同。所有 Players 字段（包括 FrontLine 卡的朝向、槽位、BP、层、附件、修正和 Life／Outside）前后不变；PendingAttack、PendingAttackEnd、PendingEffectSession、PendingTriggerCheck 均为空，AttackStep 变为 None，Events 为空。revision 只能表示发生了更新，无法识别阻挡卡。额外的 MatchEvent.BlockDeclared 也只有固定 `block` 文本，没有实例 id。
+
+表现层对此保持无 Block cue，不依据本地点击、卡槽或候选顺序猜测阻挡者。恢复这类动画需要未来另行授权提供能够识别已完成阻挡者的权威数据；本次不修改 MatchCore、快照结构／Builder、DTO、命令或网络流程。
+
 ## 验证
 
 - PlayMode 测试覆盖 Attack、Block 与 LifeDamage 的快照到 cue 规划。

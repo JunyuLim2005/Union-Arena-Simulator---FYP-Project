@@ -20,7 +20,7 @@
 
 ---
 
-### 任务 1：将 Attack cue 移到未阻挡伤害时点
+### Task 1（任务 1）：将 Attack cue 移到未阻挡伤害时点
 
 **文件：**
 - 修改：`Assets/Script/Network/Presentation/UACombatAnimationController.cs:47-125`
@@ -154,7 +154,7 @@ git add -- 'Assets/Script/Network/Presentation/UACombatAnimationController.cs' '
 git commit -m "fix: animate only resolved unblocked attacks"
 ```
 
-### 任务 2：动画完成后才显示 Life Trigger Panel
+### Task 2（任务 2）：动画完成后才显示 Life Trigger Panel
 
 **文件：**
 - 修改：`Assets/Script/Network/Presentation/UACombatAnimationController.cs:200-380`

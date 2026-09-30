@@ -61,19 +61,6 @@ internal static class UACombatAnimationPlanner
 
         PendingAttackSnapshot previousAttack = previous.PendingAttack;
         PendingAttackSnapshot currentAttack = current.PendingAttack;
-        if (currentAttack != null &&
-            (previousAttack == null || !string.Equals(
-                previousAttack.AttackerInstanceId,
-                currentAttack.AttackerInstanceId,
-                StringComparison.Ordinal)))
-        {
-            cues.Add(new UACombatAnimationCue(
-                UACombatAnimationCueType.Attack,
-                currentAttack.AttackingPlayer,
-                currentAttack.DefendingPlayer,
-                new[] { InstanceKey(currentAttack.AttackerInstanceId) }));
-        }
-
         PendingAttackSnapshot attack = previousAttack ?? currentAttack;
         if (attack == null)
             return cues;
@@ -112,6 +99,17 @@ internal static class UACombatAnimationPlanner
             .Select(CardKey)
             .Where(key => key != null && !remainingLife.Contains(key))
             .ToArray();
+        bool blocked = blockerId != null ||
+            !string.IsNullOrWhiteSpace(attack.BlockerInstanceId) ||
+            !string.IsNullOrWhiteSpace(currentAttack?.BlockerInstanceId);
+        if (removedLife.Length > 0 && !blocked)
+        {
+            cues.Add(new UACombatAnimationCue(
+                UACombatAnimationCueType.Attack,
+                attack.AttackingPlayer,
+                attack.DefendingPlayer,
+                new[] { InstanceKey(attack.AttackerInstanceId) }));
+        }
         if (removedLife.Length > 0)
         {
             cues.Add(new UACombatAnimationCue(

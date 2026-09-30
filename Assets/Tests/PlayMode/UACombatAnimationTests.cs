@@ -724,16 +724,130 @@ namespace FYP.UA.Networking.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator DirectRecoverySnapshotCancelsDeferredTriggerCallback()
+        {
+            GameObject canvas = new GameObject("recovery-presenter-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("recovery-presenter",
+                typeof(RectTransform));
+            GameObject front = new GameObject("recovery-front",
+                typeof(RectTransform));
+            GameObject life = new GameObject("recovery-life",
+                typeof(RectTransform));
+            GameObject revealed = new GameObject("recovery-revealed",
+                typeof(RectTransform));
+            GameObject prefab = new GameObject("recovery-card-prefab",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                front.transform.SetParent(canvas.transform, false);
+                life.transform.SetParent(canvas.transform, false);
+                revealed.transform.SetParent(canvas.transform, false);
+                for (int index = 0; index < 4; index++)
+                {
+                    new GameObject("recovery-slot-" + index,
+                        typeof(RectTransform)).transform.SetParent(front.transform,
+                        false);
+                }
+
+                UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+                UAEffectSessionPresenter effectPresenter =
+                    owner.AddComponent<UAEffectSessionPresenter>();
+                var cardView = new RecordingEffectCardView();
+                SetField(presenter, "cardPrefab", prefab);
+                SetField(presenter, "playerFrontLine", front.transform);
+                SetField(presenter, "opponentFrontLine", front.transform);
+                SetField(presenter, "playerLife", life.transform);
+                SetField(presenter, "playerRevealedLife", revealed.transform);
+                SetField(presenter, "opponentRevealedLife", revealed.transform);
+                SetField(presenter, "effectSessionPresenter", effectPresenter);
+                SetField(effectPresenter, "cardSelectionView", cardView);
+                presenter.ConfigureLocalPlayer(new PlayerId(1));
+
+                CardSnapshot attacker = Card("recovery-attacker", 0,
+                    CardZone.FrontLine, 0, CardOrientation.Rested);
+                CardSnapshot damaged = HiddenLife("recovery-life-back", 1, 0);
+                CardSnapshot revealedCard = Card("recovery-life-card", 1,
+                    CardZone.RevealedLife, 0);
+                var attack = new PendingAttackSnapshot(new PlayerId(0),
+                    new PlayerId(1), "recovery-attacker", null, 1,
+                    new[] { "recovery-life-back" }, 1);
+                var trigger = new TriggerCheckSnapshot(new PlayerId(0),
+                    new PlayerId(1), new[] { "recovery-life-card" },
+                    Array.Empty<string>(), 0, null);
+                var candidate = new EffectSessionCandidateSnapshot(
+                    "recovery-life-card", "DEF/recovery-life-card", "Trigger");
+                var session = new EffectSessionSnapshot("recovery-trigger-order",
+                    nameof(EffectSessionKind.LifeTriggerOrder), null,
+                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
+                    1, 1, true, null, new[] { candidate });
+
+                presenter.ApplySnapshot(Snapshot(1,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, life: Zone(damaged)), attack,
+                    AttackStep.AwaitingBlockDecision));
+                presenter.ApplySnapshot(Snapshot(2,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, revealed: Zone(revealedCard)), attack,
+                    AttackStep.TriggerCheck, trigger, session));
+
+                UACombatAnimationController controller =
+                    owner.GetComponent<UACombatAnimationController>();
+                Assert.That(controller.IsPlaying, Is.True);
+                Assert.That(cardView.IsOpen, Is.False);
+
+                var recoverySession = new EffectSessionSnapshot(
+                    "recovered-trigger-order",
+                    nameof(EffectSessionKind.LifeTriggerOrder), null,
+                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
+                    1, 1, true, null, new[] { candidate });
+                presenter.ApplyRecoverySnapshot(Snapshot(3,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, revealed: Zone(revealedCard)), attack,
+                    AttackStep.TriggerCheck, trigger, recoverySession));
+
+                Assert.That(controller.IsPlaying, Is.False,
+                    "Direct recovery must cancel the running combat sequence.");
+                Assert.That(cardView.IsOpen, Is.True,
+                    "The recovered life trigger must appear immediately.");
+                Assert.That(cardView.Request.SessionId,
+                    Is.EqualTo("recovered-trigger-order"));
+                Assert.That(cardView.OpenCount, Is.EqualTo(1));
+
+                yield return new WaitForSecondsRealtime(1f);
+
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(cardView.IsOpen, Is.True);
+                Assert.That(cardView.OpenCount, Is.EqualTo(1),
+                    "The cancelled callback must not reopen the recovered panel.");
+                Assert.That(cardView.Request.SessionId,
+                    Is.EqualTo("recovered-trigger-order"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(prefab);
+                UnityEngine.Object.DestroyImmediate(front);
+                UnityEngine.Object.DestroyImmediate(life);
+                UnityEngine.Object.DestroyImmediate(revealed);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
         private sealed class RecordingEffectCardView : IUAEffectCardSelectionView
         {
             public UAEffectCardSelectionRequest Request { get; private set; }
             public bool IsOpen { get; private set; }
+            public int OpenCount { get; private set; }
 
             public void Open(UAEffectCardSelectionRequest request,
                 Action<IReadOnlyList<string>> confirm, Action cancel)
             {
                 Request = request;
                 IsOpen = true;
+                OpenCount++;
             }
 
             public void SetInteractionEnabled(bool enabled) { }

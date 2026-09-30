@@ -218,6 +218,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
+        if (recovery)
+            combatAnimation?.CancelAll();
         if (currentMatchId != null &&
             !string.Equals(currentMatchId, snapshot.MatchId,
                 StringComparison.Ordinal))

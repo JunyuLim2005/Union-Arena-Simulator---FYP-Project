@@ -1,0 +1,550 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FYP.UA.MatchCore;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UACombatAnimationTests
+    {
+        [Test]
+        public void NewPendingAttackProducesAttackCue()
+        {
+            CardSnapshot active = Card("attacker", 0, CardZone.FrontLine, 0);
+            CardSnapshot rested = Card("attacker", 0, CardZone.FrontLine, 0,
+                CardOrientation.Rested);
+            PlayerSnapshot previous = Snapshot(1,
+                Player(0, front: Zone(active)), Player(1));
+            PlayerSnapshot current = Snapshot(2,
+                Player(0, front: Zone(rested)), Player(1),
+                new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                    "attacker", null, 1), AttackStep.SelectingInitialLife);
+
+            UACombatAnimationCue cue = UACombatAnimationPlanner
+                .Build(previous, current).Single();
+
+            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Attack));
+            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+            {
+                "instance:attacker"
+            }));
+            Assert.That(cue.AttackingPlayer, Is.EqualTo(new PlayerId(0)));
+        }
+
+        [Test]
+        public void RestedDefenderProducesBlockCue()
+        {
+            CardSnapshot attacker = Card("attacker", 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot activeBlocker = Card("blocker", 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot restedBlocker = Card("blocker", 1,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            var pendingBefore = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            var pendingAfter = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", "blocker", 1);
+            PlayerSnapshot previous = Snapshot(1,
+                Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(activeBlocker)), pendingBefore,
+                AttackStep.SelectingBlocker);
+            PlayerSnapshot current = Snapshot(2,
+                Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(restedBlocker)), pendingAfter,
+                AttackStep.AttackEnd);
+
+            UACombatAnimationCue cue = UACombatAnimationPlanner
+                .Build(previous, current).Single();
+
+            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
+            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+            {
+                "instance:attacker", "instance:blocker"
+            }));
+            Assert.That(cue.DefeatedKey, Is.Null);
+        }
+
+        [Test]
+        public void SidelinedDefenderMarksBlockerAsDefeated()
+        {
+            CardSnapshot attacker = Card("attacker", 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot blocker = Card("blocker", 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot sidelined = Card("blocker", 1,
+                CardZone.Outside, 0, CardOrientation.Rested);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            PlayerSnapshot previous = Snapshot(1,
+                Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(blocker)), pending,
+                AttackStep.SelectingBlocker);
+            PlayerSnapshot current = Snapshot(2,
+                Player(0, front: Zone(attacker)),
+                Player(1, outside: Zone(sidelined)), null,
+                AttackStep.None);
+
+            UACombatAnimationCue cue = UACombatAnimationPlanner
+                .Build(previous, current).Single();
+
+            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
+            Assert.That(cue.DefeatedKey, Is.EqualTo("instance:blocker"));
+        }
+
+        [Test]
+        public void RemovedDefendingLifeProducesLifeDamageCue()
+        {
+            CardSnapshot damaged = HiddenLife("life-back-a", 1, 0);
+            CardSnapshot remaining = HiddenLife("life-back-b", 1, 1);
+            CardSnapshot revealed = Card("life-a", 1,
+                CardZone.RevealedLife, 0);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1,
+                new[] { "life-back-a" }, 1);
+            PlayerSnapshot previous = Snapshot(1, Player(0),
+                Player(1, life: Zone(damaged, remaining)), pending,
+                AttackStep.AwaitingBlockDecision);
+            PlayerSnapshot current = Snapshot(2, Player(0),
+                Player(1, life: Zone(remaining), revealed: Zone(revealed)),
+                pending, AttackStep.AttackEnd);
+
+            UACombatAnimationCue cue = UACombatAnimationPlanner
+                .Build(previous, current).Single();
+
+            Assert.That(cue.Type,
+                Is.EqualTo(UACombatAnimationCueType.LifeDamage));
+            Assert.That(cue.SourceKeys,
+                Is.EqualTo(new[] { "back:life-back-a" }));
+            Assert.That(cue.DefendingPlayer, Is.EqualTo(new PlayerId(1)));
+        }
+
+        [Test]
+        public void LifeChangeWithoutPendingAttackDoesNotAnimate()
+        {
+            PlayerSnapshot previous = Snapshot(1, Player(0),
+                Player(1, life: Zone(HiddenLife("life-back", 1, 0))));
+            PlayerSnapshot current = Snapshot(2, Player(0), Player(1));
+
+            Assert.That(UACombatAnimationPlanner.Build(previous, current),
+                Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator EnqueueRaisesOverlayAboveLaterDialog()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            GameObject dialog = new GameObject("later-dialog",
+                typeof(RectTransform));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, _ => card);
+                Transform overlay = canvasObject.transform.Find(
+                    "Combat Animation Overlay");
+                dialog.transform.SetParent(canvasObject.transform, false);
+                dialog.transform.SetAsLastSibling();
+                Assert.That(dialog.transform.GetSiblingIndex(),
+                    Is.EqualTo(canvasObject.transform.childCount - 1),
+                    "The reproduction requires a dialog created after the overlay.");
+
+                controller.Enqueue(prepared);
+
+                Assert.That(overlay.GetSiblingIndex(),
+                    Is.EqualTo(canvasObject.transform.childCount - 1),
+                    "Combat animation must remain visible above later dialogs.");
+                controller.CancelAll();
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(dialog);
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CueLessUpdateRestoresActiveOverlayOrdering()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            GameObject dialog = new GameObject("later-dialog",
+                typeof(RectTransform));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+                controller.Enqueue(controller.Prepare(
+                    new[] { cue }, _ => card));
+                Transform overlay = canvasObject.transform.Find(
+                    "Combat Animation Overlay");
+                dialog.transform.SetParent(canvasObject.transform, false);
+                dialog.transform.SetAsLastSibling();
+
+                controller.Enqueue(null);
+
+                Assert.That(overlay.GetSiblingIndex(),
+                    Is.EqualTo(canvasObject.transform.childCount - 1),
+                    "A cue-less UI refresh must not cover an active animation.");
+                controller.CancelAll();
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(dialog);
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledControllerDiscardsPreparedSequence()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, _ => card);
+                controller.enabled = false;
+
+                controller.Enqueue(prepared);
+
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(controller.LiveProxyCount, Is.Zero,
+                    "Disabled presentation must not retain stale proxies.");
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DestroyingControllerRemovesCanvasOverlay()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                controller.Prepare(new[]
+                {
+                    new UACombatAnimationCue(
+                        UACombatAnimationCueType.Attack,
+                        new PlayerId(0), new PlayerId(1),
+                        new[] { "instance:attacker" })
+                }, _ => card);
+                Assert.That(canvasObject.transform.Find(
+                    "Combat Animation Overlay"), Is.Not.Null);
+
+                UnityEngine.Object.Destroy(owner);
+                yield return null;
+
+                Assert.That(canvasObject.transform.Find(
+                    "Combat Animation Overlay"), Is.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LifePopupUsesAuthoritativeDamageCount()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("life-card",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.LifeDamage,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "back:one", "back:two" });
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, key => key == "back:one" ? card : null);
+
+                controller.Enqueue(prepared);
+                yield return null;
+
+                TextMeshProUGUI popup = canvasObject
+                    .GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .FirstOrDefault(item =>
+                        item.gameObject.name == "Combat Animation Label");
+                Assert.That(popup, Is.Not.Null);
+                Assert.That(popup.text, Is.EqualTo("-2 LIFE"));
+                controller.CancelAll();
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedAttackCreatesThenRemovesVisualProxy()
+        {
+            GameObject canvasObject = new GameObject("combat-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("combat-animation",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                card.transform.SetParent(canvasObject.transform, false);
+                ((RectTransform)card.transform).sizeDelta =
+                    new Vector2(80f, 112f);
+                card.GetComponent<Image>().color = Color.cyan;
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                controller.Configure(0, null, null);
+                var visualMap = new Dictionary<string, GameObject>
+                {
+                    ["instance:attacker"] = card
+                };
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, key => visualMap.TryGetValue(key,
+                        out GameObject visual) ? visual : null);
+
+                Assert.That(prepared, Is.Not.Null);
+                Assert.That(controller.LiveProxyCount, Is.EqualTo(1));
+                Assert.That(card.activeSelf, Is.True,
+                    "Preparing animation must not hide authoritative visuals.");
+
+                controller.Enqueue(prepared);
+                Assert.That(controller.IsPlaying, Is.True);
+                float timeout = Time.realtimeSinceStartup + 2f;
+                while (controller.IsPlaying &&
+                    Time.realtimeSinceStartup < timeout)
+                {
+                    yield return null;
+                }
+
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PresenterAnimatesAcceptedAttackAndRecoveryCancelsIt()
+        {
+            GameObject canvasObject = new GameObject("presenter-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("presenter",
+                typeof(RectTransform));
+            GameObject front = new GameObject("player-front",
+                typeof(RectTransform));
+            GameObject revealed = new GameObject("player-revealed",
+                typeof(RectTransform));
+            GameObject opponentRevealed = new GameObject("opponent-revealed",
+                typeof(RectTransform));
+            GameObject prefab = new GameObject("card-prefab",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvasObject.transform, false);
+                front.transform.SetParent(canvasObject.transform, false);
+                revealed.transform.SetParent(canvasObject.transform, false);
+                opponentRevealed.transform.SetParent(
+                    canvasObject.transform, false);
+                for (int index = 0; index < 4; index++)
+                {
+                    new GameObject("slot-" + index, typeof(RectTransform))
+                        .transform.SetParent(front.transform, false);
+                }
+                ((RectTransform)prefab.transform).sizeDelta =
+                    new Vector2(80f, 112f);
+                prefab.GetComponent<Image>().color = Color.cyan;
+                UABattlePresenter presenter =
+                    owner.AddComponent<UABattlePresenter>();
+                SetField(presenter, "cardPrefab", prefab);
+                SetField(presenter, "playerFrontLine", front.transform);
+                SetField(presenter, "opponentFrontLine", front.transform);
+                SetField(presenter, "playerRevealedLife", revealed.transform);
+                SetField(presenter, "opponentRevealedLife",
+                    opponentRevealed.transform);
+                presenter.ConfigureLocalPlayer(new PlayerId(1));
+
+                CardSnapshot active = Card("attacker", 0,
+                    CardZone.FrontLine, 0);
+                CardSnapshot rested = Card("attacker", 0,
+                    CardZone.FrontLine, 0, CardOrientation.Rested);
+                presenter.ApplySnapshot(Snapshot(1,
+                    Player(0, front: Zone(active)), Player(1)));
+                UACombatAnimationController controller =
+                    owner.GetComponent<UACombatAnimationController>();
+                Assert.That(controller, Is.Not.Null);
+                Assert.That(controller.IsPlaying, Is.False,
+                    "The first authoritative snapshot must not animate.");
+
+                presenter.ApplySnapshot(Snapshot(2,
+                    Player(0, front: Zone(rested)), Player(1),
+                    new PendingAttackSnapshot(new PlayerId(0),
+                        new PlayerId(1), "attacker", null, 1),
+                    AttackStep.AwaitingBlockDecision));
+
+                Assert.That(controller.IsPlaying, Is.True);
+                Assert.That(controller.LiveProxyCount, Is.EqualTo(1));
+                Transform overlay = canvasObject.transform.Find(
+                    "Combat Animation Overlay");
+                Assert.That(overlay, Is.Not.Null);
+                Assert.That(canvasObject.transform.Find("Block Confirmation"),
+                    Is.Not.Null);
+                Assert.That(overlay.GetSiblingIndex(),
+                    Is.EqualTo(canvasObject.transform.childCount - 1),
+                    "The real block prompt must not cover the attack animation.");
+                presenter.BeginRecovery();
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(prefab);
+                UnityEngine.Object.DestroyImmediate(front);
+                UnityEngine.Object.DestroyImmediate(revealed);
+                UnityEngine.Object.DestroyImmediate(opponentRevealed);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        private static PlayerSnapshot Snapshot(long revision,
+            PlayerStateSnapshot zero, PlayerStateSnapshot one,
+            PendingAttackSnapshot pending = null,
+            AttackStep step = AttackStep.None)
+        {
+            return new PlayerSnapshot("combat-animation-test", revision, 1,
+                new PlayerId(0), UAPhase.Attack, step,
+                MatchOutcome.InProgress, null, new[] { zero, one }, null,
+                pending, null, null, Array.Empty<TimedEffectSnapshot>(), null,
+                null);
+        }
+
+        private static PlayerStateSnapshot Player(int id,
+            ZoneSnapshot life = null, ZoneSnapshot revealed = null,
+            ZoneSnapshot front = null, ZoneSnapshot outside = null)
+        {
+            return new PlayerStateSnapshot(new PlayerId(id), 3, 3, 0, 1,
+                EmptyZone(), EmptyZone(), life ?? EmptyZone(),
+                revealed ?? EmptyZone(), front ?? EmptyZone(), EmptyZone(),
+                outside ?? EmptyZone(), EmptyZone());
+        }
+
+        private static CardSnapshot Card(string id, int owner, CardZone zone,
+            int slot, CardOrientation orientation = CardOrientation.Active)
+        {
+            return new CardSnapshot(id, "DEF/" + id, null,
+                new PlayerId(owner), new PlayerId(owner), zone, slot,
+                orientation, false, null, null,
+                Array.Empty<CardModifierSnapshot>(), 4000, 4000);
+        }
+
+        private static CardSnapshot HiddenLife(string backToken, int owner,
+            int slot)
+        {
+            return new CardSnapshot(null, null, backToken,
+                new PlayerId(owner), new PlayerId(owner), CardZone.Life, slot,
+                CardOrientation.Active, false, null, null,
+                Array.Empty<CardModifierSnapshot>());
+        }
+
+        private static ZoneSnapshot Zone(params CardSnapshot[] cards)
+        {
+            return new ZoneSnapshot(cards.Length, cards);
+        }
+
+        private static ZoneSnapshot EmptyZone()
+        {
+            return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+        }
+
+        private static void SetField(object target, string name, object value)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing field {name}.");
+            field.SetValue(target, value);
+        }
+    }
+}

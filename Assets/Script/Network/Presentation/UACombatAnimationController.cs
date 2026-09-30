@@ -1,0 +1,760 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using FYP.UA.MatchCore;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+internal enum UACombatAnimationCueType
+{
+    Attack,
+    Block,
+    LifeDamage
+}
+internal sealed class UACombatAnimationCue
+{
+    internal UACombatAnimationCue(
+        UACombatAnimationCueType type,
+        PlayerId attackingPlayer,
+        PlayerId defendingPlayer,
+        IEnumerable<string> sourceKeys,
+        string defeatedKey = null)
+    {
+        Type = type;
+        AttackingPlayer = attackingPlayer;
+        DefendingPlayer = defendingPlayer;
+        SourceKeys = new ReadOnlyCollection<string>((sourceKeys ??
+            Enumerable.Empty<string>()).Where(key =>
+                !string.IsNullOrWhiteSpace(key)).Distinct(
+                StringComparer.Ordinal).ToArray());
+        DefeatedKey = defeatedKey;
+    }
+
+    internal UACombatAnimationCueType Type { get; }
+
+    internal PlayerId AttackingPlayer { get; }
+
+    internal PlayerId DefendingPlayer { get; }
+
+    internal IReadOnlyList<string> SourceKeys { get; }
+
+    internal string DefeatedKey { get; }
+}
+
+internal static class UACombatAnimationPlanner
+{
+    internal static IReadOnlyList<UACombatAnimationCue> Build(
+        PlayerSnapshot previous,
+        PlayerSnapshot current)
+    {
+        var cues = new List<UACombatAnimationCue>();
+        if (previous == null || current == null ||
+            !string.Equals(previous.MatchId, current.MatchId,
+                StringComparison.Ordinal) ||
+            current.Revision <= previous.Revision)
+        {
+            return cues;
+        }
+
+        PendingAttackSnapshot previousAttack = previous.PendingAttack;
+        PendingAttackSnapshot currentAttack = current.PendingAttack;
+        if (currentAttack != null &&
+            (previousAttack == null || !string.Equals(
+                previousAttack.AttackerInstanceId,
+                currentAttack.AttackerInstanceId,
+                StringComparison.Ordinal)))
+        {
+            cues.Add(new UACombatAnimationCue(
+                UACombatAnimationCueType.Attack,
+                currentAttack.AttackingPlayer,
+                currentAttack.DefendingPlayer,
+                new[] { InstanceKey(currentAttack.AttackerInstanceId) }));
+        }
+
+        PendingAttackSnapshot attack = previousAttack ?? currentAttack;
+        if (attack == null)
+            return cues;
+
+        string blockerId = ResolveNewBlocker(previous, current, attack);
+        if (blockerId != null)
+        {
+            string blockerKey = InstanceKey(blockerId);
+            PlayerStateSnapshot currentDefender = FindPlayer(
+                current, attack.DefendingPlayer);
+            bool defeated = currentDefender?.Outside.Cards.Any(card =>
+                string.Equals(card.InstanceId, blockerId,
+                    StringComparison.Ordinal)) == true;
+            cues.Add(new UACombatAnimationCue(
+                UACombatAnimationCueType.Block,
+                attack.AttackingPlayer,
+                attack.DefendingPlayer,
+                new[]
+                {
+                    InstanceKey(attack.AttackerInstanceId), blockerKey
+                },
+                defeated ? blockerKey : null));
+        }
+
+        PlayerStateSnapshot previousDefender = FindPlayer(
+            previous, attack.DefendingPlayer);
+        PlayerStateSnapshot nextDefender = FindPlayer(
+            current, attack.DefendingPlayer);
+        if (previousDefender == null || nextDefender == null)
+            return cues;
+
+        var remainingLife = new HashSet<string>(nextDefender.Life.Cards
+            .Select(CardKey).Where(key => key != null),
+            StringComparer.Ordinal);
+        string[] removedLife = previousDefender.Life.Cards
+            .Select(CardKey)
+            .Where(key => key != null && !remainingLife.Contains(key))
+            .ToArray();
+        if (removedLife.Length > 0)
+        {
+            cues.Add(new UACombatAnimationCue(
+                UACombatAnimationCueType.LifeDamage,
+                attack.AttackingPlayer,
+                attack.DefendingPlayer,
+                removedLife));
+        }
+
+        return cues;
+    }
+
+    private static string ResolveNewBlocker(
+        PlayerSnapshot previous,
+        PlayerSnapshot current,
+        PendingAttackSnapshot attack)
+    {
+        if (previous.AttackStep != AttackStep.AwaitingBlockDecision &&
+            previous.AttackStep != AttackStep.SelectingBlocker)
+        {
+            return null;
+        }
+
+        string explicitBlocker = current.PendingAttack?.BlockerInstanceId;
+        if (!string.IsNullOrWhiteSpace(explicitBlocker) &&
+            !string.Equals(previous.PendingAttack?.BlockerInstanceId,
+                explicitBlocker, StringComparison.Ordinal))
+        {
+            return explicitBlocker;
+        }
+
+        PlayerStateSnapshot oldDefender = FindPlayer(
+            previous, attack.DefendingPlayer);
+        PlayerStateSnapshot newDefender = FindPlayer(
+            current, attack.DefendingPlayer);
+        if (oldDefender == null || newDefender == null)
+            return null;
+
+        foreach (CardSnapshot candidate in oldDefender.FrontLine.Cards.Where(
+            card => card.Orientation == CardOrientation.Active &&
+                !string.IsNullOrWhiteSpace(card.InstanceId)))
+        {
+            CardSnapshot fieldCard = newDefender.FrontLine.Cards
+                .FirstOrDefault(card => string.Equals(card.InstanceId,
+                    candidate.InstanceId, StringComparison.Ordinal));
+            bool movedOutside = newDefender.Outside.Cards.Any(card =>
+                string.Equals(card.InstanceId, candidate.InstanceId,
+                    StringComparison.Ordinal));
+            if (fieldCard?.Orientation == CardOrientation.Rested ||
+                movedOutside)
+            {
+                return candidate.InstanceId;
+            }
+        }
+
+        return null;
+    }
+
+    private static PlayerStateSnapshot FindPlayer(
+        PlayerSnapshot snapshot,
+        PlayerId id)
+    {
+        return snapshot?.Players.FirstOrDefault(player =>
+            player.Id.Value == id.Value);
+    }
+
+    private static string CardKey(CardSnapshot card)
+    {
+        if (card == null)
+            return null;
+        return !string.IsNullOrWhiteSpace(card.InstanceId)
+            ? InstanceKey(card.InstanceId)
+            : string.IsNullOrWhiteSpace(card.BackToken)
+                ? null
+                : "back:" + card.BackToken;
+    }
+
+    private static string InstanceKey(string instanceId)
+    {
+        return string.IsNullOrWhiteSpace(instanceId)
+            ? null
+            : "instance:" + instanceId;
+    }
+}
+
+internal sealed class UACombatPreparedSequence
+{
+    internal UACombatPreparedSequence(
+        IEnumerable<UACombatPreparedCue> cues)
+    {
+        Cues = cues.ToArray();
+    }
+
+    internal IReadOnlyList<UACombatPreparedCue> Cues { get; }
+}
+
+internal sealed class UACombatPreparedCue
+{
+    internal UACombatPreparedCue(
+        UACombatAnimationCue cue,
+        IEnumerable<UACombatVisualProxy> proxies)
+    {
+        Cue = cue;
+        Proxies = proxies.ToArray();
+    }
+
+    internal UACombatAnimationCue Cue { get; }
+
+    internal IReadOnlyList<UACombatVisualProxy> Proxies { get; }
+}
+
+internal sealed class UACombatVisualProxy
+{
+    internal UACombatVisualProxy(string key, RectTransform rect,
+        Image image, CanvasGroup group)
+    {
+        Key = key;
+        Rect = rect;
+        Image = image;
+        Group = group;
+    }
+
+    internal string Key { get; }
+
+    internal RectTransform Rect { get; }
+
+    internal Image Image { get; }
+
+    internal CanvasGroup Group { get; }
+}
+
+public sealed class UACombatAnimationController : MonoBehaviour
+{
+    private const float AttackDuration = 0.34f;
+    private const float BlockMoveDuration = 0.18f;
+    private const float BlockExitDuration = 0.24f;
+    private const float LifeFlipDuration = 0.16f;
+    private const float LifeMoveDuration = 0.24f;
+
+    private readonly Queue<UACombatPreparedSequence> queue = new();
+    private readonly HashSet<GameObject> liveProxies = new();
+    private readonly HashSet<GameObject> transients = new();
+    private RectTransform overlay;
+    private Coroutine runner;
+    private UACombatPreparedSequence current;
+    private int localPlayerSeat;
+    private Transform playerRevealedLife;
+    private Transform opponentRevealedLife;
+
+    internal bool IsPlaying => runner != null;
+
+    internal int LiveProxyCount => liveProxies.Count;
+
+    internal void Configure(int seat, Transform playerRevealed,
+        Transform opponentRevealed)
+    {
+        localPlayerSeat = seat;
+        playerRevealedLife = playerRevealed;
+        opponentRevealedLife = opponentRevealed;
+    }
+
+    internal UACombatPreparedSequence Prepare(
+        IEnumerable<UACombatAnimationCue> cues,
+        Func<string, GameObject> resolveVisual)
+    {
+        if (cues == null || resolveVisual == null)
+            return null;
+
+        EnsureOverlay();
+        var prepared = new List<UACombatPreparedCue>();
+        foreach (UACombatAnimationCue cue in cues)
+        {
+            if (cue == null)
+                continue;
+            var proxies = new List<UACombatVisualProxy>();
+            foreach (string key in cue.SourceKeys)
+            {
+                GameObject visual = resolveVisual(key);
+                UACombatVisualProxy proxy = CreateProxy(key, visual);
+                if (proxy != null)
+                    proxies.Add(proxy);
+            }
+
+            if (proxies.Count > 0)
+                prepared.Add(new UACombatPreparedCue(cue, proxies));
+        }
+
+        return prepared.Count == 0
+            ? null
+            : new UACombatPreparedSequence(prepared);
+    }
+
+    internal void Enqueue(UACombatPreparedSequence sequence)
+    {
+        if (runner != null)
+            overlay?.SetAsLastSibling();
+        if (sequence == null || sequence.Cues.Count == 0)
+            return;
+        if (!isActiveAndEnabled)
+        {
+            DestroySequence(sequence);
+            return;
+        }
+        overlay?.SetAsLastSibling();
+        queue.Enqueue(sequence);
+        if (runner == null)
+            runner = StartCoroutine(PlayQueue());
+    }
+
+    internal void CancelAll()
+    {
+        StopAllCoroutines();
+        runner = null;
+        if (current != null)
+            DestroySequence(current);
+        current = null;
+        while (queue.Count > 0)
+            DestroySequence(queue.Dequeue());
+        foreach (GameObject transient in transients.ToArray())
+            DestroyOwned(transient);
+        transients.Clear();
+    }
+
+    private void OnDisable()
+    {
+        CancelAll();
+    }
+
+    private void OnDestroy()
+    {
+        CancelAll();
+        if (overlay == null)
+            return;
+        GameObject ownedOverlay = overlay.gameObject;
+        overlay = null;
+        DestroyOwned(ownedOverlay);
+    }
+
+    private IEnumerator PlayQueue()
+    {
+        while (queue.Count > 0)
+        {
+            current = queue.Dequeue();
+            foreach (UACombatPreparedCue cue in current.Cues)
+            {
+                switch (cue.Cue.Type)
+                {
+                    case UACombatAnimationCueType.Attack:
+                        yield return PlayAttack(cue);
+                        break;
+                    case UACombatAnimationCueType.Block:
+                        yield return PlayBlock(cue);
+                        break;
+                    case UACombatAnimationCueType.LifeDamage:
+                        yield return PlayLifeDamage(cue);
+                        break;
+                }
+            }
+
+            DestroySequence(current);
+            current = null;
+        }
+
+        runner = null;
+    }
+
+    private IEnumerator PlayAttack(UACombatPreparedCue prepared)
+    {
+        UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault();
+        if (proxy?.Rect == null)
+            yield break;
+
+        proxy.Rect.gameObject.SetActive(true);
+        Vector2 start = proxy.Rect.anchoredPosition;
+        Vector3 scale = proxy.Rect.localScale;
+        Color color = proxy.Image.color;
+        float direction = prepared.Cue.AttackingPlayer.Value ==
+            localPlayerSeat ? 1f : -1f;
+        float distance = Mathf.Clamp(overlay.rect.height * 0.15f, 90f, 190f);
+        Vector2 strike = start + Vector2.up * (distance * direction);
+
+        yield return Animate(AttackDuration * 0.58f, t =>
+        {
+            float eased = EaseOut(t);
+            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                start, strike, eased);
+            proxy.Rect.localScale = Vector3.LerpUnclamped(
+                scale, scale * 1.08f, Mathf.Sin(t * Mathf.PI));
+            proxy.Image.color = Color.Lerp(color, Color.white,
+                Mathf.Sin(t * Mathf.PI) * 0.45f);
+        });
+        StartCoroutine(Flash(strike, new Color(1f, 0.82f, 0.32f, 1f)));
+        yield return Animate(AttackDuration * 0.42f, t =>
+        {
+            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                strike, start, EaseOut(t));
+            proxy.Rect.localScale = Vector3.LerpUnclamped(
+                scale * 1.04f, scale, t);
+            proxy.Image.color = Color.Lerp(Color.white, color, t);
+        });
+        proxy.Rect.gameObject.SetActive(false);
+    }
+
+    private IEnumerator PlayBlock(UACombatPreparedCue prepared)
+    {
+        if (prepared.Proxies.Count < 2)
+            yield break;
+        UACombatVisualProxy attacker = prepared.Proxies[0];
+        UACombatVisualProxy blocker = prepared.Proxies[1];
+        attacker.Rect.gameObject.SetActive(true);
+        blocker.Rect.gameObject.SetActive(true);
+        Vector2 attackerStart = attacker.Rect.anchoredPosition;
+        Vector2 blockerStart = blocker.Rect.anchoredPosition;
+        Vector3 attackerScale = attacker.Rect.localScale;
+        Vector3 blockerScale = blocker.Rect.localScale;
+        Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
+        Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
+        Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
+
+        yield return Animate(BlockMoveDuration, t =>
+        {
+            float eased = EaseOut(t);
+            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                attackerStart, attackerHit, eased);
+            blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                blockerStart, blockerHit, eased);
+            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
+            attacker.Rect.localScale = attackerScale * punch;
+            blocker.Rect.localScale = blockerScale * punch;
+        });
+
+        StartCoroutine(Flash(midpoint, Color.white));
+        StartCoroutine(Popup("BLOCK!", midpoint,
+            new Color(1f, 0.82f, 0.32f, 1f)));
+        yield return Animate(0.11f, t =>
+        {
+            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 7f;
+            attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
+            blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
+        });
+
+        UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
+            proxy => string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
+                StringComparison.Ordinal));
+        if (defeated != null)
+        {
+            Vector2 defeatedStart = defeated.Rect.anchoredPosition;
+            float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
+            Vector2 exit = defeatedStart + new Vector2(
+                horizontal * 170f, 45f);
+            yield return Animate(BlockExitDuration, t =>
+            {
+                float eased = EaseOut(t);
+                defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                    defeatedStart, exit, eased);
+                defeated.Rect.localRotation = Quaternion.Euler(
+                    0f, 0f, horizontal * -22f * eased);
+                defeated.Group.alpha = 1f - t;
+            });
+        }
+
+        yield return Animate(0.18f, t =>
+        {
+            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                attacker.Rect.anchoredPosition, attackerStart, EaseOut(t));
+            if (defeated != blocker)
+            {
+                blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                    blocker.Rect.anchoredPosition, blockerStart, EaseOut(t));
+            }
+            attacker.Rect.localScale = Vector3.LerpUnclamped(
+                attacker.Rect.localScale, attackerScale, t);
+            blocker.Rect.localScale = Vector3.LerpUnclamped(
+                blocker.Rect.localScale, blockerScale, t);
+        });
+        attacker.Rect.gameObject.SetActive(false);
+        blocker.Rect.gameObject.SetActive(false);
+    }
+
+    private IEnumerator PlayLifeDamage(UACombatPreparedCue prepared)
+    {
+        if (prepared.Proxies.Count == 0)
+            yield break;
+        Vector2 destination = RevealedLifePosition(
+            prepared.Cue.DefendingPlayer);
+        StartCoroutine(Vignette());
+        StartCoroutine(Popup($"-{prepared.Cue.SourceKeys.Count} LIFE",
+            destination + Vector2.up * 80f,
+            new Color(1f, 0.26f, 0.32f, 1f)));
+        for (int index = 0; index < prepared.Proxies.Count; index++)
+        {
+            UACombatVisualProxy proxy = prepared.Proxies[index];
+            proxy.Rect.gameObject.SetActive(true);
+            Vector2 start = proxy.Rect.anchoredPosition;
+            Vector3 scale = proxy.Rect.localScale;
+            Color color = proxy.Image.color;
+            yield return Animate(LifeFlipDuration * 0.5f, t =>
+            {
+                proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(start,
+                    start + Vector2.up * 24f, EaseOut(t));
+                proxy.Rect.localScale = new Vector3(
+                    Mathf.Lerp(scale.x, scale.x * 0.05f, t),
+                    scale.y * (1f + 0.08f * t), scale.z);
+                proxy.Image.color = Color.Lerp(color, Color.white, t * 0.7f);
+            });
+            yield return Animate(LifeFlipDuration * 0.5f, t =>
+            {
+                proxy.Rect.localScale = new Vector3(
+                    Mathf.Lerp(scale.x * 0.05f, scale.x, t),
+                    scale.y * 1.08f, scale.z);
+                proxy.Image.color = Color.Lerp(Color.white, color, t);
+            });
+            Vector2 target = destination + Vector2.right * (index * 14f);
+            Vector2 lifted = proxy.Rect.anchoredPosition;
+            yield return Animate(LifeMoveDuration, t =>
+            {
+                proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                    lifted, target, EaseOut(t));
+                proxy.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
+            });
+            proxy.Rect.gameObject.SetActive(false);
+            if (index + 1 < prepared.Proxies.Count)
+                yield return new WaitForSecondsRealtime(0.08f);
+        }
+    }
+
+    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
+    {
+        if (visual == null)
+            return null;
+        Graphic sourceGraphic = visual.GetComponentsInChildren<Graphic>(true)
+            .Where(graphic => graphic != null &&
+                graphic.gameObject.activeInHierarchy)
+            .OrderByDescending(graphic =>
+                graphic is Image image && image.sprite != null)
+            .FirstOrDefault();
+        RectTransform sourceRect = sourceGraphic?.rectTransform ??
+            visual.transform as RectTransform;
+        if (sourceRect == null)
+            return null;
+
+        var proxyObject = new GameObject("Combat Proxy " + key,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+            typeof(CanvasGroup));
+        proxyObject.transform.SetParent(overlay, false);
+        RectTransform rect = proxyObject.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = sourceRect.pivot;
+        rect.sizeDelta = sourceRect.rect.size;
+        rect.position = sourceRect.TransformPoint(sourceRect.rect.center);
+        rect.rotation = sourceRect.rotation;
+        rect.localScale = DivideScale(sourceRect.lossyScale,
+            overlay.lossyScale);
+        Image imageProxy = proxyObject.GetComponent<Image>();
+        if (sourceGraphic is Image sourceImage)
+        {
+            imageProxy.sprite = sourceImage.sprite;
+            imageProxy.material = sourceImage.material;
+            imageProxy.type = sourceImage.type;
+            imageProxy.preserveAspect = sourceImage.preserveAspect;
+            imageProxy.fillCenter = sourceImage.fillCenter;
+            imageProxy.fillMethod = sourceImage.fillMethod;
+            imageProxy.fillAmount = sourceImage.fillAmount;
+            imageProxy.color = sourceImage.color;
+        }
+        else
+        {
+            imageProxy.color = sourceGraphic != null
+                ? sourceGraphic.color
+                : new Color(0.2f, 0.72f, 1f, 1f);
+        }
+        imageProxy.raycastTarget = false;
+        CanvasGroup group = proxyObject.GetComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+        proxyObject.SetActive(false);
+        liveProxies.Add(proxyObject);
+        return new UACombatVisualProxy(key, rect, imageProxy, group);
+    }
+
+    private void EnsureOverlay()
+    {
+        if (overlay != null)
+            return;
+        Canvas canvas = GetComponentInParent<Canvas>();
+        Transform parent = canvas != null ? canvas.transform : transform;
+        var layer = new GameObject("Combat Animation Overlay",
+            typeof(RectTransform), typeof(CanvasGroup));
+        layer.transform.SetParent(parent, false);
+        overlay = layer.GetComponent<RectTransform>();
+        overlay.anchorMin = Vector2.zero;
+        overlay.anchorMax = Vector2.one;
+        overlay.offsetMin = Vector2.zero;
+        overlay.offsetMax = Vector2.zero;
+        overlay.SetAsLastSibling();
+        CanvasGroup group = layer.GetComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+    }
+
+    private Vector2 RevealedLifePosition(PlayerId defender)
+    {
+        bool local = defender.Value == localPlayerSeat;
+        Transform target = local ? playerRevealedLife : opponentRevealedLife;
+        if (target != null)
+            return overlay.InverseTransformPoint(target.position);
+        float direction = local ? -1f : 1f;
+        return new Vector2(-overlay.rect.width * 0.34f,
+            overlay.rect.height * 0.32f * direction);
+    }
+
+    private IEnumerator Flash(Vector2 position, Color color)
+    {
+        GameObject item = CreateTransient("Combat Impact Flash");
+        var rect = (RectTransform)item.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(38f, 38f);
+        rect.anchoredPosition = position;
+        rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        Image image = item.AddComponent<Image>();
+        image.raycastTarget = false;
+        image.color = color;
+        yield return Animate(0.2f, t =>
+        {
+            rect.localScale = Vector3.one * Mathf.Lerp(0.2f, 2.5f,
+                EaseOut(t));
+            Color faded = color;
+            faded.a = 1f - t;
+            image.color = faded;
+        });
+        DestroyTransient(item);
+    }
+
+    private IEnumerator Vignette()
+    {
+        GameObject item = CreateTransient("Combat Damage Vignette");
+        var rect = (RectTransform)item.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        Image image = item.AddComponent<Image>();
+        image.raycastTarget = false;
+        var red = new Color(1f, 0.05f, 0.12f, 0f);
+        yield return Animate(0.24f, t =>
+        {
+            red.a = Mathf.Sin(t * Mathf.PI) * 0.18f;
+            image.color = red;
+        });
+        DestroyTransient(item);
+    }
+
+    private IEnumerator Popup(string value, Vector2 position, Color color)
+    {
+        GameObject item = CreateTransient("Combat Animation Label");
+        var rect = (RectTransform)item.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(280f, 64f);
+        rect.anchoredPosition = position;
+        TextMeshProUGUI label = item.AddComponent<TextMeshProUGUI>();
+        label.text = value;
+        label.alignment = TextAlignmentOptions.Center;
+        label.fontSize = 32f;
+        label.fontStyle = FontStyles.Bold;
+        label.color = color;
+        label.raycastTarget = false;
+        CanvasGroup group = item.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        yield return Animate(0.42f, t =>
+        {
+            rect.anchoredPosition = position + Vector2.up * (28f * t);
+            float alpha = t < 0.2f ? t / 0.2f : 1f - (t - 0.2f) / 0.8f;
+            group.alpha = Mathf.Clamp01(alpha);
+        });
+        DestroyTransient(item);
+    }
+
+    private GameObject CreateTransient(string name)
+    {
+        EnsureOverlay();
+        var item = new GameObject(name, typeof(RectTransform));
+        item.transform.SetParent(overlay, false);
+        item.transform.SetAsLastSibling();
+        transients.Add(item);
+        return item;
+    }
+
+    private void DestroyTransient(GameObject item)
+    {
+        if (item == null)
+            return;
+        transients.Remove(item);
+        DestroyOwned(item);
+    }
+
+    private void DestroySequence(UACombatPreparedSequence sequence)
+    {
+        if (sequence == null)
+            return;
+        foreach (UACombatVisualProxy proxy in sequence.Cues.SelectMany(
+                     cue => cue.Proxies))
+        {
+            if (proxy?.Rect == null)
+                continue;
+            GameObject item = proxy.Rect.gameObject;
+            liveProxies.Remove(item);
+            DestroyOwned(item);
+        }
+    }
+
+    private static void DestroyOwned(GameObject item)
+    {
+        if (item == null)
+            return;
+        if (Application.isPlaying)
+            Destroy(item);
+        else
+            DestroyImmediate(item);
+    }
+
+    private static IEnumerator Animate(float duration, Action<float> update)
+    {
+        float start = Time.unscaledTime;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed = Time.unscaledTime - start;
+            update(Mathf.Clamp01(elapsed / duration));
+            yield return null;
+        }
+        update(1f);
+    }
+
+    private static float EaseOut(float value)
+    {
+        return 1f - Mathf.Pow(1f - Mathf.Clamp01(value), 3f);
+    }
+
+    private static Vector3 DivideScale(Vector3 value, Vector3 divisor)
+    {
+        return new Vector3(
+            Mathf.Approximately(divisor.x, 0f) ? value.x : value.x / divisor.x,
+            Mathf.Approximately(divisor.y, 0f) ? value.y : value.y / divisor.y,
+            Mathf.Approximately(divisor.z, 0f) ? value.z : value.z / divisor.z);
+    }
+}

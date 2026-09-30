@@ -80,6 +80,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
+    private UACombatAnimationController combatAnimation;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -89,6 +90,9 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void Awake()
     {
+        combatAnimation = GetComponent<UACombatAnimationController>() ??
+            gameObject.AddComponent<UACombatAnimationController>();
+        ConfigureCombatAnimation();
         if (definitionArtResolverProvider != null)
             definitionArtResolver =
                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
@@ -109,6 +113,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
@@ -124,6 +129,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         if (extraDrawDialog != null)
             extraDrawDialog.Hide();
@@ -182,11 +188,13 @@ public sealed class UABattlePresenter : MonoBehaviour
     public void ConfigureLocalPlayer(PlayerId player)
     {
         localPlayerSeat = player.Value;
+        ConfigureCombatAnimation();
     }
 
     public void BeginRecovery()
     {
         recoveryInProgress = true;
+        combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         extraDrawDialog?.Hide();
@@ -218,6 +226,16 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery && snapshot.Revision <= snapshotRevision ||
             recovery && snapshot.Revision < snapshotRevision)
             return;
+
+        UACombatPreparedSequence preparedAnimation = null;
+        if (!recovery && latestAcceptedSnapshot != null)
+        {
+            ConfigureCombatAnimation();
+            preparedAnimation = combatAnimation?.Prepare(
+                UACombatAnimationPlanner.Build(
+                    latestAcceptedSnapshot, snapshot),
+                ResolveCombatVisual);
+        }
 
         ClearActionableOutlines();
         RetireLegacyVisuals();
@@ -269,10 +287,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         UpdateZonePanels(snapshot);
         RefreshPresentation();
+        if (!recovery)
+            combatAnimation?.Enqueue(preparedAnimation);
     }
 
     private void ResetForNewMatch()
     {
+        combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();
@@ -301,6 +322,19 @@ public sealed class UABattlePresenter : MonoBehaviour
         recoveryInProgress = false;
         HideEventLog();
         SetText(matchStatusText, string.Empty);
+    }
+
+    private void ConfigureCombatAnimation()
+    {
+        combatAnimation?.Configure(localPlayerSeat, playerRevealedLife,
+            opponentRevealedLife);
+    }
+
+    private GameObject ResolveCombatVisual(string key)
+    {
+        return key != null && visuals.TryGetValue(key, out GameObject visual)
+            ? visual
+            : null;
     }
 
     public void ApplyEvents(IReadOnlyList<MatchEvent> events)

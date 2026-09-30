@@ -204,6 +204,18 @@ internal sealed class UACombatPreparedSequence
     }
 
     internal IReadOnlyList<UACombatPreparedCue> Cues { get; }
+
+    internal Action Completion { get; set; }
+
+    internal bool Contains(UACombatAnimationCueType type) =>
+        Cues.Any(item => item.Cue.Type == type);
+
+    internal Action TakeCompletion()
+    {
+        Action completion = Completion;
+        Completion = null;
+        return completion;
+    }
 }
 
 internal sealed class UACombatPreparedCue
@@ -302,17 +314,22 @@ public sealed class UACombatAnimationController : MonoBehaviour
             : new UACombatPreparedSequence(prepared);
     }
 
-    internal void Enqueue(UACombatPreparedSequence sequence)
+    internal void Enqueue(UACombatPreparedSequence sequence,
+        Action onCompleted = null)
     {
         if (runner != null)
             overlay?.SetAsLastSibling();
         if (sequence == null || sequence.Cues.Count == 0)
+        {
+            onCompleted?.Invoke();
             return;
+        }
         if (!isActiveAndEnabled)
         {
             DestroySequence(sequence);
             return;
         }
+        sequence.Completion = onCompleted;
         overlay?.SetAsLastSibling();
         queue.Enqueue(sequence);
         if (runner == null)
@@ -369,8 +386,10 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 }
             }
 
+            Action completion = current.TakeCompletion();
             DestroySequence(current);
             current = null;
+            completion?.Invoke();
         }
 
         runner = null;

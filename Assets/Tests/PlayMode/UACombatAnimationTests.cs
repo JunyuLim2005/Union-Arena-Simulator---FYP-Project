@@ -554,15 +554,204 @@ namespace FYP.UA.Networking.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator CompletionRunsOnlyAfterSequenceFinishes()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller", typeof(RectTransform));
+            GameObject card = new GameObject("attacker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                card.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+                bool completed = false;
+
+                controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
+                    () => completed = true);
+
+                Assert.That(completed, Is.False);
+                while (controller.IsPlaying)
+                    yield return null;
+                Assert.That(completed, Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CancellationDropsCompletionCallback()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller", typeof(RectTransform));
+            GameObject card = new GameObject("attacker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                card.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+                bool completed = false;
+
+                controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
+                    () => completed = true);
+                controller.CancelAll();
+                yield return null;
+
+                Assert.That(completed, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PresenterShowsLatestLifeTriggerOnlyAfterAnimation()
+        {
+            GameObject canvas = new GameObject("presenter-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("presenter", typeof(RectTransform));
+            GameObject front = new GameObject("front", typeof(RectTransform));
+            GameObject life = new GameObject("life", typeof(RectTransform));
+            GameObject revealed = new GameObject("revealed", typeof(RectTransform));
+            GameObject prefab = new GameObject("card-prefab",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                front.transform.SetParent(canvas.transform, false);
+                life.transform.SetParent(canvas.transform, false);
+                revealed.transform.SetParent(canvas.transform, false);
+                for (int index = 0; index < 4; index++)
+                {
+                    new GameObject("slot-" + index, typeof(RectTransform))
+                        .transform.SetParent(front.transform, false);
+                }
+
+                UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
+                UAEffectSessionPresenter effectPresenter =
+                    owner.AddComponent<UAEffectSessionPresenter>();
+                var cardView = new RecordingEffectCardView();
+                SetField(presenter, "cardPrefab", prefab);
+                SetField(presenter, "playerFrontLine", front.transform);
+                SetField(presenter, "opponentFrontLine", front.transform);
+                SetField(presenter, "playerLife", life.transform);
+                SetField(presenter, "playerRevealedLife", revealed.transform);
+                SetField(presenter, "opponentRevealedLife", revealed.transform);
+                SetField(presenter, "effectSessionPresenter", effectPresenter);
+                SetField(effectPresenter, "cardSelectionView", cardView);
+                presenter.ConfigureLocalPlayer(new PlayerId(1));
+
+                CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
+                    CardOrientation.Rested);
+                CardSnapshot damaged = HiddenLife("life-back", 1, 0);
+                CardSnapshot revealedCard = Card("life-card", 1,
+                    CardZone.RevealedLife, 0);
+                var attack = new PendingAttackSnapshot(new PlayerId(0),
+                    new PlayerId(1), "attacker", null, 1,
+                    new[] { "life-back" }, 1);
+                var trigger = new TriggerCheckSnapshot(new PlayerId(0),
+                    new PlayerId(1), new[] { "life-card" }, Array.Empty<string>(),
+                    0, null);
+                var candidate = new EffectSessionCandidateSnapshot("life-card",
+                    "DEF/life-card", "Trigger");
+                var session = new EffectSessionSnapshot("trigger-order",
+                    nameof(EffectSessionKind.LifeTriggerOrder), null,
+                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
+                    1, 1, true, null, new[] { candidate });
+
+                presenter.ApplySnapshot(Snapshot(1,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, life: Zone(damaged)), attack,
+                    AttackStep.AwaitingBlockDecision));
+                PlayerSnapshot damage = Snapshot(2,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, revealed: Zone(revealedCard)), attack,
+                    AttackStep.TriggerCheck, trigger, session);
+                presenter.ApplySnapshot(damage);
+
+                UACombatAnimationController controller =
+                    owner.GetComponent<UACombatAnimationController>();
+                Assert.That(controller.IsPlaying, Is.True);
+                Assert.That(cardView.IsOpen, Is.False);
+                Assert.That(damage.PendingEffectSession, Is.SameAs(session));
+
+                var latestSession = new EffectSessionSnapshot("latest-trigger-order",
+                    nameof(EffectSessionKind.LifeTriggerOrder), null,
+                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
+                    1, 1, true, null, new[] { candidate });
+                presenter.ApplySnapshot(Snapshot(3,
+                    Player(0, front: Zone(attacker)),
+                    Player(1, revealed: Zone(revealedCard)), attack,
+                    AttackStep.TriggerCheck, trigger, latestSession));
+                Assert.That(cardView.IsOpen, Is.False,
+                    "A newer revision must not reveal the panel during animation.");
+
+                while (controller.IsPlaying)
+                    yield return null;
+
+                Assert.That(cardView.IsOpen, Is.True);
+                Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
+                Assert.That(cardView.Request.SessionId,
+                    Is.EqualTo("latest-trigger-order"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(prefab);
+                UnityEngine.Object.DestroyImmediate(front);
+                UnityEngine.Object.DestroyImmediate(life);
+                UnityEngine.Object.DestroyImmediate(revealed);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        private sealed class RecordingEffectCardView : IUAEffectCardSelectionView
+        {
+            public UAEffectCardSelectionRequest Request { get; private set; }
+            public bool IsOpen { get; private set; }
+
+            public void Open(UAEffectCardSelectionRequest request,
+                Action<IReadOnlyList<string>> confirm, Action cancel)
+            {
+                Request = request;
+                IsOpen = true;
+            }
+
+            public void SetInteractionEnabled(bool enabled) { }
+
+            public void Close() => IsOpen = false;
+        }
+
         private static PlayerSnapshot Snapshot(long revision,
             PlayerStateSnapshot zero, PlayerStateSnapshot one,
             PendingAttackSnapshot pending = null,
-            AttackStep step = AttackStep.None)
+            AttackStep step = AttackStep.None,
+            TriggerCheckSnapshot trigger = null,
+            EffectSessionSnapshot effect = null)
         {
             return new PlayerSnapshot("combat-animation-test", revision, 1,
                 new PlayerId(0), UAPhase.Attack, step,
                 MatchOutcome.InProgress, null, new[] { zero, one }, null,
-                pending, null, null, Array.Empty<TimedEffectSnapshot>(), null,
+                pending, trigger, effect, Array.Empty<TimedEffectSnapshot>(), null,
                 null);
         }
 

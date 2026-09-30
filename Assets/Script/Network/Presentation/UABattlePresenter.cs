@@ -236,6 +236,11 @@ public sealed class UABattlePresenter : MonoBehaviour
                     latestAcceptedSnapshot, snapshot),
                 ResolveCombatVisual);
         }
+        bool startsLifeDamageAnimation =
+            preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
+            preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
+        bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
+            (startsLifeDamageAnimation || combatAnimation?.IsPlaying == true);
 
         ClearActionableOutlines();
         RetireLegacyVisuals();
@@ -276,7 +281,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             recoveryInProgress = false;
         UpdateExtraDrawDialog(snapshot);
         effectSessionPresenter?.ApplySnapshot(
-            snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
+            deferTriggerPanel ? null : snapshot.PendingEffectSession,
+            new PlayerId(localPlayerSeat), snapshot);
         latestAcceptedSnapshot = snapshot;
         if (recovery)
         {
@@ -288,7 +294,31 @@ public sealed class UABattlePresenter : MonoBehaviour
         UpdateZonePanels(snapshot);
         RefreshPresentation();
         if (!recovery)
-            combatAnimation?.Enqueue(preparedAnimation);
+        {
+            combatAnimation?.Enqueue(preparedAnimation,
+                startsLifeDamageAnimation
+                    ? () => PresentDeferredTriggerPanel(snapshot.MatchId)
+                    : null);
+        }
+    }
+
+    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot) =>
+        snapshot?.PendingTriggerCheck != null &&
+        snapshot.PendingEffectSession?.RuleId ==
+            nameof(EffectSessionKind.LifeTriggerOrder);
+
+    private void PresentDeferredTriggerPanel(string matchId)
+    {
+        if (recoveryInProgress || latestAcceptedSnapshot == null ||
+            !string.Equals(currentMatchId, matchId, StringComparison.Ordinal) ||
+            !IsLifeTriggerSession(latestAcceptedSnapshot))
+        {
+            return;
+        }
+
+        effectSessionPresenter?.ApplySnapshot(
+            latestAcceptedSnapshot.PendingEffectSession,
+            new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
     }
 
     private void ResetForNewMatch()

@@ -1,98 +1,62 @@
-# Combat Animation Design
+# 战斗动画设计
 
-## Goal
+## 目标
 
-Add a short, responsive presentation sequence for unblocked attacks, blocking,
-battle impact, and Life damage in the authoritative UA battle scene.
+在权威 UA 对战场景中，为未阻挡攻击、阻挡、战斗冲击与生命伤害加入简短且响应迅速的表现序列。
 
-## Scope
+## 范围
 
-- Keep attack declaration and the defender's block decision unobstructed.
-- When the defender passes blocking, animate the attacker with a lift, forward
-  lunge, flash, and return before showing Life-trigger UI.
-- Animate a blocker moving into the clash point, an impact flash, and the
-  defeated blocker leaving the field when applicable.
-- Animate damaged Life cards flipping, moving toward Revealed Life, and showing
-  a brief Life-loss label.
-- Support either player as attacker or defender.
-- Keep the authoritative snapshot as the only gameplay state.
+- 攻击声明和防守方的阻挡决定必须保持可操作，不被动画遮挡或延迟。
+- 防守方选择不阻挡后，攻击卡依次执行抬起、前冲、闪光和归位，再显示 Life Trigger UI。
+- 阻挡时，阻挡卡移动到碰撞点并显示冲击闪光；若阻挡卡被击败，再播放离场表现。
+- 生命受损时，Life 卡翻面并移动到 Revealed Life，同时短暂显示生命减少文字。
+- 支持任意一方作为攻击方或防守方。
+- 权威快照仍是唯一游戏状态来源。
 
-Out of scope: card-play animation, Raid animation, phase transitions, sound,
-camera post-processing, and changes to MatchCore, command processing, snapshot
-production, or network DTOs.
+范围外：出牌动画、Raid 动画、阶段切换、音效、镜头后处理，以及任何 MatchCore、命令处理、快照生成或网络 DTO 改动。
 
-## Architecture
+## 架构
 
-`UACombatAnimationPlanner` compares the previous accepted `PlayerSnapshot` with
-the next accepted snapshot. It returns a small ordered list of presentation
-cues. Attack cues come from authoritative unblocked Life damage, not from
-attack declaration. Block cues come from the authoritative blocker id or a
-defender Front Line card becoming rested/sidelined, and Life cues come from
-cards removed from the defending Life zone while an attack is pending. For an
-unblocked hit, cues are ordered `Attack` then `LifeDamage`.
+`UACombatAnimationPlanner` 比较前一个已接受的 `PlayerSnapshot` 与下一个已接受的快照，并返回一组小型、有序的表现 cue。`Attack` cue 来自权威快照已经确认的“未阻挡 Life 伤害”，不来自攻击声明；`Block` cue 来自权威阻挡卡 id，或防守方 Front Line 卡变为 Rested／移入 Outside；`LifeDamage` cue 来自攻击尚在处理时从防守方 Life 区移除的卡。未阻挡命中时，cue 顺序固定为 `Attack`、`LifeDamage`。
 
-`UACombatAnimationController` is a presentation-only `MonoBehaviour`. Before
-the presenter reconciles the next snapshot, it captures lightweight visual
-proxies for the cards named by the cues. After reconciliation, it queues Unity
-coroutines that animate those proxies above the battle UI. Proxies never send
-commands and are destroyed after playback.
+`UACombatAnimationController` 是仅负责表现的 `MonoBehaviour`。Presenter 协调新快照前，Controller 为 cue 指向的卡捕获轻量视觉代理；快照协调完成后，再将 Unity coroutine 排入队列，在对战 UI 上层播放代理动画。代理不会发送命令，播放完成后即销毁。
 
-`UABattlePresenter` remains responsible for accepting revisions and reconciling
-the authoritative board. It asks the planner for cues, captures proxies,
-reconciles the snapshot immediately, then queues the animation. Recovery,
-disable, and new-match paths cancel presentation work and show the latest
-authoritative state without replaying old cues.
+`UABattlePresenter` 继续负责接受 revision 并协调权威棋盘。它先让 planner 生成 cue、捕获代理，再立即协调快照，最后排入动画。Recovery、Disable 与新对局会取消全部表现任务，并直接显示最新权威状态，不重播旧 cue。
 
-When an accepted unblocked-damage snapshot already contains a Life-trigger
-effect session, `UABattlePresenter` reconciles that snapshot immediately but
-temporarily presents no effect session. It queues the combat sequence and
-applies the already-authoritative trigger session only from the animation
-completion callback. This delays only the panel; it does not pause or reorder
-MatchCore, commands, snapshots, or network traffic.
+当已接受的未阻挡伤害快照同时包含 Life Trigger effect session 时，`UABattlePresenter` 仍立即协调该快照，但暂时向 `UAEffectSessionPresenter` 呈现空 session。Controller 完成整段攻击与生命伤害动画后，Presenter 才显示最新权威快照内仍然有效的 Trigger Panel。后续 revision 若在动画期间到达，同一个 Life Trigger Panel 仍保持隐藏；完成回调只读取当前已接受快照，绝不恢复过期 session。这里仅延迟 Panel 的可见呈现，不暂停或重排 MatchCore、命令、快照或网络流量。
 
-The visible order is:
+可见顺序固定为：
 
-1. Attacker chooses battle.
-2. Defender chooses whether to block.
-3. If the defender passes, play `Attack` then `LifeDamage`.
-4. After the sequence completes, show the Life-trigger panel.
+1. 攻击方选择战斗。
+2. 防守方决定是否阻挡。
+3. 防守方选择不阻挡后，依次播放 `Attack` 与 `LifeDamage`。
+4. 整段动画完成后显示 Life Trigger Panel。
 
-The block path keeps its existing authoritative flow and does not play the
-unblocked attack cue.
+阻挡路径维持现有权威流程，不播放未阻挡攻击 cue。
 
-## Animation Timing
+## 动画时长
 
-- Unblocked attack lunge: about 0.35 seconds.
-- Block clash: about 0.55 seconds.
-- Life damage: about 0.55 seconds for one card, with an 0.08-second stagger for
-  additional cards.
+- 未阻挡攻击前冲：约 0.35 秒。
+- 阻挡碰撞：约 0.55 秒。
+- Life 伤害：单卡约 0.55 秒；额外卡之间间隔约 0.08 秒。
 
-Animations use Unity coroutines, `RectTransform`, `CanvasGroup`, and UGUI/TMP.
-No third-party tween dependency or Animator Controller is introduced.
+动画只使用 Unity coroutine、`RectTransform`、`CanvasGroup`、UGUI 与 TMP，不引入第三方 Tween 依赖或 Animator Controller。
 
-## Failure and Recovery
+## 失败与恢复
 
-- A missing visual suppresses only that visual cue; snapshot reconciliation
-  continues.
-- A newer cue may queue behind the active cue, while recovery and new matches
-  cancel the entire presentation queue.
-- The first snapshot never animates because it has no trusted predecessor.
-- Recovery snapshots never animate.
-- Recovery, disable, or a newer match cancels any deferred panel callback. A
-  recovery snapshot presents its current authoritative effect session
-  immediately.
+- 找不到视觉对象时，只跳过对应视觉 cue；权威快照协调必须继续。
+- 新 cue 可以排在当前 cue 后方；Recovery 与新对局会取消整个表现队列。
+- 第一份快照没有可信前序状态，因此绝不播放动画。
+- Recovery 快照绝不播放动画，并立即呈现其当前权威 effect session。
+- Recovery、Disable 或新对局会取消延迟 Panel 回调。
+- 动画期间到达的新 revision 不得提前显示同一个 Life Trigger Panel；动画结束时只呈现当时最新权威快照内仍有效的 session。
 
-## Verification
+## 验证
 
-- PlayMode tests cover snapshot-to-cue planning for attack, block, and Life
-  damage.
-- Planner tests prove attack declaration alone does not animate, passing block
-  produces ordered `Attack` then `LifeDamage`, and blocked damage does not add
-  the unblocked attack cue.
-- A PlayMode coroutine test covers proxy creation and cleanup.
-- Presenter tests prove the Life-trigger panel is absent during the animation
-  and appears only after completion, without changing the snapshot state.
-- The existing networking PlayMode assembly must remain green.
-- The authored network battle scene is opened and exercised through an
-  authoritative attack flow for visual verification.
-
+- PlayMode 测试覆盖 Attack、Block 与 LifeDamage 的快照到 cue 规划。
+- Planner 测试证明：仅攻击声明不会播放动画；不阻挡后的伤害产生有序的 `Attack`、`LifeDamage`；阻挡后的 Impact 不附加未阻挡攻击 cue。
+- PlayMode coroutine 测试覆盖视觉代理的创建与清理，以及完成／取消回调。
+- Presenter 测试证明：动画期间 Life Trigger Panel 保持隐藏，动画完成后才显示，且权威快照状态没有改变。
+- Presenter 测试证明：动画期间若收到更新 revision，不会提前显示或恢复过期 Panel。
+- 现有 Networking PlayMode assembly 必须保持全绿。
+- 在实际权威攻击流程中打开并操作正式网络对战场景，完成视觉验证。

@@ -313,10 +313,20 @@ public sealed class UABattlePresenter : MonoBehaviour
         RefreshPresentation();
         if (!recovery)
         {
-            combatAnimation?.Enqueue(preparedAnimation,
-                startsLifeDamageAnimation && deferTriggerPanel
-                    ? () => PresentDeferredTriggerPanel(preparedAnimation)
-                    : null);
+            if (combatAnimation != null)
+            {
+                combatAnimation.Enqueue(preparedAnimation,
+                    startsLifeDamageAnimation && deferTriggerPanel
+                        ? () => PresentDeferredTriggerPanel(preparedAnimation)
+                        : null,
+                    startsLifeDamageAnimation && deferTriggerPanel
+                        ? () => CancelDeferredTriggerPanel(preparedAnimation)
+                        : null);
+            }
+            else if (startsLifeDamageAnimation && deferTriggerPanel)
+            {
+                CancelDeferredTriggerPanel(preparedAnimation);
+            }
         }
     }
 
@@ -339,6 +349,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         effectSessionPresenter?.ApplySnapshot(
             latestAcceptedSnapshot.PendingEffectSession,
             new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
+    }
+
+    private void CancelDeferredTriggerPanel(UACombatPreparedSequence sequence)
+    {
+        if (deferredTriggerSequence == sequence)
+            deferredTriggerSequence = null;
     }
 
     private void ResetForNewMatch()

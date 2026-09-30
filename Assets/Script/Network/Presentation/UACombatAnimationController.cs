@@ -207,6 +207,8 @@ internal sealed class UACombatPreparedSequence
 
     internal Action Completion { get; set; }
 
+    internal Action Cancellation { get; set; }
+
     internal bool Contains(UACombatAnimationCueType type) =>
         Cues.Any(item => item.Cue.Type == type);
 
@@ -214,7 +216,16 @@ internal sealed class UACombatPreparedSequence
     {
         Action completion = Completion;
         Completion = null;
+        Cancellation = null;
         return completion;
+    }
+
+    internal Action TakeCancellation()
+    {
+        Action cancellation = Cancellation;
+        Cancellation = null;
+        Completion = null;
+        return cancellation;
     }
 }
 
@@ -315,7 +326,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
     }
 
     internal void Enqueue(UACombatPreparedSequence sequence,
-        Action onCompleted = null)
+        Action onCompleted = null, Action onCancelled = null)
     {
         if (runner != null)
             overlay?.SetAsLastSibling();
@@ -327,9 +338,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
         if (!isActiveAndEnabled)
         {
             DestroySequence(sequence);
+            onCancelled?.Invoke();
             return;
         }
         sequence.Completion = onCompleted;
+        sequence.Cancellation = onCancelled;
         overlay?.SetAsLastSibling();
         queue.Enqueue(sequence);
         if (runner == null)
@@ -341,10 +354,19 @@ public sealed class UACombatAnimationController : MonoBehaviour
         StopAllCoroutines();
         runner = null;
         if (current != null)
+        {
+            Action cancellation = current.TakeCancellation();
             DestroySequence(current);
+            cancellation?.Invoke();
+        }
         current = null;
         while (queue.Count > 0)
-            DestroySequence(queue.Dequeue());
+        {
+            UACombatPreparedSequence sequence = queue.Dequeue();
+            Action cancellation = sequence.TakeCancellation();
+            DestroySequence(sequence);
+            cancellation?.Invoke();
+        }
         foreach (GameObject transient in transients.ToArray())
             DestroyOwned(transient);
         transients.Clear();

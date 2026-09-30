@@ -715,8 +715,22 @@ namespace FYP.UA.Networking.Tests
             return CheckDeferredLifeTrigger(queueEarlierDamage: true);
         }
 
+        [UnityTest]
+        public IEnumerator InactiveOwnerCannotLeaveDeferredTriggerForLaterRevision()
+        {
+            return CheckDeferredLifeTrigger(receiveTriggerWhileInactive: true);
+        }
+
+        [UnityTest]
+        public IEnumerator DisablingControllerClearsDeferredTriggerForLaterRevision()
+        {
+            return CheckDeferredLifeTrigger(disableControllerBeforeHigherRevision: true);
+        }
+
         private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
-            bool queueEarlierDamage = false)
+            bool queueEarlierDamage = false,
+            bool receiveTriggerWhileInactive = false,
+            bool disableControllerBeforeHigherRevision = false)
         {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
@@ -798,13 +812,31 @@ namespace FYP.UA.Networking.Tests
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
                     AttackStep.TriggerCheck, trigger, session);
+                if (receiveTriggerWhileInactive)
+                    owner.SetActive(false);
                 presenter.ApplySnapshot(damage);
+
+                if (receiveTriggerWhileInactive)
+                {
+                    owner.SetActive(true);
+                    Assert.That(cardView.IsOpen, Is.True,
+                        "OnEnable must restore the accepted Life Trigger.");
+                }
 
                 UACombatAnimationController controller =
                     owner.GetComponent<UACombatAnimationController>();
-                Assert.That(controller.IsPlaying, Is.True);
-                Assert.That(cardView.IsOpen, Is.False);
+                Assert.That(controller.IsPlaying,
+                    Is.EqualTo(!receiveTriggerWhileInactive));
+                Assert.That(cardView.IsOpen,
+                    Is.EqualTo(receiveTriggerWhileInactive));
                 Assert.That(damage.PendingEffectSession, Is.SameAs(session));
+
+                if (disableControllerBeforeHigherRevision)
+                {
+                    controller.enabled = false;
+                    Assert.That(controller.IsPlaying, Is.False);
+                    controller.enabled = true;
+                }
 
                 var latestSession = new EffectSessionSnapshot("latest-trigger-order",
                     nameof(EffectSessionKind.LifeTriggerOrder), null,
@@ -814,8 +846,9 @@ namespace FYP.UA.Networking.Tests
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
                     AttackStep.TriggerCheck, trigger, latestSession));
-                Assert.That(cardView.IsOpen, Is.False,
-                    "A newer revision must not reveal the panel during animation.");
+                Assert.That(cardView.IsOpen, Is.EqualTo(
+                    receiveTriggerWhileInactive || disableControllerBeforeHigherRevision),
+                    "A cancelled sequence must not leave a trigger deferral behind.");
 
                 if (reenable)
                 {

@@ -243,6 +243,17 @@ namespace FYP.UA.MatchCore.Tests
                         new[] { life.CandidateTokens[0] })));
 
             Assert.That(selected.Accepted, Is.True);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(commandProcessor.Process(state, choose.Owner,
+                new MatchCommandEnvelope(state.MatchId, "choose-sidelined-life",
+                    state.Revision, new ChooseCardsCommand(choose.Id,
+                        new[] { choose.CandidateTokens.Single() }))).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(commandProcessor.Process(state, confirm.Owner,
+                new MatchCommandEnvelope(state.MatchId, "confirm-sidelined-life",
+                    state.Revision, new ChooseOptionCommand(confirm.Id,
+                        confirm.CandidateTokens.Single()))).Accepted, Is.True);
             Assert.That(state.Outcome,
                 Is.EqualTo(MatchOutcome.PlayerZeroWon));
             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));

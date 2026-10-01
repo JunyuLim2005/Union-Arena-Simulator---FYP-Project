@@ -657,6 +657,7 @@ namespace FYP.UA.MatchCore.Tests
                 new SelectLifeCardsCommand(life.Id,
                     new[] { life.CandidateTokens[0] })).Accepted, Is.True);
 
+            ConfirmDamagedLife(state, "079-return-life");
             ConfirmAttackEndActivation(state, "079-return-confirm");
 
             EffectSessionState recover = state.PendingEffectSession;
@@ -993,11 +994,28 @@ namespace FYP.UA.MatchCore.Tests
                 attacker.TopInstanceId,
                 new SelectLifeCardsCommand(life.Id,
                     new[] { life.CandidateTokens[0] })).Accepted, Is.True);
+            ConfirmDamagedLife(state, "079-open-life-" + attacker.TopInstanceId);
             ConfirmAttackEndActivation(
                 state,
                 "079-confirm-" + attacker.TopInstanceId);
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.079.attack-end.return"));
+        }
+
+        private static void ConfirmDamagedLife(MatchState state, string actionPrefix)
+        {
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(choose.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(Process(state, 1, actionPrefix + "-choose",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens.Single() })).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(confirm.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardSidelineRuleId));
+            Assert.That(Process(state, 1, actionPrefix + "-confirm",
+                new ChooseOptionCommand(confirm.Id,
+                    confirm.CandidateTokens.Single())).Accepted, Is.True);
         }
 
         private static void ConfirmAttackEndActivation(
@@ -1056,10 +1074,14 @@ namespace FYP.UA.MatchCore.Tests
         {
             EffectSessionState session = state.PendingEffectSession;
             Assert.That(Process(state, 1, "079-trigger-order",
-                new OrderLifeTriggersCommand(session.Id, new[]
+                new ChooseCardsCommand(session.Id, new[]
                 {
                     session.TokenFor(trigger.TopInstanceId)
                 })).Accepted, Is.True);
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(Process(state, 1, "079-trigger-confirm",
+                new ChooseOptionCommand(activation.Id,
+                    activation.CandidateTokens.Single())).Accepted, Is.True);
         }
 
         private static CommandResult ResolveOption(

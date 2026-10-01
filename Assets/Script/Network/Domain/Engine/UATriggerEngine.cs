@@ -410,6 +410,15 @@ namespace FYP.UA.MatchCore
         {
             EffectSessionResolutionState resolution =
                 state?.CompletedEffectSession;
+            if (resolution != null &&
+                (resolution.RuleId == LifeCardChoiceRuleId ||
+                 resolution.RuleId == LifeCardSidelineRuleId ||
+                 resolution.RuleId == LifeTriggerActivationRuleId))
+            {
+                result = ResolveLifeCardSession(state, resolution);
+                return true;
+            }
+
             if (resolution == null || !IsColorPlayRule(resolution.RuleId))
             {
                 result = RuleResult.Accept();
@@ -441,6 +450,91 @@ namespace FYP.UA.MatchCore
 
             result = ResolveColorReplacement(state, resolution, trigger);
             return true;
+        }
+
+        private static RuleResult ResolveLifeCardSession(
+            MatchState state,
+            EffectSessionResolutionState resolution)
+        {
+            TriggerCheckState check = state.PendingTriggerCheck;
+            if (check == null || resolution.Owner != check.DamagedPlayer)
+            {
+                return RuleResult.Reject(RejectReason.InvalidState);
+            }
+
+            if (resolution.RuleId == LifeCardChoiceRuleId)
+            {
+                IReadOnlyList<string> selected =
+                    EvaRuleCards.Selection(resolution, "card");
+                CardState card = selected.Count == 1
+                    ? state.Player(check.DamagedPlayer).RevealedLife
+                        .FirstOrDefault(candidate => candidate.TopInstanceId ==
+                            selected[0])
+                    : null;
+                if (card == null || resolution.Cancelled)
+                {
+                    return RuleResult.Reject(RejectReason.InvalidSelection);
+                }
+
+                state.CompletedEffectSession = null;
+                check.SetOrder(new[] { card.TopInstanceId });
+                check.CurrentTriggerInstanceId = card.TopInstanceId;
+                return OpenLifeCardConfirmation(state, card);
+            }
+
+            CardState current = CurrentTriggerCard(state);
+            if (current == null || resolution.SourceInstanceId !=
+                current.TopInstanceId)
+            {
+                return RuleResult.Reject(RejectReason.InvalidState);
+            }
+
+            if (resolution.RuleId == LifeCardSidelineRuleId)
+            {
+                if (resolution.Cancelled ||
+                    current.TopDefinition.Trigger != TriggerKind.None)
+                {
+                    return RuleResult.Reject(RejectReason.InvalidSelection);
+                }
+
+                state.CompletedEffectSession = null;
+                FinishCurrentTriggerCard(state);
+                BeginTriggerCheck(state);
+                return RuleResult.Accept();
+            }
+
+            if (current.TopDefinition.Trigger == TriggerKind.None)
+            {
+                return RuleResult.Reject(RejectReason.InvalidSelection);
+            }
+
+            state.CompletedEffectSession = null;
+            if (resolution.Cancelled)
+            {
+                FinishCurrentTriggerCard(state);
+                BeginTriggerCheck(state);
+                return RuleResult.Accept();
+            }
+
+            ResolveUntilInput(state);
+            return RuleResult.Accept();
+        }
+
+        private static RuleResult OpenLifeCardConfirmation(
+            MatchState state,
+            CardState card)
+        {
+            bool hasTrigger = card.TopDefinition.Trigger != TriggerKind.None;
+            string ruleId = hasTrigger
+                ? LifeTriggerActivationRuleId
+                : LifeCardSidelineRuleId;
+            return EvaRuleCards.OpenChoice(state, new EffectChoiceRequest(
+                ruleId,
+                card.TopInstanceId,
+                state.PendingTriggerCheck.DamagedPlayer,
+                EffectChoiceStepDefinition.ChooseOption(
+                    "confirm", hasTrigger,
+                    new[] { hasTrigger ? "activate" : "confirm" })));
         }
 
         internal static RuleResult ResumeAfterNestedEffect(MatchState state)
@@ -939,9 +1033,10 @@ namespace FYP.UA.MatchCore
         {
             TriggerCheckState check = state.PendingTriggerCheck;
             PlayerMatchState player = state.Player(check.DamagedPlayer);
-            foreach (CardState card in player.RevealedLife.ToArray())
+            if (player.RevealedLife.Count > 0)
             {
-                MoveRevealedOutside(player, card);
+                BeginTriggerCheck(state);
+                return;
             }
 
             if (player.Life.Count == 0)

@@ -346,13 +346,9 @@ namespace FYP.UA.Networking.Tests
             SubmitHost(new DeclareAttackCommand(damageSevenId),
                 "multi-life-attack");
             PassBlockThroughClientUi("multi-life-pass");
-            EffectSessionSnapshot finalSession =
-                latestClientSnapshot.PendingEffectSession;
-            Assert.That(finalSession, Is.Not.Null);
-            Assert.That(finalSession.Candidates, Has.Count.EqualTo(1));
-            SubmitClient(new OrderLifeTriggersCommand(finalSession.Id,
-                    finalSession.Candidates.Select(item => item.Token)),
-                "resolve-final");
+            Assert.That(latestClientSnapshot.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(7));
+            ConfirmRevealedLifeThroughLan(1, "resolve-final");
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(1),
                 "Final must add one life before the finishing attack.");
@@ -360,6 +356,7 @@ namespace FYP.UA.Networking.Tests
             SubmitHost(new DeclareAttackCommand(damageOneId),
                 "finishing-attack");
             PassBlockThroughClientUi("finishing-pass");
+            ConfirmRevealedLifeThroughLan(1, "finishing-life");
 
             Assert.That(state.Outcome,
                 Is.EqualTo(MatchOutcome.PlayerZeroWon));
@@ -1166,9 +1163,37 @@ namespace FYP.UA.Networking.Tests
             }
             Assert.That(state.Player(defenderSeat).Life,
                 Has.Count.EqualTo(4));
+            ConfirmRevealedLifeThroughLan(defenderSeat, "approved-warmup-life");
             CollectionAssert.IsSubsetOf(selectedLifeIds,
                 state.Player(defenderSeat).Outside.Select(card =>
                     card.TopInstanceId));
+        }
+
+        private void ConfirmRevealedLifeThroughLan(int defenderSeat, string actionPrefix)
+        {
+            int index = 0;
+            while (state.Player(defenderSeat).RevealedLife.Count > 0)
+            {
+                EffectSessionSnapshot choose = (defenderSeat == 0
+                    ? latestHostSnapshot : latestClientSnapshot).PendingEffectSession;
+                Assert.That(choose.ChoiceKind, Is.EqualTo(EffectChoiceKind.Cards));
+                EffectSessionCandidateSnapshot card = choose.Candidates
+                    .FirstOrDefault(candidate => candidate.DefinitionId == "ACCEPT/FINAL")
+                    ?? choose.Candidates[0];
+                var select = new ChooseCardsCommand(choose.Id, new[] { card.Token });
+                string actionId = actionPrefix + "-" + index++;
+                if (defenderSeat == 0) SubmitHost(select, actionId + "-choose");
+                else SubmitClient(select, actionId + "-choose");
+                EffectSessionSnapshot confirm = (defenderSeat == 0
+                    ? latestHostSnapshot : latestClientSnapshot).PendingEffectSession;
+                Assert.That(confirm.ChoiceKind, Is.EqualTo(EffectChoiceKind.Option));
+                var activate = new ChooseOptionCommand(confirm.Id,
+                    confirm.Candidates.Single().Token);
+                if (defenderSeat == 0) SubmitHost(activate, actionId + "-confirm");
+                else SubmitClient(activate, actionId + "-confirm");
+                if (state.Player(defenderSeat).RevealedLife.Count > 0)
+                    Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            }
         }
 
         private static void DecodeSnapshot(byte[] payload,

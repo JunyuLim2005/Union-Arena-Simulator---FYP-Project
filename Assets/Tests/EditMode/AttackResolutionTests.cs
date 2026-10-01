@@ -821,6 +821,8 @@ namespace FYP.UA.MatchCore.Tests
                     new[] { life.CandidateTokens.Single() }));
 
             Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1), commandProcessor);
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
             Assert.That(state.PendingEffectSession, Is.Null);
             Assert.That(state.PendingAttackEndQueue, Is.Null);
@@ -1206,6 +1208,219 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void MixedLifeMayResolvePlainCardBeforeTriggerCard()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.Draw, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            int selectedIndex = choose.CandidateInstanceIds.ToList().FindIndex(id =>
+                state.Player(1).RevealedLife.Single(card =>
+                    card.TopInstanceId == id).TopDefinition.Trigger == TriggerKind.None);
+            string selectedId = choose.CandidateInstanceIds[selectedIndex];
+            string remainingId = choose.CandidateInstanceIds[1 - selectedIndex];
+
+            Assert.That(Process(state, new PlayerId(1), "choose-plain",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[selectedIndex] })).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(confirm.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardSidelineRuleId));
+            Assert.That(confirm.SourceInstanceId, Is.EqualTo(selectedId));
+            Assert.That(confirm.IsOptional, Is.False);
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Does.Contain(selectedId));
+
+            Assert.That(Process(state, new PlayerId(1), "confirm-plain",
+                new ChooseOptionCommand(confirm.Id,
+                    confirm.CandidateTokens.Single())).Accepted, Is.True);
+
+            Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
+                Does.Contain(selectedId));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                card.TopInstanceId), Is.EqualTo(new[] { remainingId }));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+        }
+
+        [Test]
+        public void ConfirmingTriggerRunsExistingEffectThenOffersRemainingCard()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.Draw, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            int triggerIndex = choose.CandidateInstanceIds.ToList().FindIndex(id =>
+                state.Player(1).RevealedLife.Single(card =>
+                    card.TopInstanceId == id).TopDefinition.Trigger == TriggerKind.Draw);
+            string triggerId = choose.CandidateInstanceIds[triggerIndex];
+            int handBefore = state.Player(1).Hand.Count;
+            string drawnId = state.Player(1).Deck[0].TopInstanceId;
+
+            Assert.That(Process(state, new PlayerId(1), "choose-draw",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[triggerIndex] })).Accepted, Is.True);
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
+            Assert.That(Process(state, new PlayerId(1), "activate-draw",
+                new ChooseOptionCommand(activation.Id,
+                    activation.CandidateTokens.Single())).Accepted, Is.True);
+
+            Assert.That(state.Player(1).Hand, Has.Count.EqualTo(handBefore + 1));
+            Assert.That(state.Player(1).Hand.Select(card => card.TopInstanceId),
+                Does.Contain(drawnId));
+            Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
+                Does.Contain(triggerId));
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(1));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+        }
+
+        [Test]
+        public void CancellingTriggerSkipsOnlyCurrentCard()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.Draw, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            int triggerIndex = choose.CandidateInstanceIds.ToList().FindIndex(id =>
+                state.Player(1).RevealedLife.Single(card =>
+                    card.TopInstanceId == id).TopDefinition.Trigger == TriggerKind.Draw);
+            string triggerId = choose.CandidateInstanceIds[triggerIndex];
+            string remainingId = choose.CandidateInstanceIds[1 - triggerIndex];
+            int handBefore = state.Player(1).Hand.Count;
+            string[] deckBefore = state.Player(1).Deck.Select(card =>
+                card.TopInstanceId).ToArray();
+
+            Assert.That(Process(state, new PlayerId(1), "choose-trigger",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[triggerIndex] })).Accepted, Is.True);
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
+            Assert.That(activation.IsOptional, Is.True);
+
+            Assert.That(Process(state, new PlayerId(1), "cancel-trigger",
+                new CancelOptionalChoiceCommand(activation.Id)).Accepted, Is.True);
+
+            Assert.That(state.Player(1).Hand, Has.Count.EqualTo(handBefore));
+            Assert.That(state.Player(1).Deck.Select(card => card.TopInstanceId),
+                Is.EqualTo(deckBefore));
+            Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
+                Is.EqualTo(new[] { triggerId }));
+            Assert.That(state.Player(1).RevealedLife.Select(card => card.TopInstanceId),
+                Is.EqualTo(new[] { remainingId }));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+        }
+
+        [Test]
+        public void EmptyLifeDoesNotDeclareWinnerUntilEveryRevealedCardIsConfirmed()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.None, TriggerKind.None);
+
+            Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
+
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+        }
+
+        [Test]
+        public void LifeCardChoiceRejectsAttackerAndCancellationWithoutMutation()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.None, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult wrongPlayer = Process(state, new PlayerId(0),
+                "attacker-life-choice", new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[0] }));
+
+            Assert.That(wrongPlayer.Reason, Is.EqualTo(RejectReason.WrongPlayer));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            CommandResult cancelled = Process(state, new PlayerId(1),
+                "cancel-life-choice", new CancelOptionalChoiceCommand(choose.Id));
+
+            Assert.That(cancelled.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void PlainLifeConfirmationCannotBeCancelled()
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(
+                TriggerKind.None, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, new PlayerId(1), "choose-mandatory-plain",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[0] })).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            string before = CanonicalStateWriter.Write(state);
+
+            CommandResult result = Process(state, new PlayerId(1),
+                "cancel-mandatory-plain", new CancelOptionalChoiceCommand(confirm.Id));
+
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidSelection));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [TestCase(TriggerKind.None, false)]
+        [TestCase(TriggerKind.Draw, false)]
+        [TestCase(TriggerKind.Draw, true)]
+        public void LifeConfirmationRejectsWrongPlayerStaleAndRepeatedCommands(
+            TriggerKind trigger, bool cancel)
+        {
+            MatchState state = CreateResolvedTwoLifeDamage(trigger, TriggerKind.None);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(state, new PlayerId(1), "choose-replay-life",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[0] })).Accepted, Is.True);
+            string before = CanonicalStateWriter.Write(state);
+            CommandResult oldChoice = Process(state, new PlayerId(1),
+                "repeat-life-choice", new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens[0] }));
+            Assert.That(oldChoice.Reason, Is.EqualTo(RejectReason.EffectSessionMismatch));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            EffectSessionState confirm = state.PendingEffectSession;
+            MatchCommand command = cancel
+                ? (MatchCommand)new CancelOptionalChoiceCommand(confirm.Id)
+                : new ChooseOptionCommand(confirm.Id, confirm.CandidateTokens.Single());
+            CommandResult wrongPlayer = Process(state, new PlayerId(0),
+                "attacker-life-confirm", command);
+            Assert.That(wrongPlayer.Reason, Is.EqualTo(RejectReason.WrongPlayer));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            CommandResult stale = processor.Process(state, new PlayerId(1),
+                new MatchCommandEnvelope(state.MatchId, "stale-life-confirm",
+                    state.Revision - 1, command));
+            Assert.That(stale.Reason, Is.EqualTo(RejectReason.StaleRevision));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+
+            Assert.That(Process(state, new PlayerId(1), "life-confirm-once",
+                command).Accepted, Is.True);
+            before = CanonicalStateWriter.Write(state);
+            CommandResult expired = Process(state, new PlayerId(1),
+                "expired-life-confirm", command);
+            Assert.That(expired.Reason, Is.EqualTo(RejectReason.EffectSessionMismatch));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            CommandResult duplicate = Process(state, new PlayerId(1),
+                "life-confirm-once", command);
+            Assert.That(duplicate.Reason, Is.EqualTo(RejectReason.DuplicateAction));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
         public void NoTriggerLifeWaitsForDefenderCardChoice()
         {
             MatchState state = CreateAttackMatch();
@@ -1324,8 +1539,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
             Assert.That(state.Player(1).Life, Is.Empty);
             Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(1));
-            Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
         }
 
         [Test]
@@ -1669,8 +1884,8 @@ namespace FYP.UA.MatchCore.Tests
                     : new[] { 1 }));
             Assert.That(state.PendingEffectSession.Owner,
                 Is.EqualTo(new PlayerId(1)));
-            Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
         }
 
         [Test]
@@ -1695,8 +1910,9 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(selectedResult.Accepted, Is.True);
             Assert.That(state.Player(1).Life, Is.Empty);
-            Assert.That(state.Player(1).RevealedLife, Is.Empty,
-                "non-trigger life cards finish their check immediately");
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
             Assert.That(state.PendingAttack, Is.Null);
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
@@ -1768,6 +1984,8 @@ namespace FYP.UA.MatchCore.Tests
 
             Assert.That(opaque.Accepted, Is.True);
             Assert.That(state.Player(1).Life, Is.Empty);
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
             Assert.That(state.Player(1).RevealedLife, Is.Empty);
             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
             Assert.That(state.PendingAttack, Is.Null);
@@ -1863,13 +2081,75 @@ namespace FYP.UA.MatchCore.Tests
                 new SelectLifeCardsCommand(
                     first.Id,
                     first.CandidateTokens.Take(2)));
+            ConfirmEveryPlainRevealedLife(state, new PlayerId(1));
             state.Player(0).FrontLine.Single().Orientation =
                 CardOrientation.Active;
 
-            Process(state, new PlayerId(0), "second-attack",
-                new DeclareAttackCommand(attacker.TopInstanceId));
+            Assert.That(Process(state, new PlayerId(0), "second-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted, Is.True);
 
             Assert.That(state.PendingEffectSession.Id, Is.Not.EqualTo(first.Id));
+        }
+
+        private MatchState CreateResolvedTwoLifeDamage(
+            params TriggerKind[] triggers)
+        {
+            MatchState state = CreateAttackMatch();
+            PlayerMatchState defender = state.Player(1);
+            defender.Life.Clear();
+            for (int index = 0; index < triggers.Length; index++)
+            {
+                TriggerKind trigger = triggers[index];
+                var definition = new CardDefinition(
+                    "TEST/PER-CARD/" + index, CardType.Event, 0, 0,
+                    EnergyRequirement.None, EnergyRequirement.None,
+                    string.Empty, string.Empty, trigger, trigger.ToString());
+                defender.Life.Add(new CardState(
+                    "per-card-life-" + index, definition, defender.Id, CardZone.Life));
+            }
+
+            CardState attacker = AddFrontCharacter(state, 0,
+                "per-card-attacker", 3000, directDamage: triggers.Length);
+            Assert.That(Process(state, new PlayerId(0), "per-card-declare",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted, Is.True);
+            EffectSessionState damage = state.PendingEffectSession;
+            Assert.That(Process(state, new PlayerId(0), "per-card-select-life",
+                new SelectLifeCardsCommand(damage.Id,
+                    damage.CandidateTokens.Take(triggers.Length).ToArray())).Accepted,
+                Is.True);
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+            {
+                Assert.That(Process(state, new PlayerId(1), "per-card-pass-block",
+                    new PassBlockCommand()).Accepted, Is.True);
+            }
+
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            return state;
+        }
+
+        private void ConfirmEveryPlainRevealedLife(
+            MatchState state, PlayerId defender,
+            MatchCommandProcessor commandProcessor = null)
+        {
+            int action = 0;
+            while (state.Player(defender).RevealedLife.Count > 0)
+            {
+                EffectSessionState choose = state.PendingEffectSession;
+                Assert.That(choose.RuleId,
+                    Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+                Assert.That(Process(commandProcessor ?? processor, state, defender,
+                    "choose-plain-" + action, new ChooseCardsCommand(choose.Id,
+                        new[] { choose.CandidateTokens[0] })).Accepted, Is.True);
+                EffectSessionState confirm = state.PendingEffectSession;
+                Assert.That(confirm.RuleId,
+                    Is.EqualTo(UATriggerEngine.LifeCardSidelineRuleId));
+                Assert.That(Process(commandProcessor ?? processor, state, defender,
+                    "confirm-plain-" + action, new ChooseOptionCommand(confirm.Id,
+                        confirm.CandidateTokens.Single())).Accepted, Is.True);
+                if (state.Player(defender).RevealedLife.Count > 0)
+                    Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+                action++;
+            }
         }
 
         private static MatchState CreateAttackMatch()

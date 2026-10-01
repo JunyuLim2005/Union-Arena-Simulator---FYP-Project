@@ -777,9 +777,13 @@ namespace FYP.UA.MatchCore.Tests
             string triggerId = state.Player(1).RevealedLife.Single()
                 .TopInstanceId;
             CommandResult result = Process(state, 1, "trigger-order-" +
-                triggerId, new OrderLifeTriggersCommand(order.Id,
+                triggerId, new ChooseCardsCommand(order.Id,
                     new[] { order.TokenFor(triggerId) }));
             Assert.That(result.Accepted, Is.True);
+            EffectSessionState activation = state.PendingEffectSession;
+            Assert.That(Process(state, 1, "trigger-confirm-" + triggerId,
+                new ChooseOptionCommand(activation.Id,
+                    activation.CandidateTokens.Single())).Accepted, Is.True);
         }
 
         private static void ChooseOption(

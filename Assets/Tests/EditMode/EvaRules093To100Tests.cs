@@ -599,9 +599,13 @@ namespace FYP.UA.MatchCore.Tests
                 EffectSessionState order = state.PendingEffectSession;
                 CommandResult result = Process(state, 1,
                     "trigger-order-task9-" + index,
-                    new OrderLifeTriggersCommand(order.Id,
+                    new ChooseCardsCommand(order.Id,
                         new[] { order.TokenFor(cards[index].TopInstanceId) }));
                 Assert.That(result.Accepted, Is.True);
+                EffectSessionState activation = state.PendingEffectSession;
+                Assert.That(Process(state, 1, "trigger-confirm-task9-" + index,
+                    new ChooseOptionCommand(activation.Id,
+                        activation.CandidateTokens.Single())).Accepted, Is.True);
             }
         }
 

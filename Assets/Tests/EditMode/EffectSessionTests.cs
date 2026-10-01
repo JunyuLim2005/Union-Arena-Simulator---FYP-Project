@@ -371,7 +371,7 @@ namespace FYP.UA.MatchCore.Tests
             EffectChoiceKind.Option, false, "Resolve life card", "Confirm",
             "Resolve life card")]
         [TestCase(UATriggerEngine.LifeTriggerActivationRuleId,
-            EffectChoiceKind.Option, true, "Trigger effect", "Activate trigger",
+            EffectChoiceKind.Option, true, "Trigger effect: cancel skips this card", "Activate trigger",
             "Resolve life card")]
         public void PerCardLifeRulesUsePlayerFacingCopy(string ruleId,
             EffectChoiceKind kind, bool optional, string expectedTitle,

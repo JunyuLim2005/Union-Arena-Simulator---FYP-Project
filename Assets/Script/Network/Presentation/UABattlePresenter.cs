@@ -229,8 +229,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
-            combatAnimation?.CancelAll();
             deferredTriggerSequence = null;
+            combatAnimation?.CancelAll();
         }
         if (currentMatchId != null &&
             !string.Equals(currentMatchId, snapshot.MatchId,
@@ -435,14 +435,13 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void CancelDeferredTriggerPanel(UACombatPreparedSequence sequence)
     {
-        if (deferredTriggerSequence == sequence)
-            deferredTriggerSequence = null;
+        PresentDeferredTriggerPanel(sequence);
     }
 
     private void ResetForNewMatch()
     {
-        combatAnimation?.CancelAll();
         deferredTriggerSequence = null;
+        combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();

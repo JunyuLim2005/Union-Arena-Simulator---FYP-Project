@@ -828,7 +828,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         session.RuleId == UATriggerEngine.LifeCardSidelineRuleId
             ? "Resolve life card" :
         session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId
-            ? "Trigger effect" :
+            ? "Trigger effect: cancel skips this card" :
         session.RuleId == Eva085OptionRule
             ? "Choose EVA-1-085 effect"
             : "Choose an effect";

@@ -3303,9 +3303,9 @@ namespace FYP.UA.Networking.Tests
         [TestCase(UATriggerEngine.LifeCardSidelineRuleId, false, false,
             "Resolve life card", "Confirm")]
         [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, false,
-            "Trigger effect", "Activate trigger")]
+            "Trigger effect: cancel skips this card", "Activate trigger")]
         [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, true,
-            "Trigger effect", "Activate trigger")]
+            "Trigger effect: cancel skips this card", "Activate trigger")]
         public void PerCardLifeConfirmationUsesOptionPanelAndExpectedCommand(
             string ruleId, bool optional, bool cancel, string title, string action)
         {

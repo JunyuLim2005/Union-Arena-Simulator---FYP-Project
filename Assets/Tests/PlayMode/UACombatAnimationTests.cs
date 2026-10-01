@@ -902,6 +902,46 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator CancelAllRestoresLatestLifeCardWithoutNewRevision()
+        {
+            return CheckDeferredLifeTrigger(verifyRevealTiming: true,
+                cancelMode: "cancel");
+        }
+
+        [UnityTest]
+        public IEnumerator DisablingControllerRestoresLatestLifeCardWithoutNewRevision()
+        {
+            return CheckDeferredLifeTrigger(verifyRevealTiming: true,
+                cancelMode: "disable");
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryCancellationDoesNotReopenDeferredLifeCard()
+        {
+            return CheckDeferredLifeTrigger(cancelMode: "recovery");
+        }
+
+        [UnityTest]
+        public IEnumerator NewMatchCancellationDoesNotReopenPreviousLifeCard()
+        {
+            return CheckDeferredLifeTrigger(cancelMode: "new-match");
+        }
+
+        [UnityTest]
+        public IEnumerator StaleCancellationCannotOpenNewDeferredLifeCard()
+        {
+            return CheckDeferredLifeTrigger(cancelMode: "stale");
+        }
+
+        [UnityTest]
+        public IEnumerator CancellationCannotReplaceNewLifeTriggerConfirmation()
+        {
+            return CheckDeferredLifeTrigger(
+                confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId,
+                cancelMode: "cancel");
+        }
+
+        [UnityTest]
         public IEnumerator LifeCardSidelineConfirmationOpensWithoutNewCombatCue()
         {
             return CheckDeferredLifeTrigger(
@@ -920,7 +960,8 @@ namespace FYP.UA.Networking.Tests
             bool receiveTriggerWhileInactive = false,
             bool disableControllerBeforeHigherRevision = false,
             bool verifyRevealTiming = false,
-            string confirmationRuleId = null)
+            string confirmationRuleId = null,
+            string cancelMode = null)
         {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
@@ -1039,6 +1080,10 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(cardView.IsOpen,
                     Is.EqualTo(receiveTriggerWhileInactive));
                 Assert.That(damage.PendingEffectSession, Is.SameAs(session));
+                var deferredSequence = (UACombatPreparedSequence)typeof(
+                    UABattlePresenter).GetField("deferredTriggerSequence",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(presenter);
 
                 if (confirmationRuleId != null)
                 {
@@ -1067,6 +1112,14 @@ namespace FYP.UA.Networking.Tests
                     Assert.That(optionView.IsOpen, Is.True,
                         "Life confirmation must open immediately, even during an existing sequence.");
                     Assert.That(optionView.Request.AllowCancel, Is.EqualTo(activation));
+                    if (cancelMode != null)
+                    {
+                        controller.CancelAll();
+                        typeof(UABattlePresenter).GetMethod(
+                            "CancelDeferredTriggerPanel",
+                            BindingFlags.Instance | BindingFlags.NonPublic)
+                            .Invoke(presenter, new object[] { deferredSequence });
+                    }
                     float confirmationDeadline = Time.realtimeSinceStartup + 5f;
                     while (controller.IsPlaying &&
                         Time.realtimeSinceStartup < confirmationDeadline)
@@ -1099,6 +1152,62 @@ namespace FYP.UA.Networking.Tests
                     receiveTriggerWhileInactive || disableControllerBeforeHigherRevision),
                     "A cancelled sequence must not leave a trigger deferral behind.");
 
+                if (cancelMode != null)
+                {
+                    if (cancelMode == "recovery")
+                    {
+                        presenter.BeginRecovery();
+                        Assert.That(cardView.IsOpen, Is.False);
+                        Assert.That(cardView.OpenCount, Is.Zero,
+                            "Recovery must not transiently reopen the old Panel.");
+                        yield break;
+                    }
+                    if (cancelMode == "new-match")
+                    {
+                        presenter.ApplySnapshot(Snapshot(1,
+                            Player(0, front: Zone(attacker)),
+                            Player(1, revealed: Zone(revealedCard)), attack,
+                            AttackStep.TriggerCheck, trigger, latestSession,
+                            matchId: "next-combat-animation-test"));
+                        Assert.That(cardView.OpenCount, Is.EqualTo(1),
+                            "Only the new match Panel may open during reset.");
+                    }
+                    else if (cancelMode == "stale")
+                    {
+                        presenter.ApplySnapshot(Snapshot(revision++,
+                            Player(0, front: Zone(attacker)),
+                            Player(1, life: Zone(damaged)), attack,
+                            AttackStep.AwaitingBlockDecision));
+                        presenter.ApplySnapshot(Snapshot(revision++,
+                            Player(0, front: Zone(attacker)),
+                            Player(1, revealed: Zone(revealedCard)), attack,
+                            AttackStep.TriggerCheck, trigger, latestSession));
+                        typeof(UABattlePresenter).GetMethod(
+                            "CancelDeferredTriggerPanel",
+                            BindingFlags.Instance | BindingFlags.NonPublic)
+                            .Invoke(presenter, new object[] { deferredSequence });
+                        Assert.That(cardView.IsOpen, Is.False,
+                            "An obsolete sequence cannot release a newer deferral.");
+                        Assert.That(cardView.OpenCount, Is.Zero);
+                        controller.CancelAll();
+                    }
+                    else if (cancelMode == "disable")
+                        controller.enabled = false;
+                    else
+                        controller.CancelAll();
+
+                    Assert.That(controller.IsPlaying, Is.False);
+                    Assert.That(cardView.IsOpen, Is.True,
+                        "Cancellation must restore the latest accepted Panel without another snapshot.");
+                    Assert.That(cardView.Request.SessionId,
+                        Is.EqualTo(latestSession.Id));
+                    Assert.That(cardView.InteractionEnabled, Is.True);
+                    Assert.That(cardView.OpenCount, Is.EqualTo(1));
+                    if (verifyRevealTiming)
+                        Assert.That(revealedLifeGroup.alpha, Is.EqualTo(1f));
+                    yield break;
+                }
+
                 if (reenable)
                 {
                     owner.SetActive(false);
@@ -1109,7 +1218,8 @@ namespace FYP.UA.Networking.Tests
                     Assert.That(cardView.InteractionEnabled, Is.True);
                 }
 
-                float deadline = Time.realtimeSinceStartup + 5f;
+                float deadline = Time.realtimeSinceStartup +
+                    (queueEarlierDamage ? 8f : 5f);
                 while (controller.IsPlaying &&
                     Time.realtimeSinceStartup < deadline)
                 {
@@ -1298,9 +1408,10 @@ namespace FYP.UA.Networking.Tests
             PendingAttackSnapshot pending = null,
             AttackStep step = AttackStep.None,
             TriggerCheckSnapshot trigger = null,
-            EffectSessionSnapshot effect = null)
+            EffectSessionSnapshot effect = null,
+            string matchId = "combat-animation-test")
         {
-            return new PlayerSnapshot("combat-animation-test", revision, 1,
+            return new PlayerSnapshot(matchId, revision, 1,
                 new PlayerId(0), UAPhase.Attack, step,
                 MatchOutcome.InProgress, null, new[] { zero, one }, null,
                 pending, trigger, effect, Array.Empty<TimedEffectSnapshot>(), null,

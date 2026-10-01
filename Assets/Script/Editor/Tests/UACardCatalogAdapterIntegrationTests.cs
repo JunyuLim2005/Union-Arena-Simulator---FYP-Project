@@ -674,6 +674,11 @@ namespace FYP.UA.EditorTests
                 Is.EqualTo(new[] { color }));
 
             EffectSessionSnapshot target = OpenProductionColorTrigger(state);
+            Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
+                Is.EqualTo("production-color-life"));
+            Assert.That(target.RuleId,
+                Is.EqualTo(nameof(EffectSessionKind.ColorTriggerTarget)),
+                "The helper must select the life card and confirm activation before returning its effect.");
             Assert.That(state.PendingEffectSession.Kind,
                 Is.EqualTo(EffectSessionKind.ColorTriggerTarget));
             string token = target.Candidates.Single(candidate =>
@@ -854,14 +859,24 @@ namespace FYP.UA.EditorTests
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
             Assert.That(state.Player(1).RevealedLife.Single().TopInstanceId,
                 Is.EqualTo("production-color-life"));
-            EffectSessionSnapshot order = PlayerSnapshotBuilder.Build(state,
+            EffectSessionSnapshot choice = PlayerSnapshotBuilder.Build(state,
                 new PlayerId(1)).PendingEffectSession;
-            CommandResult ordered = ProcessAs(state, new PlayerId(1),
-                "production-color-order", new OrderLifeTriggersCommand(
-                    order.Id, new[] { order.Candidates.Single().Token }));
-            Assert.That(ordered.Accepted, Is.True, ordered.Reason.ToString());
+            Assert.That(choice.RuleId,
+                Is.EqualTo("system.life-card.choose"));
+            CommandResult chosen = ProcessAs(state, new PlayerId(1),
+                "production-color-choose", new ChooseCardsCommand(
+                    choice.Id, new[] { choice.Candidates.Single().Token }));
+            Assert.That(chosen.Accepted, Is.True, chosen.Reason.ToString());
             Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
                 Is.EqualTo("production-color-life"));
+            EffectSessionSnapshot activation = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(1)).PendingEffectSession;
+            Assert.That(activation.RuleId,
+                Is.EqualTo("system.life-trigger.confirm-activation"));
+            CommandResult activated = ProcessAs(state, new PlayerId(1),
+                "production-color-activate", new ChooseOptionCommand(
+                    activation.Id, activation.Candidates.Single().Token));
+            Assert.That(activated.Accepted, Is.True, activated.Reason.ToString());
             return PlayerSnapshotBuilder.Build(state, new PlayerId(1))
                 .PendingEffectSession;
         }

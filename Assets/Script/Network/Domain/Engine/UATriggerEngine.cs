@@ -6,6 +6,12 @@ namespace FYP.UA.MatchCore
 {
     public static class UATriggerEngine
     {
+        internal const string LifeCardChoiceRuleId = "system.life-card.choose";
+        internal const string LifeCardSidelineRuleId =
+            "system.life-card.confirm-sideline";
+        internal const string LifeTriggerActivationRuleId =
+            "system.life-trigger.confirm-activation";
+
         private const string PurplePlayRule =
             "system.trigger.color.purple";
         private const string GreenPlayRule =
@@ -21,22 +27,25 @@ namespace FYP.UA.MatchCore
                 throw new InvalidOperationException(
                     "A Trigger Check must exist before it begins.");
             PlayerMatchState defender = state.Player(check.DamagedPlayer);
-            string[] triggerIds = defender.RevealedLife
-                .Where(card => card.TopDefinition.Trigger != TriggerKind.None)
-                .Select(card => card.TopInstanceId)
-                .ToArray();
-            if (triggerIds.Length == 0)
+            if (defender.RevealedLife.Count == 0)
             {
                 CompleteTriggerCheck(state);
                 return;
             }
 
-            state.PendingEffectSession = new EffectSessionState(
-                state.NextSessionId("trigger-order"),
-                check.DamagedPlayer,
-                0,
-                triggerIds,
-                EffectSessionKind.LifeTriggerOrder);
+            RuleResult opened = EvaRuleCards.OpenChoice(state,
+                new EffectChoiceRequest(
+                    LifeCardChoiceRuleId,
+                    defender.RevealedLife[0].TopInstanceId,
+                    check.DamagedPlayer,
+                    EffectChoiceStepDefinition.ChooseCards(
+                        "card", 1, 1, false,
+                        EffectCandidateQuery.OwnerZone(CardZone.RevealedLife))));
+            if (!opened.Accepted)
+            {
+                throw new InvalidOperationException(
+                    "The next life card choice could not be opened.");
+            }
         }
 
         internal static RuleResult OrderLifeTriggers(

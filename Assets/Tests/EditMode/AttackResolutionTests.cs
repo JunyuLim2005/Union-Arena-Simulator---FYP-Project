@@ -1206,6 +1206,61 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void NoTriggerLifeWaitsForDefenderCardChoice()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "per-card-attacker", 3000, directDamage: 2);
+            ReplaceLifeWithNoTriggers(state, 1, 2);
+            Process(state, new PlayerId(0), "declare",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            EffectSessionState damage = state.PendingEffectSession;
+
+            CommandResult result = Process(state, new PlayerId(0), "reveal",
+                new SelectLifeCardsCommand(damage.Id,
+                    damage.CandidateTokens.Take(2).ToArray()));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(state.PendingEffectSession.MinimumSelections, Is.EqualTo(1));
+            Assert.That(state.PendingEffectSession.MaximumSelections, Is.EqualTo(1));
+            Assert.That(state.PendingEffectSession.IsOptional, Is.False);
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EquivalentTo(state.Player(1).RevealedLife.Select(card =>
+                    card.TopInstanceId)));
+        }
+
+        [Test]
+        public void MixedLifeChoiceIncludesTriggerAndNoTriggerCards()
+        {
+            MatchState state = CreateAttackMatch();
+            CardState attacker = AddFrontCharacter(
+                state, 0, "mixed-attacker", 3000, directDamage: 2);
+            ReplaceLifeWithTriggers(state, 1, 2, TriggerKind.Draw);
+            state.Player(1).Life[1] = new CardState("plain-life",
+                new CardDefinition("PLAIN", CardType.Event, 0, 0,
+                    EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                    TriggerKind.None, string.Empty),
+                new PlayerId(1), CardZone.Life) { Slot = 1 };
+            Process(state, new PlayerId(0), "declare-mixed",
+                new DeclareAttackCommand(attacker.TopInstanceId));
+            EffectSessionState damage = state.PendingEffectSession;
+            Process(state, new PlayerId(0), "reveal-mixed",
+                new SelectLifeCardsCommand(damage.Id,
+                    damage.CandidateTokens.Take(2).ToArray()));
+
+            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
+                Is.EquivalentTo(state.Player(1).RevealedLife.Select(card =>
+                    card.TopInstanceId)));
+            Assert.That(state.Player(1).RevealedLife.Select(card =>
+                    card.TopDefinition.Trigger),
+                Is.EquivalentTo(new[] { TriggerKind.Draw, TriggerKind.None }));
+        }
+
+        [Test]
         public void InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision()
         {
             MatchState state = CreateAttackMatch();

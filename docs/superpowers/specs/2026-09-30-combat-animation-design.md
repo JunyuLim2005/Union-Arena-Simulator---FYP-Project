@@ -48,7 +48,8 @@
 
 ## 失败与恢复
 
-- 找不到视觉对象时，只跳过对应视觉 cue；权威快照协调必须继续。
+- 找不到卡牌视觉对象时，`Attack` 与 `LifeDamage` cue 不得被丢弃：改为在战斗 Canvas 上播放可见的 `ATTACK!` 闪光或 Life 伤害提示，并保持原定动画时长；权威快照协调必须继续。
+- 若 Life Trigger 权威快照已经没有 `PendingAttack`，但仍保留 `PendingTriggerCheck`，planner 使用其伤害来源与受伤玩家恢复 `Attack → LifeDamage` fallback cue，不猜测具体攻击卡。
 - 新 cue 可以排在当前 cue 后方；Recovery 与新对局会取消整个表现队列。
 - 第一份快照没有可信前序状态，因此绝不播放动画。
 - Recovery 快照绝不播放动画，并立即呈现其当前权威 effect session。

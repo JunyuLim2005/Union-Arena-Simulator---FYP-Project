@@ -224,6 +224,34 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void TriggerSnapshotWithoutPendingAttackQueuesFallbackAttack()
+        {
+            CardSnapshot damaged = HiddenLife("life-back", 1, 0);
+            CardSnapshot revealed = Card("life-card", 1,
+                CardZone.RevealedLife, 0);
+            var trigger = new TriggerCheckSnapshot(new PlayerId(0),
+                new PlayerId(1), new[] { "life-card" },
+                Array.Empty<string>(), 0, null);
+            PlayerSnapshot previous = Snapshot(1, Player(0),
+                Player(1, life: Zone(damaged)));
+            PlayerSnapshot current = Snapshot(2, Player(0),
+                Player(1, revealed: Zone(revealed)), null,
+                AttackStep.TriggerCheck, trigger);
+
+            IReadOnlyList<UACombatAnimationCue> cues =
+                UACombatAnimationPlanner.Build(previous, current);
+
+            Assert.That(cues.Select(cue => cue.Type).ToArray(),
+                Is.EqualTo(new[]
+                {
+                    UACombatAnimationCueType.Attack,
+                    UACombatAnimationCueType.LifeDamage
+                }));
+            Assert.That(cues[0].SourceKeys, Is.Empty,
+                "Missing attack identity must use the visible fallback.");
+        }
+
+        [Test]
         public void BlockedLifeDamageDoesNotAddUnblockedAttackCue()
         {
             CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
@@ -588,6 +616,46 @@ namespace FYP.UA.Networking.Tests
             {
                 UnityEngine.Object.DestroyImmediate(life);
                 UnityEngine.Object.DestroyImmediate(attacker);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MissingAttackVisualStillShowsFallbackAnimation()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller",
+                typeof(RectTransform));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:missing-attacker" });
+
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, _ => null);
+
+                Assert.That(prepared, Is.Not.Null,
+                    "Attack cue must survive a missing card visual.");
+                controller.Enqueue(prepared);
+                yield return null;
+
+                TextMeshProUGUI label = canvas
+                    .GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .FirstOrDefault(item => item.text == "ATTACK!");
+                Assert.That(label, Is.Not.Null,
+                    "Fallback attack animation must be visibly labelled.");
+                controller.CancelAll();
+                yield return null;
+            }
+            finally
+            {
                 UnityEngine.Object.DestroyImmediate(owner);
                 UnityEngine.Object.DestroyImmediate(canvas);
             }

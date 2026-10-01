@@ -245,10 +245,17 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery && latestAcceptedSnapshot != null)
         {
             ConfigureCombatAnimation();
-            preparedAnimation = combatAnimation?.Prepare(
+            IReadOnlyList<UACombatAnimationCue> animationCues =
                 UACombatAnimationPlanner.Build(
-                    latestAcceptedSnapshot, snapshot),
+                    latestAcceptedSnapshot, snapshot);
+            Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                $"step {latestAcceptedSnapshot.AttackStep} -> " +
+                $"{snapshot.AttackStep}, cues=" +
+                string.Join(",", animationCues.Select(cue => cue.Type)));
+            preparedAnimation = combatAnimation?.Prepare(animationCues,
                 ResolveCombatVisual);
+            Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                $"prepared cues={preparedAnimation?.Cues.Count ?? 0}.");
         }
         bool startsLifeDamageAnimation =
             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||

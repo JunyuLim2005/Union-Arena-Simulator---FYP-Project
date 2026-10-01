@@ -62,10 +62,20 @@ internal static class UACombatAnimationPlanner
         PendingAttackSnapshot previousAttack = previous.PendingAttack;
         PendingAttackSnapshot currentAttack = current.PendingAttack;
         PendingAttackSnapshot attack = previousAttack ?? currentAttack;
-        if (attack == null)
+        TriggerCheckSnapshot trigger = current.PendingTriggerCheck;
+        if (attack == null && trigger == null)
             return cues;
 
-        string blockerId = ResolveNewBlocker(previous, current, attack);
+        PlayerId attackingPlayer = attack != null
+            ? attack.AttackingPlayer
+            : trigger.DamageSourcePlayer;
+        PlayerId defendingPlayer = attack != null
+            ? attack.DefendingPlayer
+            : trigger.DamagedPlayer;
+
+        string blockerId = attack == null
+            ? null
+            : ResolveNewBlocker(previous, current, attack);
         if (blockerId != null)
         {
             string blockerKey = InstanceKey(blockerId);
@@ -86,9 +96,9 @@ internal static class UACombatAnimationPlanner
         }
 
         PlayerStateSnapshot previousDefender = FindPlayer(
-            previous, attack.DefendingPlayer);
+            previous, defendingPlayer);
         PlayerStateSnapshot nextDefender = FindPlayer(
-            current, attack.DefendingPlayer);
+            current, defendingPlayer);
         if (previousDefender == null || nextDefender == null)
             return cues;
 
@@ -100,22 +110,24 @@ internal static class UACombatAnimationPlanner
             .Where(key => key != null && !remainingLife.Contains(key))
             .ToArray();
         bool blocked = blockerId != null ||
-            !string.IsNullOrWhiteSpace(attack.BlockerInstanceId) ||
+            !string.IsNullOrWhiteSpace(attack?.BlockerInstanceId) ||
             !string.IsNullOrWhiteSpace(currentAttack?.BlockerInstanceId);
         if (removedLife.Length > 0 && !blocked)
         {
             cues.Add(new UACombatAnimationCue(
                 UACombatAnimationCueType.Attack,
-                attack.AttackingPlayer,
-                attack.DefendingPlayer,
-                new[] { InstanceKey(attack.AttackerInstanceId) }));
+                attackingPlayer,
+                defendingPlayer,
+                attack == null
+                    ? Array.Empty<string>()
+                    : new[] { InstanceKey(attack.AttackerInstanceId) }));
         }
         if (removedLife.Length > 0)
         {
             cues.Add(new UACombatAnimationCue(
                 UACombatAnimationCueType.LifeDamage,
-                attack.AttackingPlayer,
-                attack.DefendingPlayer,
+                attackingPlayer,
+                defendingPlayer,
                 removedLife));
         }
 
@@ -311,13 +323,27 @@ public sealed class UACombatAnimationController : MonoBehaviour
             foreach (string key in cue.SourceKeys)
             {
                 GameObject visual = resolveVisual(key);
+                if (visual == null)
+                {
+                    Debug.LogWarning($"[UACombatAnimation] Missing visual " +
+                        $"for {cue.Type} key '{key}'.");
+                }
                 UACombatVisualProxy proxy = CreateProxy(key, visual);
                 if (proxy != null)
                     proxies.Add(proxy);
+                else if (visual != null)
+                {
+                    Debug.LogWarning($"[UACombatAnimation] Could not create " +
+                        $"proxy for {cue.Type} key '{key}'.");
+                }
             }
 
-            if (proxies.Count > 0)
+            if (proxies.Count > 0 ||
+                cue.Type == UACombatAnimationCueType.Attack ||
+                cue.Type == UACombatAnimationCueType.LifeDamage)
+            {
                 prepared.Add(new UACombatPreparedCue(cue, proxies));
+            }
         }
 
         return prepared.Count == 0
@@ -332,11 +358,15 @@ public sealed class UACombatAnimationController : MonoBehaviour
             overlay?.SetAsLastSibling();
         if (sequence == null || sequence.Cues.Count == 0)
         {
+            Debug.LogWarning("[UACombatAnimation] Enqueue skipped: no " +
+                "prepared cues.");
             onCompleted?.Invoke();
             return;
         }
         if (!isActiveAndEnabled)
         {
+            Debug.LogWarning("[UACombatAnimation] Enqueue cancelled: " +
+                "controller is inactive.");
             DestroySequence(sequence);
             onCancelled?.Invoke();
             return;
@@ -345,6 +375,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
         sequence.Cancellation = onCancelled;
         overlay?.SetAsLastSibling();
         queue.Enqueue(sequence);
+        Debug.Log($"[UACombatAnimation] Enqueued {sequence.Cues.Count} " +
+            $"cue(s); running={runner != null}.");
         if (runner == null)
             runner = StartCoroutine(PlayQueue());
     }
@@ -394,6 +426,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
             current = queue.Dequeue();
             foreach (UACombatPreparedCue cue in current.Cues)
             {
+                Debug.Log($"[UACombatAnimation] Playing {cue.Cue.Type} " +
+                    $"with {cue.Proxies.Count} proxy/proxies.");
                 switch (cue.Cue.Type)
                 {
                     case UACombatAnimationCueType.Attack:
@@ -411,6 +445,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             Action completion = current.TakeCompletion();
             DestroySequence(current);
             current = null;
+            Debug.Log("[UACombatAnimation] Sequence completed.");
             completion?.Invoke();
         }
 
@@ -421,7 +456,15 @@ public sealed class UACombatAnimationController : MonoBehaviour
     {
         UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault();
         if (proxy?.Rect == null)
+        {
+            Vector2 fallbackPosition = Vector2.zero;
+            StartCoroutine(Flash(fallbackPosition,
+                new Color(1f, 0.82f, 0.32f, 1f)));
+            StartCoroutine(Popup("ATTACK!", fallbackPosition,
+                new Color(1f, 0.82f, 0.32f, 1f), AttackDuration));
+            yield return Animate(AttackDuration, _ => { });
             yield break;
+        }
 
         proxy.Rect.gameObject.SetActive(true);
         Vector2 start = proxy.Rect.anchoredPosition;
@@ -532,14 +575,21 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
     private IEnumerator PlayLifeDamage(UACombatPreparedCue prepared)
     {
-        if (prepared.Proxies.Count == 0)
-            yield break;
         Vector2 destination = RevealedLifePosition(
             prepared.Cue.DefendingPlayer);
         StartCoroutine(Vignette());
         StartCoroutine(Popup($"-{prepared.Cue.SourceKeys.Count} LIFE",
             destination + Vector2.up * 80f,
-            new Color(1f, 0.26f, 0.32f, 1f)));
+            new Color(1f, 0.26f, 0.32f, 1f),
+            prepared.Proxies.Count == 0
+                ? LifeFlipDuration + LifeMoveDuration
+                : 0.42f));
+        if (prepared.Proxies.Count == 0)
+        {
+            yield return Animate(LifeFlipDuration + LifeMoveDuration,
+                _ => { });
+            yield break;
+        }
         for (int index = 0; index < prepared.Proxies.Count; index++)
         {
             UACombatVisualProxy proxy = prepared.Proxies[index];
@@ -703,7 +753,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
         DestroyTransient(item);
     }
 
-    private IEnumerator Popup(string value, Vector2 position, Color color)
+    private IEnumerator Popup(string value, Vector2 position, Color color,
+        float duration = 0.42f)
     {
         GameObject item = CreateTransient("Combat Animation Label");
         var rect = (RectTransform)item.transform;
@@ -719,7 +770,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
         label.raycastTarget = false;
         CanvasGroup group = item.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
-        yield return Animate(0.42f, t =>
+        yield return Animate(duration, t =>
         {
             rect.anchoredPosition = position + Vector2.up * (28f * t);
             float alpha = t < 0.2f ? t / 0.2f : 1f - (t - 0.2f) / 0.8f;

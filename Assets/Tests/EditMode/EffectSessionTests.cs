@@ -364,6 +364,55 @@ namespace FYP.UA.MatchCore.Tests
                 .SceneCopyIsSentenceCase("Cancel"), Is.True);
         }
 
+        [TestCase(UATriggerEngine.LifeCardChoiceRuleId,
+            EffectChoiceKind.Cards, false, "Choose a life card",
+            "Choose 1 card to resolve", "Choose a life card")]
+        [TestCase(UATriggerEngine.LifeCardSidelineRuleId,
+            EffectChoiceKind.Option, false, "Resolve life card", "Confirm",
+            "Resolve life card")]
+        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId,
+            EffectChoiceKind.Option, true, "Trigger effect", "Activate trigger",
+            "Resolve life card")]
+        public void PerCardLifeRulesUsePlayerFacingCopy(string ruleId,
+            EffectChoiceKind kind, bool optional, string expectedTitle,
+            string expectedAction, string expectedStatus)
+        {
+            EffectSessionSnapshot session = CreatePresentationSnapshot(
+                "life-copy", ruleId,
+                kind == EffectChoiceKind.Cards ? "card" : "confirm",
+                kind, kind == EffectChoiceKind.Cards ? 1 : 0, 1, optional,
+                new[] { kind == EffectChoiceKind.Cards ? "Life card" : "confirm" });
+            Type presenter = Type.GetType(
+                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+
+            string title = kind == EffectChoiceKind.Cards
+                ? InvokeCopy(presenter, "BuildCardTitle", session)
+                : InvokeCopy(presenter, "BuildOptionTitle", session);
+            string action = kind == EffectChoiceKind.Cards
+                ? InvokeCopy(presenter, "BuildCardDescription", session)
+                : InvokeOptionCopy(presenter, session);
+
+            Assert.That(title, Is.EqualTo(expectedTitle));
+            Assert.That(action, Is.EqualTo(expectedAction));
+            Assert.That(InvokeCopy(presenter, "BuildPendingEffectStatus", session),
+                Is.EqualTo(expectedStatus));
+            Assert.That(session.IsOptional, Is.EqualTo(optional));
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(title), Is.True, title);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(action), Is.True, action);
+            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                .SceneCopyIsSentenceCase(expectedStatus), Is.True, expectedStatus);
+        }
+
+        private static string InvokeOptionCopy(Type presenter,
+            EffectSessionSnapshot session)
+        {
+            return (string)presenter.GetMethod("BuildOptionDisplayText",
+                    BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { session, session.Candidates[0], 0 });
+        }
+
         [Test]
         public void LifeTriggerSelectionUsesTriggerEffectTitle()
         {

@@ -3255,6 +3255,119 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void PerCardLifeSelectionUsesMandatoryCardPanelAndChooseCards()
+        {
+            GameObject owner = Track(new GameObject("life-card-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", cardView);
+            SetField(presenter, "optionSelectionView", optionView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "life-card-choice", EffectSessionKind.Generic, "card",
+                EffectChoiceKind.Cards, false,
+                new EffectSessionCandidateSnapshot("life-a", "DEF/A", "Life card"),
+                new EffectSessionCandidateSnapshot("life-b", "DEF/B", "Life card"));
+            SetAutoProperty(session, "RuleId", UATriggerEngine.LifeCardChoiceRuleId);
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(cardView.IsOpen, Is.True);
+            Assert.That(optionView.IsOpen, Is.False);
+            Assert.That(cardView.Request.Title, Is.EqualTo("Choose a life card"));
+            Assert.That(cardView.Request.Description,
+                Is.EqualTo("Choose 1 card to resolve"));
+            Assert.That(cardView.Request.MinimumSelections, Is.EqualTo(1));
+            Assert.That(cardView.Request.MaximumSelections, Is.EqualTo(1));
+            Assert.That(cardView.Request.AllowCancel, Is.False);
+            Assert.That(cardView.Request.ShowSelectionOrder, Is.False);
+            cardView.Cancel();
+            Assert.That(commands, Is.Empty);
+            cardView.Confirm(new[] { "life-b" });
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<ChooseCardsCommand>());
+            Assert.That(((ChooseCardsCommand)commands[0]).EffectSessionId,
+                Is.EqualTo(session.Id));
+            Assert.That(((ChooseCardsCommand)commands[0]).CandidateTokens,
+                Is.EqualTo(new[] { "life-b" }));
+            Assert.That(commands.OfType<OrderLifeTriggersCommand>(), Is.Empty);
+        }
+
+        [TestCase(UATriggerEngine.LifeCardSidelineRuleId, false, false,
+            "Resolve life card", "Confirm")]
+        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, false,
+            "Trigger effect", "Activate trigger")]
+        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, true,
+            "Trigger effect", "Activate trigger")]
+        public void PerCardLifeConfirmationUsesOptionPanelAndExpectedCommand(
+            string ruleId, bool optional, bool cancel, string title, string action)
+        {
+            GameObject owner = Track(new GameObject("life-confirm-presenter"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var cardView = new RecordingEffectCardView();
+            var optionView = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "cardSelectionView", cardView);
+            SetField(presenter, "optionSelectionView", optionView);
+            string token = optional ? "opaque-activate" : "opaque-confirm";
+            EffectSessionSnapshot session = CreateCardSession(
+                "life-confirm", EffectSessionKind.Generic, "confirm",
+                EffectChoiceKind.Option, optional,
+                new EffectSessionCandidateSnapshot(token, string.Empty,
+                    optional ? "activate" : "confirm"));
+            SetAutoProperty(session, "RuleId", ruleId);
+            SetAutoProperty(session, "MinimumSelections", 0);
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(optionView.IsOpen, Is.True);
+            Assert.That(cardView.IsOpen, Is.False);
+            Assert.That(optionView.Request.Title, Is.EqualTo(title));
+            Assert.That(optionView.Request.Options, Has.Count.EqualTo(1));
+            Assert.That(optionView.Request.Options[0].Text, Is.EqualTo(action));
+            Assert.That(optionView.Request.AllowCancel, Is.EqualTo(optional));
+            if (!optional)
+            {
+                optionView.Cancel();
+                Assert.That(commands, Is.Empty);
+            }
+            if (cancel)
+                optionView.Cancel();
+            else
+                optionView.Choose(token);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            if (cancel)
+            {
+                Assert.That(commands[0], Is.TypeOf<CancelOptionalChoiceCommand>());
+                Assert.That(((CancelOptionalChoiceCommand)commands[0]).EffectSessionId,
+                    Is.EqualTo(session.Id));
+            }
+            else
+            {
+                Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
+                Assert.That(((ChooseOptionCommand)commands[0]).EffectSessionId,
+                    Is.EqualTo(session.Id));
+                Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
+                    Is.EqualTo(token));
+            }
+            Assert.That(commands.OfType<OrderLifeTriggersCommand>(), Is.Empty);
+            Assert.That(optionView.InteractionEnabled, Is.False);
+        }
+
+        [Test]
         public void LifeTriggerOrderAllowsSelectingARevealedTrigger()
         {
             GameObject owner = Track(new GameObject("trigger-presenter"));
@@ -6627,6 +6740,7 @@ namespace FYP.UA.Networking.Tests
             IUAEffectOptionSelectionView
         {
             private Action<string> choose;
+            private Action cancel;
 
             public UAEffectOptionSelectionRequest Request { get; private set; }
             public bool InteractionEnabled { get; private set; } = true;
@@ -6642,6 +6756,7 @@ namespace FYP.UA.Networking.Tests
                 IsOpen = true;
                 Request = request;
                 choose = onSelected;
+                cancel = onCancel;
             }
 
             public void SetInteractionEnabled(bool enabled) =>
@@ -6654,6 +6769,7 @@ namespace FYP.UA.Networking.Tests
             }
 
             public void Choose(string token) => choose?.Invoke(token);
+            public void Cancel() => cancel?.Invoke();
         }
 
         private sealed class RejectionBindingTransport : IUALanTransport

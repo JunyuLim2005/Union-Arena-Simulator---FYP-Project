@@ -825,6 +825,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     }
 
     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
+        session.RuleId == UATriggerEngine.LifeCardSidelineRuleId
+            ? "Resolve life card" :
+        session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId
+            ? "Trigger effect" :
         session.RuleId == Eva085OptionRule
             ? "Choose EVA-1-085 effect"
             : "Choose an effect";
@@ -849,6 +853,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
         IsLegacy(session) ? BuildLegacyTitle(session.RuleId) :
+        session.RuleId == UATriggerEngine.LifeCardChoiceRuleId
+            ? "Choose a life card" :
         session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
             ? "Trigger Effect" :
         session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
@@ -863,6 +869,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         "Choose cards";
 
     private static string BuildCardDescription(EffectSessionSnapshot session) =>
+        session.RuleId == UATriggerEngine.LifeCardChoiceRuleId
+            ? "Choose 1 card to resolve" :
         IsLegacy(session) &&
         session.RuleId == nameof(EffectSessionKind.HandLimit)
             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
@@ -891,6 +899,11 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         if (session == null || session.RuleId ==
             nameof(EffectSessionKind.LifeDamageSelection))
             return string.Empty;
+        if (session.RuleId == UATriggerEngine.LifeCardChoiceRuleId)
+            return "Choose a life card";
+        if (session.RuleId == UATriggerEngine.LifeCardSidelineRuleId ||
+            session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)
+            return "Resolve life card";
         if (session.RuleId == nameof(EffectSessionKind.LifeTriggerOrder))
             return "Choose trigger order";
         if (session.RuleId == nameof(EffectSessionKind.RaidTriggerChoice))
@@ -998,6 +1011,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EffectSessionSnapshot session,
         EffectSessionCandidateSnapshot candidate, int index)
     {
+        if (session.RuleId == UATriggerEngine.LifeCardSidelineRuleId)
+            return "Confirm";
+        if (session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)
+            return "Activate trigger";
         if (session.RuleId == Eva085OptionRule)
         {
             if (candidate.DefinitionId == "buff" ||

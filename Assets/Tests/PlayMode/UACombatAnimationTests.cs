@@ -532,6 +532,68 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator UnblockedAttackAndLifeDamageLastAboutThreeSeconds()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller",
+                typeof(RectTransform));
+            GameObject attacker = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            GameObject life = new GameObject("life", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                attacker.transform.SetParent(canvas.transform, false);
+                life.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                controller.Configure(0, null, null);
+                var visuals = new Dictionary<string, GameObject>
+                {
+                    ["instance:attacker"] = attacker,
+                    ["back:life"] = life
+                };
+                var cues = new[]
+                {
+                    new UACombatAnimationCue(UACombatAnimationCueType.Attack,
+                        new PlayerId(0), new PlayerId(1),
+                        new[] { "instance:attacker" }),
+                    new UACombatAnimationCue(
+                        UACombatAnimationCueType.LifeDamage,
+                        new PlayerId(0), new PlayerId(1),
+                        new[] { "back:life" })
+                };
+                UACombatPreparedSequence prepared = controller.Prepare(cues,
+                    key => visuals.TryGetValue(key, out GameObject visual)
+                        ? visual
+                        : null);
+
+                float startedAt = Time.realtimeSinceStartup;
+                controller.Enqueue(prepared);
+                float timeout = startedAt + 5f;
+                while (controller.IsPlaying &&
+                    Time.realtimeSinceStartup < timeout)
+                {
+                    yield return null;
+                }
+                float elapsed = Time.realtimeSinceStartup - startedAt;
+
+                Assert.That(controller.IsPlaying, Is.False,
+                    "Combat animation did not finish within five seconds.");
+                Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(life);
+                UnityEngine.Object.DestroyImmediate(attacker);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PresenterWaitsForDamageBeforeAttackAndRecoveryCancelsIt()
         {
             GameObject canvasObject = new GameObject("presenter-canvas",

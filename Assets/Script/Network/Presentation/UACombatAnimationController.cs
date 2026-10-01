@@ -266,11 +266,11 @@ internal sealed class UACombatVisualProxy
 
 public sealed class UACombatAnimationController : MonoBehaviour
 {
-    private const float AttackDuration = 0.34f;
+    private const float AttackDuration = 1.2f;
     private const float BlockMoveDuration = 0.18f;
     private const float BlockExitDuration = 0.24f;
-    private const float LifeFlipDuration = 0.16f;
-    private const float LifeMoveDuration = 0.24f;
+    private const float LifeFlipDuration = 0.6f;
+    private const float LifeMoveDuration = 1.2f;
 
     private readonly Queue<UACombatPreparedSequence> queue = new();
     private readonly HashSet<GameObject> liveProxies = new();

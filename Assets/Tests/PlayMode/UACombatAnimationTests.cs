@@ -901,11 +901,26 @@ namespace FYP.UA.Networking.Tests
             return CheckDeferredLifeTrigger(disableControllerBeforeHigherRevision: true);
         }
 
+        [UnityTest]
+        public IEnumerator LifeCardSidelineConfirmationOpensWithoutNewCombatCue()
+        {
+            return CheckDeferredLifeTrigger(
+                confirmationRuleId: UATriggerEngine.LifeCardSidelineRuleId);
+        }
+
+        [UnityTest]
+        public IEnumerator LifeTriggerActivationConfirmationOpensWithoutNewCombatCue()
+        {
+            return CheckDeferredLifeTrigger(
+                confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId);
+        }
+
         private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
             bool queueEarlierDamage = false,
             bool receiveTriggerWhileInactive = false,
             bool disableControllerBeforeHigherRevision = false,
-            bool verifyRevealTiming = false)
+            bool verifyRevealTiming = false,
+            string confirmationRuleId = null)
         {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
@@ -931,6 +946,7 @@ namespace FYP.UA.Networking.Tests
                 UAEffectSessionPresenter effectPresenter =
                     owner.AddComponent<UAEffectSessionPresenter>();
                 var cardView = new RecordingEffectCardView();
+                var optionView = new RecordingEffectOptionView();
                 SetField(presenter, "cardPrefab", prefab);
                 SetField(presenter, "playerFrontLine", front.transform);
                 SetField(presenter, "opponentFrontLine", front.transform);
@@ -939,6 +955,7 @@ namespace FYP.UA.Networking.Tests
                 SetField(presenter, "opponentRevealedLife", revealed.transform);
                 SetField(presenter, "effectSessionPresenter", effectPresenter);
                 SetField(effectPresenter, "cardSelectionView", cardView);
+                SetField(effectPresenter, "optionSelectionView", optionView);
                 presenter.ConfigureLocalPlayer(new PlayerId(1));
 
                 CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
@@ -954,10 +971,10 @@ namespace FYP.UA.Networking.Tests
                     0, null);
                 var candidate = new EffectSessionCandidateSnapshot("life-card",
                     "DEF/life-card", "Trigger");
-                var session = new EffectSessionSnapshot("trigger-order",
-                    nameof(EffectSessionKind.LifeTriggerOrder), null,
-                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
-                    1, 1, true, null, new[] { candidate });
+                var session = new EffectSessionSnapshot("life-card-choice",
+                    UATriggerEngine.LifeCardChoiceRuleId, "life-card",
+                    new PlayerId(1), 0, "card", EffectChoiceKind.Cards,
+                    1, 1, false, null, new[] { candidate });
 
                 long revision = 1;
                 if (queueEarlierDamage)
@@ -1004,6 +1021,8 @@ namespace FYP.UA.Networking.Tests
                         "behind the damage animation.");
                     Assert.That(revealedLifeGroup.alpha, Is.Zero,
                         "Revealed life must stay hidden while the animation plays.");
+                    Assert.That(cardView.IsOpen, Is.False,
+                        "Life card Panel must stay hidden during Attack/LifeDamage animation.");
                 }
 
                 if (receiveTriggerWhileInactive)
@@ -1021,6 +1040,46 @@ namespace FYP.UA.Networking.Tests
                     Is.EqualTo(receiveTriggerWhileInactive));
                 Assert.That(damage.PendingEffectSession, Is.SameAs(session));
 
+                if (confirmationRuleId != null)
+                {
+                    bool activation = confirmationRuleId ==
+                        UATriggerEngine.LifeTriggerActivationRuleId;
+                    var confirmation = new EffectSessionSnapshot("life-confirmation",
+                        confirmationRuleId, "life-card", new PlayerId(1), 0,
+                        "confirm", EffectChoiceKind.Option, activation ? 0 : 1,
+                        1, activation,
+                        null, new[] { new EffectSessionCandidateSnapshot(
+                            activation ? "activate" : "confirm", null, "Confirm") });
+                    var selectedTrigger = new TriggerCheckSnapshot(new PlayerId(0),
+                        new PlayerId(1), new[] { "life-card" },
+                        new[] { "life-card" }, 0, "life-card");
+                    PlayerSnapshot confirmed = Snapshot(revision++,
+                        Player(0, front: Zone(attacker)),
+                        Player(1, revealed: Zone(revealedCard)), attack,
+                        AttackStep.TriggerCheck, selectedTrigger, confirmation);
+                    Assert.That(UACombatAnimationPlanner.Build(damage, confirmed),
+                        Is.Empty, "Choosing a life card must not replay combat cues.");
+
+                    presenter.ApplySnapshot(confirmed);
+
+                    Assert.That(controller.IsPlaying, Is.True);
+                    Assert.That(cardView.IsOpen, Is.False);
+                    Assert.That(optionView.IsOpen, Is.True,
+                        "Life confirmation must open immediately, even during an existing sequence.");
+                    Assert.That(optionView.Request.AllowCancel, Is.EqualTo(activation));
+                    float confirmationDeadline = Time.realtimeSinceStartup + 5f;
+                    while (controller.IsPlaying &&
+                        Time.realtimeSinceStartup < confirmationDeadline)
+                        yield return null;
+
+                    Assert.That(controller.IsPlaying, Is.False);
+                    Assert.That(cardView.IsOpen, Is.False,
+                        "The completed damage callback must not reopen the choice Panel.");
+                    Assert.That(optionView.IsOpen, Is.True);
+                    Assert.That(optionView.OpenCount, Is.EqualTo(1));
+                    yield break;
+                }
+
                 if (disableControllerBeforeHigherRevision)
                 {
                     controller.enabled = false;
@@ -1028,10 +1087,10 @@ namespace FYP.UA.Networking.Tests
                     controller.enabled = true;
                 }
 
-                var latestSession = new EffectSessionSnapshot("latest-trigger-order",
-                    nameof(EffectSessionKind.LifeTriggerOrder), null,
-                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
-                    1, 1, true, null, new[] { candidate });
+                var latestSession = new EffectSessionSnapshot("latest-life-card-choice",
+                    UATriggerEngine.LifeCardChoiceRuleId, "life-card",
+                    new PlayerId(1), 0, "card", EffectChoiceKind.Cards,
+                    1, 1, false, null, new[] { candidate });
                 presenter.ApplySnapshot(Snapshot(revision++,
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
@@ -1056,6 +1115,8 @@ namespace FYP.UA.Networking.Tests
                 {
                     Assert.That(cardView.IsOpen, Is.False,
                         "An earlier sequence must not reveal the queued trigger.");
+                    if (verifyRevealTiming)
+                        Assert.That(revealedLifeGroup.alpha, Is.Zero);
                     yield return null;
                 }
 
@@ -1066,9 +1127,9 @@ namespace FYP.UA.Networking.Tests
                         "Revealed life must become visible when the animation ends.");
                 }
                 Assert.That(cardView.IsOpen, Is.True);
-                Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
+                Assert.That(cardView.Request.Title, Is.EqualTo("Choose a life card"));
                 Assert.That(cardView.Request.SessionId,
-                    Is.EqualTo("latest-trigger-order"));
+                    Is.EqualTo("latest-life-card-choice"));
             }
             finally
             {
@@ -1191,6 +1252,24 @@ namespace FYP.UA.Networking.Tests
                 UnityEngine.Object.DestroyImmediate(owner);
                 UnityEngine.Object.DestroyImmediate(canvas);
             }
+        }
+
+        private sealed class RecordingEffectOptionView : IUAEffectOptionSelectionView
+        {
+            public UAEffectOptionSelectionRequest Request { get; private set; }
+            public bool IsOpen { get; private set; }
+            public int OpenCount { get; private set; }
+
+            public void Open(UAEffectOptionSelectionRequest request,
+                Action<string> selected, Action cancel)
+            {
+                Request = request;
+                IsOpen = true;
+                OpenCount++;
+            }
+
+            public void SetInteractionEnabled(bool enabled) { }
+            public void Close() => IsOpen = false;
         }
 
         private sealed class RecordingEffectCardView : IUAEffectCardSelectionView

@@ -350,10 +350,14 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot) =>
-        snapshot?.PendingTriggerCheck != null &&
-        snapshot.PendingEffectSession?.RuleId ==
-            nameof(EffectSessionKind.LifeTriggerOrder);
+    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot)
+    {
+        if (snapshot?.PendingTriggerCheck == null)
+            return false;
+        string ruleId = snapshot.PendingEffectSession?.RuleId;
+        return ruleId == nameof(EffectSessionKind.LifeTriggerOrder) ||
+            ruleId == UATriggerEngine.LifeCardChoiceRuleId;
+    }
 
     private IReadOnlyList<CanvasGroup> HideRevealedLifeUntilAnimation(
         PlayerSnapshot snapshot)

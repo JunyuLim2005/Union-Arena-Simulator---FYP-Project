@@ -260,6 +260,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool startsLifeDamageAnimation =
             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
             preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
+        bool revealsLifeAfterAnimation =
+            preparedAnimation?.Contains(
+                UACombatAnimationCueType.LifeDamage) == true;
         if (!IsLifeTriggerSession(snapshot))
             deferredTriggerSequence = null;
         bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
@@ -293,6 +296,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             ResetVisual(pair.Value);
             pair.Value.SetActive(false);
         }
+        IReadOnlyList<CanvasGroup> deferredRevealedLife =
+            revealsLifeAfterAnimation
+                ? HideRevealedLifeUntilAnimation(snapshot)
+                : Array.Empty<CanvasGroup>();
 
         snapshotRevision = snapshot.Revision;
         if (eventRevision < snapshot.Revision)
@@ -323,11 +330,17 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (combatAnimation != null)
             {
                 combatAnimation.Enqueue(preparedAnimation,
+                    deferredRevealedLife.Count > 0 ||
                     startsLifeDamageAnimation && deferTriggerPanel
-                        ? () => PresentDeferredTriggerPanel(preparedAnimation)
+                        ? () => CompleteDeferredDamagePresentation(
+                            preparedAnimation, deferredRevealedLife,
+                            deferTriggerPanel)
                         : null,
+                    deferredRevealedLife.Count > 0 ||
                     startsLifeDamageAnimation && deferTriggerPanel
-                        ? () => CancelDeferredTriggerPanel(preparedAnimation)
+                        ? () => CancelDeferredDamagePresentation(
+                            preparedAnimation, deferredRevealedLife,
+                            deferTriggerPanel)
                         : null);
             }
             else if (startsLifeDamageAnimation && deferTriggerPanel)
@@ -341,6 +354,64 @@ public sealed class UABattlePresenter : MonoBehaviour
         snapshot?.PendingTriggerCheck != null &&
         snapshot.PendingEffectSession?.RuleId ==
             nameof(EffectSessionKind.LifeTriggerOrder);
+
+    private IReadOnlyList<CanvasGroup> HideRevealedLifeUntilAnimation(
+        PlayerSnapshot snapshot)
+    {
+        var hidden = new List<CanvasGroup>();
+        foreach (string instanceId in snapshot.PendingTriggerCheck?
+                     .RevealedInstanceIds ?? Array.Empty<string>())
+        {
+            string key = SafeKey(instanceId, null);
+            if (key == null ||
+                !visuals.TryGetValue(key, out GameObject visual) ||
+                visual == null)
+            {
+                continue;
+            }
+
+            CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
+                visual.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            hidden.Add(group);
+        }
+
+        return hidden;
+    }
+
+    private void CompleteDeferredDamagePresentation(
+        UACombatPreparedSequence sequence,
+        IReadOnlyList<CanvasGroup> revealedLife,
+        bool presentTriggerPanel)
+    {
+        RevealDeferredLife(revealedLife);
+        if (presentTriggerPanel)
+            PresentDeferredTriggerPanel(sequence);
+    }
+
+    private void CancelDeferredDamagePresentation(
+        UACombatPreparedSequence sequence,
+        IReadOnlyList<CanvasGroup> revealedLife,
+        bool cancelTriggerPanel)
+    {
+        RevealDeferredLife(revealedLife);
+        if (cancelTriggerPanel)
+            CancelDeferredTriggerPanel(sequence);
+    }
+
+    private static void RevealDeferredLife(
+        IEnumerable<CanvasGroup> revealedLife)
+    {
+        foreach (CanvasGroup group in revealedLife.Where(group =>
+                     group != null))
+        {
+            group.alpha = 1f;
+            group.blocksRaycasts = true;
+            group.interactable = true;
+        }
+    }
 
     private void PresentDeferredTriggerPanel(UACombatPreparedSequence sequence)
     {

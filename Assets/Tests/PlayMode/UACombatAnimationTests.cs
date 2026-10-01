@@ -872,9 +872,9 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
-        public IEnumerator PresenterShowsLatestLifeTriggerOnlyAfterAnimation()
+        public IEnumerator PresenterRevealsLifeAndTriggerOnlyAfterAnimation()
         {
-            return CheckDeferredLifeTrigger();
+            return CheckDeferredLifeTrigger(verifyRevealTiming: true);
         }
 
         [UnityTest]
@@ -904,7 +904,8 @@ namespace FYP.UA.Networking.Tests
         private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
             bool queueEarlierDamage = false,
             bool receiveTriggerWhileInactive = false,
-            bool disableControllerBeforeHigherRevision = false)
+            bool disableControllerBeforeHigherRevision = false,
+            bool verifyRevealTiming = false)
         {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
@@ -990,6 +991,21 @@ namespace FYP.UA.Networking.Tests
                     owner.SetActive(false);
                 presenter.ApplySnapshot(damage);
 
+                CanvasGroup revealedLifeGroup = null;
+                if (verifyRevealTiming)
+                {
+                    Transform revealedLifeVisual = revealed.transform.Find(
+                        "life-card");
+                    Assert.That(revealedLifeVisual, Is.Not.Null);
+                    revealedLifeGroup =
+                        revealedLifeVisual.GetComponent<CanvasGroup>();
+                    Assert.That(revealedLifeGroup, Is.Not.Null,
+                        "The authoritative revealed-life visual must be held " +
+                        "behind the damage animation.");
+                    Assert.That(revealedLifeGroup.alpha, Is.Zero,
+                        "Revealed life must stay hidden while the animation plays.");
+                }
+
                 if (receiveTriggerWhileInactive)
                 {
                     owner.SetActive(true);
@@ -1044,6 +1060,11 @@ namespace FYP.UA.Networking.Tests
                 }
 
                 Assert.That(controller.IsPlaying, Is.False);
+                if (verifyRevealTiming)
+                {
+                    Assert.That(revealedLifeGroup.alpha, Is.EqualTo(1f),
+                        "Revealed life must become visible when the animation ends.");
+                }
                 Assert.That(cardView.IsOpen, Is.True);
                 Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
                 Assert.That(cardView.Request.SessionId,

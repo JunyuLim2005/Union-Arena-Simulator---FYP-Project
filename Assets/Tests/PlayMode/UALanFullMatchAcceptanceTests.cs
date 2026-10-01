@@ -1122,7 +1122,7 @@ namespace FYP.UA.Networking.Tests
 
         private int[] RevealedLifeOriginalIndices(int defenderSeat)
         {
-            HashSet<string> revealed = state.Player(defenderSeat).Outside
+            HashSet<string> revealed = state.Player(defenderSeat).RevealedLife
                 .Select(card => card.TopInstanceId).ToHashSet(
                     StringComparer.Ordinal);
             return acceptanceDefenderLifeIds.Select((id, index) =>

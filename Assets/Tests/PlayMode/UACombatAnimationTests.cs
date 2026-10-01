@@ -662,6 +662,50 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator ControllerOutsideCanvasUsesSceneCanvasForOverlay()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller",
+                typeof(RectTransform));
+            GameObject card = new GameObject("attacker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                card.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.Attack,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker" });
+
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, _ => card);
+
+                Assert.That(prepared, Is.Not.Null);
+                Transform overlay = canvas.transform.Find(
+                    "Combat Animation Overlay");
+                Assert.That(overlay, Is.Not.Null,
+                    "A root-level presenter must place its overlay under " +
+                    "the scene Canvas so UGUI can render it.");
+                Canvas overlayCanvas = overlay.GetComponent<Canvas>();
+                Assert.That(overlayCanvas, Is.Not.Null);
+                Assert.That(overlayCanvas.overrideSorting, Is.True);
+                Assert.That(overlayCanvas.sortingOrder,
+                    Is.EqualTo(short.MaxValue));
+                controller.CancelAll();
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(card);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PresenterWaitsForDamageBeforeAttackAndRecoveryCancelsIt()
         {
             GameObject canvasObject = new GameObject("presenter-canvas",

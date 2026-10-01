@@ -686,9 +686,19 @@ public sealed class UACombatAnimationController : MonoBehaviour
         if (overlay != null)
             return;
         Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+        {
+            canvas = FindObjectsByType<Canvas>(
+                    FindObjectsInactive.Exclude,
+                    FindObjectsSortMode.None)
+                .OrderByDescending(candidate =>
+                    candidate.renderMode == RenderMode.ScreenSpaceOverlay)
+                .ThenByDescending(candidate => candidate.sortingOrder)
+                .FirstOrDefault();
+        }
         Transform parent = canvas != null ? canvas.transform : transform;
         var layer = new GameObject("Combat Animation Overlay",
-            typeof(RectTransform), typeof(CanvasGroup));
+            typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
         layer.transform.SetParent(parent, false);
         overlay = layer.GetComponent<RectTransform>();
         overlay.anchorMin = Vector2.zero;
@@ -696,6 +706,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
         overlay.offsetMin = Vector2.zero;
         overlay.offsetMax = Vector2.zero;
         overlay.SetAsLastSibling();
+        Canvas overlayCanvas = layer.GetComponent<Canvas>();
+        overlayCanvas.overrideSorting = true;
+        overlayCanvas.sortingOrder = short.MaxValue;
         CanvasGroup group = layer.GetComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;

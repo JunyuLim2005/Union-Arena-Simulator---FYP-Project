@@ -21,6 +21,8 @@
 
 `UACombatAnimationController` 是仅负责表现的 `MonoBehaviour`。Presenter 协调新快照前，Controller 为 cue 指向的卡捕获轻量视觉代理；快照协调完成后，再将 Unity coroutine 排入队列，在对战 UI 上层播放代理动画。代理不会发送命令，播放完成后即销毁。
 
+正式场景允许 Presenter 位于 Canvas 之外。Controller 创建 Overlay 时必须寻找场景中启用的 Screen Space Canvas，将 Overlay 挂到该 Canvas，并用独立的最高排序子 Canvas 渲染；不得把 UGUI 代理挂在没有 Canvas 祖先的普通 Transform 下。
+
 `UABattlePresenter` 继续负责接受 revision 并协调权威棋盘。它先让 planner 生成 cue、捕获代理，再立即协调快照，最后排入动画。Recovery、Disable 与新对局会取消全部表现任务，并直接显示最新权威状态，不重播旧 cue。
 
 当已接受的未阻挡伤害快照同时包含 Life Trigger effect session 时，`UABattlePresenter` 仍立即协调该快照，但暂时向 `UAEffectSessionPresenter` 呈现空 session。Controller 完成整段攻击与生命伤害动画后，Presenter 才显示最新权威快照内仍然有效的 Trigger Panel。后续 revision 若在动画期间到达，同一个 Life Trigger Panel 仍保持隐藏；完成回调只读取当前已接受快照，绝不恢复过期 session。这里仅延迟 Panel 的可见呈现，不暂停或重排 MatchCore、命令、快照或网络流量。

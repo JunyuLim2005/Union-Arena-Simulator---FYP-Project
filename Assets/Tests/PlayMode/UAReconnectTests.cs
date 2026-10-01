@@ -324,6 +324,130 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
         }
 
+        [Test]
+        public void RebindPreservesSelectedLifeTriggerBeforeActivationConfirmation()
+        {
+            MatchState state = CreateState();
+            Assert.That(MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(0), false).Accepted, Is.True);
+            Assert.That(MatchSetupEngine.DecideMulligan(
+                state, new PlayerId(1), false).Accepted, Is.True);
+            Assert.That(UAPhaseEngine.DecideExtraDraw(
+                state, state.ActivePlayer, false).Accepted, Is.True);
+            var attackerDefinition = new CardDefinition("TEST/RECONNECT-DAMAGE-TWO",
+                CardType.Character, 4000, 0, EnergyRequirement.None,
+                EnergyRequirement.None, string.Empty, string.Empty,
+                TriggerKind.None, string.Empty, new[] { Keyword.Damage },
+                "Reconnect damage two", null, 0, 2);
+            state.Player(0).FrontLine.Add(new CardState("reconnect-attacker",
+                attackerDefinition, new PlayerId(0), CardZone.FrontLine)
+                { Slot = 0 });
+            state.Phase = UAPhase.Attack;
+            var transport = new ReconnectTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state,
+                new UAReconnectService(new FakeClock()));
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+            string grant = transport.ReconnectToClients.Single().Message.Token;
+
+            transport.ReceiveCommand(0, Command(state, "life-attack",
+                new DeclareAttackCommand("reconnect-attacker")));
+            EffectSessionSnapshot damage = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0)).PendingEffectSession;
+            transport.ReceiveCommand(0, Command(state, "life-reveal",
+                new SelectLifeCardsCommand(damage.Id,
+                    damage.Candidates.Take(2).Select(candidate =>
+                        candidate.Token).ToArray())));
+            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+                transport.ReceiveCommand(1, Command(state, "life-pass-block",
+                    new PassBlockCommand()));
+            PlayerSnapshot selection = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(1));
+            Assert.That(transport.Rejections, Is.Empty);
+            Assert.That(selection.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(selection.PendingEffectSession.Candidates,
+                Has.Count.EqualTo(2));
+            string selectedId = selection.Players[1].RevealedLife.Cards[1].InstanceId;
+            string remainingId = selection.Players[1].RevealedLife.Cards[0].InstanceId;
+            transport.ReceiveCommand(1, Command(state, "life-choose",
+                new ChooseCardsCommand(selection.PendingEffectSession.Id,
+                    new[] { selection.PendingEffectSession.Candidates[1].Token })));
+            Assert.That(transport.Rejections, Is.Empty);
+            PlayerSnapshot before = PlayerSnapshotBuilder.Build(state,
+                new PlayerId(1));
+            Assert.That(before.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
+            Assert.That(before.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo(selectedId));
+            byte[] beforePayload = NetworkDtoMapper.SerializeSnapshot(before,
+                new PlayerId(1), Array.Empty<MatchEvent>());
+            long revision = state.Revision;
+            string[] CardLocations() => state.Players.SelectMany(player =>
+                new[] { player.Deck, player.Hand, player.Life, player.RevealedLife,
+                    player.FrontLine, player.EnergyLine, player.Outside, player.Removed }
+                .SelectMany((cards, zone) => cards.Select((card, index) =>
+                    $"{player.Id.Value}:{zone}:{index}:{card.TopInstanceId}:{card.Zone}:{card.Slot}")))
+                .ToArray();
+            string[] cardLocations = CardLocations();
+
+            transport.Disconnect(1);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+            transport.Connect(5);
+            transport.ReceiveReconnect(5, UAReconnectMessage.Request(grant,
+                revision));
+
+            Assert.That(coordinator.TryGetSeat(5, out PlayerId rebound), Is.True);
+            Assert.That(rebound, Is.EqualTo(new PlayerId(1)));
+            Assert.That(coordinator.TryGetSeat(1, out _), Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.False);
+            Assert.That(state.Revision, Is.EqualTo(revision));
+            Assert.That(CardLocations(), Is.EqualTo(cardLocations),
+                "Reconnect cannot move or reorder cards in any authoritative zone.");
+            UAReconnectMessage recovery = transport.ReconnectToClients.Single(item =>
+                item.ClientId == 5 && item.Message.Kind ==
+                UAReconnectMessageKind.Recovery).Message;
+            CollectionAssert.AreEqual(beforePayload, recovery.SnapshotPayload,
+                "Reconnect must preserve the complete viewer payload without moving cards.");
+            CollectionAssert.AreEqual(beforePayload,
+                NetworkDtoMapper.SerializeSnapshot(PlayerSnapshotBuilder.Build(
+                    state, new PlayerId(1)), new PlayerId(1),
+                    Array.Empty<MatchEvent>()));
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                recovery.SnapshotPayload, out PlayerSnapshot restored,
+                out IReadOnlyList<MatchEvent> events), Is.True);
+            Assert.That(events, Is.Empty);
+            Assert.That(restored.Revision, Is.EqualTo(revision));
+            Assert.That(restored.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
+            Assert.That(restored.PendingEffectSession.Id,
+                Is.EqualTo(before.PendingEffectSession.Id));
+            Assert.That(restored.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo(selectedId));
+            Assert.That(restored.PendingEffectSession.StepId,
+                Is.EqualTo(before.PendingEffectSession.StepId));
+            Assert.That(restored.PendingEffectSession.IsOptional, Is.True);
+            Assert.That(restored.PendingEffectSession.Candidates.Select(candidate =>
+                candidate.Token), Is.EqualTo(before.PendingEffectSession.Candidates
+                    .Select(candidate => candidate.Token)));
+            Assert.That(restored.PendingTriggerCheck.CurrentTriggerInstanceId,
+                Is.EqualTo(selectedId));
+            Assert.That(restored.PendingTriggerCheck.RevealedInstanceIds,
+                Is.EqualTo(before.PendingTriggerCheck.RevealedInstanceIds));
+            Assert.That(restored.PendingTriggerCheck.OrderedTriggerInstanceIds,
+                Is.EqualTo(before.PendingTriggerCheck.OrderedTriggerInstanceIds));
+            Assert.That(restored.PendingTriggerCheck.NextTriggerIndex,
+                Is.EqualTo(before.PendingTriggerCheck.NextTriggerIndex));
+            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
+                card.InstanceId), Is.EqualTo(before.Players[1].RevealedLife.Cards
+                    .Select(card => card.InstanceId)));
+            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
+                card.InstanceId), Is.EquivalentTo(new[] { remainingId, selectedId }));
+            Assert.That(state.Player(1).Outside, Is.Empty);
+            Assert.That(SnapshotPrivacyScanner.Scan(restored, state,
+                new PlayerId(1)), Is.Empty);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(

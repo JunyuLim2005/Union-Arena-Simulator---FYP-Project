@@ -664,10 +664,22 @@ namespace FYP.UA.Networking.Tests
         [UnityTest]
         public IEnumerator ControllerOutsideCanvasUsesSceneCanvasForOverlay()
         {
+            return CheckControllerOutsideCanvasOverlay(prepareEmptyFirst: true);
+        }
+
+        [UnityTest]
+        public IEnumerator MissingSourceBeforeValidSourceUsesBattleCanvasForOverlay()
+        {
+            return CheckControllerOutsideCanvasOverlay(prepareEmptyFirst: false);
+        }
+
+        private IEnumerator CheckControllerOutsideCanvasOverlay(bool prepareEmptyFirst)
+        {
             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
                 typeof(Canvas));
             GameObject unrelatedCanvas = new GameObject("unrelated-canvas",
                 typeof(RectTransform), typeof(Canvas));
+            canvas.GetComponent<Canvas>().sortingOrder = short.MinValue;
             unrelatedCanvas.GetComponent<Canvas>().sortingOrder = short.MaxValue;
             GameObject owner = new GameObject("controller",
                 typeof(RectTransform));
@@ -678,13 +690,35 @@ namespace FYP.UA.Networking.Tests
                 card.transform.SetParent(canvas.transform, false);
                 UACombatAnimationController controller =
                     owner.AddComponent<UACombatAnimationController>();
+                Transform fallbackOverlay = null;
+                if (prepareEmptyFirst)
+                {
+                    Assert.That(controller.Prepare(
+                        Array.Empty<UACombatAnimationCue>(), _ => card), Is.Null);
+                    Assert.That(controller.IsPlaying, Is.False);
+                    Assert.That(controller.LiveProxyCount, Is.Zero);
+                    fallbackOverlay = (RectTransform)typeof(
+                        UACombatAnimationController).GetField("overlay",
+                            BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(controller);
+                    Assert.That(fallbackOverlay, Is.Not.Null,
+                        "An empty batch still creates the fallback overlay.");
+                    Assert.That(fallbackOverlay.parent,
+                        Is.Not.SameAs(canvas.transform));
+                }
+                else
+                {
+                    LogAssert.Expect(LogType.Warning,
+                        "[UACombatAnimation] Missing visual for Attack key 'missing'.");
+                }
                 var cue = new UACombatAnimationCue(
                     UACombatAnimationCueType.Attack,
                     new PlayerId(0), new PlayerId(1),
-                    new[] { "instance:attacker" });
+                    prepareEmptyFirst ? new[] { "instance:attacker" } :
+                        new[] { "missing", "instance:attacker" });
 
                 UACombatPreparedSequence prepared = controller.Prepare(
-                    new[] { cue }, _ => card);
+                    new[] { cue }, key => key == "instance:attacker" ? card : null);
 
                 Assert.That(prepared, Is.Not.Null);
                 Transform overlay = canvas.transform.Find(
@@ -692,6 +726,12 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(overlay, Is.Not.Null,
                     "A root-level presenter must place its overlay under " +
                     "the scene Canvas so UGUI can render it.");
+                Assert.That(unrelatedCanvas.transform.Find(
+                    "Combat Animation Overlay"), Is.Null,
+                    "Correcting fallback ownership must leave no overlay on the unrelated Canvas.");
+                if (prepareEmptyFirst)
+                    Assert.That(overlay, Is.SameAs(fallbackOverlay),
+                        "The existing fallback overlay must move to the battle Canvas.");
                 Canvas overlayCanvas = overlay.GetComponent<Canvas>();
                 Assert.That(overlayCanvas, Is.Not.Null);
                 Assert.That(overlayCanvas.overrideSorting, Is.True);

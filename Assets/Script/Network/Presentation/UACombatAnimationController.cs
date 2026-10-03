@@ -288,6 +288,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private readonly HashSet<GameObject> liveProxies = new();
     private readonly HashSet<GameObject> transients = new();
     private RectTransform overlay;
+    private bool overlayUsesFallback;
     private Coroutine runner;
     private UACombatPreparedSequence current;
     private int localPlayerSeat;
@@ -684,7 +685,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
     private void EnsureOverlay(GameObject sourceVisual = null)
     {
-        if (overlay != null)
+        if (overlay != null && !overlayUsesFallback)
             return;
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas == null && sourceVisual != null)
@@ -693,6 +694,18 @@ public sealed class UACombatAnimationController : MonoBehaviour
             canvas = playerRevealedLife.GetComponentInParent<Canvas>();
         if (canvas == null && opponentRevealedLife != null)
             canvas = opponentRevealedLife.GetComponentInParent<Canvas>();
+        if (overlay != null)
+        {
+            if (canvas != null && !IsPlaying && liveProxies.Count == 0 &&
+                transients.Count == 0)
+            {
+                overlay.SetParent(canvas.transform, false);
+                overlay.SetAsLastSibling();
+                overlayUsesFallback = false;
+            }
+            return;
+        }
+        overlayUsesFallback = canvas == null;
         if (canvas == null)
         {
             canvas = FindObjectsByType<Canvas>(

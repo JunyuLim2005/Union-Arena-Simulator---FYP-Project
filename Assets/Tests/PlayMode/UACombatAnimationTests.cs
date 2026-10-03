@@ -666,6 +666,9 @@ namespace FYP.UA.Networking.Tests
         {
             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
                 typeof(Canvas));
+            GameObject unrelatedCanvas = new GameObject("unrelated-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            unrelatedCanvas.GetComponent<Canvas>().sortingOrder = short.MaxValue;
             GameObject owner = new GameObject("controller",
                 typeof(RectTransform));
             GameObject card = new GameObject("attacker",
@@ -702,6 +705,7 @@ namespace FYP.UA.Networking.Tests
                 UnityEngine.Object.DestroyImmediate(card);
                 UnityEngine.Object.DestroyImmediate(owner);
                 UnityEngine.Object.DestroyImmediate(canvas);
+                UnityEngine.Object.DestroyImmediate(unrelatedCanvas);
             }
         }
 
@@ -1045,6 +1049,8 @@ namespace FYP.UA.Networking.Tests
                     Player(0, front: Zone(attacker)),
                     Player(1, revealed: Zone(revealedCard)), attack,
                     AttackStep.TriggerCheck, trigger, session);
+                Assert.That(prefab.GetComponent<CanvasGroup>() == null, Is.True,
+                    "The presenter must create the missing CanvasGroup using Unity null semantics.");
                 if (receiveTriggerWhileInactive)
                     owner.SetActive(false);
                 presenter.ApplySnapshot(damage);
@@ -1151,6 +1157,13 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(cardView.IsOpen, Is.EqualTo(
                     receiveTriggerWhileInactive || disableControllerBeforeHigherRevision),
                     "A cancelled sequence must not leave a trigger deferral behind.");
+                if (verifyRevealTiming)
+                {
+                    Assert.That(revealedLifeGroup.alpha, Is.Zero);
+                    Assert.That(revealedLifeGroup.blocksRaycasts, Is.False,
+                        "A newer snapshot without combat cues must keep hidden life non-interactive.");
+                    Assert.That(revealedLifeGroup.interactable, Is.False);
+                }
 
                 if (cancelMode != null)
                 {
@@ -1204,7 +1217,11 @@ namespace FYP.UA.Networking.Tests
                     Assert.That(cardView.InteractionEnabled, Is.True);
                     Assert.That(cardView.OpenCount, Is.EqualTo(1));
                     if (verifyRevealTiming)
+                    {
                         Assert.That(revealedLifeGroup.alpha, Is.EqualTo(1f));
+                        Assert.That(revealedLifeGroup.blocksRaycasts, Is.True);
+                        Assert.That(revealedLifeGroup.interactable, Is.True);
+                    }
                     yield break;
                 }
 
@@ -1235,6 +1252,8 @@ namespace FYP.UA.Networking.Tests
                 {
                     Assert.That(revealedLifeGroup.alpha, Is.EqualTo(1f),
                         "Revealed life must become visible when the animation ends.");
+                    Assert.That(revealedLifeGroup.blocksRaycasts, Is.True);
+                    Assert.That(revealedLifeGroup.interactable, Is.True);
                 }
                 Assert.That(cardView.IsOpen, Is.True);
                 Assert.That(cardView.Request.Title, Is.EqualTo("Choose a life card"));

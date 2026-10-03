@@ -113,11 +113,29 @@ namespace FYP.UA.MatchCore.Tests
                 new DeclareBlockCommand(blocker.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
-            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(state.PendingAttack, Is.Not.Null);
             Assert.That(state.Player(1).Life, Is.Empty,
                 "Impact equality reveals the existing reservation");
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(1));
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(choose.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
+            Assert.That(Process(state, 1, "071-boundary-choose",
+                new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens.Single() })).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(confirm.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardSidelineRuleId));
+            Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.InProgress));
+            Assert.That(Process(state, 1, "071-boundary-confirm",
+                new ChooseOptionCommand(confirm.Id,
+                    confirm.CandidateTokens.Single())).Accepted, Is.True);
+            Assert.That(state.Player(1).RevealedLife, Is.Empty);
+            Assert.That(state.PendingAttack, Is.Null);
             Assert.That(state.PendingEffectSession, Is.Null,
-                "Impact equality does not open another Life selection");
+                "The final life confirmation completes the Impact attack");
             Assert.That(state.Outcome, Is.EqualTo(MatchOutcome.PlayerZeroWon));
         }
 

@@ -1459,13 +1459,15 @@ namespace FYP.UA.MatchCore.Tests
                 new CardDefinition("PLAIN", CardType.Event, 0, 0,
                     EnergyRequirement.None, EnergyRequirement.None, "-", "-",
                     TriggerKind.None, string.Empty),
-                new PlayerId(1), CardZone.Life) { Slot = 1 };
-            Process(state, new PlayerId(0), "declare-mixed",
+                new PlayerId(1), CardZone.Life);
+            CommandResult declared = Process(state, new PlayerId(0), "declare-mixed",
                 new DeclareAttackCommand(attacker.TopInstanceId));
+            Assert.That(declared.Accepted, Is.True, declared.Reason.ToString());
             EffectSessionState damage = state.PendingEffectSession;
-            Process(state, new PlayerId(0), "reveal-mixed",
+            CommandResult revealed = Process(state, new PlayerId(0), "reveal-mixed",
                 new SelectLifeCardsCommand(damage.Id,
                     damage.CandidateTokens.Take(2).ToArray()));
+            Assert.That(revealed.Accepted, Is.True, revealed.Reason.ToString());
 
             Assert.That(state.PendingEffectSession.CandidateInstanceIds,
                 Is.EquivalentTo(state.Player(1).RevealedLife.Select(card =>

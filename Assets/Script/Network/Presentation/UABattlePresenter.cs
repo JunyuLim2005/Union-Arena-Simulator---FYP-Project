@@ -374,8 +374,9 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             }
 
-            CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
-                visual.AddComponent<CanvasGroup>();
+            CanvasGroup group = visual.GetComponent<CanvasGroup>();
+            if (group == null)
+                group = visual.AddComponent<CanvasGroup>();
             group.alpha = 0f;
             group.blocksRaycasts = false;
             group.interactable = false;
@@ -627,8 +628,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             CanvasGroup group = visual.GetComponent<CanvasGroup>();
             if (group != null)
             {
-                group.blocksRaycasts = true;
-                group.interactable = true;
+                bool acceptsInput = card.Zone != CardZone.RevealedLife ||
+                    group.alpha > 0f;
+                group.blocksRaycasts = acceptsInput;
+                group.interactable = acceptsInput;
             }
         }
         visual.name = DisplayKey(card.InstanceId, card.BackToken);

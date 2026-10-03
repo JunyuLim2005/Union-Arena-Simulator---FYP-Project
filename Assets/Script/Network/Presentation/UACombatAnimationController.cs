@@ -313,7 +313,6 @@ public sealed class UACombatAnimationController : MonoBehaviour
         if (cues == null || resolveVisual == null)
             return null;
 
-        EnsureOverlay();
         var prepared = new List<UACombatPreparedCue>();
         foreach (UACombatAnimationCue cue in cues)
         {
@@ -323,6 +322,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             foreach (string key in cue.SourceKeys)
             {
                 GameObject visual = resolveVisual(key);
+                EnsureOverlay(visual);
                 if (visual == null)
                 {
                     Debug.LogWarning($"[UACombatAnimation] Missing visual " +
@@ -346,6 +346,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             }
         }
 
+        EnsureOverlay();
         return prepared.Count == 0
             ? null
             : new UACombatPreparedSequence(prepared);
@@ -681,16 +682,23 @@ public sealed class UACombatAnimationController : MonoBehaviour
         return new UACombatVisualProxy(key, rect, imageProxy, group);
     }
 
-    private void EnsureOverlay()
+    private void EnsureOverlay(GameObject sourceVisual = null)
     {
         if (overlay != null)
             return;
         Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null && sourceVisual != null)
+            canvas = sourceVisual.GetComponentInParent<Canvas>();
+        if (canvas == null && playerRevealedLife != null)
+            canvas = playerRevealedLife.GetComponentInParent<Canvas>();
+        if (canvas == null && opponentRevealedLife != null)
+            canvas = opponentRevealedLife.GetComponentInParent<Canvas>();
         if (canvas == null)
         {
             canvas = FindObjectsByType<Canvas>(
                     FindObjectsInactive.Exclude,
                     FindObjectsSortMode.None)
+                .Where(candidate => candidate.isRootCanvas)
                 .OrderByDescending(candidate =>
                     candidate.renderMode == RenderMode.ScreenSpaceOverlay)
                 .ThenByDescending(candidate => candidate.sortingOrder)

@@ -458,9 +458,14 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(Process(state, 1, "105-impact-block",
                 new DeclareBlockCommand(blocker.TopInstanceId)).Accepted,
                 Is.True);
-            Assert.That(state.PendingEffectSession.Kind,
-                Is.EqualTo(EffectSessionKind.Generic),
-                "Impact equality reuses the reservation without a second choice");
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId),
+                "Impact equality reveals the reservation before queued Sidelined effects");
+            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
+            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(1));
+            Assert.That(defender.Hand, Is.Empty,
+                "Eva105 must wait for the revealed life card to be confirmed");
+            ConfirmDamagedLife(state, "105-impact-life");
             Assert.That(state.PendingEffectSession.RuleId,
                 Is.EqualTo("eva.105.when-sidelined.discard"));
             Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));

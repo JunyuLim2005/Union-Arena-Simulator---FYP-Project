@@ -272,12 +272,14 @@ internal sealed class UACombatPreparedCue
 internal sealed class UACombatVisualProxy
 {
     internal UACombatVisualProxy(string key, RectTransform rect,
-        Image image, CanvasGroup group)
+        Image image, CanvasGroup group, RectTransform sourceRect, Image sourceImage)
     {
         Key = key;
         Rect = rect;
         Image = image;
         Group = group;
+        SourceRect = sourceRect;
+        SourceImage = sourceImage;
     }
 
     internal string Key { get; }
@@ -287,6 +289,10 @@ internal sealed class UACombatVisualProxy
     internal Image Image { get; }
 
     internal CanvasGroup Group { get; }
+
+    internal RectTransform SourceRect { get; }
+
+    internal Image SourceImage { get; }
 }
 
 public sealed class UACombatAnimationController : MonoBehaviour
@@ -510,7 +516,6 @@ public sealed class UACombatAnimationController : MonoBehaviour
         Vector3 startScale = deck.Rect.localScale;
         Vector3 destinationScale = target.Rect.localScale;
         Sprite back = deck.Image.sprite;
-        Sprite face = target.Image.sprite;
         float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat
             ? 1f : -1f;
         Vector2 lifted = start + Vector2.up * (55f * direction);
@@ -523,6 +528,15 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 startScale, startScale * 1.12f, EaseOut(t));
         });
 
+        // Layout can rebuild after Prepare, including while this cue is queued.
+        if (target.SourceRect != null)
+        {
+            destination = overlay.InverseTransformPoint(
+                target.SourceRect.TransformPoint(target.SourceRect.rect.center));
+            destinationScale = DivideScale(target.SourceRect.lossyScale,
+                overlay.lossyScale);
+        }
+
         bool faceApplied = false;
         yield return Animate(DrawFlightDuration, t =>
         {
@@ -534,7 +548,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
             {
                 if (!faceApplied && t >= 0.5f)
                 {
-                    deck.Image.sprite = face;
+                    deck.Image.sprite = target.SourceImage != null
+                        ? target.SourceImage.sprite : target.Image.sprite;
                     faceApplied = true;
                 }
                 float width = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * t));
@@ -824,7 +839,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
         group.interactable = false;
         proxyObject.SetActive(false);
         liveProxies.Add(proxyObject);
-        return new UACombatVisualProxy(key, rect, imageProxy, group);
+        return new UACombatVisualProxy(key, rect, imageProxy, group,
+            sourceRect, sourceGraphic as Image);
     }
 
     private void EnsureOverlay(GameObject sourceVisual = null)

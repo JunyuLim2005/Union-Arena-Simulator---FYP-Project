@@ -1756,6 +1756,107 @@ namespace FYP.UA.Networking.Tests
             Assert.That(view.OpenCount, Is.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20));
+            GameObject visual = Track(UnityEngine.Object.Instantiate(
+                GetField<GameObject>(fixture.Presenter, "cardPrefab")));
+            Image image = visual.transform.Find("Front").GetComponent<Image>();
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite placeholder = Track(Sprite.Create(texture,
+                new Rect(0, 0, 1, 1), Vector2.zero));
+            Sprite face = Track(Sprite.Create(texture,
+                new Rect(0, 0, 2, 2), Vector2.zero));
+            var loader = new DeferredArtLoader();
+            CardArtBinder binder = image.gameObject.AddComponent<CardArtBinder>();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            SetField(binder, "placeholder", placeholder);
+            GetField<Dictionary<string, GameObject>>(fixture.Presenter, "visuals")
+                ["instance:drawn"] = visual;
+            const string address = "tests/cold-draw-face";
+            SetField(fixture.Presenter, "definitionArtResolver",
+                new RecordingArtResolver { Address = address });
+
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "drawn"));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            Image moving = sequence.Cues[0].Proxies.Single(proxy =>
+                proxy.Key == "deck-back:0").Image;
+            Assert.That(loader.LoadCount(address), Is.EqualTo(1));
+            Assert.That(image.sprite, Is.SameAs(placeholder));
+            loader.Succeed(address, face);
+            yield return WaitUntil(() => image.sprite == face);
+            yield return new WaitForSecondsRealtime(0.8f);
+
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(moving.sprite, Is.SameAs(face),
+                "A face loaded before the flip must replace the captured placeholder.");
+        }
+
+        [UnityTest]
+        public IEnumerator DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            GameObject canvas = Track(new GameObject("Draw layout canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            GameObject hand = Track(new GameObject("Layout hand",
+                typeof(RectTransform), typeof(HorizontalLayoutGroup)));
+            hand.transform.SetParent(canvas.transform, false);
+            RectTransform handRect = (RectTransform)hand.transform;
+            handRect.sizeDelta = new Vector2(500f, 140f);
+            handRect.anchoredPosition = new Vector2(0f, -200f);
+            HorizontalLayoutGroup layout = hand.GetComponent<HorizontalLayoutGroup>();
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.spacing = 20f;
+            SetField(fixture.Presenter, "playerHand", hand.transform);
+            GameObject prefab = GetField<GameObject>(fixture.Presenter, "cardPrefab");
+            ((RectTransform)prefab.transform).sizeDelta = new Vector2(80f, 112f);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            Canvas.ForceUpdateCanvases();
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 18, "old", "first", "second"));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            var endpoints = new Dictionary<string, Vector2>();
+            Action<UACombatAnimationCue> reveal = sequence.CueCompletion;
+            sequence.CueCompletion = cue =>
+            {
+                UACombatVisualProxy moving = sequence.Cues.Single(item =>
+                    item.Cue == cue).Proxies.Single(proxy => proxy.Key == "deck-back:0");
+                endpoints[cue.DestinationKey] = moving.Rect.anchoredPosition;
+                reveal(cue);
+            };
+            // Let the real Canvas layout rebuild after same-frame reconcile/Prepare.
+            yield return null;
+            yield return null;
+            RectTransform overlay = (RectTransform)sequence.Cues[0].Proxies[0].Rect.parent;
+            Vector2 LayoutCenter(string id)
+            {
+                RectTransform front = (RectTransform)FindPresented(hand.transform, id)
+                    .Find("Front");
+                return overlay.InverseTransformPoint(front.TransformPoint(front.rect.center));
+            }
+            Vector2 first = LayoutCenter("first");
+            Vector2 second = LayoutCenter("second");
+            Assert.That(Vector2.Distance(first, second), Is.GreaterThan(50f));
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(endpoints, Has.Count.EqualTo(2));
+            Assert.That(Vector2.Distance(endpoints["instance:first"], first), Is.LessThan(0.1f));
+            Assert.That(Vector2.Distance(endpoints["instance:second"], second), Is.LessThan(0.1f));
+        }
+
         private PresenterFixture CreateDrawPresenterFixture()
         {
             PresenterFixture fixture = CreatePresenterFixture();

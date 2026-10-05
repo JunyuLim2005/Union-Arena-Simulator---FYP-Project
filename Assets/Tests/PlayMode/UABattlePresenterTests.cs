@@ -911,6 +911,230 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog == null, Is.True);
         }
 
+        [TestCase(UATriggerEngine.LifeCardSidelineRuleId, false)]
+        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true)]
+        public void ReenableRestoresLifeConfirmationWithoutNewRevision(
+            string ruleId, bool optional)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectOptionView();
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(effect, "optionSelectionView", view);
+            EffectSessionSnapshot session = CreateCardSession("life-confirm",
+                EffectSessionKind.Generic, "confirm", EffectChoiceKind.Option,
+                optional, new EffectSessionCandidateSnapshot("confirm", null,
+                    "Confirm"));
+            SetAutoProperty(session, "RuleId", ruleId);
+            PlayerSnapshot snapshot = LifeFlowSnapshot(session);
+            fixture.Presenter.ApplySnapshot(snapshot);
+            Assert.That(view.IsOpen, Is.True);
+
+            fixture.Presenter.enabled = false;
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.enabled = true;
+
+            Assert.That(view.IsOpen, Is.True,
+                "The accepted life confirmation must return without a new revision.");
+            Assert.That(GetField<EffectSessionSnapshot>(effect, "currentSession"),
+                Is.SameAs(session));
+            Assert.That(view.InteractionEnabled, Is.True);
+            Assert.That(view.OpenCount, Is.EqualTo(2));
+            Assert.That(GetField<PlayerSnapshot>(fixture.Presenter,
+                "latestAcceptedSnapshot"), Is.SameAs(snapshot));
+        }
+
+        [TestCase(nameof(EffectSessionKind.ActiveTriggerTarget))]
+        [TestCase(nameof(EffectSessionKind.ColorTriggerTarget))]
+        [TestCase(nameof(EffectSessionKind.SpecialTriggerTarget))]
+        [TestCase("system.trigger.color.green")]
+        [TestCase("system.trigger.color.replace.front")]
+        public void ReenableRestoresLifeTriggerTargetWithoutNewRevision(string ruleId)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            EffectSessionSnapshot session = DrawEffect("life-target");
+            SetAutoProperty(session, "RuleId", ruleId);
+            fixture.Presenter.ApplySnapshot(LifeFlowSnapshot(session));
+            Assert.That(view.IsOpen, Is.True);
+
+            fixture.Presenter.enabled = false;
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.enabled = true;
+
+            Assert.That(view.IsOpen, Is.True,
+                "An active life Trigger target must return without a new revision.");
+            Assert.That(view.Request.SessionId, Is.EqualTo(session.Id));
+            Assert.That(view.InteractionEnabled, Is.True);
+            Assert.That(view.OpenCount, Is.EqualTo(2));
+        }
+
+        private static PlayerSnapshot LifeFlowSnapshot(EffectSessionSnapshot session)
+        {
+            PlayerSnapshot snapshot = Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, effectSession: session,
+                attackStep: AttackStep.TriggerCheck);
+            SetAutoProperty(snapshot, "PendingTriggerCheck", new TriggerCheckSnapshot(
+                new PlayerId(1), new PlayerId(0), new[] { "life-card" },
+                new[] { "life-card" }, 0, "life-card"));
+            return snapshot;
+        }
+
+        [Test]
+        public void ReenableOrdinaryAttackEndStillWaitsForNewRevision()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            EffectSessionSnapshot session = CreateCardSession("attack-end",
+                EffectSessionKind.Generic, "activate", EffectChoiceKind.Option,
+                true, new EffectSessionCandidateSnapshot("yes", null, "yes"));
+            SetAutoProperty(session, "RuleId", "system.attack-end.activation");
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, effectSession: session,
+                attackStep: AttackStep.AttackEnd));
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                effect, "attackEndDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+
+            fixture.Presenter.enabled = false;
+            fixture.Presenter.enabled = true;
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, effectSession: session,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator BlockDelaysAttackEndUntilCompletion() =>
+            CheckBlockAttackEndPanel("complete");
+
+        [UnityTest]
+        public IEnumerator CancelledBlockRestoresLatestAttackEnd() =>
+            CheckBlockAttackEndPanel("cancel");
+
+        [UnityTest]
+        public IEnumerator DisabledBlockControllerRestoresLatestAttackEnd() =>
+            CheckBlockAttackEndPanel("disable-controller");
+
+        [UnityTest]
+        public IEnumerator DisabledBlockPresenterRestoresLatestAttackEndOnReenable() =>
+            CheckBlockAttackEndPanel("disable-presenter");
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsBlockWithoutReopeningOldAttackEnd() =>
+            CheckBlockAttackEndPanel("recovery");
+
+        [UnityTest]
+        public IEnumerator NewMatchCancelsBlockWithoutReopeningOldAttackEnd() =>
+            CheckBlockAttackEndPanel("new-match");
+
+        private IEnumerator CheckBlockAttackEndPanel(string mode)
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            GameObject canvas = Track(new GameObject("block-panel-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested,
+                printedBP: 3000, currentBP: 3000);
+            CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
+                CardZone.FrontLine, 0, printedBP: 5000, currentBP: 5000);
+            CardSnapshot restedBlocker = Card("blocker", "DEF/B", null, 1,
+                CardZone.FrontLine, 0, CardOrientation.Rested,
+                printedBP: 5000, currentBP: 5000);
+            var beforeAttack = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            var blockedAttack = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", "blocker", 1);
+            PlayerSnapshot before = Snapshot(1, Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(blocker)), UAPhase.Attack,
+                pendingAttack: beforeAttack, attackStep: AttackStep.SelectingBlocker);
+            EffectSessionSnapshot Activation(string id)
+            {
+                EffectSessionSnapshot session = CreateCardSession(id,
+                    EffectSessionKind.Generic, "activate", EffectChoiceKind.Option,
+                    true, new EffectSessionCandidateSnapshot(id + "-yes", null, "yes"));
+                SetAutoProperty(session, "RuleId", "system.attack-end.activation");
+                return session;
+            }
+            PlayerSnapshot Blocked(long revision, EffectSessionSnapshot session) =>
+                Snapshot(revision, Player(0, front: Zone(attacker)),
+                    Player(1, front: Zone(restedBlocker)), UAPhase.Attack,
+                    pendingAttack: blockedAttack, effectSession: session,
+                    attackStep: AttackStep.AttackEnd);
+            PlayerSnapshot blocked = Blocked(2, Activation("stale-attack-end"));
+            Assert.That(UACombatAnimationPlanner.Build(before, blocked)
+                .Select(cue => cue.Type),
+                Is.EqualTo(new[] { UACombatAnimationCueType.Block }),
+                "A surviving higher-BP blocker produces only a Block sequence.");
+            fixture.Presenter.ApplySnapshot(before);
+            fixture.Presenter.ApplySnapshot(blocked);
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            bool PanelOpen() => GetField<UAYesNoConfirmationDialog>(effect,
+                "attackEndDialog")?.gameObject.activeSelf ?? false;
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(PanelOpen(), Is.False,
+                "Attack End must stay hidden from the first Block animation frame.");
+            EffectSessionSnapshot latest = Activation("latest-attack-end");
+            fixture.Presenter.ApplySnapshot(Blocked(3, latest));
+            Assert.That(PanelOpen(), Is.False,
+                "A newer cue-less revision must remain behind the Block sequence.");
+
+            if (mode == "cancel")
+                controller.CancelAll();
+            else if (mode == "disable-controller")
+                controller.enabled = false;
+            else if (mode == "disable-presenter")
+            {
+                fixture.Presenter.enabled = false;
+                Assert.That(PanelOpen(), Is.False);
+                fixture.Presenter.enabled = true;
+            }
+            else if (mode == "recovery")
+            {
+                fixture.Presenter.BeginRecovery();
+                Assert.That(PanelOpen(), Is.False);
+                Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog"), Is.Null,
+                    "Recovery cancellation cannot even transiently create the stale dialog.");
+                fixture.Presenter.ApplyRecoverySnapshot(Blocked(4, latest));
+            }
+            else if (mode == "new-match")
+            {
+                fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                    matchId: "next-block-match"));
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(PanelOpen(), Is.False);
+                Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog"), Is.Null,
+                    "New-match cancellation cannot create the previous match dialog.");
+                yield break;
+            }
+            else
+            {
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                {
+                    Assert.That(PanelOpen(), Is.False);
+                    yield return null;
+                }
+            }
+
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(PanelOpen(), Is.True);
+            Assert.That(GetField<EffectSessionSnapshot>(effect, "currentSession"),
+                Is.SameAs(latest), "Completion/cancellation must use the latest snapshot.");
+        }
+
         [Test]
         public void AttackEndDialogClosesExistingSelectionViewsAndInvalidatesViewerCallback()
         {
@@ -1754,6 +1978,87 @@ namespace FYP.UA.Networking.Tests
             Assert.That(drawn.alpha, Is.EqualTo(1f));
             Assert.That(view.Request.SessionId, Is.EqualTo("latest-trigger"));
             Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator LastLocalDrawStartsWithDeckBackThenRevealsFace() =>
+            CheckLastDeckDraw(true);
+
+        [UnityTest]
+        public IEnumerator LastOpponentDrawKeepsDeckBackFromFirstFrame() =>
+            CheckLastDeckDraw(false);
+
+        private IEnumerator CheckLastDeckDraw(bool local)
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            GameObject canvas = Track(new GameObject("last-draw-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            GameObject prefab = GetField<GameObject>(fixture.Presenter, "cardPrefab");
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite back = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2),
+                Vector2.zero));
+            Sprite face = Track(Sprite.Create(texture, new Rect(0, 0, 1, 1),
+                Vector2.zero));
+            prefab.transform.Find("Back").GetComponent<Image>().sprite = back;
+            prefab.transform.Find("Front").GetComponent<Image>().sprite = face;
+            int seat = local ? 0 : 1;
+            CardSnapshot drawn = Card(local ? "last-drawn" : null,
+                local ? "DEF/LAST" : null, local ? null : "last-drawn-back",
+                seat, CardZone.Hand, 0);
+            PlayerStateSnapshot DrawingPlayer(int deck, bool inHand) =>
+                Player(seat, deck: new ZoneSnapshot(deck, Array.Empty<CardSnapshot>()),
+                    hand: inHand ? Zone(drawn) : EmptyZone());
+            PlayerSnapshot DrawState(long revision, int deck, bool inHand) =>
+                Snapshot(revision, local ? DrawingPlayer(deck, inHand) : Player(0),
+                    local ? Player(1) : DrawingPlayer(deck, inHand));
+            fixture.Presenter.ApplySnapshot(DrawState(1, 1, false));
+            string deckKey = "deck-back:" + seat;
+            Transform deckVisual = FindPresented(local ? fixture.PlayerDeck :
+                fixture.OpponentDeck, deckKey);
+            Assert.That(deckVisual.gameObject.activeInHierarchy, Is.True);
+            Image deckBack = deckVisual.Find("Back").GetComponent<Image>();
+            Assert.That(deckBack.sprite, Is.SameAs(back));
+            fixture.Presenter.ApplySnapshot(DrawState(2, 0, true));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            UACombatVisualProxy moving = sequence.Cues.Single().Proxies.Single(
+                proxy => proxy.Key == deckKey);
+            CanvasGroup hand = FindPresented(local ? fixture.PlayerHand :
+                fixture.OpponentHand, local ? "last-drawn" : "last-drawn-back")
+                .GetComponent<CanvasGroup>();
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(deckVisual.gameObject.activeSelf, Is.False,
+                "The authoritative empty deck must remain empty during the animation.");
+            Assert.That(hand.alpha, Is.Zero);
+            Assert.That(moving.Image.sprite, Is.SameAs(back),
+                "Deck 1 -> 0 must still copy the card back on the first animation frame.");
+            Assert.That(moving.SourceRect, Is.SameAs(deckBack.rectTransform));
+            bool sawFace = false;
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+            {
+                if (local)
+                {
+                    Assert.That(moving.Image.sprite,
+                        Is.SameAs(back).Or.SameAs(face));
+                    sawFace |= moving.Image.sprite == face;
+                }
+                else
+                {
+                    Assert.That(moving.Image.sprite, Is.SameAs(back),
+                        "Opponent flight must retain its back from the first frame through settle.");
+                    Assert.That(FindPresented(fixture.OpponentHand, "last-drawn-back")
+                        .Find("Front").gameObject.activeSelf, Is.False);
+                }
+                yield return null;
+            }
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(sawFace, Is.EqualTo(local));
+            Assert.That(hand.alpha, Is.EqualTo(1f));
+            Assert.That(controller.LiveProxyCount, Is.Zero);
         }
 
         [UnityTest]

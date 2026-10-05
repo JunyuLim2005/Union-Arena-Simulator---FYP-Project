@@ -185,6 +185,9 @@ namespace FYP.UA.Networking.Tests
             Assert.That(latestClientSnapshot.PendingEffectSession.Candidates,
                 Has.Count.EqualTo(2));
             AssertOpaqueLifeReservation(0, 0, 1);
+            Assert.That(BoundEffectSession(), Is.Null,
+                "Impact selection must stay hidden during the Block animation.");
+            yield return WaitForBoundAnimations();
             EffectSessionSnapshot preReconnectSession =
                 BoundEffectSession();
             Assert.That(preReconnectSession, Is.Not.Null);

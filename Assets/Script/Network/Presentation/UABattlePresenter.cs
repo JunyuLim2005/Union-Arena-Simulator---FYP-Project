@@ -83,7 +83,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UACombatAnimationController combatAnimation;
     private UACombatPreparedSequence deferredTriggerSequence;
     private UACombatPreparedSequence deferredDrawSequence;
-    private bool restoreDrawPanelsOnEnable;
+    private UACombatPreparedSequence deferredBlockSequence;
+    private bool restoreAnimationPanelsOnEnable;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -118,6 +119,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
+        deferredBlockSequence = null;
         combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         if (wiredPassBlockButton != null)
@@ -134,9 +136,11 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
-        restoreDrawPanelsOnEnable |= deferredDrawSequence != null;
+        restoreAnimationPanelsOnEnable |= deferredDrawSequence != null ||
+            deferredBlockSequence != null;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
+        deferredBlockSequence = null;
         combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
@@ -150,12 +154,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         HideEventLog();
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
         {
-            if (restoreDrawPanelsOnEnable ||
-                IsLifeTriggerSession(latestAcceptedSnapshot))
+            if (restoreAnimationPanelsOnEnable ||
+                latestAcceptedSnapshot.PendingTriggerCheck != null &&
+                latestAcceptedSnapshot.PendingEffectSession != null)
                 PresentLatestPanelsAfterAnimations();
             else
                 UpdateExtraDrawDialog(latestAcceptedSnapshot);
-            restoreDrawPanelsOnEnable = false;
+            restoreAnimationPanelsOnEnable = false;
             RefreshPresentation();
         }
     }
@@ -210,6 +215,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         recoveryInProgress = true;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
+        deferredBlockSequence = null;
         combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
@@ -238,6 +244,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             deferredDrawSequence = null;
             deferredTriggerSequence = null;
+            deferredBlockSequence = null;
             combatAnimation?.CancelAll();
         }
         if (currentMatchId != null &&
@@ -276,6 +283,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool revealsLifeAfterAnimation =
             preparedAnimation?.Contains(
                 UACombatAnimationCueType.LifeDamage) == true;
+        bool startsBlockAnimation =
+            preparedAnimation?.Contains(UACombatAnimationCueType.Block) == true;
+        if (startsBlockAnimation)
+            deferredBlockSequence = preparedAnimation;
         if (!IsLifeTriggerSession(snapshot))
             deferredTriggerSequence = null;
         bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
@@ -302,6 +313,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         foreach (PlayerStateSnapshot player in snapshot.Players)
             ReconcilePlayer(player, desired);
 
+        // Capture the last deck back before retiring it; hand destinations
+        // must already be reconciled for the same draw sequence.
+        UACombatPreparedSequence preparedDraw = drawCues.Count == 0
+            ? null
+            : combatAnimation?.Prepare(drawCues, ResolveCombatVisual);
         foreach (KeyValuePair<string, GameObject> pair in visuals)
         {
             if (desired.Contains(pair.Key) || pair.Value == null)
@@ -309,15 +325,13 @@ public sealed class UABattlePresenter : MonoBehaviour
             ResetVisual(pair.Value);
             pair.Value.SetActive(false);
         }
-        UACombatPreparedSequence preparedDraw = drawCues.Count == 0
-            ? null
-            : combatAnimation?.Prepare(drawCues, ResolveCombatVisual);
         IReadOnlyDictionary<string, CanvasGroup> hiddenDrawCards =
             HideDrawnHandsUntilAnimation(drawCues);
         if (preparedDraw?.Contains(UACombatAnimationCueType.Draw) == true)
             deferredDrawSequence = preparedDraw;
         bool deferAnyPanel = !recovery &&
-            (deferTriggerPanel || deferredDrawSequence != null);
+            (deferTriggerPanel || deferredDrawSequence != null ||
+             deferredBlockSequence != null);
         IReadOnlyList<CanvasGroup> deferredRevealedLife =
             revealsLifeAfterAnimation
                 ? HideRevealedLifeUntilAnimation(snapshot)
@@ -359,13 +373,13 @@ public sealed class UABattlePresenter : MonoBehaviour
                 if (preparedAnimation != null)
                 {
                     combatAnimation.Enqueue(preparedAnimation,
-                        deferredRevealedLife.Count > 0 ||
+                        startsBlockAnimation || deferredRevealedLife.Count > 0 ||
                         startsLifeDamageAnimation && deferTriggerPanel
                             ? () => CompleteDeferredDamagePresentation(
                                 preparedAnimation, deferredRevealedLife,
                                 deferTriggerPanel)
                             : null,
-                        deferredRevealedLife.Count > 0 ||
+                        startsBlockAnimation || deferredRevealedLife.Count > 0 ||
                         startsLifeDamageAnimation && deferTriggerPanel
                             ? () => CancelDeferredDamagePresentation(
                                 preparedAnimation, deferredRevealedLife,
@@ -443,7 +457,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         IReadOnlyDictionary<string, CanvasGroup> hidden)
     {
         if (deferredDrawSequence == sequence && !isActiveAndEnabled)
-            restoreDrawPanelsOnEnable = true;
+            restoreAnimationPanelsOnEnable = true;
         CompleteDeferredDrawPresentation(sequence, hidden);
     }
 
@@ -451,7 +465,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (recoveryInProgress || !isActiveAndEnabled ||
             latestAcceptedSnapshot == null || deferredDrawSequence != null ||
-            deferredTriggerSequence != null)
+            deferredTriggerSequence != null || deferredBlockSequence != null)
             return;
         UpdateExtraDrawDialog(latestAcceptedSnapshot);
         effectSessionPresenter?.ApplySnapshot(
@@ -494,6 +508,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         RevealDrawGroups(revealedLife);
         if (presentTriggerPanel)
             PresentDeferredTriggerPanel(sequence);
+        PresentDeferredBlockPanel(sequence);
     }
 
     private void CancelDeferredDamagePresentation(
@@ -501,9 +516,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         IReadOnlyList<CanvasGroup> revealedLife,
         bool cancelTriggerPanel)
     {
+        if (deferredBlockSequence == sequence && !isActiveAndEnabled)
+            restoreAnimationPanelsOnEnable = true;
         RevealDrawGroups(revealedLife);
         if (cancelTriggerPanel)
             CancelDeferredTriggerPanel(sequence);
+        PresentDeferredBlockPanel(sequence);
     }
 
     private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
@@ -534,11 +552,20 @@ public sealed class UABattlePresenter : MonoBehaviour
         PresentDeferredTriggerPanel(sequence);
     }
 
+    private void PresentDeferredBlockPanel(UACombatPreparedSequence sequence)
+    {
+        if (deferredBlockSequence != sequence)
+            return;
+        deferredBlockSequence = null;
+        PresentLatestPanelsAfterAnimations();
+    }
+
     private void ResetForNewMatch()
     {
-        restoreDrawPanelsOnEnable = false;
+        restoreAnimationPanelsOnEnable = false;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
+        deferredBlockSequence = null;
         combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();

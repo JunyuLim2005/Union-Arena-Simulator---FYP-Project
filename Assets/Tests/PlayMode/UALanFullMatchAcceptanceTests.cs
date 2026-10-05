@@ -165,6 +165,7 @@ namespace FYP.UA.Networking.Tests
                 .Select(candidate => candidate.Token).ToArray();
 
             long initialLifeRevision = state.Revision;
+            yield return WaitForBoundAnimations();
             boundEffectPresenter.SelectLifeCards(initialTokens);
             FlushClientCommandAndHostOutput(CurrentClientId());
             Assert.That(state.Revision,
@@ -874,7 +875,7 @@ namespace FYP.UA.Networking.Tests
                     "approved-p0-second-to-main");
                 SubmitHost(new AdvancePhaseCommand(),
                     "approved-p0-second-to-attack");
-                DealThreeLifeThroughLan(0, warmupAttackerId);
+                yield return DealThreeLifeThroughLan(0, warmupAttackerId);
                 SubmitHost(new AdvancePhaseCommand(),
                     "approved-p0-warmup-to-end");
                 SubmitHost(new AdvancePhaseCommand(),
@@ -945,7 +946,7 @@ namespace FYP.UA.Networking.Tests
                     "approved-p1-second-to-main");
                 SubmitClient(new AdvancePhaseCommand(),
                     "approved-p1-second-to-attack");
-                DealThreeLifeThroughLan(1, warmupAttackerId);
+                yield return DealThreeLifeThroughLan(1, warmupAttackerId);
                 SubmitClient(new AdvancePhaseCommand(),
                     "approved-p1-warmup-to-end");
                 SubmitClient(new AdvancePhaseCommand(),
@@ -1132,7 +1133,18 @@ namespace FYP.UA.Networking.Tests
                 .ToArray();
         }
 
-        private void DealThreeLifeThroughLan(int attackerSeat,
+        private IEnumerator WaitForBoundAnimations()
+        {
+            UACombatAnimationController controller = boundPresenter
+                .GetComponent<UACombatAnimationController>();
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(controller.IsPlaying, Is.False,
+                "The authoritative Effect Panel must wait for queued animations.");
+        }
+
+        private IEnumerator DealThreeLifeThroughLan(int attackerSeat,
             string attackerInstanceId)
         {
             int defenderSeat = 1 - attackerSeat;
@@ -1156,6 +1168,7 @@ namespace FYP.UA.Networking.Tests
                 string[] tokens = session.Candidates.Take(3)
                     .Select(candidate => candidate.Token).ToArray();
                 long selectionRevision = state.Revision;
+                yield return WaitForBoundAnimations();
                 boundEffectPresenter.SelectLifeCards(tokens);
                 FlushClientCommandAndHostOutput(CurrentClientId());
                 Assert.That(state.Revision,

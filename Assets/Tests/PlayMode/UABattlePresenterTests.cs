@@ -1558,6 +1558,241 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(-90f).Within(0.1f));
         }
 
+        [UnityTest]
+        public IEnumerator DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            UAYesNoConfirmationDialog dialog = UAYesNoConfirmationDialog.Create(
+                fixture.Presenter.transform, "AP draw confirmation");
+            SetField(fixture.Presenter, "extraDrawDialog", dialog);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
+            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>();
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(drawn.alpha, Is.Zero);
+            Assert.That(drawn.blocksRaycasts, Is.False);
+            Assert.That(drawn.interactable, Is.False);
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            yield return new WaitForSecondsRealtime(1.7f);
+
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(drawn.alpha, Is.EqualTo(1f));
+            Assert.That(drawn.blocksRaycasts, Is.True);
+            Assert.That(drawn.interactable, Is.True);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
+
+            Assert.That(view.IsOpen, Is.False);
+            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+            yield return new WaitForSecondsRealtime(1.7f);
+
+            Assert.That(view.IsOpen, Is.True);
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
+            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>();
+            Assert.That(drawn.alpha, Is.Zero);
+            fixture.Presenter.BeginRecovery();
+            Assert.That(drawn.alpha, Is.EqualTo(1f));
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.ApplyRecoverySnapshot(DrawEffectSnapshot(3, "recovery"));
+
+            Assert.That(fixture.Presenter.GetComponent<UACombatAnimationController>()
+                .IsPlaying, Is.False);
+            Assert.That(drawn.alpha, Is.EqualTo(1f));
+            Assert.That(view.Request.SessionId, Is.EqualTo("recovery"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            Assert.That(view.Request.SessionId, Is.EqualTo("recovery"));
+        }
+
+        [UnityTest]
+        public IEnumerator CancelledDrawRestoresLatestEffectPanelExactlyOnce()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.GetComponent<UACombatAnimationController>().CancelAll();
+
+            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledDrawRestoresCardAndLatestEffectOnReenable()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.enabled = false;
+            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.enabled = true;
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator NewMatchCancelsDrawWithoutOpeningOldEffect()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                matchId: "new-match"));
+            Assert.That(fixture.Presenter.GetComponent<UACombatAnimationController>()
+                .IsPlaying, Is.False);
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(view.OpenCount, Is.Zero);
+            Assert.That(view.IsOpen, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator OlderDrawCompletionDoesNotOpenPanelBeforeNewerDraw()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                DrawPlayer(18, "old", "drawn", "second"), Player(1),
+                effectSession: DrawEffect("latest")));
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(FindPresented(fixture.PlayerHand, "second")
+                .GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(view.IsOpen, Is.False);
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator CombatCompletesBeforeDrawAndCannotOpenDeferredPanel()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            CardSnapshot attacker = Card("attacker", "DEF/A", null, 1,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            var attack = new PendingAttackSnapshot(new PlayerId(1),
+                new PlayerId(0), "attacker", null, 1, new[] { "life-back" }, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>()),
+                    life: Zone(Card(null, null, "life-back", 0, CardZone.Life, 0))),
+                Player(1, front: Zone(attacker)), UAPhase.Attack,
+                pendingAttack: attack, attackStep: AttackStep.AwaitingBlockDecision));
+            CardSnapshot life = Card("life", "DEF/LIFE", null, 0,
+                CardZone.RevealedLife, 0);
+            EffectSessionSnapshot session = DrawEffect("latest-trigger");
+            SetAutoProperty(session, "RuleId", UATriggerEngine.LifeCardChoiceRuleId);
+            PlayerSnapshot damage = Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>()),
+                    hand: Zone(Card("drawn", "DEF/DRAWN", null, 0, CardZone.Hand, 0)),
+                    revealed: Zone(life)), Player(1, front: Zone(attacker)),
+                UAPhase.Attack, pendingAttack: attack, effectSession: session,
+                attackStep: AttackStep.TriggerCheck);
+            SetAutoProperty(damage, "PendingTriggerCheck", new TriggerCheckSnapshot(
+                new PlayerId(1), new PlayerId(0), new[] { "life" },
+                Array.Empty<string>(), 0, null));
+            fixture.Presenter.ApplySnapshot(damage);
+            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>();
+            Assert.That(drawn.alpha, Is.Zero);
+
+            yield return new WaitForSecondsRealtime(3.3f);
+
+            Assert.That(FindPresented(fixture.PlayerRevealed, "life")
+                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(drawn.alpha, Is.Zero,
+                "Draw must still be playing after combat completes.");
+            Assert.That(view.IsOpen, Is.False,
+                "Combat completion cannot bypass the deferred Draw sequence.");
+            yield return new WaitForSecondsRealtime(1.7f);
+            Assert.That(drawn.alpha, Is.EqualTo(1f));
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest-trigger"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        private PresenterFixture CreateDrawPresenterFixture()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            GetField<GameObject>(fixture.Presenter, "cardPrefab")
+                .AddComponent<CanvasGroup>();
+            return fixture;
+        }
+
+        private RecordingEffectCardView BindDrawEffectView(PresenterFixture fixture)
+        {
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            var view = new RecordingEffectCardView();
+            SetField(effect, "cardSelectionView", view);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            return view;
+        }
+
+        private static PlayerStateSnapshot DrawPlayer(int deck, params string[] hand) =>
+            Player(0, deck: new ZoneSnapshot(deck, Array.Empty<CardSnapshot>()),
+                hand: Zone(hand.Select((id, slot) => Card(id, "DEF/" + id, null,
+                    0, CardZone.Hand, slot)).ToArray()));
+
+        private static PlayerSnapshot DrawSnapshot(long revision, int deck,
+            params string[] hand) => Snapshot(revision, DrawPlayer(deck, hand),
+                Player(1), UAPhase.Draw, decision: revision == 1 ? null :
+                    new PendingDecisionSnapshot(DecisionKind.ExtraDraw, new PlayerId(0)));
+
+        private static EffectSessionSnapshot DrawEffect(string id) =>
+            CreateCardSession(id, EffectSessionKind.Generic,
+                new EffectSessionCandidateSnapshot("candidate", "DEF/A", "A"));
+
+        private static PlayerSnapshot DrawEffectSnapshot(long revision, string session) =>
+            Snapshot(revision, DrawPlayer(19, "old", "drawn"), Player(1),
+                effectSession: DrawEffect(session));
+
         [Test]
         public void LocalExtraDrawShowsPromptAndYesEmitsDrawCommand()
         {

@@ -279,8 +279,14 @@ internal sealed class UACombatVisualProxy
 public sealed class UACombatAnimationController : MonoBehaviour
 {
     private const float AttackDuration = 1.2f;
-    private const float BlockMoveDuration = 0.18f;
-    private const float BlockExitDuration = 0.24f;
+    private const float BlockChargeDuration = 0.7f;
+    private const float BlockInterceptDuration = 0.7f;
+    private const float BlockImpactDuration = 0.7f;
+    private const float BlockResultDuration = 0.6f;
+    private const float BlockReturnDuration = 0.3f;
+    private const float BlockTotalDuration = BlockChargeDuration +
+        BlockInterceptDuration + BlockImpactDuration + BlockResultDuration +
+        BlockReturnDuration;
     private const float LifeFlipDuration = 0.6f;
     private const float LifeMoveDuration = 1.2f;
 
@@ -341,6 +347,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
             if (proxies.Count > 0 ||
                 cue.Type == UACombatAnimationCueType.Attack ||
+                cue.Type == UACombatAnimationCueType.Block ||
                 cue.Type == UACombatAnimationCueType.LifeDamage)
             {
                 prepared.Add(new UACombatPreparedCue(cue, proxies));
@@ -501,8 +508,17 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
     private IEnumerator PlayBlock(UACombatPreparedCue prepared)
     {
+        var shieldColor = new Color(0.24f, 0.78f, 1f, 1f);
         if (prepared.Proxies.Count < 2)
+        {
+            Vector2 fallbackPosition = Vector2.zero;
+            StartCoroutine(Flash(fallbackPosition, shieldColor));
+            StartCoroutine(Popup("BLOCK!", fallbackPosition, shieldColor,
+                BlockTotalDuration));
+            yield return Animate(BlockTotalDuration, _ => { });
             yield break;
+        }
+
         UACombatVisualProxy attacker = prepared.Proxies[0];
         UACombatVisualProxy blocker = prepared.Proxies[1];
         attacker.Rect.gameObject.SetActive(true);
@@ -511,30 +527,45 @@ public sealed class UACombatAnimationController : MonoBehaviour
         Vector2 blockerStart = blocker.Rect.anchoredPosition;
         Vector3 attackerScale = attacker.Rect.localScale;
         Vector3 blockerScale = blocker.Rect.localScale;
+        Color attackerColor = attacker.Image.color;
         Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
+        Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
         Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
         Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
 
-        yield return Animate(BlockMoveDuration, t =>
+        yield return Animate(BlockChargeDuration, t =>
         {
             float eased = EaseOut(t);
             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                attackerStart, attackerHit, eased);
-            blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                blockerStart, blockerHit, eased);
-            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
-            attacker.Rect.localScale = attackerScale * punch;
-            blocker.Rect.localScale = blockerScale * punch;
+                attackerStart, attackerReady, eased);
+            attacker.Rect.localScale = attackerScale *
+                (1f + Mathf.Sin(t * Mathf.PI) * 0.08f);
+            attacker.Image.color = Color.Lerp(attackerColor, Color.white,
+                Mathf.Sin(t * Mathf.PI) * 0.35f);
         });
 
-        StartCoroutine(Flash(midpoint, Color.white));
-        StartCoroutine(Popup("BLOCK!", midpoint,
-            new Color(1f, 0.82f, 0.32f, 1f)));
-        yield return Animate(0.11f, t =>
+        yield return Animate(BlockInterceptDuration, t =>
         {
-            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 7f;
+            float eased = EaseOut(t);
+            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                attackerReady, attackerHit, eased);
+            blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                blockerStart, blockerHit, eased);
+            blocker.Rect.localScale = blockerScale *
+                (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
+        });
+
+        StartCoroutine(Flash(midpoint, shieldColor));
+        StartCoroutine(Popup("BLOCK!", midpoint, shieldColor,
+            BlockImpactDuration + BlockResultDuration));
+        yield return Animate(BlockImpactDuration, t =>
+        {
+            float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
             attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
             blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
+            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
+            attacker.Rect.localScale = attackerScale * punch;
+            blocker.Rect.localScale = blockerScale * punch;
         });
 
         UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
@@ -545,26 +576,40 @@ public sealed class UACombatAnimationController : MonoBehaviour
             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
             Vector2 exit = defeatedStart + new Vector2(
-                horizontal * 170f, 45f);
-            yield return Animate(BlockExitDuration, t =>
+                horizontal * 220f, 70f);
+            yield return Animate(BlockResultDuration, t =>
             {
                 float eased = EaseOut(t);
                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
                     defeatedStart, exit, eased);
                 defeated.Rect.localRotation = Quaternion.Euler(
-                    0f, 0f, horizontal * -22f * eased);
+                    0f, 0f, horizontal * -28f * eased);
                 defeated.Group.alpha = 1f - t;
             });
         }
-
-        yield return Animate(0.18f, t =>
+        else
         {
+            yield return Animate(BlockResultDuration, t =>
+            {
+                float recoil = Mathf.Sin(t * Mathf.PI) * 24f;
+                attacker.Rect.anchoredPosition = Vector2.MoveTowards(
+                    attackerHit, attackerStart, recoil);
+                blocker.Rect.anchoredPosition = Vector2.MoveTowards(
+                    blockerHit, blockerStart, recoil);
+            });
+        }
+
+        Vector2 attackerReturn = attacker.Rect.anchoredPosition;
+        Vector2 blockerReturn = blocker.Rect.anchoredPosition;
+        yield return Animate(BlockReturnDuration, t =>
+        {
+            float eased = EaseOut(t);
             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                attacker.Rect.anchoredPosition, attackerStart, EaseOut(t));
+                attackerReturn, attackerStart, eased);
             if (defeated != blocker)
             {
                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                    blocker.Rect.anchoredPosition, blockerStart, EaseOut(t));
+                    blockerReturn, blockerStart, eased);
             }
             attacker.Rect.localScale = Vector3.LerpUnclamped(
                 attacker.Rect.localScale, attackerScale, t);

@@ -622,6 +622,113 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller", typeof(RectTransform));
+            GameObject attacker = new GameObject("attacker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            GameObject blocker = new GameObject("blocker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                attacker.transform.SetParent(canvas.transform, false);
+                blocker.transform.SetParent(canvas.transform, false);
+                ((RectTransform)attacker.transform).anchoredPosition =
+                    new Vector2(-180f, -120f);
+                ((RectTransform)blocker.transform).anchoredPosition =
+                    new Vector2(180f, 120f);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                controller.Configure(0, null, null);
+                var visuals = new Dictionary<string, GameObject>
+                {
+                    ["instance:attacker"] = attacker,
+                    ["instance:blocker"] = blocker
+                };
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" },
+                    "instance:blocker");
+                bool completed = false;
+                float startedAt = Time.realtimeSinceStartup;
+
+                controller.Enqueue(controller.Prepare(new[] { cue }, key =>
+                    visuals.TryGetValue(key, out GameObject visual) ? visual : null),
+                    () => completed = true);
+                yield return new WaitForSecondsRealtime(1f);
+
+                Assert.That(completed, Is.False,
+                    "Block resolution must remain deferred during the animation.");
+                float timeout = startedAt + 5f;
+                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+                    yield return null;
+                float elapsed = Time.realtimeSinceStartup - startedAt;
+
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(completed, Is.True);
+                Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(blocker);
+                UnityEngine.Object.DestroyImmediate(attacker);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MissingBlockVisualStillShowsThreeSecondFallback()
+        {
+            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                typeof(Canvas));
+            GameObject owner = new GameObject("controller", typeof(RectTransform));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                UACombatAnimationController controller =
+                    owner.AddComponent<UACombatAnimationController>();
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:missing-attacker", "instance:missing-blocker" });
+                bool completed = false;
+
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, _ => null);
+
+                Assert.That(prepared, Is.Not.Null,
+                    "Block cue must survive missing card visuals.");
+                float startedAt = Time.realtimeSinceStartup;
+                controller.Enqueue(prepared, () => completed = true);
+                yield return null;
+                TextMeshProUGUI label = canvas
+                    .GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .FirstOrDefault(item => item.text == "BLOCK!");
+                Assert.That(label, Is.Not.Null,
+                    "Fallback block animation must be visibly labelled.");
+                Assert.That(completed, Is.False);
+
+                float timeout = startedAt + 5f;
+                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+                    yield return null;
+                float elapsed = Time.realtimeSinceStartup - startedAt;
+
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(completed, Is.True);
+                Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MissingAttackVisualStillShowsFallbackAnimation()
         {
             GameObject canvas = new GameObject("canvas", typeof(RectTransform),

@@ -230,6 +230,8 @@ internal sealed class UACombatPreparedSequence
 
     internal Action Cancellation { get; set; }
 
+    internal Action<UACombatAnimationCue> CueCompletion { get; set; }
+
     internal bool Contains(UACombatAnimationCueType type) =>
         Cues.Any(item => item.Cue.Type == type);
 
@@ -238,6 +240,7 @@ internal sealed class UACombatPreparedSequence
         Action completion = Completion;
         Completion = null;
         Cancellation = null;
+        CueCompletion = null;
         return completion;
     }
 
@@ -246,6 +249,7 @@ internal sealed class UACombatPreparedSequence
         Action cancellation = Cancellation;
         Cancellation = null;
         Completion = null;
+        CueCompletion = null;
         return cancellation;
     }
 }
@@ -298,6 +302,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
         BlockReturnDuration;
     private const float LifeFlipDuration = 0.6f;
     private const float LifeMoveDuration = 1.2f;
+    private const float DrawLiftDuration = 0.35f;
+    private const float DrawFlightDuration = 0.60f;
+    private const float DrawSettleDuration = 0.55f;
+    private const float DrawTotalDuration = DrawLiftDuration +
+        DrawFlightDuration + DrawSettleDuration;
 
     private readonly Queue<UACombatPreparedSequence> queue = new();
     private readonly HashSet<GameObject> liveProxies = new();
@@ -357,7 +366,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
             if (proxies.Count > 0 ||
                 cue.Type == UACombatAnimationCueType.Attack ||
                 cue.Type == UACombatAnimationCueType.Block ||
-                cue.Type == UACombatAnimationCueType.LifeDamage)
+                cue.Type == UACombatAnimationCueType.LifeDamage ||
+                cue.Type == UACombatAnimationCueType.Draw)
             {
                 prepared.Add(new UACombatPreparedCue(cue, proxies));
             }
@@ -370,7 +380,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
     }
 
     internal void Enqueue(UACombatPreparedSequence sequence,
-        Action onCompleted = null, Action onCancelled = null)
+        Action onCompleted = null, Action onCancelled = null,
+        Action<UACombatAnimationCue> onCueCompleted = null)
     {
         if (runner != null)
             overlay?.SetAsLastSibling();
@@ -391,6 +402,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
         }
         sequence.Completion = onCompleted;
         sequence.Cancellation = onCancelled;
+        sequence.CueCompletion = onCueCompleted;
         overlay?.SetAsLastSibling();
         queue.Enqueue(sequence);
         Debug.Log($"[UACombatAnimation] Enqueued {sequence.Cues.Count} " +
@@ -457,7 +469,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     case UACombatAnimationCueType.LifeDamage:
                         yield return PlayLifeDamage(cue);
                         break;
+                    case UACombatAnimationCueType.Draw:
+                        yield return PlayDraw(cue);
+                        break;
                 }
+                current.CueCompletion?.Invoke(cue.Cue);
             }
 
             Action completion = current.TakeCompletion();
@@ -468,6 +484,80 @@ public sealed class UACombatAnimationController : MonoBehaviour
         }
 
         runner = null;
+    }
+
+    private IEnumerator PlayDraw(UACombatPreparedCue prepared)
+    {
+        UACombatVisualProxy deck = prepared.Proxies.FirstOrDefault(proxy =>
+            proxy.Key == "deck-back:" + prepared.Cue.AttackingPlayer.Value);
+        UACombatVisualProxy target = prepared.Proxies.FirstOrDefault(proxy =>
+            string.Equals(proxy.Key, prepared.Cue.DestinationKey,
+                StringComparison.Ordinal));
+        var color = new Color(0.35f, 0.86f, 1f, 1f);
+        if (deck?.Rect == null || target?.Rect == null)
+        {
+            StartCoroutine(Flash(Vector2.zero, color));
+            StartCoroutine(Popup("DRAW!", Vector2.zero, color,
+                DrawTotalDuration));
+            yield return Animate(DrawTotalDuration, _ => { });
+            yield break;
+        }
+
+        deck.Rect.gameObject.SetActive(true);
+        target.Rect.gameObject.SetActive(false);
+        Vector2 start = deck.Rect.anchoredPosition;
+        Vector2 destination = target.Rect.anchoredPosition;
+        Vector3 startScale = deck.Rect.localScale;
+        Vector3 destinationScale = target.Rect.localScale;
+        Sprite back = deck.Image.sprite;
+        Sprite face = target.Image.sprite;
+        float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat
+            ? 1f : -1f;
+        Vector2 lifted = start + Vector2.up * (55f * direction);
+
+        yield return Animate(DrawLiftDuration, t =>
+        {
+            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                start, lifted, EaseOut(t));
+            deck.Rect.localScale = Vector3.LerpUnclamped(
+                startScale, startScale * 1.12f, EaseOut(t));
+        });
+
+        bool faceApplied = false;
+        yield return Animate(DrawFlightDuration, t =>
+        {
+            Vector2 linear = Vector2.LerpUnclamped(lifted, destination,
+                EaseOut(t));
+            deck.Rect.anchoredPosition = linear + Vector2.up *
+                (direction * Mathf.Sin(t * Mathf.PI) * 105f);
+            if (prepared.Cue.RevealDestinationFace)
+            {
+                if (!faceApplied && t >= 0.5f)
+                {
+                    deck.Image.sprite = face;
+                    faceApplied = true;
+                }
+                float width = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * t));
+                deck.Rect.localScale = new Vector3(
+                    startScale.x * 1.12f * width,
+                    startScale.y * 1.12f,
+                    startScale.z);
+            }
+            else
+            {
+                deck.Image.sprite = back;
+            }
+        });
+
+        yield return Animate(DrawSettleDuration, t =>
+        {
+            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                deck.Rect.anchoredPosition, destination, EaseOut(t));
+            deck.Rect.localScale = Vector3.LerpUnclamped(
+                startScale * 1.06f, destinationScale, EaseOut(t));
+            deck.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
+        });
+        deck.Rect.gameObject.SetActive(false);
     }
 
     private IEnumerator PlayAttack(UACombatPreparedCue prepared)

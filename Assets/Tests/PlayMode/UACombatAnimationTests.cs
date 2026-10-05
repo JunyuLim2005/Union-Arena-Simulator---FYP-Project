@@ -14,6 +14,119 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UACombatAnimationTests
     {
+        [UnityTest]
+        public IEnumerator LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds() =>
+            PlayDrawSequence(true, null, 1);
+
+        [UnityTest]
+        public IEnumerator OpponentDrawKeepsDeckBackThroughoutFlight() =>
+            PlayDrawSequence(false, null, 1);
+
+        [UnityTest]
+        public IEnumerator TwoDrawsNotifyEachDestinationInOrder() =>
+            PlayDrawSequence(true, null, 2);
+
+        [UnityTest]
+        public IEnumerator MissingDeckDrawShowsTimedFallback() =>
+            PlayDrawSequence(true, "deck", 1);
+
+        [UnityTest]
+        public IEnumerator MissingDestinationDrawShowsTimedFallback() =>
+            PlayDrawSequence(true, "destination", 1);
+
+        [UnityTest]
+        public IEnumerator MissingBothDrawVisualsShowsTimedFallback() =>
+            PlayDrawSequence(true, "both", 1);
+
+        private static IEnumerator PlayDrawSequence(bool reveal, string missing,
+            int count)
+        {
+            var canvas = new GameObject("draw-canvas", typeof(RectTransform),
+                typeof(Canvas));
+            var owner = new GameObject("draw-controller", typeof(RectTransform));
+            var deck = new GameObject("deck", typeof(RectTransform), typeof(Image));
+            var target = new GameObject("hand", typeof(RectTransform), typeof(Image));
+            var texture = new Texture2D(2, 2);
+            Sprite back = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero);
+            Sprite face = Sprite.Create(texture, new Rect(0, 0, 1, 1), Vector2.zero);
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                deck.transform.SetParent(canvas.transform, false);
+                target.transform.SetParent(canvas.transform, false);
+                deck.GetComponent<Image>().sprite = back;
+                target.GetComponent<Image>().sprite = face;
+                ((RectTransform)target.transform).anchoredPosition = new Vector2(200, -100);
+                var controller = owner.AddComponent<UACombatAnimationController>();
+                controller.Configure(0, null, null);
+                int seat = reveal ? 0 : 1;
+                string deckKey = "deck-back:" + seat;
+                var keys = Enumerable.Range(0, count).Select(index =>
+                    "instance:drawn" + (index == 0 ? "" : index.ToString())).ToArray();
+                // Destination first deliberately verifies lookup by key, not proxy order.
+                var cues = keys.Select(key => new UACombatAnimationCue(
+                    UACombatAnimationCueType.Draw, new PlayerId(seat),
+                    new PlayerId(1 - seat), new[] { key, deckKey },
+                    destinationKey: key, revealDestinationFace: reveal)).ToArray();
+                var prepared = controller.Prepare(cues, key =>
+                    key == deckKey
+                        ? (missing == "deck" || missing == "both" ? null : deck)
+                        : (missing == "destination" || missing == "both" ? null : target));
+                Assert.That(prepared, Is.Not.Null, "Draw must retain fallback cues.");
+                var completedKeys = new List<string>();
+                var completionTimes = new List<float>();
+                bool completed = false;
+                float startedAt = Time.realtimeSinceStartup;
+                Action<UACombatAnimationCue> onCueCompleted = cue =>
+                {
+                    completedKeys.Add(cue.DestinationKey);
+                    completionTimes.Add(Time.realtimeSinceStartup - startedAt);
+                };
+                controller.Enqueue(prepared, () => completed = true,
+                    onCueCompleted: onCueCompleted);
+                Assert.That(controller.IsPlaying, Is.True);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.That(completed, Is.False, "Draw cannot complete before one second.");
+                if (missing != null)
+                {
+                    Assert.That(canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                        .Any(label => label.text == "DRAW!"), Is.True);
+                }
+                else
+                {
+                    Image moving = prepared.Cues[0].Proxies.Single(proxy =>
+                        proxy.Key == deckKey).Image;
+                    Assert.That(moving.sprite, Is.SameAs(reveal ? face : back));
+                    Assert.That(moving.gameObject.activeSelf, Is.True);
+                }
+                float timeout = startedAt + count * 2.2f;
+                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+                {
+                    if (!reveal && missing == null)
+                        foreach (var proxy in prepared.Cues.SelectMany(cue => cue.Proxies)
+                            .Where(proxy => proxy.Key == deckKey))
+                            Assert.That(proxy.Image.sprite, Is.SameAs(back));
+                    yield return null;
+                }
+                Assert.That(completed, Is.True);
+                Assert.That(Time.realtimeSinceStartup - startedAt,
+                    Is.InRange(count * 1.35f, count * 2.2f));
+                Assert.That(completedKeys, Is.EqualTo(keys));
+                for (int index = 0; index < count; index++)
+                    Assert.That(completionTimes[index],
+                        Is.InRange((index + 1) * 1.35f, (index + 1) * 2.2f));
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+                UnityEngine.Object.DestroyImmediate(back);
+                UnityEngine.Object.DestroyImmediate(face);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
         [Test]
         public void LocalDeckDecreaseAndNewHandCardProducesFaceUpDrawCue()
         {

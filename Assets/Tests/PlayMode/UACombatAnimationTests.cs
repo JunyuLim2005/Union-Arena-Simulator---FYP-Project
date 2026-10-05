@@ -15,6 +15,84 @@ namespace FYP.UA.Networking.Tests
     public sealed class UACombatAnimationTests
     {
         [Test]
+        public void LocalDeckDecreaseAndNewHandCardProducesFaceUpDrawCue()
+        {
+            CardSnapshot existing = HandCard("old", null, 0, 0);
+            CardSnapshot drawn = HandCard("drawn", null, 0, 1);
+            PlayerSnapshot before = DrawSnapshot(1,
+                DrawPlayer(0, 20, existing), DrawPlayer(1, 20));
+            PlayerSnapshot after = DrawSnapshot(2,
+                DrawPlayer(0, 19, existing, drawn), DrawPlayer(1, 20));
+
+            UACombatAnimationCue cue = UADrawAnimationPlanner.Build(
+                before, after, new PlayerId(0)).Single();
+
+            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Draw));
+            Assert.That(cue.SourceKeys,
+                Is.EqualTo(new[] { "deck-back:0", "instance:drawn" }));
+            Assert.That(cue.DestinationKey, Is.EqualTo("instance:drawn"));
+            Assert.That(cue.RevealDestinationFace, Is.True);
+        }
+
+        [Test]
+        public void OpponentMultiDrawUsesBackTokensInSlotOrder()
+        {
+            CardSnapshot second = HandCard(null, "new-b", 1, 2);
+            CardSnapshot first = HandCard(null, "new-a", 1, 1);
+            PlayerSnapshot before = DrawSnapshot(4,
+                DrawPlayer(0, 20), DrawPlayer(1, 20));
+            PlayerSnapshot after = DrawSnapshot(5,
+                DrawPlayer(0, 20), DrawPlayer(1, 18, second, first));
+
+            UACombatAnimationCue[] cues = UADrawAnimationPlanner.Build(
+                before, after, new PlayerId(0)).ToArray();
+
+            Assert.That(cues.Select(item => item.DestinationKey),
+                Is.EqualTo(new[] { "back:new-a", "back:new-b" }));
+            Assert.That(cues.All(item => !item.RevealDestinationFace), Is.True);
+        }
+
+        [Test]
+        public void MulliganAndOtherZoneReturnDoNotProduceDrawCues()
+        {
+            CardSnapshot returned = HandCard("returned", null, 0, 0);
+            PlayerSnapshot mulliganBefore = DrawSnapshot(1,
+                DrawPlayer(0, 20), DrawPlayer(1, 20),
+                new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(0)));
+            PlayerSnapshot mulliganAfter = DrawSnapshot(2,
+                DrawPlayer(0, 13, returned), DrawPlayer(1, 20),
+                new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(1)));
+            Assert.That(UADrawAnimationPlanner.Build(mulliganBefore,
+                mulliganAfter, new PlayerId(0)), Is.Empty);
+
+            PlayerStateSnapshot zoneBefore = DrawPlayer(0, 20,
+                outside: new ZoneSnapshot(1, new[] { returned }));
+            PlayerSnapshot returnBefore = DrawSnapshot(3, zoneBefore,
+                DrawPlayer(1, 20));
+            PlayerSnapshot returnAfter = DrawSnapshot(4,
+                DrawPlayer(0, 19, returned), DrawPlayer(1, 20));
+            Assert.That(UADrawAnimationPlanner.Build(returnBefore,
+                returnAfter, new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
+        public void FirstRecoveryEquivalentOrInvalidSnapshotProducesNoDrawCue()
+        {
+            PlayerSnapshot snapshot = DrawSnapshot(2,
+                DrawPlayer(0, 19, HandCard("drawn", null, 0, 0)),
+                DrawPlayer(1, 20));
+            Assert.That(UADrawAnimationPlanner.Build(null, snapshot,
+                new PlayerId(0)), Is.Empty);
+            Assert.That(UADrawAnimationPlanner.Build(snapshot, snapshot,
+                new PlayerId(0)), Is.Empty);
+            Assert.That(UADrawAnimationPlanner.Build(snapshot,
+                DrawSnapshot(3, DrawPlayer(0, 18), DrawPlayer(1, 20),
+                    matchId: "other-match"), new PlayerId(0)), Is.Empty);
+        }
+
+        [Test]
         public void AttackDeclarationWaitsForBlockDecision()
         {
             CardSnapshot active = Card("attacker", 0, CardZone.FrontLine, 0);
@@ -1620,6 +1698,43 @@ namespace FYP.UA.Networking.Tests
         private static ZoneSnapshot EmptyZone()
         {
             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+        }
+
+        private static PlayerSnapshot DrawSnapshot(long revision,
+            PlayerStateSnapshot zero, PlayerStateSnapshot one,
+            PendingDecisionSnapshot pendingDecision = null,
+            string matchId = "draw-animation-test")
+        {
+            return new PlayerSnapshot(matchId, revision, 1, new PlayerId(0),
+                UAPhase.Main, AttackStep.None, MatchOutcome.InProgress, null,
+                new[] { zero, one }, pendingDecision, null, null, null,
+                Array.Empty<TimedEffectSnapshot>(), null, null);
+        }
+
+        private static PlayerStateSnapshot DrawPlayer(int id, int deckCount,
+            params CardSnapshot[] handCards)
+        {
+            return DrawPlayer(id, deckCount, null, handCards);
+        }
+
+        private static PlayerStateSnapshot DrawPlayer(int id, int deckCount,
+            ZoneSnapshot outside, params CardSnapshot[] handCards)
+        {
+            return new PlayerStateSnapshot(new PlayerId(id), 3, 3, 0, 1,
+                new ZoneSnapshot(deckCount, Array.Empty<CardSnapshot>()),
+                new ZoneSnapshot(handCards.Length, handCards), EmptyZone(),
+                EmptyZone(), EmptyZone(), EmptyZone(), outside ?? EmptyZone(),
+                EmptyZone());
+        }
+
+        private static CardSnapshot HandCard(string instanceId,
+            string backToken, int owner, int slot)
+        {
+            return new CardSnapshot(instanceId,
+                instanceId == null ? null : "DEF/" + instanceId, backToken,
+                new PlayerId(owner), new PlayerId(owner), CardZone.Hand, slot,
+                CardOrientation.Active, false, null, null,
+                Array.Empty<CardModifierSnapshot>());
         }
 
         private static void SetField(object target, string name, object value)

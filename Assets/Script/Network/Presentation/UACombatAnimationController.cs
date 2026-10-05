@@ -12,7 +12,8 @@ internal enum UACombatAnimationCueType
 {
     Attack,
     Block,
-    LifeDamage
+    LifeDamage,
+    Draw
 }
 internal sealed class UACombatAnimationCue
 {
@@ -21,7 +22,9 @@ internal sealed class UACombatAnimationCue
         PlayerId attackingPlayer,
         PlayerId defendingPlayer,
         IEnumerable<string> sourceKeys,
-        string defeatedKey = null)
+        string defeatedKey = null,
+        string destinationKey = null,
+        bool revealDestinationFace = false)
     {
         Type = type;
         AttackingPlayer = attackingPlayer;
@@ -31,6 +34,8 @@ internal sealed class UACombatAnimationCue
                 !string.IsNullOrWhiteSpace(key)).Distinct(
                 StringComparer.Ordinal).ToArray());
         DefeatedKey = defeatedKey;
+        DestinationKey = destinationKey;
+        RevealDestinationFace = revealDestinationFace;
     }
 
     internal UACombatAnimationCueType Type { get; }
@@ -42,6 +47,10 @@ internal sealed class UACombatAnimationCue
     internal IReadOnlyList<string> SourceKeys { get; }
 
     internal string DefeatedKey { get; }
+
+    internal string DestinationKey { get; }
+
+    internal bool RevealDestinationFace { get; }
 }
 
 internal static class UACombatAnimationPlanner

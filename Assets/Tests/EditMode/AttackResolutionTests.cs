@@ -1572,6 +1572,22 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void BlockDeclaredEventCarriesBlockerInstanceId()
+        {
+            MatchState state = CreateAwaitingBlockDecision("block-event-id");
+            CardState blocker = state.Player(1).FrontLine.Single();
+            Assert.That(Process(state, new PlayerId(1), "block-event-yes",
+                new BeginBlockSelectionCommand()).Accepted, Is.True);
+
+            CommandResult result = Process(state, new PlayerId(1),
+                "block-event-card", new DeclareBlockCommand(blocker.TopInstanceId));
+
+            MatchEvent declared = result.Events.Single(item =>
+                item.EventType == MatchEventType.BlockDeclared);
+            Assert.That(declared.Payload, Is.EqualTo(blocker.TopInstanceId));
+        }
+
+        [Test]
         public void BeginningBlockSelectionDoesNotEmitBlockDeclared()
         {
             MatchState state = CreateAwaitingBlockDecision("event-semantics");

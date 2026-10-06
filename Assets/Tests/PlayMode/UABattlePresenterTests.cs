@@ -1486,6 +1486,70 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void MatchingBlockEventDrivesOtherwiseInvisibleBlockCue()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
+                CardZone.FrontLine, 0, CardOrientation.Active);
+            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                "attacker", null, 1);
+            PlayerSnapshot before = Snapshot(1, Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(blocker)), UAPhase.Attack,
+                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker);
+            PlayerSnapshot after = Snapshot(2, Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(blocker)), UAPhase.Attack);
+            fixture.Presenter.ApplySnapshot(before);
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.BlockDeclared, "blocker")
+            });
+            fixture.Presenter.ApplySnapshot(after);
+
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            try
+            {
+                Assert.That(sequence.Cues.Single().Cue.SourceKeys,
+                    Is.EqualTo(new[] { "instance:attacker", "instance:blocker" }));
+            }
+            finally
+            {
+                controller.CancelAll();
+            }
+        }
+
+        [Test]
+        public void StaleBlockEventDoesNotDriveNewerSnapshot()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
+                CardZone.FrontLine, 0);
+            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
+                UAPhase.Attack, pendingAttack: attack,
+                attackStep: AttackStep.SelectingBlocker));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(1, 1, MatchEventType.BlockDeclared, "blocker")
+            });
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
+                UAPhase.Attack));
+
+            Assert.That(fixture.Presenter
+                .GetComponent<UACombatAnimationController>().IsPlaying, Is.False);
+        }
+
+        [Test]
         public void ConnectionRecoveryStatusIsVisibleInBattleZone()
         {
             PresenterFixture fixture = CreatePresenterFixture();

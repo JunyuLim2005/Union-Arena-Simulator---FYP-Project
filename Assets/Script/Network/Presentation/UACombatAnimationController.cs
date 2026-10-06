@@ -57,7 +57,8 @@ internal static class UACombatAnimationPlanner
 {
     internal static IReadOnlyList<UACombatAnimationCue> Build(
         PlayerSnapshot previous,
-        PlayerSnapshot current)
+        PlayerSnapshot current,
+        string declaredBlockerId = null)
     {
         var cues = new List<UACombatAnimationCue>();
         if (previous == null || current == null ||
@@ -84,7 +85,7 @@ internal static class UACombatAnimationPlanner
 
         string blockerId = attack == null
             ? null
-            : ResolveNewBlocker(previous, current, attack);
+            : ResolveNewBlocker(previous, current, attack, declaredBlockerId);
         if (blockerId != null)
         {
             string blockerKey = InstanceKey(blockerId);
@@ -146,12 +147,22 @@ internal static class UACombatAnimationPlanner
     private static string ResolveNewBlocker(
         PlayerSnapshot previous,
         PlayerSnapshot current,
-        PendingAttackSnapshot attack)
+        PendingAttackSnapshot attack,
+        string declaredBlockerId)
     {
         if (previous.AttackStep != AttackStep.AwaitingBlockDecision &&
             previous.AttackStep != AttackStep.SelectingBlocker)
         {
             return null;
+        }
+
+        PlayerStateSnapshot oldDefender = FindPlayer(
+            previous, attack.DefendingPlayer);
+        if (!string.IsNullOrWhiteSpace(declaredBlockerId) &&
+            oldDefender?.FrontLine.Cards.Any(card => string.Equals(
+                card.InstanceId, declaredBlockerId, StringComparison.Ordinal)) == true)
+        {
+            return declaredBlockerId;
         }
 
         string explicitBlocker = current.PendingAttack?.BlockerInstanceId;
@@ -162,8 +173,6 @@ internal static class UACombatAnimationPlanner
             return explicitBlocker;
         }
 
-        PlayerStateSnapshot oldDefender = FindPlayer(
-            previous, attack.DefendingPlayer);
         PlayerStateSnapshot newDefender = FindPlayer(
             current, attack.DefendingPlayer);
         if (oldDefender == null || newDefender == null)

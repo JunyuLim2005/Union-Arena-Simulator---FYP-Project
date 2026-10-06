@@ -568,10 +568,10 @@ namespace FYP.UA.MatchCore
                 eventType = MatchEventType.AttackDeclared;
                 payload = "attack";
             }
-            else if (command is DeclareBlockCommand)
+            else if (command is DeclareBlockCommand block)
             {
                 eventType = MatchEventType.BlockDeclared;
-                payload = "block";
+                payload = block.BlockerInstanceId;
             }
             else if (command is PassBlockCommand)
             {

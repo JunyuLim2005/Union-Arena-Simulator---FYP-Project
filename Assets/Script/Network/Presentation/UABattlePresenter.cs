@@ -67,6 +67,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private long snapshotRevision = -1;
     private long eventRevision = -1;
     private int eventIndex = -1;
+    private long declaredBlockEventRevision = -1;
+    private string declaredBlockerInstanceId;
     private string currentMatchId;
     private PlayerSnapshot latestAcceptedSnapshot;
     private bool recoveryInProgress;
@@ -242,6 +244,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
+            declaredBlockEventRevision = -1;
+            declaredBlockerInstanceId = null;
             deferredDrawSequence = null;
             deferredTriggerSequence = null;
             deferredBlockSequence = null;
@@ -264,7 +268,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             ConfigureCombatAnimation();
             IReadOnlyList<UACombatAnimationCue> animationCues =
                 UACombatAnimationPlanner.Build(
-                    latestAcceptedSnapshot, snapshot);
+                    latestAcceptedSnapshot, snapshot,
+                    snapshot.Revision == declaredBlockEventRevision
+                        ? declaredBlockerInstanceId : null);
             Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
                 $"step {latestAcceptedSnapshot.AttackStep} -> " +
                 $"{snapshot.AttackStep}, cues=" +
@@ -276,6 +282,11 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (isActiveAndEnabled && !recoveryInProgress)
                 drawCues = UADrawAnimationPlanner.Build(latestAcceptedSnapshot,
                     snapshot, new PlayerId(localPlayerSeat));
+        }
+        if (snapshot.Revision >= declaredBlockEventRevision)
+        {
+            declaredBlockEventRevision = -1;
+            declaredBlockerInstanceId = null;
         }
         bool startsLifeDamageAnimation =
             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
@@ -562,6 +573,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        declaredBlockEventRevision = -1;
+        declaredBlockerInstanceId = null;
         restoreAnimationPanelsOnEnable = false;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
@@ -624,6 +637,11 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             eventRevision = item.Revision;
             eventIndex = item.EventIndex;
+            if (item.EventType == MatchEventType.BlockDeclared)
+            {
+                declaredBlockEventRevision = item.Revision;
+                declaredBlockerInstanceId = item.Payload;
+            }
             acceptedEventLines.Add(
                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
                 item.Payload);

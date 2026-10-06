@@ -417,6 +417,14 @@ namespace FYP.UA.Networking.Tests
             // The public snapshots cannot distinguish the chosen blocker.
             // Keep this limitation explicit instead of guessing an animation.
             Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
+            UACombatAnimationCue cue = UACombatAnimationPlanner
+                .Build(before, after, "blocker-0").Single();
+            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
+            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+            {
+                "instance:attacker", "instance:blocker-0"
+            }));
+            Assert.That(cue.DefeatedKey, Is.Null);
         }
 
         [Test]

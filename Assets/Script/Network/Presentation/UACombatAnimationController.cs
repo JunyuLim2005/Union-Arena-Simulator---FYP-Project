@@ -788,16 +788,29 @@ public sealed class UACombatAnimationController : MonoBehaviour
         }
     }
 
-    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
+    private static Graphic ResolveSourceGraphic(GameObject visual)
     {
-        if (visual == null)
-            return null;
-        Graphic sourceGraphic = visual.GetComponentsInChildren<Graphic>(true)
+        foreach (string name in new[] { "Front", "Image", "Back", "CardBack" })
+        {
+            Transform face = visual.transform.Find(name);
+            Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
+            if (graphic != null && graphic.gameObject.activeInHierarchy)
+                return graphic;
+        }
+
+        return visual.GetComponentsInChildren<Graphic>(true)
             .Where(graphic => graphic != null &&
                 graphic.gameObject.activeInHierarchy)
             .OrderByDescending(graphic =>
                 graphic is Image image && image.sprite != null)
             .FirstOrDefault();
+    }
+
+    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
+    {
+        if (visual == null)
+            return null;
+        Graphic sourceGraphic = ResolveSourceGraphic(visual);
         RectTransform sourceRect = sourceGraphic?.rectTransform ??
             visual.transform as RectTransform;
         if (sourceRect == null)

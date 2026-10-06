@@ -14,6 +14,69 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UACombatAnimationTests
     {
+        [TestCase(UACombatAnimationCueType.Attack)]
+        [TestCase(UACombatAnimationCueType.Block)]
+        public void RaidCombatProxyUsesTopCardFace(object cueTypeValue)
+        {
+            var cueType = (UACombatAnimationCueType)cueTypeValue;
+            GameObject canvas = new GameObject("raid-proxy-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("raid-proxy-controller",
+                typeof(RectTransform));
+            GameObject attacker = new GameObject("raid-attacker",
+                typeof(RectTransform));
+            GameObject blocker = new GameObject("blocker",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            Texture2D texture = new Texture2D(4, 2);
+            Sprite bodySprite = Sprite.Create(texture,
+                new Rect(0, 0, 2, 2), Vector2.zero);
+            Sprite raidSprite = Sprite.Create(texture,
+                new Rect(2, 0, 2, 2), Vector2.zero);
+            bodySprite.name = "Body Sprite";
+            raidSprite.name = "Raid Sprite";
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                attacker.transform.SetParent(canvas.transform, false);
+                blocker.transform.SetParent(canvas.transform, false);
+                Transform layers = new GameObject("RaidLayers",
+                    typeof(RectTransform)).transform;
+                layers.SetParent(attacker.transform, false);
+                Image body = new GameObject("body", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+                body.transform.SetParent(layers, false);
+                body.sprite = bodySprite;
+                Image front = new GameObject("Front", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+                front.transform.SetParent(attacker.transform, false);
+                front.sprite = raidSprite;
+                blocker.GetComponent<Image>().sprite = bodySprite;
+
+                var controller = owner.AddComponent<UACombatAnimationController>();
+                string[] keys = cueType == UACombatAnimationCueType.Block
+                    ? new[] { "instance:raid", "instance:blocker" }
+                    : new[] { "instance:raid" };
+                var cue = new UACombatAnimationCue(cueType,
+                    new PlayerId(0), new PlayerId(1), keys);
+                UACombatPreparedSequence prepared = controller.Prepare(
+                    new[] { cue }, key => key == "instance:raid"
+                        ? attacker : blocker);
+
+                Image proxy = prepared.Cues.Single().Proxies
+                    .Single(item => item.Key == "instance:raid").Image;
+                Assert.That(proxy.sprite, Is.SameAs(raidSprite));
+                Assert.That(proxy.sprite, Is.Not.SameAs(bodySprite));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+                UnityEngine.Object.DestroyImmediate(bodySprite);
+                UnityEngine.Object.DestroyImmediate(raidSprite);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
         [UnityTest]
         public IEnumerator LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds() =>
             PlayDrawSequence(true, null, 1);

@@ -50,7 +50,7 @@ Raid 登场只移动最上方的 Raid 卡代理。原有 Body 始终留在目标
 
 ## 识别规则
 
-新增独立的 `UAEntryAnimationPlanner`，输入前一份已接受快照、当前快照、本地玩家座位和现有 definition→card type 查询能力，输出角色登场 cue。
+新增独立的 `UAEntryAnimationPlanner`，输入前一份已接受快照、当前快照、本地玩家座位和同 revision 的角色登场事件信号，输出角色登场 cue。公开前线与能源线快照只为 Character 填充 `PrintedBP`，Planner 以 `PrintedBP.HasValue` 作为现有权威角色类型信号，不新增卡牌数据库依赖。
 
 普通登场只在以下条件全部成立时生成 cue：
 
@@ -69,7 +69,7 @@ Raid 登场以快照中新出现的 Raid 顶层为目标。若 Raid 实例在前
 
 1. 客户端收到命令事件，并在 Presenter 中记录同 revision 的 `CardPlayed(character)` 或 `RaidPerformed` 表现信号。
 2. Presenter 收到下一份权威快照。
-3. `UAEntryAnimationPlanner` 比较前后快照，确认角色来源、目标、是否为 Raid 以及稳定播放顺序。
+3. `UAEntryAnimationPlanner` 比较前后快照，确认角色来源、目标和稳定播放顺序；新 Raid 顶层本身就是动画目标。
 4. Presenter 在重绘前记录来源区域的屏幕位置。
 5. Presenter 正常应用权威快照并建立目标角色视觉。
 6. Controller 从目标视觉建立正面代理，将代理放到记录的来源位置，并暂时隐藏目标实体卡。

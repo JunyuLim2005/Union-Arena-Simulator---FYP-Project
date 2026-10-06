@@ -650,6 +650,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
         Vector2 blockerStart = blocker.Rect.anchoredPosition;
         Vector3 attackerScale = attacker.Rect.localScale;
         Vector3 blockerScale = blocker.Rect.localScale;
+        Quaternion blockerStartRotation = blocker.Rect.rotation;
+        Quaternion blockerRestedRotation = blockerStartRotation *
+            Quaternion.Euler(0f, 0f, 90f);
         Color attackerColor = attacker.Image.color;
         Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
         Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
@@ -674,6 +677,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 attackerReady, attackerHit, eased);
             blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
                 blockerStart, blockerHit, eased);
+            blocker.Rect.rotation = Quaternion.SlerpUnclamped(
+                blockerStartRotation, blockerRestedRotation, eased);
             blocker.Rect.localScale = blockerScale *
                 (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
         });
@@ -686,6 +691,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
             attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
             blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
+            blocker.Rect.rotation = blockerRestedRotation;
             float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
             attacker.Rect.localScale = attackerScale * punch;
             blocker.Rect.localScale = blockerScale * punch;
@@ -705,8 +711,10 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 float eased = EaseOut(t);
                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
                     defeatedStart, exit, eased);
-                defeated.Rect.localRotation = Quaternion.Euler(
-                    0f, 0f, horizontal * -28f * eased);
+                blocker.Rect.rotation = blockerRestedRotation;
+                if (defeated != blocker)
+                    defeated.Rect.localRotation = Quaternion.Euler(
+                        0f, 0f, horizontal * -28f * eased);
                 defeated.Group.alpha = 1f - t;
             });
         }
@@ -719,11 +727,14 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     attackerHit, attackerStart, recoil);
                 blocker.Rect.anchoredPosition = Vector2.MoveTowards(
                     blockerHit, blockerStart, recoil);
+                blocker.Rect.rotation = blockerRestedRotation;
             });
         }
 
         Vector2 attackerReturn = attacker.Rect.anchoredPosition;
         Vector2 blockerReturn = blocker.Rect.anchoredPosition;
+        Quaternion blockerFinalRotation = blocker.SourceRect != null
+            ? blocker.SourceRect.rotation : blockerRestedRotation;
         yield return Animate(BlockReturnDuration, t =>
         {
             float eased = EaseOut(t);
@@ -733,6 +744,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
             {
                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
                     blockerReturn, blockerStart, eased);
+                blocker.Rect.rotation = Quaternion.SlerpUnclamped(
+                    blockerRestedRotation, blockerFinalRotation, eased);
             }
             attacker.Rect.localScale = Vector3.LerpUnclamped(
                 attacker.Rect.localScale, attackerScale, t);

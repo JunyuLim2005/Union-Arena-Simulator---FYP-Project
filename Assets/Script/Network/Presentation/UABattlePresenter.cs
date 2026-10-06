@@ -140,6 +140,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         restoreAnimationPanelsOnEnable |= deferredDrawSequence != null ||
             deferredBlockSequence != null;
+        if (deferredBlockSequence != null)
+            ReconcileDeferredFrontLines();
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
@@ -517,6 +519,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool presentTriggerPanel)
     {
         RevealDrawGroups(revealedLife);
+        if (deferredBlockSequence == sequence)
+            ReconcileDeferredFrontLines();
         if (presentTriggerPanel)
             PresentDeferredTriggerPanel(sequence);
         PresentDeferredBlockPanel(sequence);
@@ -530,9 +534,29 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (deferredBlockSequence == sequence && !isActiveAndEnabled)
             restoreAnimationPanelsOnEnable = true;
         RevealDrawGroups(revealedLife);
+        if (deferredBlockSequence == sequence)
+            ReconcileDeferredFrontLines();
         if (cancelTriggerPanel)
             CancelDeferredTriggerPanel(sequence);
         PresentDeferredBlockPanel(sequence);
+    }
+
+    private void ReconcileDeferredFrontLines()
+    {
+        if (latestAcceptedSnapshot == null)
+            return;
+        foreach (Transform root in new[] { playerFrontLine, opponentFrontLine })
+        {
+            if (root == null)
+                continue;
+            for (int slot = 0; slot < Mathf.Min(4, root.childCount); slot++)
+                UABoardBpBadge.Ensure(root.GetChild(slot)).Apply(null, null);
+        }
+        var desired = new HashSet<string>(StringComparer.Ordinal);
+        foreach (PlayerStateSnapshot player in latestAcceptedSnapshot.Players)
+            ReconcileZone(player.FrontLine,
+                player.Id.Value == localPlayerSeat
+                    ? playerFrontLine : opponentFrontLine, desired, false);
     }
 
     private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
@@ -669,7 +693,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         ReconcileZone(player.RevealedLife,
             local ? playerRevealedLife : opponentRevealedLife, desired, false);
         ReconcileZone(player.FrontLine,
-            local ? playerFrontLine : opponentFrontLine, desired, false);
+            local ? playerFrontLine : opponentFrontLine, desired, false,
+            deferredBlockSequence != null);
         ReconcileZone(player.EnergyLine,
             local ? playerEnergyLine : opponentEnergyLine, desired, false);
         string side = player.Id.Value.ToString();
@@ -682,18 +707,28 @@ public sealed class UABattlePresenter : MonoBehaviour
     }
 
     private void ReconcileZone(ZoneSnapshot zone, Transform root,
-        ISet<string> desired, bool liftOnHover)
+        ISet<string> desired, bool liftOnHover,
+        bool preserveExistingFrontLineSlot = false)
     {
         if (zone == null || root == null)
             return;
         foreach (CardSnapshot card in zone.Cards)
         {
-            ReconcileCard(card, root, desired, liftOnHover, false);
+            ReconcileCard(card, root, desired, liftOnHover, false,
+                preserveExistingFrontLineSlot);
             if ((card.Zone == CardZone.FrontLine ||
                  card.Zone == CardZone.EnergyLine) &&
                 card.Slot >= 0 && card.Slot < root.childCount)
             {
-                UABoardBpBadge.Ensure(root.GetChild(card.Slot))
+                Transform badgeSlot = root.GetChild(card.Slot);
+                if (preserveExistingFrontLineSlot &&
+                    card.Zone == CardZone.FrontLine &&
+                    visuals.TryGetValue(SafeKey(card.InstanceId, card.BackToken) ??
+                        string.Empty, out GameObject visual) && visual != null &&
+                    visual.transform.IsChildOf(root) &&
+                    visual.transform.parent != root)
+                    badgeSlot = visual.transform.parent;
+                UABoardBpBadge.Ensure(badgeSlot)
                     .Apply(card.PrintedBP, card.CurrentBP);
             }
         }
@@ -735,7 +770,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     }
 
     private void ReconcileCard(CardSnapshot card, Transform root,
-        ISet<string> desired, bool liftOnHover, bool preview)
+        ISet<string> desired, bool liftOnHover, bool preview,
+        bool preserveExistingFrontLineSlot = false)
     {
         string safeKey = SafeKey(card.InstanceId, card.BackToken);
         if (safeKey == null || !desired.Add(safeKey))
@@ -752,9 +788,14 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             if (previewVisuals.Remove(visual))
                 RestoreNormalRectTransformGeometry(visual);
-            Transform parent = ResolveParent(root, card.Slot,
-                card.Zone == CardZone.FrontLine ||
-                card.Zone == CardZone.EnergyLine);
+            Transform parent = preserveExistingFrontLineSlot &&
+                card.Zone == CardZone.FrontLine &&
+                visual.transform.IsChildOf(root) &&
+                visual.transform.parent != root
+                    ? visual.transform.parent
+                    : ResolveParent(root, card.Slot,
+                        card.Zone == CardZone.FrontLine ||
+                        card.Zone == CardZone.EnergyLine);
             visual.transform.SetParent(parent, false);
             bool layoutControlled = parent.GetComponent<LayoutGroup>() != null;
             if (!layoutControlled)

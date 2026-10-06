@@ -1135,6 +1135,104 @@ namespace FYP.UA.Networking.Tests
                 Is.SameAs(latest), "Completion/cancellation must use the latest snapshot.");
         }
 
+        [UnityTest]
+        public IEnumerator BlockedFrontLineReflowsOnlyAfterAnimation() =>
+            CheckBlockedFrontLineReflow(false);
+
+        [UnityTest]
+        public IEnumerator CancelledBlockImmediatelyReconcilesFrontLine() =>
+            CheckBlockedFrontLineReflow(true);
+
+        [UnityTest]
+        public IEnumerator DisabledPresenterReconcilesBlockedFrontLineOnReenable() =>
+            CheckBlockedFrontLineReflow(false, disablePresenter: true);
+
+        [UnityTest]
+        public IEnumerator BlockedFrontLineBadgesReflowWithTheirCards() =>
+            CheckBlockedFrontLineReflow(false, checkBadges: true);
+
+        private IEnumerator CheckBlockedFrontLineReflow(bool cancel,
+            bool disablePresenter = false, bool checkBadges = false)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot a = Card("A", "DEF/A", null, 1,
+                CardZone.FrontLine, 0);
+            CardSnapshot bOld = Card("B", "DEF/B", null, 1,
+                CardZone.FrontLine, 1, printedBP: 2000, currentBP: 2000);
+            CardSnapshot cOld = Card("C", "DEF/C", null, 1,
+                CardZone.FrontLine, 2, printedBP: 3000, currentBP: 3000);
+            CardSnapshot aOutside = Card("A", "DEF/A", null, 1,
+                CardZone.Outside, 0, CardOrientation.Rested);
+            CardSnapshot bNew = Card("B", "DEF/B", null, 1,
+                CardZone.FrontLine, 0, printedBP: 2000, currentBP: 2000);
+            CardSnapshot cNew = Card("C", "DEF/C", null, 1,
+                CardZone.FrontLine, 1, printedBP: 3000, currentBP: 3000);
+            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(a, bOld, cOld)), UAPhase.Attack,
+                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.BlockDeclared, "A")
+            });
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(attacker)),
+                Player(1, front: Zone(bNew, cNew), outside: Zone(aOutside)),
+                UAPhase.Attack));
+
+            Transform b = FindPresented(fixture.OpponentFront, "B");
+            Transform c = FindPresented(fixture.OpponentFront, "C");
+            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
+            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(2)));
+            if (checkBadges)
+            {
+                AssertBadge(fixture.OpponentFront, 0, "-",
+                    UABoardBpBadge.NeutralColor);
+                AssertBadge(fixture.OpponentFront, 1, "2000",
+                    UABoardBpBadge.EqualColor);
+                AssertBadge(fixture.OpponentFront, 2, "3000",
+                    UABoardBpBadge.EqualColor);
+            }
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            if (disablePresenter)
+            {
+                fixture.Presenter.enabled = false;
+                fixture.Presenter.enabled = true;
+                yield return null;
+                Assert.That(controller.IsPlaying, Is.False);
+            }
+            else if (cancel)
+            {
+                controller.CancelAll();
+                yield return null;
+            }
+            else
+            {
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(controller.IsPlaying, Is.False);
+            }
+
+            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(0)));
+            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
+            if (checkBadges)
+            {
+                AssertBadge(fixture.OpponentFront, 0, "2000",
+                    UABoardBpBadge.EqualColor);
+                AssertBadge(fixture.OpponentFront, 1, "3000",
+                    UABoardBpBadge.EqualColor);
+                AssertBadge(fixture.OpponentFront, 2, "-",
+                    UABoardBpBadge.NeutralColor);
+            }
+        }
+
         [Test]
         public void AttackEndDialogClosesExistingSelectionViewsAndInvalidatesViewerCallback()
         {

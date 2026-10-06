@@ -884,6 +884,70 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator BlockerIsRestedDuringInterceptAndImpact() =>
+            CheckBlockerRotation(0f, 1.55f, 90f);
+
+        [UnityTest]
+        public IEnumerator ReactivatedDoubleBlockerReturnsUprightBeforeCompletion() =>
+            CheckBlockerRotation(0f, 2.95f, 0f);
+
+        [UnityTest]
+        public IEnumerator OrdinarySurvivingBlockerRemainsRestedBeforeCompletion() =>
+            CheckBlockerRotation(90f, 2.95f, 90f);
+
+        private static IEnumerator CheckBlockerRotation(float finalSourceAngle,
+            float sampleTime, float expectedAngle)
+        {
+            GameObject canvas = new GameObject("rotation-canvas",
+                typeof(RectTransform), typeof(Canvas));
+            GameObject owner = new GameObject("rotation-controller",
+                typeof(RectTransform));
+            GameObject attacker = new GameObject("attacker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            GameObject blocker = new GameObject("blocker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            try
+            {
+                owner.transform.SetParent(canvas.transform, false);
+                attacker.transform.SetParent(canvas.transform, false);
+                blocker.transform.SetParent(canvas.transform, false);
+                ((RectTransform)attacker.transform).anchoredPosition =
+                    new Vector2(-180f, -120f);
+                ((RectTransform)blocker.transform).anchoredPosition =
+                    new Vector2(180f, 120f);
+                var controller = owner.AddComponent<UACombatAnimationController>();
+                controller.Configure(0, null, null);
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" });
+                UACombatPreparedSequence prepared = controller.Prepare(new[] { cue },
+                    key => key == "instance:attacker" ? attacker : blocker);
+                UACombatVisualProxy blockerProxy = prepared.Cues.Single().Proxies
+                    .Single(proxy => proxy.Key == "instance:blocker");
+                blocker.transform.rotation = Quaternion.Euler(0f, 0f,
+                    finalSourceAngle);
+
+                float startedAt = Time.realtimeSinceStartup;
+                controller.Enqueue(prepared);
+                while (Time.realtimeSinceStartup - startedAt < sampleTime)
+                    yield return null;
+
+                Assert.That(Quaternion.Angle(blockerProxy.Rect.rotation,
+                    Quaternion.Euler(0f, 0f, expectedAngle)), Is.LessThan(8f));
+                controller.CancelAll();
+                yield return null;
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(blocker);
+                UnityEngine.Object.DestroyImmediate(attacker);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
         {
             GameObject canvas = new GameObject("canvas", typeof(RectTransform),

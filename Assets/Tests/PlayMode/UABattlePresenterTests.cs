@@ -1151,11 +1151,41 @@ namespace FYP.UA.Networking.Tests
         public IEnumerator BlockedFrontLineBadgesReflowWithTheirCards() =>
             CheckBlockedFrontLineReflow(false, checkBadges: true);
 
+        [UnityTest]
+        public IEnumerator BeginRecoveryReconcilesBlockedFrontLineWithoutNewSnapshot() =>
+            CheckBlockedFrontLineReflow(false, checkBadges: true,
+                beginRecovery: true);
+
         private IEnumerator CheckBlockedFrontLineReflow(bool cancel,
-            bool disablePresenter = false, bool checkBadges = false)
+            bool disablePresenter = false, bool checkBadges = false,
+            bool beginRecovery = false)
         {
             PresenterFixture fixture = CreatePresenterFixture();
             UseGraphicCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = null;
+            UAEffectSessionPresenter effect = null;
+            RecordingEffectOptionView recoveryView = null;
+            EffectSessionSnapshot recoverySession = null;
+            var recoveryCommands = new List<MatchCommand>();
+            if (beginRecovery)
+            {
+                adapter = fixture.Presenter.gameObject
+                    .AddComponent<UAInputCommandAdapter>();
+                adapter.Configure(recoveryCommands.Add, 0);
+                effect = fixture.Presenter.gameObject
+                    .AddComponent<UAEffectSessionPresenter>();
+                recoveryView = new RecordingEffectOptionView();
+                SetField(fixture.Presenter, "inputAdapter", adapter);
+                SetField(fixture.Presenter, "effectSessionPresenter", effect);
+                SetField(effect, "inputAdapter", adapter);
+                SetField(effect, "optionSelectionView", recoveryView);
+                recoverySession = CreateCardSession("recovery-attack-end",
+                    EffectSessionKind.Generic, "activate", EffectChoiceKind.Option,
+                    true, new EffectSessionCandidateSnapshot("recovery-yes", null,
+                        "yes"));
+                SetAutoProperty(recoverySession, "RuleId",
+                    "system.attack-end.activation");
+            }
             CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 0,
                 CardZone.FrontLine, 0, CardOrientation.Rested);
             CardSnapshot a = Card("A", "DEF/A", null, 1,
@@ -1183,7 +1213,8 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(2,
                 Player(0, front: Zone(attacker)),
                 Player(1, front: Zone(bNew, cNew), outside: Zone(aOutside)),
-                UAPhase.Attack));
+                UAPhase.Attack, effectSession: recoverySession,
+                attackStep: beginRecovery ? AttackStep.AttackEnd : AttackStep.None));
 
             Transform b = FindPresented(fixture.OpponentFront, "B");
             Transform c = FindPresented(fixture.OpponentFront, "C");
@@ -1200,7 +1231,26 @@ namespace FYP.UA.Networking.Tests
             }
             UACombatAnimationController controller = fixture.Presenter
                 .GetComponent<UACombatAnimationController>();
-            if (disablePresenter)
+            if (beginRecovery)
+            {
+                Assert.That(controller.IsPlaying, Is.True);
+                Assert.That(adapter.InputEnabled, Is.True);
+                Assert.That(recoveryView.IsOpen, Is.False);
+                Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog"), Is.Null);
+                fixture.Presenter.BeginRecovery();
+                yield return null;
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(adapter.InputEnabled, Is.False);
+                Assert.That(recoveryView.InteractionEnabled, Is.False);
+                Assert.That(recoveryView.IsOpen, Is.False);
+                Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog"), Is.Null,
+                    "Recovery cancellation cannot reopen the deferred Panel.");
+                adapter.RequestEffectOption(recoverySession.Id, "recovery-yes");
+                Assert.That(recoveryCommands, Is.Empty);
+            }
+            else if (disablePresenter)
             {
                 fixture.Presenter.enabled = false;
                 fixture.Presenter.enabled = true;

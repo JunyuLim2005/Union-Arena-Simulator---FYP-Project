@@ -217,6 +217,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     public void BeginRecovery()
     {
         recoveryInProgress = true;
+        if (deferredBlockSequence != null)
+            ReconcileDeferredFrontLines();
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;

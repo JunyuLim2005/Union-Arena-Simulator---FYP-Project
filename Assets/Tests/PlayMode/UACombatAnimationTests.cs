@@ -14,6 +14,193 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UACombatAnimationTests
     {
+        [Test]
+        public void EntryPlannerFindsHandOutsideRemovedAndRaidCharacters()
+        {
+            PlayerSnapshot before = EntrySnapshot(1,
+                EntryPlayer(0,
+                    hand: EntryZone(EntryCard("hand", 0, CardZone.Hand, 0),
+                        EntryCard("raid", 0, CardZone.Hand, 1)),
+                    outside: EntryZone(EntryCard("outside", 0,
+                        CardZone.Outside, 0)),
+                    removed: EntryZone(EntryCard("removed", 0,
+                        CardZone.Removed, 0)),
+                    front: EntryZone(EntryCard("body", 0,
+                        CardZone.FrontLine, 2))), EntryPlayer(1));
+            PlayerSnapshot after = EntrySnapshot(2,
+                EntryPlayer(0,
+                    front: EntryZone(
+                        EntryCard("hand", 0, CardZone.FrontLine, 0),
+                        EntryCard("raid", 0, CardZone.FrontLine, 2,
+                            new[] { EntryLayer("body", 0), EntryLayer("raid", 0) })),
+                    energy: EntryZone(
+                        EntryCard("outside", 0, CardZone.EnergyLine, 0),
+                        EntryCard("removed", 0, CardZone.EnergyLine, 1))),
+                EntryPlayer(1));
+
+            UACombatAnimationCue[] cues = UAEntryAnimationPlanner.Build(
+                before, after, new PlayerId(0), 2, 2).ToArray();
+
+            Assert.That(cues.Select(c => c.DestinationKey), Is.EqualTo(new[]
+            {
+                "instance:hand", "instance:raid",
+                "instance:outside", "instance:removed"
+            }));
+            Assert.That(cues.Select(c => c.EntrySourceZone), Is.EqualTo(new[]
+            {
+                CardZone.Hand, CardZone.Hand,
+                CardZone.Outside, CardZone.Removed
+            }));
+            Assert.That(cues.All(c => c.Type == UACombatAnimationCueType.Entry &&
+                c.AttackingPlayer == new PlayerId(0) &&
+                c.DefendingPlayer == new PlayerId(0)), Is.True);
+            Assert.That(cues.Single(c => c.DestinationKey == "instance:raid")
+                .SourceKeys, Is.EqualTo(new[] { "instance:raid" }));
+        }
+
+        [Test]
+        public void EntryPlannerUsesOpponentHiddenHandCount()
+        {
+            PlayerSnapshot before = EntrySnapshot(4, EntryPlayer(0),
+                EntryPlayer(1, hand: new ZoneSnapshot(2, new[]
+                {
+                    HiddenEntryCard("back-a", 1, 0),
+                    HiddenEntryCard("back-b", 1, 1)
+                })));
+            PlayerSnapshot after = EntrySnapshot(5, EntryPlayer(0),
+                EntryPlayer(1,
+                    hand: new ZoneSnapshot(1,
+                        new[] { HiddenEntryCard("back-b", 1, 0) }),
+                    front: EntryZone(EntryCard("public", 1,
+                        CardZone.FrontLine, 0))));
+
+            UACombatAnimationCue cue = UAEntryAnimationPlanner.Build(
+                before, after, new PlayerId(0), 5).Single();
+            Assert.That(cue.EntrySourceZone, Is.EqualTo(CardZone.Hand));
+            Assert.That(cue.AttackingPlayer, Is.EqualTo(new PlayerId(1)));
+        }
+
+        [TestCase(false, -1, -1, 1, 1)]
+        [TestCase(false, 5, -1, 1, 2)]
+        [TestCase(false, -1, 5, 1, 2)]
+        [TestCase(false, 4, 4, 1, 0)]
+        [TestCase(false, 6, 6, 1, 0)]
+        [TestCase(false, 5, 5, 0, 0)]
+        [TestCase(true, 5, 5, 1, 0)]
+        public void EntryPlannerLimitsUnresolvedHandInference(bool local,
+            long playedRevision, long raidRevision, int handDecrease,
+            int expectedCount)
+        {
+            int owner = local ? 0 : 1;
+            PlayerStateSnapshot old = EntryPlayer(owner,
+                hand: new ZoneSnapshot(2, new[]
+                {
+                    HiddenEntryCard("back-a", owner, 0),
+                    HiddenEntryCard("back-b", owner, 1)
+                }));
+            // A known Outside card must not count as an unresolved candidate.
+            PlayerStateSnapshot next = EntryPlayer(owner,
+                hand: new ZoneSnapshot(2 - handDecrease,
+                    Array.Empty<CardSnapshot>()),
+                front: EntryZone(EntryCard("public-a", owner,
+                    CardZone.FrontLine, 0), EntryCard("public-b", owner,
+                    CardZone.FrontLine, 1)));
+            if (playedRevision == -1 && raidRevision == -1)
+            {
+                old = EntryPlayer(owner, hand: old.Hand,
+                    outside: EntryZone(EntryCard("public-b", owner,
+                        CardZone.Outside, 0)));
+            }
+            PlayerSnapshot before = EntrySnapshot(4,
+                local ? old : EntryPlayer(0), local ? EntryPlayer(1) : old);
+            PlayerSnapshot after = EntrySnapshot(5,
+                local ? next : EntryPlayer(0), local ? EntryPlayer(1) : next);
+
+            UACombatAnimationCue[] cues = UAEntryAnimationPlanner.Build(
+                before, after, new PlayerId(0), playedRevision,
+                raidRevision).ToArray();
+
+            Assert.That(cues.Count(c => c.EntrySourceZone == CardZone.Hand),
+                Is.EqualTo(expectedCount));
+            if (playedRevision == -1 && raidRevision == -1)
+                Assert.That(cues.Single(c => c.DestinationKey ==
+                    "instance:public-b").EntrySourceZone,
+                    Is.EqualTo(CardZone.Outside));
+        }
+
+        [Test]
+        public void EntryPlannerIgnoresFieldEventAndBoardMovement()
+        {
+            PlayerSnapshot before = EntrySnapshot(1,
+                EntryPlayer(0,
+                    hand: EntryZone(
+                        EntryCard("field", 0, CardZone.Hand, 0, printedBP: null),
+                        EntryCard("event", 0, CardZone.Hand, 1, printedBP: null)),
+                    front: EntryZone(EntryCard("moved", 0,
+                        CardZone.FrontLine, 0))), EntryPlayer(1));
+            PlayerSnapshot after = EntrySnapshot(2,
+                EntryPlayer(0,
+                    front: EntryZone(EntryCard("field", 0,
+                        CardZone.FrontLine, 1, printedBP: null)),
+                    energy: EntryZone(
+                        EntryCard("event", 0, CardZone.EnergyLine, 1,
+                            printedBP: null),
+                        EntryCard("moved", 0, CardZone.EnergyLine, 0))),
+                EntryPlayer(1));
+
+            Assert.That(UAEntryAnimationPlanner.Build(before, after,
+                new PlayerId(0), 2, 2), Is.Empty);
+        }
+
+        [Test]
+        public void EntryPlannerOrdersPlayersZonesSlotsAndInstanceIds()
+        {
+            CardSnapshot[] hand = new[] { "z", "a", "b", "e", "f" }
+                .Select((id, slot) => EntryCard(id, 0, CardZone.Hand, slot))
+                .ToArray();
+            PlayerSnapshot before = EntrySnapshot(1,
+                EntryPlayer(1, hand: EntryZone(EntryCard("opponent", 1,
+                    CardZone.Hand, 0))),
+                EntryPlayer(0, hand: EntryZone(hand)));
+            PlayerSnapshot after = EntrySnapshot(2,
+                EntryPlayer(1, front: EntryZone(EntryCard("opponent", 1,
+                    CardZone.FrontLine, 0))),
+                EntryPlayer(0,
+                    front: EntryZone(EntryCard("z", 0, CardZone.FrontLine, 2),
+                        EntryCard("b", 0, CardZone.FrontLine, 1),
+                        EntryCard("a", 0, CardZone.FrontLine, 1)),
+                    energy: EntryZone(EntryCard("f", 0, CardZone.EnergyLine, 1),
+                        EntryCard("e", 0, CardZone.EnergyLine, 0))));
+
+            Assert.That(UAEntryAnimationPlanner.Build(before, after,
+                new PlayerId(0)).Select(c => c.DestinationKey), Is.EqualTo(new[]
+                {
+                    "instance:a", "instance:b", "instance:z",
+                    "instance:e", "instance:f", "instance:opponent"
+                }));
+        }
+
+        [TestCase(2, "entry-animation-test")]
+        [TestCase(1, "entry-animation-test")]
+        [TestCase(3, "other-match")]
+        public void EntryPlannerRejectsDuplicateOldRevisionAndDifferentMatch(
+            long revision, string matchId)
+        {
+            PlayerSnapshot before = EntrySnapshot(2,
+                EntryPlayer(0, hand: EntryZone(EntryCard("entry", 0,
+                    CardZone.Hand, 0))), EntryPlayer(1));
+            PlayerSnapshot after = EntrySnapshot(revision,
+                EntryPlayer(0, front: EntryZone(EntryCard("entry", 0,
+                    CardZone.FrontLine, 0))), EntryPlayer(1), matchId);
+
+            Assert.That(UAEntryAnimationPlanner.Build(before, after,
+                new PlayerId(0), revision, revision), Is.Empty);
+            Assert.That(UAEntryAnimationPlanner.Build(null, after,
+                new PlayerId(0)), Is.Empty);
+            Assert.That(UAEntryAnimationPlanner.Build(before, null,
+                new PlayerId(0)), Is.Empty);
+        }
+
         [TestCase(UACombatAnimationCueType.Attack)]
         [TestCase(UACombatAnimationCueType.Block)]
         public void RaidCombatProxyUsesTopCardFace(object cueTypeValue)
@@ -1894,6 +2081,38 @@ namespace FYP.UA.Networking.Tests
 
             public void Close() => IsOpen = false;
         }
+
+        private static PlayerSnapshot EntrySnapshot(long revision,
+            PlayerStateSnapshot zero, PlayerStateSnapshot one,
+            string matchId = "entry-animation-test") =>
+            DrawSnapshot(revision, zero, one, matchId: matchId);
+
+        private static PlayerStateSnapshot EntryPlayer(int id,
+            ZoneSnapshot hand = null, ZoneSnapshot outside = null,
+            ZoneSnapshot removed = null, ZoneSnapshot front = null,
+            ZoneSnapshot energy = null) =>
+            new PlayerStateSnapshot(new PlayerId(id), 3, 3, 0, 1,
+                EmptyZone(), hand ?? EmptyZone(), EmptyZone(), EmptyZone(),
+                front ?? EmptyZone(), energy ?? EmptyZone(),
+                outside ?? EmptyZone(), removed ?? EmptyZone());
+
+        private static CardSnapshot EntryCard(string id, int owner,
+            CardZone zone, int slot, CardLayerSnapshot[] layers = null,
+            int? printedBP = 4000) =>
+            new CardSnapshot(id, "DEF/" + id, null, new PlayerId(owner),
+                new PlayerId(owner), zone, slot, CardOrientation.Active,
+                layers != null, layers, null, Array.Empty<CardModifierSnapshot>(),
+                printedBP, printedBP);
+
+        private static CardLayerSnapshot EntryLayer(string id, int owner) =>
+            new CardLayerSnapshot(id, "DEF/" + id, null, new PlayerId(owner),
+                new PlayerId(owner));
+
+        private static CardSnapshot HiddenEntryCard(string backToken,
+            int owner, int slot) => HandCard(null, backToken, owner, slot);
+
+        private static ZoneSnapshot EntryZone(params CardSnapshot[] cards) =>
+            Zone(cards);
 
         private static PlayerSnapshot Snapshot(long revision,
             PlayerStateSnapshot zero, PlayerStateSnapshot one,

@@ -2741,6 +2741,98 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator SameInstanceEntryOldCueCannotRevealLatestFace() =>
+            CheckSameInstanceEntryOwnership("cue");
+
+        [UnityTest]
+        public IEnumerator SameInstanceEntryOldSequenceCannotRevealLatestFace() =>
+            CheckSameInstanceEntryOwnership("sequence");
+
+        [UnityTest]
+        public IEnumerator SameInstanceEntryRepeatedOldCancellationCannotRevealLatestFace() =>
+            CheckSameInstanceEntryOwnership("cancel");
+
+        [UnityTest]
+        public IEnumerator SameInstanceEntryLatestSequenceReleasesFaceWhenCueCallbackIsAbsent() =>
+            CheckSameInstanceEntryOwnership("sequence", skipLatestCue: true);
+
+        [UnityTest]
+        public IEnumerator SameInstanceEntryCancelAllRestoresLatestFaceAndPanel() =>
+            CheckSameInstanceEntryOwnership("cancel-all");
+
+        private IEnumerator CheckSameInstanceEntryOwnership(string staleCallback,
+            bool skipLatestCue = false)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            ApplyEntryBefore(fixture);
+            fixture.Presenter.ApplySnapshot(EntryAfter(2, "stale"));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Image face = EntryFace(fixture);
+            UACombatPreparedSequence oldSequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            Action<UACombatAnimationCue> oldCue = oldSequence.CueCompletion;
+            Action oldCompletion = oldSequence.Completion;
+            Action oldCancellation = oldSequence.Cancellation;
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: Zone(EntryCard("entry", CardZone.Hand))), Player(1)));
+            Assert.That(FindPresented(fixture.PlayerHand, "entry")
+                .Find("Front").GetComponent<Image>(), Is.SameAs(face));
+            fixture.Presenter.ApplySnapshot(EntryAfter(4, "latest"));
+            UACombatPreparedSequence latest = GetField<Queue<UACombatPreparedSequence>>(
+                controller, "queue").Single();
+            Assert.That(latest.Cues.Single().Proxies.Single().SourceImage, Is.SameAs(face),
+                "Hand -> Front -> Hand -> Front reuses the same real Image.");
+            Assert.That(face.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            if (skipLatestCue)
+                latest.CueCompletion = null;
+            if (staleCallback == "cancel-all")
+            {
+                controller.CancelAll();
+                oldCancellation();
+                oldCancellation();
+                yield return null;
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(controller.LiveProxyCount, Is.Zero);
+                Assert.That(face.enabled, Is.True);
+                Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+                Assert.That(view.OpenCount, Is.EqualTo(1));
+                yield break;
+            }
+            void ReplayOldCallback()
+            {
+                if (staleCallback == "cue")
+                    oldCue(oldSequence.Cues.Single().Cue);
+                else if (staleCallback == "sequence")
+                    oldCompletion();
+                else
+                {
+                    oldCancellation();
+                    oldCancellation();
+                }
+            }
+            ReplayOldCallback();
+            Assert.That(face.enabled, Is.False,
+                "An old Entry callback must not release the newer sequence's hidden face.");
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter,
+                "deferredEntrySequence"), Is.SameAs(latest));
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(face.enabled, Is.False,
+                "Natural old cue and sequence completion must preserve the latest owner.");
+            ReplayOldCallback();
+            Assert.That(face.enabled, Is.False,
+                "Repeated stale callbacks while the new Entry plays must remain harmless.");
+            Assert.That(view.IsOpen, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(face.enabled, Is.True);
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator CancelledEntryRestoresFacesDrawAndLatestPanel() =>
             CheckEntryLifecycle("cancel");
 

@@ -60,6 +60,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private readonly Dictionary<string, string> identityCache = new();
     private readonly Dictionary<string, string> artCache = new();
     private readonly Dictionary<Image, string> boundArtAddresses = new();
+    private readonly Dictionary<Image, UACombatPreparedSequence> entryFaceOwners = new();
     private readonly Dictionary<GameObject, RectTransformGeometry>
         normalRectTransformGeometries = new();
     private readonly HashSet<GameObject> previewVisuals = new();
@@ -128,6 +129,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
+        RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         if (wiredPassBlockButton != null)
@@ -155,6 +157,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
+        RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
@@ -235,6 +238,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
+        RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
@@ -269,6 +273,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             deferredDrawSequence = null;
             deferredTriggerSequence = null;
             deferredBlockSequence = null;
+            RestoreAllEntryFaces();
             combatAnimation?.CancelAll();
         }
         if (currentMatchId != null &&
@@ -441,8 +446,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                             preparedPresentation, hiddenEntries, hiddenDrawCards),
                         () => CancelDeferredPresentation(
                             preparedPresentation, hiddenEntries, hiddenDrawCards),
-                        cue => CompletePresentationCue(cue, hiddenEntries,
-                            hiddenDrawCards));
+                        cue => CompletePresentationCue(preparedPresentation,
+                            cue, hiddenEntries, hiddenDrawCards));
                 }
             }
             else if (startsLifeDamageAnimation && deferTriggerPanel)
@@ -492,7 +497,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             RevealDrawGroup(group);
     }
 
-    private static IReadOnlyDictionary<string, Image> HideEntryFaces(
+    private IReadOnlyDictionary<string, Image> HideEntryFaces(
         UACombatPreparedSequence sequence)
     {
         var hidden = new Dictionary<string, Image>(StringComparer.Ordinal);
@@ -505,29 +510,50 @@ public sealed class UABattlePresenter : MonoBehaviour
                 candidate.Key == item.Cue.DestinationKey);
             if (proxy?.SourceImage == null)
                 continue;
+            entryFaceOwners[proxy.SourceImage] = sequence;
             proxy.SourceImage.enabled = false;
             hidden[item.Cue.DestinationKey] = proxy.SourceImage;
         }
         return hidden;
     }
 
-    private static void RevealEntryFaces(IEnumerable<Image> images)
+    private void RevealEntryFace(UACombatPreparedSequence sequence, Image image)
+    {
+        if (image is null ||
+            !entryFaceOwners.TryGetValue(image, out UACombatPreparedSequence owner) ||
+            owner != sequence)
+            return;
+        entryFaceOwners.Remove(image);
+        if (image != null)
+            image.enabled = true;
+    }
+
+    private void RevealEntryFaces(UACombatPreparedSequence sequence,
+        IEnumerable<Image> images)
     {
         foreach (Image image in images)
+            RevealEntryFace(sequence, image);
+    }
+
+    private void RestoreAllEntryFaces()
+    {
+        foreach (Image image in entryFaceOwners.Keys)
         {
             if (image != null)
                 image.enabled = true;
         }
+        entryFaceOwners.Clear();
     }
 
-    private void CompletePresentationCue(UACombatAnimationCue cue,
+    private void CompletePresentationCue(UACombatPreparedSequence sequence,
+        UACombatAnimationCue cue,
         IReadOnlyDictionary<string, Image> entries,
         IReadOnlyDictionary<string, CanvasGroup> draws)
     {
         if (cue?.Type == UACombatAnimationCueType.Entry &&
             cue.DestinationKey != null &&
-            entries.TryGetValue(cue.DestinationKey, out Image image) && image != null)
-            image.enabled = true;
+            entries.TryGetValue(cue.DestinationKey, out Image image))
+            RevealEntryFace(sequence, image);
         CompleteDrawCue(cue, draws);
     }
 
@@ -535,7 +561,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         IReadOnlyDictionary<string, Image> entries,
         IReadOnlyDictionary<string, CanvasGroup> draws)
     {
-        RevealEntryFaces(entries.Values);
+        RevealEntryFaces(sequence, entries.Values);
         RevealDrawGroups(draws.Values);
         if (deferredEntrySequence != sequence && deferredDrawSequence != sequence)
             return;
@@ -689,6 +715,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
+        RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();

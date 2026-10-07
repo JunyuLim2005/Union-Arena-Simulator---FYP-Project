@@ -37,8 +37,20 @@ namespace FYP.UA.Networking.Tests
                 yield return null;
                 Assert.That(proxy.Rect, Is.Not.Null, "Entry must animate rather than complete immediately.");
                 Assert.That(proxy.Rect.anchoredPosition.y, Is.LessThan(-180f));
+                float peakScale = 0f;
+                bool sawFlash = false;
                 while (Time.realtimeSinceStartup - started < 0.82f)
+                {
+                    peakScale = Mathf.Max(peakScale,
+                        proxy.Rect.localScale.x / f.Target.localScale.x);
+                    sawFlash |= f.Canvas.GetComponentsInChildren<Image>(true)
+                        .Any(image => image.name == "Combat Impact Flash" &&
+                            image.gameObject.activeInHierarchy && image.color.a > 0f);
                     yield return null;
+                }
+                Assert.That(peakScale, Is.EqualTo(1.08f).Within(0.01f),
+                    "Entry must reach about 108% before settling.");
+                Assert.That(sawFlash, Is.True, "Arrival must show the impact Flash.");
                 Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition,
                     f.Target.anchoredPosition), Is.LessThan(30f));
                 Assert.That(proxy.Rect.localScale.x,
@@ -46,6 +58,9 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(proxy.Group.alpha, Is.EqualTo(1f));
                 while (Time.realtimeSinceStartup - started < 1.12f)
                     yield return null;
+                Assert.That(f.Canvas.GetComponentsInChildren<Image>(true)
+                    .Any(image => image.name == "Combat Impact Flash"), Is.False,
+                    "The arrival Flash must disappear before the hold finishes.");
                 Assert.That(proxy.Rect.localScale.x,
                     Is.EqualTo(f.Target.localScale.x).Within(0.001f));
                 Assert.That(proxy.Rect.gameObject.activeSelf, Is.True,
@@ -190,6 +205,11 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(completed, Is.EqualTo(1));
                 Assert.That(cueCompleted, Is.EqualTo(1));
                 Assert.That(Time.realtimeSinceStartup - started, Is.InRange(1.1f, 1.5f));
+                yield return null;
+                Assert.That(label == null, Is.True,
+                    "Completed PLAY! fallback must destroy its transient by the next frame.");
+                Assert.That(f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Any(item => item.text == "PLAY!"), Is.False);
             }
             finally { f.Dispose(); }
         }

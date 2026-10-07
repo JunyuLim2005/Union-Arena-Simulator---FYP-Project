@@ -68,6 +68,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private long eventRevision = -1;
     private int eventIndex = -1;
     private long declaredBlockEventRevision = -1;
+    private long characterPlayedEventRevision = -1;
+    private long raidPerformedEventRevision = -1;
     private string declaredBlockerInstanceId;
     private string currentMatchId;
     private PlayerSnapshot latestAcceptedSnapshot;
@@ -85,6 +87,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UACombatAnimationController combatAnimation;
     private UACombatPreparedSequence deferredTriggerSequence;
     private UACombatPreparedSequence deferredDrawSequence;
+    private UACombatPreparedSequence deferredEntrySequence;
     private UACombatPreparedSequence deferredBlockSequence;
     private bool restoreAnimationPanelsOnEnable;
 
@@ -119,6 +122,9 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        characterPlayedEventRevision = -1;
+        raidPerformedEventRevision = -1;
+        deferredEntrySequence = null;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
@@ -138,10 +144,14 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
-        restoreAnimationPanelsOnEnable |= deferredDrawSequence != null ||
+        restoreAnimationPanelsOnEnable |= deferredEntrySequence != null ||
+            deferredDrawSequence != null ||
             deferredBlockSequence != null;
         if (deferredBlockSequence != null)
             ReconcileDeferredFrontLines();
+        characterPlayedEventRevision = -1;
+        raidPerformedEventRevision = -1;
+        deferredEntrySequence = null;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
@@ -219,6 +229,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         recoveryInProgress = true;
         if (deferredBlockSequence != null)
             ReconcileDeferredFrontLines();
+        characterPlayedEventRevision = -1;
+        raidPerformedEventRevision = -1;
+        deferredEntrySequence = null;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
@@ -250,6 +263,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             declaredBlockEventRevision = -1;
             declaredBlockerInstanceId = null;
+            characterPlayedEventRevision = -1;
+            raidPerformedEventRevision = -1;
+            deferredEntrySequence = null;
             deferredDrawSequence = null;
             deferredTriggerSequence = null;
             deferredBlockSequence = null;
@@ -267,6 +283,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         UACombatPreparedSequence preparedAnimation = null;
         IReadOnlyList<UACombatAnimationCue> drawCues =
             Array.Empty<UACombatAnimationCue>();
+        IReadOnlyList<UACombatAnimationCue> entryCues = !recovery &&
+            latestAcceptedSnapshot != null && isActiveAndEnabled &&
+            !recoveryInProgress
+                ? UAEntryAnimationPlanner.Build(latestAcceptedSnapshot,
+                    snapshot, new PlayerId(localPlayerSeat),
+                    characterPlayedEventRevision, raidPerformedEventRevision)
+                : Array.Empty<UACombatAnimationCue>();
         if (!recovery && latestAcceptedSnapshot != null)
         {
             ConfigureCombatAnimation();
@@ -292,6 +315,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             declaredBlockEventRevision = -1;
             declaredBlockerInstanceId = null;
         }
+        if (snapshot.Revision >= characterPlayedEventRevision)
+            characterPlayedEventRevision = -1;
+        if (snapshot.Revision >= raidPerformedEventRevision)
+            raidPerformedEventRevision = -1;
         bool startsLifeDamageAnimation =
             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
             preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
@@ -328,11 +355,12 @@ public sealed class UABattlePresenter : MonoBehaviour
         foreach (PlayerStateSnapshot player in snapshot.Players)
             ReconcilePlayer(player, desired);
 
-        // Capture the last deck back before retiring it; hand destinations
-        // must already be reconciled for the same draw sequence.
-        UACombatPreparedSequence preparedDraw = drawCues.Count == 0
+        // Entry faces and hand destinations must be authoritative before
+        // capture; retain the last deck back until this sequence is prepared.
+        UACombatAnimationCue[] presentationCues = entryCues.Concat(drawCues).ToArray();
+        UACombatPreparedSequence preparedPresentation = presentationCues.Length == 0
             ? null
-            : combatAnimation?.Prepare(drawCues, ResolveCombatVisual);
+            : combatAnimation?.Prepare(presentationCues, ResolveCombatVisual);
         foreach (KeyValuePair<string, GameObject> pair in visuals)
         {
             if (desired.Contains(pair.Key) || pair.Value == null)
@@ -342,10 +370,15 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         IReadOnlyDictionary<string, CanvasGroup> hiddenDrawCards =
             HideDrawnHandsUntilAnimation(drawCues);
-        if (preparedDraw?.Contains(UACombatAnimationCueType.Draw) == true)
-            deferredDrawSequence = preparedDraw;
+        IReadOnlyDictionary<string, Image> hiddenEntries =
+            HideEntryFaces(preparedPresentation);
+        if (preparedPresentation?.Contains(UACombatAnimationCueType.Entry) == true)
+            deferredEntrySequence = preparedPresentation;
+        if (preparedPresentation?.Contains(UACombatAnimationCueType.Draw) == true)
+            deferredDrawSequence = preparedPresentation;
         bool deferAnyPanel = !recovery &&
-            (deferTriggerPanel || deferredDrawSequence != null ||
+            (deferTriggerPanel || deferredEntrySequence != null ||
+             deferredDrawSequence != null ||
              deferredBlockSequence != null);
         IReadOnlyList<CanvasGroup> deferredRevealedLife =
             revealsLifeAfterAnimation
@@ -401,14 +434,15 @@ public sealed class UABattlePresenter : MonoBehaviour
                                 deferTriggerPanel)
                             : null);
                 }
-                if (preparedDraw != null)
+                if (preparedPresentation != null)
                 {
-                    combatAnimation.Enqueue(preparedDraw,
-                        () => CompleteDeferredDrawPresentation(
-                            preparedDraw, hiddenDrawCards),
-                        () => CancelDeferredDrawPresentation(
-                            preparedDraw, hiddenDrawCards),
-                        cue => CompleteDrawCue(cue, hiddenDrawCards));
+                    combatAnimation.Enqueue(preparedPresentation,
+                        () => CompleteDeferredPresentation(
+                            preparedPresentation, hiddenEntries, hiddenDrawCards),
+                        () => CancelDeferredPresentation(
+                            preparedPresentation, hiddenEntries, hiddenDrawCards),
+                        cue => CompletePresentationCue(cue, hiddenEntries,
+                            hiddenDrawCards));
                 }
             }
             else if (startsLifeDamageAnimation && deferTriggerPanel)
@@ -458,28 +492,75 @@ public sealed class UABattlePresenter : MonoBehaviour
             RevealDrawGroup(group);
     }
 
-    private void CompleteDeferredDrawPresentation(UACombatPreparedSequence sequence,
-        IReadOnlyDictionary<string, CanvasGroup> hidden)
+    private static IReadOnlyDictionary<string, Image> HideEntryFaces(
+        UACombatPreparedSequence sequence)
     {
-        RevealDrawGroups(hidden.Values);
-        if (deferredDrawSequence != sequence)
+        var hidden = new Dictionary<string, Image>(StringComparer.Ordinal);
+        foreach (UACombatPreparedCue item in sequence?.Cues ??
+                 Array.Empty<UACombatPreparedCue>())
+        {
+            if (item.Cue.Type != UACombatAnimationCueType.Entry)
+                continue;
+            UACombatVisualProxy proxy = item.Proxies.FirstOrDefault(candidate =>
+                candidate.Key == item.Cue.DestinationKey);
+            if (proxy?.SourceImage == null)
+                continue;
+            proxy.SourceImage.enabled = false;
+            hidden[item.Cue.DestinationKey] = proxy.SourceImage;
+        }
+        return hidden;
+    }
+
+    private static void RevealEntryFaces(IEnumerable<Image> images)
+    {
+        foreach (Image image in images)
+        {
+            if (image != null)
+                image.enabled = true;
+        }
+    }
+
+    private void CompletePresentationCue(UACombatAnimationCue cue,
+        IReadOnlyDictionary<string, Image> entries,
+        IReadOnlyDictionary<string, CanvasGroup> draws)
+    {
+        if (cue?.Type == UACombatAnimationCueType.Entry &&
+            cue.DestinationKey != null &&
+            entries.TryGetValue(cue.DestinationKey, out Image image) && image != null)
+            image.enabled = true;
+        CompleteDrawCue(cue, draws);
+    }
+
+    private void CompleteDeferredPresentation(UACombatPreparedSequence sequence,
+        IReadOnlyDictionary<string, Image> entries,
+        IReadOnlyDictionary<string, CanvasGroup> draws)
+    {
+        RevealEntryFaces(entries.Values);
+        RevealDrawGroups(draws.Values);
+        if (deferredEntrySequence != sequence && deferredDrawSequence != sequence)
             return;
-        deferredDrawSequence = null;
+        if (deferredEntrySequence == sequence)
+            deferredEntrySequence = null;
+        if (deferredDrawSequence == sequence)
+            deferredDrawSequence = null;
         PresentLatestPanelsAfterAnimations();
     }
 
-    private void CancelDeferredDrawPresentation(UACombatPreparedSequence sequence,
-        IReadOnlyDictionary<string, CanvasGroup> hidden)
+    private void CancelDeferredPresentation(UACombatPreparedSequence sequence,
+        IReadOnlyDictionary<string, Image> entries,
+        IReadOnlyDictionary<string, CanvasGroup> draws)
     {
-        if (deferredDrawSequence == sequence && !isActiveAndEnabled)
+        if ((deferredEntrySequence == sequence || deferredDrawSequence == sequence) &&
+            !isActiveAndEnabled)
             restoreAnimationPanelsOnEnable = true;
-        CompleteDeferredDrawPresentation(sequence, hidden);
+        CompleteDeferredPresentation(sequence, entries, draws);
     }
 
     private void PresentLatestPanelsAfterAnimations()
     {
         if (recoveryInProgress || !isActiveAndEnabled ||
-            latestAcceptedSnapshot == null || deferredDrawSequence != null ||
+            latestAcceptedSnapshot == null || deferredEntrySequence != null ||
+            deferredDrawSequence != null ||
             deferredTriggerSequence != null || deferredBlockSequence != null)
             return;
         UpdateExtraDrawDialog(latestAcceptedSnapshot);
@@ -601,7 +682,10 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         declaredBlockEventRevision = -1;
         declaredBlockerInstanceId = null;
+        characterPlayedEventRevision = -1;
+        raidPerformedEventRevision = -1;
         restoreAnimationPanelsOnEnable = false;
+        deferredEntrySequence = null;
         deferredDrawSequence = null;
         deferredTriggerSequence = null;
         deferredBlockSequence = null;
@@ -640,6 +724,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         combatAnimation?.Configure(localPlayerSeat, playerRevealedLife,
             opponentRevealedLife);
+        combatAnimation?.ConfigureEntryAnchors(playerHand, opponentHand,
+            playerOutside, opponentOutside, playerRemoved, opponentRemoved);
     }
 
     private GameObject ResolveCombatVisual(string key)
@@ -668,6 +754,11 @@ public sealed class UABattlePresenter : MonoBehaviour
                 declaredBlockEventRevision = item.Revision;
                 declaredBlockerInstanceId = item.Payload;
             }
+            if (item.EventType == MatchEventType.CardPlayed &&
+                string.Equals(item.Payload, "character", StringComparison.Ordinal))
+                characterPlayedEventRevision = item.Revision;
+            else if (item.EventType == MatchEventType.RaidPerformed)
+                raidPerformedEventRevision = item.Revision;
             acceptedEventLines.Add(
                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
                 item.Payload);

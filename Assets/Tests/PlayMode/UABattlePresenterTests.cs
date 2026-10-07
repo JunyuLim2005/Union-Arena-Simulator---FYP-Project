@@ -2374,6 +2374,433 @@ namespace FYP.UA.Networking.Tests
             Assert.That(Vector2.Distance(endpoints["instance:second"], second), Is.LessThan(0.1f));
         }
 
+        [UnityTest]
+        public IEnumerator CharacterEntryFinishesBeforeLatestEffectPanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            ApplyEntryBefore(fixture);
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "character")
+            });
+            fixture.Presenter.ApplySnapshot(EntryAfter(2, "stale"));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Image face = EntryFace(fixture);
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(face.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            Assert.That(GetField<long>(fixture.Presenter,
+                "characterPlayedEventRevision"), Is.EqualTo(-1));
+            fixture.Presenter.ApplySnapshot(EntryAfter(3, "latest"));
+            Assert.That(face.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(face.enabled, Is.True);
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RaidEntryHidesOnlyTopFaceWhileBodyRemainsVisible()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            CardSnapshot body = EntryCard("body", CardZone.FrontLine);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("entry", CardZone.Hand)),
+                    front: Zone(body)), Player(1)));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.RaidPerformed, "entry")
+            });
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(Card("entry", "DEF/entry", null, 0,
+                    CardZone.FrontLine, 0, raid: new[]
+                    {
+                        Layer("body", "DEF/body", null, 0),
+                        Layer("entry", "DEF/entry", null, 0)
+                    }, printedBP: 4000, currentBP: 4000))), Player(1)));
+            Transform root = FindPresented(fixture.PlayerFront, "entry");
+            Image face = root.Find("Front").GetComponent<Image>();
+            Image bodyFace = root.Find("RaidLayers/body/Front").GetComponent<Image>();
+            Assert.That(face.enabled, Is.False);
+            Assert.That(root.gameObject.activeInHierarchy, Is.True);
+            Assert.That(root.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(bodyFace.enabled, Is.True);
+            Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+            Assert.That(GetField<long>(fixture.Presenter,
+                "raidPerformedEventRevision"), Is.EqualTo(-1));
+            yield return FinishEntryQueue(fixture.Presenter
+                .GetComponent<UACombatAnimationController>());
+            Assert.That(face.enabled, Is.True);
+            Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator EntryAndDrawShareOneSequenceBeforePanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            ApplyEntryBefore(fixture, draw: true);
+            fixture.Presenter.ApplySnapshot(EntryAfter(2, "latest", draw: true));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Image face = EntryFace(fixture);
+            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>();
+            Assert.That(face.enabled, Is.False);
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            Assert.That(sequence.Cues.Select(item => item.Cue.Type), Is.EqualTo(new[]
+            {
+                UACombatAnimationCueType.Entry, UACombatAnimationCueType.Draw
+            }));
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter,
+                "deferredEntrySequence"), Is.SameAs(sequence));
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter,
+                "deferredDrawSequence"), Is.SameAs(sequence));
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller,
+                "queue"), Is.Empty, "The merged sequence must be enqueued once.");
+            Assert.That(drawn.alpha, Is.Zero);
+            Assert.That(view.IsOpen, Is.False);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(face.enabled, Is.True);
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(drawn.alpha, Is.Zero);
+            Assert.That(view.IsOpen, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(drawn.alpha, Is.EqualTo(1f));
+            Assert.That(drawn.blocksRaycasts, Is.True);
+            Assert.That(drawn.interactable, Is.True);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator OutsideEntryStartsAtOutsideAnchor() =>
+            CheckEntrySource(CardZone.Outside);
+
+        [UnityTest]
+        public IEnumerator RemovedEntryStartsAtRemovedAnchor() =>
+            CheckEntrySource(CardZone.Removed);
+
+        private IEnumerator CheckEntrySource(CardZone zone)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            CardSnapshot source = EntryCard("entry", zone);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: zone == CardZone.Outside ? Zone(source) : null,
+                    removed: zone == CardZone.Removed ? Zone(source) : null), Player(1)));
+            fixture.Presenter.ApplySnapshot(EntryAfter(2, null));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatVisualProxy proxy = GetField<UACombatPreparedSequence>(controller,
+                "current").Cues.Single().Proxies.Single();
+            Transform anchor = zone == CardZone.Outside
+                ? fixture.PlayerOutside : fixture.PlayerRemoved;
+            RectTransform sourceRect = (RectTransform)anchor;
+            Vector2 expected = proxy.Rect.parent.InverseTransformPoint(
+                sourceRect.TransformPoint(sourceRect.rect.center));
+            Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, expected),
+                Is.LessThan(0.01f));
+            Assert.That(EntryFace(fixture).enabled, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(EntryFace(fixture).enabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator OpponentHiddenHandEntryUsesEventAndPublicFace()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, hand: new ZoneSnapshot(2, new[]
+                {
+                    Card(null, null, "hidden-a", 1, CardZone.Hand, 0),
+                    Card(null, null, "hidden-b", 1, CardZone.Hand, 1)
+                }))));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "character")
+            });
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0),
+                Player(1, front: Zone(EntryCard("public", CardZone.FrontLine,
+                    owner: 1)))));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatVisualProxy proxy = GetField<UACombatPreparedSequence>(controller,
+                "current").Cues.Single().Proxies.Single();
+            Image face = FindPresented(fixture.OpponentFront, "public")
+                .Find("Front").GetComponent<Image>();
+            Vector2 expected = proxy.Rect.parent.InverseTransformPoint(
+                fixture.OpponentHand.position);
+            Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, expected),
+                Is.LessThan(0.01f));
+            Assert.That(proxy.Image.sprite, Is.SameAs(face.sprite));
+            Assert.That(proxy.Image.sprite, Is.Not.Null);
+            Assert.That(face.enabled, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(face.enabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator MultipleEntriesRevealPerCueAndOpenPanelOnce()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("first", CardZone.Hand),
+                    EntryCard("second", CardZone.Hand, 1))), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("first", CardZone.FrontLine),
+                    EntryCard("second", CardZone.FrontLine, 1))), Player(1),
+                effectSession: DrawEffect("latest")));
+            Image first = FindPresented(fixture.PlayerFront, "first")
+                .Find("Front").GetComponent<Image>();
+            Image second = FindPresented(fixture.PlayerFront, "second")
+                .Find("Front").GetComponent<Image>();
+            Assert.That(first.enabled, Is.False);
+            Assert.That(second.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(first.enabled, Is.True);
+            Assert.That(second.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            yield return FinishEntryQueue(fixture.Presenter
+                .GetComponent<UACombatAnimationController>());
+            Assert.That(second.enabled, Is.True);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator OlderEntryCompletionCannotOpenPanelBeforeQueuedEntry()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("entry", CardZone.Hand),
+                    EntryCard("second", CardZone.Hand, 1))), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, hand: Zone(EntryCard("second", CardZone.Hand)),
+                    front: Zone(EntryCard("entry", CardZone.FrontLine))), Player(1),
+                effectSession: DrawEffect("stale")));
+            Assert.That(EntryFace(fixture).enabled, Is.False);
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, front: Zone(EntryCard("entry", CardZone.FrontLine),
+                    EntryCard("second", CardZone.FrontLine, 1))), Player(1),
+                effectSession: DrawEffect("latest")));
+            Image second = FindPresented(fixture.PlayerFront, "second")
+                .Find("Front").GetComponent<Image>();
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(EntryFace(fixture).enabled, Is.True);
+            Assert.That(second.enabled, Is.False);
+            Assert.That(view.IsOpen, Is.False);
+            yield return FinishEntryQueue(fixture.Presenter
+                .GetComponent<UACombatAnimationController>());
+            Assert.That(second.enabled, Is.True);
+            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator CancelledEntryRestoresFacesDrawAndLatestPanel() =>
+            CheckEntryLifecycle("cancel");
+
+        [UnityTest]
+        public IEnumerator DisabledEntryPresenterRestoresLatestPanelOnEnable() =>
+            CheckEntryLifecycle("disable");
+
+        [UnityTest]
+        public IEnumerator DisabledEntryControllerRestoresLatestPanel() =>
+            CheckEntryLifecycle("controller-disable");
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsEntryWithoutOpeningOldPanel() =>
+            CheckEntryLifecycle("recovery");
+
+        [UnityTest]
+        public IEnumerator RecoverySnapshotCancelsEntryWithoutOpeningOldPanel() =>
+            CheckEntryLifecycle("recovery-snapshot");
+
+        [UnityTest]
+        public IEnumerator NewMatchCancelsEntryWithoutOpeningOldPanel() =>
+            CheckEntryLifecycle("match");
+
+        [UnityTest]
+        public IEnumerator DestroyedEntryPresenterRestoresFacesAndClearsEvents() =>
+            CheckEntryLifecycle("destroy");
+
+        private IEnumerator CheckEntryLifecycle(string action)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            ApplyEntryBefore(fixture, draw: true);
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "character"),
+                new MatchEvent(2, 2, MatchEventType.RaidPerformed, "entry")
+            });
+            fixture.Presenter.ApplySnapshot(EntryAfter(2, "stale", draw: true));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Image face = EntryFace(fixture);
+            CanvasGroup draw = FindPresented(fixture.PlayerHand, "drawn")
+                .GetComponent<CanvasGroup>();
+            Assert.That(face.enabled, Is.False);
+            Assert.That(draw.alpha, Is.Zero);
+            Assert.That(view.IsOpen, Is.False);
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+                controller, "current");
+            Action cancelAgain = sequence.Cancellation;
+            Action completeAgain = sequence.Completion;
+            bool restoredBeforeNewMatchRetirement = false;
+            if (action == "match")
+            {
+                sequence.Cancellation = () =>
+                {
+                    cancelAgain();
+                    Assert.That(face.enabled, Is.True,
+                        "Cancellation must restore the face before new-match visual retirement.");
+                    Assert.That(draw.alpha, Is.EqualTo(1f));
+                    Assert.That(draw.blocksRaycasts, Is.True);
+                    Assert.That(draw.interactable, Is.True);
+                    restoredBeforeNewMatchRetirement = true;
+                };
+            }
+            if (action == "match" || action == "disable" || action == "destroy")
+                fixture.Presenter.ApplyEvents(new[]
+                {
+                    new MatchEvent(8, 1, MatchEventType.CardPlayed, "character"),
+                    new MatchEvent(8, 2, MatchEventType.RaidPerformed, "entry")
+                });
+            if (action == "match")
+                fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                    matchId: "new-entry-match"));
+            else if (action == "recovery" || action == "recovery-snapshot")
+            {
+                fixture.Presenter.ApplyEvents(new[]
+                {
+                    new MatchEvent(8, 1, MatchEventType.CardPlayed, "character"),
+                    new MatchEvent(8, 2, MatchEventType.RaidPerformed, "entry")
+                });
+                if (action == "recovery")
+                    fixture.Presenter.BeginRecovery();
+                else
+                    fixture.Presenter.ApplyRecoverySnapshot(EntryAfter(3, "latest", draw: true));
+            }
+            else
+            {
+                fixture.Presenter.ApplySnapshot(EntryAfter(3, "latest", draw: true));
+                if (action == "cancel")
+                    controller.CancelAll();
+                else if (action == "disable")
+                    fixture.Presenter.enabled = false;
+                else if (action == "controller-disable")
+                    controller.enabled = false;
+                else
+                {
+                    UnityEngine.Object.Destroy(fixture.Presenter);
+                    yield return null;
+                }
+            }
+            // Replaying a captured callback must recover visuals even after
+            // lifecycle cleanup cleared the sequence fields, without stale UI.
+            // ResetForNewMatch destroys the old visuals. Observe restoration
+            // in its cancellation callback, before Destroy disables them.
+            if (action == "match")
+                Assert.That(restoredBeforeNewMatchRetirement, Is.True);
+            else
+            {
+                Assert.That(face.enabled, Is.True);
+                Assert.That(draw.alpha, Is.EqualTo(1f));
+                Assert.That(draw.blocksRaycasts, Is.True);
+                Assert.That(draw.interactable, Is.True);
+            }
+            if (action != "destroy")
+            {
+                cancelAgain();
+                completeAgain();
+            }
+            Assert.That(GetField<long>(fixture.Presenter,
+                "characterPlayedEventRevision"), Is.EqualTo(-1));
+            Assert.That(GetField<long>(fixture.Presenter,
+                "raidPerformedEventRevision"), Is.EqualTo(-1));
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter,
+                "deferredEntrySequence"), Is.Null);
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter,
+                "deferredDrawSequence"), Is.Null);
+            if (action == "disable" || action == "recovery" ||
+                action == "match" || action == "destroy")
+                Assert.That(view.OpenCount, Is.Zero);
+            yield return null;
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            if (action == "disable")
+                fixture.Presenter.enabled = true;
+            if (action == "recovery")
+                fixture.Presenter.ApplyRecoverySnapshot(EntryAfter(3, "latest", draw: true));
+            if (action == "match" || action == "destroy")
+            {
+                Assert.That(view.IsOpen, Is.False);
+                Assert.That(view.OpenCount, Is.Zero);
+                if (action == "match")
+                    Assert.That(face == null, Is.True,
+                        "Old-match visuals must be retired by the next frame.");
+            }
+            else
+            {
+                Assert.That(view.IsOpen, Is.True);
+                Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+                Assert.That(view.OpenCount, Is.EqualTo(1));
+            }
+        }
+
+        private PresenterFixture CreateEntryPresenterFixture()
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            GameObject canvas = Track(new GameObject("Entry Canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            fixture.PlayerHand.localPosition = new Vector3(-200f, -180f);
+            fixture.OpponentHand.localPosition = new Vector3(200f, 180f);
+            ((RectTransform)fixture.PlayerOutside).anchoredPosition = new Vector2(-300f, 20f);
+            ((RectTransform)fixture.PlayerRemoved).anchoredPosition = new Vector2(300f, 20f);
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite face = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero));
+            GetField<GameObject>(fixture.Presenter, "cardPrefab")
+                .transform.Find("Front").GetComponent<Image>().sprite = face;
+            return fixture;
+        }
+
+        private static CardSnapshot EntryCard(string id, CardZone zone,
+            int slot = 0, int owner = 0) => Card(id, "DEF/" + id, null, owner,
+                zone, slot, printedBP: 4000, currentBP: 4000);
+
+        private static Image EntryFace(PresenterFixture fixture) =>
+            FindPresented(fixture.PlayerFront, "entry").Find("Front").GetComponent<Image>();
+
+        private static void ApplyEntryBefore(PresenterFixture fixture, bool draw = false) =>
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("entry", CardZone.Hand)),
+                    deck: new ZoneSnapshot(draw ? 20 : 0, Array.Empty<CardSnapshot>())),
+                Player(1)));
+
+        private static PlayerSnapshot EntryAfter(long revision, string session, bool draw = false) =>
+            Snapshot(revision, Player(0, front: Zone(EntryCard("entry", CardZone.FrontLine)),
+                hand: draw ? Zone(Card("drawn", "DEF/drawn", null, 0, CardZone.Hand, 0)) : null,
+                deck: new ZoneSnapshot(draw ? 19 : 0, Array.Empty<CardSnapshot>())),
+                Player(1), effectSession: session == null ? null : DrawEffect(session));
+
+        private static IEnumerator FinishEntryQueue(UACombatAnimationController controller)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(controller.IsPlaying, Is.False, "Entry queue exceeded the 5 second deadline.");
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+        }
+
         private PresenterFixture CreateDrawPresenterFixture()
         {
             PresenterFixture fixture = CreatePresenterFixture();

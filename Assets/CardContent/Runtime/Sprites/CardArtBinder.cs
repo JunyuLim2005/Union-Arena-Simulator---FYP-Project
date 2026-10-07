@@ -22,6 +22,8 @@ namespace FYP.CardContent
         private CardSpriteProvider provider;
         private int requestVersion;
 
+        public bool IsLoading => bindCancellation != null;
+
         public void Bind(Image image, string address)
         {
             if (image == null)

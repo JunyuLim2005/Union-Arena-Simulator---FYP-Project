@@ -2375,6 +2375,143 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator ColdOpponentEntryFirstVisibleFrameUsesLoadedPublicFace() =>
+            CheckColdOpponentEntry(queued: false);
+
+        [UnityTest]
+        public IEnumerator ColdOpponentEntryLoadedWhileQueuedUsesPublicFaceOnStart() =>
+            CheckColdOpponentEntry(queued: true);
+
+        private IEnumerator CheckColdOpponentEntry(bool queued)
+        {
+            var art = PrepareColdOpponentEntry(queued);
+            UACombatAnimationController controller = art.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(art.Face.sprite, Is.SameAs(art.Placeholder));
+            Assert.That(art.Proxy.Image.sprite, Is.SameAs(art.Placeholder));
+            Assert.That(art.Face.enabled, Is.False);
+            Assert.That(art.View.IsOpen, Is.False);
+            Assert.That(art.Loader.LoadCount("tests/cold-entry-face"), Is.EqualTo(1));
+            float start = Time.realtimeSinceStartup;
+            float deadline = start + 5f;
+            float firstVisible = -1f;
+            bool loaded = false;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+            {
+                if (!loaded && Time.realtimeSinceStartup - start >= 0.2f)
+                {
+                    art.Loader.Succeed("tests/cold-entry-face", art.Loaded);
+                    loaded = true;
+                }
+                if (art.Proxy.Rect != null && art.Proxy.Rect.gameObject.activeSelf &&
+                    art.Proxy.Group.alpha > 0f)
+                {
+                    Assert.That(art.Proxy.Image.sprite, Is.SameAs(art.Loaded),
+                        "Entry's first visible frame must use the loaded public face, not the captured placeholder.");
+                    Assert.That(art.Face.sprite, Is.SameAs(art.Loaded));
+                    if (firstVisible < 0f)
+                        firstVisible = Time.realtimeSinceStartup;
+                }
+                yield return null;
+            }
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(firstVisible, Is.GreaterThanOrEqualTo(start + 0.2f));
+            Assert.That(Time.realtimeSinceStartup - firstVisible,
+                Is.InRange(1.1f, 1.5f), "Loading must precede the existing 1.2 second performance.");
+            Assert.That(art.Face.enabled, Is.True);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(art.View.Request.SessionId, Is.EqualTo("cold-latest"));
+            Assert.That(art.View.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ColdOpponentEntryCancellationRestoresFaceAndPanelWhileArtPending()
+        {
+            var art = PrepareColdOpponentEntry(queued: false);
+            UACombatAnimationController controller = art.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(art.Proxy.Group.alpha, Is.Zero,
+                "Pending public art must not expose the placeholder before cancellation.");
+            Assert.That(art.Face.enabled, Is.False);
+            Assert.That(art.View.IsOpen, Is.False);
+            controller.CancelAll();
+            yield return null;
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(art.Face.enabled, Is.True);
+            Assert.That(art.View.Request.SessionId, Is.EqualTo("cold-latest"));
+            Assert.That(art.View.OpenCount, Is.EqualTo(1));
+            art.Loader.Succeed("tests/cold-entry-face", art.Loaded);
+            yield return WaitUntil(() => art.Face.sprite == art.Loaded);
+            Assert.That(art.Face.enabled, Is.True);
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(art.View.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ColdOpponentEntryFailedArtFinishesFallbackAndUnblocksPanel()
+        {
+            var art = PrepareColdOpponentEntry(queued: false);
+            LogAssert.Expect(LogType.Warning,
+                "Failed to load card art 'tests/cold-entry-face': Test sprite failure.");
+            art.Loader.Fail("tests/cold-entry-face");
+            yield return FinishEntryQueue(art.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>());
+            Assert.That(art.Face.sprite, Is.SameAs(art.Placeholder));
+            Assert.That(art.Face.enabled, Is.True);
+            Assert.That(art.View.OpenCount, Is.EqualTo(1));
+        }
+
+        private (PresenterFixture Fixture, RecordingEffectCardView View,
+            DeferredArtLoader Loader, Image Face, Sprite Placeholder,
+            Sprite Loaded, UACombatVisualProxy Proxy) PrepareColdOpponentEntry(bool queued)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            ZoneSnapshot hiddenHand = Zone(Card(null, null, "cold-hidden", 1,
+                CardZone.Hand, 0));
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                queued ? Player(0, hand: Zone(EntryCard("entry", CardZone.Hand))) : Player(0),
+                Player(1, hand: hiddenHand)));
+            if (queued)
+                fixture.Presenter.ApplySnapshot(Snapshot(2,
+                    Player(0, front: Zone(EntryCard("entry", CardZone.FrontLine))),
+                    Player(1, hand: hiddenHand)));
+            GameObject visual = Track(UnityEngine.Object.Instantiate(
+                GetField<GameObject>(fixture.Presenter, "cardPrefab")));
+            Image face = visual.transform.Find("Front").GetComponent<Image>();
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite placeholder = Track(Sprite.Create(texture,
+                new Rect(0, 0, 1, 1), Vector2.zero));
+            Sprite loaded = Track(Sprite.Create(texture,
+                new Rect(0, 0, 2, 2), Vector2.zero));
+            var loader = new DeferredArtLoader();
+            CardArtBinder binder = face.gameObject.AddComponent<CardArtBinder>();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            SetField(binder, "placeholder", placeholder);
+            GetField<Dictionary<string, GameObject>>(fixture.Presenter, "visuals")
+                ["instance:cold-public"] = visual;
+            SetField(fixture.Presenter, "definitionArtResolver",
+                new RecordingArtResolver { Address = "tests/cold-entry-face" });
+            // The already-playing local card needs no new address load.
+            GetField<Dictionary<string, string>>(fixture.Presenter, "artCache")
+                ["DEF/entry"] = "-";
+            fixture.Presenter.ApplySnapshot(Snapshot(queued ? 3 : 2,
+                queued ? Player(0, front: Zone(EntryCard("entry", CardZone.FrontLine))) : Player(0),
+                Player(1, front: Zone(EntryCard("cold-public", CardZone.FrontLine, owner: 1))),
+                effectSession: DrawEffect("cold-latest")));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = queued
+                ? GetField<Queue<UACombatPreparedSequence>>(controller, "queue").Single()
+                : GetField<UACombatPreparedSequence>(controller, "current");
+            return (fixture, view, loader, face, placeholder, loaded,
+                sequence.Cues.Single().Proxies.Single());
+        }
+
+        [UnityTest]
         public IEnumerator CharacterEntryFinishesBeforeLatestEffectPanel()
         {
             PresenterFixture fixture = CreateEntryPresenterFixture();

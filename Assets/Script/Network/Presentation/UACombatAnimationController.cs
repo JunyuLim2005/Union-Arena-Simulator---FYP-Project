@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using TMPro;
 using UnityEngine;
@@ -546,6 +547,14 @@ public sealed class UACombatAnimationController : MonoBehaviour
             yield return Animate(EntryTotalDuration, _ => { });
             yield break;
         }
+
+        proxy.Group.alpha = 0f;
+        CardArtBinder art = proxy.SourceImage == null
+            ? null : proxy.SourceImage.GetComponent<CardArtBinder>();
+        while (art != null && art.IsLoading)
+            yield return null;
+        if (proxy.SourceImage != null)
+            proxy.Image.sprite = proxy.SourceImage.sprite;
 
         Vector2 destination = proxy.Rect.anchoredPosition;
         Vector3 scale = proxy.Rect.localScale;

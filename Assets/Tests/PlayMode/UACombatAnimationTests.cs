@@ -14,6 +14,286 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UACombatAnimationTests
     {
+        [UnityTest]
+        public IEnumerator EntrySlidesFromAnchorAndSettlesInAboutOnePointTwoSeconds()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                f.Anchors[0].anchoredPosition = new Vector2(0f, -260f);
+                f.Target.anchoredPosition = new Vector2(120f, 40f);
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { EntryCue("instance:entry", 0, CardZone.Hand) },
+                    _ => f.Target.gameObject);
+                bool completed = false;
+                float started = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed = true);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Assert.That(proxy.Rect, Is.Not.Null, "Entry must retain its moving proxy.");
+                Assert.That(proxy.Group.alpha, Is.Zero);
+                Assert.That(proxy.Rect.localScale.x,
+                    Is.EqualTo(f.Target.localScale.x * 0.84f).Within(0.001f));
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Face));
+                yield return null;
+                Assert.That(proxy.Rect, Is.Not.Null, "Entry must animate rather than complete immediately.");
+                Assert.That(proxy.Rect.anchoredPosition.y, Is.LessThan(-180f));
+                while (Time.realtimeSinceStartup - started < 0.82f)
+                    yield return null;
+                Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition,
+                    f.Target.anchoredPosition), Is.LessThan(30f));
+                Assert.That(proxy.Rect.localScale.x,
+                    Is.GreaterThan(f.Target.localScale.x * 1.02f));
+                Assert.That(proxy.Group.alpha, Is.EqualTo(1f));
+                while (Time.realtimeSinceStartup - started < 1.12f)
+                    yield return null;
+                Assert.That(proxy.Rect.localScale.x,
+                    Is.EqualTo(f.Target.localScale.x).Within(0.001f));
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True,
+                    "The settled card must hold before it disappears.");
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - started < 2f)
+                    yield return null;
+                Assert.That(completed, Is.True);
+                Assert.That(Time.realtimeSinceStartup - started, Is.InRange(1.1f, 1.5f));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator EntryUsesLocalHandAnchor() => EntryStartsAtSource(0, CardZone.Hand);
+
+        [UnityTest]
+        public IEnumerator EntryUsesRemoteHandAnchor() => EntryStartsAtSource(1, CardZone.Hand);
+
+        [UnityTest]
+        public IEnumerator EntryUsesLocalOutsideAnchor() => EntryStartsAtSource(0, CardZone.Outside);
+
+        [UnityTest]
+        public IEnumerator EntryUsesRemoteOutsideAnchor() => EntryStartsAtSource(1, CardZone.Outside);
+
+        [UnityTest]
+        public IEnumerator EntryUsesLocalRemovedAnchor() => EntryStartsAtSource(0, CardZone.Removed);
+
+        [UnityTest]
+        public IEnumerator EntryUsesRemoteRemovedAnchor() => EntryStartsAtSource(1, CardZone.Removed);
+
+        private static IEnumerator EntryStartsAtSource(int seat, CardZone zone)
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                int index = (zone == CardZone.Hand ? 0 : zone == CardZone.Outside ? 2 : 4) + seat;
+                // Use a non-centred pivot to verify the area centre, not its origin.
+                f.Anchors[index].pivot = Vector2.zero;
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { EntryCue("instance:entry", seat, zone) }, _ => f.Target.gameObject);
+                f.Controller.Enqueue(sequence);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Assert.That(proxy.Rect, Is.Not.Null, "Entry must play from the selected source.");
+                Vector2 expected = proxy.Rect.parent.InverseTransformPoint(
+                    f.Anchors[index].TransformPoint(f.Anchors[index].rect.center));
+                Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, expected), Is.LessThan(0.01f));
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Face));
+                if (seat == 1 && zone == CardZone.Hand)
+                    Assert.That(proxy.Rect.anchoredPosition.y, Is.GreaterThan(180f));
+                yield return null;
+                f.Controller.CancelAll();
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator EntryWithoutLocalAnchorStartsAtLowerOverlayEdge() => EntryStartsAtEdge(1);
+
+        [UnityTest]
+        public IEnumerator EntryWithoutRemoteAnchorStartsAtUpperOverlayEdge() => EntryStartsAtEdge(0);
+
+        private static IEnumerator EntryStartsAtEdge(int seat)
+        {
+            var f = new EntryControllerFixture(configureAnchors: false, localSeat: 1);
+            try
+            {
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { EntryCue("instance:entry", seat, CardZone.Hand) }, _ => f.Target.gameObject);
+                f.Controller.Enqueue(sequence);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Assert.That(proxy.Rect, Is.Not.Null, "Entry must support absent scene anchors.");
+                var overlay = (RectTransform)proxy.Rect.parent;
+                Assert.That(proxy.Rect.anchoredPosition.x, Is.Zero);
+                Assert.That(proxy.Rect.anchoredPosition.y,
+                    Is.EqualTo(seat == 1 ? overlay.rect.yMin : overlay.rect.yMax).Within(0.01f));
+                yield return null;
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator EntryCuesPlayOneCardAtATimeAndNotifyInOrder()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                var keys = new[] { "instance:first", "instance:second" };
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    keys.Select(key => EntryCue(key, 0, CardZone.Hand)),
+                    key => key == keys[0] ? f.Target.gameObject : f.SecondTarget.gameObject);
+                var completedKeys = new List<string>();
+                bool completed = false;
+                float started = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed = true,
+                    onCueCompleted: cue => completedKeys.Add(cue.DestinationKey));
+                yield return new WaitForSecondsRealtime(0.7f);
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect != null, Is.True,
+                    "Entry queue must retain the first proxy while it plays.");
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect.gameObject.activeSelf, Is.True);
+                Assert.That(sequence.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.False);
+                Assert.That(completedKeys, Is.Empty);
+                while (Time.realtimeSinceStartup - started < 1.5f)
+                    yield return null;
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect.gameObject.activeSelf, Is.False);
+                Assert.That(sequence.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.True);
+                Assert.That(completedKeys, Is.EqualTo(keys.Take(1)));
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - started < 3f)
+                    yield return null;
+                Assert.That(completed, Is.True);
+                Assert.That(completedKeys, Is.EqualTo(keys));
+                Assert.That(Time.realtimeSinceStartup - started, Is.InRange(2.2f, 3f));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator EntryWithoutTargetShowsTimedPlayFallbackAtSourceAndCompletes()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { EntryCue("instance:missing", 1, CardZone.Removed) }, _ => null);
+                Assert.That(sequence, Is.Not.Null, "Entry must retain fallback cues without a proxy.");
+                int completed = 0;
+                int cueCompleted = 0;
+                float started = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed++, onCueCompleted: _ => cueCompleted++);
+                TextMeshProUGUI label = f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Single(item => item.text == "PLAY!");
+                Vector2 expected = label.rectTransform.parent.InverseTransformPoint(
+                    f.Anchors[5].TransformPoint(f.Anchors[5].rect.center));
+                Assert.That(Vector2.Distance(label.rectTransform.anchoredPosition, expected), Is.LessThan(0.01f));
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.That(completed, Is.Zero);
+                Assert.That(label, Is.Not.Null);
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - started < 2f)
+                    yield return null;
+                Assert.That(completed, Is.EqualTo(1));
+                Assert.That(cueCompleted, Is.EqualTo(1));
+                Assert.That(Time.realtimeSinceStartup - started, Is.InRange(1.1f, 1.5f));
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator EntryCancellationClearsCurrentQueuedProxiesAndFallback()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                UACombatPreparedSequence first = f.Controller.Prepare(
+                    new[] { EntryCue("instance:first", 0, CardZone.Hand) }, _ => f.Target.gameObject);
+                UACombatPreparedSequence second = f.Controller.Prepare(
+                    new[] { EntryCue("instance:second", 0, CardZone.Outside) }, _ => f.SecondTarget.gameObject);
+                int cancelled = 0;
+                int completed = 0;
+                f.Controller.Enqueue(first, () => completed++, () => cancelled++);
+                f.Controller.Enqueue(second, () => completed++, () => cancelled++);
+                yield return null;
+                Assert.That(f.Controller.LiveProxyCount, Is.EqualTo(2));
+                f.Controller.CancelAll();
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+                Assert.That(cancelled, Is.EqualTo(2));
+                Assert.That(completed, Is.Zero);
+                UACombatPreparedSequence fallback = f.Controller.Prepare(
+                    new[] { EntryCue("instance:missing", 0, CardZone.Hand) }, _ => null);
+                f.Controller.Enqueue(fallback, () => completed++, () => cancelled++);
+                yield return null;
+                Assert.That(f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Any(item => item.text == "PLAY!"), Is.True);
+                f.Controller.CancelAll();
+                yield return null;
+                Assert.That(f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true), Is.Empty);
+                Assert.That(cancelled, Is.EqualTo(3));
+                Assert.That(completed, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        private static UACombatAnimationCue EntryCue(string key, int seat, CardZone source) =>
+            new UACombatAnimationCue(UACombatAnimationCueType.Entry,
+                new PlayerId(seat), new PlayerId(seat), new[] { key },
+                destinationKey: key, entrySourceZone: source);
+
+        private sealed class EntryControllerFixture : IDisposable
+        {
+            internal readonly GameObject Canvas;
+            internal readonly UACombatAnimationController Controller;
+            internal readonly RectTransform[] Anchors;
+            internal readonly RectTransform Target;
+            internal readonly RectTransform SecondTarget;
+            internal readonly Sprite Face;
+            private readonly Texture2D texture;
+
+            internal EntryControllerFixture(bool configureAnchors = true, int localSeat = 0)
+            {
+                Canvas = new GameObject("entry-canvas", typeof(RectTransform), typeof(Canvas));
+                Canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+                var owner = new GameObject("entry-controller", typeof(RectTransform));
+                owner.transform.SetParent(Canvas.transform, false);
+                Controller = owner.AddComponent<UACombatAnimationController>();
+                Controller.Configure(localSeat, null, null);
+                Anchors = Enumerable.Range(0, 6).Select(index =>
+                {
+                    var rect = (RectTransform)new GameObject("entry-anchor-" + index,
+                        typeof(RectTransform)).transform;
+                    rect.SetParent(Canvas.transform, false);
+                    rect.sizeDelta = new Vector2(80f, 40f);
+                    rect.anchoredPosition = new Vector2(index * 40f,
+                        index % 2 == 0 ? -260f : 260f);
+                    return rect;
+                }).ToArray();
+                // Reflection keeps RED executable before the new internal API exists.
+                if (configureAnchors)
+                    typeof(UACombatAnimationController).GetMethod("ConfigureEntryAnchors",
+                        BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(Controller,
+                        Anchors.Cast<object>().ToArray());
+                texture = new Texture2D(2, 2);
+                Face = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero);
+                Target = CreateTarget("entry-target", new Vector2(120f, 40f));
+                SecondTarget = CreateTarget("entry-second-target", new Vector2(-120f, 40f));
+                UnityEngine.Canvas.ForceUpdateCanvases();
+            }
+
+            private RectTransform CreateTarget(string name, Vector2 position)
+            {
+                var rect = (RectTransform)new GameObject(name, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image)).transform;
+                rect.SetParent(Canvas.transform, false);
+                rect.anchoredPosition = position;
+                rect.sizeDelta = new Vector2(100f, 140f);
+                rect.GetComponent<Image>().sprite = Face;
+                return rect;
+            }
+
+            public void Dispose()
+            {
+                UnityEngine.Object.DestroyImmediate(Canvas);
+                UnityEngine.Object.DestroyImmediate(Face);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
         [Test]
         public void EntryPlannerFindsHandOutsideRemovedAndRaidCharacters()
         {

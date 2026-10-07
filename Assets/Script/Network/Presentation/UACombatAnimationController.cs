@@ -327,6 +327,10 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private const float DrawSettleDuration = 0.55f;
     private const float DrawTotalDuration = DrawLiftDuration +
         DrawFlightDuration + DrawSettleDuration;
+    private const float EntryFlightDuration = 0.72f;
+    private const float EntrySettleDuration = 0.33f;
+    private const float EntryHoldDuration = 0.15f;
+    private const float EntryTotalDuration = 1.20f;
 
     private readonly Queue<UACombatPreparedSequence> queue = new();
     private readonly HashSet<GameObject> liveProxies = new();
@@ -338,6 +342,12 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private int localPlayerSeat;
     private Transform playerRevealedLife;
     private Transform opponentRevealedLife;
+    private Transform playerHand;
+    private Transform opponentHand;
+    private Transform playerOutside;
+    private Transform opponentOutside;
+    private Transform playerRemoved;
+    private Transform opponentRemoved;
 
     internal bool IsPlaying => runner != null;
 
@@ -349,6 +359,19 @@ public sealed class UACombatAnimationController : MonoBehaviour
         localPlayerSeat = seat;
         playerRevealedLife = playerRevealed;
         opponentRevealedLife = opponentRevealed;
+    }
+
+    internal void ConfigureEntryAnchors(
+        Transform localHand, Transform remoteHand,
+        Transform localOutside, Transform remoteOutside,
+        Transform localRemoved, Transform remoteRemoved)
+    {
+        playerHand = localHand;
+        opponentHand = remoteHand;
+        playerOutside = localOutside;
+        opponentOutside = remoteOutside;
+        playerRemoved = localRemoved;
+        opponentRemoved = remoteRemoved;
     }
 
     internal UACombatPreparedSequence Prepare(
@@ -387,7 +410,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 cue.Type == UACombatAnimationCueType.Attack ||
                 cue.Type == UACombatAnimationCueType.Block ||
                 cue.Type == UACombatAnimationCueType.LifeDamage ||
-                cue.Type == UACombatAnimationCueType.Draw)
+                cue.Type == UACombatAnimationCueType.Draw ||
+                cue.Type == UACombatAnimationCueType.Entry)
             {
                 prepared.Add(new UACombatPreparedCue(cue, proxies));
             }
@@ -492,6 +516,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     case UACombatAnimationCueType.Draw:
                         yield return PlayDraw(cue);
                         break;
+                    case UACombatAnimationCueType.Entry:
+                        yield return PlayEntry(cue);
+                        break;
                 }
                 current.CueCompletion?.Invoke(cue.Cue);
             }
@@ -504,6 +531,67 @@ public sealed class UACombatAnimationController : MonoBehaviour
         }
 
         runner = null;
+    }
+
+    private IEnumerator PlayEntry(UACombatPreparedCue prepared)
+    {
+        Vector2 start = EntrySourcePosition(prepared.Cue);
+        UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault(item =>
+            string.Equals(item.Key, prepared.Cue.DestinationKey,
+                StringComparison.Ordinal));
+        var color = new Color(0.35f, 0.86f, 1f, 1f);
+        if (proxy?.Rect == null)
+        {
+            StartCoroutine(Popup("PLAY!", start, color, EntryTotalDuration));
+            yield return Animate(EntryTotalDuration, _ => { });
+            yield break;
+        }
+
+        Vector2 destination = proxy.Rect.anchoredPosition;
+        Vector3 scale = proxy.Rect.localScale;
+        // A queued card may have moved when the layout rebuilt after Prepare.
+        if (proxy.SourceRect != null)
+        {
+            destination = overlay.InverseTransformPoint(
+                proxy.SourceRect.TransformPoint(proxy.SourceRect.rect.center));
+            scale = DivideScale(proxy.SourceRect.lossyScale, overlay.lossyScale);
+        }
+        proxy.Rect.anchoredPosition = start;
+        proxy.Rect.localScale = scale * 0.84f;
+        proxy.Group.alpha = 0f;
+        proxy.Rect.gameObject.SetActive(true);
+        yield return Animate(EntryFlightDuration, t =>
+        {
+            float eased = EaseOut(t);
+            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(start,
+                destination, eased);
+            proxy.Rect.localScale = Vector3.LerpUnclamped(scale * 0.84f,
+                scale * 1.08f, eased);
+            proxy.Group.alpha = t;
+        });
+        StartCoroutine(Flash(destination, color));
+        yield return Animate(EntrySettleDuration, t =>
+            proxy.Rect.localScale = Vector3.LerpUnclamped(scale * 1.08f,
+                scale, t));
+        yield return Animate(EntryHoldDuration, _ => { });
+        proxy.Rect.gameObject.SetActive(false);
+    }
+
+    private Vector2 EntrySourcePosition(UACombatAnimationCue cue)
+    {
+        bool local = cue.AttackingPlayer.Value == localPlayerSeat;
+        Transform anchor = cue.EntrySourceZone switch
+        {
+            CardZone.Hand => local ? playerHand : opponentHand,
+            CardZone.Outside => local ? playerOutside : opponentOutside,
+            CardZone.Removed => local ? playerRemoved : opponentRemoved,
+            _ => null
+        };
+        if (anchor is RectTransform rect)
+            return overlay.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+        if (anchor != null)
+            return overlay.InverseTransformPoint(anchor.position);
+        return new Vector2(0f, local ? overlay.rect.yMin : overlay.rect.yMax);
     }
 
     private IEnumerator PlayDraw(UACombatPreparedCue prepared)

@@ -1017,11 +1017,30 @@ public sealed class UACombatAnimationController : MonoBehaviour
             .FirstOrDefault();
     }
 
+    private static Image ResolveRetirementTopImage(GameObject visual)
+    {
+        foreach (string name in new[] { "Front", "Image", "Back", "CardBack" })
+        {
+            Transform face = visual.transform.Find(name);
+            Image image = face == null ? null : face.GetComponent<Image>();
+            if (image != null && image.gameObject.activeInHierarchy)
+                return image;
+        }
+
+        Image rootImage = visual.GetComponent<Image>();
+        if (rootImage != null)
+            return rootImage;
+        Transform raidLayers = visual.transform.Find("RaidLayers");
+        return visual.GetComponentsInChildren<Image>(true).FirstOrDefault(image =>
+            image.gameObject.activeInHierarchy &&
+            (raidLayers == null || !image.transform.IsChildOf(raidLayers)));
+    }
+
     private UACombatVisualProxy CreateStackProxy(string key, GameObject visual)
     {
         if (visual == null || visual.transform is not RectTransform sourceRect)
             return null;
-        Image sourceImage = ResolveSourceGraphic(visual) as Image;
+        Image sourceImage = ResolveRetirementTopImage(visual);
         var wrapper = new GameObject("Combat Proxy " + key,
             typeof(RectTransform), typeof(CanvasGroup));
         wrapper.transform.SetParent(overlay, false);
@@ -1053,7 +1072,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
         }
-        Image image = ResolveSourceGraphic(clone) as Image;
+        Image image = ResolveRetirementTopImage(clone);
         CanvasGroup group = wrapper.GetComponent<CanvasGroup>();
         wrapper.SetActive(false);
         liveProxies.Add(wrapper);

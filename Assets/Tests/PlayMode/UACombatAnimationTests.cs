@@ -213,6 +213,59 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator RetirementRaidWaitsForLoadingTopCardWhenBodyAlreadyHasSprite()
+        {
+            var f = new EntryControllerFixture();
+            var pending = new CancellationTokenSource();
+            Sprite topFace = Sprite.Create(f.Face.texture, new Rect(0, 0, 2, 2), Vector2.one);
+            try
+            {
+                Image top = f.Target.GetComponent<Image>();
+                top.sprite = null;
+                CardArtBinder binder = f.Target.gameObject.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                var layers = new GameObject("RaidLayers", typeof(RectTransform));
+                layers.transform.SetParent(f.Target, false);
+                var body = new GameObject("body", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                body.transform.SetParent(layers.transform, false);
+                body.GetComponent<Image>().sprite = f.Face;
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:raid", 0) }, _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Vector2 start = proxy.Rect.anchoredPosition;
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(proxy.Rect.anchoredPosition, Is.EqualTo(start),
+                    "The loaded Body must not bypass the Raid top card's art wait.");
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+                Assert.That(proxy.SourceImage, Is.SameAs(top));
+                Transform clone = proxy.Rect.Find("Retirement Stack");
+                Image clonedTop = clone.GetComponent<Image>();
+                Image clonedBody = clone.Find("RaidLayers/body").GetComponent<Image>();
+                Assert.That(proxy.Image, Is.SameAs(clonedTop));
+                Assert.That(clonedBody.sprite, Is.SameAs(f.Face));
+                top.sprite = topFace;
+                SetField(binder, "bindCancellation", null);
+                yield return null;
+                yield return null;
+                Assert.That(clonedTop.sprite, Is.SameAs(topFace));
+                Assert.That(clonedBody.sprite, Is.SameAs(f.Face));
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+                float began = Time.realtimeSinceStartup;
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 2f)
+                    yield return null;
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                f.Dispose();
+                pending.Dispose();
+                UnityEngine.Object.DestroyImmediate(topFace);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RetirementWaitsForPublicArtAndCopiesFinalSprite()
         {
             var f = new EntryControllerFixture();

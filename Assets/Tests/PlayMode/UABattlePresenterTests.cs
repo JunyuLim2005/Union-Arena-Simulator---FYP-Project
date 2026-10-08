@@ -2985,6 +2985,412 @@ namespace FYP.UA.Networking.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator RetirementCompletesBeforeEntryDrawAndLatestPanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(EntryCard("retiring", CardZone.FrontLine)),
+                    hand: Zone(EntryCard("entering", CardZone.Hand)),
+                    deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>())), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, outside: Zone(EntryCard("retiring", CardZone.Outside)),
+                    front: Zone(EntryCard("entering", CardZone.FrontLine)),
+                    hand: Zone(EntryCard("drawn", CardZone.Hand)),
+                    deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("stale")));
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence current = GetField<UACombatPreparedSequence>(controller, "current");
+            Assert.That(current.Cues.Select(item => item.Cue.Type), Is.EqualTo(new[]
+            {
+                UACombatAnimationCueType.Retirement
+            }));
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller, "queue")
+                .Single().Cues.Select(item => item.Cue.Type), Is.EqualTo(new[]
+            {
+                UACombatAnimationCueType.Entry, UACombatAnimationCueType.Draw
+            }));
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, outside: Zone(EntryCard("retiring", CardZone.Outside)),
+                    front: Zone(EntryCard("entering", CardZone.FrontLine)),
+                    hand: Zone(EntryCard("drawn", CardZone.Hand)),
+                    deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("latest")));
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(panel.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementRevealsDestinationsPerCueBeforeLatestPanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(EntryCard("first", CardZone.FrontLine))),
+                Player(1, front: Zone(EntryCard("second", CardZone.FrontLine, owner: 1)))));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, outside: Zone(EntryCard("first", CardZone.Outside))),
+                Player(1, outside: Zone(EntryCard("second", CardZone.Outside, owner: 1))),
+                effectSession: DrawEffect("latest")));
+            CanvasGroup first = FindPresented(fixture.PlayerOutside, "first").GetComponent<CanvasGroup>();
+            CanvasGroup second = FindPresented(fixture.OpponentOutside, "second").GetComponent<CanvasGroup>();
+            Assert.That(first.alpha, Is.Zero);
+            Assert.That(second.alpha, Is.Zero);
+            Assert.That(first.blocksRaycasts, Is.False);
+            Assert.That(first.interactable, Is.False);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(first.alpha, Is.EqualTo(1f));
+            Assert.That(second.alpha, Is.Zero);
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishEntryQueue(fixture.Presenter.GetComponent<UACombatAnimationController>());
+            Assert.That(second.alpha, Is.EqualTo(1f));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementFreezesLocalFrontSlotsUntilSequenceEnds() =>
+            CheckRetirementBoardSlots(CardZone.FrontLine, 0);
+
+        [UnityTest]
+        public IEnumerator RetirementFreezesLocalEnergySlotsUntilSequenceEnds() =>
+            CheckRetirementBoardSlots(CardZone.EnergyLine, 0);
+
+        [UnityTest]
+        public IEnumerator RetirementFreezesOpponentFrontSlotsUntilSequenceEnds() =>
+            CheckRetirementBoardSlots(CardZone.FrontLine, 1);
+
+        [UnityTest]
+        public IEnumerator RetirementFreezesOpponentEnergySlotsUntilSequenceEnds() =>
+            CheckRetirementBoardSlots(CardZone.EnergyLine, 1);
+
+        private IEnumerator CheckRetirementBoardSlots(CardZone zone, int owner)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            Transform root = zone == CardZone.FrontLine
+                ? owner == 0 ? fixture.PlayerFront : fixture.OpponentFront
+                : owner == 0 ? fixture.PlayerEnergy : fixture.OpponentEnergy;
+            for (int slot = 0; slot < 4; slot++)
+                root.GetChild(slot).localPosition = new Vector3(slot * 150f, 80f);
+            PlayerStateSnapshot Before(int seat) => Player(seat,
+                front: zone == CardZone.FrontLine && owner == seat ? Zone(
+                    EntryCard("retiring", zone, 1, seat), EntryCard("other", zone, 0, seat), EntryCard("two", zone, 2, seat),
+                    EntryCard("three", zone, 3, seat)) : null,
+                energy: zone == CardZone.EnergyLine && owner == seat ? Zone(
+                    EntryCard("retiring", zone, 1, seat), EntryCard("other", zone, 0, seat), EntryCard("two", zone, 2, seat),
+                    EntryCard("three", zone, 3, seat)) : null);
+            PlayerStateSnapshot After(int seat) => Player(seat,
+                front: zone == CardZone.FrontLine && owner == seat ? Zone(
+                    EntryCard("two", zone, 1, seat), EntryCard("three", zone, 2, seat)) : null,
+                energy: zone == CardZone.EnergyLine && owner == seat ? Zone(
+                    EntryCard("two", zone, 1, seat), EntryCard("three", zone, 2, seat)) : null,
+                outside: owner == seat ? Zone(EntryCard("other", CardZone.Outside, owner: seat),
+                    EntryCard("retiring", CardZone.Outside, 1, seat)) : null);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Before(0), Before(1)));
+            Vector3 oldPosition = FindPresented(root, "retiring").position;
+            fixture.Presenter.ApplySnapshot(Snapshot(2, After(0), After(1)));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatVisualProxy proxy = GetField<UACombatPreparedSequence>(controller, "current")
+                .Cues.Last().Proxies.Single();
+            Assert.That(Vector3.Distance(proxy.Rect.position, oldPosition), Is.LessThan(0.01f),
+                "Retirement must capture the old board geometry before reconciliation.");
+            Assert.That(FindPresented(root, "two").parent, Is.SameAs(root.GetChild(2)));
+            Assert.That(FindPresented(root, "three").parent, Is.SameAs(root.GetChild(3)));
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(FindPresented(root, "two").parent, Is.SameAs(root.GetChild(2)));
+            yield return FinishEntryQueue(controller);
+            Assert.That(FindPresented(root, "two").parent, Is.SameAs(root.GetChild(1)));
+            Assert.That(FindPresented(root, "three").parent, Is.SameAs(root.GetChild(2)));
+        }
+
+        [UnityTest]
+        public IEnumerator RaidRetirementKeepsBodyProxyAndHidesOutsideTop()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            CardSnapshot raid = Card("raid", "DEF/raid", null, 0, CardZone.FrontLine, 0,
+                raid: new[] { Layer("body", "DEF/body", null, 0) }, printedBP: 4000);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0, front: Zone(raid)), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, outside: Zone(
+                EntryCard("body", CardZone.Outside), EntryCard("raid", CardZone.Outside, 1))), Player(1)));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Assert.That(sequence.Cues.Count, Is.EqualTo(1));
+            Assert.That(sequence.Cues.Single().Proxies.Single().Rect.Find("Retirement Stack/RaidLayers/body"), Is.Not.Null);
+            CanvasGroup top = FindPresented(fixture.PlayerOutside, "raid").GetComponent<CanvasGroup>();
+            Assert.That(top.alpha, Is.Zero);
+            yield return FinishEntryQueue(controller);
+            Assert.That(top.alpha, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void RaidRetirementKeepsNonTopBodyBinderActive()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            CardSnapshot raid = Card("raid", "DEF/raid", null, 0,
+                CardZone.FrontLine, 0,
+                raid: new[] { Layer("body", "DEF/body", null, 0) },
+                printedBP: 4000);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(raid)), Player(1)));
+            GameObject body = FindPresented(fixture.PlayerFront, "body").gameObject;
+            Image face = body.transform.Find("Front").GetComponent<Image>();
+            CardArtBinder binder = face.gameObject.AddComponent<CardArtBinder>();
+            SetField(binder, "provider", new CardSpriteProvider(
+                new DeferredArtLoader()));
+            binder.Bind(face, "retirement-body-art");
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, outside: Zone(
+                    EntryCard("body", CardZone.Outside),
+                    EntryCard("raid", CardZone.Outside, 1))), Player(1)));
+
+            Assert.That(binder.IsLoading, Is.True);
+            Assert.That(body.activeInHierarchy, Is.True,
+                "A pending Raid Body binder must remain active with its hidden source root.");
+            Assert.That(FindPresented(fixture.PlayerOutside, "raid")
+                .GetComponent<CanvasGroup>().alpha, Is.Zero);
+            fixture.Presenter.GetComponent<UACombatAnimationController>()
+                .CancelAll();
+            Assert.That(body.activeSelf, Is.False,
+                "The retained Body must leave the preview after cancellation.");
+        }
+
+        [UnityTest]
+        public IEnumerator BlockDefeatPrecedesEntryDrawWithoutDuplicateRetirement()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1), "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(EntryCard("attacker", CardZone.FrontLine)),
+                    hand: Zone(EntryCard("entering", CardZone.Hand)),
+                    deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>())),
+                Player(1, front: Zone(EntryCard("blocker", CardZone.FrontLine, owner: 1))),
+                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("attacker", CardZone.FrontLine),
+                        EntryCard("entering", CardZone.FrontLine, 1)),
+                    hand: Zone(EntryCard("drawn", CardZone.Hand)),
+                    deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>())),
+                Player(1, outside: Zone(EntryCard("blocker", CardZone.Outside, owner: 1))),
+                effectSession: DrawEffect("latest"), attackStep: AttackStep.AttackEnd));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current").Cues
+                .Select(item => item.Cue.Type), Is.EqualTo(new[] { UACombatAnimationCueType.Block }));
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller, "queue")
+                .Single().Cues.Select(item => item.Cue.Type), Is.EqualTo(new[]
+                { UACombatAnimationCueType.Entry, UACombatAnimationCueType.Draw }));
+            CanvasGroup outside = FindPresented(fixture.OpponentOutside, "blocker").GetComponent<CanvasGroup>();
+            Assert.That(outside.alpha, Is.Zero);
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishRetirementQueue(controller);
+            Assert.That(outside.alpha, Is.EqualTo(1f));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementMissingSourceStillDefersPanelForFullDuration()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            ApplyRetirementBefore(fixture);
+            GameObject source = GetField<Dictionary<string, GameObject>>(fixture.Presenter, "visuals")["instance:retiring"];
+            UnityEngine.Object.DestroyImmediate(source);
+            fixture.Presenter.ApplySnapshot(RetirementAfter(2, "latest"));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current").Cues.Single().Proxies, Is.Empty);
+            yield return new WaitForSecondsRealtime(0.9f);
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishEntryQueue(controller);
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator MultipleOpponentRetirementsKeepLoadingNonTopSourceAlive()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1, front: Zone(
+                EntryCard("cold", CardZone.FrontLine, owner: 1),
+                EntryCard("top", CardZone.FrontLine, 1, 1)))));
+            GameObject source = FindPresented(fixture.OpponentFront, "cold").gameObject;
+            Image face = source.transform.Find("Front").GetComponent<Image>();
+            var loader = new DeferredArtLoader();
+            CardArtBinder binder = face.gameObject.AddComponent<CardArtBinder>();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            binder.Bind(face, "retirement-cold-art");
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite loaded = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1, outside: Zone(
+                EntryCard("cold", CardZone.Outside, owner: 1),
+                EntryCard("top", CardZone.Outside, 1, 1)))));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatVisualProxy proxy = GetField<UACombatPreparedSequence>(controller, "current")
+                .Cues.First().Proxies.Single();
+            Assert.That(proxy.SourceImage, Is.SameAs(face));
+            Assert.That(source.activeInHierarchy, Is.True, "Reconciliation must retain the pending art source.");
+            Assert.That(binder.IsLoading, Is.True);
+            Assert.That(source.GetComponent<CanvasGroup>().alpha, Is.Zero);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+            loader.Succeed("retirement-cold-art", loaded);
+            for (int frame = 0; frame < 30 && !proxy.Rect.gameObject.activeSelf; frame++)
+                yield return null;
+            Assert.That(proxy.Image.sprite, Is.SameAs(loaded));
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(source.activeSelf, Is.False, "A completed non-top source must leave the board.");
+            yield return FinishEntryQueue(controller);
+        }
+
+        [Test]
+        public void InitialSameRevisionAndRecoverySnapshotsDoNotReplayRetirement()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            fixture.Presenter.ApplySnapshot(RetirementAfter(1, null));
+            fixture.Presenter.ApplySnapshot(RetirementAfter(1, null));
+            fixture.Presenter.ApplyRecoverySnapshot(RetirementAfter(2, null));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.False);
+            ApplyRetirementBefore(fixture, 3);
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(RetirementAfter(4, null));
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator OldRetirementCallbacksCannotRevealNewOwner() => CheckRetirementOwnership(false);
+
+        [UnityTest]
+        public IEnumerator RetirementCompletionWithoutCueCallbackReleasesOwnedVisual() => CheckRetirementOwnership(true);
+
+        private IEnumerator CheckRetirementOwnership(bool skipLatestCue)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            ApplyRetirementBefore(fixture);
+            fixture.Presenter.ApplySnapshot(RetirementAfter(2, "stale"));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatPreparedSequence old = GetField<UACombatPreparedSequence>(controller, "current");
+            Action oldCompletion = old.Completion;
+            Action oldCancellation = old.Cancellation;
+            Action<UACombatAnimationCue> oldCue = old.CueCompletion;
+            CanvasGroup group = FindPresented(fixture.PlayerOutside, "retiring").GetComponent<CanvasGroup>();
+            ApplyRetirementBefore(fixture, 3);
+            fixture.Presenter.ApplySnapshot(RetirementAfter(4, "latest"));
+            UACombatPreparedSequence latest = GetField<Queue<UACombatPreparedSequence>>(controller, "queue").Last();
+            CanvasGroup clone = latest.Cues.Single().Proxies.Single().Rect
+                .Find("Retirement Stack").GetComponent<CanvasGroup>();
+            Assert.That(clone.alpha, Is.EqualTo(1f),
+                "A new retirement proxy must not inherit the old owner's hidden alpha.");
+            if (skipLatestCue)
+                latest.CueCompletion = null;
+            oldCue(old.Cues.Single().Cue);
+            oldCompletion();
+            oldCancellation();
+            Assert.That(group.alpha, Is.Zero);
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter, "deferredRetirementSequence"), Is.SameAs(latest));
+            Assert.That(panel.IsOpen, Is.False);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(group.alpha, Is.Zero);
+            yield return FinishEntryQueue(controller);
+            Assert.That(group.alpha, Is.EqualTo(1f));
+            Assert.That(panel.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest] public IEnumerator CancelAllRestoresRetirement() => CheckRetirementLifecycle("cancel");
+        [UnityTest] public IEnumerator PresenterDisableRestoresRetirement() => CheckRetirementLifecycle("disable");
+        [UnityTest] public IEnumerator ControllerDisableRestoresRetirement() => CheckRetirementLifecycle("controller-disable");
+        [UnityTest] public IEnumerator BeginRecoveryRestoresRetirement() => CheckRetirementLifecycle("recovery");
+        [UnityTest] public IEnumerator RecoverySnapshotRestoresRetirement() => CheckRetirementLifecycle("recovery-snapshot");
+        [UnityTest] public IEnumerator NewMatchRestoresRetirementBeforeDestroyingVisuals() => CheckRetirementLifecycle("match");
+        [UnityTest] public IEnumerator DestroyRestoresRetirement() => CheckRetirementLifecycle("destroy");
+
+        private IEnumerator CheckRetirementLifecycle(string action)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            ApplyRetirementBefore(fixture);
+            fixture.Presenter.ApplySnapshot(RetirementAfter(2, "stale"));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True);
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Action complete = sequence.Completion;
+            Action cancel = sequence.Cancellation;
+            CanvasGroup group = FindPresented(fixture.PlayerOutside, "retiring").GetComponent<CanvasGroup>();
+            Assert.That(group.alpha, Is.Zero);
+            fixture.Presenter.ApplySnapshot(RetirementAfter(3, "latest"));
+            bool restoredBeforeDestroy = false;
+            if (action == "match")
+            {
+                sequence.Cancellation = () =>
+                {
+                    cancel();
+                    Assert.That(group.alpha, Is.EqualTo(1f));
+                    Assert.That(group.blocksRaycasts, Is.True);
+                    Assert.That(group.interactable, Is.True);
+                    restoredBeforeDestroy = true;
+                };
+                fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1), matchId: "new-retirement-match"));
+            }
+            else if (action == "cancel") controller.CancelAll();
+            else if (action == "disable") fixture.Presenter.enabled = false;
+            else if (action == "controller-disable") controller.enabled = false;
+            else if (action == "recovery") fixture.Presenter.BeginRecovery();
+            else if (action == "recovery-snapshot") fixture.Presenter.ApplyRecoverySnapshot(RetirementAfter(3, "latest"));
+            else UnityEngine.Object.Destroy(fixture.Presenter);
+            if (action == "destroy") yield return null;
+            if (action == "match") Assert.That(restoredBeforeDestroy, Is.True);
+            else
+            {
+                Assert.That(group.alpha, Is.EqualTo(1f));
+                Assert.That(group.blocksRaycasts, Is.EqualTo(action != "recovery-snapshot"));
+                Assert.That(group.interactable, Is.EqualTo(action != "recovery-snapshot"));
+            }
+            Assert.That(GetField<UACombatPreparedSequence>(fixture.Presenter, "deferredRetirementSequence"), Is.Null);
+            Assert.That(GetField<Dictionary<CanvasGroup, UACombatPreparedSequence>>(fixture.Presenter, "retirementVisualOwners"), Is.Empty);
+            complete();
+            cancel();
+            if (action == "disable" || action == "recovery" || action == "match" || action == "destroy")
+                Assert.That(panel.OpenCount, Is.Zero);
+            yield return null;
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            if (action == "disable") fixture.Presenter.enabled = true;
+            if (action == "recovery") fixture.Presenter.ApplyRecoverySnapshot(RetirementAfter(3, "latest"));
+            if (action == "match" || action == "destroy") Assert.That(panel.OpenCount, Is.Zero);
+            else
+            {
+                Assert.That(panel.Request.SessionId, Is.EqualTo("latest"));
+                Assert.That(panel.OpenCount, Is.EqualTo(1));
+            }
+        }
+
+        private static IEnumerator FinishRetirementQueue(UACombatAnimationController controller)
+        {
+            float deadline = Time.realtimeSinceStartup + 7f;
+            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(controller.IsPlaying, Is.False, "Retirement queue exceeded the 7 second deadline.");
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+        }
+
+        private static void ApplyRetirementBefore(PresenterFixture fixture, long revision = 1) =>
+            fixture.Presenter.ApplySnapshot(Snapshot(revision,
+                Player(0, front: Zone(EntryCard("retiring", CardZone.FrontLine))), Player(1)));
+
+        private static PlayerSnapshot RetirementAfter(long revision, string session) =>
+            Snapshot(revision, Player(0, outside: Zone(EntryCard("retiring", CardZone.Outside))), Player(1),
+                effectSession: session == null ? null : DrawEffect(session));
+
         private PresenterFixture CreateEntryPresenterFixture()
         {
             PresenterFixture fixture = CreateDrawPresenterFixture();

@@ -501,6 +501,164 @@ namespace FYP.UA.Networking.Tests
                 new PlayerId(0)), Is.Empty);
         }
 
+        [Test]
+        public void RetirementPlannerOrdersLocalThenOpponentFrontThenEnergyByOldSlot()
+        {
+            PlayerSnapshot before = EntrySnapshot(10,
+                EntryPlayer(0,
+                    front: EntryZone(
+                        EntryCard("remote-front-2", 0, CardZone.FrontLine, 2),
+                        EntryCard("remote-front-0", 0, CardZone.FrontLine, 0))),
+                EntryPlayer(1,
+                    front: EntryZone(
+                        EntryCard("local-front-3", 1, CardZone.FrontLine, 3),
+                        EntryCard("local-front-1", 1, CardZone.FrontLine, 1)),
+                    energy: EntryZone(
+                        EntryCard("local-energy-0", 1, CardZone.EnergyLine, 0))));
+            PlayerSnapshot after = EntrySnapshot(11,
+                EntryPlayer(0, outside: EntryZone(
+                    EntryCard("remote-front-0", 0, CardZone.Outside, 0),
+                    EntryCard("remote-front-2", 0, CardZone.Outside, 1))),
+                EntryPlayer(1, outside: EntryZone(
+                    EntryCard("local-front-1", 1, CardZone.Outside, 0),
+                    EntryCard("local-front-3", 1, CardZone.Outside, 1),
+                    EntryCard("local-energy-0", 1, CardZone.Outside, 2))));
+
+            UACombatAnimationCue[] cues = UARetirementAnimationPlanner.Build(
+                before, after, new PlayerId(1)).ToArray();
+
+            Assert.That(cues.Select(cue => cue.DestinationKey), Is.EqualTo(new[]
+            {
+                "instance:local-front-1", "instance:local-front-3",
+                "instance:local-energy-0",
+                "instance:remote-front-0", "instance:remote-front-2"
+            }));
+            Assert.That(cues.Select(cue => cue.RetirementSourceZone), Is.EqualTo(new[]
+            {
+                CardZone.FrontLine, CardZone.FrontLine, CardZone.EnergyLine,
+                CardZone.FrontLine, CardZone.FrontLine
+            }));
+            Assert.That(cues.Select(cue => cue.RetirementSourceSlot),
+                Is.EqualTo(new[] { 1, 3, 0, 0, 2 }));
+            Assert.That(cues.All(cue =>
+                cue.Type == UACombatAnimationCueType.Retirement &&
+                cue.AttackingPlayer == cue.DefendingPlayer), Is.True);
+            Assert.That(cues.Select(cue => cue.AttackingPlayer.Value),
+                Is.EqualTo(new[] { 1, 1, 1, 0, 0 }));
+        }
+
+        [Test]
+        public void RetirementPlannerTreatsRaidStackAsOneCueAndFiltersBlockDefeat()
+        {
+            CardSnapshot raid = EntryCard("raid", 0, CardZone.FrontLine, 0,
+                new[] { EntryLayer("body", 0), EntryLayer("raid", 0) });
+            CardSnapshot blocker = EntryCard("blocker", 1, CardZone.FrontLine, 1);
+            PlayerSnapshot before = EntrySnapshot(20,
+                EntryPlayer(0, front: EntryZone(raid)),
+                EntryPlayer(1, front: EntryZone(blocker)));
+            PlayerSnapshot after = EntrySnapshot(21,
+                EntryPlayer(0, outside: EntryZone(
+                    EntryCard("raid", 0, CardZone.Outside, 0),
+                    EntryCard("body", 0, CardZone.Outside, 1))),
+                EntryPlayer(1, outside: EntryZone(
+                    EntryCard("blocker", 1, CardZone.Outside, 0))));
+
+            UACombatAnimationCue cue = UARetirementAnimationPlanner.Build(
+                before, after, new PlayerId(0),
+                new[] { "instance:blocker" }).Single();
+
+            Assert.That(cue.SourceKeys, Is.EqualTo(new[] { "instance:raid" }));
+            Assert.That(cue.DestinationKey, Is.EqualTo("instance:raid"));
+        }
+
+        [Test]
+        public void RetirementPlannerBreaksEqualSlotTiesByOrdinalInstanceId()
+        {
+            PlayerSnapshot before = EntrySnapshot(1,
+                EntryPlayer(0, front: EntryZone(
+                    EntryCard("b", 0, CardZone.FrontLine, 1),
+                    EntryCard("a", 0, CardZone.FrontLine, 1))), EntryPlayer(1));
+            PlayerSnapshot after = EntrySnapshot(2,
+                EntryPlayer(0, outside: EntryZone(
+                    EntryCard("b", 0, CardZone.Outside, 0),
+                    EntryCard("a", 0, CardZone.Outside, 1))), EntryPlayer(1));
+
+            Assert.That(UARetirementAnimationPlanner.Build(before, after,
+                new PlayerId(0)).Select(cue => cue.DestinationKey),
+                Is.EqualTo(new[] { "instance:a", "instance:b" }));
+        }
+
+        [TestCase("front-removed")]
+        [TestCase("energy-removed")]
+        [TestCase("hand")]
+        [TestCase("deck")]
+        [TestCase("missing")]
+        [TestCase("slot")]
+        [TestCase("board-zone")]
+        [TestCase("non-character")]
+        [TestCase("already-outside")]
+        [TestCase("blank-instance")]
+        [TestCase("null-previous")]
+        [TestCase("null-current")]
+        [TestCase("different-match")]
+        [TestCase("same-revision")]
+        [TestCase("old-revision")]
+        public void RetirementPlannerIgnoresNonRetirementTransitions(string scenario)
+        {
+            string id = scenario == "blank-instance" ? " " : "retiring";
+            CardZone source = scenario == "energy-removed"
+                ? CardZone.EnergyLine : CardZone.FrontLine;
+            CardSnapshot card = EntryCard(id, 0, source, 0,
+                printedBP: scenario == "non-character" ? (int?)null : 4000);
+            PlayerStateSnapshot old = source == CardZone.FrontLine
+                ? EntryPlayer(0, front: EntryZone(card))
+                : EntryPlayer(0, energy: EntryZone(card));
+            PlayerStateSnapshot next = EntryPlayer(0,
+                outside: EntryZone(EntryCard(id, 0, CardZone.Outside, 0)));
+            switch (scenario)
+            {
+                case "front-removed":
+                case "energy-removed":
+                    next = EntryPlayer(0, removed: EntryZone(
+                        EntryCard(id, 0, CardZone.Removed, 0)));
+                    break;
+                case "hand":
+                    next = EntryPlayer(0, hand: EntryZone(
+                        EntryCard(id, 0, CardZone.Hand, 0)));
+                    break;
+                case "deck":
+                    next = new PlayerStateSnapshot(new PlayerId(0), 3, 3, 0, 1,
+                        EntryZone(EntryCard(id, 0, CardZone.Deck, 0)),
+                        EmptyZone(), EmptyZone(), EmptyZone(), EmptyZone(),
+                        EmptyZone(), EmptyZone(), EmptyZone());
+                    break;
+                case "missing":
+                    next = EntryPlayer(0);
+                    break;
+                case "slot":
+                    next = EntryPlayer(0, front: EntryZone(
+                        EntryCard(id, 0, CardZone.FrontLine, 2)));
+                    break;
+                case "board-zone":
+                    next = EntryPlayer(0, energy: EntryZone(
+                        EntryCard(id, 0, CardZone.EnergyLine, 0)));
+                    break;
+                case "already-outside":
+                    old = next;
+                    break;
+            }
+            PlayerSnapshot before = scenario == "null-previous" ? null
+                : EntrySnapshot(2, old, EntryPlayer(1));
+            long revision = scenario == "same-revision" ? 2
+                : scenario == "old-revision" ? 1 : 3;
+            PlayerSnapshot after = scenario == "null-current" ? null
+                : EntrySnapshot(revision, next, EntryPlayer(1),
+                    scenario == "different-match" ? "other-match" : "entry-animation-test");
+
+            Assert.That(UARetirementAnimationPlanner.Build(before, after,
+                new PlayerId(0)), Is.Empty);
+        }
+
         [TestCase(UACombatAnimationCueType.Attack)]
         [TestCase(UACombatAnimationCueType.Block)]
         public void RaidCombatProxyUsesTopCardFace(object cueTypeValue)

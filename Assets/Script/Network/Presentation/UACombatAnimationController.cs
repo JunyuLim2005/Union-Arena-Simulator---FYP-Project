@@ -15,7 +15,8 @@ internal enum UACombatAnimationCueType
     Block,
     LifeDamage,
     Draw,
-    Entry
+    Entry,
+    Retirement
 }
 internal sealed class UACombatAnimationCue
 {
@@ -27,7 +28,9 @@ internal sealed class UACombatAnimationCue
         string defeatedKey = null,
         string destinationKey = null,
         bool revealDestinationFace = false,
-        CardZone? entrySourceZone = null)
+        CardZone? entrySourceZone = null,
+        CardZone? retirementSourceZone = null,
+        int retirementSourceSlot = -1)
     {
         Type = type;
         AttackingPlayer = attackingPlayer;
@@ -40,6 +43,8 @@ internal sealed class UACombatAnimationCue
         DestinationKey = destinationKey;
         RevealDestinationFace = revealDestinationFace;
         EntrySourceZone = entrySourceZone;
+        RetirementSourceZone = retirementSourceZone;
+        RetirementSourceSlot = retirementSourceSlot;
     }
 
     internal UACombatAnimationCueType Type { get; }
@@ -57,6 +62,10 @@ internal sealed class UACombatAnimationCue
     internal bool RevealDestinationFace { get; }
 
     internal CardZone? EntrySourceZone { get; }
+
+    internal CardZone? RetirementSourceZone { get; }
+
+    internal int RetirementSourceSlot { get; }
 }
 
 internal static class UACombatAnimationPlanner

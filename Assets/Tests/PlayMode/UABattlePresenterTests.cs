@@ -3127,37 +3127,61 @@ namespace FYP.UA.Networking.Tests
             Assert.That(top.alpha, Is.EqualTo(1f));
         }
 
-        [Test]
-        public void RaidRetirementKeepsNonTopBodyBinderActive()
+        [UnityTest]
+        public IEnumerator OpponentRaidRetirementWaitsForNonTopBodyArt()
         {
             PresenterFixture fixture = CreateEntryPresenterFixture();
-            CardSnapshot raid = Card("raid", "DEF/raid", null, 0,
+            CardSnapshot raid = Card("raid", "DEF/raid", null, 1,
                 CardZone.FrontLine, 0,
-                raid: new[] { Layer("body", "DEF/body", null, 0) },
+                raid: new[] { Layer("body", "DEF/body", null, 1) },
                 printedBP: 4000);
             fixture.Presenter.ApplySnapshot(Snapshot(1,
-                Player(0, front: Zone(raid)), Player(1)));
-            GameObject body = FindPresented(fixture.PlayerFront, "body").gameObject;
+                Player(0), Player(1, front: Zone(raid))));
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite topSprite = Track(Sprite.Create(texture,
+                new Rect(0, 0, 2, 2), Vector2.one));
+            Sprite bodySprite = Track(Sprite.Create(texture,
+                new Rect(0, 0, 2, 2), Vector2.zero));
+            FindPresented(fixture.OpponentFront, "raid").Find("Front")
+                .GetComponent<Image>().sprite = topSprite;
+            GameObject body = FindPresented(fixture.OpponentFront, "body").gameObject;
             Image face = body.transform.Find("Front").GetComponent<Image>();
             CardArtBinder binder = face.gameObject.AddComponent<CardArtBinder>();
+            var loader = new DeferredArtLoader();
             SetField(binder, "provider", new CardSpriteProvider(
-                new DeferredArtLoader()));
+                loader));
             binder.Bind(face, "retirement-body-art");
 
             fixture.Presenter.ApplySnapshot(Snapshot(2,
-                Player(0, outside: Zone(
-                    EntryCard("body", CardZone.Outside),
-                    EntryCard("raid", CardZone.Outside, 1))), Player(1)));
+                Player(0), Player(1, outside: Zone(
+                    EntryCard("body", CardZone.Outside, owner: 1),
+                    EntryCard("raid", CardZone.Outside, 1, 1)))));
 
             Assert.That(binder.IsLoading, Is.True);
             Assert.That(body.activeInHierarchy, Is.True,
                 "A pending Raid Body binder must remain active with its hidden source root.");
-            Assert.That(FindPresented(fixture.PlayerOutside, "raid")
+            Assert.That(FindPresented(fixture.OpponentOutside, "raid")
                 .GetComponent<CanvasGroup>().alpha, Is.Zero);
-            fixture.Presenter.GetComponent<UACombatAnimationController>()
-                .CancelAll();
+            UACombatAnimationController controller = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatVisualProxy proxy = GetField<UACombatPreparedSequence>(
+                controller, "current").Cues.Single().Proxies.Single();
+            Vector2 start = proxy.Rect.anchoredPosition;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(proxy.Rect.anchoredPosition, Is.EqualTo(start));
+            Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+            loader.Succeed("retirement-body-art", bodySprite);
+            for (int frame = 0; frame < 30 &&
+                 !proxy.Rect.gameObject.activeSelf; frame++)
+                yield return null;
+            Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+            Assert.That(proxy.Rect.Find("Retirement Stack/RaidLayers/body/Front")
+                .GetComponent<Image>().sprite, Is.SameAs(bodySprite));
+            Assert.That(proxy.Rect.Find("Retirement Stack/Front")
+                .GetComponent<Image>().sprite, Is.SameAs(topSprite));
+            yield return FinishEntryQueue(controller);
             Assert.That(body.activeSelf, Is.False,
-                "The retained Body must leave the preview after cancellation.");
+                "The retained Body must leave the preview after its cue.");
         }
 
         [UnityTest]

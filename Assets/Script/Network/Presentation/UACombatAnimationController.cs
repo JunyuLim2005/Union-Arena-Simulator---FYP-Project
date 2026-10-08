@@ -296,7 +296,8 @@ internal sealed class UACombatPreparedCue
 internal sealed class UACombatVisualProxy
 {
     internal UACombatVisualProxy(string key, RectTransform rect,
-        Image image, CanvasGroup group, RectTransform sourceRect, Image sourceImage)
+        Image image, CanvasGroup group, RectTransform sourceRect, Image sourceImage,
+        IReadOnlyList<(Image Source, Image Clone)> stackImages = null)
     {
         Key = key;
         Rect = rect;
@@ -304,6 +305,7 @@ internal sealed class UACombatVisualProxy
         Group = group;
         SourceRect = sourceRect;
         SourceImage = sourceImage;
+        StackImages = stackImages ?? Array.Empty<(Image Source, Image Clone)>();
     }
 
     internal string Key { get; }
@@ -317,6 +319,8 @@ internal sealed class UACombatVisualProxy
     internal RectTransform SourceRect { get; }
 
     internal Image SourceImage { get; }
+
+    internal IReadOnlyList<(Image Source, Image Clone)> StackImages { get; }
 }
 
 public sealed class UACombatAnimationController : MonoBehaviour
@@ -566,12 +570,19 @@ public sealed class UACombatAnimationController : MonoBehaviour
             yield break;
         }
 
-        CardArtBinder art = proxy.SourceImage == null
-            ? null : proxy.SourceImage.GetComponent<CardArtBinder>();
-        while (art != null && art.IsLoading)
-            yield return null;
-        if (proxy.SourceImage != null && proxy.Image != null)
-            proxy.Image.sprite = proxy.SourceImage.sprite;
+        foreach ((Image source, Image _) in proxy.StackImages)
+        {
+            CardArtBinder art = source == null
+                ? null : source.GetComponent<CardArtBinder>();
+            while (source != null && source.gameObject.activeInHierarchy &&
+                   art != null && art.IsLoading)
+                yield return null;
+        }
+        foreach ((Image source, Image clone) in proxy.StackImages)
+        {
+            if (source != null && clone != null)
+                clone.sprite = source.sprite;
+        }
 
         Vector2 start = proxy.Rect.anchoredPosition;
         Vector3 scale = proxy.Rect.localScale;
@@ -1053,6 +1064,15 @@ public sealed class UACombatAnimationController : MonoBehaviour
         rect.localScale = DivideScale(sourceRect.lossyScale, overlay.lossyScale);
         GameObject clone = Instantiate(visual, rect, false);
         clone.name = "Retirement Stack";
+        Transform raidLayers = visual.transform.Find("RaidLayers");
+        IReadOnlyList<(Image Source, Image Clone)> stackImages = visual
+            .GetComponentsInChildren<Image>(true)
+            .Zip(clone.GetComponentsInChildren<Image>(true),
+                (source, copy) => (Source: source, Clone: copy))
+            .Where(pair => pair.Source.gameObject.activeInHierarchy &&
+                (pair.Source == sourceImage || raidLayers != null &&
+                 pair.Source.transform.IsChildOf(raidLayers)))
+            .ToArray();
         var cloneRect = (RectTransform)clone.transform;
         cloneRect.anchorMin = cloneRect.anchorMax = sourceRect.pivot;
         cloneRect.sizeDelta = sourceRect.rect.size;
@@ -1076,7 +1096,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
         CanvasGroup group = wrapper.GetComponent<CanvasGroup>();
         wrapper.SetActive(false);
         liveProxies.Add(wrapper);
-        return new UACombatVisualProxy(key, rect, image, group, sourceRect, sourceImage);
+        return new UACombatVisualProxy(key, rect, image, group, sourceRect,
+            sourceImage, stackImages);
     }
 
     private UACombatVisualProxy CreateProxy(string key, GameObject visual)

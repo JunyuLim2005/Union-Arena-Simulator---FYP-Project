@@ -266,6 +266,57 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator RetirementRaidWaitsForLoadingBodyAndCopiesFinalSprite()
+        {
+            var f = new EntryControllerFixture();
+            var pending = new CancellationTokenSource();
+            Sprite bodyFace = Sprite.Create(f.Face.texture,
+                new Rect(0, 0, 2, 2), Vector2.one);
+            try
+            {
+                var layers = new GameObject("RaidLayers", typeof(RectTransform));
+                layers.transform.SetParent(f.Target, false);
+                var body = new GameObject("body", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image));
+                body.transform.SetParent(layers.transform, false);
+                Image sourceBody = body.GetComponent<Image>();
+                sourceBody.sprite = null;
+                CardArtBinder binder = body.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:raid", 1) },
+                    _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Image clonedTop = proxy.Rect.Find("Retirement Stack")
+                    .GetComponent<Image>();
+                Image clonedBody = proxy.Rect.Find("Retirement Stack/RaidLayers/body")
+                    .GetComponent<Image>();
+                Vector2 start = proxy.Rect.anchoredPosition;
+                f.Controller.Enqueue(sequence);
+
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(proxy.Rect.anchoredPosition, Is.EqualTo(start));
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.False,
+                    "A ready top card must not start moving before its Raid Body art loads.");
+                sourceBody.sprite = bodyFace;
+                SetField(binder, "bindCancellation", null);
+                yield return null;
+                yield return null;
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+                Assert.That(clonedBody.sprite, Is.SameAs(bodyFace));
+                Assert.That(clonedTop.sprite, Is.SameAs(f.Face));
+                f.Controller.CancelAll();
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally
+            {
+                f.Dispose();
+                pending.Dispose();
+                UnityEngine.Object.DestroyImmediate(bodyFace);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RetirementWaitsForPublicArtAndCopiesFinalSprite()
         {
             var f = new EntryControllerFixture();

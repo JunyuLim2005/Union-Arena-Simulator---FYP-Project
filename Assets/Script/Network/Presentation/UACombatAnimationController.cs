@@ -341,6 +341,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private const float EntrySettleDuration = 0.33f;
     private const float EntryHoldDuration = 0.15f;
     private const float EntryTotalDuration = 1.20f;
+    private const float RetirementLiftDuration = 0.25f;
+    private const float RetirementFlashDuration = 0.25f;
+    private const float RetirementFlightDuration = 0.70f;
+    private const float RetirementTotalDuration = RetirementLiftDuration +
+        RetirementFlashDuration + RetirementFlightDuration;
 
     private readonly Queue<UACombatPreparedSequence> queue = new();
     private readonly HashSet<GameObject> liveProxies = new();
@@ -406,7 +411,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     Debug.LogWarning($"[UACombatAnimation] Missing visual " +
                         $"for {cue.Type} key '{key}'.");
                 }
-                UACombatVisualProxy proxy = CreateProxy(key, visual);
+                UACombatVisualProxy proxy = cue.Type == UACombatAnimationCueType.Retirement
+                    ? CreateStackProxy(key, visual) : CreateProxy(key, visual);
                 if (proxy != null)
                     proxies.Add(proxy);
                 else if (visual != null)
@@ -421,7 +427,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 cue.Type == UACombatAnimationCueType.Block ||
                 cue.Type == UACombatAnimationCueType.LifeDamage ||
                 cue.Type == UACombatAnimationCueType.Draw ||
-                cue.Type == UACombatAnimationCueType.Entry)
+                cue.Type == UACombatAnimationCueType.Entry ||
+                cue.Type == UACombatAnimationCueType.Retirement)
             {
                 prepared.Add(new UACombatPreparedCue(cue, proxies));
             }
@@ -529,6 +536,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     case UACombatAnimationCueType.Entry:
                         yield return PlayEntry(cue);
                         break;
+                    case UACombatAnimationCueType.Retirement:
+                        yield return PlayRetirement(cue);
+                        break;
                 }
                 current.CueCompletion?.Invoke(cue.Cue);
             }
@@ -541,6 +551,65 @@ public sealed class UACombatAnimationController : MonoBehaviour
         }
 
         runner = null;
+    }
+
+    private IEnumerator PlayRetirement(UACombatPreparedCue prepared)
+    {
+        UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault();
+        Vector2 outside = OutsidePosition(prepared.Cue.AttackingPlayer);
+        var color = new Color(0.82f, 0.38f, 1f, 1f);
+        if (proxy?.Rect == null)
+        {
+            StartCoroutine(Flash(outside, color));
+            StartCoroutine(Popup("RETIRE!", outside, color, RetirementTotalDuration));
+            yield return Animate(RetirementTotalDuration, _ => { });
+            yield break;
+        }
+
+        CardArtBinder art = proxy.SourceImage == null
+            ? null : proxy.SourceImage.GetComponent<CardArtBinder>();
+        while (art != null && art.IsLoading)
+            yield return null;
+        if (proxy.SourceImage != null && proxy.Image != null)
+            proxy.Image.sprite = proxy.SourceImage.sprite;
+
+        Vector2 start = proxy.Rect.anchoredPosition;
+        Vector3 scale = proxy.Rect.localScale;
+        float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat ? 1f : -1f;
+        Vector2 lifted = start + Vector2.up * (24f * direction);
+        proxy.Rect.gameObject.SetActive(true);
+        yield return Animate(RetirementLiftDuration, t =>
+        {
+            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 6f;
+            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(start, lifted, EaseOut(t)) +
+                Vector2.right * shake;
+            proxy.Rect.localScale = Vector3.LerpUnclamped(scale, scale * 1.08f, t);
+        });
+        StartCoroutine(Flash(lifted, color));
+        StartCoroutine(Popup("RETIRE!", lifted, color));
+        yield return Animate(RetirementFlashDuration, _ =>
+            proxy.Rect.anchoredPosition = lifted);
+        yield return Animate(RetirementFlightDuration, t =>
+        {
+            Vector2 linear = Vector2.LerpUnclamped(lifted, outside, EaseOut(t));
+            proxy.Rect.anchoredPosition = linear + Vector2.up *
+                (Mathf.Sin(t * Mathf.PI) * 70f);
+            proxy.Rect.localScale = Vector3.LerpUnclamped(scale * 1.08f, scale * 0.42f, t);
+            proxy.Group.alpha = 1f - Mathf.Clamp01((t - 0.55f) / 0.45f);
+        });
+        proxy.Rect.gameObject.SetActive(false);
+    }
+
+    private Vector2 OutsidePosition(PlayerId owner)
+    {
+        bool local = owner.Value == localPlayerSeat;
+        Transform anchor = local ? playerOutside : opponentOutside;
+        if (anchor is RectTransform rect)
+            return overlay.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+        if (anchor != null)
+            return overlay.InverseTransformPoint(anchor.position);
+        return new Vector2(overlay.rect.xMin * 0.72f,
+            (local ? overlay.rect.yMin : overlay.rect.yMax) * 0.72f);
     }
 
     private IEnumerator PlayEntry(UACombatPreparedCue prepared)
@@ -815,13 +884,19 @@ public sealed class UACombatAnimationController : MonoBehaviour
         {
             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
-            Vector2 exit = defeatedStart + new Vector2(
-                horizontal * 220f, 70f);
+            PlayerId defeatedOwner = defeated == attacker
+                ? prepared.Cue.AttackingPlayer : prepared.Cue.DefendingPlayer;
+            Vector2 exit = OutsidePosition(defeatedOwner);
+            Vector3 defeatedScale = defeated == attacker ? attackerScale : blockerScale;
+            StartCoroutine(Flash(defeatedStart, new Color(0.82f, 0.38f, 1f, 1f)));
             yield return Animate(BlockResultDuration, t =>
             {
                 float eased = EaseOut(t);
                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                    defeatedStart, exit, eased);
+                    defeatedStart, exit, eased) + Vector2.up *
+                    (Mathf.Sin(t * Mathf.PI) * 70f);
+                defeated.Rect.localScale = Vector3.LerpUnclamped(
+                    defeatedScale, defeatedScale * 0.42f, t);
                 blocker.Rect.rotation = blockerRestedRotation;
                 if (defeated != blocker)
                     defeated.Rect.localRotation = Quaternion.Euler(
@@ -849,19 +924,22 @@ public sealed class UACombatAnimationController : MonoBehaviour
         yield return Animate(BlockReturnDuration, t =>
         {
             float eased = EaseOut(t);
-            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
-                attackerReturn, attackerStart, eased);
+            if (defeated != attacker)
+            {
+                attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                    attackerReturn, attackerStart, eased);
+                attacker.Rect.localScale = Vector3.LerpUnclamped(
+                    attacker.Rect.localScale, attackerScale, t);
+            }
             if (defeated != blocker)
             {
                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
                     blockerReturn, blockerStart, eased);
                 blocker.Rect.rotation = Quaternion.SlerpUnclamped(
                     blockerRestedRotation, blockerFinalRotation, eased);
+                blocker.Rect.localScale = Vector3.LerpUnclamped(
+                    blocker.Rect.localScale, blockerScale, t);
             }
-            attacker.Rect.localScale = Vector3.LerpUnclamped(
-                attacker.Rect.localScale, attackerScale, t);
-            blocker.Rect.localScale = Vector3.LerpUnclamped(
-                blocker.Rect.localScale, blockerScale, t);
         });
         attacker.Rect.gameObject.SetActive(false);
         blocker.Rect.gameObject.SetActive(false);
@@ -937,6 +1015,49 @@ public sealed class UACombatAnimationController : MonoBehaviour
             .OrderByDescending(graphic =>
                 graphic is Image image && image.sprite != null)
             .FirstOrDefault();
+    }
+
+    private UACombatVisualProxy CreateStackProxy(string key, GameObject visual)
+    {
+        if (visual == null || visual.transform is not RectTransform sourceRect)
+            return null;
+        Image sourceImage = ResolveSourceGraphic(visual) as Image;
+        var wrapper = new GameObject("Combat Proxy " + key,
+            typeof(RectTransform), typeof(CanvasGroup));
+        wrapper.transform.SetParent(overlay, false);
+        RectTransform rect = wrapper.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = sourceRect.pivot;
+        rect.sizeDelta = sourceRect.rect.size;
+        rect.position = sourceRect.position;
+        rect.rotation = sourceRect.rotation;
+        rect.localScale = DivideScale(sourceRect.lossyScale, overlay.lossyScale);
+        GameObject clone = Instantiate(visual, rect, false);
+        clone.name = "Retirement Stack";
+        var cloneRect = (RectTransform)clone.transform;
+        cloneRect.anchorMin = cloneRect.anchorMax = sourceRect.pivot;
+        cloneRect.sizeDelta = sourceRect.rect.size;
+        cloneRect.anchoredPosition3D = Vector3.zero;
+        cloneRect.localRotation = Quaternion.identity;
+        cloneRect.localScale = Vector3.one;
+        foreach (MonoBehaviour behaviour in clone.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            // Graphics must keep rendering; only runtime/interaction behaviour is disabled.
+            if (behaviour is not Graphic)
+                behaviour.enabled = false;
+        }
+        foreach (Graphic graphic in clone.GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
+        foreach (CanvasGroup canvasGroup in wrapper.GetComponentsInChildren<CanvasGroup>(true))
+        {
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+        }
+        Image image = ResolveSourceGraphic(clone) as Image;
+        CanvasGroup group = wrapper.GetComponent<CanvasGroup>();
+        wrapper.SetActive(false);
+        liveProxies.Add(wrapper);
+        return new UACombatVisualProxy(key, rect, image, group, sourceRect, sourceImage);
     }
 
     private UACombatVisualProxy CreateProxy(string key, GameObject visual)

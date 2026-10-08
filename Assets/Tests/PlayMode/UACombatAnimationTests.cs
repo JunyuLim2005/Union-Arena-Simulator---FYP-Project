@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using NUnit.Framework;
 using TMPro;
@@ -14,6 +16,302 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UACombatAnimationTests
     {
+        [UnityTest]
+        public IEnumerator RetirementLiftsFlashesAndReachesLocalOutside() =>
+            CheckRetirementFlight(0, 0, true);
+
+        [UnityTest]
+        public IEnumerator RetirementReachesOpponentOutside() =>
+            CheckRetirementFlight(0, 1, true);
+
+        [UnityTest]
+        public IEnumerator RetirementUsesLocalOutsideWhenLocalSeatIsOne() =>
+            CheckRetirementFlight(1, 1, true);
+
+        [UnityTest]
+        public IEnumerator RetirementWithoutOutsideAnchorUsesTimedEdgeFlight() =>
+            CheckRetirementFlight(0, 0, false);
+
+        private static IEnumerator CheckRetirementFlight(int localSeat, int owner,
+            bool configureAnchors)
+        {
+            var f = new EntryControllerFixture(configureAnchors, localSeat);
+            try
+            {
+                f.Target.anchoredPosition = new Vector2(-140f, owner == localSeat ? -40f : 40f);
+                f.Anchors[owner == localSeat ? 2 : 3].pivot = Vector2.zero;
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:retiring", owner) }, _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Vector2 start = proxy.Rect.anchoredPosition;
+                Vector3 scale = proxy.Rect.localScale;
+                var overlay = (RectTransform)proxy.Rect.parent;
+                Vector2 outside = configureAnchors
+                    ? (Vector2)overlay.InverseTransformPoint(f.Anchors[owner == localSeat ? 2 : 3]
+                        .TransformPoint(f.Anchors[owner == localSeat ? 2 : 3].rect.center))
+                    : new Vector2(overlay.rect.xMin * 0.72f,
+                        (owner == localSeat ? overlay.rect.yMin : overlay.rect.yMax) * 0.72f);
+                int completed = 0;
+                float began = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed++);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.That(proxy.Rect != null, Is.True, "Retirement must retain its proxy while lifting.");
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+                Assert.That((proxy.Rect.anchoredPosition.y - start.y) *
+                    (owner == localSeat ? 1f : -1f), Is.GreaterThan(20f));
+                Assert.That(proxy.Rect.localScale.x, Is.GreaterThan(scale.x));
+                Assert.That(f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Any(label => label.text == "RETIRE!"), Is.True);
+                Vector2 lifted = proxy.Rect.anchoredPosition;
+                yield return new WaitForSecondsRealtime(0.35f);
+                Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, lifted), Is.GreaterThan(2f));
+                Assert.That(proxy.Rect.localScale.x, Is.LessThan(scale.x));
+                while (Time.realtimeSinceStartup - began < 1.12f)
+                    yield return null;
+                Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, outside),
+                    Is.LessThan(Vector2.Distance(start, outside) * 0.2f));
+                Assert.That(proxy.Group.alpha, Is.LessThan(0.4f));
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 2f)
+                    yield return null;
+                Assert.That(completed, Is.EqualTo(1));
+                Assert.That(Time.realtimeSinceStartup - began, Is.InRange(1.1f, 1.55f));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+                Assert.That(f.Target.anchoredPosition, Is.EqualTo(start));
+                Assert.That(f.Target.parent, Is.SameAs(f.Canvas.transform));
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementWithoutVisualShowsTimedOutsideFallback() =>
+            CheckRetirementFallback(true);
+
+        [UnityTest]
+        public IEnumerator RetirementWithoutVisualOrAnchorShowsTimedEdgeFallback() =>
+            CheckRetirementFallback(false);
+
+        private static IEnumerator CheckRetirementFallback(bool configureAnchors)
+        {
+            var f = new EntryControllerFixture(configureAnchors);
+            try
+            {
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:missing", 1) }, _ => null);
+                Assert.That(sequence, Is.Not.Null, "Missing visuals must retain Retirement cues.");
+                int completed = 0;
+                int cueCompleted = 0;
+                float began = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed++, onCueCompleted: _ => cueCompleted++);
+                TextMeshProUGUI label = f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Single(item => item.text == "RETIRE!");
+                var overlay = (RectTransform)label.rectTransform.parent;
+                Vector2 expected = configureAnchors
+                    ? (Vector2)overlay.InverseTransformPoint(f.Anchors[3].TransformPoint(f.Anchors[3].rect.center))
+                    : new Vector2(overlay.rect.xMin * 0.72f, overlay.rect.yMax * 0.72f);
+                Assert.That(Vector2.Distance(label.rectTransform.anchoredPosition, expected), Is.LessThan(0.01f));
+                Assert.That(f.Canvas.GetComponentsInChildren<Image>(true)
+                    .Any(image => image.name == "Combat Impact Flash"), Is.True);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.That(completed, Is.Zero);
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 2f)
+                    yield return null;
+                Assert.That(completed, Is.EqualTo(1));
+                Assert.That(cueCompleted, Is.EqualTo(1));
+                Assert.That(Time.realtimeSinceStartup - began, Is.InRange(1.1f, 1.55f));
+                yield return null;
+                Assert.That(label == null, Is.True);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementCuesPlaySequentiallyAndNotifyInOrder()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                string[] keys = { "instance:first", "instance:second" };
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    keys.Select(key => RetirementCue(key, 0)),
+                    key => key == keys[0] ? f.Target.gameObject : f.SecondTarget.gameObject);
+                var completedKeys = new List<string>();
+                int completed = 0;
+                float began = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed++,
+                    onCueCompleted: cue => completedKeys.Add(cue.DestinationKey));
+                yield return new WaitForSecondsRealtime(0.7f);
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect != null, Is.True);
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect.gameObject.activeSelf, Is.True);
+                Assert.That(sequence.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.False);
+                Assert.That(completedKeys, Is.Empty);
+                yield return new WaitForSecondsRealtime(0.75f);
+                Assert.That(completedKeys, Is.EqualTo(keys.Take(1)));
+                Assert.That(sequence.Cues[0].Proxies.Single().Rect.gameObject.activeSelf, Is.False);
+                Assert.That(sequence.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.True);
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 3f)
+                    yield return null;
+                Assert.That(completed, Is.EqualTo(1));
+                Assert.That(completedKeys, Is.EqualTo(keys));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementCancellationClearsProxiesAndNotifiesOnlyOnce()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:retiring", 0) }, _ => f.Target.gameObject);
+                int cancelled = 0;
+                int completed = 0;
+                f.Controller.Enqueue(sequence, () => completed++, () => cancelled++);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.That(f.Controller.IsPlaying, Is.True);
+                f.Controller.CancelAll();
+                f.Controller.CancelAll();
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+                Assert.That(cancelled, Is.EqualTo(1));
+                Assert.That(completed, Is.Zero);
+                yield return null;
+                Assert.That(f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true), Is.Empty);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [Test]
+        public void RetirementRaidCopiesWholeStackIntoOneNonInteractiveProxy()
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                var layers = new GameObject("RaidLayers", typeof(RectTransform));
+                layers.transform.SetParent(f.Target, false);
+                var body = new GameObject("body", typeof(RectTransform), typeof(CanvasRenderer),
+                    typeof(Image), typeof(CanvasGroup), typeof(Button));
+                body.transform.SetParent(layers.transform, false);
+                body.GetComponent<Image>().sprite = f.Face;
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:raid", 0) }, _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Assert.That(f.Controller.LiveProxyCount, Is.EqualTo(1));
+                Transform clone = proxy.Rect.Find("Retirement Stack");
+                Assert.That(clone, Is.Not.Null, "Retirement must copy the visual root, including RaidLayers.");
+                Assert.That(clone.Find("RaidLayers/body"), Is.Not.Null);
+                Assert.That(clone.GetComponentsInChildren<Image>(true).Length, Is.EqualTo(2));
+                Assert.That(proxy.Image, Is.SameAs(clone.GetComponent<Image>()));
+                Assert.That(proxy.SourceImage, Is.SameAs(f.Target.GetComponent<Image>()));
+                Assert.That(clone.GetComponentsInChildren<Image>(true).All(image => image.enabled && !image.raycastTarget), Is.True);
+                Assert.That(clone.GetComponentsInChildren<CanvasGroup>(true).All(group => !group.blocksRaycasts && !group.interactable), Is.True);
+                Assert.That(clone.GetComponentInChildren<Button>(true).enabled, Is.False);
+                Assert.That(f.Target.Find("RaidLayers/body"), Is.SameAs(body.transform));
+                Assert.That(f.Target.parent, Is.SameAs(f.Canvas.transform));
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementWaitsForPublicArtAndCopiesFinalSprite()
+        {
+            var f = new EntryControllerFixture();
+            var pending = new CancellationTokenSource();
+            try
+            {
+                Image source = f.Target.GetComponent<Image>();
+                source.sprite = null;
+                CardArtBinder binder = f.Target.gameObject.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:retiring", 0) }, _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                Vector2 start = proxy.Rect.anchoredPosition;
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(proxy.Rect != null, Is.True);
+                Assert.That(proxy.Rect.anchoredPosition, Is.EqualTo(start));
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+                source.sprite = f.Face;
+                SetField(binder, "bindCancellation", null);
+                yield return null;
+                yield return null;
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Face));
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+                float began = Time.realtimeSinceStartup;
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 2f)
+                    yield return null;
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); pending.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator DefeatedBlockerReachesOpponentOutsideDuringExistingResult() =>
+            CheckBlockOutside(false);
+
+        [UnityTest]
+        public IEnumerator DefeatedAttackerReachesLocalOutsideAndStaysThereDuringReturn() =>
+            CheckBlockOutside(true);
+
+        [UnityTest]
+        public IEnumerator SurvivingBlockPairReturnsToOriginalPositions() =>
+            CheckBlockOutside(null);
+
+        private static IEnumerator CheckBlockOutside(bool? attackerDefeated)
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                f.Target.anchoredPosition = new Vector2(-180f, -120f);
+                f.SecondTarget.anchoredPosition = new Vector2(180f, 120f);
+                string defeated = attackerDefeated.HasValue
+                    ? (attackerDefeated.Value ? "instance:attacker" : "instance:blocker") : null;
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" }, defeated);
+                UACombatPreparedSequence sequence = f.Controller.Prepare(new[] { cue },
+                    key => key == "instance:attacker" ? f.Target.gameObject : f.SecondTarget.gameObject);
+                var attacker = sequence.Cues.Single().Proxies[0];
+                var blocker = sequence.Cues.Single().Proxies[1];
+                Vector2 attackerStart = attacker.Rect.anchoredPosition;
+                Vector2 blockerStart = blocker.Rect.anchoredPosition;
+                float began = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence);
+                while (Time.realtimeSinceStartup - began < 2.82f)
+                    yield return null;
+                if (attackerDefeated.HasValue)
+                {
+                    UACombatVisualProxy loser = attackerDefeated.Value ? attacker : blocker;
+                    RectTransform anchor = f.Anchors[attackerDefeated.Value ? 2 : 3];
+                    Vector2 outside = loser.Rect.parent.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+                    Assert.That(Vector2.Distance(loser.Rect.anchoredPosition, outside), Is.LessThan(1f));
+                    Assert.That(loser.Rect.localScale.x, Is.EqualTo(0.42f).Within(0.01f));
+                    Assert.That(loser.Group.alpha, Is.Zero);
+                }
+                else
+                {
+                    while (Time.realtimeSinceStartup - began < 2.99f)
+                        yield return null;
+                    Assert.That(Vector2.Distance(attacker.Rect.anchoredPosition, attackerStart), Is.LessThan(2f));
+                    Assert.That(Vector2.Distance(blocker.Rect.anchoredPosition, blockerStart), Is.LessThan(2f));
+                }
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 3.6f)
+                    yield return null;
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(Time.realtimeSinceStartup - began, Is.InRange(2.8f, 3.5f));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        private static UACombatAnimationCue RetirementCue(string key, int owner) =>
+            new UACombatAnimationCue(UACombatAnimationCueType.Retirement,
+                new PlayerId(owner), new PlayerId(owner), new[] { key },
+                destinationKey: key, retirementSourceZone: CardZone.FrontLine,
+                retirementSourceSlot: 1);
+
         [UnityTest]
         public IEnumerator EntrySlidesFromAnchorAndSettlesInAboutOnePointTwoSeconds()
         {

@@ -3123,6 +3123,131 @@ namespace FYP.UA.Networking.Tests
             .Select(image => image.sprite).ToArray();
 
         [UnityTest]
+        public IEnumerator UnchangedOutsideRevisionBeforeFirstRetirementKeepsCuePreview() =>
+            CheckUnchangedOutsideRevision(false, false);
+
+        [UnityTest]
+        public IEnumerator UnchangedOutsideRevisionAfterFirstRetirementKeepsCuePreview() =>
+            CheckUnchangedOutsideRevision(false, true);
+
+        [UnityTest]
+        public IEnumerator UnchangedOutsideRevisionBeforeBlockResultKeepsCuePreview() =>
+            CheckUnchangedOutsideRevision(true, false);
+
+        [UnityTest]
+        public IEnumerator UnchangedOutsideRevisionAfterBlockResultKeepsCuePreview() =>
+            CheckUnchangedOutsideRevision(true, true);
+
+        private IEnumerator CheckUnchangedOutsideRevision(bool block, bool afterFirst)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            int owner = block ? 1 : 0;
+            Transform front = block ? fixture.OpponentFront : fixture.PlayerFront;
+            Transform outside = block ? fixture.OpponentOutside : fixture.PlayerOutside;
+            Text label = TextChild(outside.gameObject, "Sideline Label");
+            Text count = TextChild(outside.gameObject, "Sideline Count");
+            ZoneSnapshot oldFront = Zone(EntryCard("first", CardZone.FrontLine, owner: owner),
+                EntryCard("second", CardZone.FrontLine, 1, owner));
+            fixture.Presenter.ApplySnapshot(block ? Snapshot(1,
+                Player(0, front: Zone(EntryCard("attacker", CardZone.FrontLine))),
+                Player(1, front: oldFront),
+                pendingAttack: new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1), "attacker", null, 1),
+                attackStep: AttackStep.SelectingBlocker) : Snapshot(1, Player(0, front: oldFront), Player(1)));
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite firstFace = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one));
+            FindPresented(front, "first").Find("Front").GetComponent<Image>().sprite = firstFace;
+            Sprite secondFace = FindPresented(front, "second").Find("Front").GetComponent<Image>().sprite;
+            ZoneSnapshot sameOutside = Zone(EntryCard("first", CardZone.Outside, owner: owner),
+                EntryCard("second", CardZone.Outside, 1, owner));
+            PlayerSnapshot After(long revision, string session) => block ? Snapshot(revision,
+                Player(0, front: Zone(EntryCard("attacker", CardZone.FrontLine))),
+                Player(1, outside: sameOutside), attackStep: AttackStep.AttackEnd,
+                effectSession: DrawEffect(session)) : Snapshot(revision,
+                Player(0, outside: sameOutside), Player(1), effectSession: DrawEffect(session));
+            fixture.Presenter.ApplySnapshot(After(2, "old-panel"));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence firstSequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Action<UACombatAnimationCue> completeCue = firstSequence.CueCompletion;
+            bool firstCompleted = false;
+            firstSequence.CueCompletion = cue => { completeCue(cue); firstCompleted = true; };
+            if (!afterFirst)
+                fixture.Presenter.ApplySnapshot(After(3, "latest-panel"));
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (!firstCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(firstCompleted, Is.True);
+            Assert.That(VisibleSidelineFaces(outside), Is.EqualTo(new[] { firstFace }),
+                "An unrelated revision must still allow the first completed cue to be public.");
+            Transform preview = outside.Find("Retirement Cue Preview");
+            Assert.That(preview, Is.Not.Null);
+            if (afterFirst)
+                fixture.Presenter.ApplySnapshot(After(3, "latest-panel"));
+            Assert.That(outside.Find("Retirement Cue Preview"), Is.SameAs(preview),
+                "Unchanged Outside membership must preserve the valid preview instance.");
+            Assert.That(VisibleSidelineFaces(outside), Is.EqualTo(new[] { firstFace }));
+            Assert.That(FindPresented(outside, "second").GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(preview.GetSiblingIndex(), Is.Zero);
+            Assert.That(label.transform.GetSiblingIndex(), Is.GreaterThan(preview.GetSiblingIndex()));
+            Assert.That(count.transform.GetSiblingIndex(), Is.GreaterThan(preview.GetSiblingIndex()));
+            yield return FinishRetirementQueue(controller);
+            Assert.That(VisibleSidelineFaces(outside), Is.EqualTo(new[] { secondFace }));
+            Assert.That(panel.Request.SessionId, Is.EqualTo("latest-panel"));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementCuePreviewIsBelowSidelineLabelAndCount()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            Text label = TextChild(fixture.PlayerOutside.gameObject, "Sideline Label");
+            Text count = TextChild(fixture.PlayerOutside.gameObject, "Sideline Count");
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0, front: Zone(
+                EntryCard("first", CardZone.FrontLine), EntryCard("second", CardZone.FrontLine, 1))), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, outside: Zone(
+                EntryCard("first", CardZone.Outside), EntryCard("second", CardZone.Outside, 1))), Player(1)));
+            yield return new WaitForSecondsRealtime(1.3f);
+            Transform preview = fixture.PlayerOutside.Find("Retirement Cue Preview");
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.GetSiblingIndex(), Is.Zero, "The card image must render below the zone captions.");
+            Assert.That(label.transform.GetSiblingIndex(), Is.GreaterThan(preview.GetSiblingIndex()));
+            Assert.That(count.transform.GetSiblingIndex(), Is.GreaterThan(preview.GetSiblingIndex()));
+            yield return FinishRetirementQueue(fixture.Presenter.GetComponent<UACombatAnimationController>());
+        }
+
+        [UnityTest]
+        public IEnumerator OlderRetirementCueCannotReplaceLaterCompletedPreview()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0, front: Zone(
+                EntryCard("first", CardZone.FrontLine), EntryCard("second", CardZone.FrontLine, 1),
+                EntryCard("third", CardZone.FrontLine, 2))), Player(1)));
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite firstFace = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one));
+            FindPresented(fixture.PlayerFront, "first").Find("Front").GetComponent<Image>().sprite = firstFace;
+            Sprite secondFace = FindPresented(fixture.PlayerFront, "second").Find("Front").GetComponent<Image>().sprite;
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, outside: Zone(
+                EntryCard("first", CardZone.Outside), EntryCard("second", CardZone.Outside, 1),
+                EntryCard("third", CardZone.Outside, 2))), Player(1), effectSession: DrawEffect("latest")));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Action<UACombatAnimationCue> completeCue = sequence.CueCompletion;
+            int completed = 0;
+            sequence.CueCompletion = cue => { completeCue(cue); completed++; };
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (completed < 2 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(completed, Is.EqualTo(2));
+            Assert.That(VisibleSidelineFaces(fixture.PlayerOutside), Is.EqualTo(new[] { secondFace }));
+            completeCue(sequence.Cues.First().Cue);
+            Assert.That(VisibleSidelineFaces(fixture.PlayerOutside), Is.EqualTo(new[] { secondFace }),
+                "Replaying an earlier cue callback cannot roll the public preview back.");
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishRetirementQueue(controller);
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator RetirementFreezesLocalEnergySlotsUntilSequenceEnds() =>
             CheckRetirementBoardSlots(CardZone.EnergyLine, 0);
 

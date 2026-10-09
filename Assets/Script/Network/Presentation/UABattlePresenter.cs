@@ -94,8 +94,9 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UACombatPreparedSequence deferredEntrySequence;
     private UACombatPreparedSequence deferredBlockSequence;
     private UACombatPreparedSequence deferredRetirementSequence;
-    private readonly Dictionary<UACombatPreparedSequence, long> retirementPreviewRevisions = new();
-    private readonly Dictionary<Transform, (GameObject Visual, UACombatPreparedSequence Owner)>
+    private readonly Dictionary<UACombatPreparedSequence, int> retirementCueProgress = new();
+    private readonly Dictionary<Transform, (GameObject Visual, UACombatPreparedSequence Owner,
+        string Key, PlayerId Player)>
         retirementCuePreviews = new();
     private bool restoreAnimationPanelsOnEnable;
 
@@ -291,8 +292,6 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery && snapshot.Revision <= snapshotRevision ||
             recovery && snapshot.Revision < snapshotRevision)
             return;
-        ClearRetirementCuePreviews();
-
         UACombatPreparedSequence preparedAnimation = null;
         UACombatPreparedSequence preparedRetirement = null;
         IReadOnlyList<UACombatAnimationCue> drawCues =
@@ -403,8 +402,9 @@ public sealed class UABattlePresenter : MonoBehaviour
             : combatAnimation?.Prepare(presentationCues, ResolveCombatVisual);
         // Keep non-top source binders alive until their proxy has consumed
         // the public art. Ownership hides these retained board visuals.
-        HideRetirementDestinations(preparedAnimation, snapshot.Revision);
-        HideRetirementDestinations(preparedRetirement, snapshot.Revision);
+        HideRetirementDestinations(preparedAnimation);
+        HideRetirementDestinations(preparedRetirement);
+        ValidateRetirementCuePreviews(snapshot);
         foreach (KeyValuePair<string, GameObject> pair in visuals)
         {
             if (desired.Contains(pair.Key) || pair.Value == null)
@@ -519,7 +519,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     }
 
     private IReadOnlyDictionary<string, CanvasGroup> HideRetirementDestinations(
-        UACombatPreparedSequence sequence, long revision)
+        UACombatPreparedSequence sequence)
     {
         var hidden = new Dictionary<string, CanvasGroup>(StringComparer.Ordinal);
         foreach (UACombatPreparedCue item in sequence?.Cues ??
@@ -532,7 +532,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
                 visual.AddComponent<CanvasGroup>();
             retirementVisualOwners[group] = sequence;
-            retirementPreviewRevisions[sequence] = revision;
+            retirementCueProgress.TryAdd(sequence, -1);
             group.alpha = 0f;
             group.blocksRaycasts = false;
             group.interactable = false;
@@ -549,13 +549,20 @@ public sealed class UABattlePresenter : MonoBehaviour
         UACombatAnimationCue cue)
     {
         string key = RetirementDestinationKey(cue);
-        if (key != null && visuals.TryGetValue(key, out GameObject visual) &&
+        if (key == null || !retirementCueProgress.TryGetValue(sequence, out int completedIndex))
+            return;
+        int cueIndex = 0;
+        while (cueIndex < sequence.Cues.Count && sequence.Cues[cueIndex].Cue != cue)
+            cueIndex++;
+        if (cueIndex <= completedIndex || cueIndex == sequence.Cues.Count)
+            return;
+        retirementCueProgress[sequence] = cueIndex;
+        if (visuals.TryGetValue(key, out GameObject visual) &&
             visual != null)
         {
             CanvasGroup group = visual.GetComponent<CanvasGroup>();
             if (group != null && retirementVisualOwners.TryGetValue(group, out var owner) &&
-                owner == sequence && retirementPreviewRevisions.TryGetValue(sequence, out long revision) &&
-                revision == snapshotRevision && ShowCompletedRetirementPreview(sequence, cue, key))
+                owner == sequence && ShowCompletedRetirementPreview(sequence, cue, key))
                 return;
             ReleaseRetirementVisual(sequence, group);
         }
@@ -590,6 +597,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
+        rect.SetAsFirstSibling();
         Image image = preview.GetComponent<Image>();
         image.sprite = face.sprite;
         image.material = face.material;
@@ -597,8 +605,26 @@ public sealed class UABattlePresenter : MonoBehaviour
         image.raycastTarget = false;
         CanvasGroup previewGroup = preview.GetComponent<CanvasGroup>();
         previewGroup.blocksRaycasts = previewGroup.interactable = false;
-        retirementCuePreviews[root] = (preview, sequence);
+        retirementCuePreviews[root] = (preview, sequence, key, owner);
         return true;
+    }
+
+    private void ValidateRetirementCuePreviews(PlayerSnapshot snapshot)
+    {
+        foreach (var pair in retirementCuePreviews.ToArray())
+        {
+            var preview = pair.Value;
+            bool stillPublic = snapshot.Players.Any(player =>
+                player.Id.Value == preview.Player.Value && player.Outside.Cards.Any(card =>
+                    SafeKey(card.InstanceId, card.BackToken) == preview.Key));
+            CanvasGroup group = visuals.TryGetValue(preview.Key, out GameObject source) && source != null
+                ? source.GetComponent<CanvasGroup>() : null;
+            if (!stillPublic || preview.Visual == null || group == null ||
+                !retirementVisualOwners.TryGetValue(group, out var owner) || owner != preview.Owner)
+                ClearRetirementCuePreview(pair.Key);
+            else
+                preview.Visual.transform.SetAsFirstSibling();
+        }
     }
 
     private void ClearRetirementCuePreview(Transform root)
@@ -652,7 +678,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         if (sequence == null)
             return;
-        retirementPreviewRevisions.Remove(sequence);
+        retirementCueProgress.Remove(sequence);
         // Keep the hidden art source (and its Sprite lease) alive while a
         // completed cue is still the public preview, including across Block.
         if (!retirementCuePreviews.Values.Any(preview => preview.Owner == sequence))
@@ -687,7 +713,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ClearDeferredRetirement()
     {
         ClearRetirementCuePreviews();
-        retirementPreviewRevisions.Clear();
+        retirementCueProgress.Clear();
         if (deferredBlockSequence != null || deferredRetirementSequence != null)
             ReconcileDeferredBoardLines();
         deferredBlockSequence = null;

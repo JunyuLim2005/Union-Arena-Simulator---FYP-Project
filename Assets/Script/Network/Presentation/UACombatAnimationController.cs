@@ -415,7 +415,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     Debug.LogWarning($"[UACombatAnimation] Missing visual " +
                         $"for {cue.Type} key '{key}'.");
                 }
-                UACombatVisualProxy proxy = cue.Type == UACombatAnimationCueType.Retirement
+                UACombatVisualProxy proxy = cue.Type == UACombatAnimationCueType.Retirement ||
+                    cue.Type == UACombatAnimationCueType.Block &&
+                    string.Equals(key, cue.DefeatedKey, StringComparison.Ordinal)
                     ? CreateStackProxy(key, visual) : CreateProxy(key, visual);
                 if (proxy != null)
                     proxies.Add(proxy);
@@ -570,19 +572,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             yield break;
         }
 
-        foreach ((Image source, Image _) in proxy.StackImages)
-        {
-            CardArtBinder art = source == null
-                ? null : source.GetComponent<CardArtBinder>();
-            while (source != null && source.gameObject.activeInHierarchy &&
-                   art != null && art.IsLoading)
-                yield return null;
-        }
-        foreach ((Image source, Image clone) in proxy.StackImages)
-        {
-            if (source != null && clone != null)
-                clone.sprite = source.sprite;
-        }
+        yield return WaitAndSyncPublicArt(proxy);
 
         Vector2 start = proxy.Rect.anchoredPosition;
         Vector3 scale = proxy.Rect.localScale;
@@ -609,6 +599,23 @@ public sealed class UACombatAnimationController : MonoBehaviour
             proxy.Group.alpha = 1f - Mathf.Clamp01((t - 0.55f) / 0.45f);
         });
         proxy.Rect.gameObject.SetActive(false);
+    }
+
+    private static IEnumerator WaitAndSyncPublicArt(UACombatVisualProxy proxy)
+    {
+        foreach ((Image source, Image _) in proxy.StackImages)
+        {
+            CardArtBinder art = source == null
+                ? null : source.GetComponent<CardArtBinder>();
+            while (source != null && source.gameObject.activeInHierarchy &&
+                   art != null && art.IsLoading)
+                yield return null;
+        }
+        foreach ((Image source, Image clone) in proxy.StackImages)
+        {
+            if (source != null && clone != null)
+                clone.sprite = source.sprite;
+        }
     }
 
     private Vector2 OutsidePosition(PlayerId owner)
@@ -893,6 +900,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 StringComparison.Ordinal));
         if (defeated != null)
         {
+            yield return WaitAndSyncPublicArt(defeated);
             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
             PlayerId defeatedOwner = defeated == attacker

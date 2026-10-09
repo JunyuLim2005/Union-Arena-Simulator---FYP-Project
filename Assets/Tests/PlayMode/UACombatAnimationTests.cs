@@ -355,6 +355,119 @@ namespace FYP.UA.Networking.Tests
         public IEnumerator DefeatedBlockerReachesOpponentOutsideDuringExistingResult() =>
             CheckBlockOutside(false);
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RaidBlockCopiesOnlyDefeatedStackIntoOneLogicalProxy(bool attackerDefeated)
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                foreach (RectTransform target in new[] { f.Target, f.SecondTarget })
+                {
+                    var layers = new GameObject("RaidLayers", typeof(RectTransform));
+                    layers.transform.SetParent(target, false);
+                    var body = new GameObject("body", typeof(RectTransform), typeof(Image));
+                    body.transform.SetParent(layers.transform, false);
+                    body.transform.localPosition = new Vector3(0f, -16f);
+                    body.GetComponent<Image>().sprite = f.Face;
+                }
+                string defeated = attackerDefeated ? "instance:attacker" : "instance:blocker";
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" }, defeated);
+                UACombatPreparedSequence sequence = f.Controller.Prepare(new[] { cue },
+                    key => key == "instance:attacker" ? f.Target.gameObject : f.SecondTarget.gameObject);
+                Assert.That(sequence.Cues.Select(item => item.Cue.Type),
+                    Is.EqualTo(new[] { UACombatAnimationCueType.Block }));
+                Assert.That(f.Controller.LiveProxyCount, Is.EqualTo(2));
+                UACombatVisualProxy loser = sequence.Cues.Single().Proxies.Single(proxy => proxy.Key == defeated);
+                Transform stack = loser.Rect.Find("Retirement Stack");
+                Assert.That(stack, Is.Not.Null, "A Raid defeated by Block must carry its Body.");
+                Assert.That(stack.Find("RaidLayers/body").localPosition.y, Is.EqualTo(-16f));
+                Assert.That(stack.GetComponentsInChildren<Image>().Length, Is.EqualTo(2));
+                Assert.That(sequence.Cues.Single().Proxies.Single(proxy => proxy.Key != defeated)
+                    .Rect.Find("Retirement Stack"), Is.Null, "The survivor keeps the existing single-image proxy.");
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator OrdinaryBlockWaitsForDefeatedPublicTopArtAtResult()
+        {
+            var f = new EntryControllerFixture();
+            var pending = new CancellationTokenSource();
+            try
+            {
+                Image source = f.SecondTarget.GetComponent<Image>();
+                source.sprite = null;
+                CardArtBinder binder = source.gameObject.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" }, "instance:blocker");
+                UACombatPreparedSequence sequence = f.Controller.Prepare(new[] { cue },
+                    key => key == "instance:attacker" ? f.Target.gameObject : f.SecondTarget.gameObject);
+                UACombatVisualProxy loser = sequence.Cues.Single().Proxies.Last();
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(2.4f);
+                Assert.That(loser.Group.alpha, Is.EqualTo(1f), "Public art must be ready before the result flight.");
+                Vector2 impact = loser.Rect.anchoredPosition;
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(loser.Rect.anchoredPosition, Is.EqualTo(impact));
+                source.sprite = f.Face;
+                SetField(binder, "bindCancellation", null);
+                yield return null;
+                yield return null;
+                Assert.That(loser.Image.sprite, Is.SameAs(f.Face));
+                float deadline = Time.realtimeSinceStartup + 1.5f;
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); pending.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator BlockPublicArtWaitCancelClearsProxies() => CheckBlockArtWaitCancellation("cancel");
+
+        [UnityTest]
+        public IEnumerator BlockPublicArtWaitDisableClearsProxies() => CheckBlockArtWaitCancellation("disable");
+
+        [UnityTest]
+        public IEnumerator BlockPublicArtWaitDestroyClearsProxies() => CheckBlockArtWaitCancellation("destroy");
+
+        private static IEnumerator CheckBlockArtWaitCancellation(string action)
+        {
+            var f = new EntryControllerFixture();
+            var pending = new CancellationTokenSource();
+            try
+            {
+                CardArtBinder binder = f.SecondTarget.gameObject.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1),
+                    new[] { "instance:attacker", "instance:blocker" }, "instance:blocker");
+                UACombatPreparedSequence sequence = f.Controller.Prepare(new[] { cue },
+                    key => key == "instance:attacker" ? f.Target.gameObject : f.SecondTarget.gameObject);
+                int completed = 0;
+                int cancelled = 0;
+                f.Controller.Enqueue(sequence, () => completed++, () => cancelled++);
+                yield return new WaitForSecondsRealtime(2.4f);
+                Assert.That(sequence.Cues.Single().Proxies.Last().Group.alpha, Is.EqualTo(1f));
+                if (action == "cancel") f.Controller.CancelAll();
+                else if (action == "disable") f.Controller.enabled = false;
+                else UnityEngine.Object.Destroy(f.Controller);
+                yield return null;
+                Assert.That(cancelled, Is.EqualTo(1));
+                Assert.That(completed, Is.Zero);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Canvas.GetComponentsInChildren<Transform>(true)
+                    .Any(rect => rect.name.StartsWith("Combat Proxy ", StringComparison.Ordinal)), Is.False);
+            }
+            finally { f.Dispose(); pending.Dispose(); }
+        }
+
         [UnityTest]
         public IEnumerator DefeatedAttackerReachesLocalOutsideAndStaysThereDuringReturn() =>
             CheckBlockOutside(true);

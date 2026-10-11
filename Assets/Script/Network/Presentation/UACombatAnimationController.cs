@@ -574,6 +574,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
         yield return WaitAndSyncPublicArt(proxy);
 
+        if (proxy.Image != null)
+            proxy.Image.enabled = true;
+
         Vector2 start = proxy.Rect.anchoredPosition;
         Vector3 scale = proxy.Rect.localScale;
         float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat ? 1f : -1f;
@@ -832,7 +835,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
         var shieldColor = new Color(0.24f, 0.78f, 1f, 1f);
         if (prepared.Proxies.Count < 2)
         {
-            Vector2 fallbackPosition = Vector2.zero;
+            Vector2 fallbackPosition = prepared.Cue.DefeatedKey != null &&
+                prepared.Cue.SourceKeys.Contains(prepared.Cue.DefeatedKey)
+                    ? OutsidePosition(prepared.Cue.DefeatedKey == prepared.Cue.SourceKeys[0]
+                        ? prepared.Cue.AttackingPlayer : prepared.Cue.DefendingPlayer)
+                    : Vector2.zero;
             StartCoroutine(Flash(fallbackPosition, shieldColor));
             StartCoroutine(Popup("BLOCK!", fallbackPosition, shieldColor,
                 BlockTotalDuration));
@@ -1094,7 +1101,11 @@ public sealed class UACombatAnimationController : MonoBehaviour
                 behaviour.enabled = false;
         }
         foreach (Graphic graphic in clone.GetComponentsInChildren<Graphic>(true))
+        {
             graphic.raycastTarget = false;
+            if (graphic.name == "ActionableOutline")
+                graphic.enabled = false;
+        }
         foreach (CanvasGroup canvasGroup in wrapper.GetComponentsInChildren<CanvasGroup>(true))
         {
             canvasGroup.blocksRaycasts = false;

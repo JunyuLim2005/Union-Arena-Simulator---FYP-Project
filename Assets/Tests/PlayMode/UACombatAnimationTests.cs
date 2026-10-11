@@ -2215,6 +2215,107 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator MissingBlockVisualFlashesAtDefeatedAttackerOutside() =>
+            CheckMissingBlockDefeatedPosition(0, 0);
+
+        [UnityTest]
+        public IEnumerator MissingBlockVisualFlashesAtDefeatedBlockerOutside() =>
+            CheckMissingBlockDefeatedPosition(0, 1);
+
+        [UnityTest]
+        public IEnumerator MissingBlockVisualUsesDefeatedOutsideWithLocalSeatOne() =>
+            CheckMissingBlockDefeatedPosition(1, 1);
+
+        private static IEnumerator CheckMissingBlockDefeatedPosition(int localSeat, int defeatedOwner)
+        {
+            var f = new EntryControllerFixture(localSeat: localSeat);
+            try
+            {
+                string[] keys = { "instance:attacker", "instance:blocker" };
+                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+                    new PlayerId(0), new PlayerId(1), keys, defeatedKey: keys[defeatedOwner]);
+                // Keep one source to cover partial, rather than only entirely missing, visuals.
+                UACombatPreparedSequence sequence = f.Controller.Prepare(new[] { cue },
+                    key => key == keys[0] ? f.Target.gameObject : null);
+                Assert.That(sequence.Cues.Count, Is.EqualTo(1));
+                int completed = 0;
+                int cueCompleted = 0;
+                float began = Time.realtimeSinceStartup;
+                f.Controller.Enqueue(sequence, () => completed++, onCueCompleted: _ => cueCompleted++);
+                Image flash = f.Canvas.GetComponentsInChildren<Image>(true)
+                    .Single(image => image.name == "Combat Impact Flash");
+                TextMeshProUGUI label = f.Canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Single(item => item.text == "BLOCK!");
+                var overlay = (RectTransform)flash.transform.parent;
+                RectTransform anchor = f.Anchors[defeatedOwner == localSeat ? 2 : 3];
+                Vector2 expected = overlay.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+                Assert.That(Vector2.Distance(flash.rectTransform.anchoredPosition, expected), Is.LessThan(0.01f));
+                Assert.That(Vector2.Distance(label.rectTransform.anchoredPosition, expected), Is.LessThan(0.01f));
+                yield return new WaitForSecondsRealtime(1f);
+                Assert.That(completed, Is.Zero);
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup - began < 5f) yield return null;
+                Assert.That(Time.realtimeSinceStartup - began, Is.InRange(2.8f, 4f));
+                Assert.That(completed, Is.EqualTo(1));
+                Assert.That(cueCompleted, Is.EqualTo(1));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator RetirementProxyHidesPlayableOutline() =>
+            CheckRetirementActionableOutline(false);
+
+        [UnityTest]
+        public IEnumerator RetirementRaidProxyHidesActivatableOutline() =>
+            CheckRetirementActionableOutline(true);
+
+        private static IEnumerator CheckRetirementActionableOutline(bool raid)
+        {
+            var f = new EntryControllerFixture();
+            try
+            {
+                var front = new GameObject("Front", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                front.transform.SetParent(f.Target, false);
+                front.GetComponent<Image>().sprite = f.Face;
+                UAActionableCardOutline outline = f.Target.gameObject.AddComponent<UAActionableCardOutline>();
+                outline.SetState(raid ? ActionableOutlineState.ActivatableMain : ActionableOutlineState.Playable);
+                Image sourceBorder = f.Target.Find("ActionableOutline").GetComponent<Image>();
+                Assert.That(sourceBorder.enabled, Is.True);
+                if (raid)
+                {
+                    var layers = new GameObject("RaidLayers", typeof(RectTransform));
+                    layers.transform.SetParent(f.Target, false);
+                    var body = new GameObject("body", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    body.transform.SetParent(layers.transform, false);
+                    body.GetComponent<Image>().sprite = f.Face;
+                }
+                UACombatPreparedSequence sequence = f.Controller.Prepare(
+                    new[] { RetirementCue("instance:retiring", 0) }, _ => f.Target.gameObject);
+                UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Transform clone = proxy.Rect.Find("Retirement Stack");
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+                Assert.That(clone.GetComponentsInChildren<Graphic>(true).Where(graphic => graphic.name == "ActionableOutline")
+                    .All(graphic => !graphic.isActiveAndEnabled), Is.True,
+                    "Disabling the outline behaviour alone cannot hide its independent Graphic.");
+                Assert.That(clone.GetComponent<UAActionableCardOutline>().enabled, Is.False);
+                Assert.That(proxy.Image.enabled, Is.True);
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Face));
+                if (raid)
+                {
+                    Image body = clone.Find("RaidLayers/body").GetComponent<Image>();
+                    Assert.That(body.enabled, Is.True);
+                    Assert.That(body.sprite, Is.SameAs(f.Face));
+                }
+                Assert.That(sourceBorder.enabled, Is.True, "Only the clone's actionable border should be hidden.");
+                f.Controller.CancelAll();
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
         public IEnumerator MissingAttackVisualStillShowsFallbackAnimation()
         {
             GameObject canvas = new GameObject("canvas", typeof(RectTransform),

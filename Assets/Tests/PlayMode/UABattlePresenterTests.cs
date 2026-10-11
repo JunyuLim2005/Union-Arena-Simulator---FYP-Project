@@ -3123,6 +3123,163 @@ namespace FYP.UA.Networking.Tests
             .Select(image => image.sprite).ToArray();
 
         [UnityTest]
+        public IEnumerator InvalidatedRetirementPreviewReleasesSourceInHand() =>
+            CheckInvalidatedRetirementPreview(CardZone.Hand, 0);
+
+        [UnityTest]
+        public IEnumerator InvalidatedRetirementPreviewReleasesSourceInFront() =>
+            CheckInvalidatedRetirementPreview(CardZone.FrontLine, 0);
+
+        [UnityTest]
+        public IEnumerator InvalidatedRetirementPreviewReleasesSourceInOtherOutside() =>
+            CheckInvalidatedRetirementPreview(CardZone.Outside, 1);
+
+        private IEnumerator CheckInvalidatedRetirementPreview(CardZone destination, int owner)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0, front: Zone(
+                EntryCard("first", CardZone.FrontLine), EntryCard("second", CardZone.FrontLine, 1))), Player(1)));
+            Transform source = FindPresented(fixture.PlayerFront, "first");
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, outside: Zone(
+                EntryCard("first", CardZone.Outside), EntryCard("second", CardZone.Outside, 1))), Player(1),
+                effectSession: DrawEffect("old-panel")));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence old = GetField<UACombatPreparedSequence>(controller, "current");
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (fixture.PlayerOutside.Find("Retirement Cue Preview") == null &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Transform preview = fixture.PlayerOutside.Find("Retirement Cue Preview");
+            Assert.That(preview, Is.Not.Null);
+            while (!old.Cues[1].Proxies.Single().Rect.gameObject.activeSelf &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            CardSnapshot moved = EntryCard("first", destination, owner: owner);
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, hand: destination == CardZone.Hand ? Zone(moved) : null,
+                    front: destination == CardZone.FrontLine ? Zone(moved) : null,
+                    outside: Zone(EntryCard("second", CardZone.Outside))),
+                Player(1, outside: owner == 1 ? Zone(moved) : null), effectSession: DrawEffect("latest-panel")));
+            Assert.That(preview.gameObject.activeSelf, Is.False);
+            Transform root = destination == CardZone.Hand ? fixture.PlayerHand :
+                destination == CardZone.FrontLine ? fixture.PlayerFront : fixture.OpponentOutside;
+            Assert.That(FindPresented(root, "first"), Is.SameAs(source));
+            CanvasGroup group = source.GetComponent<CanvasGroup>();
+            Assert.That(group.alpha, Is.EqualTo(1f), "Invalidating A's cue preview must release its old retirement mask immediately.");
+            Assert.That(group.blocksRaycasts, Is.EqualTo(destination != CardZone.Outside));
+            Assert.That(group.interactable, Is.EqualTo(destination != CardZone.Outside));
+            Assert.That(GetField<Dictionary<CanvasGroup, UACombatPreparedSequence>>(fixture.Presenter,
+                "retirementVisualOwners").ContainsKey(group), Is.False);
+            Image face = source.Find("Front").GetComponent<Image>();
+            Assert.That(face.enabled, Is.EqualTo(destination != CardZone.FrontLine),
+                "A new Front Entry owns its face mask independently of the released retirement mask.");
+            Assert.That(face.sprite, Is.Not.Null);
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current"), Is.SameAs(old));
+            Assert.That(old.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.True, "B must keep playing.");
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishRetirementQueue(controller);
+            Assert.That(face.enabled, Is.True);
+            Assert.That(panel.Request.SessionId, Is.EqualTo("latest-panel"));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidatedRetirementPreviewCannotReleaseTransferredOwnership()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0, front: Zone(
+                EntryCard("first", CardZone.FrontLine), EntryCard("second", CardZone.FrontLine, 1))), Player(1)));
+            Transform source = FindPresented(fixture.PlayerFront, "first");
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, outside: Zone(
+                EntryCard("first", CardZone.Outside), EntryCard("second", CardZone.Outside, 1))), Player(1),
+                effectSession: DrawEffect("latest-panel")));
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence old = GetField<UACombatPreparedSequence>(controller, "current");
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (fixture.PlayerOutside.Find("Retirement Cue Preview") == null &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Transform preview = fixture.PlayerOutside.Find("Retirement Cue Preview");
+            Assert.That(preview, Is.Not.Null);
+            while (!old.Cues[1].Proxies.Single().Rect.gameObject.activeSelf &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            var cue = new UACombatAnimationCue(UACombatAnimationCueType.Retirement,
+                new PlayerId(0), new PlayerId(0), new[] { "instance:first" }, destinationKey: "instance:first");
+            UACombatPreparedSequence latest = controller.Prepare(new[] { cue }, _ => source.gameObject);
+            // Reproduce a new sequence acquiring the mask before snapshot preview validation.
+            typeof(UABattlePresenter).GetMethod("HideRetirementDestinations", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(fixture.Presenter, new object[] { latest });
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0,
+                hand: Zone(EntryCard("first", CardZone.Hand)),
+                outside: Zone(EntryCard("second", CardZone.Outside))), Player(1), effectSession: DrawEffect("latest-panel")));
+            CanvasGroup group = source.GetComponent<CanvasGroup>();
+            Assert.That(preview.gameObject.activeSelf, Is.False);
+            Assert.That(group.alpha, Is.Zero, "Cleaning an old preview cannot expose a new sequence's destination.");
+            Assert.That(group.blocksRaycasts, Is.False);
+            Assert.That(group.interactable, Is.False);
+            Assert.That(GetField<Dictionary<CanvasGroup, UACombatPreparedSequence>>(fixture.Presenter,
+                "retirementVisualOwners")[group], Is.SameAs(latest));
+            old.CueCompletion(old.Cues[0].Cue);
+            Assert.That(group.alpha, Is.Zero);
+            Assert.That(old.Cues[1].Proxies.Single().Rect.gameObject.activeSelf, Is.True);
+            Assert.That(panel.IsOpen, Is.False);
+            controller.CancelAll();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RapidEntryThenRetirementEnablesOnlyPublicProxyBeforeDrawAndPanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView panel = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("first", CardZone.Hand)),
+                    deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>())), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("first", CardZone.FrontLine)),
+                    deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>())), Player(1)));
+            Image source = FindPresented(fixture.PlayerFront, "first").Find("Front").GetComponent<Image>();
+            Assert.That(source.enabled, Is.False);
+            UACombatAnimationController controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence entry = GetField<UACombatPreparedSequence>(controller, "current");
+            fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, outside: Zone(EntryCard("first", CardZone.Outside)),
+                    hand: Zone(EntryCard("drawn", CardZone.Hand)),
+                    deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("latest-panel")));
+            UACombatPreparedSequence[] queued = GetField<Queue<UACombatPreparedSequence>>(controller, "queue").ToArray();
+            Assert.That(queued.SelectMany(sequence => sequence.Cues).Select(item => item.Cue.Type),
+                Is.EqualTo(new[] { UACombatAnimationCueType.Retirement, UACombatAnimationCueType.Draw }));
+            UACombatPreparedSequence retirement = queued[0];
+            UACombatVisualProxy proxy = retirement.Cues.Single().Proxies.Single();
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite publicFace = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one));
+            source.sprite = publicFace;
+            Assert.That(source.enabled, Is.False, "Preparing retirement cannot reveal the still-running Entry source.");
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current"), Is.SameAs(entry));
+            Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (!proxy.Rect.gameObject.activeSelf && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(proxy.Rect.gameObject.activeSelf, Is.True);
+            float began = Time.realtimeSinceStartup;
+            Assert.That(proxy.Image.enabled, Is.True, "The public retirement top cannot inherit Entry's disabled face.");
+            Assert.That(proxy.Image.sprite, Is.SameAs(publicFace));
+            Assert.That(source.GetComponentInParent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(panel.IsOpen, Is.False);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current"), Is.SameAs(retirement));
+            Assert.That(proxy.Image.enabled, Is.True);
+            Assert.That(panel.IsOpen, Is.False);
+            while (GetField<UACombatPreparedSequence>(controller, "current") == retirement &&
+                   Time.realtimeSinceStartup < deadline + 2f) yield return null;
+            Assert.That(Time.realtimeSinceStartup - began, Is.InRange(1.1f, 1.55f));
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current"), Is.SameAs(queued[1]));
+            Assert.That(panel.IsOpen, Is.False);
+            yield return FinishRetirementQueue(controller);
+            Assert.That(panel.Request.SessionId, Is.EqualTo("latest-panel"));
+            Assert.That(panel.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator UnchangedOutsideRevisionBeforeFirstRetirementKeepsCuePreview() =>
             CheckUnchangedOutsideRevision(false, false);
 

@@ -621,7 +621,10 @@ public sealed class UABattlePresenter : MonoBehaviour
                 ? source.GetComponent<CanvasGroup>() : null;
             if (!stillPublic || preview.Visual == null || group == null ||
                 !retirementVisualOwners.TryGetValue(group, out var owner) || owner != preview.Owner)
+            {
                 ClearRetirementCuePreview(pair.Key);
+                ReleaseRetirementVisual(preview.Owner, group);
+            }
             else
                 preview.Visual.transform.SetAsFirstSibling();
         }

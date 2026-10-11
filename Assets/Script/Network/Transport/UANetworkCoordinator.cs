@@ -592,6 +592,8 @@ namespace FYP.UA.Networking
                 case MatchEventType.EffectChoiceResolved:
                 case MatchEventType.CardsRevealed:
                     return string.Empty;
+                case MatchEventType.CardsReturnedToDeck:
+                    return payload ?? string.Empty;
                 default:
                     return payload ?? string.Empty;
             }

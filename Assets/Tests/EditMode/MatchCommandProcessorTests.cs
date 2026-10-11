@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -13,6 +14,171 @@ namespace FYP.UA.MatchCore.Tests
     {
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("owner=0;items=")]
+        [TestCase("owner=-1;items=Hand:0:Top:0")]
+        [TestCase("owner=0;items=Hand:-1:Top:0")]
+        [TestCase("owner=0;items=Hand:0:Top:-1")]
+        [TestCase("owner=0;items=Hand:0:Top:0,Hand:0:Bottom:0")]
+        [TestCase("owner=0;items=Hand:0:Top:0,Outside:0:Top:0")]
+        [TestCase("owner=0;items=Life:0:Top:0")]
+        [TestCase("owner=0;items=Hand:0:Middle:0")]
+        [TestCase("owner=0;items=0:0:0:0")]
+        [TestCase("owner=0;items=Hand:0:Top:0;secret=instance-id")]
+        [TestCase("owner=0;items=Hand:0:Top:0|owner=1;items=Hand:0:Bottom:0")]
+        [TestCase("owner=+0;items=Hand:0:Top:0")]
+        [TestCase("owner=0;items=Hand: 0:Top:0")]
+        [TestCase("owner=2147483648;items=Hand:0:Top:0")]
+        public void ReturnToDeckCodecRejectsMalformedOrdinalsAndDuplicateSources(string payload)
+        {
+            Type codec = typeof(MatchCommandProcessor).Assembly.GetType(
+                "FYP.UA.MatchCore.UAReturnToDeckEventCodec");
+            Assert.That(codec, Is.Not.Null, "An identity-free event codec is required.");
+            object[] args = { payload, null };
+            Assert.That(codec.GetMethod("TryDecode").Invoke(null, args), Is.False);
+            Assert.That((IEnumerable)args[1], Is.Empty);
+        }
+
+        [TestCase(CardZone.Hand, 1, "Hand")]
+        [TestCase(CardZone.FrontLine, 3, "FrontLine")]
+        [TestCase(CardZone.EnergyLine, 2, "EnergyLine")]
+        [TestCase(CardZone.Outside, 1, "Outside")]
+        [TestCase(CardZone.Removed, 1, "Removed")]
+        public void VisibleReturnUsesBeforeVisualPositionAndOnlyDeckEdges(
+            CardZone zone, int position, string sourceKind)
+        {
+            MatchState before = CreateMainPhaseMatch();
+            PlayerMatchState player = before.Player(0);
+            List<CardState> source = ReturnSource(player, zone);
+            source.Clear();
+            bool field = zone == CardZone.FrontLine || zone == CardZone.EnergyLine;
+            for (int index = 0; index < (field ? 1 : 4); index++)
+            {
+                var card = new CardState("return-secret-" + index,
+                    PlayRuleFixture.Definition("TEST/return-secret-" + index,
+                        CardType.Character), player.Id, zone);
+                if (field) card.Slot = position;
+                source.Add(card);
+            }
+            MatchState after = before.DeepClone();
+            List<CardState> afterSource = ReturnSource(after.Player(0), zone);
+            CardState returned = afterSource[field ? 0 : position];
+            afterSource.Remove(returned);
+            returned.Zone = CardZone.Deck;
+            returned.Slot = -1;
+            after.Player(0).Deck.Insert(0, returned);
+            Assert.That(ReturnEvents(before, after).Single().Payload,
+                Is.EqualTo($"owner=0;items={sourceKind}:{position}:Top:0"));
+
+            after.Player(0).Deck.Remove(returned);
+            after.Player(0).Deck.Add(returned);
+            Assert.That(ReturnEvents(before, after).Single().Payload,
+                Is.EqualTo($"owner=0;items={sourceKind}:{position}:Bottom:0"));
+
+            after.Player(0).Deck.Remove(returned);
+            after.Player(0).Deck.Insert(1, returned);
+            Assert.That(ReturnEvents(before, after), Is.Empty,
+                "Interior insertion has no supported deck destination.");
+        }
+
+        [Test]
+        public void VisibleReturnsSortMixedEdgesAndOwnersBeforeMatchEnded()
+        {
+            MatchState before = CreateMainPhaseMatch();
+            MatchState after = before.DeepClone();
+            foreach (PlayerMatchState player in after.Players)
+            {
+                CardState top = player.Hand[1];
+                CardState bottom = player.Hand[0];
+                player.Hand.Remove(top);
+                player.Hand.Remove(bottom);
+                top.Zone = bottom.Zone = CardZone.Deck;
+                player.Deck.Insert(0, top);
+                player.Deck.Add(bottom);
+            }
+            after.Outcome = MatchOutcome.PlayerZeroWon;
+            after.WinnerPlayer = new PlayerId(0);
+            IReadOnlyList<MatchEvent> events = GeneratedEvents(before, after);
+            Assert.That(events.Select(item => item.EventIndex),
+                Is.EqualTo(Enumerable.Range(0, events.Count)));
+            Assert.That(events.Last().EventType, Is.EqualTo(MatchEventType.MatchEnded));
+            Assert.That(events.Where(item => item.EventType.ToString() ==
+                "CardsReturnedToDeck").Select(item => item.Payload), Is.EqualTo(new[]
+                {
+                    "owner=0;items=Hand:1:Top:0,Hand:0:Bottom:0",
+                    "owner=1;items=Hand:1:Top:0,Hand:0:Bottom:0"
+                }));
+        }
+
+        [TestCase("top", "Top")]
+        [TestCase("bottom", "Bottom")]
+        public void OrderReturnUsesBeforeCandidateOrdinalsAndCommandOrder(
+            string step, string destination)
+        {
+            MatchState before = CreateMainPhaseMatch();
+            string[] ids = before.Player(0).Deck.Take(3)
+                .Select(card => card.TopInstanceId).ToArray();
+            Assert.That(new EffectSessionEngine().OpenChoice(before,
+                new EffectChoiceRequest("return-order-probe", ids[0], new PlayerId(0),
+                    EffectChoiceStepDefinition.OrderCards(step,
+                        EffectCandidateQuery.FixedInstances(ids)))).Accepted, Is.True);
+            EffectSessionState session = before.PendingEffectSession;
+            var command = new OrderCardsCommand(session.Id, new[]
+            {
+                session.CandidateTokens[2], session.CandidateTokens[0],
+                session.CandidateTokens[1]
+            });
+            MatchState after = before.DeepClone();
+            after.PendingEffectSession = null;
+            MatchEvent animation = GeneratedEvents(before, after, command)
+                .SingleOrDefault(item => item.EventType.ToString() == "CardsReturnedToDeck");
+            Assert.That(animation, Is.Not.Null);
+            Assert.That(animation.Payload, Is.EqualTo(
+                $"owner=0;items=EffectSelection:2:{destination}:0,EffectSelection:0:{destination}:1,EffectSelection:1:{destination}:2"));
+            Assert.That(session.CandidateTokens.Concat(ids).All(value =>
+                !animation.Payload.Contains(value, StringComparison.Ordinal)), Is.True);
+        }
+
+        [Test]
+        public void NonDeckOrderStepDoesNotEmitReturn()
+        {
+            MatchState before = CreateMainPhaseMatch();
+            CardState card = before.Player(0).Deck[0];
+            new EffectSessionEngine().OpenChoice(before,
+                new EffectChoiceRequest("return-order-probe", card.TopInstanceId,
+                    new PlayerId(0), EffectChoiceStepDefinition.OrderCards("attachments",
+                        EffectCandidateQuery.FixedInstances(new[] { card.TopInstanceId }))));
+            EffectSessionState session = before.PendingEffectSession;
+            Assert.That(ReturnEvents(before, before.DeepClone(),
+                new OrderCardsCommand(session.Id, session.CandidateTokens)), Is.Empty);
+        }
+
+        private static List<CardState> ReturnSource(PlayerMatchState player, CardZone zone)
+        {
+            switch (zone)
+            {
+                case CardZone.Hand: return player.Hand;
+                case CardZone.FrontLine: return player.FrontLine;
+                case CardZone.EnergyLine: return player.EnergyLine;
+                case CardZone.Outside: return player.Outside;
+                case CardZone.Removed: return player.Removed;
+                default: throw new ArgumentOutOfRangeException(nameof(zone));
+            }
+        }
+
+        private static IReadOnlyList<MatchEvent> GeneratedEvents(MatchState before,
+            MatchState after, MatchCommand command = null)
+        {
+            return (IReadOnlyList<MatchEvent>)typeof(MatchCommandProcessor)
+                .GetMethod("CreateEvents", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { before, after, command ?? new AdvancePhaseCommand() });
+        }
+
+        private static MatchEvent[] ReturnEvents(MatchState before, MatchState after,
+            MatchCommand command = null) => GeneratedEvents(before, after, command)
+                .Where(item => item.EventType.ToString() == "CardsReturnedToDeck").ToArray();
 
         [Test]
         public void AcceptedCommandCommitsOnceAndDuplicateDoesNotApplyAgain()

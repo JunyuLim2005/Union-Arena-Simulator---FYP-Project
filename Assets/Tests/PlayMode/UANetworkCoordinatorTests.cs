@@ -23,6 +23,48 @@ namespace FYP.UA.Networking.Tests
         private readonly List<Action> restorations = new List<Action>();
 
         [Test]
+        public void ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity()
+        {
+            MatchState state = CreateState();
+            state.PendingDecision = null;
+            state.Phase = UAPhase.Main;
+            PlayerMatchState owner = state.Player(0);
+            owner.MaximumActionPoints = owner.AvailableActionPoints = 3;
+            var definition = new CardDefinition("UAPR/EVA-1-070U", CardType.Character,
+                1000, 0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+                TriggerKind.None, string.Empty, Array.Empty<Keyword>(), "Return probe");
+            owner.Hand.Add(new CardState("return-source", definition, owner.Id, CardZone.Hand));
+            string[] returnedIds = owner.Deck.Take(3).Select(card => card.TopInstanceId).ToArray();
+            var transport = new FakeLanTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+            Assert.That(coordinator.Submit(new PlayCharacterCommand("return-source",
+                CardZone.EnergyLine)), Is.True);
+            Assert.That(coordinator.Submit(new ChooseCardsCommand(state.PendingEffectSession.Id,
+                Array.Empty<string>())), Is.True);
+            EffectSessionState order = state.PendingEffectSession;
+            transport.Snapshots.Clear();
+            Assert.That(coordinator.Submit(new OrderCardsCommand(order.Id,
+                order.CandidateTokens.Reverse())), Is.True);
+            Assert.That(transport.Snapshots.Select(sent => sent.ClientId),
+                Is.EqualTo(new[] { 0UL, 1UL }));
+            foreach (SentPayload sent in transport.Snapshots)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(sent.Payload,
+                    out _, out IReadOnlyList<MatchEvent> events), Is.True);
+                MatchEvent animation = events.SingleOrDefault(item =>
+                    item.EventType.ToString() == "CardsReturnedToDeck");
+                Assert.That(animation, Is.Not.Null);
+                Assert.That(animation.Payload, Is.EqualTo(
+                    "owner=0;items=EffectSelection:2:Top:0,EffectSelection:1:Top:1,EffectSelection:0:Top:2"));
+                Assert.That(order.CandidateTokens.Concat(returnedIds).All(value =>
+                    !animation.Payload.Contains(value, StringComparison.Ordinal)), Is.True);
+                Assert.That(animation.Payload, Does.Not.Contain(owner.Deck[0].DefinitionId));
+            }
+        }
+
+        [Test]
         public void HostStartsWithoutStateAndInitializesExactlyOnce()
         {
             var transport = new FakeLanTransport();

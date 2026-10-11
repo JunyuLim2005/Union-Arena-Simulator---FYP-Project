@@ -83,12 +83,25 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionState order = state.PendingEffectSession;
             Assert.That(order.ChoiceKind, Is.EqualTo(
                 EffectChoiceKind.OrderCards));
-            Assert.That(Process(state, 0, "102-order",
+            CommandResult ordered = Process(state, 0, "102-order",
                 new OrderCardsCommand(order.Id, new[]
                 {
                     order.TokenFor(second.TopInstanceId),
                     order.TokenFor(first.TopInstanceId)
-                })).Accepted, Is.True);
+                }));
+            Assert.That(ordered.Accepted, Is.True);
+            MatchEvent animation = ordered.Events.SingleOrDefault(item =>
+                item.EventType.ToString() == "CardsReturnedToDeck");
+            Assert.That(animation, Is.Not.Null,
+                "Top ordering must describe the return without identities.");
+            Assert.That(animation.Payload,
+                Is.EqualTo("owner=0;items=EffectSelection:1:Top:0,EffectSelection:0:Top:1"));
+            Assert.That(order.CandidateTokens.All(token =>
+                !animation.Payload.Contains(token, StringComparison.Ordinal)), Is.True);
+            Assert.That(animation.Payload, Does.Not.Contain(first.TopInstanceId));
+            Assert.That(animation.Payload, Does.Not.Contain(second.DefinitionId));
+            Assert.That(ordered.Events.Select(item => item.EventIndex),
+                Is.EqualTo(Enumerable.Range(0, ordered.Events.Count)));
 
             CollectionAssert.AreEqual(new[]
             {

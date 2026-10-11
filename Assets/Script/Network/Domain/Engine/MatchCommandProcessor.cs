@@ -659,6 +659,18 @@ namespace FYP.UA.MatchCore
                     string.Join(",", reveal.DefinitionIds)));
             }
 
+            foreach (IGrouping<int, UAReturnToDeckEventItem> ownerItems in
+                BuildReturnToDeckItems(before, after, command)
+                    .GroupBy(item => item.OwnerSeat)
+                    .OrderBy(group => group.Key))
+            {
+                events.Add(new MatchEvent(
+                    after.Revision,
+                    events.Count,
+                    MatchEventType.CardsReturnedToDeck,
+                    UAReturnToDeckEventCodec.Encode(ownerItems)));
+            }
+
             if (before.Outcome == MatchOutcome.InProgress &&
                 after.Outcome != MatchOutcome.InProgress)
             {
@@ -672,6 +684,176 @@ namespace FYP.UA.MatchCore
             }
 
             return events;
+        }
+
+        private static IReadOnlyList<UAReturnToDeckEventItem>
+            BuildReturnToDeckItems(
+                MatchState before,
+                MatchState after,
+                MatchCommand command)
+        {
+            var items = new List<UAReturnToDeckEventItem>();
+            AddOrderedSelectionItems(before, command, items);
+            foreach (PlayerMatchState beforePlayer in before.Players
+                .OrderBy(player => player.Id.Value))
+            {
+                AddVisibleReturnItems(
+                    beforePlayer,
+                    after.Player(beforePlayer.Id),
+                    items);
+            }
+            return items;
+        }
+
+        private static void AddOrderedSelectionItems(
+            MatchState before,
+            MatchCommand command,
+            ICollection<UAReturnToDeckEventItem> items)
+        {
+            if (!(command is OrderCardsCommand order) ||
+                before.PendingEffectSession == null ||
+                !string.Equals(before.PendingEffectSession.Id,
+                    order.EffectSessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            EffectSessionState session = before.PendingEffectSession;
+            UAReturnToDeckDestination destination;
+            if (string.Equals(session.StepId, "top", StringComparison.Ordinal))
+            {
+                destination = UAReturnToDeckDestination.Top;
+            }
+            else if (string.Equals(session.StepId, "bottom", StringComparison.Ordinal))
+            {
+                destination = UAReturnToDeckDestination.Bottom;
+            }
+            else
+            {
+                return;
+            }
+
+            var ordinals = session.CandidateTokens
+                .Select((token, index) => new { token, index })
+                .ToDictionary(pair => pair.token, pair => pair.index,
+                    StringComparer.Ordinal);
+            for (int finalOrder = 0;
+                 finalOrder < order.CandidateTokens.Count;
+                 finalOrder++)
+            {
+                if (!ordinals.TryGetValue(
+                    order.CandidateTokens[finalOrder], out int sourceIndex))
+                {
+                    return;
+                }
+                items.Add(new UAReturnToDeckEventItem(
+                    session.Owner.Value,
+                    UAReturnToDeckSourceKind.EffectSelection,
+                    sourceIndex,
+                    destination,
+                    finalOrder));
+            }
+        }
+
+        private static void AddVisibleReturnItems(
+            PlayerMatchState before,
+            PlayerMatchState after,
+            ICollection<UAReturnToDeckEventItem> items)
+        {
+            var sources = new List<VisibleReturnSource>();
+            AddVisibleSources(sources, before.Hand,
+                UAReturnToDeckSourceKind.Hand, false);
+            AddVisibleSources(sources, before.FrontLine,
+                UAReturnToDeckSourceKind.FrontLine, true);
+            AddVisibleSources(sources, before.EnergyLine,
+                UAReturnToDeckSourceKind.EnergyLine, true);
+            AddVisibleSources(sources, before.Outside,
+                UAReturnToDeckSourceKind.Outside, false);
+            AddVisibleSources(sources, before.Removed,
+                UAReturnToDeckSourceKind.Removed, false);
+
+            var sourceById = sources.ToDictionary(
+                source => source.InstanceId,
+                StringComparer.Ordinal);
+            int prefixCount = 0;
+            while (prefixCount < after.Deck.Count &&
+                   sourceById.ContainsKey(after.Deck[prefixCount].TopInstanceId))
+            {
+                prefixCount++;
+            }
+
+            int suffixStart = after.Deck.Count;
+            while (suffixStart > prefixCount &&
+                   sourceById.ContainsKey(after.Deck[suffixStart - 1].TopInstanceId))
+            {
+                suffixStart--;
+            }
+
+            for (int index = 0; index < prefixCount; index++)
+            {
+                VisibleReturnSource source =
+                    sourceById[after.Deck[index].TopInstanceId];
+                items.Add(source.ToEvent(
+                    before.Id.Value,
+                    UAReturnToDeckDestination.Top,
+                    index));
+            }
+            for (int index = suffixStart; index < after.Deck.Count; index++)
+            {
+                VisibleReturnSource source =
+                    sourceById[after.Deck[index].TopInstanceId];
+                items.Add(source.ToEvent(
+                    before.Id.Value,
+                    UAReturnToDeckDestination.Bottom,
+                    index - suffixStart));
+            }
+        }
+
+        private static void AddVisibleSources(
+            ICollection<VisibleReturnSource> target,
+            IReadOnlyList<CardState> cards,
+            UAReturnToDeckSourceKind kind,
+            bool useSlot)
+        {
+            for (int index = 0; index < cards.Count; index++)
+            {
+                target.Add(new VisibleReturnSource(
+                    cards[index].TopInstanceId,
+                    kind,
+                    useSlot ? cards[index].Slot : index));
+            }
+        }
+
+        private readonly struct VisibleReturnSource
+        {
+            internal VisibleReturnSource(
+                string instanceId,
+                UAReturnToDeckSourceKind kind,
+                int sourceIndex)
+            {
+                InstanceId = instanceId;
+                Kind = kind;
+                SourceIndex = sourceIndex;
+            }
+
+            internal string InstanceId { get; }
+
+            internal UAReturnToDeckSourceKind Kind { get; }
+
+            internal int SourceIndex { get; }
+
+            internal UAReturnToDeckEventItem ToEvent(
+                int ownerSeat,
+                UAReturnToDeckDestination destination,
+                int finalOrder)
+            {
+                return new UAReturnToDeckEventItem(
+                    ownerSeat,
+                    Kind,
+                    SourceIndex,
+                    destination,
+                    finalOrder);
+            }
         }
 
         private sealed class DispatchResult

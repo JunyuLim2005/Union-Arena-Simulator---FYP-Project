@@ -24,7 +24,8 @@ namespace FYP.UA.MatchCore
         AbilityActivated,
         EffectChoiceResolved,
         CardsRevealed,
-        MatchEnded
+        MatchEnded,
+        CardsReturnedToDeck
     }
 
     public sealed class MatchEvent

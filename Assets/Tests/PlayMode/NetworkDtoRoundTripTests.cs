@@ -17,6 +17,23 @@ namespace FYP.UA.Networking.Tests
         private GameObject databaseObject;
         private GameObject presenterObject;
 
+        [Test]
+        public void ReturnToDeckPresentationPayloadRoundTripsExactly()
+        {
+            MatchEventType type = (MatchEventType)Enum.Parse(typeof(MatchEventType),
+                "CardsReturnedToDeck");
+            const string payload = "owner=1;items=EffectSelection:2:Top:0,Hand:1:Bottom:0";
+            var original = new MatchEvent(7, 2, type, payload);
+            byte[] encoded = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
+                new PlayerId(0), new[] { original });
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(encoded,
+                out _, out IReadOnlyList<MatchEvent> events), Is.True);
+            Assert.That(events.Single().EventType, Is.EqualTo(type));
+            Assert.That(events.Single().Payload, Is.EqualTo(payload));
+            Assert.That(events.Single().EventIndex, Is.EqualTo(2));
+            Assert.That(events.Single().Revision, Is.EqualTo(7));
+        }
+
         [TearDown]
         public void TearDown()
         {

@@ -694,14 +694,6 @@ namespace FYP.UA.MatchCore
         {
             var items = new List<UAReturnToDeckEventItem>();
             AddOrderedSelectionItems(before, command, items);
-            foreach (PlayerMatchState beforePlayer in before.Players
-                .OrderBy(player => player.Id.Value))
-            {
-                AddVisibleReturnItems(
-                    beforePlayer,
-                    after.Player(beforePlayer.Id),
-                    items);
-            }
             return items;
         }
 
@@ -733,126 +725,43 @@ namespace FYP.UA.MatchCore
                 return;
             }
 
-            var ordinals = session.CandidateTokens
-                .Select((token, index) => new { token, index })
-                .ToDictionary(pair => pair.token, pair => pair.index,
-                    StringComparer.Ordinal);
+            if (session.CandidateTokens.Count !=
+                session.CandidateInstanceIds.Count)
+            {
+                return;
+            }
+
+            var candidates = session.CandidateTokens
+                .Select((token, index) => new
+                {
+                    token,
+                    index,
+                    instanceId = session.CandidateInstanceIds[index]
+                })
+                .ToDictionary(pair => pair.token, StringComparer.Ordinal);
+            var describedInstances = new HashSet<string>(StringComparer.Ordinal);
+            var orderedItems = new List<UAReturnToDeckEventItem>();
             for (int finalOrder = 0;
                  finalOrder < order.CandidateTokens.Count;
                  finalOrder++)
             {
-                if (!ordinals.TryGetValue(
-                    order.CandidateTokens[finalOrder], out int sourceIndex))
+                if (!candidates.TryGetValue(
+                        order.CandidateTokens[finalOrder], out var candidate) ||
+                    !describedInstances.Add(candidate.instanceId))
                 {
                     return;
                 }
-                items.Add(new UAReturnToDeckEventItem(
+                orderedItems.Add(new UAReturnToDeckEventItem(
                     session.Owner.Value,
                     UAReturnToDeckSourceKind.EffectSelection,
-                    sourceIndex,
+                    candidate.index,
                     destination,
                     finalOrder));
             }
-        }
 
-        private static void AddVisibleReturnItems(
-            PlayerMatchState before,
-            PlayerMatchState after,
-            ICollection<UAReturnToDeckEventItem> items)
-        {
-            var sources = new List<VisibleReturnSource>();
-            AddVisibleSources(sources, before.Hand,
-                UAReturnToDeckSourceKind.Hand, false);
-            AddVisibleSources(sources, before.FrontLine,
-                UAReturnToDeckSourceKind.FrontLine, true);
-            AddVisibleSources(sources, before.EnergyLine,
-                UAReturnToDeckSourceKind.EnergyLine, true);
-            AddVisibleSources(sources, before.Outside,
-                UAReturnToDeckSourceKind.Outside, false);
-            AddVisibleSources(sources, before.Removed,
-                UAReturnToDeckSourceKind.Removed, false);
-
-            var sourceById = sources.ToDictionary(
-                source => source.InstanceId,
-                StringComparer.Ordinal);
-            int prefixCount = 0;
-            while (prefixCount < after.Deck.Count &&
-                   sourceById.ContainsKey(after.Deck[prefixCount].TopInstanceId))
+            foreach (UAReturnToDeckEventItem item in orderedItems)
             {
-                prefixCount++;
-            }
-
-            int suffixStart = after.Deck.Count;
-            while (suffixStart > prefixCount &&
-                   sourceById.ContainsKey(after.Deck[suffixStart - 1].TopInstanceId))
-            {
-                suffixStart--;
-            }
-
-            for (int index = 0; index < prefixCount; index++)
-            {
-                VisibleReturnSource source =
-                    sourceById[after.Deck[index].TopInstanceId];
-                items.Add(source.ToEvent(
-                    before.Id.Value,
-                    UAReturnToDeckDestination.Top,
-                    index));
-            }
-            for (int index = suffixStart; index < after.Deck.Count; index++)
-            {
-                VisibleReturnSource source =
-                    sourceById[after.Deck[index].TopInstanceId];
-                items.Add(source.ToEvent(
-                    before.Id.Value,
-                    UAReturnToDeckDestination.Bottom,
-                    index - suffixStart));
-            }
-        }
-
-        private static void AddVisibleSources(
-            ICollection<VisibleReturnSource> target,
-            IReadOnlyList<CardState> cards,
-            UAReturnToDeckSourceKind kind,
-            bool useSlot)
-        {
-            for (int index = 0; index < cards.Count; index++)
-            {
-                target.Add(new VisibleReturnSource(
-                    cards[index].TopInstanceId,
-                    kind,
-                    useSlot ? cards[index].Slot : index));
-            }
-        }
-
-        private readonly struct VisibleReturnSource
-        {
-            internal VisibleReturnSource(
-                string instanceId,
-                UAReturnToDeckSourceKind kind,
-                int sourceIndex)
-            {
-                InstanceId = instanceId;
-                Kind = kind;
-                SourceIndex = sourceIndex;
-            }
-
-            internal string InstanceId { get; }
-
-            internal UAReturnToDeckSourceKind Kind { get; }
-
-            internal int SourceIndex { get; }
-
-            internal UAReturnToDeckEventItem ToEvent(
-                int ownerSeat,
-                UAReturnToDeckDestination destination,
-                int finalOrder)
-            {
-                return new UAReturnToDeckEventItem(
-                    ownerSeat,
-                    Kind,
-                    SourceIndex,
-                    destination,
-                    finalOrder);
+                items.Add(item);
             }
         }
 

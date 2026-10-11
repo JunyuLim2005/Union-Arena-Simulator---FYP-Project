@@ -31,6 +31,7 @@ namespace FYP.UA.MatchCore.Tests
         [TestCase("owner=+0;items=Hand:0:Top:0")]
         [TestCase("owner=0;items=Hand: 0:Top:0")]
         [TestCase("owner=2147483648;items=Hand:0:Top:0")]
+        [TestCase("owner=2;items=Hand:0:Top:0")]
         public void ReturnToDeckCodecRejectsMalformedOrdinalsAndDuplicateSources(string payload)
         {
             Type codec = typeof(MatchCommandProcessor).Assembly.GetType(
@@ -41,12 +42,111 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That((IEnumerable)args[1], Is.Empty);
         }
 
+        [Test]
+        public void ReturnToDeckItemRejectsOwnerOutsideTwoPlayerSeats()
+        {
+            Assert.That(() => new UAReturnToDeckEventItem(
+                2,
+                UAReturnToDeckSourceKind.Hand,
+                0,
+                UAReturnToDeckDestination.Top,
+                0), Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
+
+        [Test]
+        public void MulliganShuffleNeverEmitsReturnToDeckPresentationEvent()
+        {
+            MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 1);
+            CommandResult result = processor.Process(
+                state,
+                new PlayerId(0),
+                new MatchCommandEnvelope(
+                    state.MatchId,
+                    "mulligan-return-regression",
+                    state.Revision,
+                    new DecideMulliganCommand(true)));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Events.Any(item =>
+                item.EventType == MatchEventType.CardsReturnedToDeck), Is.False);
+        }
+
+        [Test]
+        public void VisibleOrderCandidateUsesOnlyEffectSelectionSource()
+        {
+            MatchState before = CreateMainPhaseMatch();
+            PlayerMatchState player = before.Player(0);
+            CardState returned = player.Hand[0];
+            Assert.That(new EffectSessionEngine().OpenChoice(before,
+                new EffectChoiceRequest(
+                    "visible-return-probe",
+                    returned.TopInstanceId,
+                    player.Id,
+                    EffectChoiceStepDefinition.OrderCards(
+                        "top",
+                        EffectCandidateQuery.FixedInstances(new[]
+                        {
+                            returned.TopInstanceId
+                        })))).Accepted, Is.True);
+            EffectSessionState session = before.PendingEffectSession;
+            MatchState after = before.DeepClone();
+            CardState afterReturned = after.Player(0).Hand[0];
+            after.Player(0).Hand.RemoveAt(0);
+            afterReturned.Zone = CardZone.Deck;
+            afterReturned.Slot = -1;
+            after.Player(0).Deck.Insert(0, afterReturned);
+            after.PendingEffectSession = null;
+
+            MatchEvent animation = ReturnEvents(
+                before,
+                after,
+                new OrderCardsCommand(session.Id, session.CandidateTokens)).Single();
+            Assert.That(animation.Payload,
+                Is.EqualTo("owner=0;items=EffectSelection:0:Top:0"));
+        }
+
+        [Test]
+        public void VisibleEdgeWithoutOriginalDeckAnchorIsNotInferred()
+        {
+            MatchState before = CreateMainPhaseMatch();
+            PlayerMatchState player = before.Player(0);
+            CardState ordered = player.Deck[0];
+            CardState coincidental = player.Hand[0];
+            Assert.That(new EffectSessionEngine().OpenChoice(before,
+                new EffectChoiceRequest(
+                    "anchor-return-probe",
+                    ordered.TopInstanceId,
+                    player.Id,
+                    EffectChoiceStepDefinition.OrderCards(
+                        "top",
+                        EffectCandidateQuery.FixedInstances(new[]
+                        {
+                            ordered.TopInstanceId
+                        })))).Accepted, Is.True);
+            EffectSessionState session = before.PendingEffectSession;
+            MatchState after = before.DeepClone();
+            CardState afterCoincidental = after.Player(0).Hand[0];
+            after.Player(0).Hand.RemoveAt(0);
+            afterCoincidental.Zone = CardZone.Deck;
+            afterCoincidental.Slot = -1;
+            after.Player(0).Deck.Clear();
+            after.Player(0).Deck.Add(afterCoincidental);
+            after.PendingEffectSession = null;
+
+            MatchEvent animation = ReturnEvents(
+                before,
+                after,
+                new OrderCardsCommand(session.Id, session.CandidateTokens)).Single();
+            Assert.That(animation.Payload,
+                Is.EqualTo("owner=0;items=EffectSelection:0:Top:0"));
+        }
+
         [TestCase(CardZone.Hand, 1, "Hand")]
         [TestCase(CardZone.FrontLine, 3, "FrontLine")]
         [TestCase(CardZone.EnergyLine, 2, "EnergyLine")]
         [TestCase(CardZone.Outside, 1, "Outside")]
         [TestCase(CardZone.Removed, 1, "Removed")]
-        public void VisibleReturnUsesBeforeVisualPositionAndOnlyDeckEdges(
+        public void VisibleDeckEdgesAreIgnoredWithoutExplicitReturnSemantic(
             CardZone zone, int position, string sourceKind)
         {
             MatchState before = CreateMainPhaseMatch();
@@ -69,13 +169,13 @@ namespace FYP.UA.MatchCore.Tests
             returned.Zone = CardZone.Deck;
             returned.Slot = -1;
             after.Player(0).Deck.Insert(0, returned);
-            Assert.That(ReturnEvents(before, after).Single().Payload,
-                Is.EqualTo($"owner=0;items={sourceKind}:{position}:Top:0"));
+            Assert.That(ReturnEvents(before, after), Is.Empty,
+                $"{sourceKind} entering a deck edge is not enough to infer a return.");
 
             after.Player(0).Deck.Remove(returned);
             after.Player(0).Deck.Add(returned);
-            Assert.That(ReturnEvents(before, after).Single().Payload,
-                Is.EqualTo($"owner=0;items={sourceKind}:{position}:Bottom:0"));
+            Assert.That(ReturnEvents(before, after), Is.Empty,
+                $"{sourceKind} entering a deck edge is not enough to infer a return.");
 
             after.Player(0).Deck.Remove(returned);
             after.Player(0).Deck.Insert(1, returned);
@@ -84,7 +184,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void VisibleReturnsSortMixedEdgesAndOwnersBeforeMatchEnded()
+        public void MatchEndDoesNotInferMixedVisibleReturnsFromDeckEdges()
         {
             MatchState before = CreateMainPhaseMatch();
             MatchState after = before.DeepClone();
@@ -104,12 +204,8 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(events.Select(item => item.EventIndex),
                 Is.EqualTo(Enumerable.Range(0, events.Count)));
             Assert.That(events.Last().EventType, Is.EqualTo(MatchEventType.MatchEnded));
-            Assert.That(events.Where(item => item.EventType.ToString() ==
-                "CardsReturnedToDeck").Select(item => item.Payload), Is.EqualTo(new[]
-                {
-                    "owner=0;items=Hand:1:Top:0,Hand:0:Bottom:0",
-                    "owner=1;items=Hand:1:Top:0,Hand:0:Bottom:0"
-                }));
+            Assert.That(events.Any(item => item.EventType ==
+                MatchEventType.CardsReturnedToDeck), Is.False);
         }
 
         [TestCase("top", "Top")]

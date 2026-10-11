@@ -31,7 +31,7 @@ namespace FYP.UA.MatchCore
             UAReturnToDeckDestination destination,
             int finalOrder)
         {
-            if (ownerSeat < 0)
+            if (ownerSeat < 0 || ownerSeat > 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(ownerSeat));
             }
@@ -115,7 +115,7 @@ namespace FYP.UA.MatchCore
             int separator = payload.IndexOf(";items=", StringComparison.Ordinal);
             if (separator < 6 || payload.IndexOf(';', separator + 1) >= 0 ||
                 !TryParseOrdinal(payload.Substring(6, separator - 6),
-                    out int ownerSeat))
+                    out int ownerSeat) || ownerSeat > 1)
             {
                 return false;
             }

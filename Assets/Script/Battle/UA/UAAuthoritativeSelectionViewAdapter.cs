@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public sealed class UAAuthoritativeSelectionViewAdapter : MonoBehaviour,
-    IUAEffectCardSelectionView
+    IUAEffectCardSelectionView, IUAEffectCardSelectionAnimationSource
 {
     [SerializeField] private UACardSelectionModalUI modalUI;
 
@@ -15,4 +15,13 @@ public sealed class UAAuthoritativeSelectionViewAdapter : MonoBehaviour,
         modalUI?.SetAuthoritativeInteractionEnabled(enabled);
 
     public void Close() => modalUI?.CloseAuthoritative();
+
+    public bool TryGetCandidateVisual(string token, out GameObject visual)
+    {
+        visual = null;
+        return modalUI != null &&
+            modalUI.TryGetCandidateVisual(token, out visual);
+    }
+
+    public Transform AnimationRoot => modalUI?.AnimationRoot;
 }

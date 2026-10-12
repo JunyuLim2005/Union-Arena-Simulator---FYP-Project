@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using UnityEngine;
 
 public interface IUACardDetailPresenter
 {
@@ -75,6 +76,27 @@ public interface IUAEffectCardSelectionView
         Action<IReadOnlyList<string>> confirm, Action cancel);
     void SetInteractionEnabled(bool enabled);
     void Close();
+}
+
+public interface IUAEffectCardSelectionAnimationSource
+{
+    bool TryGetCandidateVisual(string token, out GameObject visual);
+    Transform AnimationRoot { get; }
+}
+
+internal readonly struct UAReturnToDeckSelectionVisual
+{
+    internal UAReturnToDeckSelectionVisual(int candidateIndex,
+        string presentationKey, GameObject visual)
+    {
+        CandidateIndex = candidateIndex;
+        PresentationKey = presentationKey;
+        Visual = visual;
+    }
+
+    internal int CandidateIndex { get; }
+    internal string PresentationKey { get; }
+    internal GameObject Visual { get; }
 }
 
 public readonly struct UAEffectOptionSelectionItem

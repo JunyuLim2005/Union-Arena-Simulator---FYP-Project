@@ -7398,6 +7398,147 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void OrderedSelectionKeepsCandidateVisualsUntilNextSnapshot()
+        {
+            GameObject owner = Track(new GameObject(
+                "ordered-selection-animation-source"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var cardView = new RecordingEffectCardAnimationView(
+                Track(new GameObject("selection-animation-root")).transform,
+                token => Track(new GameObject("visual-" + token)));
+            SetField(presenter, "cardSelectionView", cardView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "ordered-animation", EffectSessionKind.Generic, "bottom",
+                EffectChoiceKind.OrderCards, false,
+                new EffectSessionCandidateSnapshot("token-a", "DEF/A", "A"),
+                new EffectSessionCandidateSnapshot("token-b", "DEF/B", "B"));
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            cardView.Confirm(new[] { "token-b", "token-a" });
+
+            IReadOnlyList<UAReturnToDeckSelectionVisual> captured =
+                presenter.CaptureReturnToDeckSelectionVisuals();
+            Assert.That(captured.Select(item => item.CandidateIndex),
+                Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(captured.Select(item => item.PresentationKey),
+                Is.EqualTo(new[]
+                {
+                    "return-selection:ordered-animation:0",
+                    "return-selection:ordered-animation:1"
+                }));
+            Assert.That(captured.Select(item => item.Visual),
+                Is.EqualTo(new[]
+                {
+                    cardView.Visuals["token-a"],
+                    cardView.Visuals["token-b"]
+                }));
+            Assert.That(cardView.InteractionEnabled, Is.False);
+
+            presenter.ApplySnapshot(null, new PlayerId(0));
+
+            Assert.That(presenter.CaptureReturnToDeckSelectionVisuals(),
+                Is.Empty);
+        }
+
+        [Test]
+        public void CancelledAndUnsupportedSelectionsExposeNoAnimationVisuals()
+        {
+            GameObject owner = Track(new GameObject(
+                "cancelled-selection-animation-source"));
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var cardView = new RecordingEffectCardAnimationView(
+                Track(new GameObject("cancel-animation-root")).transform,
+                token => Track(new GameObject("cancel-visual-" + token)));
+            SetField(presenter, "cardSelectionView", cardView);
+            EffectSessionSnapshot session = CreateCardSession(
+                "cancelled-animation", EffectSessionKind.Generic, "bottom",
+                EffectChoiceKind.OrderCards, true,
+                new EffectSessionCandidateSnapshot("token-a", "DEF/A", "A"));
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            cardView.Cancel();
+
+            Assert.That(presenter.CaptureReturnToDeckSelectionVisuals(),
+                Is.Empty);
+
+            SetField(presenter, "cardSelectionView",
+                new RecordingEffectCardView());
+            presenter.SetInteractionEnabled(true);
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            Assert.That(presenter.CaptureReturnToDeckSelectionVisuals(),
+                Is.Empty);
+        }
+
+        [Test]
+        public void RaidWizardNeverExposesOrderAnimationVisuals()
+        {
+            RaidPresenterFixture ui = CreateRaidWizardFixture(true, 1);
+
+            ui.OptionView.Choose("raid");
+            ui.CardView.Confirm(new[] { "body" });
+
+            Assert.That(ui.Presenter.CaptureReturnToDeckSelectionVisuals(),
+                Is.Empty);
+        }
+
+        [Test]
+        public void AuthoritativeAdapterForwardsSelectionAnimationSource()
+        {
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp", true);
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            GameObject root = Track(new GameObject("animation-modal",
+                typeof(RectTransform), typeof(CanvasGroup)));
+            Component modal = root.AddComponent(modalType);
+            Transform cards = Child(root, "Cards");
+            SetField(modal, "canvasGroup", root.GetComponent<CanvasGroup>());
+            SetField(modal, "cardGridContent", cards);
+            GameObject optionObject = Track(new GameObject(
+                "AnimationOptionPrefab", typeof(RectTransform), typeof(Image),
+                typeof(Button)));
+            Component optionPrefab = optionObject.AddComponent(optionType);
+            SetField(optionPrefab, "cardImage",
+                optionObject.GetComponent<Image>());
+            SetField(optionPrefab, "button", optionObject.GetComponent<Button>());
+            SetField(modal, "optionPrefab", optionPrefab);
+            Component adapter = root.AddComponent(adapterType);
+            SetField(adapter, "modalUI", modal);
+            var view = (IUAEffectCardSelectionView)adapter;
+            var source = (IUAEffectCardSelectionAnimationSource)adapter;
+            view.Open(new UAEffectCardSelectionRequest(
+                    "adapter-animation", "Order", 1, 1, false, true,
+                    new[]
+                    {
+                        new UAEffectCardCandidate(
+                            "authoritative-token", null, "Hidden"),
+                        new UAEffectCardCandidate(
+                            string.Empty, null, "Display only")
+                    }),
+                _ => { }, () => { });
+
+            Assert.That(source.AnimationRoot, Is.SameAs(cards));
+            Assert.That(source.TryGetCandidateVisual(
+                "authoritative-token", out GameObject visual), Is.True);
+            Assert.That(visual, Is.SameAs(cards.GetChild(0).gameObject));
+            Assert.That(source.TryGetCandidateVisual(
+                "missing-token", out GameObject missing), Is.False);
+            Assert.That(missing, Is.Null);
+            Assert.That(source.TryGetCandidateVisual(
+                string.Empty, out GameObject tokenless), Is.False);
+            Assert.That(tokenless, Is.Null);
+
+            view.SetInteractionEnabled(false);
+            Assert.That(source.TryGetCandidateVisual(
+                "authoritative-token", out GameObject retained), Is.True);
+            Assert.That(retained, Is.SameAs(visual));
+        }
+
+        [Test]
         public void HandLimitSessionEmitsDedicatedResolveCommand()
         {
             GameObject owner = Track(new GameObject("hand-limit-presenter"));
@@ -9164,6 +9305,51 @@ namespace FYP.UA.Networking.Tests
                 CloseCount++;
                 IsOpen = false;
             }
+        }
+
+        private sealed class RecordingEffectCardAnimationView :
+            IUAEffectCardSelectionView,
+            IUAEffectCardSelectionAnimationSource
+        {
+            private readonly Func<string, GameObject> createVisual;
+
+            internal RecordingEffectCardAnimationView(Transform animationRoot,
+                Func<string, GameObject> createVisual)
+            {
+                AnimationRoot = animationRoot;
+                this.createVisual = createVisual;
+            }
+
+            internal Dictionary<string, GameObject> Visuals { get; } =
+                new(StringComparer.Ordinal);
+            internal Action<IReadOnlyList<string>> Confirm { get; private set; }
+            internal Action Cancel { get; private set; }
+            internal bool InteractionEnabled { get; private set; } = true;
+            public Transform AnimationRoot { get; }
+
+            public void Open(UAEffectCardSelectionRequest request,
+                Action<IReadOnlyList<string>> confirm, Action cancel)
+            {
+                Visuals.Clear();
+                foreach (UAEffectCardCandidate candidate in request.Candidates)
+                    Visuals[candidate.Token] = createVisual(candidate.Token);
+                Confirm = confirm;
+                Cancel = cancel;
+                InteractionEnabled = true;
+            }
+
+            public void SetInteractionEnabled(bool enabled) =>
+                InteractionEnabled = enabled;
+
+            public void Close()
+            {
+                Visuals.Clear();
+                Confirm = null;
+                Cancel = null;
+            }
+
+            public bool TryGetCandidateVisual(string token,
+                out GameObject visual) => Visuals.TryGetValue(token, out visual);
         }
 
         private sealed class RecordingEffectOptionView :

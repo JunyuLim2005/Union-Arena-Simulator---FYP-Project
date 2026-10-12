@@ -25,6 +25,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     public UABattleCardUI SourceCard => sourceCard;
     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
     public string AuthoritativeToken => authoritativeToken;
+    public GameObject Visual => gameObject;
 
     public void Init(UABattleCardUI card, UACardSelectionModalUI modal)
     {

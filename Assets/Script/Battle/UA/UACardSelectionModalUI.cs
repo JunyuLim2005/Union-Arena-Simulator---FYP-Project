@@ -5,7 +5,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class UACardSelectionModalUI : MonoBehaviour
+public class UACardSelectionModalUI : MonoBehaviour,
+    IUAEffectCardSelectionAnimationSource
 {
     private const float MinimumButtonWidth = 160f;
     private const float ButtonHorizontalPadding = 32f;
@@ -38,6 +39,19 @@ public class UACardSelectionModalUI : MonoBehaviour
         selectedOptions = new();
 
     public string CurrentViewerKey { get; private set; }
+    public Transform AnimationRoot => cardGridContent;
+
+    public bool TryGetCandidateVisual(string token, out GameObject visual)
+    {
+        UACardSelectionOptionUI option = authoritativeRequest == null ||
+            string.IsNullOrWhiteSpace(token)
+            ? null
+            : optionUIs.FirstOrDefault(candidate => candidate != null &&
+                string.Equals(candidate.AuthoritativeToken, token,
+                    StringComparison.Ordinal));
+        visual = option?.Visual;
+        return visual != null;
+    }
 
     private void Awake()
     {

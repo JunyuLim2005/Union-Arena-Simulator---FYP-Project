@@ -35,6 +35,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private long cardPresentationVersion;
     private long optionPresentationVersion;
     private bool awaitingCardSelectionSnapshot;
+    private string confirmedReturnToDeckSessionId;
     private bool awaitingOptionSelectionSnapshot;
     private UAYesNoConfirmationDialog attackEndDialog;
     private string presentedAttackEndFingerprint;
@@ -94,6 +95,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     internal void ApplySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer, PlayerSnapshot snapshot = null)
     {
+        confirmedReturnToDeckSessionId = null;
         currentSnapshot = snapshot;
         currentSession = session != null && session.Owner == localPlayer
             ? session
@@ -144,6 +146,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         cardPresentationVersion++;
         optionPresentationVersion++;
         awaitingCardSelectionSnapshot = false;
+        confirmedReturnToDeckSessionId = null;
         awaitingOptionSelectionSnapshot = false;
         presentedAttackEndFingerprint = null;
         attackEndPresentationVersion++;
@@ -176,6 +179,35 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         }
         UpdateButtonState();
         ReconcileAttackEndDialog();
+    }
+
+    internal IReadOnlyList<UAReturnToDeckSelectionVisual>
+        CaptureReturnToDeckSelectionVisuals()
+    {
+        if (currentSession == null ||
+            currentSession.ChoiceKind != EffectChoiceKind.OrderCards ||
+            confirmedReturnToDeckSessionId != currentSession.Id ||
+            cardSelectionView is not IUAEffectCardSelectionAnimationSource
+                source)
+        {
+            return Array.Empty<UAReturnToDeckSelectionVisual>();
+        }
+
+        var captured = new List<UAReturnToDeckSelectionVisual>();
+        for (int index = 0; index < currentSession.Candidates.Count; index++)
+        {
+            string token = currentSession.Candidates[index].Token;
+            if (string.IsNullOrWhiteSpace(token) ||
+                !source.TryGetCandidateVisual(token, out GameObject visual) ||
+                visual == null)
+            {
+                continue;
+            }
+
+            captured.Add(new UAReturnToDeckSelectionVisual(index,
+                $"return-selection:{currentSession.Id}:{index}", visual));
+        }
+        return captured;
     }
 
     internal void NotifyCommandRejected(RejectReason reason)
@@ -1125,6 +1157,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 candidate.Token != token)))
             return;
         awaitingCardSelectionSnapshot = true;
+        confirmedReturnToDeckSessionId =
+            currentSession.ChoiceKind == EffectChoiceKind.OrderCards
+                ? currentSession.Id
+                : null;
         cardSelectionView?.SetInteractionEnabled(false);
         DispatchSelection(selected);
     }
@@ -1138,6 +1174,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             !currentSession.IsOptional)
             return;
         awaitingCardSelectionSnapshot = true;
+        confirmedReturnToDeckSessionId = null;
         cardSelectionView?.SetInteractionEnabled(false);
         if (currentSession.RuleId ==
             EffectSessionKind.LifeTriggerOrder.ToString())

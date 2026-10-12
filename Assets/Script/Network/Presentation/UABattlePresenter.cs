@@ -63,6 +63,10 @@ public sealed class UABattlePresenter : MonoBehaviour
     private readonly Dictionary<Image, UACombatPreparedSequence> entryFaceOwners = new();
     private readonly Dictionary<CanvasGroup, UACombatPreparedSequence>
         retirementVisualOwners = new();
+    private readonly Dictionary<CanvasGroup, UACombatPreparedSequence>
+        returnToDeckVisualOwners = new();
+    private readonly Dictionary<long, IReadOnlyList<UAReturnToDeckEventItem>>
+        returnToDeckEvents = new();
     private readonly HashSet<string> desiredVisualKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<GameObject, RectTransformGeometry>
         normalRectTransformGeometries = new();
@@ -94,11 +98,13 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UACombatPreparedSequence deferredEntrySequence;
     private UACombatPreparedSequence deferredBlockSequence;
     private UACombatPreparedSequence deferredRetirementSequence;
+    private UACombatPreparedSequence deferredReturnToDeckSequence;
     private readonly Dictionary<UACombatPreparedSequence, int> retirementCueProgress = new();
     private readonly Dictionary<Transform, (GameObject Visual, UACombatPreparedSequence Owner,
         string Key, PlayerId Player)>
         retirementCuePreviews = new();
     private bool restoreAnimationPanelsOnEnable;
+    private bool animationInteractionDeferred;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -131,6 +137,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
         characterPlayedEventRevision = -1;
         raidPerformedEventRevision = -1;
@@ -157,7 +164,9 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         restoreAnimationPanelsOnEnable |= deferredEntrySequence != null ||
             deferredDrawSequence != null ||
-            deferredBlockSequence != null || deferredRetirementSequence != null;
+            deferredBlockSequence != null || deferredRetirementSequence != null ||
+            deferredReturnToDeckSequence != null;
+        ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
         characterPlayedEventRevision = -1;
         raidPerformedEventRevision = -1;
@@ -188,6 +197,16 @@ public sealed class UABattlePresenter : MonoBehaviour
             restoreAnimationPanelsOnEnable = false;
             RefreshPresentation();
         }
+    }
+
+    private void LateUpdate()
+    {
+        if (!animationInteractionDeferred || !HasDeferredAnimations())
+            return;
+        if (inputAdapter?.InputEnabled == true)
+            inputAdapter.SetInputEnabled(false);
+        if (effectSessionPresenter?.InteractionEnabled == true)
+            effectSessionPresenter.SetInteractionEnabled(false);
     }
 
     private void DestroyExtraDrawDialog()
@@ -238,6 +257,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     public void BeginRecovery()
     {
         recoveryInProgress = true;
+        animationInteractionDeferred = false;
+        ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
         characterPlayedEventRevision = -1;
         raidPerformedEventRevision = -1;
@@ -272,6 +293,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
+            animationInteractionDeferred = false;
+            ClearDeferredReturnToDeck();
             ClearDeferredRetirement();
             declaredBlockEventRevision = -1;
             declaredBlockerInstanceId = null;
@@ -294,6 +317,37 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         UACombatPreparedSequence preparedAnimation = null;
         UACombatPreparedSequence preparedRetirement = null;
+        UACombatPreparedSequence preparedReturnToDeck = null;
+        IReadOnlyList<UAReturnToDeckSelectionVisual> returnSelectionVisuals =
+            effectSessionPresenter?.CaptureReturnToDeckSelectionVisuals() ??
+            Array.Empty<UAReturnToDeckSelectionVisual>();
+        var returnSelectionByKey = returnSelectionVisuals
+            .Where(item => item.Visual != null &&
+                !string.IsNullOrWhiteSpace(item.PresentationKey))
+            .GroupBy(item => item.PresentationKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key,
+                group => group.First().Visual, StringComparer.Ordinal);
+        returnToDeckEvents.TryGetValue(snapshot.Revision,
+            out IReadOnlyList<UAReturnToDeckEventItem> returnHints);
+        if (latestAcceptedSnapshot != null && returnHints?.Count > 0)
+        {
+            ConfigureCombatAnimation();
+            IReadOnlyList<UACombatAnimationCue> returnCues = returnHints
+                .GroupBy(item => item.OwnerSeat)
+                .OrderBy(group => group.Key)
+                .SelectMany(group => UAReturnToDeckAnimationPlanner.Build(
+                    latestAcceptedSnapshot, snapshot,
+                    new PlayerId(localPlayerSeat), snapshot.Revision,
+                    recovery, group.ToArray(), returnSelectionVisuals))
+                .ToArray();
+            preparedReturnToDeck = combatAnimation?.Prepare(returnCues,
+                key => returnSelectionByKey.TryGetValue(key,
+                    out GameObject selectionVisual)
+                    ? selectionVisual : ResolveCombatVisual(key));
+        }
+        foreach (long revision in returnToDeckEvents.Keys
+                     .Where(value => value <= snapshot.Revision).ToArray())
+            returnToDeckEvents.Remove(revision);
         IReadOnlyList<UACombatAnimationCue> drawCues =
             Array.Empty<UACombatAnimationCue>();
         IReadOnlyList<UACombatAnimationCue> entryCues = !recovery &&
@@ -367,6 +421,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             deferredBlockSequence = preparedAnimation;
         if (preparedRetirement != null)
             deferredRetirementSequence = preparedRetirement;
+        if (preparedReturnToDeck != null)
+            deferredReturnToDeckSequence = preparedReturnToDeck;
         if (!IsLifeTriggerSession(snapshot))
             deferredTriggerSequence = null;
         bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
@@ -388,11 +444,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             }
         }
 
-        desiredVisualKeys.Clear();
+        ReconcileSnapshotVisuals(snapshot);
         HashSet<string> desired = desiredVisualKeys;
-        ResetBoardBpBadges();
-        foreach (PlayerStateSnapshot player in snapshot.Players)
-            ReconcilePlayer(player, desired);
 
         // Entry faces and hand destinations must be authoritative before
         // capture; retain the last deck back until this sequence is prepared.
@@ -404,6 +457,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         // the public art. Ownership hides these retained board visuals.
         HideRetirementDestinations(preparedAnimation);
         HideRetirementDestinations(preparedRetirement);
+        HideReturnToDeckSources(preparedReturnToDeck,
+            returnSelectionByKey);
         ValidateRetirementCuePreviews(snapshot);
         foreach (KeyValuePair<string, GameObject> pair in visuals)
         {
@@ -411,6 +466,9 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             if (pair.Value.GetComponentsInParent<CanvasGroup>(true)
                 .Any(retirementVisualOwners.ContainsKey))
+                continue;
+            if (pair.Value.GetComponentsInParent<CanvasGroup>(true)
+                .Any(returnToDeckVisualOwners.ContainsKey))
                 continue;
             ResetVisual(pair.Value);
             pair.Value.SetActive(false);
@@ -426,7 +484,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool deferAnyPanel = !recovery &&
             (deferTriggerPanel || deferredEntrySequence != null ||
              deferredDrawSequence != null ||
-             deferredBlockSequence != null || deferredRetirementSequence != null);
+             deferredBlockSequence != null || deferredRetirementSequence != null ||
+             deferredReturnToDeckSequence != null);
         IReadOnlyList<CanvasGroup> deferredRevealedLife =
             revealsLifeAfterAnimation
                 ? HideRevealedLifeUntilAnimation(snapshot)
@@ -443,7 +502,15 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (recovery)
             recoveryInProgress = false;
         if (deferAnyPanel)
+        {
+            if (deferredReturnToDeckSequence != null)
+            {
+                animationInteractionDeferred = true;
+                inputAdapter?.SetInputEnabled(false);
+                effectSessionPresenter?.SetInteractionEnabled(false);
+            }
             extraDrawDialog?.Hide();
+        }
         else
             UpdateExtraDrawDialog(snapshot);
         effectSessionPresenter?.ApplySnapshot(
@@ -459,7 +526,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 new PlayerId(localPlayerSeat), snapshot);
             inputAdapter?.SetInputEnabled(true);
         }
-        UpdateZonePanels(snapshot);
+        if (deferredReturnToDeckSequence == null)
+            UpdateZonePanels(snapshot);
         RefreshPresentation();
         if (!recovery)
         {
@@ -487,6 +555,12 @@ public sealed class UABattlePresenter : MonoBehaviour
                         () => CompleteDeferredRetirement(preparedRetirement),
                         () => CancelDeferredRetirement(preparedRetirement),
                         cue => CompleteRetirementCue(preparedRetirement, cue));
+                if (preparedReturnToDeck != null)
+                    combatAnimation.Enqueue(preparedReturnToDeck,
+                        () => CompleteDeferredReturnToDeck(
+                            preparedReturnToDeck),
+                        () => CancelDeferredReturnToDeck(
+                            preparedReturnToDeck));
                 if (preparedPresentation != null)
                 {
                     combatAnimation.Enqueue(preparedPresentation,
@@ -503,6 +577,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 CancelDeferredDamagePresentation(preparedAnimation,
                     deferredRevealedLife, deferTriggerPanel);
                 CancelDeferredRetirement(preparedRetirement);
+                CancelDeferredReturnToDeck(preparedReturnToDeck);
                 CancelDeferredPresentation(preparedPresentation,
                     hiddenEntries, hiddenDrawCards);
             }
@@ -516,6 +591,118 @@ public sealed class UABattlePresenter : MonoBehaviour
         string ruleId = snapshot.PendingEffectSession?.RuleId;
         return ruleId == nameof(EffectSessionKind.LifeTriggerOrder) ||
             ruleId == UATriggerEngine.LifeCardChoiceRuleId;
+    }
+
+    private void ReconcileSnapshotVisuals(PlayerSnapshot snapshot)
+    {
+        desiredVisualKeys.Clear();
+        ResetBoardBpBadges();
+        foreach (PlayerStateSnapshot player in snapshot.Players)
+            ReconcilePlayer(player, desiredVisualKeys);
+    }
+
+    private void HideReturnToDeckSources(
+        UACombatPreparedSequence sequence,
+        IReadOnlyDictionary<string, GameObject> selectionVisuals)
+    {
+        if (sequence == null)
+            return;
+        foreach (UAReturnToDeckAnimationItem item in sequence.Cues
+                     .SelectMany(cue => cue.Cue.ReturnToDeckItems))
+        {
+            if (item.SourceKind ==
+                UAReturnToDeckSourceKind.EffectSelection)
+                continue;
+            GameObject visual = selectionVisuals != null &&
+                selectionVisuals.TryGetValue(item.SourceKey,
+                    out GameObject selectionVisual)
+                    ? selectionVisual : ResolveCombatVisual(item.SourceKey);
+            if (visual == null)
+                continue;
+            CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
+                visual.AddComponent<CanvasGroup>();
+            returnToDeckVisualOwners[group] = sequence;
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+        }
+        foreach (UACombatPreparedCue prepared in sequence.Cues)
+        {
+            string deckKey = "deck-back:" +
+                prepared.Cue.AttackingPlayer.Value;
+            GameObject deckVisual = ResolveCombatVisual(deckKey);
+            if (deckVisual == null)
+                continue;
+            CanvasGroup group = deckVisual.GetComponent<CanvasGroup>() ??
+                deckVisual.AddComponent<CanvasGroup>();
+            returnToDeckVisualOwners[group] = sequence;
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+        }
+    }
+
+    private void ReleaseReturnToDeckVisual(
+        UACombatPreparedSequence sequence, CanvasGroup group)
+    {
+        if (group is null ||
+            !returnToDeckVisualOwners.TryGetValue(group,
+                out UACombatPreparedSequence owner) || owner != sequence)
+            return;
+        returnToDeckVisualOwners.Remove(group);
+        if (group == null)
+            return;
+        group.alpha = 1f;
+        group.blocksRaycasts = group.interactable =
+            !previewVisuals.Contains(group.gameObject);
+        string key = visuals.FirstOrDefault(pair =>
+            pair.Value == group.gameObject).Key;
+        if (key != null && !desiredVisualKeys.Contains(key))
+        {
+            ResetVisual(group.gameObject);
+            group.gameObject.SetActive(false);
+        }
+    }
+
+    private void CompleteDeferredReturnToDeck(
+        UACombatPreparedSequence sequence)
+    {
+        if (sequence == null)
+            return;
+        foreach (CanvasGroup group in returnToDeckVisualOwners.Where(pair =>
+                     pair.Value == sequence).Select(pair => pair.Key).ToArray())
+            ReleaseReturnToDeckVisual(sequence, group);
+        if (deferredReturnToDeckSequence != sequence)
+            return;
+        deferredReturnToDeckSequence = null;
+        if (latestAcceptedSnapshot != null)
+        {
+            ReconcileSnapshotVisuals(latestAcceptedSnapshot);
+            UpdateZonePanels(latestAcceptedSnapshot);
+        }
+        RefreshPresentation();
+        PresentLatestPanelsAfterAnimations();
+    }
+
+    private void CancelDeferredReturnToDeck(
+        UACombatPreparedSequence sequence)
+    {
+        if (sequence != null && deferredReturnToDeckSequence == sequence &&
+            !isActiveAndEnabled)
+            restoreAnimationPanelsOnEnable = true;
+        CompleteDeferredReturnToDeck(sequence);
+    }
+
+    private void ClearDeferredReturnToDeck()
+    {
+        UACombatPreparedSequence sequence = deferredReturnToDeckSequence;
+        deferredReturnToDeckSequence = null;
+        foreach (KeyValuePair<CanvasGroup, UACombatPreparedSequence> pair in
+                 returnToDeckVisualOwners.ToArray())
+            ReleaseReturnToDeckVisual(pair.Value, pair.Key);
+        returnToDeckEvents.Clear();
+        if (sequence != null && latestAcceptedSnapshot != null)
+            ReconcileSnapshotVisuals(latestAcceptedSnapshot);
     }
 
     private IReadOnlyDictionary<string, CanvasGroup> HideRetirementDestinations(
@@ -845,16 +1032,25 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void PresentLatestPanelsAfterAnimations()
     {
         if (recoveryInProgress || !isActiveAndEnabled ||
-            latestAcceptedSnapshot == null || deferredEntrySequence != null ||
-            deferredDrawSequence != null ||
-            deferredTriggerSequence != null || deferredBlockSequence != null ||
-            deferredRetirementSequence != null)
+            latestAcceptedSnapshot == null || HasDeferredAnimations())
             return;
+        if (animationInteractionDeferred)
+        {
+            animationInteractionDeferred = false;
+            effectSessionPresenter?.SetInteractionEnabled(true);
+            inputAdapter?.SetInputEnabled(true);
+        }
         UpdateExtraDrawDialog(latestAcceptedSnapshot);
         effectSessionPresenter?.ApplySnapshot(
             latestAcceptedSnapshot.PendingEffectSession,
             new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
     }
+
+    private bool HasDeferredAnimations() =>
+        deferredEntrySequence != null || deferredDrawSequence != null ||
+        deferredTriggerSequence != null || deferredBlockSequence != null ||
+        deferredRetirementSequence != null ||
+        deferredReturnToDeckSequence != null;
 
     private IReadOnlyList<CanvasGroup> HideRevealedLifeUntilAnimation(
         PlayerSnapshot snapshot)
@@ -964,6 +1160,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        animationInteractionDeferred = false;
+        ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
         declaredBlockEventRevision = -1;
         declaredBlockerInstanceId = null;
@@ -1013,6 +1211,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             opponentRevealedLife);
         combatAnimation?.ConfigureEntryAnchors(playerHand, opponentHand,
             playerOutside, opponentOutside, playerRemoved, opponentRemoved);
+        combatAnimation?.ConfigureReturnToDeckAnchors(
+            playerDeck, opponentDeck, playerHand, opponentHand,
+            playerFrontLine, opponentFrontLine,
+            playerEnergyLine, opponentEnergyLine,
+            playerOutside, opponentOutside, playerRemoved, opponentRemoved,
+            effectSessionPresenter?.ReturnToDeckAnimationRoot);
     }
 
     private GameObject ResolveCombatVisual(string key)
@@ -1046,6 +1250,24 @@ public sealed class UABattlePresenter : MonoBehaviour
                 characterPlayedEventRevision = item.Revision;
             else if (item.EventType == MatchEventType.RaidPerformed)
                 raidPerformedEventRevision = item.Revision;
+            else if (item.EventType == MatchEventType.CardsReturnedToDeck)
+            {
+                if (!UAReturnToDeckEventCodec.TryDecode(item.Payload,
+                        out IReadOnlyList<UAReturnToDeckEventItem> decoded))
+                {
+                    Debug.LogWarning("[UABattlePresenter] Ignored malformed " +
+                        "CardsReturnedToDeck event payload.");
+                }
+                else
+                {
+                    var merged = new List<UAReturnToDeckEventItem>();
+                    if (returnToDeckEvents.TryGetValue(item.Revision,
+                            out IReadOnlyList<UAReturnToDeckEventItem> existing))
+                        merged.AddRange(existing);
+                    merged.AddRange(decoded);
+                    returnToDeckEvents[item.Revision] = merged;
+                }
+            }
             acceptedEventLines.Add(
                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
                 item.Payload);
@@ -1067,7 +1289,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         bool local = player.Id.Value == localPlayerSeat;
         bool preserveBoardSlots = deferredBlockSequence != null ||
-            deferredRetirementSequence != null;
+            deferredRetirementSequence != null ||
+            deferredReturnToDeckSequence != null;
         ReconcileZone(player.Hand, local ? playerHand : opponentHand, desired,
             local);
         ReconcileZone(player.Life, local ? playerLife : opponentLife, desired,
@@ -1619,6 +1842,12 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void HandleAttackIntentStateChanged()
     {
+        if (animationInteractionDeferred && HasDeferredAnimations() &&
+            inputAdapter?.InputEnabled == true)
+        {
+            inputAdapter.SetInputEnabled(false);
+            return;
+        }
         if (latestAcceptedSnapshot != null)
             RefreshPresentation();
     }

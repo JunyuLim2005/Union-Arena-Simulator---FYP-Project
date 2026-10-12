@@ -49,6 +49,12 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private string selectedRaidBody;
     private bool? selectedRaidMove;
 
+    internal bool InteractionEnabled => interactionEnabled;
+
+    internal Transform ReturnToDeckAnimationRoot =>
+        (cardSelectionView as IUAEffectCardSelectionAnimationSource)
+        ?.AnimationRoot;
+
     private sealed class RaidCandidate
     {
         internal string Token;

@@ -1186,6 +1186,58 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReturnControllerDisableCancelsSequenceAndClearsProxies()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                f.AddCard("instance:disable-return", new Vector2(-200f, -100f));
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:disable-return",
+                        UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 0, 0));
+                int cancelled = 0;
+                f.Controller.Enqueue(sequence, null, () => cancelled++);
+                yield return null;
+
+                f.Controller.enabled = false;
+
+                Assert.That(cancelled, Is.EqualTo(1));
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [Test]
+        public void RemoteMissingReturnUsesRemoteSourceAndDeckAnchors()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                UAReturnToDeckAnimationItem item = f.Item(
+                    "missing-remote-hand", UAReturnToDeckSourceKind.Hand,
+                    UAReturnToDeckDestination.Top, 0, 0);
+                UACombatPreparedSequence sequence = f.PrepareForOwner(1, item);
+                UACombatVisualProxy card = f.Proxy(sequence,
+                    "missing-remote-hand");
+                UACombatVisualProxy deck = f.Proxy(sequence, "deck-back:1");
+                Vector2 expectedCard = card.Rect.parent.InverseTransformPoint(
+                    f.SourceAnchor(UAReturnToDeckSourceKind.Hand, 1)
+                        .TransformPoint(f.SourceAnchor(
+                            UAReturnToDeckSourceKind.Hand, 1).rect.center));
+                Vector2 expectedDeck = deck.Rect.parent.InverseTransformPoint(
+                    f.Anchors[1].TransformPoint(f.Anchors[1].rect.center));
+
+                Assert.That(Vector2.Distance(card.Rect.anchoredPosition,
+                    expectedCard), Is.LessThan(0.01f));
+                Assert.That(Vector2.Distance(deck.Rect.anchoredPosition,
+                    expectedDeck), Is.LessThan(0.01f));
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
         public IEnumerator MixedReturnArrangesAllThenCompletesTopBeforeBottom()
         {
             var f = new ReturnControllerFixture();
@@ -1543,7 +1595,12 @@ namespace FYP.UA.Networking.Tests
             internal UACombatPreparedSequence Prepare(
                 params UAReturnToDeckAnimationItem[] items)
             {
-                int owner = 0;
+                return PrepareForOwner(0, items);
+            }
+
+            internal UACombatPreparedSequence PrepareForOwner(int owner,
+                params UAReturnToDeckAnimationItem[] items)
+            {
                 var cue = new UACombatAnimationCue(
                     UACombatAnimationCueType.ReturnToDeck,
                     new PlayerId(owner), new PlayerId(owner),

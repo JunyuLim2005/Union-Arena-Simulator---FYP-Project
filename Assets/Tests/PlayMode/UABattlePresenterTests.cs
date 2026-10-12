@@ -3898,6 +3898,359 @@ namespace FYP.UA.Networking.Tests
             Assert.That(controller.LiveProxyCount, Is.Zero);
         }
 
+        [Test]
+        public void ReturnEventsCacheExactRevisionAndMergeOwnersWithoutIdentityData()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            string localPayload = UAReturnToDeckEventCodec.Encode(new[]
+            {
+                new UAReturnToDeckEventItem(0,
+                    UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top, 0)
+            });
+            string remotePayload = UAReturnToDeckEventCodec.Encode(new[]
+            {
+                new UAReturnToDeckEventItem(1,
+                    UAReturnToDeckSourceKind.Hand, 0,
+                    UAReturnToDeckDestination.Bottom, 0)
+            });
+
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(7, 1, MatchEventType.CardsReturnedToDeck,
+                    localPayload),
+                new MatchEvent(7, 2, MatchEventType.CardsReturnedToDeck,
+                    remotePayload)
+            });
+
+            var cached = GetField<Dictionary<long,
+                IReadOnlyList<UAReturnToDeckEventItem>>>(fixture.Presenter,
+                "returnToDeckEvents");
+            Assert.That(cached.Keys, Is.EqualTo(new[] { 7L }));
+            Assert.That(cached[7].Select(item => item.OwnerSeat),
+                Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(string.Join("|", cached[7]),
+                Does.Not.Contain("instance").And.Not.Contain("DEF/")
+                    .And.Not.Contain("candidate"));
+        }
+
+        [Test]
+        public void MalformedReturnEventWarnsAndDoesNotEnterCache()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            LogAssert.Expect(LogType.Warning,
+                "[UABattlePresenter] Ignored malformed " +
+                "CardsReturnedToDeck event payload.");
+
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(3, 0,
+                    MatchEventType.CardsReturnedToDeck,
+                    "owner=0;items=Hand:secret:Top:0")
+            });
+
+            Assert.That(GetField<Dictionary<long,
+                IReadOnlyList<UAReturnToDeckEventItem>>>(fixture.Presenter,
+                "returnToDeckEvents"), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnAnimationFreezesSourceDeckCountPanelAndInput()
+        {
+            var setup = CreateReturnPresenterFixture();
+            var zonePanel = new RecordingZonePanel();
+            SetField(setup.Fixture.Presenter, "localZonePanel", zonePanel);
+            CardSnapshot returning = EntryCard("returning",
+                CardZone.FrontLine, 0);
+            CardSnapshot untouched = EntryCard("untouched",
+                CardZone.FrontLine, 1);
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(returning, untouched)), Player(1)));
+            Transform untouchedVisual = FindPresented(
+                setup.Fixture.PlayerFront, "untouched");
+            Transform untouchedParent = untouchedVisual.parent;
+            Vector3 untouchedPosition = untouchedVisual.localPosition;
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(2, 0, UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top)
+            });
+
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(untouched)), Player(1),
+                effectSession: DrawEffect("after-return")));
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            CanvasGroup retained = FindPresented(setup.Fixture.PlayerFront,
+                "returning").GetComponent<CanvasGroup>();
+            CanvasGroup deck = FindPresented(setup.Fixture.PlayerDeck,
+                "deck-back:0").GetComponent<CanvasGroup>();
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(retained.gameObject.activeSelf, Is.True);
+            Assert.That(retained.alpha, Is.Zero);
+            Assert.That(deck.alpha, Is.Zero,
+                "The final deck display must remain hidden behind its animation proxy.");
+            Assert.That(untouchedVisual.parent, Is.SameAs(untouchedParent));
+            Assert.That(untouchedVisual.localPosition,
+                Is.EqualTo(untouchedPosition));
+            Assert.That(zonePanel.Last.DeckCount, Is.EqualTo(20),
+                "The authoritative deck count must not publish before the return finishes.");
+            Assert.That(setup.View.IsOpen, Is.False);
+            Assert.That(setup.Adapter.InputEnabled, Is.False);
+
+            yield return FinishEntryQueue(controller);
+
+            Assert.That(retained.gameObject.activeSelf, Is.False);
+            Assert.That(deck.alpha, Is.EqualTo(1f));
+            Assert.That(zonePanel.Last.DeckCount, Is.EqualTo(21));
+            Assert.That(setup.View.IsOpen, Is.True);
+            Assert.That(setup.View.Request.SessionId,
+                Is.EqualTo("after-return"));
+            Assert.That(setup.Adapter.InputEnabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnAnimationCapturesConfirmedSelectionBeforePanelCloses()
+        {
+            var setup = CreateReturnPresenterFixture(selectionAnimation: true);
+            EffectSessionSnapshot order = new EffectSessionSnapshot(
+                "return-order", "return-rule", null, new PlayerId(0), 0,
+                "top", EffectChoiceKind.OrderCards, 1, 1, false, null,
+                new[]
+                {
+                    new EffectSessionCandidateSnapshot("candidate-0",
+                        "DEF/ORDERED", "Ordered card")
+                });
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: order));
+            setup.AnimationView.Confirm(new[] { "candidate-0" });
+            GameObject selectionVisual = setup.AnimationView.Visuals[
+                "candidate-0"];
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(2, 0,
+                    UAReturnToDeckSourceKind.EffectSelection, 0,
+                    UAReturnToDeckDestination.Top)
+            });
+
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("next-panel")));
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence sequence = GetField<
+                UACombatPreparedSequence>(setup.Fixture.Presenter,
+                "deferredReturnToDeckSequence");
+            UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single(
+                item => item.Key ==
+                    "return-selection:return-order:0");
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(proxy.SourceRect,
+                Is.SameAs(selectionVisual.transform as RectTransform));
+            Assert.That(setup.AnimationView.Confirm, Is.Null,
+                "The old selection panel may close only after its visual was cloned.");
+            Assert.That(setup.AnimationView.IsOpen, Is.False);
+
+            yield return FinishEntryQueue(controller);
+
+            Assert.That(setup.AnimationView.Request.SessionId,
+                Is.EqualTo("next-panel"));
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel()
+        {
+            var setup = CreateReturnPresenterFixture();
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("returning",
+                        CardZone.FrontLine))), Player(1)));
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(2, 0, UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top)
+            });
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("stale")));
+            Assert.That(setup.Fixture.Presenter.GetComponent<
+                UACombatAnimationController>().IsPlaying, Is.True);
+
+            setup.Fixture.Presenter.BeginRecovery();
+            setup.Fixture.Presenter.ApplyRecoverySnapshot(Snapshot(3,
+                Player(0, deck: new ZoneSnapshot(21,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("recovered")));
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(GetField<Dictionary<long,
+                IReadOnlyList<UAReturnToDeckEventItem>>>(
+                setup.Fixture.Presenter, "returnToDeckEvents"), Is.Empty);
+            Assert.That(setup.View.OpenCount, Is.EqualTo(1));
+            Assert.That(setup.View.Request.SessionId,
+                Is.EqualTo("recovered"));
+            Assert.That(setup.Adapter.InputEnabled, Is.True);
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.That(setup.View.OpenCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator StaleReturnCallbackCannotReleaseNewSequenceSource()
+        {
+            var setup = CreateReturnPresenterFixture();
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(
+                        EntryCard("first", CardZone.FrontLine),
+                        EntryCard("second", CardZone.FrontLine, 1))),
+                Player(1)));
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(2, 0, UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top)
+            });
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("second",
+                        CardZone.FrontLine, 1))), Player(1),
+                effectSession: DrawEffect("stale")));
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UACombatPreparedSequence oldSequence = GetField<
+                UACombatPreparedSequence>(controller, "current");
+            Action oldComplete = oldSequence.Completion;
+            Action oldCancel = oldSequence.Cancellation;
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(3, 0, UAReturnToDeckSourceKind.FrontLine, 1,
+                    UAReturnToDeckDestination.Bottom)
+            });
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(3,
+                Player(0, deck: new ZoneSnapshot(22,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("latest")));
+            UACombatPreparedSequence latest = GetField<
+                UACombatPreparedSequence>(setup.Fixture.Presenter,
+                "deferredReturnToDeckSequence");
+            CanvasGroup second = FindPresented(setup.Fixture.PlayerFront,
+                "second").GetComponent<CanvasGroup>();
+
+            oldComplete();
+            oldCancel();
+            oldCancel();
+
+            Assert.That(second.alpha, Is.Zero);
+            Assert.That(second.gameObject.activeSelf, Is.True);
+            Assert.That(GetField<UACombatPreparedSequence>(
+                setup.Fixture.Presenter, "deferredReturnToDeckSequence"),
+                Is.SameAs(latest));
+            Assert.That(setup.View.IsOpen, Is.False);
+            controller.CancelAll();
+            yield return null;
+            Assert.That(second.gameObject.activeSelf, Is.False);
+            Assert.That(setup.View.Request.SessionId, Is.EqualTo("latest"));
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledReturnPresenterRestoresLatestPanelOnEnable()
+        {
+            var setup = CreateReturnPresenterFixture();
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("returning",
+                        CardZone.FrontLine))), Player(1)));
+            setup.Fixture.Presenter.ApplyEvents(new[]
+            {
+                ReturnEvent(2, 0, UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top)
+            });
+            setup.Fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                    Array.Empty<CardSnapshot>())), Player(1),
+                effectSession: DrawEffect("latest")));
+
+            setup.Fixture.Presenter.enabled = false;
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(setup.View.IsOpen, Is.False);
+            setup.Fixture.Presenter.enabled = true;
+            yield return null;
+            Assert.That(setup.View.Request.SessionId, Is.EqualTo("latest"));
+            Assert.That(setup.Adapter.InputEnabled, Is.True);
+        }
+
+        private static MatchEvent ReturnEvent(long revision, int owner,
+            UAReturnToDeckSourceKind source, int sourceIndex,
+            UAReturnToDeckDestination destination, int finalOrder = 0) =>
+            new MatchEvent(revision, 0,
+                MatchEventType.CardsReturnedToDeck,
+                UAReturnToDeckEventCodec.Encode(new[]
+                {
+                    new UAReturnToDeckEventItem(owner, source, sourceIndex,
+                        destination, finalOrder)
+                }));
+
+        private (PresenterFixture Fixture, UAInputCommandAdapter Adapter,
+            RecordingEffectCardView View,
+            RecordingEffectCardAnimationView AnimationView)
+            CreateReturnPresenterFixture(bool selectionAnimation = false)
+        {
+            PresenterFixture fixture = CreateDrawPresenterFixture();
+            GameObject canvas = Track(new GameObject("Return Presenter Canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            var view = new RecordingEffectCardView();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            SetField(effect, "inputAdapter", adapter);
+            RecordingEffectCardAnimationView animationView = null;
+            if (selectionAnimation)
+            {
+                Transform selectionRoot = RectChild(canvas,
+                    "Return Selection Root");
+                animationView = new RecordingEffectCardAnimationView(
+                    selectionRoot, token =>
+                    {
+                        GameObject visual = Track(new GameObject(
+                            "selection-" + token, typeof(RectTransform),
+                            typeof(CanvasRenderer), typeof(Image)));
+                        visual.transform.SetParent(selectionRoot, false);
+                        return visual;
+                    });
+                SetField(effect, "cardSelectionView", animationView);
+            }
+            else
+            {
+                SetField(effect, "cardSelectionView", view);
+            }
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            return (fixture, adapter, view, animationView);
+        }
+
         private static void ApplyRetirementBefore(PresenterFixture fixture, long revision = 1) =>
             fixture.Presenter.ApplySnapshot(Snapshot(revision,
                 Player(0, front: Zone(EntryCard("retiring", CardZone.FrontLine))), Player(1)));
@@ -9325,11 +9678,17 @@ namespace FYP.UA.Networking.Tests
             internal Action<IReadOnlyList<string>> Confirm { get; private set; }
             internal Action Cancel { get; private set; }
             internal bool InteractionEnabled { get; private set; } = true;
+            internal UAEffectCardSelectionRequest Request { get; private set; }
+            internal bool IsOpen { get; private set; }
+            internal int OpenCount { get; private set; }
             public Transform AnimationRoot { get; }
 
             public void Open(UAEffectCardSelectionRequest request,
                 Action<IReadOnlyList<string>> confirm, Action cancel)
             {
+                Request = request;
+                IsOpen = true;
+                OpenCount++;
                 Visuals.Clear();
                 foreach (UAEffectCardCandidate candidate in request.Candidates)
                     Visuals[candidate.Token] = createVisual(candidate.Token);
@@ -9343,6 +9702,7 @@ namespace FYP.UA.Networking.Tests
 
             public void Close()
             {
+                IsOpen = false;
                 Visuals.Clear();
                 Confirm = null;
                 Cancel = null;

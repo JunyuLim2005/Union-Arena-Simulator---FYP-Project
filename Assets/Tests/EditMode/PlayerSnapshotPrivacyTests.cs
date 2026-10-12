@@ -925,6 +925,33 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ReturnEventPayloadForHiddenHandContainsOnlyOwnerAndOrdinal()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            CardState hidden = state.Player(1).Hand[0];
+            PlayerSnapshot opponentView = PlayerSnapshotBuilder.Build(
+                state, new PlayerId(0));
+            string candidateToken = opponentView.Players[1].Hand.Cards[0]
+                .BackToken;
+            string payload = UAReturnToDeckEventCodec.Encode(new[]
+            {
+                new UAReturnToDeckEventItem(1,
+                    UAReturnToDeckSourceKind.Hand, 0,
+                    UAReturnToDeckDestination.Top, 0)
+            });
+
+            Assert.That(payload, Does.Not.Contain(hidden.TopInstanceId));
+            Assert.That(payload, Does.Not.Contain(hidden.DefinitionId));
+            Assert.That(payload, Does.Not.Contain(candidateToken));
+            Assert.That(UAReturnToDeckEventCodec.TryDecode(payload,
+                out IReadOnlyList<UAReturnToDeckEventItem> decoded), Is.True);
+            Assert.That(decoded.Single().OwnerSeat, Is.EqualTo(1));
+            Assert.That(decoded.Single().SourceKind,
+                Is.EqualTo(UAReturnToDeckSourceKind.Hand));
+            Assert.That(decoded.Single().SourceIndex, Is.Zero);
+        }
+
+        [Test]
         public void PrivacyScannerDetectsAnArtificialOpponentHandLeak()
         {
             MatchState state = EvaRedFixture.CreateStartedMatch();

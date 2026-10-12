@@ -388,6 +388,12 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private const float RetirementFlightDuration = 0.70f;
     private const float RetirementTotalDuration = RetirementLiftDuration +
         RetirementFlashDuration + RetirementFlightDuration;
+    private const float ReturnArrangementDuration = 0.72f;
+    private const float ReturnFlipDuration = 0.28f;
+    private const float ReturnFlightDuration = 0.72f;
+    private const float ReturnCardGapDuration = 0.08f;
+    private const float ReturnDeckLiftDuration = 0.28f;
+    private const float ReturnArtWaitDuration = 0.35f;
 
     private readonly Queue<UACombatPreparedSequence> queue = new();
     private readonly HashSet<GameObject> liveProxies = new();
@@ -405,6 +411,13 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private Transform opponentOutside;
     private Transform playerRemoved;
     private Transform opponentRemoved;
+    private Transform playerDeck;
+    private Transform opponentDeck;
+    private Transform playerFront;
+    private Transform opponentFront;
+    private Transform playerEnergy;
+    private Transform opponentEnergy;
+    private Transform returnEffectSelectionRoot;
 
     internal bool IsPlaying => runner != null;
 
@@ -431,6 +444,30 @@ public sealed class UACombatAnimationController : MonoBehaviour
         opponentRemoved = remoteRemoved;
     }
 
+    internal void ConfigureReturnToDeckAnchors(
+        Transform localDeck, Transform remoteDeck,
+        Transform localHand, Transform remoteHand,
+        Transform localFront, Transform remoteFront,
+        Transform localEnergy, Transform remoteEnergy,
+        Transform localOutside, Transform remoteOutside,
+        Transform localRemoved, Transform remoteRemoved,
+        Transform effectSelectionRoot)
+    {
+        playerDeck = localDeck;
+        opponentDeck = remoteDeck;
+        playerHand = localHand;
+        opponentHand = remoteHand;
+        playerFront = localFront;
+        opponentFront = remoteFront;
+        playerEnergy = localEnergy;
+        opponentEnergy = remoteEnergy;
+        playerOutside = localOutside;
+        opponentOutside = remoteOutside;
+        playerRemoved = localRemoved;
+        opponentRemoved = remoteRemoved;
+        returnEffectSelectionRoot = effectSelectionRoot;
+    }
+
     internal UACombatPreparedSequence Prepare(
         IEnumerable<UACombatAnimationCue> cues,
         Func<string, GameObject> resolveVisual)
@@ -443,6 +480,14 @@ public sealed class UACombatAnimationController : MonoBehaviour
         {
             if (cue == null)
                 continue;
+            if (cue.Type == UACombatAnimationCueType.ReturnToDeck)
+            {
+                UACombatPreparedCue returnCue = PrepareReturnToDeck(
+                    cue, resolveVisual);
+                if (returnCue != null)
+                    prepared.Add(returnCue);
+                continue;
+            }
             var proxies = new List<UACombatVisualProxy>();
             foreach (string key in cue.SourceKeys)
             {
@@ -482,6 +527,42 @@ public sealed class UACombatAnimationController : MonoBehaviour
         return prepared.Count == 0
             ? null
             : new UACombatPreparedSequence(prepared);
+    }
+
+    private UACombatPreparedCue PrepareReturnToDeck(
+        UACombatAnimationCue cue, Func<string, GameObject> resolveVisual)
+    {
+        if (cue.ReturnToDeckItems.Count == 0)
+            return null;
+
+        string deckKey = "deck-back:" + cue.AttackingPlayer.Value;
+        GameObject deckVisual = resolveVisual(deckKey);
+        GameObject firstVisual = cue.ReturnToDeckItems.Select(item =>
+                resolveVisual(item.SourceKey))
+            .FirstOrDefault(visual => visual != null);
+        EnsureOverlay(deckVisual ?? firstVisual);
+        Sprite deckBack = deckVisual == null
+            ? null : (ResolveSourceGraphic(deckVisual) as Image)?.sprite;
+        var proxies = new List<UACombatVisualProxy>();
+        foreach (UAReturnToDeckAnimationItem item in cue.ReturnToDeckItems)
+        {
+            GameObject visual = resolveVisual(item.SourceKey);
+            UACombatVisualProxy proxy = item.IsRaidStack
+                ? CreateStackProxy(item.SourceKey, visual)
+                : CreateProxy(item.SourceKey, visual);
+            proxy ??= CreateReturnFallbackProxy(item.SourceKey,
+                ReturnSourceAnchor(cue.AttackingPlayer, item.SourceKind),
+                deckBack);
+            if (proxy != null)
+                proxies.Add(proxy);
+        }
+
+        UACombatVisualProxy deck = CreateProxy(deckKey, deckVisual) ??
+            CreateReturnFallbackProxy(deckKey,
+                ReturnDeckAnchor(cue.AttackingPlayer), deckBack);
+        if (deck != null)
+            proxies.Add(deck);
+        return proxies.Count == 0 ? null : new UACombatPreparedCue(cue, proxies);
     }
 
     internal void Enqueue(UACombatPreparedSequence sequence,
@@ -583,6 +664,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
                     case UACombatAnimationCueType.Retirement:
                         yield return PlayRetirement(cue);
                         break;
+                    case UACombatAnimationCueType.ReturnToDeck:
+                        yield return PlayReturnToDeck(cue);
+                        break;
                 }
                 current.CueCompletion?.Invoke(cue.Cue);
             }
@@ -642,21 +726,222 @@ public sealed class UACombatAnimationController : MonoBehaviour
         proxy.Rect.gameObject.SetActive(false);
     }
 
-    private static IEnumerator WaitAndSyncPublicArt(UACombatVisualProxy proxy)
+    private IEnumerator PlayReturnToDeck(UACombatPreparedCue prepared)
     {
-        foreach ((Image source, Image _) in proxy.StackImages)
+        UAReturnToDeckAnimationItem[] items = prepared.Cue.ReturnToDeckItems
+            .ToArray();
+        var proxies = prepared.Proxies
+            .Where(proxy => items.Any(item => string.Equals(item.SourceKey,
+                proxy.Key, StringComparison.Ordinal)))
+            .ToDictionary(proxy => proxy.Key, StringComparer.Ordinal);
+        UACombatVisualProxy deck = prepared.Proxies.FirstOrDefault(proxy =>
+            string.Equals(proxy.Key,
+                "deck-back:" + prepared.Cue.AttackingPlayer.Value,
+                StringComparison.Ordinal));
+        if (proxies.Count != items.Length || deck?.Rect == null)
+        {
+            yield return Animate(ReturnArrangementDuration + ReturnFlipDuration +
+                ReturnFlightDuration, _ => { });
+            yield break;
+        }
+
+        foreach (UAReturnToDeckAnimationItem item in items)
+        {
+            UACombatVisualProxy proxy = proxies[item.SourceKey];
+            yield return WaitAndSyncPublicArt(proxy, ReturnArtWaitDuration);
+        }
+
+        Sprite deckBack = deck.Image?.sprite;
+        Color deckColor = deck.Image != null
+            ? deck.Image.color : new Color(0.08f, 0.18f, 0.42f, 1f);
+        Vector2[] starts = items.Select(item =>
+            proxies[item.SourceKey].Rect.anchoredPosition).ToArray();
+        Vector3[] scales = items.Select(item =>
+            proxies[item.SourceKey].Rect.localScale).ToArray();
+        Quaternion[] rotations = items.Select(item =>
+            proxies[item.SourceKey].Rect.localRotation).ToArray();
+        Vector2[] arranged = ReturnArrangementPositions(items.Length);
+        for (int index = 0; index < items.Length; index++)
+        {
+            UACombatVisualProxy proxy = proxies[items[index].SourceKey];
+            if (proxy.Image != null && proxy.Image.sprite == null)
+                ApplyReturnDeckBack(proxy, deckBack, deckColor);
+            proxy.Group.alpha = 1f;
+            proxy.Rect.gameObject.SetActive(true);
+        }
+        deck.Rect.gameObject.SetActive(false);
+
+        yield return Animate(ReturnArrangementDuration, t =>
+        {
+            float eased = EaseOut(t);
+            for (int index = 0; index < items.Length; index++)
+            {
+                UACombatVisualProxy proxy = proxies[items[index].SourceKey];
+                Vector2 linear = Vector2.LerpUnclamped(starts[index],
+                    arranged[index], eased);
+                proxy.Rect.anchoredPosition = linear + Vector2.up *
+                    (Mathf.Sin(t * Mathf.PI) * 42f);
+                proxy.Rect.localScale = Vector3.LerpUnclamped(
+                    scales[index], scales[index] * 1.04f,
+                    Mathf.Sin(t * Mathf.PI));
+                proxy.Rect.localRotation = Quaternion.SlerpUnclamped(
+                    rotations[index], Quaternion.identity, eased);
+            }
+        });
+
+        UAReturnToDeckAnimationItem[] top = items
+            .Where(item => item.Destination == UAReturnToDeckDestination.Top)
+            .OrderByDescending(item => item.FinalOrder)
+            .ToArray();
+        foreach (UAReturnToDeckAnimationItem item in top)
+        {
+            yield return FlipAndReturn(proxies[item.SourceKey], deck,
+                deckBack, deckColor, true);
+        }
+
+        UAReturnToDeckAnimationItem[] bottom = items
+            .Where(item => item.Destination == UAReturnToDeckDestination.Bottom)
+            .OrderBy(item => item.FinalOrder)
+            .ToArray();
+        if (bottom.Length == 0)
+            yield break;
+
+        RefreshProxyTransform(deck);
+        Vector2 deckRest = deck.Rect.anchoredPosition;
+        Vector3 deckScale = deck.Rect.localScale;
+        float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat
+            ? 1f : -1f;
+        Vector2 deckLifted = deckRest + Vector2.up * (30f * direction);
+        deck.Group.alpha = 1f;
+        deck.Rect.gameObject.SetActive(true);
+        deck.Rect.SetAsLastSibling();
+        yield return Animate(ReturnDeckLiftDuration, t =>
+        {
+            float eased = EaseOut(t);
+            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                deckRest, deckLifted, eased);
+            deck.Rect.localScale = Vector3.LerpUnclamped(
+                deckScale, deckScale * 1.05f, Mathf.Sin(t * Mathf.PI));
+        });
+        foreach (UAReturnToDeckAnimationItem item in bottom)
+        {
+            yield return FlipAndReturn(proxies[item.SourceKey], deck,
+                deckBack, deckColor, false);
+        }
+        yield return Animate(ReturnDeckLiftDuration, t =>
+        {
+            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                deckLifted, deckRest, EaseOut(t));
+            deck.Rect.localScale = Vector3.LerpUnclamped(
+                deckScale * 1.02f, deckScale, t);
+        });
+        deck.Rect.gameObject.SetActive(false);
+    }
+
+    private IEnumerator FlipAndReturn(UACombatVisualProxy card,
+        UACombatVisualProxy deck, Sprite deckBack, Color deckColor,
+        bool top)
+    {
+        card.Rect.gameObject.SetActive(true);
+        card.Group.alpha = 1f;
+        card.Rect.SetAsLastSibling();
+        Vector2 start = card.Rect.anchoredPosition;
+        Vector3 cardScale = card.Rect.localScale;
+        bool backApplied = false;
+        yield return Animate(ReturnFlipDuration, t =>
+        {
+            if (!backApplied && t >= 0.5f)
+            {
+                ApplyReturnDeckBack(card, deckBack, deckColor);
+                backApplied = true;
+            }
+            float width = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * t));
+            card.Rect.localScale = new Vector3(
+                cardScale.x * width, cardScale.y, cardScale.z);
+            card.Rect.anchoredPosition = start;
+        });
+        if (!backApplied)
+            ApplyReturnDeckBack(card, deckBack, deckColor);
+
+        if (top)
+            RefreshProxyTransform(deck);
+        Vector2 target = deck.Rect.anchoredPosition;
+        Vector3 targetScale = deck.Rect.localScale;
+        if (!top)
+            deck.Rect.SetAsLastSibling();
+        yield return Animate(ReturnFlightDuration, t =>
+        {
+            Vector2 linear = Vector2.LerpUnclamped(start, target, EaseOut(t));
+            float arc = Mathf.Sin(t * Mathf.PI) * 105f * (top ? 1f : -1f);
+            card.Rect.anchoredPosition = linear + Vector2.up * arc;
+            card.Rect.localScale = Vector3.LerpUnclamped(
+                cardScale, targetScale * 0.9f, t);
+            card.Group.alpha = 1f - Mathf.Max(0f, (t - 0.82f) / 0.18f);
+        });
+        card.Rect.gameObject.SetActive(false);
+        yield return new WaitForSecondsRealtime(ReturnCardGapDuration);
+    }
+
+    private Vector2[] ReturnArrangementPositions(int count)
+    {
+        float available = Mathf.Max(480f, overlay.rect.width * 0.68f);
+        float spacing = count <= 1 ? 0f : Mathf.Min(145f,
+            available / Mathf.Max(1, count - 1));
+        float left = -spacing * (count - 1) * 0.5f;
+        return Enumerable.Range(0, count)
+            .Select(index => new Vector2(left + spacing * index, 0f))
+            .ToArray();
+    }
+
+    private static void ApplyReturnDeckBack(UACombatVisualProxy proxy,
+        Sprite deckBack, Color deckColor)
+    {
+        if (proxy?.Rect == null || proxy.Image == null)
+            return;
+        foreach (Image image in proxy.Rect.GetComponentsInChildren<Image>(true))
+            image.enabled = image == proxy.Image;
+        proxy.Image.enabled = true;
+        proxy.Image.sprite = deckBack;
+        proxy.Image.color = deckBack != null
+            ? deckColor : new Color(0.08f, 0.18f, 0.42f, 1f);
+    }
+
+    private void RefreshProxyTransform(UACombatVisualProxy proxy)
+    {
+        if (proxy?.Rect == null || proxy.SourceRect == null)
+            return;
+        proxy.Rect.anchoredPosition = overlay.InverseTransformPoint(
+            proxy.SourceRect.TransformPoint(proxy.SourceRect.rect.center));
+        proxy.Rect.localScale = DivideScale(proxy.SourceRect.lossyScale,
+            overlay.lossyScale);
+    }
+
+    private static IEnumerator WaitAndSyncPublicArt(UACombatVisualProxy proxy,
+        float timeout = -1f)
+    {
+        Image[] sources = proxy.StackImages.Select(pair => pair.Source)
+            .Concat(new[] { proxy.SourceImage })
+            .Where(source => source != null)
+            .Distinct()
+            .ToArray();
+        float deadline = Time.realtimeSinceStartup + timeout;
+        foreach (Image source in sources)
         {
             CardArtBinder art = source == null
                 ? null : source.GetComponent<CardArtBinder>();
             while (source != null && source.gameObject.activeInHierarchy &&
-                   art != null && art.IsLoading)
+                   art != null && art.IsLoading &&
+                   (timeout < 0f || Time.realtimeSinceStartup < deadline))
                 yield return null;
         }
         foreach ((Image source, Image clone) in proxy.StackImages)
         {
-            if (source != null && clone != null)
+            if (source != null && clone != null && source.sprite != null)
                 clone.sprite = source.sprite;
         }
+        if (proxy.SourceImage != null && proxy.Image != null &&
+            proxy.SourceImage.sprite != null)
+            proxy.Image.sprite = proxy.SourceImage.sprite;
     }
 
     private Vector2 OutsidePosition(PlayerId owner)
@@ -1205,6 +1490,67 @@ public sealed class UACombatAnimationController : MonoBehaviour
         liveProxies.Add(proxyObject);
         return new UACombatVisualProxy(key, rect, imageProxy, group,
             sourceRect, sourceGraphic as Image);
+    }
+
+    private UACombatVisualProxy CreateReturnFallbackProxy(string key,
+        Transform anchor, Sprite deckBack)
+    {
+        EnsureOverlay(anchor?.gameObject);
+        var proxyObject = new GameObject("Combat Proxy " + key,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+            typeof(CanvasGroup));
+        proxyObject.transform.SetParent(overlay, false);
+        RectTransform rect = proxyObject.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(100f, 140f);
+        if (anchor is RectTransform anchorRect)
+        {
+            rect.anchoredPosition = overlay.InverseTransformPoint(
+                anchorRect.TransformPoint(anchorRect.rect.center));
+            rect.localScale = DivideScale(anchorRect.lossyScale,
+                overlay.lossyScale);
+        }
+        else if (anchor != null)
+        {
+            rect.anchoredPosition = overlay.InverseTransformPoint(
+                anchor.position);
+        }
+        Image image = proxyObject.GetComponent<Image>();
+        image.sprite = deckBack;
+        image.color = deckBack != null
+            ? Color.white : new Color(0.08f, 0.18f, 0.42f, 1f);
+        image.raycastTarget = false;
+        CanvasGroup group = proxyObject.GetComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+        proxyObject.SetActive(false);
+        liveProxies.Add(proxyObject);
+        return new UACombatVisualProxy(key, rect, image, group, null, null);
+    }
+
+    private Transform ReturnDeckAnchor(PlayerId owner) =>
+        owner.Value == localPlayerSeat ? playerDeck : opponentDeck;
+
+    private Transform ReturnSourceAnchor(PlayerId owner,
+        UAReturnToDeckSourceKind sourceKind)
+    {
+        bool local = owner.Value == localPlayerSeat;
+        return sourceKind switch
+        {
+            UAReturnToDeckSourceKind.Hand => local ? playerHand : opponentHand,
+            UAReturnToDeckSourceKind.FrontLine => local
+                ? playerFront : opponentFront,
+            UAReturnToDeckSourceKind.EnergyLine => local
+                ? playerEnergy : opponentEnergy,
+            UAReturnToDeckSourceKind.Outside => local
+                ? playerOutside : opponentOutside,
+            UAReturnToDeckSourceKind.Removed => local
+                ? playerRemoved : opponentRemoved,
+            UAReturnToDeckSourceKind.EffectSelection =>
+                returnEffectSelectionRoot,
+            _ => null
+        };
     }
 
     private void EnsureOverlay(GameObject sourceVisual = null)

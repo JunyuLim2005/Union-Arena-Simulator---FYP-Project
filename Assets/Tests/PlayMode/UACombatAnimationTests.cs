@@ -1175,6 +1175,432 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void ReturnControllerExposesAllExistingSourceAnchors()
+        {
+            MethodInfo method = typeof(UACombatAnimationController).GetMethod(
+                "ConfigureReturnToDeckAnchors",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
+            Assert.That(method, Is.Not.Null);
+            Assert.That(method.GetParameters().Length, Is.EqualTo(13));
+        }
+
+        [UnityTest]
+        public IEnumerator MixedReturnArrangesAllThenCompletesTopBeforeBottom()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                f.AddCard("instance:top", new Vector2(-320f, -120f));
+                f.AddCard("instance:bottom", new Vector2(300f, 180f));
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:top", UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 0, 0),
+                    f.Item("instance:bottom", UAReturnToDeckSourceKind.Outside,
+                        UAReturnToDeckDestination.Bottom, 0, 0));
+                UACombatVisualProxy top = f.Proxy(sequence, "instance:top");
+                UACombatVisualProxy bottom = f.Proxy(sequence, "instance:bottom");
+
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.78f);
+
+                Assert.That(top.Rect, Is.Not.Null);
+                Assert.That(bottom.Rect, Is.Not.Null);
+                Assert.That(top.Rect.gameObject.activeSelf, Is.True);
+                Assert.That(bottom.Rect.gameObject.activeSelf, Is.True,
+                    "Bottom must stay visible while Top starts returning.");
+                Assert.That(f.IsInsideArrangementBand(top.Rect.anchoredPosition),
+                    Is.True);
+                Assert.That(f.IsInsideArrangementBand(bottom.Rect.anchoredPosition),
+                    Is.True);
+
+                float deadline = Time.realtimeSinceStartup + 2f;
+                while (top.Rect != null && top.Rect.gameObject.activeSelf &&
+                    Time.realtimeSinceStartup < deadline)
+                {
+                    Assert.That(bottom.Rect.gameObject.activeSelf, Is.True,
+                        "Bottom cannot start before every Top card finishes.");
+                    yield return null;
+                }
+                Assert.That(top.Rect != null && top.Rect.gameObject.activeSelf,
+                    Is.False);
+                Assert.That(bottom.Rect != null && bottom.Rect.gameObject.activeSelf,
+                    Is.True);
+
+                while (f.Controller.IsPlaying &&
+                    Time.realtimeSinceStartup < deadline + 3f)
+                    yield return null;
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnOrderIsTopDescendingThenBottomAscending()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                UAReturnToDeckAnimationItem[] items =
+                {
+                    f.Item("instance:top-0", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Top, 0, 0),
+                    f.Item("instance:top-1", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Top, 1, 1),
+                    f.Item("instance:bottom-0", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Bottom, 0, 2),
+                    f.Item("instance:bottom-1", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Bottom, 1, 3)
+                };
+                foreach (UAReturnToDeckAnimationItem item in items)
+                    f.AddCard(item.SourceKey, new Vector2(item.SourceSlot * 70f, -220f));
+                UACombatPreparedSequence sequence = f.Prepare(items);
+                Dictionary<string, UACombatVisualProxy> proxies = items.ToDictionary(
+                    item => item.SourceKey, item => f.Proxy(sequence, item.SourceKey));
+                var completed = new List<string>();
+                var wasActive = proxies.ToDictionary(pair => pair.Key, _ => false);
+
+                f.Controller.Enqueue(sequence);
+                float deadline = Time.realtimeSinceStartup + 8f;
+                while (f.Controller.IsPlaying && Time.realtimeSinceStartup < deadline)
+                {
+                    foreach (KeyValuePair<string, UACombatVisualProxy> pair in proxies)
+                    {
+                        bool active = pair.Value.Rect != null &&
+                            pair.Value.Rect.gameObject.activeSelf;
+                        if (wasActive[pair.Key] && !active &&
+                            !completed.Contains(pair.Key))
+                            completed.Add(pair.Key);
+                        wasActive[pair.Key] = active;
+                    }
+                    yield return null;
+                }
+
+                Assert.That(completed, Is.EqualTo(new[]
+                {
+                    "instance:top-1", "instance:top-0",
+                    "instance:bottom-0", "instance:bottom-1"
+                }));
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnFlipsToDeckBackBeforeTopFlight()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                f.AddCard("instance:face", new Vector2(-260f, -100f));
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:face", UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 0, 0));
+                UACombatVisualProxy proxy = f.Proxy(sequence, "instance:face");
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.74f);
+                Vector2 arranged = proxy.Rect.anchoredPosition;
+                float deadline = Time.realtimeSinceStartup + 0.5f;
+                while (proxy.Rect != null && proxy.Image.sprite != f.Back &&
+                    Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Back));
+                Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition, arranged),
+                    Is.LessThan(2f), "The card must finish flipping before flight.");
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator BottomReturnLiftsDeckProxyAndRestoresDeckSource()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                f.AddCard("instance:bottom", new Vector2(260f, -160f));
+                Vector2 sourceDeckPosition = f.LocalDeck.anchoredPosition;
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:bottom", UAReturnToDeckSourceKind.Removed,
+                        UAReturnToDeckDestination.Bottom, 0, 0));
+                UACombatVisualProxy deck = f.Proxy(sequence, "deck-back:0");
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(1.12f);
+
+                Assert.That(deck.Rect, Is.Not.Null);
+                Assert.That(deck.Rect.gameObject.activeSelf, Is.True);
+                Assert.That(deck.Rect.anchoredPosition.y,
+                    Is.GreaterThan(sourceDeckPosition.y + 10f));
+                while (f.Controller.IsPlaying)
+                    yield return null;
+                Assert.That(f.LocalDeck.anchoredPosition,
+                    Is.EqualTo(sourceDeckPosition));
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+            }
+            finally { f.Dispose(); }
+        }
+
+        [Test]
+        public void ReturnMissingSourcesUseConfiguredAnchorsAndDeckBack()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                UAReturnToDeckAnimationItem[] items =
+                {
+                    f.Item("missing-hand", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Top, 0, 0),
+                    f.Item("missing-front", UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 1, 1),
+                    f.Item("missing-energy", UAReturnToDeckSourceKind.EnergyLine,
+                        UAReturnToDeckDestination.Top, 2, 2),
+                    f.Item("missing-outside", UAReturnToDeckSourceKind.Outside,
+                        UAReturnToDeckDestination.Top, 3, 3),
+                    f.Item("missing-removed", UAReturnToDeckSourceKind.Removed,
+                        UAReturnToDeckDestination.Top, 4, 4),
+                    f.Item("missing-effect", UAReturnToDeckSourceKind.EffectSelection,
+                        UAReturnToDeckDestination.Top, 5, 5)
+                };
+                UACombatPreparedSequence sequence = f.Prepare(items);
+
+                Assert.That(sequence, Is.Not.Null);
+                foreach (UAReturnToDeckAnimationItem item in items)
+                {
+                    UACombatVisualProxy proxy = f.Proxy(sequence, item.SourceKey);
+                    RectTransform expected = f.SourceAnchor(item.SourceKind, 0);
+                    Vector2 expectedPosition = proxy.Rect.parent.InverseTransformPoint(
+                        expected.TransformPoint(expected.rect.center));
+                    Assert.That(Vector2.Distance(proxy.Rect.anchoredPosition,
+                        expectedPosition), Is.LessThan(0.01f));
+                    Assert.That(proxy.Image.sprite, Is.SameAs(f.Back));
+                    Assert.That(proxy.Image.raycastTarget, Is.False);
+                    Assert.That(proxy.Group.blocksRaycasts, Is.False);
+                    Assert.That(proxy.Group.interactable, Is.False);
+                }
+            }
+            finally { f.Dispose(); }
+        }
+
+        [Test]
+        public void ReturnRaidUsesWholeStackWithTopCardAsPrimaryVisual()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                RectTransform raid = f.AddCard("instance:raid",
+                    new Vector2(-160f, -80f));
+                Transform layers = new GameObject("RaidLayers",
+                    typeof(RectTransform)).transform;
+                layers.SetParent(raid, false);
+                Image body = new GameObject("body", typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+                body.transform.SetParent(layers, false);
+                body.sprite = f.Back;
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:raid", UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 0, 0, true));
+                UACombatVisualProxy proxy = f.Proxy(sequence, "instance:raid");
+
+                Assert.That(proxy.Rect.Find("Retirement Stack/RaidLayers/body"),
+                    Is.Not.Null);
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Face));
+                Assert.That(proxy.SourceImage,
+                    Is.SameAs(raid.GetComponent<Image>()));
+                Assert.That(raid.Find("RaidLayers/body"), Is.SameAs(body.transform));
+            }
+            finally { f.Dispose(); }
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnWaitsForPublicArtAndTimesOutToDeckBack()
+        {
+            var f = new ReturnControllerFixture();
+            var pending = new CancellationTokenSource();
+            try
+            {
+                RectTransform source = f.AddCard("instance:loading",
+                    new Vector2(-180f, -120f), null);
+                source.GetComponent<Image>().sprite = null;
+                CardArtBinder binder = source.gameObject.AddComponent<CardArtBinder>();
+                SetField(binder, "bindCancellation", pending);
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:loading", UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckDestination.Top, 0, 0));
+                UACombatVisualProxy proxy = f.Proxy(sequence, "instance:loading");
+                f.Controller.Enqueue(sequence);
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.False);
+                yield return new WaitForSecondsRealtime(0.25f);
+                Assert.That(proxy.Rect.gameObject.activeSelf, Is.True,
+                    "A stuck art request must not block the sequence forever.");
+                Assert.That(proxy.Image.sprite, Is.SameAs(f.Back));
+            }
+            finally
+            {
+                f.Dispose();
+                pending.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ReturnCancelIsIdempotentAndCleansDeckLift()
+        {
+            var f = new ReturnControllerFixture();
+            try
+            {
+                f.AddCard("instance:bottom", new Vector2(220f, -150f));
+                Vector2 deckPosition = f.LocalDeck.anchoredPosition;
+                UACombatPreparedSequence sequence = f.Prepare(
+                    f.Item("instance:bottom", UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckDestination.Bottom, 0, 0));
+                int cancelled = 0;
+                int completed = 0;
+                f.Controller.Enqueue(sequence, () => completed++, () => cancelled++);
+                yield return new WaitForSecondsRealtime(1.05f);
+                f.Controller.CancelAll();
+                f.Controller.CancelAll();
+
+                Assert.That(cancelled, Is.EqualTo(1));
+                Assert.That(completed, Is.Zero);
+                Assert.That(f.Controller.IsPlaying, Is.False);
+                Assert.That(f.Controller.LiveProxyCount, Is.Zero);
+                Assert.That(f.LocalDeck.anchoredPosition, Is.EqualTo(deckPosition));
+            }
+            finally { f.Dispose(); }
+        }
+
+        private sealed class ReturnControllerFixture : IDisposable
+        {
+            internal readonly GameObject Canvas;
+            internal readonly UACombatAnimationController Controller;
+            internal readonly RectTransform[] Anchors;
+            internal readonly RectTransform LocalDeck;
+            internal readonly Sprite Face;
+            internal readonly Sprite Back;
+            private readonly Texture2D texture;
+            private readonly Dictionary<string, GameObject> visuals = new();
+
+            internal ReturnControllerFixture()
+            {
+                Canvas = new GameObject("return-canvas", typeof(RectTransform),
+                    typeof(Canvas));
+                Canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+                ((RectTransform)Canvas.transform).sizeDelta = new Vector2(1200f, 800f);
+                var owner = new GameObject("return-controller", typeof(RectTransform));
+                owner.transform.SetParent(Canvas.transform, false);
+                Controller = owner.AddComponent<UACombatAnimationController>();
+                Controller.Configure(0, null, null);
+                Anchors = Enumerable.Range(0, 13).Select(index =>
+                {
+                    var rect = (RectTransform)new GameObject("return-anchor-" + index,
+                        typeof(RectTransform)).transform;
+                    rect.SetParent(Canvas.transform, false);
+                    rect.sizeDelta = new Vector2(100f, 140f);
+                    rect.anchoredPosition = AnchorPosition(index);
+                    return rect;
+                }).ToArray();
+                LocalDeck = Anchors[0];
+                texture = new Texture2D(4, 2);
+                Face = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero);
+                Back = Sprite.Create(texture, new Rect(2, 0, 2, 2), Vector2.zero);
+                Face.name = "Return Face";
+                Back.name = "Return Back";
+                Image localDeckImage = LocalDeck.gameObject.AddComponent<Image>();
+                localDeckImage.sprite = Back;
+                Image remoteDeckImage = Anchors[1].gameObject.AddComponent<Image>();
+                remoteDeckImage.sprite = Back;
+                visuals["deck-back:0"] = LocalDeck.gameObject;
+                visuals["deck-back:1"] = Anchors[1].gameObject;
+                typeof(UACombatAnimationController).GetMethod(
+                    "ConfigureReturnToDeckAnchors",
+                    BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                    Controller, Anchors.Cast<object>().ToArray());
+                UnityEngine.Canvas.ForceUpdateCanvases();
+            }
+
+            internal RectTransform AddCard(string key, Vector2 position,
+                Sprite sprite = null)
+            {
+                var rect = (RectTransform)new GameObject("return-card-" + key,
+                    typeof(RectTransform), typeof(CanvasRenderer),
+                    typeof(Image)).transform;
+                rect.SetParent(Canvas.transform, false);
+                rect.sizeDelta = new Vector2(100f, 140f);
+                rect.anchoredPosition = position;
+                rect.GetComponent<Image>().sprite = sprite ?? Face;
+                visuals[key] = rect.gameObject;
+                return rect;
+            }
+
+            internal UAReturnToDeckAnimationItem Item(string key,
+                UAReturnToDeckSourceKind source,
+                UAReturnToDeckDestination destination, int order, int slot,
+                bool raid = false) => new UAReturnToDeckAnimationItem(key,
+                    source, destination, order, slot, raid);
+
+            internal UACombatPreparedSequence Prepare(
+                params UAReturnToDeckAnimationItem[] items)
+            {
+                int owner = 0;
+                var cue = new UACombatAnimationCue(
+                    UACombatAnimationCueType.ReturnToDeck,
+                    new PlayerId(owner), new PlayerId(owner),
+                    items.Select(item => item.SourceKey)
+                        .Concat(new[] { "deck-back:" + owner }),
+                    returnToDeckItems: items);
+                return Controller.Prepare(new[] { cue }, Resolve);
+            }
+
+            internal UACombatVisualProxy Proxy(UACombatPreparedSequence sequence,
+                string key) => sequence.Cues.Single().Proxies.Single(proxy =>
+                    string.Equals(proxy.Key, key, StringComparison.Ordinal));
+
+            internal RectTransform SourceAnchor(
+                UAReturnToDeckSourceKind source, int owner) => source switch
+                {
+                    UAReturnToDeckSourceKind.Hand => Anchors[2 + owner],
+                    UAReturnToDeckSourceKind.FrontLine => Anchors[4 + owner],
+                    UAReturnToDeckSourceKind.EnergyLine => Anchors[6 + owner],
+                    UAReturnToDeckSourceKind.Outside => Anchors[8 + owner],
+                    UAReturnToDeckSourceKind.Removed => Anchors[10 + owner],
+                    _ => Anchors[12]
+                };
+
+            internal bool IsInsideArrangementBand(Vector2 position) =>
+                Mathf.Abs(position.y) < 25f && Mathf.Abs(position.x) < 360f;
+
+            private GameObject Resolve(string key) =>
+                visuals.TryGetValue(key, out GameObject visual) ? visual : null;
+
+            private static Vector2 AnchorPosition(int index) => index switch
+            {
+                0 => new Vector2(-500f, -300f),
+                1 => new Vector2(500f, 300f),
+                2 => new Vector2(0f, -330f),
+                3 => new Vector2(0f, 330f),
+                4 => new Vector2(0f, -150f),
+                5 => new Vector2(0f, 150f),
+                6 => new Vector2(250f, -250f),
+                7 => new Vector2(-250f, 250f),
+                8 => new Vector2(-500f, -120f),
+                9 => new Vector2(500f, 120f),
+                10 => new Vector2(500f, -120f),
+                11 => new Vector2(-500f, 120f),
+                _ => Vector2.zero
+            };
+
+            public void Dispose()
+            {
+                UnityEngine.Object.DestroyImmediate(Canvas);
+                UnityEngine.Object.DestroyImmediate(Face);
+                UnityEngine.Object.DestroyImmediate(Back);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
+        [Test]
         public void ReturnPlannerGroupsTopBeforeBottomWithoutLeakingHiddenHand()
         {
             PlayerSnapshot before = ReturnSnapshot(10,

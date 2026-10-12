@@ -1193,7 +1193,7 @@ namespace FYP.UA.Networking.Tests
             };
 
             UACombatAnimationCue cue = UAReturnToDeckAnimationPlanner.Build(
-                before, after, new PlayerId(0), hints,
+                before, after, new PlayerId(0), after.Revision, false, hints,
                 Array.Empty<UAReturnToDeckSelectionVisual>()).Single();
 
             Assert.That(cue.Type,
@@ -1263,7 +1263,8 @@ namespace FYP.UA.Networking.Tests
                 };
 
                 UACombatAnimationCue cue = UAReturnToDeckAnimationPlanner.Build(
-                    before, after, new PlayerId(0), hints, visuals).Single();
+                    before, after, new PlayerId(0), after.Revision, false,
+                    hints, visuals).Single();
 
                 Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceKind),
                     Is.EqualTo(new[]
@@ -1313,35 +1314,38 @@ namespace FYP.UA.Networking.Tests
             var noVisuals = Array.Empty<UAReturnToDeckSelectionVisual>();
 
             Assert.That(UAReturnToDeckAnimationPlanner.Build(null, after,
-                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+                new PlayerId(0), after.Revision, false, new[] { valid },
+                noVisuals), Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, null,
-                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+                new PlayerId(0), after.Revision, false, new[] { valid },
+                noVisuals), Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before,
                 ReturnSnapshot(30, ReturnPlayer(0), ReturnPlayer(1)),
-                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+                new PlayerId(0), 30, false, new[] { valid }, noVisuals),
+                Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before,
                 ReturnSnapshot(31, ReturnPlayer(0), ReturnPlayer(1),
                     matchId: "another-match"), new PlayerId(0),
-                new[] { valid }, noVisuals), Is.Empty);
+                31, false, new[] { valid }, noVisuals), Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), Array.Empty<UAReturnToDeckEventItem>(),
-                noVisuals), Is.Empty);
+                new PlayerId(0), after.Revision, false,
+                Array.Empty<UAReturnToDeckEventItem>(), noVisuals), Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
                 {
                     valid,
                     ReturnHint(1, UAReturnToDeckSourceKind.Outside, 0,
                         UAReturnToDeckDestination.Bottom, 0)
                 }, noVisuals), Is.Empty, "Mixed owners must reject the group.");
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
                 {
                     valid,
                     ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
                         UAReturnToDeckDestination.Bottom, 0)
                 }, noVisuals), Is.Empty, "Duplicate sources must reject the group.");
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
                 {
                     valid,
                     ReturnHint(0, UAReturnToDeckSourceKind.Outside, 0,
@@ -1349,13 +1353,13 @@ namespace FYP.UA.Networking.Tests
                 }, noVisuals), Is.Empty,
                 "Duplicate destination order must reject the group.");
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
                 {
                     ReturnHint(0, UAReturnToDeckSourceKind.FrontLine, 99,
                         UAReturnToDeckDestination.Top, 0)
                 }, noVisuals), Is.Empty);
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
                 {
                     ReturnHint(0, UAReturnToDeckSourceKind.EffectSelection, 0,
                         UAReturnToDeckDestination.Top, 0)
@@ -1366,7 +1370,8 @@ namespace FYP.UA.Networking.Tests
                 ReturnPlayer(0, hand: ReturnZone(EntryCard("borrowed", 1,
                     CardZone.Hand, 0))), ReturnPlayer(1));
             Assert.That(UAReturnToDeckAnimationPlanner.Build(wrongCardOwner,
-                after, new PlayerId(0), new[] { valid }, noVisuals), Is.Empty,
+                after, new PlayerId(0), after.Revision, false,
+                new[] { valid }, noVisuals), Is.Empty,
                 "A hint owner must own the resolved card.");
         }
 
@@ -1381,7 +1386,43 @@ namespace FYP.UA.Networking.Tests
                 ReturnPlayer(0, hand: ReturnZone(card)), ReturnPlayer(1));
 
             Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
-                new PlayerId(0), new[]
+                new PlayerId(0), after.Revision, false, new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
+                        UAReturnToDeckDestination.Top, 0)
+                }, Array.Empty<UAReturnToDeckSelectionVisual>()), Is.Empty);
+        }
+
+        [Test]
+        public void ReturnPlannerRejectsHintFromDifferentRevision()
+        {
+            PlayerSnapshot before = ReturnSnapshot(50,
+                ReturnPlayer(0, hand: ReturnZone(EntryCard("returning", 0,
+                    CardZone.Hand, 0))), ReturnPlayer(1));
+            PlayerSnapshot after = ReturnSnapshot(51,
+                ReturnPlayer(0, deckCount: 1), ReturnPlayer(1));
+
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), 50, false,
+                new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
+                        UAReturnToDeckDestination.Top, 0)
+                }, Array.Empty<UAReturnToDeckSelectionVisual>()), Is.Empty);
+        }
+
+        [Test]
+        public void ReturnPlannerRejectsRecoveryContext()
+        {
+            PlayerSnapshot before = ReturnSnapshot(60,
+                ReturnPlayer(0, hand: ReturnZone(EntryCard("returning", 0,
+                    CardZone.Hand, 0))), ReturnPlayer(1));
+            PlayerSnapshot after = ReturnSnapshot(61,
+                ReturnPlayer(0, deckCount: 1), ReturnPlayer(1));
+
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), 61, true,
+                new[]
                 {
                     ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
                         UAReturnToDeckDestination.Top, 0)

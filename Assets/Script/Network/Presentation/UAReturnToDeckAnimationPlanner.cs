@@ -10,11 +10,14 @@ internal static class UAReturnToDeckAnimationPlanner
         PlayerSnapshot previous,
         PlayerSnapshot current,
         PlayerId viewer,
+        long eventRevision,
+        bool isRecovery,
         IReadOnlyList<UAReturnToDeckEventItem> hints,
         IReadOnlyList<UAReturnToDeckSelectionVisual> selectionVisuals)
     {
         if (previous == null || current == null || hints == null ||
             hints.Count == 0 ||
+            isRecovery || eventRevision != current.Revision ||
             !string.Equals(previous.MatchId, current.MatchId,
                 StringComparison.Ordinal) ||
             current.Revision <= previous.Revision)

@@ -1174,6 +1174,220 @@ namespace FYP.UA.Networking.Tests
                 new PlayerId(0)), Is.Empty);
         }
 
+        [Test]
+        public void ReturnPlannerGroupsTopBeforeBottomWithoutLeakingHiddenHand()
+        {
+            PlayerSnapshot before = ReturnSnapshot(10,
+                ReturnPlayer(0), ReturnPlayer(1,
+                    hand: ReturnZone(HiddenEntryCard("back-a", 1, 0)),
+                    front: ReturnZone(EntryCard("front-b", 1,
+                        CardZone.FrontLine, 3))));
+            PlayerSnapshot after = ReturnSnapshot(11,
+                ReturnPlayer(0), ReturnPlayer(1, deckCount: 2));
+            var hints = new[]
+            {
+                ReturnHint(1, UAReturnToDeckSourceKind.Hand, 0,
+                    UAReturnToDeckDestination.Bottom, 0),
+                ReturnHint(1, UAReturnToDeckSourceKind.FrontLine, 3,
+                    UAReturnToDeckDestination.Top, 0)
+            };
+
+            UACombatAnimationCue cue = UAReturnToDeckAnimationPlanner.Build(
+                before, after, new PlayerId(0), hints,
+                Array.Empty<UAReturnToDeckSelectionVisual>()).Single();
+
+            Assert.That(cue.Type,
+                Is.EqualTo(UACombatAnimationCueType.ReturnToDeck));
+            Assert.That(cue.ReturnToDeckItems.Select(item => item.Destination),
+                Is.EqualTo(new[]
+                {
+                    UAReturnToDeckDestination.Top,
+                    UAReturnToDeckDestination.Bottom
+                }));
+            Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceKey),
+                Is.EqualTo(new[] { "instance:front-b", "back:back-a" }));
+            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+            {
+                "instance:front-b", "back:back-a", "deck-back:1"
+            }));
+            Assert.That(string.Join("|", cue.SourceKeys),
+                Does.Not.Contain("DEF/").And.Not.Contain("token"));
+        }
+
+        [Test]
+        public void ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot()
+        {
+            GameObject selection = new GameObject("return-selection");
+            try
+            {
+                EffectSessionSnapshot session = ReturnOrderSession(
+                    "order-session", 0, 2);
+                CardSnapshot raid = EntryCard("raid", 0,
+                    CardZone.FrontLine, 3, new[]
+                    {
+                        EntryLayer("body", 0), EntryLayer("raid", 0)
+                    });
+                PlayerSnapshot before = ReturnSnapshot(20,
+                    ReturnPlayer(0,
+                        hand: ReturnZone(EntryCard("hand", 0,
+                            CardZone.Hand, 5)),
+                        front: ReturnZone(raid),
+                        energy: ReturnZone(EntryCard("energy", 0,
+                            CardZone.EnergyLine, 2)),
+                        outside: ReturnZone(EntryCard("outside", 0,
+                            CardZone.Outside, 4)),
+                        removed: ReturnZone(EntryCard("removed", 0,
+                            CardZone.Removed, 7))),
+                    ReturnPlayer(1), session);
+                PlayerSnapshot after = ReturnSnapshot(21,
+                    ReturnPlayer(0, deckCount: 6), ReturnPlayer(1));
+                var hints = new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.Removed, 0,
+                        UAReturnToDeckDestination.Top, 4),
+                    ReturnHint(0, UAReturnToDeckSourceKind.FrontLine, 3,
+                        UAReturnToDeckDestination.Top, 1),
+                    ReturnHint(0, UAReturnToDeckSourceKind.EffectSelection, 1,
+                        UAReturnToDeckDestination.Top, 5),
+                    ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
+                        UAReturnToDeckDestination.Top, 0),
+                    ReturnHint(0, UAReturnToDeckSourceKind.Outside, 0,
+                        UAReturnToDeckDestination.Top, 3),
+                    ReturnHint(0, UAReturnToDeckSourceKind.EnergyLine, 2,
+                        UAReturnToDeckDestination.Top, 2)
+                };
+                var visuals = new[]
+                {
+                    new UAReturnToDeckSelectionVisual(1,
+                        "return-selection:order-session:1", selection)
+                };
+
+                UACombatAnimationCue cue = UAReturnToDeckAnimationPlanner.Build(
+                    before, after, new PlayerId(0), hints, visuals).Single();
+
+                Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceKind),
+                    Is.EqualTo(new[]
+                    {
+                        UAReturnToDeckSourceKind.Hand,
+                        UAReturnToDeckSourceKind.FrontLine,
+                        UAReturnToDeckSourceKind.EnergyLine,
+                        UAReturnToDeckSourceKind.Outside,
+                        UAReturnToDeckSourceKind.Removed,
+                        UAReturnToDeckSourceKind.EffectSelection
+                    }));
+                Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceKey),
+                    Is.EqualTo(new[]
+                    {
+                        "instance:hand", "instance:raid", "instance:energy",
+                        "instance:outside", "instance:removed",
+                        "return-selection:order-session:1"
+                    }));
+                Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceSlot),
+                    Is.EqualTo(new[] { 5, 3, 2, 4, 7, 1 }));
+                Assert.That(cue.ReturnToDeckItems.Select(item => item.IsRaidStack),
+                    Is.EqualTo(new[] { false, true, false, false, false, false }));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(selection);
+            }
+        }
+
+        [Test]
+        public void ReturnPlannerRejectsInvalidOrUntrustedGroupsAsAWhole()
+        {
+            EffectSessionSnapshot session = ReturnOrderSession(
+                "invalid-order", 0, 1);
+            PlayerSnapshot before = ReturnSnapshot(30,
+                ReturnPlayer(0,
+                    hand: ReturnZone(EntryCard("hand", 0,
+                        CardZone.Hand, 0)),
+                    outside: ReturnZone(EntryCard("outside", 0,
+                        CardZone.Outside, 0))),
+                ReturnPlayer(1), session);
+            PlayerSnapshot after = ReturnSnapshot(31,
+                ReturnPlayer(0, deckCount: 2), ReturnPlayer(1));
+            UAReturnToDeckEventItem valid = ReturnHint(0,
+                UAReturnToDeckSourceKind.Hand, 0,
+                UAReturnToDeckDestination.Top, 0);
+            var noVisuals = Array.Empty<UAReturnToDeckSelectionVisual>();
+
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(null, after,
+                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, null,
+                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before,
+                ReturnSnapshot(30, ReturnPlayer(0), ReturnPlayer(1)),
+                new PlayerId(0), new[] { valid }, noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before,
+                ReturnSnapshot(31, ReturnPlayer(0), ReturnPlayer(1),
+                    matchId: "another-match"), new PlayerId(0),
+                new[] { valid }, noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), Array.Empty<UAReturnToDeckEventItem>(),
+                noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    valid,
+                    ReturnHint(1, UAReturnToDeckSourceKind.Outside, 0,
+                        UAReturnToDeckDestination.Bottom, 0)
+                }, noVisuals), Is.Empty, "Mixed owners must reject the group.");
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    valid,
+                    ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
+                        UAReturnToDeckDestination.Bottom, 0)
+                }, noVisuals), Is.Empty, "Duplicate sources must reject the group.");
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    valid,
+                    ReturnHint(0, UAReturnToDeckSourceKind.Outside, 0,
+                        UAReturnToDeckDestination.Top, 0)
+                }, noVisuals), Is.Empty,
+                "Duplicate destination order must reject the group.");
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.FrontLine, 99,
+                        UAReturnToDeckDestination.Top, 0)
+                }, noVisuals), Is.Empty);
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.EffectSelection, 0,
+                        UAReturnToDeckDestination.Top, 0)
+                }, noVisuals), Is.Empty,
+                "Selection hints require the captured visual.");
+
+            PlayerSnapshot wrongCardOwner = ReturnSnapshot(30,
+                ReturnPlayer(0, hand: ReturnZone(EntryCard("borrowed", 1,
+                    CardZone.Hand, 0))), ReturnPlayer(1));
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(wrongCardOwner,
+                after, new PlayerId(0), new[] { valid }, noVisuals), Is.Empty,
+                "A hint owner must own the resolved card.");
+        }
+
+        [Test]
+        public void ReturnPlannerRejectsStaleHintWhenSourceDidNotLeave()
+        {
+            CardSnapshot card = EntryCard("still-here", 0,
+                CardZone.Hand, 0);
+            PlayerSnapshot before = ReturnSnapshot(40,
+                ReturnPlayer(0, hand: ReturnZone(card)), ReturnPlayer(1));
+            PlayerSnapshot after = ReturnSnapshot(41,
+                ReturnPlayer(0, hand: ReturnZone(card)), ReturnPlayer(1));
+
+            Assert.That(UAReturnToDeckAnimationPlanner.Build(before, after,
+                new PlayerId(0), new[]
+                {
+                    ReturnHint(0, UAReturnToDeckSourceKind.Hand, 0,
+                        UAReturnToDeckDestination.Top, 0)
+                }, Array.Empty<UAReturnToDeckSelectionVisual>()), Is.Empty);
+        }
+
         [TestCase(UACombatAnimationCueType.Attack)]
         [TestCase(UACombatAnimationCueType.Block)]
         public void RaidCombatProxyUsesTopCardFace(object cueTypeValue)
@@ -3155,6 +3369,42 @@ namespace FYP.UA.Networking.Tests
 
             public void Close() => IsOpen = false;
         }
+
+        private static PlayerSnapshot ReturnSnapshot(long revision,
+            PlayerStateSnapshot zero, PlayerStateSnapshot one,
+            EffectSessionSnapshot effect = null,
+            string matchId = "return-animation-test") =>
+            new PlayerSnapshot(matchId, revision, 1, new PlayerId(0),
+                UAPhase.Main, AttackStep.None, MatchOutcome.InProgress, null,
+                new[] { zero, one }, null, null, null, effect,
+                Array.Empty<TimedEffectSnapshot>(), null, null);
+
+        private static PlayerStateSnapshot ReturnPlayer(int id,
+            int deckCount = 0, ZoneSnapshot hand = null,
+            ZoneSnapshot front = null, ZoneSnapshot energy = null,
+            ZoneSnapshot outside = null, ZoneSnapshot removed = null) =>
+            new PlayerStateSnapshot(new PlayerId(id), 3, 3, 0, 1,
+                new ZoneSnapshot(deckCount, Array.Empty<CardSnapshot>()),
+                hand ?? EmptyZone(), EmptyZone(), EmptyZone(),
+                front ?? EmptyZone(), energy ?? EmptyZone(),
+                outside ?? EmptyZone(), removed ?? EmptyZone());
+
+        private static ZoneSnapshot ReturnZone(params CardSnapshot[] cards) =>
+            new ZoneSnapshot(cards.Length, cards);
+
+        private static UAReturnToDeckEventItem ReturnHint(int owner,
+            UAReturnToDeckSourceKind source, int sourceIndex,
+            UAReturnToDeckDestination destination, int finalOrder) =>
+            new UAReturnToDeckEventItem(owner, source, sourceIndex,
+                destination, finalOrder);
+
+        private static EffectSessionSnapshot ReturnOrderSession(string id,
+            int owner, int candidateCount) => new EffectSessionSnapshot(
+                id, "return-rule", null, new PlayerId(owner), 0, "top",
+                EffectChoiceKind.OrderCards, candidateCount, candidateCount,
+                false, null, Enumerable.Range(0, candidateCount).Select(index =>
+                    new EffectSessionCandidateSnapshot("candidate-" + index,
+                        "DEF/C" + index, "Candidate " + index)));
 
         private static PlayerSnapshot EntrySnapshot(long revision,
             PlayerStateSnapshot zero, PlayerStateSnapshot one,

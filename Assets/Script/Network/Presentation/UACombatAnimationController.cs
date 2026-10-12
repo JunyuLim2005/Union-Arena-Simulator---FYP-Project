@@ -16,7 +16,36 @@ internal enum UACombatAnimationCueType
     LifeDamage,
     Draw,
     Entry,
-    Retirement
+    Retirement,
+    ReturnToDeck
+}
+
+internal sealed class UAReturnToDeckAnimationItem
+{
+    internal UAReturnToDeckAnimationItem(string sourceKey,
+        UAReturnToDeckSourceKind sourceKind,
+        UAReturnToDeckDestination destination, int finalOrder,
+        int sourceSlot, bool isRaidStack)
+    {
+        SourceKey = sourceKey;
+        SourceKind = sourceKind;
+        Destination = destination;
+        FinalOrder = finalOrder;
+        SourceSlot = sourceSlot;
+        IsRaidStack = isRaidStack;
+    }
+
+    internal string SourceKey { get; }
+
+    internal UAReturnToDeckSourceKind SourceKind { get; }
+
+    internal UAReturnToDeckDestination Destination { get; }
+
+    internal int FinalOrder { get; }
+
+    internal int SourceSlot { get; }
+
+    internal bool IsRaidStack { get; }
 }
 internal sealed class UACombatAnimationCue
 {
@@ -30,7 +59,8 @@ internal sealed class UACombatAnimationCue
         bool revealDestinationFace = false,
         CardZone? entrySourceZone = null,
         CardZone? retirementSourceZone = null,
-        int retirementSourceSlot = -1)
+        int retirementSourceSlot = -1,
+        IEnumerable<UAReturnToDeckAnimationItem> returnToDeckItems = null)
     {
         Type = type;
         AttackingPlayer = attackingPlayer;
@@ -45,6 +75,9 @@ internal sealed class UACombatAnimationCue
         EntrySourceZone = entrySourceZone;
         RetirementSourceZone = retirementSourceZone;
         RetirementSourceSlot = retirementSourceSlot;
+        ReturnToDeckItems = new ReadOnlyCollection<
+            UAReturnToDeckAnimationItem>((returnToDeckItems ??
+                Enumerable.Empty<UAReturnToDeckAnimationItem>()).ToArray());
     }
 
     internal UACombatAnimationCueType Type { get; }
@@ -66,6 +99,11 @@ internal sealed class UACombatAnimationCue
     internal CardZone? RetirementSourceZone { get; }
 
     internal int RetirementSourceSlot { get; }
+
+    internal IReadOnlyList<UAReturnToDeckAnimationItem> ReturnToDeckItems
+    {
+        get;
+    }
 }
 
 internal static class UACombatAnimationPlanner

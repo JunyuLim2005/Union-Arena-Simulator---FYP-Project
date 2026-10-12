@@ -12,6 +12,7 @@ public sealed class UANetworkBattleBinding : IDisposable
     private readonly Action<string> statusSink;
     private bool disposed;
     private bool hasSnapshot;
+    private bool presenterRecoveryPending;
 
     public UANetworkBattleBinding(UANetworkCoordinator coordinator,
         PlayerId localPlayer, UABattlePresenter presenter,
@@ -35,6 +36,7 @@ public sealed class UANetworkBattleBinding : IDisposable
         inputAdapter.Configure(command => coordinator.Submit(command),
             localPlayer.Value);
         presenter.BeginRecovery();
+        presenterRecoveryPending = true;
         inputAdapter.SetInputEnabled(false);
         effectPresenter.SetInteractionEnabled(false);
         coordinator.SnapshotReceived += HandleSnapshot;
@@ -75,14 +77,12 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (hasSnapshot)
             presenter.ApplySnapshot(snapshot);
         else
-            presenter.ApplyRecoverySnapshot(snapshot);
-        hasSnapshot = true;
-        if (!coordinator.IsMatchPaused &&
-            !coordinator.IsMatchEndedSafely)
         {
-            effectPresenter.SetInteractionEnabled(true);
-            inputAdapter.SetInputEnabled(true);
+            presenter.ApplyRecoverySnapshot(snapshot);
+            presenterRecoveryPending = false;
         }
+        hasSnapshot = true;
+        RefreshInteractionAvailability();
     }
 
     private void HandleRecoverySnapshot(PlayerSnapshot snapshot)
@@ -90,7 +90,9 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (!disposed)
         {
             presenter.ApplyRecoverySnapshot(snapshot);
+            presenterRecoveryPending = false;
             hasSnapshot = true;
+            RefreshInteractionAvailability();
         }
     }
 
@@ -112,13 +114,23 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (coordinator.IsMatchPaused || coordinator.IsMatchEndedSafely)
         {
             presenter.BeginRecovery();
-            effectPresenter.SetInteractionEnabled(false);
-            inputAdapter.SetInputEnabled(false);
+            presenterRecoveryPending = true;
         }
-        else if (hasSnapshot)
+        else if (presenterRecoveryPending && hasSnapshot &&
+                 coordinator.TryGetLatestSnapshot(out PlayerSnapshot snapshot,
+                     out _, out _))
         {
-            effectPresenter.SetInteractionEnabled(true);
-            inputAdapter.SetInputEnabled(true);
+            presenter.ApplyRecoverySnapshot(snapshot);
+            presenterRecoveryPending = false;
         }
+        RefreshInteractionAvailability();
+    }
+
+    private void RefreshInteractionAvailability()
+    {
+        bool enabled = hasSnapshot && !coordinator.IsMatchPaused &&
+            !coordinator.IsMatchEndedSafely && presenter.AllowsInteraction;
+        effectPresenter.SetInteractionEnabled(enabled);
+        inputAdapter.SetInputEnabled(enabled);
     }
 }

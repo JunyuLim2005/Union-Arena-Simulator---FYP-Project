@@ -3923,13 +3923,25 @@ namespace FYP.UA.Networking.Tests
                     remotePayload)
             });
 
-            var cached = GetField<Dictionary<long,
-                IReadOnlyList<UAReturnToDeckEventItem>>>(fixture.Presenter,
+            var cached = GetField<IDictionary>(fixture.Presenter,
                 "returnToDeckEvents");
             Assert.That(cached.Keys, Is.EqualTo(new[] { 7L }));
-            Assert.That(cached[7].Select(item => item.OwnerSeat),
+            object batch = cached[7L];
+            PropertyInfo revision = batch.GetType().GetProperty(
+                "EventRevision", BindingFlags.Instance |
+                BindingFlags.Public | BindingFlags.NonPublic);
+            PropertyInfo items = batch.GetType().GetProperty(
+                "Items", BindingFlags.Instance |
+                BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(revision, Is.Not.Null,
+                "The cached value must retain the authoritative event revision.");
+            Assert.That(revision.GetValue(batch), Is.EqualTo(7L));
+            Assert.That(items, Is.Not.Null);
+            var decoded = ((IEnumerable)items.GetValue(batch))
+                .Cast<UAReturnToDeckEventItem>().ToArray();
+            Assert.That(decoded.Select(item => item.OwnerSeat),
                 Is.EqualTo(new[] { 0, 1 }));
-            Assert.That(string.Join("|", cached[7]),
+            Assert.That(string.Join("|", decoded),
                 Does.Not.Contain("instance").And.Not.Contain("DEF/")
                     .And.Not.Contain("candidate"));
         }
@@ -3949,9 +3961,45 @@ namespace FYP.UA.Networking.Tests
                     "owner=0;items=Hand:secret:Top:0")
             });
 
-            Assert.That(GetField<Dictionary<long,
-                IReadOnlyList<UAReturnToDeckEventItem>>>(fixture.Presenter,
+            Assert.That(GetField<IDictionary>(fixture.Presenter,
                 "returnToDeckEvents"), Is.Empty);
+        }
+
+        [Test]
+        public void ReturnBatchRevisionMismatchCannotStartAnimation()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("returning",
+                        CardZone.FrontLine))), Player(1)));
+            Type batchType = typeof(UABattlePresenter).Assembly.GetType(
+                "UAReturnToDeckEventBatch");
+            Assert.That(batchType, Is.Not.Null,
+                "The event cache must use an explicit revision-bearing batch.");
+            var hints = new[]
+            {
+                new UAReturnToDeckEventItem(0,
+                    UAReturnToDeckSourceKind.FrontLine, 0,
+                    UAReturnToDeckDestination.Top, 0)
+            };
+            object mismatched = Activator.CreateInstance(batchType,
+                BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.NonPublic, null,
+                new object[] { 99L, hints }, null);
+            IDictionary cache = GetField<IDictionary>(fixture.Presenter,
+                "returnToDeckEvents");
+            cache[2L] = mismatched;
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, deck: new ZoneSnapshot(21,
+                    Array.Empty<CardSnapshot>())), Player(1)));
+
+            Assert.That(GetField<UACombatPreparedSequence>(
+                fixture.Presenter, "deferredReturnToDeckSequence"), Is.Null);
+            Assert.That(fixture.Presenter.GetComponent<
+                UACombatAnimationController>().IsPlaying, Is.False);
         }
 
         [UnityTest]
@@ -4012,6 +4060,99 @@ namespace FYP.UA.Networking.Tests
             Assert.That(setup.View.Request.SessionId,
                 Is.EqualTo("after-return"));
             Assert.That(setup.Adapter.InputEnabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator BindingDoesNotReopenInteractionDuringReturnAnimation()
+        {
+            var setup = CreateReturnPresenterFixture();
+            var transport = new RejectionBindingTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), setup.Fixture.Presenter, setup.Adapter,
+                setup.Fixture.Presenter.GetComponent<
+                    UAEffectSessionPresenter>(), null, _ => { });
+            transport.ReceiveSnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("returning",
+                        CardZone.FrontLine))), Player(1)));
+
+            transport.ReceiveSnapshot(Snapshot(2,
+                    Player(0, deck: new ZoneSnapshot(21,
+                        Array.Empty<CardSnapshot>())), Player(1),
+                    effectSession: DrawEffect("after-return")),
+                new[]
+                {
+                    ReturnEvent(2, 0,
+                        UAReturnToDeckSourceKind.FrontLine, 0,
+                        UAReturnToDeckDestination.Top)
+                });
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            UAEffectSessionPresenter effect = setup.Fixture.Presenter
+                .GetComponent<UAEffectSessionPresenter>();
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(setup.Adapter.InputEnabled, Is.False,
+                "The binding must honor the presenter's animation lock immediately.");
+            Assert.That(effect.InteractionEnabled, Is.False);
+
+            yield return FinishEntryQueue(controller);
+
+            Assert.That(setup.Adapter.InputEnabled, Is.True);
+            Assert.That(effect.InteractionEnabled, Is.True);
+            Assert.That(setup.View.Request.SessionId,
+                Is.EqualTo("after-return"));
+        }
+
+        [UnityTest]
+        public IEnumerator BindingSnapshotWhilePresenterDisabledSkipsReturnAndRestoresOnEnable()
+        {
+            var setup = CreateReturnPresenterFixture();
+            var transport = new RejectionBindingTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            UAEffectSessionPresenter effect = setup.Fixture.Presenter
+                .GetComponent<UAEffectSessionPresenter>();
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), setup.Fixture.Presenter, setup.Adapter,
+                effect, null, _ => { });
+            transport.ReceiveSnapshot(Snapshot(1,
+                Player(0, deck: new ZoneSnapshot(20,
+                        Array.Empty<CardSnapshot>()),
+                    front: Zone(EntryCard("returning",
+                        CardZone.FrontLine))), Player(1)));
+            setup.Fixture.Presenter.enabled = false;
+
+            transport.ReceiveSnapshot(Snapshot(2,
+                    Player(0, deck: new ZoneSnapshot(21,
+                        Array.Empty<CardSnapshot>())), Player(1),
+                    effectSession: DrawEffect("while-disabled")),
+                new[]
+                {
+                    ReturnEvent(2, 0,
+                        UAReturnToDeckSourceKind.FrontLine, 0,
+                        UAReturnToDeckDestination.Top)
+                });
+
+            UACombatAnimationController controller = setup.Fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(setup.Adapter.InputEnabled, Is.False);
+            Assert.That(effect.InteractionEnabled, Is.False);
+            Assert.That(setup.View.IsOpen, Is.False);
+
+            setup.Fixture.Presenter.enabled = true;
+            yield return null;
+
+            Assert.That(setup.View.IsOpen, Is.True);
+            Assert.That(setup.View.Request.SessionId,
+                Is.EqualTo("while-disabled"));
+            Assert.That(setup.Adapter.InputEnabled, Is.True);
+            Assert.That(effect.InteractionEnabled, Is.True);
         }
 
         [UnityTest]
@@ -4097,8 +4238,7 @@ namespace FYP.UA.Networking.Tests
                 .GetComponent<UACombatAnimationController>();
             Assert.That(controller.IsPlaying, Is.False);
             Assert.That(controller.LiveProxyCount, Is.Zero);
-            Assert.That(GetField<Dictionary<long,
-                IReadOnlyList<UAReturnToDeckEventItem>>>(
+            Assert.That(GetField<IDictionary>(
                 setup.Fixture.Presenter, "returnToDeckEvents"), Is.Empty);
             Assert.That(setup.View.OpenCount, Is.EqualTo(1));
             Assert.That(setup.View.Request.SessionId,
@@ -9796,10 +9936,11 @@ namespace FYP.UA.Networking.Tests
             {
             }
 
-            public void ReceiveSnapshot(PlayerSnapshot snapshot) =>
+            public void ReceiveSnapshot(PlayerSnapshot snapshot,
+                IReadOnlyList<MatchEvent> events = null) =>
                 SnapshotReceived?.Invoke(ServerClientId,
                     NetworkDtoMapper.SerializeSnapshot(snapshot,
-                        new PlayerId(0), Array.Empty<MatchEvent>()));
+                        new PlayerId(0), events ?? Array.Empty<MatchEvent>()));
 
             public void ReceiveRejection(RejectReason reason) =>
                 RejectionReceived?.Invoke(ServerClientId,

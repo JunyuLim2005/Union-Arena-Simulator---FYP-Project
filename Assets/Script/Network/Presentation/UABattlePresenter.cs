@@ -13,6 +13,19 @@ public interface IUACardDefinitionArtResolver
     string Resolve(string definitionId);
 }
 
+internal sealed class UAReturnToDeckEventBatch
+{
+    internal long EventRevision { get; }
+    internal IReadOnlyList<UAReturnToDeckEventItem> Items { get; }
+
+    internal UAReturnToDeckEventBatch(long eventRevision,
+        IReadOnlyList<UAReturnToDeckEventItem> items)
+    {
+        EventRevision = eventRevision;
+        Items = items ?? Array.Empty<UAReturnToDeckEventItem>();
+    }
+}
+
 public sealed class UABattlePresenter : MonoBehaviour
 {
     [Header("Authoritative Source")]
@@ -65,7 +78,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         retirementVisualOwners = new();
     private readonly Dictionary<CanvasGroup, UACombatPreparedSequence>
         returnToDeckVisualOwners = new();
-    private readonly Dictionary<long, IReadOnlyList<UAReturnToDeckEventItem>>
+    private readonly Dictionary<long, UAReturnToDeckEventBatch>
         returnToDeckEvents = new();
     private readonly HashSet<string> desiredVisualKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<GameObject, RectTransformGeometry>
@@ -111,6 +124,9 @@ public sealed class UABattlePresenter : MonoBehaviour
     [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+
+    internal bool AllowsInteraction => isActiveAndEnabled &&
+        !recoveryInProgress && !animationInteractionDeferred;
 
     private void Awake()
     {
@@ -315,12 +331,18 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery && snapshot.Revision <= snapshotRevision ||
             recovery && snapshot.Revision < snapshotRevision)
             return;
+        bool canPrepareReturnToDeck = !recovery && !recoveryInProgress &&
+            isActiveAndEnabled;
+        if (!isActiveAndEnabled)
+            restoreAnimationPanelsOnEnable = true;
         UACombatPreparedSequence preparedAnimation = null;
         UACombatPreparedSequence preparedRetirement = null;
         UACombatPreparedSequence preparedReturnToDeck = null;
         IReadOnlyList<UAReturnToDeckSelectionVisual> returnSelectionVisuals =
-            effectSessionPresenter?.CaptureReturnToDeckSelectionVisuals() ??
-            Array.Empty<UAReturnToDeckSelectionVisual>();
+            canPrepareReturnToDeck
+                ? effectSessionPresenter?.CaptureReturnToDeckSelectionVisuals() ??
+                  Array.Empty<UAReturnToDeckSelectionVisual>()
+                : Array.Empty<UAReturnToDeckSelectionVisual>();
         var returnSelectionByKey = returnSelectionVisuals
             .Where(item => item.Visual != null &&
                 !string.IsNullOrWhiteSpace(item.PresentationKey))
@@ -328,16 +350,18 @@ public sealed class UABattlePresenter : MonoBehaviour
             .ToDictionary(group => group.Key,
                 group => group.First().Visual, StringComparer.Ordinal);
         returnToDeckEvents.TryGetValue(snapshot.Revision,
-            out IReadOnlyList<UAReturnToDeckEventItem> returnHints);
-        if (latestAcceptedSnapshot != null && returnHints?.Count > 0)
+            out UAReturnToDeckEventBatch returnBatch);
+        if (canPrepareReturnToDeck && latestAcceptedSnapshot != null &&
+            returnBatch?.EventRevision == snapshot.Revision &&
+            returnBatch.Items.Count > 0)
         {
             ConfigureCombatAnimation();
-            IReadOnlyList<UACombatAnimationCue> returnCues = returnHints
+            IReadOnlyList<UACombatAnimationCue> returnCues = returnBatch.Items
                 .GroupBy(item => item.OwnerSeat)
                 .OrderBy(group => group.Key)
                 .SelectMany(group => UAReturnToDeckAnimationPlanner.Build(
                     latestAcceptedSnapshot, snapshot,
-                    new PlayerId(localPlayerSeat), snapshot.Revision,
+                    new PlayerId(localPlayerSeat), returnBatch.EventRevision,
                     recovery, group.ToArray(), returnSelectionVisuals))
                 .ToArray();
             preparedReturnToDeck = combatAnimation?.Prepare(returnCues,
@@ -520,11 +544,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         latestAcceptedSnapshot = snapshot;
         if (recovery)
         {
-            effectSessionPresenter?.SetInteractionEnabled(true);
+            effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
             effectSessionPresenter?.ApplyRecoverySnapshot(
                 isActiveAndEnabled ? snapshot.PendingEffectSession : null,
                 new PlayerId(localPlayerSeat), snapshot);
-            inputAdapter?.SetInputEnabled(true);
+            inputAdapter?.SetInputEnabled(isActiveAndEnabled);
         }
         if (deferredReturnToDeckSequence == null)
             UpdateZonePanels(snapshot);
@@ -1034,7 +1058,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (recoveryInProgress || !isActiveAndEnabled ||
             latestAcceptedSnapshot == null || HasDeferredAnimations())
             return;
-        if (animationInteractionDeferred)
+        if (animationInteractionDeferred || restoreAnimationPanelsOnEnable)
         {
             animationInteractionDeferred = false;
             effectSessionPresenter?.SetInteractionEnabled(true);
@@ -1262,10 +1286,11 @@ public sealed class UABattlePresenter : MonoBehaviour
                 {
                     var merged = new List<UAReturnToDeckEventItem>();
                     if (returnToDeckEvents.TryGetValue(item.Revision,
-                            out IReadOnlyList<UAReturnToDeckEventItem> existing))
-                        merged.AddRange(existing);
+                            out UAReturnToDeckEventBatch existing))
+                        merged.AddRange(existing.Items);
                     merged.AddRange(decoded);
-                    returnToDeckEvents[item.Revision] = merged;
+                    returnToDeckEvents[item.Revision] =
+                        new UAReturnToDeckEventBatch(item.Revision, merged);
                 }
             }
             acceptedEventLines.Add(

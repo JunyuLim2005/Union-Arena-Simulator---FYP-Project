@@ -15,6 +15,7 @@ namespace FYP.UA.MatchCore.Tests
         private const string Eva080 = "UA44BT/EVA-1-080SR★";
         private const string Eva084 = "UA44BT/EVA-1-084C";
         private const string Eva085 = "UA44BT/EVA-1-085R";
+        private const string StarredEva085 = "UA44BT/EVA-1-085R★";
 
         [Test]
         public void RegistryStillMapsAllSevenExactTaskEightCardIds()
@@ -682,6 +683,46 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(other.Modifiers.Single().BPDelta, Is.EqualTo(1000));
             Assert.That(other.Modifiers.Single().Expiry,
                 Is.EqualTo(EffectExpiry.EndOfTurn));
+        }
+
+        [Test]
+        public void StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId()
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddRedEnergy(player, 3);
+            CardDefinition baseDefinition =
+                EvaRedFixture.CreateDeck().Catalog[Eva085];
+            var starredDefinition = new CardDefinition(
+                StarredEva085,
+                baseDefinition.CardType,
+                baseDefinition.BP,
+                baseDefinition.APConsumption,
+                baseDefinition.EnergyRequirement,
+                baseDefinition.GeneratedEnergy,
+                baseDefinition.Traits,
+                baseDefinition.Body,
+                baseDefinition.Trigger,
+                baseDefinition.TriggerEffect,
+                baseDefinition.Keywords,
+                baseDefinition.Name,
+                baseDefinition.RaidRequirement,
+                baseDefinition.ImpactDamage,
+                baseDefinition.DirectDamage);
+            var source = new CardState("starred-085", starredDefinition,
+                player.Id, CardZone.Hand);
+            player.Hand.Add(source);
+
+            CommandResult result = Process(state, 0, "starred-085-play",
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.FrontLine));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.085.on-play.option"));
+            Assert.That(player.FrontLine.Single().TopDefinition.CardId,
+                Is.EqualTo(StarredEva085));
         }
 
         [Test]

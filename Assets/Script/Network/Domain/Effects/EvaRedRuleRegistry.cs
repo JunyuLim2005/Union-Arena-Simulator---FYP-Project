@@ -261,12 +261,20 @@ namespace FYP.UA.MatchCore
 
         public bool TryGetRule(string exactCardId, out EvaRedCardRule rule)
         {
-            return rules.TryGetValue(exactCardId ?? string.Empty, out rule);
+            string cardId = exactCardId ?? string.Empty;
+            if (rules.TryGetValue(cardId, out rule))
+            {
+                return true;
+            }
+
+            string basePrintingId = cardId.TrimEnd('★');
+            return basePrintingId.Length != cardId.Length &&
+                rules.TryGetValue(basePrintingId, out rule);
         }
 
         public bool HasCoverage(string exactCardId)
         {
-            return rules.ContainsKey(exactCardId ?? string.Empty);
+            return TryGetRule(exactCardId, out _);
         }
 
         internal RuleResult ActivateMain(

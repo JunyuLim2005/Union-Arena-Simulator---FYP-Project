@@ -198,7 +198,8 @@ namespace FYP.UA.MatchCore
 
     public sealed class EvaRedRuleRegistry
     {
-        private readonly IReadOnlyDictionary<string, EvaRedCardRule> rules;
+        private readonly IReadOnlyDictionary<string, EvaRedCardRule> exactRules;
+        private readonly IReadOnlyDictionary<string, EvaRedCardRule> canonicalRules;
 
         internal EvaRedRuleRegistry(IEnumerable<EvaRedCardRule> cardRules)
         {
@@ -223,20 +224,38 @@ namespace FYP.UA.MatchCore
                     nameof(cardRules));
             }
 
+            var canonical = new Dictionary<string, EvaRedCardRule>(
+                StringComparer.Ordinal);
+            foreach (EvaRedCardRule rule in copy)
+            {
+                string key = UACardIdentity.CanonicalKey(rule.CardId);
+                if (canonical.TryGetValue(key, out EvaRedCardRule existing))
+                {
+                    throw new ArgumentException(
+                        "A rule registry cannot map canonical key " + key +
+                        " to both " + existing.CardId + " and " +
+                        rule.CardId + ".",
+                        nameof(cardRules));
+                }
+                canonical.Add(key, rule);
+            }
+
             foreach (EvaRedCardRule rule in copy)
             {
                 rule.BindTo(this);
             }
 
-            rules = new ReadOnlyDictionary<string, EvaRedCardRule>(
+            exactRules = new ReadOnlyDictionary<string, EvaRedCardRule>(
                 copy.ToDictionary(rule => rule.CardId,
                     StringComparer.Ordinal));
+            canonicalRules =
+                new ReadOnlyDictionary<string, EvaRedCardRule>(canonical);
         }
 
         internal static EvaRedRuleRegistry Shared { get; } = Create();
 
         public IReadOnlyCollection<string> CardIds =>
-            new ReadOnlyCollection<string>(rules.Keys.ToArray());
+            new ReadOnlyCollection<string>(exactRules.Keys.ToArray());
 
         public static EvaRedRuleRegistry Create()
         {
@@ -261,15 +280,28 @@ namespace FYP.UA.MatchCore
 
         public bool TryGetRule(string exactCardId, out EvaRedCardRule rule)
         {
-            string cardId = exactCardId ?? string.Empty;
-            if (rules.TryGetValue(cardId, out rule))
+            rule = null;
+            if (string.IsNullOrWhiteSpace(exactCardId))
+            {
+                return false;
+            }
+
+            if (exactRules.TryGetValue(exactCardId, out rule))
             {
                 return true;
             }
 
-            string basePrintingId = cardId.TrimEnd('★');
-            return basePrintingId.Length != cardId.Length &&
-                rules.TryGetValue(basePrintingId, out rule);
+            try
+            {
+                string canonicalKey =
+                    UACardIdentity.CanonicalKey(exactCardId);
+                return canonicalRules.TryGetValue(canonicalKey, out rule);
+            }
+            catch (FormatException)
+            {
+                rule = null;
+                return false;
+            }
         }
 
         public bool HasCoverage(string exactCardId)
@@ -426,7 +458,7 @@ namespace FYP.UA.MatchCore
                 return RuleResult.Accept();
             }
 
-            foreach (EvaRedCardRule rule in rules.Values)
+            foreach (EvaRedCardRule rule in exactRules.Values)
             {
                 RuleResult result = rule.ResolveCompletedEffect(
                     state, resolution, out bool handled);

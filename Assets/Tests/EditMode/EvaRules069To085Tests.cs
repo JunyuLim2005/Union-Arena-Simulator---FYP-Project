@@ -26,8 +26,17 @@ namespace FYP.UA.MatchCore.Tests
             {
                 Eva069, Eva071, Eva074, Eva075, Eva080, Eva084, Eva085
             }));
-            Assert.That(registry.TryGetRule("UA44BT/EVA-1-080SR", out _),
-                Is.False, "alternate art normalization must not widen rules");
+            Assert.That(registry.TryGetRule(Eva080, out EvaRedCardRule eva080),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                "UA44BT/EVA-1-080SR", out EvaRedCardRule ordinaryEva080),
+                Is.True);
+            Assert.That(ordinaryEva080, Is.SameAs(eva080));
+            Assert.That(registry.TryGetRule(Eva085, out EvaRedCardRule eva085),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                StarredEva085, out EvaRedCardRule starredEva085), Is.True);
+            Assert.That(starredEva085, Is.SameAs(eva085));
         }
 
         [Test]

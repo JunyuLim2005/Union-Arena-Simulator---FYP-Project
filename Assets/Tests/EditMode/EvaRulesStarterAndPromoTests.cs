@@ -13,6 +13,7 @@ namespace FYP.UA.MatchCore.Tests
         private const string Eva102 = "UA44ST/EVA-1-102R";
         private const string Eva105 = "UA44ST/EVA-1-105SR";
         private const string Eva070Promo = "UAPR/EVA-1-070U";
+        private const string Eva070Bt = "UA44BT/EVA-1-070U";
         private const string Eva079Promo = "UAPR/EVA-1-079UR";
         private const string Rei = "\u7DBE\u6CE2 \u30EC\u30A4";
         private const string Shinji = "\u7887 \u30B7\u30F3\u30B8";
@@ -27,10 +28,72 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(distinct.Where(id => !registry.HasCoverage(id)),
                 Is.Empty);
             Assert.That(registry.CardIds, Has.Count.EqualTo(14));
-            Assert.That(registry.TryGetRule("UA44ST/EVA-1-105", out _),
-                Is.False);
-            Assert.That(registry.TryGetRule("UAPR/EVA-1-079SR", out _),
-                Is.False);
+            Assert.That(registry.TryGetRule(Eva105, out EvaRedCardRule eva105),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                "UA44ST/EVA-1-105", out EvaRedCardRule eva105Variant),
+                Is.True);
+            Assert.That(eva105Variant, Is.SameAs(eva105));
+            Assert.That(registry.TryGetRule(
+                Eva079Promo, out EvaRedCardRule eva079), Is.True);
+            Assert.That(registry.TryGetRule(
+                "UAPR/EVA-1-079SR", out EvaRedCardRule eva079Variant),
+                Is.True);
+            Assert.That(eva079Variant, Is.SameAs(eva079));
+        }
+
+        [Test]
+        public void RegistryUsesExactRuleThenCanonicalReprintFallback()
+        {
+            EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
+
+            Assert.That(registry.TryGetRule(
+                Eva070Promo, out EvaRedCardRule exact), Is.True);
+            Assert.That(registry.TryGetRule(
+                Eva070Bt, out EvaRedCardRule reprint), Is.True);
+            Assert.That(reprint, Is.SameAs(exact));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("EVA-1-070U")]
+        [TestCase("UA44BT/EVA-1-070U/extra")]
+        public void RegistryRejectsMalformedLookupWithoutLeakingFormatError(
+            string cardId)
+        {
+            Assert.That(EvaRedRuleRegistry.Create().TryGetRule(
+                cardId, out EvaRedCardRule rule), Is.False);
+            Assert.That(rule, Is.Null);
+        }
+
+        [Test]
+        public void RegistryPreservesActionPointNumberInCanonicalFallback()
+        {
+            var rule = new ProbeRule("UA19BT/HIQ-1-AP01");
+            var registry = new EvaRedRuleRegistry(new[] { rule });
+
+            Assert.That(registry.TryGetRule(
+                "UAPR/HIQ-1-AP01", out EvaRedCardRule found), Is.True);
+            Assert.That(found, Is.SameAs(rule));
+        }
+
+        [Test]
+        public void RegistryRejectsCanonicalRuleCollisionWithBothCardIds()
+        {
+            const string first = "UAPR/EVA-1-070U";
+            const string second = "UA44BT/EVA-1-070U";
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(() =>
+                new EvaRedRuleRegistry(new EvaRedCardRule[]
+                {
+                    new ProbeRule(first),
+                    new ProbeRule(second)
+                }));
+
+            Assert.That(exception.Message, Does.Contain("EVA-1-070"));
+            Assert.That(exception.Message, Does.Contain(first));
+            Assert.That(exception.Message, Does.Contain(second));
         }
 
         [Test]
@@ -186,6 +249,39 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(EvaRedRuleRegistry.Create().TryGetRule(
                 Eva070Promo, out EvaRedCardRule rule), Is.True);
             Assert.That(rule.TriggerMode, Is.EqualTo(EvaRedTriggerMode.Draw));
+        }
+
+        [TestCase(Eva070Promo)]
+        [TestCase(Eva070Bt)]
+        public void Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId(
+            string cardId)
+        {
+            MatchState state = CreateMainState();
+            PlayerMatchState player = state.Player(0);
+            AddEnergy(player, 1);
+            CardDefinition promo = EvaRedFixture.CreateDeck().Catalog[Eva070Promo];
+            CardDefinition definition = cardId == Eva070Promo
+                ? promo
+                : WithCardId(promo, cardId);
+            var source = new CardState(
+                "070-reprint-" + cardId,
+                definition,
+                player.Id,
+                CardZone.Hand);
+            player.Hand.Add(source);
+            AddDeckTop(player, Synthetic("070-reprint-third", "third", 1000));
+            AddDeckTop(player, Synthetic("070-reprint-second", "second", 1000));
+            AddDeckTop(player, Synthetic("070-reprint-first", "first", 1000));
+
+            Assert.That(Process(state, 0, "070-reprint-play-" + cardId,
+                new PlayCharacterCommand(source.TopInstanceId,
+                    CardZone.EnergyLine)).Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.070promo.on-play.top-three"));
+            Assert.That(player.EnergyLine.Single(card =>
+                    card.TopInstanceId == source.TopInstanceId)
+                .TopDefinition.CardId, Is.EqualTo(cardId));
         }
 
         [Test]
@@ -1141,6 +1237,28 @@ namespace FYP.UA.MatchCore.Tests
                 EvaRedFixture.CreateDeck().Catalog[cardId], owner, zone);
         }
 
+        private static CardDefinition WithCardId(
+            CardDefinition source,
+            string cardId)
+        {
+            return new CardDefinition(
+                cardId,
+                source.CardType,
+                source.BP,
+                source.APConsumption,
+                source.EnergyRequirement,
+                source.GeneratedEnergy,
+                source.Traits,
+                source.Body,
+                source.Trigger,
+                source.TriggerEffect,
+                source.Keywords,
+                source.Name,
+                source.RaidRequirement,
+                source.ImpactDamage,
+                source.DirectDamage);
+        }
+
         private static CardState AddStandaloneToFront(
             PlayerMatchState player,
             string instanceId,
@@ -1386,6 +1504,14 @@ namespace FYP.UA.MatchCore.Tests
             {
                 BpAdjustmentCount++;
                 return currentBp + 1000;
+            }
+        }
+
+        private sealed class ProbeRule : EvaRedCardRule
+        {
+            internal ProbeRule(string cardId)
+                : base(cardId)
+            {
             }
         }
     }

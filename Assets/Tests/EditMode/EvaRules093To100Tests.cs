@@ -27,12 +27,24 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(registry.CardIds, Does.Contain(Eva093));
             Assert.That(registry.CardIds, Does.Contain(Eva094));
             Assert.That(registry.CardIds, Does.Contain(Eva100));
-            Assert.That(registry.TryGetRule("UA44BT/EVA-1-093", out _),
-                Is.False);
-            Assert.That(registry.TryGetRule("UA44BT/EVA-1-094R", out _),
-                Is.False);
-            Assert.That(registry.TryGetRule("UA44BT/EVA-1-100C", out _),
-                Is.False);
+            Assert.That(registry.TryGetRule(Eva093, out EvaRedCardRule eva093),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                "UA44BT/EVA-1-093", out EvaRedCardRule eva093Variant),
+                Is.True);
+            Assert.That(eva093Variant, Is.SameAs(eva093));
+            Assert.That(registry.TryGetRule(Eva094, out EvaRedCardRule eva094),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                "UA44BT/EVA-1-094R", out EvaRedCardRule eva094Variant),
+                Is.True);
+            Assert.That(eva094Variant, Is.SameAs(eva094));
+            Assert.That(registry.TryGetRule(Eva100, out EvaRedCardRule eva100),
+                Is.True);
+            Assert.That(registry.TryGetRule(
+                "UA44BT/EVA-1-100C", out EvaRedCardRule eva100Variant),
+                Is.True);
+            Assert.That(eva100Variant, Is.SameAs(eva100));
         }
 
         [Test]

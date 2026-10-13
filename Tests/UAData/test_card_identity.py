@@ -476,6 +476,21 @@ class ReportAndCatalogTests(unittest.TestCase):
         with self.assertRaises(self.identity.CardIdentityValidationError):
             self.identity.validate_catalog_pair(cloud, unity, [])
 
+    def test_validate_catalog_pair_rejects_unity_image_address_collision(self):
+        cloud = [
+            sample_card("SRC/A_B"),
+            sample_card("SRC_A/B"),
+        ]
+        unity = copy.deepcopy(cloud)
+        for card in unity:
+            card["ImageUrl"] = "images/SRC_A_B"
+
+        with self.assertRaisesRegex(
+            self.identity.CardIdentityValidationError,
+            "ImageUrl collision",
+        ):
+            self.identity.validate_catalog_pair(cloud, unity, [])
+
         unity[0]["ImageUrl"] = "images/UA01BT_TST-1-012C"
         unity[0]["BP"] = "2000"
         with self.assertRaises(self.identity.CardIdentityValidationError):

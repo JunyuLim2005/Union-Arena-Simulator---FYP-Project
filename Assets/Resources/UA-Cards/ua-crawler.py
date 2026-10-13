@@ -1,8 +1,10 @@
+import argparse
 import copy
 import json
 import os
 import re
 import time
+from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
@@ -507,7 +509,24 @@ def save_cards(cards, output_path):
         )
 
 
-def crawl_ua_cards():
+def _validate_output_path(output_path):
+    target = Path(output_path).resolve()
+    script_directory = Path(__file__).resolve().parent
+    formal_catalogs = {
+        (script_directory / "ua_cards_cloud.json").resolve(),
+        (script_directory / "ua_cards_unity.json").resolve(),
+    }
+    if target in formal_catalogs:
+        raise ValueError(
+            "Crawler output cannot be a formal catalog; use an explicit "
+            "temporary or diagnostic output path."
+        )
+    return target
+
+
+def crawl_ua_cards(output_path, session=None, sleep_func=time.sleep):
+    final_output = _validate_output_path(output_path)
+    temporary_output = Path(str(final_output) + ".tmp")
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -517,107 +536,87 @@ def crawl_ua_cards():
         "Referer": BASE_URL
     }
 
-    session = requests.Session()
-    session.headers.update(headers)
+    owns_session = session is None
+    active_session = session if session is not None else requests.Session()
+    active_session.headers.update(headers)
 
-    script_directory = os.path.dirname(
-        os.path.abspath(__file__)
-    )
-    output_path = os.path.join(
-        script_directory,
-        "ua_cards_cloud.json"
-    )
-
-    title_options = get_title_options(session)
-    start_index = find_start_index(title_options)
-
-    cards = []
-
-    for title in title_options[start_index:]:
-        print("\n========================================")
-        print(f"【开始抓取系列】{title['name']}")
-        print("========================================")
-
+    try:
         try:
-            card_links = get_card_links(
-                session,
-                title
-            )
-        except requests.RequestException as error:
-            print(f"[失败] 无法取得系列列表：{error}")
-            continue
+            title_options = get_title_options(active_session)
+        except Exception as error:
+            raise RuntimeError(
+                f"Failed to fetch title list: {error}"
+            ) from error
 
-        print(f"共发现 {len(card_links)} 张卡牌。")
-
-        for index, detail_url in enumerate(
-            card_links,
-            start=1
-        ):
-            if (
-                index == 1
-                or index % 10 == 0
-                or index == len(card_links)
-            ):
-                print(
-                    f"  -> 进度："
-                    f"{index}/{len(card_links)}"
-                )
+        cards = []
+        start_index = find_start_index(title_options)
+        for title in title_options[start_index:]:
+            print("\n========================================")
+            print(f"【开始抓取系列】{title['name']}")
+            print("========================================")
 
             try:
-                detail_soup = request_soup(
-                    session,
-                    detail_url
-                )
-
-                card = parse_card(
-                    detail_soup,
-                    title["name"]
-                )
-
-                if card:
-                    cards.append(card)
-                else:
-                    print(
-                        f"    [跳过] 找不到详情区域："
-                        f"{detail_url}"
-                    )
-
-            except requests.RequestException as error:
-                print(
-                    f"    [请求失败] {detail_url}: "
-                    f"{error}"
-                )
-
+                card_links = get_card_links(active_session, title)
             except Exception as error:
-                print(
-                    f"    [解析失败] {detail_url}: "
-                    f"{error}"
-                )
+                raise RuntimeError(
+                    f"{title['value']} card list failed: {error}"
+                ) from error
 
-            time.sleep(REQUEST_DELAY)
+            print(f"共发现 {len(card_links)} 张卡牌。")
+            for index, detail_url in enumerate(card_links, start=1):
+                if index == 1 or index % 10 == 0 or index == len(card_links):
+                    print(f"  -> 进度：{index}/{len(card_links)}")
 
-        save_cards(cards, output_path)
+                try:
+                    detail_soup = request_soup(active_session, detail_url)
+                    card = parse_card(detail_soup, title["name"])
+                    if card is None:
+                        raise RuntimeError("card could not be parsed")
+                except KeyboardInterrupt:
+                    raise
+                except Exception as error:
+                    raise RuntimeError(
+                        f"{title['value']} {detail_url}: {error}"
+                    ) from error
 
-        print(
-            f"【自动存档】目前已保存 "
-            f"{len(cards)} 张卡牌。"
-        )
+                cards.append(card)
+                sleep_func(REQUEST_DELAY)
 
-    print("\n========================================")
-    print(f"全部完成，共抓取 {len(cards)} 张卡牌。")
-    print(f"输出文件：{output_path}")
-    print("========================================")
+        cards.sort(key=lambda card: card.get("CardId", ""))
+        save_cards(cards, temporary_output)
+        with temporary_output.open("r", encoding="utf-8") as input_file:
+            reloaded = json.load(input_file)
+        if reloaded != cards:
+            raise RuntimeError("Crawl output failed JSON round-trip validation.")
+        os.replace(temporary_output, final_output)
+
+        print("\n========================================")
+        print(f"全部完成，共抓取 {len(cards)} 张卡牌。")
+        print(f"输出文件：{final_output}")
+        print("========================================")
+        return cards
+    finally:
+        temporary_output.unlink(missing_ok=True)
+        if owns_session:
+            active_session.close()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="抓取 Union Arena 完整卡牌资料到诊断 JSON。"
+    )
+    parser.add_argument("--output", required=True)
+    arguments = parser.parse_args(argv)
+    try:
+        crawl_ua_cards(arguments.output)
+    except KeyboardInterrupt:
+        print("\n【已停止】用户中止了抓取。")
+        return 130
+    except Exception as error:
+        print(f"【程序错误】{error}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        crawl_ua_cards()
-
-    except requests.RequestException as error:
-        print(f"【网络错误】{error}")
-
-    except KeyboardInterrupt:
-        print("\n【已停止】用户中止了抓取。")
-
-    except Exception as error:
-        print(f"【程序错误】{error}")
+    raise SystemExit(main())

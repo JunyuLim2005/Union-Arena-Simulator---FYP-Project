@@ -1,10 +1,18 @@
+import copy
 import json
 import os
-import re
 import time
 from urllib.parse import urlparse
 
 import requests
+from card_identity import (
+    CardIdentityValidationError,
+    load_resolutions,
+    make_safe_filename,
+    replace_catalog_pair_atomically,
+    synchronize_cards,
+    validate_catalog_pair,
+)
 
 
 SCRIPT_DIRECTORY = os.path.dirname(
@@ -20,6 +28,15 @@ OUTPUT_FILE = os.path.join(
     SCRIPT_DIRECTORY,
     "ua_cards_unity.json"
 )
+
+RESOLUTIONS_FILE = os.path.abspath(os.path.join(
+    SCRIPT_DIRECTORY,
+    "..",
+    "..",
+    "CardContent",
+    "Editor",
+    "card-identity-resolutions.json",
+))
 
 IMAGE_DIRECTORY_NAME = "images"
 
@@ -69,6 +86,11 @@ def select_preferred_cards(cards):
             card.get("ImageUrl", "")
         )
 
+        if current_is_parallel == candidate_is_parallel:
+            raise CardIdentityValidationError([{
+                "Reason": f"Ambiguous duplicate CardId: {card_id}."
+            }])
+
         if current_is_parallel and not candidate_is_parallel:
             selected[selected_index] = card
 
@@ -94,20 +116,6 @@ def load_cloud_cards():
         )
 
     return cards
-
-
-def make_safe_filename(card_id):
-    if not card_id:
-        return "UNKNOWN_CARD"
-
-    # Replace characters that cannot be used in Windows filenames.
-    safe_name = re.sub(
-        r'[<>:"/\\|?*]',
-        "_",
-        card_id
-    )
-
-    return safe_name.strip()
 
 
 def is_valid_image_file(file_path):
@@ -295,47 +303,60 @@ def download_images():
     return failed == 0
 
 
-def generate_unity_json():
-    cards = select_preferred_cards(load_cloud_cards())
-
-    for card in cards:
-        card_id = str(
-            card.get("CardId", "")
-        ).strip()
-
-        if not card_id:
-            card["ImageUrl"] = "-"
-            continue
-
-        safe_name = make_safe_filename(card_id)
-
-        # Keep this relative because Unity uses Resources.Load().
+def _unity_catalog(cloud_cards):
+    unity_cards = copy.deepcopy(cloud_cards)
+    for card in unity_cards:
         card["ImageUrl"] = (
-            f"{IMAGE_DIRECTORY_NAME}/{safe_name}"
+            f"{IMAGE_DIRECTORY_NAME}/{make_safe_filename(card['CardId'])}"
+        )
+    return unity_cards
+
+
+def build_catalog_pair(crawled_cards, resolutions_path=RESOLUTIONS_FILE):
+    preferred = select_preferred_cards(crawled_cards)
+    resolutions = load_resolutions(resolutions_path)
+    cloud_cards = synchronize_cards(preferred, resolutions)
+    unity_cards = _unity_catalog(cloud_cards)
+    validate_catalog_pair(cloud_cards, unity_cards, resolutions)
+    return cloud_cards, unity_cards
+
+
+def generate_unity_json(
+    crawled_cards=None,
+    resolutions_path=RESOLUTIONS_FILE,
+    cloud_path=INPUT_FILE,
+    unity_path=OUTPUT_FILE,
+):
+    if crawled_cards is None:
+        resolutions = load_resolutions(resolutions_path)
+        cloud_cards = select_preferred_cards(load_cloud_cards())
+        unity_cards = _unity_catalog(cloud_cards)
+        validate_catalog_pair(cloud_cards, unity_cards, resolutions)
+    else:
+        cloud_cards, unity_cards = build_catalog_pair(
+            crawled_cards,
+            resolutions_path,
         )
 
-    with open(
-        OUTPUT_FILE,
-        "w",
-        encoding="utf-8"
-    ) as output_file:
-        json.dump(
-            cards,
-            output_file,
-            ensure_ascii=False,
-            indent=4
-        )
+    replace_catalog_pair_atomically(
+        cloud_cards,
+        unity_cards,
+        cloud_path,
+        unity_path,
+    )
 
     print()
-    print("Unity JSON generated.")
-    print(f"Cards:  {len(cards)}")
-    print(f"Output: {OUTPUT_FILE}")
+    print("Cloud and Unity JSON generated.")
+    print(f"Cards:  {len(cloud_cards)}")
+    print(f"Cloud:  {cloud_path}")
+    print(f"Unity:  {unity_path}")
 
-    if cards:
+    if unity_cards:
         print(
             "Example ImageUrl: "
-            f"{cards[0].get('ImageUrl', '-')}"
+            f"{unity_cards[0].get('ImageUrl', '-')}"
         )
+    return cloud_cards, unity_cards
 
 
 def run_all():

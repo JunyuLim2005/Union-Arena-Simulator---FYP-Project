@@ -1,8 +1,10 @@
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -13,25 +15,50 @@ EVA_CRAWLER_PATH = (
     / "UA-Cards"
     / "eva_crawler.py"
 )
+IDENTITY_PATH = EVA_CRAWLER_PATH.with_name("card_identity.py")
 
 
 def load_eva_crawler():
+    identity_spec = importlib.util.spec_from_file_location(
+        "card_identity",
+        IDENTITY_PATH,
+    )
+    identity = importlib.util.module_from_spec(identity_spec)
+    identity_spec.loader.exec_module(identity)
     spec = importlib.util.spec_from_file_location(
         "eva_crawler",
         EVA_CRAWLER_PATH,
     )
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with mock.patch.dict(sys.modules, {"card_identity": identity}):
+        spec.loader.exec_module(module)
     return module
 
 
 class FakeBaseCrawler:
     REQUEST_DELAY = 1.0
 
-    def __init__(self, fail_url=None, return_none_url=None):
+    def __init__(
+        self,
+        fail_url=None,
+        return_none_url=None,
+        cards_by_url=None,
+    ):
         self.fail_url = fail_url
         self.return_none_url = return_none_url
         self.saved_output_paths = []
+        self.cards_by_url = cards_by_url or {
+            "detail-1": {
+                "CardId": "UA44BT/EVA-1-001C",
+                "ImageUrl": "https://example.test/eva-1.png",
+                "Traits": "NERV",
+            },
+            "detail-2": {
+                "CardId": "UA44BT/EVA-1-002C",
+                "ImageUrl": "https://example.test/eva-2.png",
+                "Traits": "NERV",
+            },
+        }
 
     def get_title_options(self, session):
         return [
@@ -60,11 +87,9 @@ class FakeBaseCrawler:
         if url == self.return_none_url:
             return None
 
-        return {
-            "CardId": url,
-            "Series": series_name,
-            "EnergyReq": "0赤1",
-        }
+        card = self.cards_by_url[url].copy()
+        card["Series"] = series_name
+        return card
 
     def save_cards(self, cards, output_path):
         self.saved_output_paths.append(Path(output_path))
@@ -113,6 +138,28 @@ class EvaCrawlerTests(unittest.TestCase):
                 },
             ])
 
+    def test_output_path_is_required_and_formal_catalogs_are_rejected(self):
+        base_crawler = FakeBaseCrawler()
+        base_crawler.get_title_options = mock.Mock(
+            side_effect=AssertionError("crawler must not start")
+        )
+        with self.assertRaisesRegex(ValueError, "explicit diagnostic output"):
+            self.crawler.crawl_eva_cards(
+                base_crawler=base_crawler,
+                session=object(),
+                sleep_func=lambda seconds: None,
+            )
+
+        for filename in ("ua_cards_cloud.json", "ua_cards_unity.json"):
+            with self.subTest(filename=filename):
+                with self.assertRaisesRegex(ValueError, "formal catalog"):
+                    self.crawler.crawl_eva_cards(
+                        base_crawler=base_crawler,
+                        session=object(),
+                        output_path=EVA_CRAWLER_PATH.parent / filename,
+                        sleep_func=lambda seconds: None,
+                    )
+
     def test_success_replaces_output_with_eva_only_cards(self):
         with tempfile.TemporaryDirectory() as directory:
             output_path = Path(directory) / "ua_cards_cloud.json"
@@ -147,6 +194,43 @@ class EvaCrawlerTests(unittest.TestCase):
             self.assertFalse(
                 Path(str(output_path) + ".tmp").exists()
             )
+
+    def test_identity_conflict_preserves_existing_diagnostic_output(self):
+        cards = {
+            "detail-1": {
+                "CardId": "UA44BT/EVA-1-001C",
+                "ImageUrl": "https://example.test/eva-bt.png",
+                "Traits": "NERV",
+            },
+            "detail-2": {
+                "CardId": "UAPR/EVA-1-001C",
+                "ImageUrl": "https://example.test/eva-uapr.png",
+                "Traits": "-",
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "eva-diagnostic.json"
+            original = b"existing diagnostic bytes"
+            output_path.write_bytes(original)
+
+            with self.assertRaises(
+                self.crawler.CardIdentityValidationError
+            ):
+                self.crawler.crawl_eva_cards(
+                    base_crawler=FakeBaseCrawler(cards_by_url=cards),
+                    session=object(),
+                    output_path=output_path,
+                    sleep_func=lambda seconds: None,
+                )
+
+            self.assertEqual(output_path.read_bytes(), original)
+            self.assertFalse(Path(str(output_path) + ".tmp").exists())
+
+    def test_cli_requires_an_explicit_output_path(self):
+        with self.assertRaises(SystemExit) as error:
+            self.crawler.main([])
+
+        self.assertEqual(error.exception.code, 2)
 
     def test_request_failure_preserves_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:

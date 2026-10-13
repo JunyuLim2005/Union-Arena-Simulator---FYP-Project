@@ -428,6 +428,7 @@ def validate_catalog_pair(cloud_cards, unity_cards, resolutions):
     unity = _validate_cards(unity_cards)
     validated_resolutions = _validate_resolutions(resolutions)
     issues = []
+    unity_url_owners = {}
     cloud_ids = [card["CardId"] for card in cloud]
     unity_ids = [card["CardId"] for card in unity]
     if cloud_ids != unity_ids:
@@ -450,6 +451,14 @@ def validate_catalog_pair(cloud_cards, unity_cards, resolutions):
                 issues.append(_issue(
                     f"Unity card {card_id} must use {expected_unity_url}."
                 ))
+            previous_owner = unity_url_owners.get(unity_url)
+            if previous_owner is not None and previous_owner != card_id:
+                issues.append(_issue(
+                    "Unity ImageUrl collision between "
+                    f"{previous_owner} and {card_id}: {unity_url}."
+                ))
+            else:
+                unity_url_owners[unity_url] = card_id
             cloud_gameplay = {
                 field: value
                 for field, value in cloud_card.items()

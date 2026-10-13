@@ -1,12 +1,35 @@
+import argparse
 import importlib.util
 import os
 import time
 from pathlib import Path
 
+from card_identity import (
+    CardIdentityValidationError,
+    load_json_strict,
+    synchronize_cards,
+)
+
 
 TARGET_TITLE = "ヱヴァンゲリヲン新劇場版"
 BASE_CRAWLER_FILENAME = "ua-crawler.py"
 OUTPUT_FILENAME = "ua_cards_cloud.json"
+
+
+def _validate_output_path(output_path):
+    if output_path is None:
+        raise ValueError("An explicit diagnostic output path is required.")
+    target = Path(output_path).resolve()
+    script_directory = Path(__file__).resolve().parent
+    formal_catalogs = {
+        (script_directory / "ua_cards_cloud.json").resolve(),
+        (script_directory / "ua_cards_unity.json").resolve(),
+    }
+    if target in formal_catalogs:
+        raise ValueError(
+            "EVA crawler cannot write a formal catalog; use a diagnostic path."
+        )
+    return target
 
 
 def load_base_crawler(script_directory=None):
@@ -58,14 +81,10 @@ def crawl_eva_cards(
     output_path=None,
     sleep_func=time.sleep,
 ):
+    final_output = _validate_output_path(output_path)
     base = base_crawler if base_crawler is not None else load_base_crawler()
     owns_session = session is None
     active_session = session if session is not None else create_session()
-    final_output = Path(
-        output_path
-        if output_path is not None
-        else Path(__file__).resolve().parent / OUTPUT_FILENAME
-    )
     temporary_output = Path(str(final_output) + ".tmp")
 
     try:
@@ -94,7 +113,10 @@ def crawl_eva_cards(
                 f"cards={len(cards)}"
             )
 
+        cards = synchronize_cards(cards, [])
         base.save_cards(cards, str(temporary_output))
+        if load_json_strict(temporary_output) != cards:
+            raise RuntimeError("EVA output failed JSON round-trip validation.")
         os.replace(temporary_output, final_output)
         print(f"EVA crawl completed: {len(cards)} cards.")
         print(f"Output: {final_output}")
@@ -106,9 +128,14 @@ def crawl_eva_cards(
             active_session.close()
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="抓取 EVA 卡牌到诊断 JSON。"
+    )
+    parser.add_argument("--output", required=True)
+    arguments = parser.parse_args(argv)
     try:
-        crawl_eva_cards()
+        crawl_eva_cards(output_path=arguments.output)
     except KeyboardInterrupt:
         print("EVA crawl was cancelled.")
         raise SystemExit(130)
@@ -118,4 +145,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

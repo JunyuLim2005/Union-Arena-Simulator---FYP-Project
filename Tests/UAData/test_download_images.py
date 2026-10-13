@@ -17,6 +17,7 @@ DOWNLOADER_PATH = (
     / "UA-Cards"
     / "download_images.py"
 )
+IDENTITY_PATH = DOWNLOADER_PATH.with_name("card_identity.py")
 
 
 class FakeRequestException(Exception):
@@ -27,6 +28,12 @@ def load_downloader():
     fake_requests = types.ModuleType("requests")
     fake_requests.RequestException = FakeRequestException
     fake_requests.Session = None
+    identity_spec = importlib.util.spec_from_file_location(
+        "card_identity",
+        IDENTITY_PATH,
+    )
+    identity = importlib.util.module_from_spec(identity_spec)
+    identity_spec.loader.exec_module(identity)
 
     spec = importlib.util.spec_from_file_location(
         "download_images_under_test",
@@ -36,11 +43,42 @@ def load_downloader():
 
     with mock.patch.dict(
         sys.modules,
-        {"requests": fake_requests},
+        {"requests": fake_requests, "card_identity": identity},
     ):
         spec.loader.exec_module(module)
 
     return module
+
+
+def sample_card(card_id, **changes):
+    card = {
+        "CardId": card_id,
+        "Name": "Test",
+        "Traits": "A",
+        "ImageUrl": f"https://example.test/{card_id.replace('/', '_')}.png",
+    }
+    card.update(changes)
+    return card
+
+
+def resolution_for(cards, fields):
+    members = sorted(card["CardId"] for card in cards)
+    authority = members[0]
+    by_id = {card["CardId"]: card for card in cards}
+    return {
+        "CanonicalKey": "TST-1-001",
+        "Members": members,
+        "AuthoritativeCardId": authority,
+        "ExpectedConflicts": {
+            field: {
+                member: by_id[member].get(field)
+                for member in members
+            }
+            for field in fields
+        },
+        "FieldOverrides": {},
+        "Reason": "Test decision.",
+    }
 
 
 class PreferredCardSelectionTests(unittest.TestCase):
@@ -225,28 +263,122 @@ class DownloaderFlowTests(unittest.TestCase):
         )
         self.assertTrue(session.closed)
 
-    def test_unity_json_contains_only_preferred_records(self):
-        source_cards = copy.deepcopy(self.cards)
-        self.downloader.load_cloud_cards = (
-            lambda: copy.deepcopy(source_cards)
-        )
-
+    def test_catalog_generation_uses_shared_atomic_pair_replacement(self):
+        source_cards = [
+            sample_card("UA01BT/TST-1-001C", Traits="A"),
+            sample_card("UAPR/TST-1-001C", Traits="B"),
+        ]
+        resolution = resolution_for(source_cards, ["Traits"])
         with tempfile.TemporaryDirectory() as directory:
-            output_path = Path(directory) / "ua_cards_unity.json"
-            self.downloader.OUTPUT_FILE = str(output_path)
-            self.downloader.generate_unity_json()
-            generated = json.loads(
-                output_path.read_text(encoding="utf-8")
+            root = Path(directory)
+            resolutions_path = root / "resolutions.json"
+            resolutions_path.write_text(
+                json.dumps([resolution], ensure_ascii=False),
+                encoding="utf-8",
             )
+            cloud_path = root / "cloud.json"
+            unity_path = root / "unity.json"
+            with mock.patch.object(
+                self.downloader,
+                "replace_catalog_pair_atomically",
+            ) as replace_pair:
+                cloud, unity = self.downloader.generate_unity_json(
+                    copy.deepcopy(source_cards),
+                    resolutions_path=resolutions_path,
+                    cloud_path=cloud_path,
+                    unity_path=unity_path,
+                )
 
-        self.assertEqual(
-            [card["CardId"] for card in generated],
-            ["CARD-1", "CARD-2"],
+        replace_pair.assert_called_once_with(
+            cloud,
+            unity,
+            cloud_path,
+            unity_path,
         )
-        self.assertEqual(generated[0]["ImageUrl"], "images/CARD-1")
-        self.assertEqual(self.cards, source_cards)
+        self.assertTrue(all(card["Traits"] == "A" for card in cloud))
+        self.assertTrue(all(
+            card["ImageUrl"].startswith("images/")
+            for card in unity
+        ))
 
-    def test_current_eva_data_selects_169_records(self):
+    def test_catalog_build_failures_preserve_both_target_files(self):
+        unknown_conflict = [
+            sample_card("UA01BT/TST-1-001C", Traits="A"),
+            sample_card("UAPR/TST-1-001C", Traits="B"),
+        ]
+        stale_cards = [
+            sample_card("UA01BT/TST-1-001C", Traits="A"),
+            sample_card("UAPR/TST-1-001C", Traits="A"),
+        ]
+        duplicate = [
+            sample_card("UA01BT/TST-1-001C"),
+            sample_card("UA01BT/TST-1-001C"),
+        ]
+        collision = [
+            sample_card("SRC/A_B"),
+            sample_card("SRC_A/B"),
+        ]
+        cases = (
+            ("unknown", unknown_conflict, []),
+            ("stale", stale_cards, [resolution_for(stale_cards, ["Traits"])]),
+            ("duplicate", duplicate, []),
+            ("collision", collision, []),
+        )
+        for name, cards, resolutions in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                resolutions_path = root / "resolutions.json"
+                resolutions_path.write_text(
+                    json.dumps(resolutions, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                cloud_path = root / "cloud.json"
+                unity_path = root / "unity.json"
+                cloud_path.write_bytes(b"old cloud")
+                unity_path.write_bytes(b"old unity")
+                before = (cloud_path.read_bytes(), unity_path.read_bytes())
+
+                with (
+                    mock.patch.object(
+                        self.downloader,
+                        "select_preferred_cards",
+                        wraps=self.downloader.select_preferred_cards,
+                    ) as select_preferred,
+                    mock.patch.object(
+                        self.downloader,
+                        "synchronize_cards",
+                        wraps=self.downloader.synchronize_cards,
+                    ) as synchronize,
+                    mock.patch.object(
+                        self.downloader,
+                        "validate_catalog_pair",
+                        wraps=self.downloader.validate_catalog_pair,
+                    ) as validate_pair,
+                    mock.patch.object(
+                        self.downloader,
+                        "replace_catalog_pair_atomically",
+                    ) as replace_pair,
+                ):
+                    with self.assertRaises(
+                        self.downloader.CardIdentityValidationError
+                    ):
+                        self.downloader.generate_unity_json(
+                            copy.deepcopy(cards),
+                            resolutions_path=resolutions_path,
+                            cloud_path=cloud_path,
+                            unity_path=unity_path,
+                        )
+
+                self.assertEqual(
+                    (cloud_path.read_bytes(), unity_path.read_bytes()),
+                    before,
+                )
+                select_preferred.assert_called_once()
+                self.assertEqual(synchronize.call_count, name != "duplicate")
+                self.assertEqual(validate_pair.call_count, name == "collision")
+                replace_pair.assert_not_called()
+
+    def test_current_full_catalog_is_unique_aligned_and_not_eva_only(self):
         cards = json.loads(
             (
                 REPO_ROOT
@@ -259,22 +391,23 @@ class DownloaderFlowTests(unittest.TestCase):
         original = copy.deepcopy(cards)
 
         selected = self.downloader.select_preferred_cards(cards)
+        unity = json.loads(
+            (
+                REPO_ROOT
+                / "Assets"
+                / "Resources"
+                / "UA-Cards"
+                / "ua_cards_unity.json"
+            ).read_text(encoding="utf-8")
+        )
 
-        self.assertEqual(len(cards), 173)
-        self.assertEqual(len(selected), 169)
+        self.assertEqual(selected, cards)
         self.assertEqual(cards, original)
-        self.assertFalse(any(
-            self.downloader.is_parallel_art_url(
-                card.get("ImageUrl", "")
-            )
-            for card in selected
-            if card.get("CardId") in {
-                "UA44BT/EVA-1-AP01",
-                "UA44BT/EVA-1-AP02",
-                "UAPR/EVA-1-079UR",
-                "UAPR/EVA-1-080OBC",
-            }
-        ))
+        ids = [card["CardId"] for card in cards]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids, [card["CardId"] for card in unity])
+        self.assertTrue(any(card["Series"] == "ヱヴァンゲリヲン新劇場版" for card in cards))
+        self.assertTrue(any(card["Series"] != "ヱヴァンゲリヲン新劇場版" for card in cards))
 
 
 if __name__ == "__main__":

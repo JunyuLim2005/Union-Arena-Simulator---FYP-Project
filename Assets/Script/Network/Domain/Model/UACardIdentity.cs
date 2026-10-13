@@ -44,7 +44,12 @@ namespace FYP.UA.MatchCore
             }
 
             int finalDash = printedId.LastIndexOf('-');
-            if (finalDash <= 0 || finalDash == printedId.Length - 1)
+            if (finalDash < 0)
+            {
+                return printedId;
+            }
+
+            if (finalDash == 0 || finalDash == printedId.Length - 1)
             {
                 throw new FormatException(
                     "CardId printed id must contain a final segment.");

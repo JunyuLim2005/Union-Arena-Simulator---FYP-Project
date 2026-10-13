@@ -1,8 +1,12 @@
 import argparse
 import copy
+import hashlib
 import json
+import os
 import re
+import shutil
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -70,7 +74,9 @@ def canonical_card_key(card_id: str) -> str:
         raise ValueError("CardId printed id cannot contain only stars.")
 
     stem, separator, suffix = printed_id.rpartition("-")
-    if not separator or not stem or not suffix:
+    if not separator:
+        return printed_id
+    if not stem or not suffix:
         raise ValueError("CardId printed id must contain a final segment.")
 
     match = _RARITY_SUFFIX.fullmatch(suffix)
@@ -496,6 +502,101 @@ def validate_catalog_pair(cloud_cards, unity_cards, resolutions):
         raise CardIdentityValidationError(issues)
 
 
+def _catalog_json_bytes(cards):
+    return (
+        json.dumps(cards, ensure_ascii=False, indent=4) + "\n"
+    ).encode("utf-8")
+
+
+def _temporary_path(target, suffix):
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(
+        prefix=f".{target.name}.",
+        suffix=suffix,
+        dir=target.parent,
+    )
+    os.close(descriptor)
+    return Path(name)
+
+
+def replace_catalog_pair_atomically(
+    cloud_cards,
+    unity_cards,
+    cloud_path,
+    unity_path,
+):
+    cloud_target = Path(cloud_path)
+    unity_target = Path(unity_path)
+    if cloud_target.resolve() == unity_target.resolve():
+        _raise("Cloud and Unity catalog paths must be different.")
+
+    validate_catalog_pair(cloud_cards, unity_cards, [])
+    cloud_temporary = _temporary_path(cloud_target, ".tmp")
+    unity_temporary = _temporary_path(unity_target, ".tmp")
+    cloud_backup = None
+    unity_backup = None
+    cloud_replaced = False
+    unity_replaced = False
+    try:
+        cloud_temporary.write_bytes(_catalog_json_bytes(cloud_cards))
+        unity_temporary.write_bytes(_catalog_json_bytes(unity_cards))
+        reloaded_cloud = load_json_strict(cloud_temporary)
+        reloaded_unity = load_json_strict(unity_temporary)
+        validate_catalog_pair(reloaded_cloud, reloaded_unity, [])
+
+        if cloud_target.exists():
+            cloud_backup = _temporary_path(cloud_target, ".backup")
+            shutil.copyfile(cloud_target, cloud_backup)
+        if unity_target.exists():
+            unity_backup = _temporary_path(unity_target, ".backup")
+            shutil.copyfile(unity_target, unity_backup)
+
+        os.replace(cloud_temporary, cloud_target)
+        cloud_replaced = True
+        os.replace(unity_temporary, unity_target)
+        unity_replaced = True
+    except Exception:
+        if cloud_replaced:
+            if cloud_backup is None:
+                cloud_target.unlink(missing_ok=True)
+            else:
+                os.replace(cloud_backup, cloud_target)
+        if unity_replaced:
+            if unity_backup is None:
+                unity_target.unlink(missing_ok=True)
+            else:
+                os.replace(unity_backup, unity_target)
+        raise
+    finally:
+        for temporary in (
+            cloud_temporary,
+            unity_temporary,
+            cloud_backup,
+            unity_backup,
+        ):
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
+def _sha256(path):
+    target = Path(path)
+    if not target.exists():
+        return "<missing>"
+    digest = hashlib.sha256()
+    with target.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _unity_catalog(cloud_cards):
+    unity_cards = copy.deepcopy(cloud_cards)
+    for card in unity_cards:
+        card["ImageUrl"] = "images/" + make_safe_filename(card["CardId"])
+    return unity_cards
+
+
 def _resolution_skeleton(conflict):
     return {
         "CanonicalKey": conflict["CanonicalKey"],
@@ -559,6 +660,16 @@ def _write_report(path, text):
     report_path.write_text(text, encoding="utf-8")
 
 
+def _print_console_safely(text, stream=None):
+    target = stream if stream is not None else sys.stdout
+    encoding = getattr(target, "encoding", None) or "utf-8"
+    printable = text.encode(
+        encoding,
+        errors="backslashreplace",
+    ).decode(encoding)
+    print(printable, file=target, end="")
+
+
 def _parser():
     parser = argparse.ArgumentParser(description="Validate card identities.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -570,6 +681,11 @@ def _parser():
     pair.add_argument("--cloud", required=True)
     pair.add_argument("--unity", required=True)
     pair.add_argument("--resolutions", required=True)
+    synchronize = commands.add_parser("synchronize")
+    synchronize.add_argument("--input", required=True)
+    synchronize.add_argument("--resolutions", required=True)
+    synchronize.add_argument("--cloud-output", required=True)
+    synchronize.add_argument("--unity-output", required=True)
     return parser
 
 
@@ -584,10 +700,39 @@ def main(argv=None):
             except CardIdentityValidationError as error:
                 report = format_conflict_report(error.issues)
                 _write_report(arguments.report, report)
-                print(report, end="")
+                _print_console_safely(report)
                 return 1
             _write_report(arguments.report, "卡牌身份冲突验证通过。\n")
             print("Card identity scan passed.")
+            return 0
+
+        if arguments.command == "synchronize":
+            cards = load_json_strict(arguments.input)
+            cloud = synchronize_cards(cards, resolutions)
+            unity = _unity_catalog(cloud)
+            validate_catalog_pair(cloud, unity, resolutions)
+            before = {
+                "cloud": _sha256(arguments.cloud_output),
+                "unity": _sha256(arguments.unity_output),
+            }
+            replace_catalog_pair_atomically(
+                cloud,
+                unity,
+                arguments.cloud_output,
+                arguments.unity_output,
+            )
+            after = {
+                "cloud": _sha256(arguments.cloud_output),
+                "unity": _sha256(arguments.unity_output),
+            }
+            print(
+                "SHA-256 before: "
+                f"cloud={before['cloud']} unity={before['unity']}"
+            )
+            print(
+                "SHA-256 after: "
+                f"cloud={after['cloud']} unity={after['unity']}"
+            )
             return 0
 
         cloud = load_json_strict(arguments.cloud)
@@ -596,7 +741,10 @@ def main(argv=None):
         print("Card identity catalog validation passed.")
         return 0
     except CardIdentityValidationError as error:
-        print(format_conflict_report(error.issues), file=sys.stderr, end="")
+        _print_console_safely(
+            format_conflict_report(error.issues),
+            stream=sys.stderr,
+        )
         return 1
 
 

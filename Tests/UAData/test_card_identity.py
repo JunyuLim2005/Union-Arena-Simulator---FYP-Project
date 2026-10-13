@@ -8,6 +8,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,16 @@ MODULE_PATH = (
     ROOT / "Assets" / "Resources" / "UA-Cards" / "card_identity.py"
 )
 VECTORS_PATH = Path(__file__).with_name("card_identity_vectors.tsv")
+RESOLUTIONS_PATH = (
+    ROOT / "Assets" / "CardContent" / "Editor"
+    / "card-identity-resolutions.json"
+)
+CLOUD_PATH = (
+    ROOT / "Assets" / "Resources" / "UA-Cards" / "ua_cards_cloud.json"
+)
+UNITY_PATH = (
+    ROOT / "Assets" / "Resources" / "UA-Cards" / "ua_cards_unity.json"
+)
 
 
 def load_card_identity():
@@ -503,6 +514,41 @@ class ReportAndCatalogTests(unittest.TestCase):
             self.assertTrue(report_path.is_file())
             self.assertIn("TST-1-013", report_path.read_text(encoding="utf-8"))
 
+    def test_scan_cli_does_not_require_console_to_encode_report(self):
+        cards = [
+            sample_card("UA01BT/TST-1-015C", Traits="ロドス・A"),
+            sample_card("UAPR/TST-1-015C", Traits="ロドス・B"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "cards.json"
+            resolutions_path = root / "resolutions.json"
+            report_path = root / "report.txt"
+            input_path.write_text(
+                json.dumps(cards, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            resolutions_path.write_text("[]", encoding="utf-8")
+            console = io.TextIOWrapper(
+                io.BytesIO(),
+                encoding="gbk",
+                errors="strict",
+            )
+
+            with contextlib.redirect_stdout(console):
+                result = self.identity.main([
+                    "scan",
+                    "--input",
+                    str(input_path),
+                    "--resolutions",
+                    str(resolutions_path),
+                    "--report",
+                    str(report_path),
+                ])
+
+            self.assertEqual(result, 1)
+            self.assertIn("ロドス・A", report_path.read_text(encoding="utf-8"))
+
     def test_validate_pair_cli_is_read_only_and_returns_zero(self):
         cloud = [sample_card("UA01BT/TST-1-014C")]
         unity = copy.deepcopy(cloud)
@@ -539,6 +585,132 @@ class ReportAndCatalogTests(unittest.TestCase):
                 (cloud_path.read_bytes(), unity_path.read_bytes()),
                 before,
             )
+
+    def test_atomic_pair_replacement_restores_first_file_when_second_fails(self):
+        cloud = [sample_card("UA01BT/TST-1-016C")]
+        unity = copy.deepcopy(cloud)
+        unity[0]["ImageUrl"] = "images/UA01BT_TST-1-016C"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cloud_path = root / "cloud.json"
+            unity_path = root / "unity.json"
+            cloud_path.write_bytes(b"original cloud bytes")
+            unity_path.write_bytes(b"original unity bytes")
+            before = (cloud_path.read_bytes(), unity_path.read_bytes())
+            real_replace = self.identity.os.replace
+            replace_calls = 0
+
+            def fail_second_replace(source, destination):
+                nonlocal replace_calls
+                replace_calls += 1
+                if replace_calls == 2:
+                    raise OSError("simulated second replacement failure")
+                return real_replace(source, destination)
+
+            with mock.patch.object(
+                self.identity.os,
+                "replace",
+                side_effect=fail_second_replace,
+            ):
+                with self.assertRaises(OSError):
+                    self.identity.replace_catalog_pair_atomically(
+                        cloud,
+                        unity,
+                        cloud_path,
+                        unity_path,
+                    )
+
+            self.assertEqual(
+                (cloud_path.read_bytes(), unity_path.read_bytes()),
+                before,
+            )
+
+    def test_synchronize_cli_writes_a_valid_pair_and_reports_hashes(self):
+        raw = [
+            sample_card("UA01BT/TST-1-017C", Traits="A"),
+            sample_card("UAPR/TST-1-017C", Traits="B"),
+        ]
+        resolution = resolution_for(raw, ["Traits"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "input.json"
+            resolutions_path = root / "resolutions.json"
+            cloud_path = root / "cloud.json"
+            unity_path = root / "unity.json"
+            input_path.write_text(
+                json.dumps(raw, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            resolutions_path.write_text(
+                json.dumps([resolution], ensure_ascii=False),
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+
+            with contextlib.redirect_stdout(output):
+                result = self.identity.main([
+                    "synchronize",
+                    "--input",
+                    str(input_path),
+                    "--resolutions",
+                    str(resolutions_path),
+                    "--cloud-output",
+                    str(cloud_path),
+                    "--unity-output",
+                    str(unity_path),
+                ])
+
+            self.assertEqual(result, 0)
+            cloud = self.identity.load_json_strict(cloud_path)
+            unity = self.identity.load_json_strict(unity_path)
+            self.identity.validate_catalog_pair(cloud, unity, [resolution])
+            self.assertIn("SHA-256 before", output.getvalue())
+            self.assertIn("SHA-256 after", output.getvalue())
+
+
+class ProductionCatalogMigrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.identity = load_card_identity()
+
+    def test_production_catalog_pair_is_resolved_and_aligned(self):
+        resolutions = self.identity.load_resolutions(RESOLUTIONS_PATH)
+        cloud = self.identity.load_json_strict(CLOUD_PATH)
+        unity = self.identity.load_json_strict(UNITY_PATH)
+
+        self.assertEqual(self.identity.find_conflicts(cloud), [])
+        self.identity.validate_catalog_pair(cloud, unity, resolutions)
+
+    def test_confirmed_structural_overrides_are_locked(self):
+        cloud = self.identity.load_json_strict(CLOUD_PATH)
+        htr = [
+            card
+            for card in cloud
+            if self.identity.canonical_card_key(card["CardId"]) == "HTR-1-026"
+        ]
+        rez = [
+            card
+            for card in cloud
+            if self.identity.canonical_card_key(card["CardId"]) == "REZ-1-086"
+        ]
+
+        self.assertGreaterEqual(len(htr), 2)
+        self.assertGreaterEqual(len(rez), 2)
+        self.assertTrue(all(card["CardType"] == "フィールド" for card in htr))
+        self.assertTrue(all(card["GeneratedEnergy"] == "紫1" for card in rez))
+
+        resolutions = self.identity.load_resolutions(RESOLUTIONS_PATH)
+        rez_resolution = next(
+            item
+            for item in resolutions
+            if item["CanonicalKey"] == "REZ-1-086"
+        )
+        self.assertEqual(
+            rez_resolution["ExpectedConflicts"]["GeneratedEnergy"]
+            ["UA40BT/REZ-1-086U"],
+            "0",
+        )
+        self.assertIn("爬取失误", rez_resolution["Reason"])
 
 
 if __name__ == "__main__":

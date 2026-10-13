@@ -787,6 +787,59 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
+        public void ActiveTriggerFinishesBeforeOpposingAttackEndDecisionOpens()
+        {
+            var rule = new AttackEndProbeRule();
+            var registry = new EvaRedRuleRegistry(
+                new EvaRedCardRule[] { rule });
+            var commandProcessor = new MatchCommandProcessor(registry);
+            MatchState state = CreateAttackMatch();
+            state.ActivePlayer = new PlayerId(1);
+            ReplaceLifeWithTriggers(state, 0, 2, TriggerKind.Active);
+            CardState target = AddFrontCharacter(
+                state, 0, "active-trigger-target", 1000);
+            state.Player(0).FrontLine.Remove(target);
+            target.Zone = CardZone.EnergyLine;
+            target.Slot = 0;
+            state.Player(0).EnergyLine.Add(target);
+            CardState attacker = AddFrontCharacter(state, 1,
+                "attack-end-attacker", 3000,
+                cardId: AttackEndProbeRule.ProbeCardId);
+
+            Assert.That(Process(commandProcessor, state, new PlayerId(1),
+                "cross-player-attack",
+                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted, Is.True);
+            EffectSessionState life = state.PendingEffectSession;
+            Assert.That(Process(commandProcessor, state, new PlayerId(1),
+                "cross-player-life", new SelectLifeCardsCommand(life.Id,
+                    new[] { life.CandidateTokens.First() })).Accepted, Is.True);
+            EffectSessionState choose = state.PendingEffectSession;
+            Assert.That(Process(commandProcessor, state, new PlayerId(0),
+                "cross-player-choose", new ChooseCardsCommand(choose.Id,
+                    new[] { choose.CandidateTokens.Single() })).Accepted, Is.True);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(Process(commandProcessor, state, new PlayerId(0),
+                "cross-player-confirm", new ChooseOptionCommand(confirm.Id,
+                    confirm.CandidateTokens.Single())).Accepted, Is.True);
+
+            EffectSessionState active = state.PendingEffectSession;
+            Assert.That(active.Kind,
+                Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
+            Assert.That(active.Owner, Is.EqualTo(new PlayerId(0)));
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+
+            Assert.That(Process(commandProcessor, state, new PlayerId(0),
+                "cross-player-active", new ResolveTriggerTargetCommand(active.Id,
+                    active.TokenFor(target.TopInstanceId))).Accepted, Is.True);
+
+            Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+            Assert.That(state.PendingEffectSession.Owner,
+                Is.EqualTo(new PlayerId(1)));
+        }
+
+        [Test]
         public void LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation()
         {
             var rule = new AttackEndProbeRule();

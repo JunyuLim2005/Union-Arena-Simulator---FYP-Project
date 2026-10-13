@@ -447,9 +447,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             deferredRetirementSequence = preparedRetirement;
         if (preparedReturnToDeck != null)
             deferredReturnToDeckSequence = preparedReturnToDeck;
-        if (!IsLifeTriggerSession(snapshot))
+        if (!IsLifeTriggerFlow(snapshot))
             deferredTriggerSequence = null;
-        bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
+        bool deferTriggerPanel = !recovery &&
+            ShouldDeferLifeTriggerPanel(snapshot) &&
             (startsLifeDamageAnimation || deferredTriggerSequence != null);
         if (startsLifeDamageAnimation && deferTriggerPanel)
             deferredTriggerSequence = preparedAnimation;
@@ -608,13 +609,20 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
     }
 
-    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot)
+    private static bool IsLifeTriggerFlow(PlayerSnapshot snapshot)
     {
-        if (snapshot?.PendingTriggerCheck == null)
+        return snapshot?.PendingTriggerCheck != null &&
+            snapshot.PendingEffectSession != null;
+    }
+
+    private static bool ShouldDeferLifeTriggerPanel(PlayerSnapshot snapshot)
+    {
+        if (!IsLifeTriggerFlow(snapshot))
             return false;
-        string ruleId = snapshot.PendingEffectSession?.RuleId;
-        return ruleId == nameof(EffectSessionKind.LifeTriggerOrder) ||
-            ruleId == UATriggerEngine.LifeCardChoiceRuleId;
+
+        string ruleId = snapshot.PendingEffectSession.RuleId;
+        return ruleId != UATriggerEngine.LifeCardSidelineRuleId &&
+            ruleId != UATriggerEngine.LifeTriggerActivationRuleId;
     }
 
     private void ReconcileSnapshotVisuals(PlayerSnapshot snapshot)

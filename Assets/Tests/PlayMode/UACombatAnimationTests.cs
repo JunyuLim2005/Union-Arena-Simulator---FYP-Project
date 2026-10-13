@@ -3431,13 +3431,22 @@ namespace FYP.UA.Networking.Tests
                 confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId);
         }
 
+        [UnityTest]
+        public IEnumerator ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation()
+        {
+            return CheckDeferredLifeTrigger(
+                confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId,
+                targetRuleId: nameof(EffectSessionKind.ActiveTriggerTarget));
+        }
+
         private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
             bool queueEarlierDamage = false,
             bool receiveTriggerWhileInactive = false,
             bool disableControllerBeforeHigherRevision = false,
             bool verifyRevealTiming = false,
             string confirmationRuleId = null,
-            string cancelMode = null)
+            string cancelMode = null,
+            string targetRuleId = null)
         {
             GameObject canvas = new GameObject("presenter-canvas",
                 typeof(RectTransform), typeof(Canvas));
@@ -3590,6 +3599,38 @@ namespace FYP.UA.Networking.Tests
                     Assert.That(optionView.IsOpen, Is.True,
                         "Life confirmation must open immediately, even during an existing sequence.");
                     Assert.That(optionView.Request.AllowCancel, Is.EqualTo(activation));
+                    if (targetRuleId != null)
+                    {
+                        var target = new EffectSessionSnapshot("active-trigger-target",
+                            targetRuleId, "life-card", new PlayerId(1), 0,
+                            "legacy", EffectChoiceKind.Cards, 1, 1, false,
+                            null, new[]
+                            {
+                                new EffectSessionCandidateSnapshot(
+                                    "friendly-target", "DEF/friendly", "Friendly")
+                            });
+                        PlayerSnapshot targetSnapshot = Snapshot(revision++,
+                            Player(0, front: Zone(attacker)),
+                            Player(1, revealed: Zone(revealedCard)), attack,
+                            AttackStep.TriggerCheck, selectedTrigger, target);
+
+                        presenter.ApplySnapshot(targetSnapshot);
+
+                        Assert.That(optionView.IsOpen, Is.False,
+                            "The consumed activation confirmation must close.");
+                        Assert.That(cardView.IsOpen, Is.False,
+                            "The target Panel must remain behind the active damage sequence.");
+                        float targetDeadline = Time.realtimeSinceStartup + 5f;
+                        while (controller.IsPlaying &&
+                            Time.realtimeSinceStartup < targetDeadline)
+                            yield return null;
+                        Assert.That(controller.IsPlaying, Is.False);
+                        Assert.That(cardView.IsOpen, Is.True,
+                            "Animation completion must present the latest Active Trigger target.");
+                        Assert.That(cardView.Request.SessionId, Is.EqualTo(target.Id));
+                        Assert.That(cardView.InteractionEnabled, Is.True);
+                        yield break;
+                    }
                     if (cancelMode != null)
                     {
                         controller.CancelAll();

@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory = $true)][string]$PublishRoot,
     [switch]$ValidateOnly,
     [string]$GhExecutable = 'gh',
-    [scriptblock]$PublicDownloadCommand
+    [scriptblock]$PublicDownloadCommand,
+    [scriptblock]$CardDataValidationCommand
 )
 
 Set-StrictMode -Version Latest
@@ -218,6 +219,38 @@ function Invoke-PublicDownload([string]$Uri, [string]$OutFile) {
     throw "Public release verification download failed after 4 attempts for ${Uri}: $($lastFailure.Exception.Message)"
 }
 
+function Invoke-CardDataValidation {
+    $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $python = if ([string]::IsNullOrWhiteSpace($env:FYP_PYTHON)) { 'python' } else { $env:FYP_PYTHON }
+    $identityScript = Join-Path $projectRoot 'Assets\Resources\UA-Cards\card_identity.py'
+    $arguments = @(
+        $identityScript,
+        'validate-pair',
+        '--cloud', (Join-Path $projectRoot 'Assets\Resources\UA-Cards\ua_cards_cloud.json'),
+        '--unity', (Join-Path $projectRoot 'Assets\Resources\UA-Cards\ua_cards_unity.json'),
+        '--resolutions', (Join-Path $projectRoot 'Assets\CardContent\Editor\card-identity-resolutions.json')
+    )
+
+    if ($null -eq $CardDataValidationCommand) {
+        $output = @(& $python @arguments 2>&1)
+        $exitCode = $LASTEXITCODE
+    }
+    else {
+        $result = @(& $CardDataValidationCommand $python $arguments)
+        if ($result.Count -ne 1 -or $result[0] -isnot [int]) {
+            Fail 'CardDataValidationCommand must return one integer exit code.'
+        }
+        $output = @()
+        $exitCode = [int]$result[0]
+    }
+
+    if ($exitCode -ne 0) {
+        $report = ($output | ForEach-Object { [string]$_ }) -join [Environment]::NewLine
+        Fail "card data validation exited with code $exitCode.$([Environment]::NewLine)$report"
+    }
+}
+
+Invoke-CardDataValidation
 $root = [IO.Path]::GetFullPath($PublishRoot)
 if (-not (Test-Path -LiteralPath $root -PathType Container)) { Fail "PublishRoot does not exist: $root" }
 $windowsManifestPath = Join-Path $root 'content-manifest-windows.json'

@@ -65,14 +65,18 @@ namespace FYP.CardContent.Tests.EditMode
                     typeof(AddressableAssetSettings),
                     typeof(bool),
                     typeof(Func<NamedBuildTarget, string[]>),
+                    typeof(Action),
                     typeof(Action)
                 },
                 null);
+            Action validateCardData = () => { };
             Action failingBuild = () => throw new InvalidOperationException("expected build failure");
 
             Assert.That(buildAll, Is.Not.Null);
             TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
-                () => buildAll.Invoke(null, new object[] { settings, true, getSymbols, failingBuild }));
+                () => buildAll.Invoke(
+                    null,
+                    new object[] { settings, true, getSymbols, validateCardData, failingBuild }));
 
             Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
             Assert.That(exception.InnerException.Message, Is.EqualTo("expected build failure"));
@@ -96,10 +100,57 @@ namespace FYP.CardContent.Tests.EditMode
                 AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
             settings.EnableJsonCatalog = enableJsonCatalog;
             bool buildInvoked = false;
+            bool validationInvoked = false;
             Func<NamedBuildTarget, string[]> getSymbols = target =>
                 target == NamedBuildTarget.Standalone
                     ? (standaloneHasSymbol ? new[] { "ENABLE_JSON_CATALOG" } : Array.Empty<string>())
                     : (androidHasSymbol ? new[] { "ENABLE_JSON_CATALOG" } : Array.Empty<string>());
+            Action build = () => buildInvoked = true;
+            Action validateCardData = () => validationInvoked = true;
+            MethodInfo buildAll = typeof(CardContentPublisher).GetMethod(
+                "BuildAll",
+                BindingFlags.NonPublic | BindingFlags.Static,
+                null,
+                new[]
+                {
+                    typeof(AddressableAssetSettings),
+                    typeof(bool),
+                    typeof(Func<NamedBuildTarget, string[]>),
+                    typeof(Action),
+                    typeof(Action)
+                },
+                null);
+
+            Assert.That(buildAll, Is.Not.Null);
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => buildAll.Invoke(
+                    null,
+                    new object[]
+                    {
+                        settings,
+                        jsonCatalogCompiled,
+                        getSymbols,
+                        validateCardData,
+                        build
+                    }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Does.Contain(expectedMessage));
+            Assert.That(validationInvoked, Is.False);
+            Assert.That(buildInvoked, Is.False);
+        }
+
+        [Test]
+        public void BuildAll_WhenCardDataValidationFails_RejectsBeforeBuild()
+        {
+            Directory.CreateDirectory(TempRoot);
+            AddressableAssetSettings settings =
+                AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
+            settings.EnableJsonCatalog = true;
+            settings.BuildRemoteCatalog = false;
+            bool buildInvoked = false;
+            Action validateCardData = () =>
+                throw new InvalidOperationException("card conflict");
             Action build = () => buildInvoked = true;
             MethodInfo buildAll = typeof(CardContentPublisher).GetMethod(
                 "BuildAll",
@@ -110,6 +161,7 @@ namespace FYP.CardContent.Tests.EditMode
                     typeof(AddressableAssetSettings),
                     typeof(bool),
                     typeof(Func<NamedBuildTarget, string[]>),
+                    typeof(Action),
                     typeof(Action)
                 },
                 null);
@@ -118,11 +170,70 @@ namespace FYP.CardContent.Tests.EditMode
             TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
                 () => buildAll.Invoke(
                     null,
-                    new object[] { settings, jsonCatalogCompiled, getSymbols, build }));
+                    new object[]
+                    {
+                        settings,
+                        true,
+                        new Func<NamedBuildTarget, string[]>(
+                            target => new[] { "ENABLE_JSON_CATALOG" }),
+                        validateCardData,
+                        build
+                    }));
 
             Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
-            Assert.That(exception.InnerException.Message, Does.Contain(expectedMessage));
+            Assert.That(exception.InnerException.Message, Is.EqualTo("card conflict"));
             Assert.That(buildInvoked, Is.False);
+            Assert.That(settings.BuildRemoteCatalog, Is.False);
+        }
+
+        [Test]
+        public void BuildAll_ValidatesCardDataBeforeConfiguringAndBuilding()
+        {
+            Directory.CreateDirectory(TempRoot);
+            AddressableAssetSettings settings =
+                AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
+            settings.EnableJsonCatalog = true;
+            settings.BuildRemoteCatalog = false;
+            var calls = new List<string>();
+            Action validateCardData = () =>
+            {
+                calls.Add("validate");
+                Assert.That(settings.BuildRemoteCatalog, Is.False);
+            };
+            Action build = () =>
+            {
+                calls.Add("build");
+                Assert.That(settings.BuildRemoteCatalog, Is.True);
+            };
+            MethodInfo buildAll = typeof(CardContentPublisher).GetMethod(
+                "BuildAll",
+                BindingFlags.NonPublic | BindingFlags.Static,
+                null,
+                new[]
+                {
+                    typeof(AddressableAssetSettings),
+                    typeof(bool),
+                    typeof(Func<NamedBuildTarget, string[]>),
+                    typeof(Action),
+                    typeof(Action)
+                },
+                null);
+
+            Assert.That(buildAll, Is.Not.Null);
+            buildAll.Invoke(
+                null,
+                new object[]
+                {
+                    settings,
+                    true,
+                    new Func<NamedBuildTarget, string[]>(
+                        target => new[] { "ENABLE_JSON_CATALOG" }),
+                    validateCardData,
+                    build
+                });
+
+            Assert.That(calls, Is.EqualTo(new[] { "validate", "build" }));
+            Assert.That(settings.BuildRemoteCatalog, Is.False);
         }
 
         [Test]

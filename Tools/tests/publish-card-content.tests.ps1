@@ -2,6 +2,8 @@ $ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot '..\publish-card-content.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('card-content-publish-test-' + [Guid]::NewGuid().ToString('N'))
 $fakeRoot = Join-Path ([IO.Path]::GetTempPath()) ('card-content-publish-fake-gh-' + [Guid]::NewGuid().ToString('N'))
+$passingCardValidation = { 0 }
+$validationParameters = @{ CardDataValidationCommand = $passingCardValidation }
 
 function Get-CatalogHash([string]$Path) {
     $bytes = [IO.File]::ReadAllBytes($Path)
@@ -49,7 +51,7 @@ function Write-Manifest(
 function Assert-StrictSchemaRejects([string]$Json, [string]$ExpectedMessage) {
     Set-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -Value $Json -NoNewline
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw "Strict schema validation unexpectedly accepted $ExpectedMessage."
     }
     catch {
@@ -78,7 +80,25 @@ exit 0
     Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle'
     Write-Manifest 'Android' 'android' 'cards-android.bundle'
 
-    & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+    $validationGhLog = Join-Path $fakeRoot 'validation-gh.log'
+    $env:FYP_FAKE_GH_LOG = $validationGhLog
+    try {
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh -CardDataValidationCommand { 23 }
+        throw 'Publish unexpectedly accepted failed card data validation.'
+    }
+    catch {
+        if ($_.Exception.Message -match 'unexpectedly accepted') { throw }
+        if ($_.Exception.Message -notmatch 'card data validation') { throw }
+    }
+    if (Test-Path -LiteralPath $validationGhLog) {
+        $validationGhCalls = Get-Content -LiteralPath $validationGhLog -Raw
+        if ($validationGhCalls -match 'auth status|release create|release upload|release edit') {
+            throw 'Failed card data validation invoked gh.'
+        }
+    }
+    Remove-Item Env:FYP_FAKE_GH_LOG
+
+    & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
     if ($LASTEXITCODE -ne 0) { throw 'ValidateOnly path returned a nonzero exit code.' }
 
     $validAndroid = Get-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -Raw
@@ -91,7 +111,7 @@ exit 0
 
     [IO.File]::AppendAllText((Join-Path $root 'catalog-android.json'), 'tamper')
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw 'Tampered catalog unexpectedly passed validation.'
     }
     catch {
@@ -102,7 +122,7 @@ exit 0
 
     [IO.File]::AppendAllText((Join-Path $root 'cards-android.bundle'), 'tamper')
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw 'Tampered bundle unexpectedly passed validation.'
     }
     catch {
@@ -115,7 +135,7 @@ exit 0
     $bad.Bundles[0].Sha256 = '0' * 64
     $bad | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -NoNewline
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw 'Tampered SHA-256 manifest unexpectedly passed validation.'
     }
     catch {
@@ -127,7 +147,7 @@ exit 0
     $duplicate = $duplicate -replace '"SchemaVersion":1', '"SchemaVersion":1,"SchemaVersion":1'
     Set-Content -LiteralPath (Join-Path $root 'content-manifest-windows.json') -Value $duplicate -NoNewline
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw 'Duplicate JSON key manifest unexpectedly passed validation.'
     }
     catch {
@@ -141,7 +161,7 @@ exit 0
     $unknown.Unexpected = $true
     $unknown | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath (Join-Path $root 'content-manifest-android.json') -NoNewline
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -ValidateOnly -GhExecutable $fakeGh @validationParameters
         throw 'Unknown manifest key unexpectedly passed validation.'
     }
     catch {
@@ -176,7 +196,7 @@ exit 0
     $previousCulture = [Threading.Thread]::CurrentThread.CurrentCulture
     try {
         [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload @validationParameters
     }
     finally { [Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture }
     $uploadLines = @(Get-Content -LiteralPath $ghLog | Where-Object { $_ -like 'release upload *' })
@@ -202,7 +222,7 @@ exit 0
     $env:FYP_FAKE_GH_UPLOAD_COUNT = $uploadCountPath
     $env:FYP_FAKE_GH_FAIL_UPLOAD_NUMBER = '2'
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload @validationParameters
         throw 'Publish unexpectedly succeeded when the second upload batch failed.'
     }
     catch {
@@ -223,7 +243,7 @@ exit 0
     Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle' $oversizedRepository
     Write-Manifest 'Android' 'android' 'cards-android.bundle' $oversizedRepository
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository $oversizedRepository -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+        & $scriptPath -Tag 'cards-test.1' -Repository $oversizedRepository -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload @validationParameters
         throw 'Publish unexpectedly accepted an asset that cannot fit within the upload command-line budget.'
     }
     catch {
@@ -235,7 +255,7 @@ exit 0
     Write-Manifest 'WindowsPlayer' 'windows' 'cards-windows.bundle'
     Write-Manifest 'Android' 'android' 'cards-android.bundle'
     Clear-Content -LiteralPath $ghLog
-    & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+    & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload @validationParameters
     if ($LASTEXITCODE -ne 0) { throw 'Publish with retrying public verification returned a nonzero exit code.' }
     if ([int]$env:FYP_PUBLIC_DOWNLOAD_ATTEMPTS -le 6) { throw 'Public verification did not retry after the simulated propagation delay.' }
     $ghCalls = Get-Content -LiteralPath $ghLog -Raw
@@ -244,7 +264,7 @@ exit 0
     Clear-Content -LiteralPath $ghLog
     $alwaysFailPublicDownload = { param([string]$Uri, [string]$OutFile) throw 'simulated permanent public verification failure' }
     try {
-        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $alwaysFailPublicDownload
+        & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $alwaysFailPublicDownload @validationParameters
         throw 'Publish unexpectedly succeeded after every public verification download failed.'
     }
     catch {
@@ -257,7 +277,7 @@ exit 0
         Clear-Content -LiteralPath $ghLog
         $env:FYP_FAKE_GH_FAIL = $failurePoint
         try {
-            & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload
+            & $scriptPath -Tag 'cards-test.1' -Repository 'JunyuLim2005/FYP-CardContent' -PublishRoot $root -GhExecutable $fakeGh -PublicDownloadCommand $publicDownload @validationParameters
             throw "Publish unexpectedly succeeded when fake gh failed at $failurePoint."
         }
         catch {

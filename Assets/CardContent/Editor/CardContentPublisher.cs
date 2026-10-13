@@ -48,14 +48,19 @@ namespace FYP.CardContent.Editor
             ProfileValueReference originalRemoteCatalogLoadPath = settings.RemoteCatalogLoadPath;
             try
             {
-                BuildAll(settings, JsonCatalogCompiled, GetScriptingDefineSymbols, () =>
-                {
-                    CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
-                    BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
-                    BuildPlatform(settings, tag, BuildTarget.Android, BuildTargetGroup.Android, "Android", stagingRoot);
-                    PublishStagingAtomically(stagingRoot, publishRoot);
-                    Debug.Log("Card content release payload is ready: " + publishRoot);
-                });
+                BuildAll(
+                    settings,
+                    JsonCatalogCompiled,
+                    GetScriptingDefineSymbols,
+                    () => CardIdentityPublishGate.ValidateProductionCatalogs(projectRoot),
+                    () =>
+                    {
+                        CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
+                        BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
+                        BuildPlatform(settings, tag, BuildTarget.Android, BuildTargetGroup.Android, "Android", stagingRoot);
+                        PublishStagingAtomically(stagingRoot, publishRoot);
+                        Debug.Log("Card content release payload is ready: " + publishRoot);
+                    });
             }
             finally
             {
@@ -84,9 +89,11 @@ namespace FYP.CardContent.Editor
             AddressableAssetSettings settings,
             bool jsonCatalogCompiled,
             Func<NamedBuildTarget, string[]> getSymbols,
+            Action validateCardData,
             Action build)
         {
             ValidateJsonCatalogConfiguration(settings, jsonCatalogCompiled, getSymbols);
+            validateCardData();
             bool originalBuildRemoteCatalog = settings.BuildRemoteCatalog;
             try
             {

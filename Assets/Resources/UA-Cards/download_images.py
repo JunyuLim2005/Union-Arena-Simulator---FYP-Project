@@ -2,9 +2,12 @@ import copy
 import hashlib
 import json
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as dataclass_replace
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -24,6 +27,7 @@ from card_identity import (
 SCRIPT_DIRECTORY = os.path.dirname(
     os.path.abspath(__file__)
 )
+SCRIPT_DIRECTORY_PATH = Path(SCRIPT_DIRECTORY)
 
 INPUT_FILE = os.path.join(
     SCRIPT_DIRECTORY,
@@ -66,6 +70,23 @@ REMOTE_DATA_FILE = (
     / "data"
     / "ua_cards_unity.json"
 )
+PUBLISH_SCRIPT = PROJECT_ROOT / "Tools" / "publish-card-content.ps1"
+RUN_RECEIPT_ROOT = PROJECT_ROOT / "CardContentPublish" / ".runs"
+REPOSITORY = "JunyuLim2005/FYP-CardContent"
+SAFE_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+RECEIPT_PHASES = frozenset({"source-synced", "built", "validated"})
+RECEIPT_KEYS = frozenset({
+    "SchemaVersion",
+    "Tag",
+    "Phase",
+    "ControlledHashes",
+    "PublishRootHashes",
+})
+CONTROLLED_GIT_PATHS = (
+    "Assets/Resources/UA-Cards/ua_cards_cloud.json",
+    "Assets/Resources/UA-Cards/ua_cards_unity.json",
+    "Assets/AddressableAssetsData",
+)
 
 
 @dataclass(frozen=True)
@@ -93,6 +114,19 @@ class SourceUpdateReport:
     changed_images: int
     unchanged_images: int
     synchronized_image_paths: tuple
+
+
+@dataclass(frozen=True)
+class PublishReport:
+    tag: str
+    source_update: object
+    built: bool
+    validated: bool
+    published: bool
+    resumed_from: object = None
+
+    def with_publication(self, published):
+        return dataclass_replace(self, published=published)
 
 
 def is_parallel_art_url(image_url):
@@ -545,6 +579,421 @@ def commit_source_transaction(
             temporary.unlink(missing_ok=True)
 
 
+def validate_tag(tag):
+    if not SAFE_TAG.fullmatch(tag or ""):
+        raise ValueError("Tag must match the immutable release tag contract.")
+
+
+def receipt_path(tag):
+    validate_tag(tag)
+    return RUN_RECEIPT_ROOT / f"{tag}.json"
+
+
+def _project_relative(path):
+    root = PROJECT_ROOT.resolve()
+    resolved = Path(path).resolve()
+    try:
+        relative = resolved.relative_to(root)
+    except ValueError as error:
+        raise ValueError(f"Receipt path escapes the project: {path}") from error
+    return relative.as_posix()
+
+
+def _path_from_receipt_key(key):
+    if not isinstance(key, str) or not key or "\\" in key:
+        raise ValueError("Receipt paths must be non-empty project-relative POSIX paths.")
+    candidate = Path(key)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError(f"Unsafe receipt path: {key}")
+    path = (PROJECT_ROOT / candidate).resolve()
+    _project_relative(path)
+    return path
+
+
+def _hash_or_missing(path):
+    path = Path(path)
+    return _sha256_file(path) if path.is_file() else "<missing>"
+
+
+def _tree_hashes(root):
+    root = Path(root)
+    if not root.exists():
+        return {}
+    return {
+        _project_relative(path): _sha256_file(path)
+        for path in sorted(item for item in root.rglob("*") if item.is_file())
+    }
+
+
+def _collect_controlled_hashes(image_paths):
+    paths = {
+        Path(INPUT_FILE),
+        Path(OUTPUT_FILE),
+        Path(REMOTE_DATA_FILE),
+        *(Path(path) for path in image_paths),
+    }
+    addressables = PROJECT_ROOT / "Assets" / "AddressableAssetsData"
+    if addressables.exists():
+        paths.update(path for path in addressables.rglob("*") if path.is_file())
+    return {
+        _project_relative(path): _hash_or_missing(path)
+        for path in sorted(paths, key=lambda item: str(item).casefold())
+    }
+
+
+def _validate_hash_map(value, context):
+    if not isinstance(value, dict):
+        raise ValueError(f"{context} must be an object.")
+    validated = {}
+    for key, digest in value.items():
+        _path_from_receipt_key(key)
+        if not isinstance(digest, str) or (
+            digest != "<missing>"
+            and not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise ValueError(f"{context} has an invalid SHA-256 value for {key}.")
+        validated[key] = digest
+    return validated
+
+
+def _receipt_document(tag, phase, controlled_hashes, publish_root_hashes):
+    validate_tag(tag)
+    if phase not in RECEIPT_PHASES:
+        raise ValueError(f"Unknown receipt phase: {phase}")
+    return {
+        "SchemaVersion": 1,
+        "Tag": tag,
+        "Phase": phase,
+        "ControlledHashes": _validate_hash_map(
+            controlled_hashes,
+            "ControlledHashes",
+        ),
+        "PublishRootHashes": _validate_hash_map(
+            publish_root_hashes,
+            "PublishRootHashes",
+        ),
+    }
+
+
+def _write_receipt(tag, phase, controlled_hashes, publish_root_hashes):
+    document = _receipt_document(
+        tag,
+        phase,
+        controlled_hashes,
+        publish_root_hashes,
+    )
+    target = receipt_path(tag)
+    prepared = _prepare_bytes(target, _catalog_bytes(document))
+    try:
+        os.replace(prepared, target)
+    finally:
+        prepared.unlink(missing_ok=True)
+    return document
+
+
+def _load_receipt(tag):
+    path = receipt_path(tag)
+    if not path.exists():
+        return None
+    document = load_json_strict(path)
+    if not isinstance(document, dict) or set(document) != RECEIPT_KEYS:
+        raise ValueError("Run receipt has unknown or missing fields.")
+    if type(document["SchemaVersion"]) is not int or document["SchemaVersion"] != 1:
+        raise ValueError("Run receipt schema is unsupported.")
+    if document["Tag"] != tag:
+        raise ValueError("Run receipt tag does not match.")
+    return _receipt_document(
+        tag,
+        document["Phase"],
+        document["ControlledHashes"],
+        document["PublishRootHashes"],
+    )
+
+
+def _verify_receipt(receipt):
+    for key, expected in receipt["ControlledHashes"].items():
+        if _hash_or_missing(_path_from_receipt_key(key)) != expected:
+            raise RuntimeError(f"Run receipt hash mismatch: {key}")
+
+    addressables_prefix = "Assets/AddressableAssetsData/"
+    recorded_addressables = {
+        key: value
+        for key, value in receipt["ControlledHashes"].items()
+        if key.startswith(addressables_prefix)
+    }
+    current_addressables = _tree_hashes(
+        PROJECT_ROOT / "Assets" / "AddressableAssetsData"
+    )
+    if recorded_addressables != current_addressables:
+        raise RuntimeError("Run receipt hash mismatch: AddressableAssetsData changed.")
+
+    if receipt["Phase"] == "source-synced":
+        if receipt["PublishRootHashes"]:
+            raise ValueError("A source-synced receipt cannot contain publish files.")
+        return
+
+    publish_root = PROJECT_ROOT / "CardContentPublish" / receipt["Tag"]
+    if _tree_hashes(publish_root) != receipt["PublishRootHashes"]:
+        raise RuntimeError("Run receipt hash mismatch: publish output changed.")
+
+
+def _run_command(command_runner, arguments, phase):
+    result = command_runner(
+        arguments,
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=str(PROJECT_ROOT),
+        shell=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "unknown error").strip()
+        raise RuntimeError(f"{phase} failed ({result.returncode}): {detail}")
+    return result
+
+
+def _preflight_publish(tag, command_runner):
+    validate_tag(tag)
+    unity_executable = os.environ.get("FYP_UNITY_EDITOR", "").strip()
+    if not unity_executable or not Path(unity_executable).is_file():
+        raise RuntimeError("FYP_UNITY_EDITOR must point to an existing Unity executable.")
+    if not Path(PUBLISH_SCRIPT).is_file():
+        raise RuntimeError(f"Publishing script does not exist: {PUBLISH_SCRIPT}")
+    if not (SCRIPT_DIRECTORY_PATH / "ua-crawler.py").is_file():
+        raise RuntimeError("Crawler script does not exist.")
+
+    _run_command(command_runner, ["gh", "auth", "status"], "gh auth status")
+    release_lookup = command_runner(
+        [
+            "gh",
+            "api",
+            f"repos/{REPOSITORY}/releases/tags/{tag}",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=str(PROJECT_ROOT),
+        shell=False,
+    )
+    if release_lookup.returncode == 0:
+        raise ValueError(f"GitHub Release tag already exists: {tag}")
+    lookup_text = f"{release_lookup.stdout}\n{release_lookup.stderr}"
+    if "404" not in lookup_text:
+        raise RuntimeError(
+            "Remote release lookup failed without a confirmed HTTP 404: "
+            f"{lookup_text.strip()}"
+        )
+
+    receipt = _load_receipt(tag)
+    publish_root = PROJECT_ROOT / "CardContentPublish" / tag
+    if receipt is None and publish_root.exists() and any(publish_root.iterdir()):
+        raise RuntimeError(
+            "Unrecognized local publish output exists for this tag."
+        )
+    status = _run_command(
+        command_runner,
+        ["git", "status", "--porcelain", "--", *CONTROLLED_GIT_PATHS],
+        "controlled git status",
+    )
+    if status.stdout.strip() and receipt is None:
+        raise RuntimeError(
+            "Unrecognized controlled card-content changes are present."
+        )
+    if receipt is not None:
+        _verify_receipt(receipt)
+    return unity_executable, receipt
+
+
+def _perform_source_sync(crawl_output, full_image_verification):
+    crawled_cards = load_json_strict(crawl_output)
+    previous_cards = load_cloud_cards()
+    cloud_cards, unity_cards, retained = build_catalog_pair(
+        crawled_cards,
+        previous_cards=previous_cards,
+    )
+    updates = plan_image_updates(
+        previous_cards,
+        cloud_cards,
+        REMOTE_IMAGE_DIRECTORY,
+        full_verify=full_image_verification,
+    )
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        ),
+        "Referer": "https://www.unionarena-tcg.com/jp/cardlist/",
+    })
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="images-",
+            dir=RUN_RECEIPT_ROOT,
+        ) as staging_root:
+            staged = stage_image_updates(updates, staging_root, session)
+            return commit_source_transaction(
+                cloud_cards,
+                unity_cards,
+                staged,
+                previous_cards=previous_cards,
+                retained_card_ids=retained,
+            )
+    finally:
+        session.close()
+
+
+def _image_paths_from_receipt(receipt):
+    prefix = "Assets/RemoteContent/UA-Cards/images/"
+    return [
+        _path_from_receipt_key(key)
+        for key in receipt["ControlledHashes"]
+        if key.startswith(prefix)
+    ]
+
+
+def _publisher_command(tag, validate_only):
+    command = [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(PUBLISH_SCRIPT),
+        "-Tag",
+        tag,
+        "-Repository",
+        REPOSITORY,
+        "-PublishRoot",
+        str(PROJECT_ROOT / "CardContentPublish" / tag),
+    ]
+    if validate_only:
+        command.append("-ValidateOnly")
+    return command
+
+
+def run_publish_pipeline(
+    tag,
+    full_image_verification=False,
+    *,
+    command_runner=subprocess.run,
+    input_func=input,
+):
+    unity_executable, receipt = _preflight_publish(tag, command_runner)
+    resumed_from = receipt["Phase"] if receipt else None
+    source_report = None
+
+    if receipt is None:
+        RUN_RECEIPT_ROOT.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+            prefix=f"{tag}-",
+            dir=RUN_RECEIPT_ROOT,
+        ) as working_directory:
+            crawl_output = Path(working_directory) / "ua_cards_cloud.json"
+            _run_command(
+                command_runner,
+                [
+                    sys.executable,
+                    str(SCRIPT_DIRECTORY_PATH / "ua-crawler.py"),
+                    "--output",
+                    str(crawl_output),
+                ],
+                "crawl",
+            )
+            source_report = _perform_source_sync(
+                crawl_output,
+                full_image_verification,
+            )
+        receipt = _write_receipt(
+            tag,
+            "source-synced",
+            _collect_controlled_hashes(
+                source_report.synchronized_image_paths
+            ),
+            {},
+        )
+
+    if receipt["Phase"] == "source-synced":
+        _run_command(
+            command_runner,
+            [
+                unity_executable,
+                "-batchmode",
+                "-quit",
+                "-projectPath",
+                str(PROJECT_ROOT),
+                "-executeMethod",
+                "FYP.CardContent.Editor.CardContentPublisher.BuildAll",
+                "-cardContentTag",
+                tag,
+                "-logFile",
+                str(PROJECT_ROOT / "Logs" / f"card-content-{tag}.log"),
+            ],
+            "Unity BuildAll",
+        )
+        publish_root = PROJECT_ROOT / "CardContentPublish" / tag
+        receipt = _write_receipt(
+            tag,
+            "built",
+            _collect_controlled_hashes(_image_paths_from_receipt(receipt)),
+            _tree_hashes(publish_root),
+        )
+
+    if receipt["Phase"] == "built":
+        _run_command(
+            command_runner,
+            _publisher_command(tag, True),
+            "payload validation",
+        )
+        receipt = _write_receipt(
+            tag,
+            "validated",
+            receipt["ControlledHashes"],
+            _tree_hashes(PROJECT_ROOT / "CardContentPublish" / tag),
+        )
+
+    report = PublishReport(
+        tag=tag,
+        source_update=source_report,
+        built=True,
+        validated=True,
+        published=False,
+        resumed_from=resumed_from,
+    )
+    print()
+    print(f"Validated card-content release: {tag}")
+    if source_report is not None:
+        print(
+            "Cards "
+            f"total={source_report.total_cards}, "
+            f"new={source_report.new_cards}, "
+            f"updated={source_report.updated_cards}, "
+            f"retained={source_report.retained_cards}"
+        )
+        print(
+            "Images "
+            f"new={source_report.new_images}, "
+            f"changed={source_report.changed_images}, "
+            f"unchanged={source_report.unchanged_images}"
+        )
+    print("Windows and Android payload validation: passed")
+
+    confirmation = input_func(
+        "Type uppercase PUBLISH to create the immutable GitHub Release: "
+    )
+    if confirmation != "PUBLISH":
+        print("Publication cancelled; validated local payload retained.")
+        return report.with_publication(False)
+
+    _run_command(
+        command_runner,
+        _publisher_command(tag, False),
+        "publication",
+    )
+    receipt_path(tag).unlink(missing_ok=True)
+    return report.with_publication(True)
+
+
 def _unity_catalog(cloud_cards):
     unity_cards = copy.deepcopy(cloud_cards)
     for card in unity_cards:
@@ -611,11 +1060,14 @@ def generate_unity_json(
 def run_all():
     print()
     print("Step 1: Downloading card images...")
-    download_images()
+    if not download_images():
+        print("Image download failed; Unity JSON was not regenerated.")
+        return False
 
     print()
     print("Step 2: Generating Unity JSON...")
     generate_unity_json()
+    return True
 
 
 def print_menu():
@@ -626,6 +1078,8 @@ def print_menu():
     print("[1] Generate ua_cards_unity.json only")
     print("[2] Download card images only")
     print("[3] Download images and generate Unity JSON")
+    print("[4] Complete crawl, sync, build, and publish")
+    print("[5] Full image verification, then build and publish")
     print()
     print(f"Input:  {INPUT_FILE}")
     print(f"Output: {OUTPUT_FILE}")
@@ -638,7 +1092,7 @@ def main():
     print_menu()
 
     choice = input(
-        "Select an option (1 / 2 / 3): "
+        "Select an option (1 / 2 / 3 / 4 / 5): "
     ).strip()
 
     if choice == "1":
@@ -649,6 +1103,10 @@ def main():
 
     elif choice == "3":
         run_all()
+
+    elif choice in {"4", "5"}:
+        tag = input("Enter a new immutable release tag: ").strip()
+        run_publish_pipeline(tag, choice == "5")
 
     else:
         print("Invalid option.")

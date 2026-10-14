@@ -2,6 +2,8 @@ import copy
 import hashlib
 import json
 import importlib.util
+import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -237,6 +239,18 @@ class FakeImageSession(FakeSession):
     def get(self, url, timeout):
         self.requested.append((url, timeout))
         return FakeImageResponse(self.content)
+
+
+class RecordingRunner:
+    def __init__(self, outcomes=None):
+        self.calls = []
+        self.outcomes = list(outcomes or [])
+
+    def __call__(self, arguments, **kwargs):
+        self.calls.append((list(arguments), kwargs))
+        if self.outcomes:
+            return self.outcomes.pop(0)
+        return subprocess.CompletedProcess(arguments, 0, "", "")
 
 
 class DownloaderFlowTests(unittest.TestCase):
@@ -636,6 +650,269 @@ class DownloaderFlowTests(unittest.TestCase):
         self.assertEqual(ids, [card["CardId"] for card in unity])
         self.assertTrue(any(card["Series"] == "ヱヴァンゲリヲン新劇場版" for card in cards))
         self.assertTrue(any(card["Series"] != "ヱヴァンゲリヲン新劇場版" for card in cards))
+
+
+class PublishPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.downloader = load_downloader()
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.script_root = self.root / "cards"
+        self.script_root.mkdir()
+        self.unity = self.root / "Unity.exe"
+        self.unity.write_bytes(b"")
+        self.publisher = self.root / "Tools" / "publish-card-content.ps1"
+        self.publisher.parent.mkdir()
+        self.publisher.write_text("# fake", encoding="utf-8")
+        self.crawler = self.script_root / "ua-crawler.py"
+        self.crawler.write_text("# fake", encoding="utf-8")
+        self.cloud = self.script_root / "ua_cards_cloud.json"
+        self.unity_json = self.script_root / "ua_cards_unity.json"
+        self.mirror = self.root / "Assets" / "RemoteContent" / "UA-Cards" / "data" / "ua_cards_unity.json"
+        self.images = self.root / "Assets" / "RemoteContent" / "UA-Cards" / "images"
+        settings = self.root / "Assets" / "AddressableAssetsData" / "settings.asset"
+        settings.parent.mkdir(parents=True)
+        settings.write_text("settings", encoding="utf-8")
+        self.patchers = [
+            mock.patch.object(self.downloader, "PROJECT_ROOT", self.root),
+            mock.patch.object(self.downloader, "SCRIPT_DIRECTORY_PATH", self.script_root),
+            mock.patch.object(self.downloader, "INPUT_FILE", str(self.cloud)),
+            mock.patch.object(self.downloader, "OUTPUT_FILE", str(self.unity_json)),
+            mock.patch.object(self.downloader, "REMOTE_DATA_FILE", self.mirror),
+            mock.patch.object(self.downloader, "REMOTE_IMAGE_DIRECTORY", self.images),
+            mock.patch.object(self.downloader, "RUN_RECEIPT_ROOT", self.root / "CardContentPublish" / ".runs"),
+            mock.patch.object(self.downloader, "PUBLISH_SCRIPT", self.publisher),
+            mock.patch.dict(os.environ, {"FYP_UNITY_EDITOR": str(self.unity)}),
+            mock.patch.object(
+                self.downloader,
+                "_perform_source_sync",
+                side_effect=self._fake_source_sync,
+            ),
+        ]
+        for patcher in self.patchers:
+            patcher.start()
+
+    def tearDown(self):
+        for patcher in reversed(self.patchers):
+            patcher.stop()
+        self.temporary.cleanup()
+
+    def _fake_source_sync(self, crawl_output, full_image_verification):
+        for path in (self.cloud, self.unity_json, self.mirror):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("[]\n", encoding="utf-8")
+        return self.downloader.SourceUpdateReport(
+            total_cards=3,
+            new_cards=1,
+            updated_cards=1,
+            retained_cards=1,
+            new_images=1,
+            changed_images=1,
+            unchanged_images=1,
+            synchronized_image_paths=(),
+        )
+
+    @staticmethod
+    def _result(returncode=0, stdout="", stderr=""):
+        return subprocess.CompletedProcess([], returncode, stdout, stderr)
+
+    def _preflight(self, *outcomes):
+        return RecordingRunner([
+            self._result(),
+            self._result(1, stderr="HTTP 404: Not Found"),
+            self._result(),
+            *outcomes,
+        ])
+
+    def _run(self, runner, confirmation=""):
+        return self.downloader.run_publish_pipeline(
+            "cards-v2026.10.14.1",
+            command_runner=runner,
+            input_func=lambda prompt: confirmation,
+        )
+
+    def _command_kinds(self, runner):
+        kinds = []
+        for arguments, _ in runner.calls:
+            if arguments[:3] == ["gh", "auth", "status"]:
+                kinds.append("gh-auth")
+            elif arguments[:2] == ["gh", "api"]:
+                kinds.append("gh-release")
+            elif arguments[:3] == ["git", "status", "--porcelain"]:
+                kinds.append("git-status")
+            elif arguments and str(arguments[0]).endswith("python.exe"):
+                kinds.append("crawler")
+            elif arguments and arguments[0] == str(self.unity):
+                kinds.append("unity")
+            elif "-ValidateOnly" in arguments:
+                kinds.append("validate")
+            elif "publish-card-content.ps1" in " ".join(arguments):
+                kinds.append("publish")
+        return kinds
+
+    def test_crawler_failure_stops_before_source_build_validation_and_confirmation(self):
+        runner = self._preflight(self._result(9, stderr="crawl failed"))
+        confirmation = mock.Mock(return_value="PUBLISH")
+
+        with self.assertRaisesRegex(RuntimeError, "crawl"):
+            self.downloader.run_publish_pipeline(
+                "cards-v2026.10.14.1",
+                command_runner=runner,
+                input_func=confirmation,
+            )
+
+        self.assertEqual(
+            self._command_kinds(runner),
+            ["gh-auth", "gh-release", "git-status", "crawler"],
+        )
+        self.downloader._perform_source_sync.assert_not_called()
+        confirmation.assert_not_called()
+
+    def test_unity_and_validation_failures_short_circuit_publication(self):
+        cases = (
+            ("Unity", [self._result(), self._result(7, stderr="unity failed")], ["crawler", "unity"]),
+            ("validation", [self._result(), self._result(), self._result(8, stderr="invalid")], ["crawler", "unity", "validate"]),
+        )
+        for message, outcomes, tail in cases:
+            with self.subTest(message=message):
+                runner = self._preflight(*outcomes)
+                confirmation = mock.Mock(return_value="PUBLISH")
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.downloader.run_publish_pipeline(
+                        f"cards-{message.lower()}",
+                        command_runner=runner,
+                        input_func=confirmation,
+                    )
+                self.assertEqual(self._command_kinds(runner)[-len(tail):], tail)
+                confirmation.assert_not_called()
+
+    def test_only_exact_publish_confirmation_runs_real_publish_once(self):
+        for index, confirmation in enumerate(("publish", "", " PUBLISH ")):
+            with self.subTest(confirmation=confirmation):
+                runner = self._preflight(self._result(), self._result(), self._result())
+                report = self.downloader.run_publish_pipeline(
+                    f"cards-cancel-{index}",
+                    command_runner=runner,
+                    input_func=lambda prompt, value=confirmation: value,
+                )
+                self.assertFalse(report.published)
+                self.assertEqual(self._command_kinds(runner).count("publish"), 0)
+
+        runner = self._preflight(
+            self._result(),
+            self._result(),
+            self._result(),
+            self._result(),
+        )
+        report = self.downloader.run_publish_pipeline(
+            "cards-publish",
+            command_runner=runner,
+            input_func=lambda prompt: "PUBLISH",
+        )
+        self.assertTrue(report.published)
+        kinds = self._command_kinds(runner)
+        self.assertEqual(kinds.count("validate"), 1)
+        self.assertEqual(kinds.count("publish"), 1)
+        self.assertLess(kinds.index("validate"), kinds.index("publish"))
+
+    def test_existing_remote_tag_stops_before_crawl(self):
+        runner = RecordingRunner([self._result(), self._result()])
+
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self._run(runner)
+
+        self.assertEqual(self._command_kinds(runner), ["gh-auth", "gh-release"])
+
+    def test_unrecognized_local_publish_output_stops_before_crawl(self):
+        publish_root = self.root / "CardContentPublish" / "cards-local"
+        publish_root.mkdir(parents=True)
+        (publish_root / "unknown.bin").write_bytes(b"unknown")
+        runner = self._preflight()
+
+        with self.assertRaisesRegex(RuntimeError, "local publish"):
+            self.downloader.run_publish_pipeline(
+                "cards-local",
+                command_runner=runner,
+                input_func=lambda prompt: "PUBLISH",
+            )
+
+        self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_git_status_is_scoped_and_controlled_dirt_without_receipt_is_rejected(self):
+        runner = RecordingRunner([
+            self._result(),
+            self._result(1, stderr="HTTP 404"),
+            self._result(stdout=" M Assets/Resources/UA-Cards/ua_cards_cloud.json\n"),
+        ])
+
+        with self.assertRaisesRegex(RuntimeError, "controlled"):
+            self._run(runner)
+
+        status_arguments = runner.calls[-1][0]
+        self.assertIn("Assets/AddressableAssetsData", status_arguments)
+        self.assertNotIn(".", status_arguments)
+
+    def test_matching_receipts_resume_at_the_next_phase(self):
+        controlled = self.downloader._collect_controlled_hashes(())
+        for phase, expected_tail in (
+            ("source-synced", ["unity", "validate"]),
+            ("built", ["validate"]),
+        ):
+            with self.subTest(phase=phase):
+                publish_hashes = (
+                    self.downloader._tree_hashes(self.root / "CardContentPublish" / "cards-resume")
+                    if phase == "built"
+                    else {}
+                )
+                self.downloader._write_receipt(
+                    "cards-resume",
+                    phase,
+                    controlled,
+                    publish_hashes,
+                )
+                runner = self._preflight(self._result(), self._result())
+                report = self.downloader.run_publish_pipeline(
+                    "cards-resume",
+                    command_runner=runner,
+                    input_func=lambda prompt: "",
+                )
+                self.assertFalse(report.published)
+                kinds = self._command_kinds(runner)
+                self.assertNotIn("crawler", kinds)
+                self.assertEqual(kinds[-len(expected_tail):], expected_tail)
+
+    def test_receipt_hash_mismatch_is_rejected_before_resume(self):
+        self.cloud.write_text("[]\n", encoding="utf-8")
+        controlled = self.downloader._collect_controlled_hashes(())
+        self.downloader._write_receipt(
+            "cards-resume",
+            "source-synced",
+            controlled,
+            {},
+        )
+        self.cloud.write_text("[{}]\n", encoding="utf-8")
+        runner = self._preflight()
+
+        with self.assertRaisesRegex(RuntimeError, "hash"):
+            self.downloader.run_publish_pipeline(
+                "cards-resume",
+                command_runner=runner,
+                input_func=lambda prompt: "PUBLISH",
+            )
+
+        self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_menu_options_four_and_five_select_incremental_and_full_modes(self):
+        with mock.patch.object(self.downloader, "run_publish_pipeline") as pipeline:
+            with mock.patch("builtins.input", side_effect=["4", "cards-four"]):
+                self.downloader.main()
+            with mock.patch("builtins.input", side_effect=["5", "cards-five"]):
+                self.downloader.main()
+
+        self.assertEqual(
+            pipeline.call_args_list,
+            [mock.call("cards-four", False), mock.call("cards-five", True)],
+        )
 
 
 if __name__ == "__main__":

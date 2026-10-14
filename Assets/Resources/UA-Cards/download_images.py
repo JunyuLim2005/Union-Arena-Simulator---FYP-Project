@@ -2,11 +2,14 @@ import copy
 import hashlib
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections import deque
 from dataclasses import dataclass, replace as dataclass_replace
 from pathlib import Path
 from urllib.parse import urlparse
@@ -747,6 +750,105 @@ def _run_command(command_runner, arguments, phase):
         errors="replace",
         cwd=str(PROJECT_ROOT),
         shell=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "unknown error").strip()
+        raise RuntimeError(f"{phase} failed ({result.returncode}): {detail}")
+    return result
+
+
+def _python_child_environment():
+    environment = os.environ.copy()
+    environment.update({
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1",
+        "PYTHONUNBUFFERED": "1",
+    })
+    return environment
+
+
+def _stream_command(
+    arguments,
+    *,
+    cwd,
+    env=None,
+    heartbeat_label=None,
+    heartbeat_seconds=30,
+    tee_path=None,
+    display_line=None,
+    **_,
+):
+    process = subprocess.Popen(
+        arguments,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+        cwd=str(cwd),
+        shell=False,
+        env=env,
+    )
+    messages = queue.Queue()
+    tail = deque(maxlen=40)
+
+    def read_lines():
+        try:
+            for line in process.stdout:
+                messages.put(line)
+        finally:
+            messages.put(None)
+
+    reader = threading.Thread(target=read_lines, daemon=True)
+    reader.start()
+    log = None
+    try:
+        if tee_path is not None:
+            log_path = Path(tee_path)
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log = log_path.open("w", encoding="utf-8", newline="")
+        while True:
+            try:
+                line = messages.get(timeout=heartbeat_seconds)
+            except queue.Empty:
+                if heartbeat_label:
+                    print(f"  {heartbeat_label} still running...", flush=True)
+                continue
+            if line is None:
+                break
+            tail.append(line)
+            if log is not None:
+                log.write(line)
+                log.flush()
+            if display_line is None or display_line(line):
+                print(line, end="", flush=True)
+    except KeyboardInterrupt:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        raise
+    finally:
+        if log is not None:
+            log.close()
+        close_stdout = getattr(process.stdout, "close", None)
+        if close_stdout is not None:
+            close_stdout()
+    return subprocess.CompletedProcess(
+        arguments,
+        process.wait(),
+        "".join(tail),
+        "",
+    )
+
+
+def _run_visible_command(runner, arguments, phase, **runner_options):
+    result = runner(
+        arguments,
+        cwd=PROJECT_ROOT,
+        **runner_options,
     )
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "unknown error").strip()

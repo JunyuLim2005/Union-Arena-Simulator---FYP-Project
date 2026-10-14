@@ -1,5 +1,7 @@
 import copy
+import contextlib
 import hashlib
+import io
 import json
 import importlib.util
 import os
@@ -762,6 +764,88 @@ class PublishPipelineTests(unittest.TestCase):
         self.assertEqual(result.stdout, "✓ authenticated")
         self.assertEqual(runner.calls[0][1]["encoding"], "utf-8")
         self.assertEqual(runner.calls[0][1]["errors"], "replace")
+
+    def test_python_child_environment_forces_utf8_and_unbuffered_output(self):
+        environment = self.downloader._python_child_environment()
+
+        self.assertEqual(environment["PYTHONIOENCODING"], "utf-8")
+        self.assertEqual(environment["PYTHONUTF8"], "1")
+        self.assertEqual(environment["PYTHONUNBUFFERED"], "1")
+
+    def test_stream_command_forwards_unicode_and_retains_it_for_failures(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = self.downloader._stream_command(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys; print('作品・進度'); sys.exit(7)",
+                ],
+                cwd=self.root,
+                env=self.downloader._python_child_environment(),
+                heartbeat_seconds=1,
+            )
+
+        self.assertEqual(result.returncode, 7)
+        self.assertIn("作品・進度", output.getvalue())
+        self.assertIn("作品・進度", result.stdout)
+
+    def test_stream_command_emits_a_heartbeat_during_silence(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = self.downloader._stream_command(
+                [sys.executable, "-c", "import time; time.sleep(0.05)"],
+                cwd=self.root,
+                heartbeat_label="test phase",
+                heartbeat_seconds=0.01,
+            )
+
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("test phase still running", output.getvalue())
+
+    def test_stream_command_keeps_only_the_last_40_lines(self):
+        result = self.downloader._stream_command(
+            [
+                sys.executable,
+                "-c",
+                "[print(f'line-{i}') for i in range(60)]",
+            ],
+            cwd=self.root,
+            heartbeat_seconds=1,
+            display_line=lambda line: False,
+        )
+
+        self.assertNotIn("line-0\n", result.stdout)
+        self.assertIn("line-20\n", result.stdout)
+        self.assertIn("line-59\n", result.stdout)
+
+    def test_stream_command_terminates_child_on_keyboard_interrupt(self):
+        process = mock.Mock()
+        process.stdout = []
+        process.wait.return_value = 0
+        messages = mock.Mock()
+        messages.get.side_effect = KeyboardInterrupt
+        with (
+            mock.patch.object(
+                self.downloader.subprocess,
+                "Popen",
+                return_value=process,
+            ),
+            mock.patch.object(
+                self.downloader.queue,
+                "Queue",
+                return_value=messages,
+            ),
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                self.downloader._stream_command(
+                    ["fake-child"],
+                    cwd=self.root,
+                    heartbeat_seconds=1,
+                )
+
+        process.terminate.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=5)
 
     def test_crawler_failure_stops_before_source_build_validation_and_confirmation(self):
         runner = self._preflight(self._result(9, stderr="crawl failed"))

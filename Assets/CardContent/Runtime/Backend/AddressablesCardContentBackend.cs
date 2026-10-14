@@ -20,6 +20,7 @@ namespace FYP.CardContent
         private readonly ICardContentCatalogLoader catalogLoader;
         private readonly IActiveCatalogArtifactStore catalogArtifacts;
         private readonly ICatalogBytesDownloader catalogDownloader;
+        private readonly ICardDataLoader cardDataLoader;
         private readonly object catalogGate = new object();
         private ICardContentCatalogHandle activeCatalogHandle;
         private IResourceLocator activeCatalogLocator;
@@ -29,16 +30,16 @@ namespace FYP.CardContent
         private static readonly HashSet<string> activeTemporaryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal AddressablesCardContentBackend(string stagingRoot)
-            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, TestCatalogArtifacts(stagingRoot), new UnityCatalogBytesDownloader())
+            : this(stagingRoot, ManifestPlatform(Application.platform), new AddressablesCatalogLoader(), null, TestCatalogArtifacts(stagingRoot), new UnityCatalogBytesDownloader(), null)
         {
         }
 
         internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem = null)
-            : this(stagingRoot, manifestPlatform, catalogLoader, stagingFileSystem, TestCatalogArtifacts(stagingRoot), null)
+            : this(stagingRoot, manifestPlatform, catalogLoader, stagingFileSystem, TestCatalogArtifacts(stagingRoot), null, null)
         {
         }
 
-        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem, IActiveCatalogArtifactStore catalogArtifacts, ICatalogBytesDownloader catalogDownloader)
+        internal AddressablesCardContentBackend(string stagingRoot, RuntimePlatform manifestPlatform, ICardContentCatalogLoader catalogLoader, ICardContentStagingFileSystem stagingFileSystem, IActiveCatalogArtifactStore catalogArtifacts, ICatalogBytesDownloader catalogDownloader, ICardDataLoader cardDataLoader = null)
         {
             if (string.IsNullOrWhiteSpace(stagingRoot))
             {
@@ -51,6 +52,14 @@ namespace FYP.CardContent
             this.stagingFileSystem = stagingFileSystem ?? new CardContentStagingFileSystem();
             this.catalogArtifacts = catalogArtifacts ?? throw new ArgumentNullException(nameof(catalogArtifacts));
             this.catalogDownloader = catalogDownloader;
+            this.cardDataLoader = cardDataLoader ?? new AddressableCardDataLoader();
+        }
+
+        public Task<CardContentBackendResult<string>> LoadCardDataAsync(
+            CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+            return cardDataLoader.LoadAsync(cancellationToken);
         }
 
         private static IActiveCatalogArtifactStore TestCatalogArtifacts(string stagingRoot)

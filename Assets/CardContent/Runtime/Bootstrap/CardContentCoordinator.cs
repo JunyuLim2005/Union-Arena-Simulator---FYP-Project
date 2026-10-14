@@ -61,15 +61,45 @@ namespace FYP.CardContent
                 CardContentBackendResult loaded = await backend.LoadActiveCatalogAsync(active, cancellationToken);
                 if (cancellationToken.IsCancellationRequested || loaded == null || loaded.Status == CardContentBackendStatus.Cancelled)
                 {
+                    CardContentData.Clear();
                     return Failure(progress, CardContentState.RetryableFailure, "Loading the installed catalog was cancelled.");
                 }
 
                 if (!loaded.IsSuccess)
                 {
+                    CardContentData.Clear();
                     string clearError;
                     if (!TryClearActiveRecords(out clearError)) return Failure(progress, CardContentState.RetryableFailure, clearError);
                     active = null;
                     canUseOldVersion = false;
+                }
+                else
+                {
+                    CardContentBackendResult<string> data =
+                        await backend.LoadCardDataAsync(cancellationToken);
+                    if (cancellationToken.IsCancellationRequested ||
+                        data == null ||
+                        data.Status == CardContentBackendStatus.Cancelled)
+                    {
+                        CardContentData.Clear();
+                        return Failure(progress, CardContentState.RetryableFailure,
+                            "Loading the installed card data was cancelled.");
+                    }
+
+                    string dataError;
+                    if (!TryActivateCardData(data, true, out dataError))
+                    {
+                        CardContentData.Clear();
+                        string clearError;
+                        if (!TryClearActiveRecords(out clearError))
+                        {
+                            return Failure(progress,
+                                CardContentState.RetryableFailure,
+                                dataError + " " + clearError);
+                        }
+                        active = null;
+                        canUseOldVersion = false;
+                    }
                 }
             }
 
@@ -166,6 +196,41 @@ namespace FYP.CardContent
                 return FallbackOrFirstInstallFailure(progress, canUseOldVersion, active, activated.ErrorMessage);
             }
 
+            CardContentBackendResult<string> newData =
+                await backend.LoadCardDataAsync(cancellationToken);
+            bool dataCancelled = cancellationToken.IsCancellationRequested ||
+                newData == null ||
+                newData.Status == CardContentBackendStatus.Cancelled;
+            string newDataError = null;
+            if (dataCancelled ||
+                !TryActivateCardData(newData, false, out newDataError))
+            {
+                string error = dataCancelled
+                    ? "Loading the new card data was cancelled."
+                    : newDataError;
+                if (canUseOldVersion)
+                {
+                    CardContentResult restored = await RestoreOldContentAsync(
+                        active,
+                        progress,
+                        error,
+                        cancellationToken,
+                        !dataCancelled);
+                    if (dataCancelled &&
+                        restored.State == CardContentState.ReadyWithOldVersion)
+                    {
+                        return Failure(progress,
+                            CardContentState.RetryableFailure,
+                            error);
+                    }
+                    return restored;
+                }
+
+                CardContentData.Clear();
+                return FallbackOrFirstInstallFailure(
+                    progress, false, null, error);
+            }
+
             var installed = new ActiveContentVersion
             {
                 ContentVersion = manifest.ContentVersion,
@@ -180,6 +245,7 @@ namespace FYP.CardContent
             }
             catch (Exception exception)
             {
+                CardContentData.Clear();
                 string clearError;
                 string suffix = TryClearActiveRecords(out clearError) ? string.Empty : " " + clearError;
                 return Failure(progress, CardContentState.RetryableFailure, "The activated card content version could not be saved: " + exception.Message + suffix);
@@ -238,8 +304,88 @@ namespace FYP.CardContent
         private CardContentResult FallbackOrFirstInstallFailure(IProgress<CardContentProgress> progress, bool canUseOldVersion, ActiveContentVersion active, string errorMessage)
         {
             CardContentState state = canUseOldVersion ? CardContentState.ReadyWithOldVersion : CardContentState.FatalFirstInstallFailure;
+            if (!canUseOldVersion) CardContentData.Clear();
             Report(progress, state, message: errorMessage);
             return new CardContentResult(state, canUseOldVersion ? active : null, errorMessage);
+        }
+
+        private async Task<CardContentResult> RestoreOldContentAsync(
+            ActiveContentVersion active,
+            IProgress<CardContentProgress> progress,
+            string updateError,
+            CancellationToken cancellationToken,
+            bool reportReady)
+        {
+            CardContentBackendResult catalog =
+                await backend.LoadActiveCatalogAsync(active, cancellationToken);
+            if (catalog == null || !catalog.IsSuccess)
+            {
+                CardContentData.Clear();
+                return Failure(progress, CardContentState.RetryableFailure,
+                    updateError + " Restoring the installed catalog failed: " +
+                    ResultError(catalog));
+            }
+
+            CardContentBackendResult<string> data =
+                await backend.LoadCardDataAsync(cancellationToken);
+            string dataError;
+            if (!TryActivateCardData(data, true, out dataError))
+            {
+                CardContentData.Clear();
+                return Failure(progress, CardContentState.RetryableFailure,
+                    updateError + " Restoring the installed card data failed: " +
+                    dataError);
+            }
+
+            if (reportReady)
+            {
+                Report(progress, CardContentState.ReadyWithOldVersion,
+                    message: updateError);
+            }
+            return new CardContentResult(CardContentState.ReadyWithOldVersion,
+                active, updateError);
+        }
+
+        private static bool TryActivateCardData(
+            CardContentBackendResult<string> result,
+            bool allowLegacyFallback,
+            out string error)
+        {
+            if (result != null && result.IsSuccess)
+            {
+                try
+                {
+                    CardContentData.SetValidated(result.Value);
+                    error = null;
+                    return true;
+                }
+                catch (CardContentDataException exception)
+                {
+                    error = exception.Message;
+                    return false;
+                }
+            }
+
+            if (allowLegacyFallback &&
+                result != null &&
+                result.Status == CardContentBackendStatus.ContentNotFound)
+            {
+                CardContentData.Clear();
+                error = null;
+                return true;
+            }
+
+            error = ResultError(result);
+            return false;
+        }
+
+        private static string ResultError(CardContentBackendResult result)
+        {
+            return result == null
+                ? "Card data load returned no result."
+                : string.IsNullOrEmpty(result.ErrorMessage)
+                    ? result.Status.ToString()
+                    : result.ErrorMessage;
         }
 
         private CardContentResult Failure(IProgress<CardContentProgress> progress, CardContentState state, string errorMessage)

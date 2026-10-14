@@ -10,6 +10,177 @@ namespace FYP.CardContent.Tests.EditMode
 {
     public sealed class CardContentCoordinatorTests
     {
+        private const string OldJson =
+            "[{\"CardId\":\"OLD/TEST-001C\",\"ImageUrl\":\"images/OLD_TEST-001C\"}]";
+        private const string NewJson =
+            "[{\"CardId\":\"NEW/TEST-001C\",\"ImageUrl\":\"images/NEW_TEST-001C\"}]";
+
+        [SetUp]
+        public void SetUp() => CardContentData.Clear();
+
+        [TearDown]
+        public void TearDown() => CardContentData.Clear();
+
+        [Test]
+        public async Task EnsureReadyAsync_ActiveDataOrLegacyFallbackIsReady()
+        {
+            foreach (bool legacy in new[] { false, true })
+            {
+                CardContentData.Clear();
+                var backend = new FakeCardContentBackend();
+                backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+                backend.EnqueueCardData(legacy
+                    ? CardContentBackendResult<string>.Failure(
+                        CardContentBackendStatus.ContentNotFound,
+                        "legacy")
+                    : CardContentBackendResult<string>.Success(OldJson));
+                backend.EnqueueManifest(
+                    CardContentBackendResult<CardContentManifest>.Success(
+                        Manifest("v1")));
+
+                CardContentResult result = await Coordinator(
+                    backend,
+                    new FakeActiveContentStore { Active = Version("v1") },
+                    new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                        new CardContentRequest(),
+                        null,
+                        CancellationToken.None);
+
+                Assert.That(result.State, Is.EqualTo(CardContentState.Ready));
+                Assert.That(CardContentData.TryGetJson(out string active), Is.EqualTo(!legacy));
+                if (!legacy) Assert.That(active, Is.EqualTo(OldJson));
+            }
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_FirstInstallMalformedDataIsFatalAndUnsaved()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success("not json"));
+            var store = new FakeActiveContentStore();
+
+            CardContentResult result = await Coordinator(
+                backend, store, new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
+            Assert.That(store.SaveCallCount, Is.Zero);
+            Assert.That(CardContentData.TryGetJson(out _), Is.False);
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_FirstInstallMissingDataIsFatalAndUnsaved()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Failure(
+                CardContentBackendStatus.ContentNotFound,
+                "missing"));
+            var store = new FakeActiveContentStore();
+
+            CardContentResult result = await Coordinator(
+                backend, store, new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.FatalFirstInstallFailure));
+            Assert.That(store.SaveCallCount, Is.Zero);
+            Assert.That(CardContentData.TryGetJson(out _), Is.False);
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_MalformedUpdateReloadsOldCatalogAndData()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success(OldJson));
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success("not json"));
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success(OldJson));
+
+            CardContentResult result = await Coordinator(
+                backend,
+                new FakeActiveContentStore { Active = Version("v1") },
+                new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(), null, CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.ReadyWithOldVersion));
+            Assert.That(CardContentData.TryGetJson(out string active), Is.True);
+            Assert.That(active, Is.EqualTo(OldJson));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task EnsureReadyAsync_FailedOldPairRestoreIsRetryableAndNeverReady(
+            bool catalogRestoreFails)
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success(OldJson));
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success("not json"));
+            backend.EnqueueLoadActiveCatalog(catalogRestoreFails
+                ? Failure(CardContentBackendStatus.CatalogFailure)
+                : CardContentBackendResult.Success());
+            if (!catalogRestoreFails)
+            {
+                backend.EnqueueCardData(CardContentBackendResult<string>.Failure(
+                    CardContentBackendStatus.CatalogFailure,
+                    "old data failed"));
+            }
+            var progress = new List<CardContentProgress>();
+
+            CardContentResult result = await Coordinator(
+                backend,
+                new FakeActiveContentStore { Active = Version("v1") },
+                new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(),
+                    new CollectingProgress<CardContentProgress>(progress),
+                    CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+            Assert.That(progress.Any(value =>
+                value.State == CardContentState.Ready ||
+                value.State == CardContentState.ReadyWithOldVersion), Is.False);
+            Assert.That(CardContentData.TryGetJson(out _), Is.False);
+        }
+
+        [Test]
+        public async Task EnsureReadyAsync_CancelledNewDataRestoresOldPairButRemainsRetryable()
+        {
+            var backend = new FakeCardContentBackend();
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success(OldJson));
+            backend.EnqueueManifest(CardContentBackendResult<CardContentManifest>.Success(Manifest("v2")));
+            backend.EnqueueActivate(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Failure(
+                CardContentBackendStatus.Cancelled,
+                "cancelled"));
+            backend.EnqueueLoadActiveCatalog(CardContentBackendResult.Success());
+            backend.EnqueueCardData(CardContentBackendResult<string>.Success(OldJson));
+            var store = new FakeActiveContentStore { Active = Version("v1") };
+            var progress = new List<CardContentProgress>();
+
+            CardContentResult result = await Coordinator(
+                backend, store, new FakeRuntimeEnvironment()).EnsureReadyAsync(
+                    new CardContentRequest(),
+                    new CollectingProgress<CardContentProgress>(progress),
+                    CancellationToken.None);
+
+            Assert.That(result.State, Is.EqualTo(CardContentState.RetryableFailure));
+            Assert.That(store.SaveCallCount, Is.Zero);
+            Assert.That(progress.Any(value =>
+                value.State == CardContentState.Ready ||
+                value.State == CardContentState.ReadyWithOldVersion), Is.False);
+            Assert.That(CardContentData.TryGetJson(out string active), Is.True);
+            Assert.That(active, Is.EqualTo(OldJson));
+        }
+
         [TestCaseSource(nameof(StartupCases))]
         public async Task EnsureReadyAsync_follows_the_installation_state_table(StartupCase scenario)
         {
@@ -759,6 +930,7 @@ namespace FYP.CardContent.Tests.EditMode
         {
             public bool CancellationObserved { get; private set; }
             public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<CardContentBackendResult<string>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
             {
                 var source = new TaskCompletionSource<CardContentBackendResult<CardContentManifest>>();
@@ -781,6 +953,7 @@ namespace FYP.CardContent.Tests.EditMode
             public int DisposeCallCount { get; private set; }
             public OverlapBackend(CardContentManifest manifest) { this.manifest = manifest; }
             public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<CardContentBackendResult<string>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
             {
                 FetchCallCount++;

@@ -9,6 +9,12 @@ namespace FYP.CardContent.Tests.PlayMode
 {
     public sealed class CardContentRuntimeOwnerTests
     {
+        [SetUp]
+        public void SetUp() => CardContentData.Clear();
+
+        [TearDown]
+        public void TearDown() => CardContentData.Clear();
+
         [UnityTest]
         public IEnumerator Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown()
         {
@@ -88,6 +94,22 @@ namespace FYP.CardContent.Tests.PlayMode
             Assert.That(backend.DisposeCallCount, Is.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator Destroying_owner_clears_active_card_data()
+        {
+            CardContentData.SetValidated(
+                "[{\"CardId\":\"TEST/OWNER-001C\",\"ImageUrl\":\"-\"}]");
+            var backend = new TrackingBackend();
+            CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
+                () => new CardContentRuntimeDependencies(
+                    backend, CreateCoordinator(backend)));
+
+            UnityEngine.Object.Destroy(owner.gameObject);
+            yield return null;
+
+            Assert.That(CardContentData.TryGetJson(out _), Is.False);
+        }
+
         private static CardContentCoordinator CreateCoordinator(
             ICardContentBackend backend)
         {
@@ -104,6 +126,9 @@ namespace FYP.CardContent.Tests.PlayMode
             public System.Threading.Tasks.Task<CardContentBackendResult>
                 LoadActiveCatalogAsync(ActiveContentVersion value,
                     System.Threading.CancellationToken token) =>
+                    throw new NotSupportedException();
+            public System.Threading.Tasks.Task<CardContentBackendResult<string>>
+                LoadCardDataAsync(System.Threading.CancellationToken token) =>
                     throw new NotSupportedException();
             public System.Threading.Tasks.Task<CardContentBackendResult<CardContentManifest>>
                 FetchManifestAsync(Uri value,

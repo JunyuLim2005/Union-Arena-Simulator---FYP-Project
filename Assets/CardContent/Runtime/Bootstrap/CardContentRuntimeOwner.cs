@@ -90,6 +90,7 @@ namespace FYP.CardContent
         {
             if (instance == this)
                 instance = null;
+            CardContentData.Clear();
             backend?.Dispose();
             backend = null;
             Coordinator = null;

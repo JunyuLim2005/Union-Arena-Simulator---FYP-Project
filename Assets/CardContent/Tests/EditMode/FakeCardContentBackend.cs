@@ -11,6 +11,7 @@ namespace FYP.CardContent.Tests.EditMode
         private readonly Queue<CardContentBackendResult<CardContentManifest>> manifestResults = new Queue<CardContentBackendResult<CardContentManifest>>();
         private readonly Queue<StageOutcome> stageResults = new Queue<StageOutcome>();
         private readonly Queue<CardContentBackendResult> activateResults = new Queue<CardContentBackendResult>();
+        private readonly Queue<CardContentBackendResult<string>> dataResults = new Queue<CardContentBackendResult<string>>();
         private readonly Dictionary<string, bool> cachedByName = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         public int FetchManifestCallCount { get; private set; }
@@ -42,6 +43,11 @@ namespace FYP.CardContent.Tests.EditMode
             activateResults.Enqueue(result);
         }
 
+        public void EnqueueCardData(CardContentBackendResult<string> result)
+        {
+            dataResults.Enqueue(result);
+        }
+
         public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken)
         {
             return Task.FromResult(loadResults.Dequeue());
@@ -51,6 +57,15 @@ namespace FYP.CardContent.Tests.EditMode
         {
             FetchManifestCallCount++;
             return Task.FromResult(manifestResults.Dequeue());
+        }
+
+        public Task<CardContentBackendResult<string>> LoadCardDataAsync(
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(dataResults.Count == 0
+                ? CardContentBackendResult<string>.Success(
+                    "[{\"CardId\":\"TEST/DEFAULT-001C\",\"ImageUrl\":\"images/TEST_DEFAULT-001C\"}]")
+                : dataResults.Dequeue());
         }
 
         public bool IsBundleCached(CardBundleRecord record)

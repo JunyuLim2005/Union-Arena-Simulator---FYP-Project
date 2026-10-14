@@ -799,7 +799,8 @@ def _preflight_publish(tag, command_runner):
     )
     if status.stdout.strip() and receipt is None:
         raise RuntimeError(
-            "Unrecognized controlled card-content changes are present."
+            "Unrecognized controlled card-content changes are present:\n"
+            + status.stdout.strip()
         )
     if receipt is not None:
         _verify_receipt(receipt)

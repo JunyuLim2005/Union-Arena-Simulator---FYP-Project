@@ -858,9 +858,13 @@ class PublishPipelineTests(unittest.TestCase):
             self._result(stdout=" M Assets/Resources/UA-Cards/ua_cards_cloud.json\n"),
         ])
 
-        with self.assertRaisesRegex(RuntimeError, "controlled"):
+        with self.assertRaisesRegex(RuntimeError, "controlled") as caught:
             self._run(runner)
 
+        self.assertIn(
+            "Assets/Resources/UA-Cards/ua_cards_cloud.json",
+            str(caught.exception),
+        )
         status_arguments = runner.calls[-1][0]
         self.assertIn("Assets/AddressableAssetsData", status_arguments)
         self.assertNotIn(".", status_arguments)

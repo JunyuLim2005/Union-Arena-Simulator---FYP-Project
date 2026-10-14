@@ -56,8 +56,21 @@ namespace FYP.CardContent.Editor
                     () =>
                     {
                         CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
-                        BuildPlatform(settings, tag, BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "WindowsPlayer", stagingRoot);
-                        BuildPlatform(settings, tag, BuildTarget.Android, BuildTargetGroup.Android, "Android", stagingRoot);
+                        RunPlatformBuilds(
+                            () => BuildPlatform(
+                                settings,
+                                tag,
+                                BuildTarget.StandaloneWindows64,
+                                BuildTargetGroup.Standalone,
+                                "WindowsPlayer",
+                                stagingRoot),
+                            () => BuildPlatform(
+                                settings,
+                                tag,
+                                BuildTarget.Android,
+                                BuildTargetGroup.Android,
+                                "Android",
+                                stagingRoot));
                         PublishStagingAtomically(stagingRoot, publishRoot);
                         Debug.Log("Card content release payload is ready: " + publishRoot);
                     });
@@ -104,6 +117,23 @@ namespace FYP.CardContent.Editor
             {
                 settings.BuildRemoteCatalog = originalBuildRemoteCatalog;
             }
+        }
+
+        private static void RunPlatformBuild(string phase, string platform, Action build)
+        {
+            Debug.Log(
+                "[CardContentProgress] [" + phase + "] Building " +
+                platform + " Addressables...");
+            build();
+            Debug.Log(
+                "[CardContentProgress] [" + phase + "] " +
+                platform + " Addressables build complete.");
+        }
+
+        private static void RunPlatformBuilds(Action windowsBuild, Action androidBuild)
+        {
+            RunPlatformBuild("4/7", "Windows", windowsBuild);
+            RunPlatformBuild("5/7", "Android", androidBuild);
         }
 
         private static void ValidateJsonCatalogConfiguration(

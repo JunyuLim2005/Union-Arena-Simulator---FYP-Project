@@ -7,6 +7,8 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace FYP.CardContent.Tests.EditMode
 {
@@ -277,6 +279,62 @@ namespace FYP.CardContent.Tests.EditMode
 
             Assert.That(calls, Is.EqualTo(new[] { "validate", "build" }));
             Assert.That(settings.BuildRemoteCatalog, Is.False);
+        }
+
+        [Test]
+        public void RunPlatformBuilds_LogsAndRunsWindowsBeforeAndroid()
+        {
+            MethodInfo run = typeof(CardContentPublisher).GetMethod(
+                "RunPlatformBuilds",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            var calls = new List<string>();
+
+            Assert.That(run, Is.Not.Null);
+            LogAssert.Expect(
+                LogType.Log,
+                "[CardContentProgress] [4/7] Building Windows Addressables...");
+            LogAssert.Expect(
+                LogType.Log,
+                "[CardContentProgress] [4/7] Windows Addressables build complete.");
+            LogAssert.Expect(
+                LogType.Log,
+                "[CardContentProgress] [5/7] Building Android Addressables...");
+            LogAssert.Expect(
+                LogType.Log,
+                "[CardContentProgress] [5/7] Android Addressables build complete.");
+            run.Invoke(null, new object[]
+            {
+                new Action(() => calls.Add("Windows")),
+                new Action(() => calls.Add("Android"))
+            });
+
+            Assert.That(calls, Is.EqualTo(new[] { "Windows", "Android" }));
+        }
+
+        [Test]
+        public void RunPlatformBuilds_WhenWindowsFails_DoesNotRunAndroid()
+        {
+            MethodInfo run = typeof(CardContentPublisher).GetMethod(
+                "RunPlatformBuilds",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            bool androidRan = false;
+
+            Assert.That(run, Is.Not.Null);
+            LogAssert.Expect(
+                LogType.Log,
+                "[CardContentProgress] [4/7] Building Windows Addressables...");
+            TargetInvocationException exception =
+                Assert.Throws<TargetInvocationException>(() => run.Invoke(
+                    null,
+                    new object[]
+                    {
+                        new Action(() => throw new InvalidOperationException("Windows failed")),
+                        new Action(() => androidRan = true)
+                    }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Is.EqualTo("Windows failed"));
+            Assert.That(androidRan, Is.False);
         }
 
         [Test]

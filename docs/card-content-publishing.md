@@ -33,6 +33,20 @@ gh authentication + immutable-tag preflight
   -> immutable GitHub Release
 ```
 
+### Live progress and cancellation
+
+Options 4 and 5 print seven numbered phases. The crawler streams its current
+series and every-ten-card count using forced UTF-8 output. Image downloads show
+their completed count. Unity prints Windows and Android progress markers plus
+a periodic heartbeat; its full output remains in
+`Logs/card-content-<tag>.log`. Validation and publication output is streamed
+directly.
+
+`Ctrl+C` stops the active child. Before source synchronization succeeds, the
+formal catalogs and canonical images remain unchanged and the unpublished tag
+can be reused. After a receipt exists, rerun the same tag only when the receipt
+hash checks pass.
+
 Option 4 downloads only new cards, changed image URLs, and missing/invalid local images. Option 5 downloads and hashes every current card image before publishing; byte-identical images are not replaced. Neither mode deletes an older card or image merely because one crawl omitted it.
 
 The source transaction replaces `ua_cards_cloud.json`, `ua_cards_unity.json`, the RemoteContent data mirror, and changed images as one rollback-safe unit. The cloud/unity catalogs must remain identity-aligned, and the RemoteContent mirror must be byte-identical to the Unity catalog before Unity is allowed to build.

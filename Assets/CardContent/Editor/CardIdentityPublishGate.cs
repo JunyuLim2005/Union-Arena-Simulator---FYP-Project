@@ -20,12 +20,21 @@ namespace FYP.CardContent.Editor
                 root, "Assets", "Resources", "UA-Cards", "ua_cards_cloud.json");
             string unity = Path.Combine(
                 root, "Assets", "Resources", "UA-Cards", "ua_cards_unity.json");
+            string mirror = Path.Combine(
+                root,
+                "Assets",
+                "RemoteContent",
+                "UA-Cards",
+                "data",
+                "ua_cards_unity.json");
             string resolutions = Path.Combine(
                 root,
                 "Assets",
                 "CardContent",
                 "Editor",
                 "card-identity-resolutions.json");
+
+            CardContentGroupConfigurator.ValidateDataMirror(unity, mirror);
 
             var startInfo = new ProcessStartInfo
             {

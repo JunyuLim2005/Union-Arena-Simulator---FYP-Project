@@ -48,6 +48,17 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(CardContentNaming.GetGroupName("UA44BT"), Is.EqualTo("cards-ua44bt"));
         }
 
+        [Test]
+        public void DataNaming_UsesOneFixedRemoteContract()
+        {
+            Assert.That(
+                CardContentNaming.DataSourcePath,
+                Is.EqualTo("Assets/RemoteContent/UA-Cards/data/ua_cards_unity.json"));
+            Assert.That(CardContentNaming.DataAddress, Is.EqualTo("data/ua_cards_unity"));
+            Assert.That(CardContentNaming.DataGroup, Is.EqualTo("cards-data"));
+            Assert.That(CardContentNaming.DataLabel, Is.EqualTo("ua-card-data"));
+        }
+
         [TestCase("Assets/Resources/UA-Cards/images/UA44BT_EVA-1-001C.png", true)]
         [TestCase("Assets/Resources/UA-Cards/sleeve/default.png", true)]
         [TestCase("Assets/RemoteContent/UA-Cards/images/UA44BT_EVA-1-001C.png", true)]
@@ -64,6 +75,7 @@ namespace FYP.CardContent.Tests.EditMode
         private const string TempRoot = "Assets/__CardContentGroupConfiguratorTests";
         private const string SourceRoot = TempRoot + "/images";
         private const string JsonPath = TempRoot + "/cards.json";
+        private const string DataPath = TempRoot + "/ua_cards_unity.json";
 
         private AddressableAssetSettings settings;
 
@@ -74,9 +86,10 @@ namespace FYP.CardContent.Tests.EditMode
             WritePng(SourceRoot + "/UA44BT_EVA-1-001C.png");
             WritePng(SourceRoot + "/UA44BT_EVA-1-002C.png");
             WritePng(SourceRoot + "/UAPR_EVA-1-001.png");
-            File.WriteAllText(
-                JsonPath,
-                "{\"cards\":[{\"ImageUrl\":\"images/UA44BT_EVA-1-001C\"},{\"ImageUrl\":\"images/UAPR_EVA-1-001\"}]}");
+            string json =
+                "{\"cards\":[{\"ImageUrl\":\"images/UA44BT_EVA-1-001C\"},{\"ImageUrl\":\"images/UAPR_EVA-1-001\"}]}";
+            File.WriteAllText(JsonPath, json);
+            File.WriteAllText(DataPath, json);
             AssetDatabase.Refresh();
             settings = AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
         }
@@ -91,7 +104,7 @@ namespace FYP.CardContent.Tests.EditMode
         [Test]
         public void Configure_IsIdempotentAndCreatesStableEntries()
         {
-            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath);
+            Configure();
             var firstGroups = CardGroups().ToArray();
             int firstEntryCount = firstGroups.Sum(group => group.entries.Count);
             int firstLabelCount = settings.GetLabels().Count;
@@ -102,7 +115,7 @@ namespace FYP.CardContent.Tests.EditMode
                 .ToArray();
             Dictionary<string, byte[]> firstSerializedAssets = SnapshotSerializedAssets();
 
-            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath);
+            Configure();
             var secondGroups = CardGroups().ToArray();
             string[] secondAddresses = secondGroups
                 .SelectMany(group => group.entries)
@@ -132,7 +145,7 @@ namespace FYP.CardContent.Tests.EditMode
         [Test]
         public void Configure_UsesPackTogetherAndRemotePaths()
         {
-            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath);
+            Configure();
 
             foreach (AddressableAssetGroup group in CardGroups())
             {
@@ -215,7 +228,7 @@ namespace FYP.CardContent.Tests.EditMode
             int labelCount = settings.GetLabels().Count;
 
             Assert.That(
-                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                () => Configure(),
                 Throws.InvalidOperationException.With.Message.Contains("images/NOT_PRESENT"));
             AssetDatabase.SaveAssets();
 
@@ -228,7 +241,11 @@ namespace FYP.CardContent.Tests.EditMode
         public void Configure_AllowsSourceRootToBeAbsentBeforeMigration()
         {
             Assert.That(
-                () => CardContentGroupConfigurator.Configure(settings, TempRoot + "/not-yet-migrated", JsonPath),
+                () => CardContentGroupConfigurator.Configure(
+                    settings,
+                    TempRoot + "/not-yet-migrated",
+                    JsonPath,
+                    DataPath),
                 Throws.Nothing);
         }
 
@@ -241,7 +258,7 @@ namespace FYP.CardContent.Tests.EditMode
             File.WriteAllText(JsonPath, "{\"ImageUrl\":\"images/UAPB_EVA-AP01\"}");
             AssetDatabase.Refresh();
 
-            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath);
+            Configure();
 
             string guid = AssetDatabase.AssetPathToGUID(nestedPath);
             AddressableAssetEntry entry = settings.FindAssetEntry(guid);
@@ -260,7 +277,7 @@ namespace FYP.CardContent.Tests.EditMode
             Dictionary<string, byte[]> before = SnapshotSerializedAssets();
 
             Assert.That(
-                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                () => Configure(),
                 Throws.InvalidOperationException.With.Message.Contains("images/UA44BT_EVA-1-001C"));
             AssetDatabase.SaveAssets();
 
@@ -289,7 +306,7 @@ namespace FYP.CardContent.Tests.EditMode
             Dictionary<string, byte[]> before = SnapshotSerializedAssets();
 
             Assert.That(
-                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                () => Configure(),
                 Throws.InvalidOperationException.With.Message.Contains("images/UA44BT_EVA-1-001C"));
             AssetDatabase.SaveAssets();
 
@@ -306,8 +323,57 @@ namespace FYP.CardContent.Tests.EditMode
             Dictionary<string, byte[]> before = SnapshotSerializedAssets();
 
             Assert.That(
-                () => CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath),
+                () => Configure(),
                 Throws.InvalidOperationException.With.Message.Contains(variableName));
+            AssetDatabase.SaveAssets();
+
+            AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
+        }
+
+        [Test]
+        public void Configure_CreatesFixedRemoteDataEntryIdempotently()
+        {
+            Configure();
+            AddressableAssetGroup group = settings.FindGroup(CardContentNaming.DataGroup);
+            Assert.That(group, Is.Not.Null);
+            BundledAssetGroupSchema schema = group.GetSchema<BundledAssetGroupSchema>();
+            Assert.That(schema, Is.Not.Null);
+            Assert.That(schema.BundleMode,
+                Is.EqualTo(BundledAssetGroupSchema.BundlePackingMode.PackTogether));
+            Assert.That(schema.BuildPath.GetName(settings),
+                Is.EqualTo(AddressableAssetSettings.kRemoteBuildPath));
+            Assert.That(schema.LoadPath.GetName(settings),
+                Is.EqualTo(AddressableAssetSettings.kRemoteLoadPath));
+
+            AddressableAssetEntry entry = settings.FindAssetEntry(
+                AssetDatabase.AssetPathToGUID(DataPath));
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(entry.parentGroup, Is.SameAs(group));
+            Assert.That(entry.address, Is.EqualTo(CardContentNaming.DataAddress));
+            Assert.That(entry.labels, Is.EquivalentTo(new[] { CardContentNaming.DataLabel }));
+            Dictionary<string, byte[]> first = SnapshotSerializedAssets();
+
+            Configure();
+            AssetDatabase.SaveAssets();
+
+            AssertSerializedAssetsEqual(first, SnapshotSerializedAssets());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Configure_RejectsMissingOrDifferentMirrorBeforeMutation(bool writeDifferent)
+        {
+            if (writeDifferent)
+                File.WriteAllText(DataPath, "[{\"CardId\":\"different\"}]");
+            else
+                File.Delete(DataPath);
+            AssetDatabase.Refresh();
+            Dictionary<string, byte[]> before = SnapshotSerializedAssets();
+
+            Assert.That(
+                () => Configure(false),
+                Throws.InvalidOperationException.With.Message.Contains(
+                    "Remote card data mirror"));
             AssetDatabase.SaveAssets();
 
             AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
@@ -316,8 +382,29 @@ namespace FYP.CardContent.Tests.EditMode
         private System.Collections.Generic.IEnumerable<AddressableAssetGroup> CardGroups()
         {
             return settings.groups
-                .Where(group => group != null && group.Name.StartsWith("cards-", StringComparison.Ordinal))
+                .Where(group =>
+                    group != null &&
+                    group.Name.StartsWith("cards-", StringComparison.Ordinal) &&
+                    group.Name != CardContentNaming.DataGroup)
                 .OrderBy(group => group.Name, StringComparer.Ordinal);
+        }
+
+        private void Configure(bool synchronizeMirror = true)
+        {
+            if (synchronizeMirror)
+            {
+                File.Copy(JsonPath, DataPath, true);
+                AssetDatabase.ImportAsset(
+                    DataPath,
+                    ImportAssetOptions.ForceSynchronousImport |
+                    ImportAssetOptions.ForceUpdate);
+            }
+
+            CardContentGroupConfigurator.Configure(
+                settings,
+                SourceRoot,
+                JsonPath,
+                DataPath);
         }
 
         private static void WritePng(string assetPath)

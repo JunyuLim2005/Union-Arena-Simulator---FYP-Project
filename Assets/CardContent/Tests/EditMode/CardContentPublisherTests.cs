@@ -186,6 +186,49 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(settings.BuildRemoteCatalog, Is.False);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ValidateProductionCatalogs_RejectsMissingOrDifferentMirrorBeforePython(
+            bool writeDifferent)
+        {
+            string projectRoot = Path.GetFullPath(TempRoot);
+            string resources = Path.Combine(
+                projectRoot,
+                "Assets",
+                "Resources",
+                "UA-Cards");
+            string remote = Path.Combine(
+                projectRoot,
+                "Assets",
+                "RemoteContent",
+                "UA-Cards",
+                "data");
+            Directory.CreateDirectory(resources);
+            Directory.CreateDirectory(remote);
+            File.WriteAllText(
+                Path.Combine(resources, "ua_cards_unity.json"),
+                "[{\"CardId\":\"UA01BT/TST-1-001C\"}]");
+            if (writeDifferent)
+            {
+                File.WriteAllText(
+                    Path.Combine(remote, "ua_cards_unity.json"),
+                    "[{\"CardId\":\"different\"}]");
+            }
+
+            Type gate = typeof(CardContentPublisher).Assembly.GetType(
+                "FYP.CardContent.Editor.CardIdentityPublishGate");
+            MethodInfo validate = gate?.GetMethod(
+                "ValidateProductionCatalogs",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(validate, Is.Not.Null);
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => validate.Invoke(null, new object[] { projectRoot }));
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(
+                exception.InnerException.Message,
+                Does.Contain("Remote card data mirror"));
+        }
+
         [Test]
         public void BuildAll_ValidatesCardDataBeforeConfiguringAndBuilding()
         {

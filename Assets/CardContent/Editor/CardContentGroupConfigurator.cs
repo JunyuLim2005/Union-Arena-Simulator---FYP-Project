@@ -64,11 +64,21 @@ namespace FYP.CardContent.Editor
 
         public static void Configure(AddressableAssetSettings settings, string sourceRoot, string jsonPath)
         {
+            Configure(settings, sourceRoot, jsonPath, CardContentNaming.DataSourcePath);
+        }
+
+        public static void Configure(
+            AddressableAssetSettings settings,
+            string sourceRoot,
+            string jsonPath,
+            string dataPath)
+        {
             if (settings == null)
             {
                 throw new ArgumentNullException(nameof(settings));
             }
 
+            ValidateDataMirror(jsonPath, dataPath);
             if (!Directory.Exists(sourceRoot))
             {
                 Debug.LogWarning($"Card image source root does not exist yet: {sourceRoot}");
@@ -76,6 +86,7 @@ namespace FYP.CardContent.Editor
             }
 
             PlannedAsset[] plan = BuildAndValidatePlan(settings, sourceRoot, jsonPath);
+            string dataGuid = ValidateDataEntry(settings, dataPath);
             settings.AddLabel(CardContentNaming.Label, false);
             foreach (IGrouping<string, PlannedAsset> prefixGroup in plan
                          .GroupBy(asset => asset.Prefix, StringComparer.Ordinal)
@@ -96,7 +107,39 @@ namespace FYP.CardContent.Editor
                 }
             }
 
+            ConfigureDataEntry(settings, dataGuid);
             AssetDatabase.SaveAssets();
+        }
+
+        internal static void ValidateDataMirror(string jsonPath, string dataPath)
+        {
+            if (!File.Exists(jsonPath))
+            {
+                throw new InvalidOperationException(
+                    "Remote card data mirror validation requires the Unity card JSON: " +
+                    jsonPath);
+            }
+
+            if (!File.Exists(dataPath))
+            {
+                throw new InvalidOperationException(
+                    "Remote card data mirror is missing: " + dataPath);
+            }
+
+            byte[] sourceBytes = File.ReadAllBytes(jsonPath);
+            byte[] mirrorBytes = File.ReadAllBytes(dataPath);
+            if (!sourceBytes.SequenceEqual(mirrorBytes))
+            {
+                throw new InvalidOperationException(
+                    "Remote card data mirror does not exactly match the Unity card JSON.");
+            }
+
+            JToken root = JToken.Parse(File.ReadAllText(jsonPath));
+            if (root is JArray array && array.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "Remote card data mirror cannot contain an empty card array.");
+            }
         }
 
         private static PlannedAsset[] BuildAndValidatePlan(
@@ -198,6 +241,66 @@ namespace FYP.CardContent.Editor
                 false,
                 null,
                 typeof(BundledAssetGroupSchema));
+        }
+
+        private static string ValidateDataEntry(
+            AddressableAssetSettings settings,
+            string dataPath)
+        {
+            string guid = AssetDatabase.AssetPathToGUID(dataPath);
+            if (string.IsNullOrEmpty(guid))
+            {
+                throw new InvalidOperationException(
+                    "Remote card data mirror has no AssetDatabase GUID: " + dataPath);
+            }
+
+            AddressableAssetEntry conflict = settings.groups
+                .Where(group => group != null)
+                .SelectMany(group => group.entries)
+                .FirstOrDefault(entry =>
+                    string.Equals(
+                        entry.address,
+                        CardContentNaming.DataAddress,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(entry.guid, guid, StringComparison.OrdinalIgnoreCase));
+            if (conflict != null)
+            {
+                throw new InvalidOperationException(
+                    "Card data address " + CardContentNaming.DataAddress +
+                    " is already assigned to GUID " + conflict.guid + ".");
+            }
+
+            return guid;
+        }
+
+        private static void ConfigureDataEntry(
+            AddressableAssetSettings settings,
+            string dataGuid)
+        {
+            settings.AddLabel(CardContentNaming.DataLabel, false);
+            AddressableAssetGroup group = settings.FindGroup(CardContentNaming.DataGroup) ??
+                                          settings.CreateGroup(
+                                              CardContentNaming.DataGroup,
+                                              false,
+                                              false,
+                                              false,
+                                              null,
+                                              typeof(BundledAssetGroupSchema));
+            ConfigureRemoteSchema(settings, group);
+            AddressableAssetEntry entry = settings.CreateOrMoveEntry(
+                dataGuid,
+                group,
+                false,
+                false);
+            if (!string.Equals(
+                    entry.address,
+                    CardContentNaming.DataAddress,
+                    StringComparison.Ordinal))
+            {
+                entry.address = CardContentNaming.DataAddress;
+            }
+
+            entry.SetLabel(CardContentNaming.DataLabel, true, true, false);
         }
 
         private static void ConfigureRemoteSchema(AddressableAssetSettings settings, AddressableAssetGroup group)

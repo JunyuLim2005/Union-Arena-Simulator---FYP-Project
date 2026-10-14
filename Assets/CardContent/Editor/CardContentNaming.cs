@@ -8,6 +8,11 @@ namespace FYP.CardContent.Editor
         public const string SourceRoot = "Assets/RemoteContent/UA-Cards/images";
         public const string LegacySourceRoot = "Assets/Resources/UA-Cards";
         public const string Label = "ua-card-images";
+        public const string DataSourcePath =
+            "Assets/RemoteContent/UA-Cards/data/ua_cards_unity.json";
+        public const string DataAddress = "data/ua_cards_unity";
+        public const string DataGroup = "cards-data";
+        public const string DataLabel = "ua-card-data";
 
         public static string GetPrefix(string fileName)
         {

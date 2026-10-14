@@ -15,6 +15,9 @@ namespace FYP.CardContent.Tests.PlayMode
         private readonly List<UnityEngine.Object> createdObjects =
             new List<UnityEngine.Object>();
 
+        [SetUp]
+        public void SetUp() => CardContentData.Clear();
+
         [TearDown]
         public void TearDown()
         {
@@ -27,6 +30,38 @@ namespace FYP.CardContent.Tests.PlayMode
             }
 
             createdObjects.Clear();
+            CardContentData.Clear();
+        }
+
+        [Test]
+        public void Ua_card_database_prefers_active_remote_metadata_and_effect_text()
+        {
+            const string cardId = "UA99BT/NEW-1-001C";
+            const string remoteJson =
+                "[{\"CardId\":\"" + cardId + "\",\"Name\":\"Remote Card\"," +
+                "\"ImageUrl\":\"images/UA99BT_NEW-1-001C\"," +
+                "\"EffectText1\":\"Remote effect text\"," +
+                "\"TriggerEffect\":\"Draw\"}]";
+            CardContentData.SetValidated(remoteJson);
+
+            object card = CreateDatabaseAndGetCard(cardId);
+
+            Assert.That(card, Is.Not.Null);
+            Type cardType = card.GetType();
+            Assert.That(cardType.GetField("EffectText1").GetValue(card),
+                Is.EqualTo("Remote effect text"));
+            Assert.That(cardType.GetField("TriggerEffect").GetValue(card),
+                Is.EqualTo("Draw"));
+        }
+
+        [Test]
+        public void Ua_card_database_falls_back_to_resources_without_active_data()
+        {
+            CardContentData.Clear();
+
+            object card = CreateDatabaseAndGetCard("EX01BT/HTR-1-030C★");
+
+            Assert.That(card, Is.Not.Null);
         }
 
         [TestCase("UACardUI", "SetupCard", "CardArtImage", 2)]
@@ -103,6 +138,18 @@ namespace FYP.CardContent.Tests.PlayMode
             Assert.That(type, Is.Not.Null,
                 "Expected runtime type in Assembly-CSharp: " + typeName);
             return type;
+        }
+
+        private object CreateDatabaseAndGetCard(string cardId)
+        {
+            Type databaseType = RequireAssemblyCSharpType("UACardDatabase");
+            GameObject host = Track(new GameObject("ua-card-database-test"));
+            Component database = host.AddComponent(databaseType);
+            MethodInfo getCardData = databaseType.GetMethod(
+                "GetCardData",
+                BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(getCardData, Is.Not.Null);
+            return getCardData.Invoke(database, new object[] { cardId });
         }
 
         private T Track<T>(T created) where T : UnityEngine.Object

@@ -2,6 +2,7 @@
 using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.Linq;
+using FYP.CardContent;
 
 public class UACardDatabase : BaseCardDatabase<UACardTemplate>
 {
@@ -15,7 +16,7 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
         if (Instance == null)
         {
             Instance = this;
-            LoadDataFromResources();
+            LoadData();
         }
         else
         {
@@ -29,8 +30,14 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
             Instance = null;
     }
 
-    private void LoadDataFromResources()
+    private void LoadData()
     {
+        if (CardContentData.TryGetJson(out string remoteJson))
+        {
+            ParseData(remoteJson);
+            return;
+        }
+
         TextAsset jsonAsset = Resources.Load<TextAsset>("UA-Cards/ua_cards_unity");
         if (jsonAsset != null) ParseData(jsonAsset.text);
         else Debug.LogError("[Union Arena] 找不到 JSON 文件！");

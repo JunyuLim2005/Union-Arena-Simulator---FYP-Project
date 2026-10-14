@@ -13,7 +13,6 @@ from bs4 import BeautifulSoup
 
 BASE_URL = "https://www.unionarena-tcg.com/jp/cardlist/"
 SEARCH_URL = urljoin(BASE_URL, "index.php?search=true")
-START_TITLE = "コードギアス 反逆のルルーシュ"
 
 REQUEST_TIMEOUT = 20
 REQUEST_DELAY = 1.0
@@ -74,19 +73,6 @@ def get_title_options(session):
         raise RuntimeError("作品列表为空，官网页面结构可能已经改变。")
 
     return title_options
-
-
-def find_start_index(title_options):
-    for index, title in enumerate(title_options):
-        if START_TITLE in title["name"]:
-            return index
-
-    print(
-        f"【警告】未找到起始作品：{START_TITLE}，"
-        "将从第一个作品开始抓取。"
-    )
-
-    return 0
 
 
 def get_card_links(session, title):
@@ -549,8 +535,7 @@ def crawl_ua_cards(output_path, session=None, sleep_func=time.sleep):
             ) from error
 
         cards = []
-        start_index = find_start_index(title_options)
-        for title in title_options[start_index:]:
+        for title in title_options:
             print("\n========================================")
             print(f"【开始抓取系列】{title['name']}")
             print("========================================")

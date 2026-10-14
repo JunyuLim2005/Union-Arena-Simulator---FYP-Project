@@ -51,16 +51,19 @@ class UaCrawlerTransactionTests(unittest.TestCase):
         self.crawler = load_crawler()
         self.session = FakeSession()
         self.titles = [
+            {"value": "before", "name": "Early title"},
             {"value": "first", "name": "コードギアス 反逆のルルーシュ"},
             {"value": "second", "name": "ヱヴァンゲリヲン新劇場版"},
         ]
 
     def test_success_writes_once_after_all_titles_and_returns_sorted_cards(self):
         links = {
+            "before": ["before-detail"],
             "first": ["first-detail"],
             "second": ["second-detail"],
         }
         cards = {
+            "before-detail": {"CardId": "MM/TEST-0", "ImageUrl": "https://x/0"},
             "first-detail": {"CardId": "ZZ/TEST-2", "ImageUrl": "https://x/2"},
             "second-detail": {"CardId": "AA/TEST-1", "ImageUrl": "https://x/1"},
         }
@@ -76,7 +79,7 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                     self.crawler,
                     "get_card_links",
                     side_effect=lambda session, title: links[title["value"]],
-                ),
+                ) as get_links,
                 mock.patch.object(
                     self.crawler,
                     "request_soup",
@@ -102,7 +105,11 @@ class UaCrawlerTransactionTests(unittest.TestCase):
             saved = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(
                 [card["CardId"] for card in result],
-                ["AA/TEST-1", "ZZ/TEST-2"],
+                ["AA/TEST-1", "MM/TEST-0", "ZZ/TEST-2"],
+            )
+            self.assertEqual(
+                [call.args[1]["value"] for call in get_links.call_args_list],
+                ["before", "first", "second"],
             )
             self.assertEqual(saved, result)
             self.assertEqual(save_cards.call_count, 1)
@@ -183,11 +190,12 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                     if stage == "interrupt":
                         context = self.assertRaises(KeyboardInterrupt)
                     else:
+                        first_title = self.titles[0]["value"]
                         expected = {
                             "title-list": "title-list failed",
-                            "card-list": "first.*card-list failed",
-                            "detail": "first.*detail-url.*detail failed",
-                            "parse": "first.*detail-url.*could not be parsed",
+                            "card-list": f"{first_title}.*card-list failed",
+                            "detail": f"{first_title}.*detail-url.*detail failed",
+                            "parse": f"{first_title}.*detail-url.*could not be parsed",
                         }[stage]
                         context = self.assertRaisesRegex(RuntimeError, expected)
                     with context:

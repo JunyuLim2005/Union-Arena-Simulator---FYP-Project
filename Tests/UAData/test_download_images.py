@@ -750,6 +750,19 @@ class PublishPipelineTests(unittest.TestCase):
                 kinds.append("publish")
         return kinds
 
+    def test_external_commands_decode_utf8_without_locale_dependent_failures(self):
+        runner = RecordingRunner([self._result(stdout="✓ authenticated")])
+
+        result = self.downloader._run_command(
+            runner,
+            ["gh", "auth", "status"],
+            "gh auth status",
+        )
+
+        self.assertEqual(result.stdout, "✓ authenticated")
+        self.assertEqual(runner.calls[0][1]["encoding"], "utf-8")
+        self.assertEqual(runner.calls[0][1]["errors"], "replace")
+
     def test_crawler_failure_stops_before_source_build_validation_and_confirmation(self):
         runner = self._preflight(self._result(9, stderr="crawl failed"))
         confirmation = mock.Mock(return_value="PUBLISH")

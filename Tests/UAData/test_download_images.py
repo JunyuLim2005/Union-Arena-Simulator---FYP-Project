@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import importlib.util
 import sys
@@ -218,6 +219,26 @@ class FakeSession:
         self.closed = True
 
 
+class FakeImageResponse:
+    def __init__(self, content=b"\x89PNG\r\n\x1a\nimage"):
+        self.content = content
+        self.headers = {"Content-Type": "image/png"}
+
+    def raise_for_status(self):
+        return None
+
+
+class FakeImageSession(FakeSession):
+    def __init__(self, content=b"\x89PNG\r\n\x1a\nimage"):
+        super().__init__()
+        self.content = content
+        self.requested = []
+
+    def get(self, url, timeout):
+        self.requested.append((url, timeout))
+        return FakeImageResponse(self.content)
+
+
 class DownloaderFlowTests(unittest.TestCase):
     def setUp(self):
         self.downloader = load_downloader()
@@ -262,6 +283,213 @@ class DownloaderFlowTests(unittest.TestCase):
             ],
         )
         self.assertTrue(session.closed)
+
+    def test_merge_updates_crawled_records_and_retains_omitted_old_cards(self):
+        old = [
+            sample_card("UA01BT/TST-1-001C", Name="Old"),
+            sample_card("UA01BT/TST-1-002C", Name="Retained"),
+        ]
+        crawled = [
+            sample_card("UA01BT/TST-1-001C", Name="New"),
+            sample_card("UA01BT/TST-1-003C", Name="Added"),
+        ]
+
+        merged, retained = self.downloader.merge_retained_cards(crawled, old)
+
+        self.assertEqual(
+            [card["CardId"] for card in merged],
+            [
+                "UA01BT/TST-1-001C",
+                "UA01BT/TST-1-002C",
+                "UA01BT/TST-1-003C",
+            ],
+        )
+        self.assertEqual(merged[0]["Name"], "New")
+        self.assertEqual(retained, ["UA01BT/TST-1-002C"])
+        self.assertEqual(old[0]["Name"], "Old")
+
+    def test_merge_rejects_ambiguous_duplicate_full_card_ids(self):
+        duplicate = sample_card("UA01BT/TST-1-001C")
+
+        with self.assertRaises(self.downloader.CardIdentityValidationError):
+            self.downloader.merge_retained_cards(
+                [duplicate, copy.deepcopy(duplicate)],
+                [],
+            )
+
+    def test_build_catalog_pair_synchronizes_the_retained_merged_catalog(self):
+        old = [sample_card("UA01BT/TST-1-002C", Name="Retained")]
+        crawled = [sample_card("UA01BT/TST-1-001C", Name="New")]
+        with tempfile.TemporaryDirectory() as directory:
+            resolutions_path = Path(directory) / "resolutions.json"
+            resolutions_path.write_text("[]", encoding="utf-8")
+            with mock.patch.object(
+                self.downloader,
+                "synchronize_cards",
+                wraps=self.downloader.synchronize_cards,
+            ) as synchronize:
+                cloud, unity, retained = self.downloader.build_catalog_pair(
+                    crawled,
+                    resolutions_path=resolutions_path,
+                    previous_cards=old,
+                )
+
+        self.assertEqual(
+            [card["CardId"] for card in synchronize.call_args.args[0]],
+            ["UA01BT/TST-1-001C", "UA01BT/TST-1-002C"],
+        )
+        self.assertEqual([card["CardId"] for card in cloud], [card["CardId"] for card in unity])
+        self.assertEqual(retained, ["UA01BT/TST-1-002C"])
+
+    def test_incremental_and_full_image_plans_have_exact_reasons(self):
+        old = [
+            sample_card("UA01BT/TST-1-001C"),
+            sample_card("UA01BT/TST-1-003C", ImageUrl="https://example.test/old.png"),
+            sample_card("UA01BT/TST-1-004C"),
+            sample_card("UA01BT/TST-1-005C", Name="Retained"),
+        ]
+        crawled = [
+            sample_card("UA01BT/TST-1-001C"),
+            sample_card("UA01BT/TST-1-002C"),
+            sample_card("UA01BT/TST-1-003C", ImageUrl="https://example.test/new.png"),
+            sample_card("UA01BT/TST-1-004C"),
+        ]
+        merged, retained = self.downloader.merge_retained_cards(crawled, old)
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_root = Path(directory)
+            valid = b"\x89PNG\r\n\x1a\nimage"
+            for card_id in (
+                "UA01BT/TST-1-001C",
+                "UA01BT/TST-1-003C",
+                "UA01BT/TST-1-005C",
+            ):
+                (image_root / f"{self.downloader.make_safe_filename(card_id)}.png").write_bytes(valid)
+            (image_root / "UA01BT_TST-1-004C.png").write_bytes(b"invalid")
+
+            updates = self.downloader.plan_image_updates(old, merged, image_root)
+            full = self.downloader.plan_image_updates(
+                old,
+                crawled,
+                image_root,
+                full_verify=True,
+            )
+
+        self.assertEqual(
+            [(item.card_id, item.reason) for item in updates],
+            [
+                ("UA01BT/TST-1-002C", "new-card"),
+                ("UA01BT/TST-1-003C", "url-changed"),
+                ("UA01BT/TST-1-004C", "missing-or-invalid"),
+            ],
+        )
+        self.assertEqual(retained, ["UA01BT/TST-1-005C"])
+        self.assertEqual(
+            [item.card_id for item in full],
+            [card["CardId"] for card in crawled],
+        )
+
+    def test_stage_image_updates_downloads_only_to_staging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "canonical" / "card.png"
+            update = self.downloader.ImageUpdate(
+                "UA01BT/TST-1-001C",
+                "https://example.test/card.png",
+                target,
+                "new-card",
+            )
+            session = FakeImageSession()
+
+            staged = self.downloader.stage_image_updates(
+                [update],
+                root / "staging",
+                session,
+            )
+
+            self.assertFalse(target.exists())
+            self.assertEqual(len(staged), 1)
+            self.assertTrue(staged[0].staged_path.is_file())
+            self.assertEqual(
+                staged[0].sha256,
+                hashlib.sha256(session.content).hexdigest(),
+            )
+
+    def test_source_transaction_rolls_back_catalogs_mirror_and_images(self):
+        cloud = [sample_card("UA01BT/TST-1-001C")]
+        unity = copy.deepcopy(cloud)
+        unity[0]["ImageUrl"] = "images/UA01BT_TST-1-001C"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cloud_path = root / "cloud.json"
+            unity_path = root / "unity.json"
+            mirror_path = root / "remote" / "ua_cards_unity.json"
+            existing_image = root / "images" / "existing.png"
+            new_image = root / "images" / "new.png"
+            for path, content in (
+                (cloud_path, b"old cloud"),
+                (unity_path, b"old unity"),
+                (mirror_path, b"old mirror"),
+                (existing_image, b"old image"),
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            old_bytes = {
+                path: path.read_bytes()
+                for path in (cloud_path, unity_path, mirror_path, existing_image)
+            }
+
+            staged_existing = root / "stage-existing.png"
+            staged_new = root / "stage-new.png"
+            staged_existing.write_bytes(b"\x89PNG\r\n\x1a\nchanged")
+            staged_new.write_bytes(b"\x89PNG\r\n\x1a\nnew")
+            staged_images = [
+                self.downloader.StagedImage(
+                    self.downloader.ImageUpdate(
+                        "UA01BT/TST-1-001C",
+                        "https://example.test/existing.png",
+                        existing_image,
+                        "url-changed",
+                    ),
+                    staged_existing,
+                    hashlib.sha256(staged_existing.read_bytes()).hexdigest(),
+                ),
+                self.downloader.StagedImage(
+                    self.downloader.ImageUpdate(
+                        "UA01BT/TST-1-002C",
+                        "https://example.test/new.png",
+                        new_image,
+                        "new-card",
+                    ),
+                    staged_new,
+                    hashlib.sha256(staged_new.read_bytes()).hexdigest(),
+                ),
+            ]
+            real_replace = self.downloader.os.replace
+
+            def replace_then_fail_on_last_target(source, target):
+                if Path(source) == staged_new and Path(target) == new_image:
+                    raise OSError("simulated final replacement failure")
+                return real_replace(source, target)
+
+            with mock.patch.object(
+                self.downloader.os,
+                "replace",
+                side_effect=replace_then_fail_on_last_target,
+            ):
+                with self.assertRaises(OSError):
+                    self.downloader.commit_source_transaction(
+                        cloud,
+                        unity,
+                        staged_images,
+                        cloud_path=cloud_path,
+                        unity_path=unity_path,
+                        mirror_path=mirror_path,
+                    )
+
+            for path, content in old_bytes.items():
+                self.assertEqual(path.read_bytes(), content)
+            self.assertFalse(new_image.exists())
 
     def test_catalog_generation_uses_shared_atomic_pair_replacement(self):
         source_cards = [

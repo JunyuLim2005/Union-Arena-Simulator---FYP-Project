@@ -529,6 +529,34 @@ def _temporary_path(target, suffix):
     return Path(name)
 
 
+def replace_files_atomically(replacements):
+    """Replace prepared files and restore every target if one replacement fails."""
+    backups = {}
+    replaced = []
+    try:
+        for target, prepared in replacements.items():
+            target = Path(target)
+            prepared = Path(prepared)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                backup = _temporary_path(target, ".backup")
+                shutil.copyfile(target, backup)
+                backups[target] = backup
+            os.replace(prepared, target)
+            replaced.append(target)
+    except Exception:
+        for target in reversed(replaced):
+            backup = backups.get(target)
+            if backup is None:
+                target.unlink(missing_ok=True)
+            else:
+                os.replace(backup, target)
+        raise
+    finally:
+        for backup in backups.values():
+            backup.unlink(missing_ok=True)
+
+
 def replace_catalog_pair_atomically(
     cloud_cards,
     unity_cards,
@@ -543,49 +571,19 @@ def replace_catalog_pair_atomically(
     validate_catalog_pair(cloud_cards, unity_cards, [])
     cloud_temporary = _temporary_path(cloud_target, ".tmp")
     unity_temporary = _temporary_path(unity_target, ".tmp")
-    cloud_backup = None
-    unity_backup = None
-    cloud_replaced = False
-    unity_replaced = False
     try:
         cloud_temporary.write_bytes(_catalog_json_bytes(cloud_cards))
         unity_temporary.write_bytes(_catalog_json_bytes(unity_cards))
         reloaded_cloud = load_json_strict(cloud_temporary)
         reloaded_unity = load_json_strict(unity_temporary)
         validate_catalog_pair(reloaded_cloud, reloaded_unity, [])
-
-        if cloud_target.exists():
-            cloud_backup = _temporary_path(cloud_target, ".backup")
-            shutil.copyfile(cloud_target, cloud_backup)
-        if unity_target.exists():
-            unity_backup = _temporary_path(unity_target, ".backup")
-            shutil.copyfile(unity_target, unity_backup)
-
-        os.replace(cloud_temporary, cloud_target)
-        cloud_replaced = True
-        os.replace(unity_temporary, unity_target)
-        unity_replaced = True
-    except Exception:
-        if cloud_replaced:
-            if cloud_backup is None:
-                cloud_target.unlink(missing_ok=True)
-            else:
-                os.replace(cloud_backup, cloud_target)
-        if unity_replaced:
-            if unity_backup is None:
-                unity_target.unlink(missing_ok=True)
-            else:
-                os.replace(unity_backup, unity_target)
-        raise
+        replace_files_atomically({
+            cloud_target: cloud_temporary,
+            unity_target: unity_temporary,
+        })
     finally:
-        for temporary in (
-            cloud_temporary,
-            unity_temporary,
-            cloud_backup,
-            unity_backup,
-        ):
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
+        cloud_temporary.unlink(missing_ok=True)
+        unity_temporary.unlink(missing_ok=True)
 
 
 def _sha256(path):

@@ -4,15 +4,52 @@ Card content is published from the private game repository to the separate publi
 
 Card art content is published as immutable GitHub Release assets, separately from the player build. A release always contains both platform catalogs and every bundle referenced by each catalog.
 
+## One-click operator workflow
+
+Set `FYP_UNITY_EDITOR` to the Unity 6000.3.9f1 executable, authenticate the GitHub CLI independently with `gh auth login`, then run from the repository root:
+
+```powershell
+python Assets/Resources/UA-Cards/download_images.py
+```
+
+Use one of these menu commands:
+
+```text
+[4] Complete crawl, sync, build, and publish
+[5] Full image verification, then build and publish
+```
+
+Both commands perform the same guarded sequence:
+
+```text
+gh authentication + immutable-tag preflight
+  -> crawl every official title
+  -> ua_cards_cloud.json
+  -> identity synchronization and aligned ua_cards_unity.json
+  -> RemoteContent image/data source transaction
+  -> Windows + Android Addressables build
+  -> local payload validation
+  -> exact uppercase PUBLISH confirmation
+  -> immutable GitHub Release
+```
+
+Option 4 downloads only new cards, changed image URLs, and missing/invalid local images. Option 5 downloads and hashes every current card image before publishing; byte-identical images are not replaced. Neither mode deletes an older card or image merely because one crawl omitted it.
+
+The source transaction replaces `ua_cards_cloud.json`, `ua_cards_unity.json`, the RemoteContent data mirror, and changed images as one rollback-safe unit. The cloud/unity catalogs must remain identity-aligned, and the RemoteContent mirror must be byte-identical to the Unity catalog before Unity is allowed to build.
+
+After each successful phase the tool writes a local tag-scoped receipt under `CardContentPublish/.runs`. A rerun with the same unpublished tag resumes from `source-synced`, `built`, or `validated` only when all recorded source, Addressables, and payload hashes still match. A mismatch, an unknown controlled-file change, a pre-existing release, or unrecognized publish output fails closed. Cancelling at the confirmation prompt retains the validated local payload and receipt; publication occurs only for the exact text `PUBLISH`.
+
+The generated Unity catalog is packaged in the remote `cards-data` group at the fixed Addressables address `data/ua_cards_unity`. At runtime the selected catalog and its JSON are loaded and validated as one versioned pair before `Ready`. A failed update restores the prior catalog/data pair. Older releases without `cards-data` retain the `Resources/UA-Cards/ua_cards_unity` fallback. Card effect text remains descriptive data consumed by `UACardDatabase`; this workflow does not generate executable battle rules from it.
+
 ## Build the release payload
 
-Run this from the repository root after the card source images have been migrated to `Assets/RemoteContent/UA-Cards/images` (Task 10):
+The one-click workflow above is the normal path. For diagnosis, the lower-level build can still be run from the repository root after the RemoteContent image and data sources are synchronized:
 
 ```powershell
 & $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-v2026.08.20.1 -logFile Logs/card-content-build.log
 ```
 
-`BuildAll` builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It temporarily enables Addressables remote-catalog output and binds both remote-catalog paths to the configured remote profile variables, then sets the active profile's `RemoteLoadPath` to the immutable tag URL. It restores the original target, active profile, remote profile values, and remote-catalog settings even when either build fails.
+`BuildAll` first verifies the Resources and RemoteContent Unity catalogs are byte-identical, configures the `cards-data` entry plus card-image groups, and then builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It temporarily enables Addressables remote-catalog output and binds both remote-catalog paths to the configured remote profile variables, then sets the active profile's `RemoteLoadPath` to the immutable tag URL. It restores the original target, active profile, remote profile values, and remote-catalog settings even when either build fails.
 
 The payload is written atomically to:
 

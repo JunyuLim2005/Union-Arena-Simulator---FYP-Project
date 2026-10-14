@@ -41,6 +41,11 @@
 卡图数据流：
 
 ```text
+已激活的远程 Addressables catalog
+  -> data/ua_cards_unity TextAsset
+  -> CardContentData 严格验证并保存当前 JSON
+  -> UACardDatabase（旧 Release 缺少该地址时退回 Resources JSON）
+  -> 卡牌资料、效果文字和 ImageUrl
 卡牌 DefinitionId
   -> UACardDatabase 找到卡牌资料和 ImageUrl
   -> UACardDefinitionArtResolverAdapter
@@ -81,7 +86,8 @@ WindowsPlayerResolution.Apply（Scene 载入前）
   -> 已安装版本可用：加载本地 catalog
   -> 检查 GitHub latest manifest
   -> 无更新：直接 Ready
-  -> 有更新：下载缺少的 bundles -> 校验 -> 激活 catalog -> 提交 active records
+  -> 有更新：下载缺少的 bundles -> 校验 -> 激活 catalog
+  -> 载入并验证 data/ua_cards_unity；catalog/JSON 成对成功后才提交 active records
   -> CardDownloadView 收到 Ready / ReadyWithOldVersion
   -> 载入 UA Network Bootstrap
   -> Host/Client Ready
@@ -105,6 +111,7 @@ WindowsPlayerResolution.Apply（Scene 载入前）
   - `AddressablesCardContentBackend`
   - `CardContentCoordinator`
 - Owner 被销毁时才 Dispose backend。
+- Owner 被销毁时同时清除进程内的 `CardContentData`。
 - 防止 Bootstrap Scene 切走后 catalog locator 被提前释放，导致 Battle 中 `images/...` key 消失。
 
 它的接口很小：`GetOrCreate()` 返回唯一 Owner，其他调用者只需要取得 `Coordinator`。
@@ -139,17 +146,18 @@ WindowsPlayerResolution.Apply（Scene 载入前）
 3. 检查当前版本记录是否完整一致。
 4. 检查每个 bundle 是否仍存在于 Unity Cache。
 5. 尝试载入当前已安装 catalog。
-6. 从平台对应 URL 获取最新 manifest。
-7. 比较 `ContentVersion`。
-8. 计算缺少的 bundles。
-9. 检查磁盘可用空间。
-10. Android 使用移动数据时要求玩家确认。
-11. 下载缺少的 bundles，并报告单 bundle/总 bytes 进度。
-12. 校验 size/hash。
-13. 下载和激活 catalog。
-14. 成功后提交新的 active version/manifest。
-15. 更新失败但旧版完整时返回 `ReadyWithOldVersion`。
-16. 首次安装失败且没有旧版时返回 `FatalFirstInstallFailure`。
+6. 从当前 catalog 载入并验证 `data/ua_cards_unity`；旧 catalog 没有此地址时允许 Resources 兼容兜底。
+7. 从平台对应 URL 获取最新 manifest。
+8. 比较 `ContentVersion`。
+9. 计算缺少的 bundles。
+10. 检查磁盘可用空间。
+11. Android 使用移动数据时要求玩家确认。
+12. 下载缺少的 bundles，并报告单 bundle/总 bytes 进度。
+13. 校验 size/hash。
+14. 下载和激活 catalog。
+15. 载入并严格验证新 catalog 的 JSON 后，才提交新的 active version/manifest。
+16. 新 JSON 无效时恢复旧 catalog/JSON 成对版本；恢复成功才返回 `ReadyWithOldVersion`。
+17. 首次安装失败且没有完整 catalog/JSON 时返回 `FatalFirstInstallFailure`。
 
 主要状态：
 
@@ -177,6 +185,7 @@ WindowsPlayerResolution.Apply（Scene 载入前）
 - 使用 Unity Cache 管理 bundle 文件。
 - 把 catalog 先放入 staging，再原子地切换 active catalog artifact。
 - 载入/替换 Addressables resource locator。
+- 通过固定地址 `data/ua_cards_unity` 载入当前 catalog 的卡牌 `TextAsset`。
 - 取消或失败时清理 staging，不提交不完整版本。
 - Dispose 时释放自己持有的 catalog/location 生命周期。
 
@@ -398,6 +407,7 @@ GameObject：`UA Card Database`
 职责：
 
 - 加载 UA 卡牌 JSON 模板。
+- 优先读取已验证的 `CardContentData` 远程 JSON；旧 Release 没有数据地址时读取 Resources JSON。
 - 提供 `DefinitionId -> UACardTemplate` 查询。
 - 给：
   - Deck loader
@@ -1048,18 +1058,28 @@ Build/CardContentVerification/Reports/windows-build-audit.json
 ### 16.2 玩家更新卡图时的正确流程
 
 ```text
-爬虫更新 JSON/原图
-  -> 生成/更新 Addressables groups
+python Assets/Resources/UA-Cards/download_images.py
+  -> [4] 增量图片发布，或 [5] 强制全量图片校验
+  -> 爬取所有系列到 ua_cards_cloud.json
+  -> 身份同步生成对齐的 ua_cards_unity.json
+  -> 原子同步 RemoteContent 图片和 data/ua_cards_unity.json
+  -> 生成/更新 cards-data 与图片 Addressables groups
   -> 分别构建 Windows 和 Android remote content
   -> Rewriter 把 catalog bundle URL 改为 Release asset URL
   -> ManifestBuilder 生成 size/hash/version/catalog URL
-  -> 发布新的 GitHub Release tag
+  -> 本地 ValidateOnly
+  -> 操作员输入完全一致的大写 PUBLISH
+  -> 发布新的不可变 GitHub Release tag
   -> 将 manifest 作为该 Release asset
   -> latest 指向新 Release
-  -> 玩家下次启动自动检查 ContentVersion 并下载差异
+  -> 玩家下次启动自动检查 ContentVersion，下载并验证 catalog/JSON/图片 bundle
 ```
 
-不要直接覆盖旧 tag 的 bundle；manifest 和 bundle 应属于同一个不可变版本。
+菜单 4 只下载新卡、图片 URL 已改变、或本地缺失/无效的图片。菜单 5 会重新下载并校验全部当前卡图，但相同 bytes 不会被替换。两种模式都保留单次爬取暂时遗漏的旧卡，不自动删除旧图或 `.meta`。
+
+每个阶段会在 `CardContentPublish/.runs` 保存带 hash 的 tag receipt；重跑只能在 source、Addressables 和 payload hash 都未变化时从 `source-synced`、`built` 或 `validated` 继续。确认前取消会保留已验证的本地产物。不要直接覆盖、删除或复用旧 tag；manifest、catalog、数据和 bundle 必须属于同一个不可变版本。
+
+效果文字会随 `ua_cards_unity.json` 更新并通过 `UACardDatabase` 提供给现有 UI/网络适配器，但它仍只是资料，不会自动变成可执行比赛规则。
 
 ---
 

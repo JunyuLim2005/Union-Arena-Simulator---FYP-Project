@@ -416,11 +416,15 @@ class DownloaderFlowTests(unittest.TestCase):
                 "new-card",
             )
             session = FakeImageSession()
+            progress = []
 
             staged = self.downloader.stage_image_updates(
                 [update],
                 root / "staging",
                 session,
+                progress=lambda index, total, item: progress.append(
+                    (index, total, item.card_id, item.reason)
+                ),
             )
 
             self.assertFalse(target.exists())
@@ -429,6 +433,10 @@ class DownloaderFlowTests(unittest.TestCase):
             self.assertEqual(
                 staged[0].sha256,
                 hashlib.sha256(session.content).hexdigest(),
+            )
+            self.assertEqual(
+                progress,
+                [(1, 1, "UA01BT/TST-1-001C", "new-card")],
             )
 
     def test_source_transaction_rolls_back_catalogs_mirror_and_images(self):
@@ -846,6 +854,44 @@ class PublishPipelineTests(unittest.TestCase):
 
         process.terminate.assert_called_once_with()
         process.wait.assert_called_once_with(timeout=5)
+
+    def test_pipeline_prints_all_phases_in_order(self):
+        runner = self._preflight(
+            self._result(),
+            self._result(),
+            self._result(),
+        )
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            report = self.downloader.run_publish_pipeline(
+                "cards-phases",
+                command_runner=runner,
+                input_func=lambda prompt: "",
+            )
+
+        self.assertFalse(report.published)
+        text = output.getvalue()
+        expected = [
+            "[1/7] Publishing preflight",
+            "[2/7] Crawling all official titles",
+            "[3/7] Aligning catalogs and synchronizing images",
+            "[4/7] Starting Windows and Android Addressables build",
+            "[6/7] Validating the local release payload",
+            "[7/7] Awaiting publication confirmation",
+        ]
+        positions = [text.index(message) for message in expected]
+        self.assertEqual(positions, sorted(positions))
+
+        crawler_options = next(
+            options
+            for arguments, options in runner.calls
+            if arguments and str(arguments[0]).endswith("python.exe")
+        )
+        self.assertEqual(crawler_options["env"]["PYTHONIOENCODING"], "utf-8")
+        self.assertEqual(crawler_options["env"]["PYTHONUTF8"], "1")
+        self.assertEqual(crawler_options["env"]["PYTHONUNBUFFERED"], "1")
+        self.assertFalse(crawler_options.get("capture_output", False))
 
     def test_crawler_failure_stops_before_source_build_validation_and_confirmation(self):
         runner = self._preflight(self._result(9, stderr="crawl failed"))

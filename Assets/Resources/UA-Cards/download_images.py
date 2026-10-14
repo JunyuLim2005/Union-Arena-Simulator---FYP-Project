@@ -245,11 +245,12 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
-def stage_image_updates(updates, staging_root, session):
+def stage_image_updates(updates, staging_root, session, progress=None):
+    updates = list(updates)
     root = Path(staging_root)
     root.mkdir(parents=True, exist_ok=True)
     staged = []
-    for update in updates:
+    for index, update in enumerate(updates, start=1):
         staged_path = root / f"{make_safe_filename(update.card_id)}.png"
         download_single_image(session, update.image_url, str(staged_path))
         staged.append(StagedImage(
@@ -257,6 +258,8 @@ def stage_image_updates(updates, staging_root, session):
             staged_path,
             _sha256_file(staged_path),
         ))
+        if progress is not None:
+            progress(index, len(updates), update)
     return staged
 
 
@@ -856,6 +859,11 @@ def _run_visible_command(runner, arguments, phase, **runner_options):
     return result
 
 
+def _print_phase(number, message):
+    print()
+    print(f"[{number}/7] {message}", flush=True)
+
+
 def _preflight_publish(tag, command_runner):
     validate_tag(tag)
     unity_executable = os.environ.get("FYP_UNITY_EDITOR", "").strip()
@@ -936,7 +944,16 @@ def _perform_source_sync(crawl_output, full_image_verification):
             prefix="images-",
             dir=RUN_RECEIPT_ROOT,
         ) as staging_root:
-            staged = stage_image_updates(updates, staging_root, session)
+            staged = stage_image_updates(
+                updates,
+                staging_root,
+                session,
+                progress=lambda index, total, update: print(
+                    f"Image {index}/{total}: "
+                    f"{update.card_id} ({update.reason})",
+                    flush=True,
+                ),
+            )
             return commit_source_transaction(
                 cloud_cards,
                 unity_cards,
@@ -982,8 +999,17 @@ def run_publish_pipeline(
     full_image_verification=False,
     *,
     command_runner=subprocess.run,
+    visible_command_runner=None,
     input_func=input,
 ):
+    if visible_command_runner is None:
+        visible_command_runner = (
+            _stream_command
+            if command_runner is subprocess.run
+            else command_runner
+        )
+
+    _print_phase(1, "Publishing preflight")
     unity_executable, receipt = _preflight_publish(tag, command_runner)
     resumed_from = receipt["Phase"] if receipt else None
     source_report = None
@@ -995,8 +1021,9 @@ def run_publish_pipeline(
             dir=RUN_RECEIPT_ROOT,
         ) as working_directory:
             crawl_output = Path(working_directory) / "ua_cards_cloud.json"
-            _run_command(
-                command_runner,
+            _print_phase(2, "Crawling all official titles")
+            _run_visible_command(
+                visible_command_runner,
                 [
                     sys.executable,
                     str(SCRIPT_DIRECTORY_PATH / "ua-crawler.py"),
@@ -1004,7 +1031,10 @@ def run_publish_pipeline(
                     str(crawl_output),
                 ],
                 "crawl",
+                env=_python_child_environment(),
+                heartbeat_label="Crawler",
             )
+            _print_phase(3, "Aligning catalogs and synchronizing images")
             source_report = _perform_source_sync(
                 crawl_output,
                 full_image_verification,
@@ -1019,8 +1049,9 @@ def run_publish_pipeline(
         )
 
     if receipt["Phase"] == "source-synced":
-        _run_command(
-            command_runner,
+        _print_phase(4, "Starting Windows and Android Addressables build")
+        _run_visible_command(
+            visible_command_runner,
             [
                 unity_executable,
                 "-batchmode",
@@ -1032,9 +1063,12 @@ def run_publish_pipeline(
                 "-cardContentTag",
                 tag,
                 "-logFile",
-                str(PROJECT_ROOT / "Logs" / f"card-content-{tag}.log"),
+                "-",
             ],
             "Unity BuildAll",
+            heartbeat_label="Unity Addressables build",
+            tee_path=PROJECT_ROOT / "Logs" / f"card-content-{tag}.log",
+            display_line=lambda line: "[CardContentProgress]" in line,
         )
         publish_root = PROJECT_ROOT / "CardContentPublish" / tag
         receipt = _write_receipt(
@@ -1045,10 +1079,12 @@ def run_publish_pipeline(
         )
 
     if receipt["Phase"] == "built":
-        _run_command(
-            command_runner,
+        _print_phase(6, "Validating the local release payload")
+        _run_visible_command(
+            visible_command_runner,
             _publisher_command(tag, True),
             "payload validation",
+            heartbeat_label="Payload validation",
         )
         receipt = _write_receipt(
             tag,
@@ -1083,6 +1119,7 @@ def run_publish_pipeline(
         )
     print("Windows and Android payload validation: passed")
 
+    _print_phase(7, "Awaiting publication confirmation")
     confirmation = input_func(
         "Type uppercase PUBLISH to create the immutable GitHub Release: "
     )
@@ -1090,10 +1127,11 @@ def run_publish_pipeline(
         print("Publication cancelled; validated local payload retained.")
         return report.with_publication(False)
 
-    _run_command(
-        command_runner,
+    _run_visible_command(
+        visible_command_runner,
         _publisher_command(tag, False),
         "publication",
+        heartbeat_label="Publication",
     )
     receipt_path(tag).unlink(missing_ok=True)
     return report.with_publication(True)

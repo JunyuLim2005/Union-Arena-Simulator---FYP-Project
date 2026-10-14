@@ -314,8 +314,8 @@ namespace FYP.UA.EditorTests
             Assert.That(Process(eva100State, "production-100-play",
                 new PlayEventCommand(eva100.TopInstanceId)).Accepted,
                 Is.True);
-            Assert.That(eva100State.PendingEffectSession.RuleId,
-                Is.EqualTo("eva.100.activate-ap"));
+            Assert.That(eva100Player.AvailableActionPoints, Is.EqualTo(3));
+            Assert.That(eva100State.PendingEffectSession, Is.Null);
         }
 
         [Test]

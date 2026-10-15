@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -17,7 +18,6 @@ BASE_URL = "https://www.unionarena-tcg.com/jp/cardlist/"
 SEARCH_URL = urljoin(BASE_URL, "index.php?search=true")
 
 REQUEST_TIMEOUT = 20
-REQUEST_DELAY = 1.0
 REQUESTS_PER_SECOND = 3
 RETRY_DELAYS = (1, 2, 4)
 TRANSIENT_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
@@ -101,10 +101,15 @@ def request_soup(
             sleep_func(retry_delays[attempt])
 
 
-def get_title_options(session):
+def get_title_options(session, *, limiter=None, sleep_func=time.sleep):
     print("【初始化】正在获取作品列表...")
 
-    soup = request_soup(session, BASE_URL)
+    soup = request_soup(
+        session,
+        BASE_URL,
+        limiter=limiter,
+        sleep_func=sleep_func,
+    )
     select_tag = soup.find("select", {"name": "selectTitle"})
 
     if not select_tag:
@@ -128,7 +133,13 @@ def get_title_options(session):
     return title_options
 
 
-def get_card_links(session, title):
+def get_card_links(
+    session,
+    title,
+    *,
+    limiter=None,
+    sleep_func=time.sleep,
+):
     payload = {
         "freewords": "",
         "selectTitle": title["value"]
@@ -138,7 +149,9 @@ def get_card_links(session, title):
         session,
         SEARCH_URL,
         method="post",
-        data=payload
+        data=payload,
+        limiter=limiter,
+        sleep_func=sleep_func,
     )
 
     links = []
@@ -584,52 +597,90 @@ def crawl_ua_cards(
     active_session = session if session is not None else requests.Session()
     active_session.headers.update(headers)
     limiter = rate_limiter or RequestRateLimiter(REQUESTS_PER_SECOND)
+    worker_state = threading.local()
+    worker_sessions = []
+    worker_sessions_lock = threading.Lock()
+
+    def get_worker_session():
+        if not owns_session:
+            return active_session
+        worker_session = getattr(worker_state, "session", None)
+        if worker_session is None:
+            worker_session = requests.Session()
+            worker_session.headers.update(active_session.headers)
+            worker_session.cookies.update(active_session.cookies)
+            worker_state.session = worker_session
+            with worker_sessions_lock:
+                worker_sessions.append(worker_session)
+        return worker_session
 
     try:
         try:
-            title_options = get_title_options(active_session)
+            title_options = get_title_options(
+                active_session,
+                limiter=limiter,
+                sleep_func=sleep_func,
+            )
         except Exception as error:
             raise RuntimeError(
                 f"Failed to fetch title list: {error}"
             ) from error
 
         cards = []
-        for title in title_options:
-            print("\n========================================")
-            print(f"【开始抓取系列】{title['name']}")
-            print("========================================")
-
+        with ThreadPoolExecutor(max_workers=4) as executor:
             try:
-                card_links = get_card_links(active_session, title)
-            except Exception as error:
-                raise RuntimeError(
-                    f"{title['value']} card list failed: {error}"
-                ) from error
+                for title in title_options:
+                    print("\n========================================")
+                    print(f"【开始抓取系列】{title['name']}")
+                    print("========================================")
 
-            print(f"共发现 {len(card_links)} 张卡牌。")
-            for index, detail_url in enumerate(card_links, start=1):
-                if index == 1 or index % 10 == 0 or index == len(card_links):
-                    print(f"  -> 进度：{index}/{len(card_links)}")
+                    try:
+                        card_links = get_card_links(
+                            active_session,
+                            title,
+                            limiter=limiter,
+                            sleep_func=sleep_func,
+                        )
+                    except Exception as error:
+                        raise RuntimeError(
+                            f"{title['value']} card list failed: {error}"
+                        ) from error
 
-                try:
-                    detail_soup = request_soup(
-                        active_session,
-                        detail_url,
-                        limiter=limiter,
-                        sleep_func=sleep_func,
-                    )
-                    card = parse_card(detail_soup, title["name"])
-                    if card is None:
-                        raise RuntimeError("card could not be parsed")
-                except KeyboardInterrupt:
-                    raise
-                except Exception as error:
-                    raise RuntimeError(
-                        f"{title['value']} {detail_url}: {error}"
-                    ) from error
+                    print(f"共发现 {len(card_links)} 张卡牌。")
 
-                cards.append(card)
-                sleep_func(REQUEST_DELAY)
+                    def fetch_card(detail_url):
+                        try:
+                            detail_soup = request_soup(
+                                get_worker_session(),
+                                detail_url,
+                                limiter=limiter,
+                                sleep_func=sleep_func,
+                            )
+                            card = parse_card(detail_soup, title["name"])
+                            if card is None:
+                                raise RuntimeError("card could not be parsed")
+                            return card
+                        except KeyboardInterrupt:
+                            raise
+                        except Exception as error:
+                            raise RuntimeError(
+                                f"{title['value']} {detail_url}: {error}"
+                            ) from error
+
+                    for index, card in enumerate(
+                        executor.map(fetch_card, card_links),
+                        start=1,
+                    ):
+                        cards.append(card)
+                        if (
+                            index == 1
+                            or index % 10 == 0
+                            or index == len(card_links)
+                        ):
+                            print(f"  -> 进度：{index}/{len(card_links)}")
+            except BaseException:
+                executor.shutdown(wait=True, cancel_futures=True)
+                raise
 
         cards.sort(key=lambda card: card.get("CardId", ""))
         save_cards(cards, temporary_output)
@@ -646,6 +697,8 @@ def crawl_ua_cards(
         return cards
     finally:
         temporary_output.unlink(missing_ok=True)
+        for worker_session in worker_sessions:
+            worker_session.close()
         if owns_session:
             active_session.close()
 

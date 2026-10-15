@@ -2,6 +2,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -27,6 +28,7 @@ class FakeHTTPError(FakeRequestException):
 class FakeSession:
     def __init__(self):
         self.headers = {}
+        self.cookies = {}
         self.closed = False
 
     def close(self):
@@ -90,6 +92,34 @@ class ResponseSession(FakeSession):
 
     def post(self, url, data, timeout):
         return self.get(url, timeout)
+
+
+class RecordingExecutor:
+    max_workers = None
+    submitted_values = None
+    completion_order = None
+
+    def __init__(self, max_workers):
+        type(self).max_workers = max_workers
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def shutdown(self, wait=True, cancel_futures=False):
+        pass
+
+    def map(self, function, values):
+        values = list(values)
+        type(self).submitted_values = values
+        type(self).completion_order = list(reversed(values))
+        completed = {
+            value: function(value)
+            for value in type(self).completion_order
+        }
+        return (completed[value] for value in values)
 
 
 class UaCrawlerRequestTests(unittest.TestCase):
@@ -241,7 +271,9 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                 mock.patch.object(
                     self.crawler,
                     "get_card_links",
-                    side_effect=lambda session, title: links[title["value"]],
+                    side_effect=lambda session, title, **kwargs: links[
+                        title["value"]
+                    ],
                 ) as get_links,
                 mock.patch.object(
                     self.crawler,
@@ -281,6 +313,126 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                 Path(str(output_path) + ".tmp"),
             )
             self.assertFalse(Path(str(output_path) + ".tmp").exists())
+
+    def test_detail_executor_uses_four_workers_and_official_link_order(self):
+        title = {"value": "ordered", "name": "Ordered title"}
+        links = ["detail-1", "detail-2", "detail-3"]
+        cards = {
+            "detail-1": {"CardId": "CC/3", "ImageUrl": "https://x/3"},
+            "detail-2": {"CardId": "AA/1", "ImageUrl": "https://x/1"},
+            "detail-3": {"CardId": "BB/2", "ImageUrl": "https://x/2"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "crawl.json"
+            with (
+                mock.patch.object(
+                    self.crawler,
+                    "ThreadPoolExecutor",
+                    RecordingExecutor,
+                    create=True,
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "get_title_options",
+                    return_value=[title],
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "get_card_links",
+                    return_value=links,
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "request_soup",
+                    side_effect=lambda session, url, **kwargs: {"url": url},
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "parse_card",
+                    side_effect=lambda soup, series: cards[soup["url"]].copy(),
+                ),
+            ):
+                result = self.crawler.crawl_ua_cards(
+                    output_path,
+                    session=self.session,
+                    sleep_func=lambda seconds: None,
+                )
+
+        self.assertEqual(RecordingExecutor.max_workers, 4)
+        self.assertEqual(RecordingExecutor.submitted_values, links)
+        self.assertEqual(RecordingExecutor.completion_order, list(reversed(links)))
+        self.assertEqual(
+            [card["CardId"] for card in result],
+            ["AA/1", "BB/2", "CC/3"],
+        )
+
+    def test_production_workers_use_isolated_configured_sessions(self):
+        title = {"value": "sessions", "name": "Session title"}
+        links = [f"detail-{index}" for index in range(4)]
+        created_sessions = []
+
+        def create_session():
+            session = FakeSession()
+            if not created_sessions:
+                session.cookies["origin"] = "seed-cookie"
+            created_sessions.append(session)
+            return session
+
+        barrier = threading.Barrier(4)
+        detail_sessions = []
+        detail_lock = threading.Lock()
+
+        def fetch_detail(session, url, **kwargs):
+            with detail_lock:
+                detail_sessions.append(session)
+            barrier.wait(timeout=2)
+            return {"url": url}
+
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "crawl.json"
+            with (
+                mock.patch.object(
+                    self.crawler.requests,
+                    "Session",
+                    side_effect=create_session,
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "get_title_options",
+                    return_value=[title],
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "get_card_links",
+                    return_value=links,
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "request_soup",
+                    side_effect=fetch_detail,
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "parse_card",
+                    side_effect=lambda soup, series: {
+                        "CardId": soup["url"],
+                        "ImageUrl": f"https://x/{soup['url']}",
+                    },
+                ),
+            ):
+                self.crawler.crawl_ua_cards(
+                    output_path,
+                    sleep_func=lambda seconds: None,
+                )
+
+        self.assertEqual(len(created_sessions), 5)
+        self.assertEqual(len({id(session) for session in detail_sessions}), 4)
+        for worker_session in detail_sessions:
+            self.assertEqual(worker_session.cookies["origin"], "seed-cookie")
+            self.assertIn("User-Agent", worker_session.headers)
+            self.assertEqual(worker_session.headers["Referer"], self.crawler.BASE_URL)
+            self.assertTrue(worker_session.closed)
+        self.assertTrue(created_sessions[0].closed)
 
     def test_each_failure_stage_preserves_target_and_never_saves(self):
         stages = ("title-list", "card-list", "detail", "parse", "interrupt")
@@ -371,9 +523,25 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                 self.assertEqual(output_path.read_bytes(), original)
                 save_cards.assert_not_called()
                 self.assertFalse(Path(str(output_path) + ".tmp").exists())
-                get_titles.assert_called_once_with(self.session)
+                get_titles.assert_called_once()
+                self.assertEqual(get_titles.call_args.args, (self.session,))
+                limiter = get_titles.call_args.kwargs["limiter"]
+                self.assertIsInstance(
+                    limiter,
+                    self.crawler.RequestRateLimiter,
+                )
+                self.assertIn("sleep_func", get_titles.call_args.kwargs)
                 if stage != "title-list":
-                    get_links.assert_called_once_with(self.session, self.titles[0])
+                    get_links.assert_called_once()
+                    self.assertEqual(
+                        get_links.call_args.args,
+                        (self.session, self.titles[0]),
+                    )
+                    self.assertIs(
+                        get_links.call_args.kwargs["limiter"],
+                        limiter,
+                    )
+                    self.assertIn("sleep_func", get_links.call_args.kwargs)
                 if stage not in {"title-list", "card-list"}:
                     request_soup.assert_called_once()
                     self.assertEqual(
@@ -383,6 +551,10 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                     self.assertIsInstance(
                         request_soup.call_args.kwargs["limiter"],
                         self.crawler.RequestRateLimiter,
+                    )
+                    self.assertIs(
+                        request_soup.call_args.kwargs["limiter"],
+                        limiter,
                     )
                     self.assertIn("sleep_func", request_soup.call_args.kwargs)
                 if stage == "parse":

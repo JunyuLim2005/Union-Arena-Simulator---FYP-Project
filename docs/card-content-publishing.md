@@ -42,10 +42,26 @@ a periodic heartbeat; its full output remains in
 `Logs/card-content-<tag>.log`. Validation and publication output is streamed
 directly.
 
+Card detail pages are fetched by four workers. All title-list, card-list, and
+detail request starts share one process-wide limit of three requests per
+second. HTTP 429, 500, 502, 503, and 504 responses are retried after 1, 2, and
+4 seconds; other HTTP failures stop the crawl immediately. Worker results are
+consumed in the official link order, and the completed JSON still replaces its
+target only after the complete crawl passes round-trip validation.
+
 `Ctrl+C` stops the active child. Before source synchronization succeeds, the
 formal catalogs and canonical images remain unchanged and the unpublished tag
 can be reused. After a receipt exists, rerun the same tag only when the receipt
 hash checks pass.
+
+A completed crawl is cached at
+`CardContentPublish/.runs/<tag>.crawl.json`. Rerunning the same unpublished tag
+without a receipt validates and reuses this file instead of contacting the
+official site again. A phase-3 catalog/image synchronization failure retains
+the cache for diagnosis and retry; malformed or incomplete cache JSON fails
+closed before synchronization. The cache is deleted only after source
+synchronization succeeds and the atomic `source-synced` receipt has been
+written, at which point the receipt becomes the resume authority.
 
 Option 4 downloads only new cards, changed image URLs, and missing/invalid local images. Option 5 downloads and hashes every current card image before publishing; byte-identical images are not replaced. Neither mode deletes an older card or image merely because one crawl omitted it.
 

@@ -36,6 +36,11 @@ passes through the global three-requests-per-second limiter. Other HTTP errors
 fail immediately and preserve the crawler's existing all-or-nothing output
 contract. The final raised error retains the title and detail URL context.
 
+Transport-level connection interruptions and request timeouts use the same
+one, two, and four-second retry schedule. This includes a remote server closing
+an established connection without a response. Other request exceptions remain
+non-retryable so permanent configuration or protocol errors still fail fast.
+
 ## Tag-scoped crawl cache
 
 Option 4 or 5 uses the stable cache path

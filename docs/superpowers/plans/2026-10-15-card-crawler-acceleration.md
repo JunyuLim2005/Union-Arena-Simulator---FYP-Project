@@ -14,6 +14,7 @@
 - Do not change card parsing, preferred-art selection, catalog schemas, or the exact uppercase `PUBLISH` gate.
 - Use exactly four detail-page workers and a process-wide maximum of three request starts per second.
 - Retry only HTTP 429, 500, 502, 503, and 504 after 1, 2, and 4 seconds, for four total attempts.
+- Retry connection interruptions and request timeouts on the same schedule.
 - Every retry must pass through the same global rate limiter.
 - Preserve official detail-link order before the existing final CardId sort and atomic output replacement.
 - Use one `requests.Session` per production worker and copy the initial session headers and cookies.

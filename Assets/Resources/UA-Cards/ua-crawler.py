@@ -3,7 +3,9 @@ import copy
 import json
 import os
 import re
+import threading
 import time
+from collections import deque
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -16,6 +18,9 @@ SEARCH_URL = urljoin(BASE_URL, "index.php?search=true")
 
 REQUEST_TIMEOUT = 20
 REQUEST_DELAY = 1.0
+REQUESTS_PER_SECOND = 3
+RETRY_DELAYS = (1, 2, 4)
+TRANSIENT_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
 COLORS = ['赤', '青', '緑', '紫', '黄', '無', '白', '黒']
 VALID_CARD_TYPES = [
@@ -29,23 +34,71 @@ REQUIRED_ENERGY_ICON_PATTERN = re.compile(
     r"_energy_[a-z_]+?(?P<total>\d+)\.png(?:\?.*)?$"
 )
 
-def request_soup(session, url, method="get", data=None):
-    if method == "post":
-        response = session.post(
-            url,
-            data=data,
-            timeout=REQUEST_TIMEOUT
-        )
-    else:
-        response = session.get(
-            url,
-            timeout=REQUEST_TIMEOUT
-        )
 
-    response.raise_for_status()
-    response.encoding = "utf-8"
+class RequestRateLimiter:
+    def __init__(
+        self,
+        requests_per_second,
+        *,
+        clock=time.monotonic,
+        sleep=time.sleep,
+    ):
+        self._limit = requests_per_second
+        self._clock = clock
+        self._sleep = sleep
+        self._starts = deque()
+        self._lock = threading.Lock()
 
-    return BeautifulSoup(response.text, "html.parser")
+    def wait(self):
+        with self._lock:
+            while True:
+                now = self._clock()
+                while self._starts and now - self._starts[0] >= 1.0:
+                    self._starts.popleft()
+                if len(self._starts) < self._limit:
+                    self._starts.append(now)
+                    return
+                delay = 1.0 - (now - self._starts[0])
+                self._sleep(max(0.0, delay))
+
+
+def request_soup(
+    session,
+    url,
+    method="get",
+    data=None,
+    *,
+    limiter=None,
+    sleep_func=time.sleep,
+    retry_delays=RETRY_DELAYS,
+):
+    for attempt in range(len(retry_delays) + 1):
+        if limiter is not None:
+            limiter.wait()
+        try:
+            if method == "post":
+                response = session.post(
+                    url,
+                    data=data,
+                    timeout=REQUEST_TIMEOUT
+                )
+            else:
+                response = session.get(
+                    url,
+                    timeout=REQUEST_TIMEOUT
+                )
+
+            response.raise_for_status()
+            response.encoding = "utf-8"
+            return BeautifulSoup(response.text, "html.parser")
+        except requests.HTTPError as error:
+            status_code = getattr(error.response, "status_code", None)
+            if (
+                status_code not in TRANSIENT_STATUS_CODES
+                or attempt == len(retry_delays)
+            ):
+                raise
+            sleep_func(retry_delays[attempt])
 
 
 def get_title_options(session):
@@ -510,7 +563,12 @@ def _validate_output_path(output_path):
     return target
 
 
-def crawl_ua_cards(output_path, session=None, sleep_func=time.sleep):
+def crawl_ua_cards(
+    output_path,
+    session=None,
+    sleep_func=time.sleep,
+    rate_limiter=None,
+):
     final_output = _validate_output_path(output_path)
     temporary_output = Path(str(final_output) + ".tmp")
     headers = {
@@ -525,6 +583,7 @@ def crawl_ua_cards(output_path, session=None, sleep_func=time.sleep):
     owns_session = session is None
     active_session = session if session is not None else requests.Session()
     active_session.headers.update(headers)
+    limiter = rate_limiter or RequestRateLimiter(REQUESTS_PER_SECOND)
 
     try:
         try:
@@ -553,7 +612,12 @@ def crawl_ua_cards(output_path, session=None, sleep_func=time.sleep):
                     print(f"  -> 进度：{index}/{len(card_links)}")
 
                 try:
-                    detail_soup = request_soup(active_session, detail_url)
+                    detail_soup = request_soup(
+                        active_session,
+                        detail_url,
+                        limiter=limiter,
+                        sleep_func=sleep_func,
+                    )
                     card = parse_card(detail_soup, title["name"])
                     if card is None:
                         raise RuntimeError("card could not be parsed")

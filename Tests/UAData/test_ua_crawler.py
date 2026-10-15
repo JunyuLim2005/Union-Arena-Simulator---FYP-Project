@@ -18,6 +18,12 @@ class FakeRequestException(Exception):
     pass
 
 
+class FakeHTTPError(FakeRequestException):
+    def __init__(self, status_code):
+        super().__init__(f"HTTP {status_code}")
+        self.response = types.SimpleNamespace(status_code=status_code)
+
+
 class FakeSession:
     def __init__(self):
         self.headers = {}
@@ -30,6 +36,7 @@ class FakeSession:
 def load_crawler():
     fake_requests = types.ModuleType("requests")
     fake_requests.RequestException = FakeRequestException
+    fake_requests.HTTPError = FakeHTTPError
     fake_requests.Session = FakeSession
     fake_bs4 = types.ModuleType("bs4")
     fake_bs4.BeautifulSoup = lambda text, parser: (text, parser)
@@ -44,6 +51,162 @@ def load_crawler():
     ):
         spec.loader.exec_module(module)
     return module
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class FakeResponse:
+    def __init__(self, status_code):
+        self.status_code = status_code
+        self.encoding = None
+        self.text = "<html></html>"
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise FakeHTTPError(self.status_code)
+
+
+class ResponseSession(FakeSession):
+    def __init__(self, status_codes):
+        super().__init__()
+        self.responses = [FakeResponse(code) for code in status_codes]
+        self.request_count = 0
+
+    def get(self, url, timeout):
+        response = self.responses[self.request_count]
+        self.request_count += 1
+        return response
+
+    def post(self, url, data, timeout):
+        return self.get(url, timeout)
+
+
+class UaCrawlerRequestTests(unittest.TestCase):
+    def setUp(self):
+        self.crawler = load_crawler()
+
+    def test_rate_limiter_allows_three_starts_then_waits_for_window(self):
+        clock = FakeClock()
+        limiter = self.crawler.RequestRateLimiter(
+            3,
+            clock=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        starts = []
+        for _ in range(4):
+            limiter.wait()
+            starts.append(clock.now)
+
+        self.assertEqual(starts, [0.0, 0.0, 0.0, 1.0])
+        self.assertEqual(clock.sleeps, [1.0])
+
+    def test_rate_limiter_uses_a_rolling_one_second_window(self):
+        clock = FakeClock()
+        limiter = self.crawler.RequestRateLimiter(
+            3,
+            clock=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        limiter.wait()
+        clock.now = 0.4
+        limiter.wait()
+        clock.now = 0.8
+        limiter.wait()
+        limiter.wait()
+
+        self.assertAlmostEqual(clock.now, 1.0)
+        self.assertEqual(len(clock.sleeps), 1)
+        self.assertAlmostEqual(clock.sleeps[0], 0.2)
+
+    def test_transient_http_statuses_retry_with_bounded_backoff(self):
+        for status_code in (429, 500, 502, 503, 504):
+            with self.subTest(status_code=status_code):
+                session = ResponseSession([
+                    status_code,
+                    status_code,
+                    status_code,
+                    200,
+                ])
+                limiter = mock.Mock()
+                sleeps = []
+
+                result = self.crawler.request_soup(
+                    session,
+                    "https://example.test/detail",
+                    limiter=limiter,
+                    sleep_func=sleeps.append,
+                )
+
+                self.assertEqual(result, ("<html></html>", "html.parser"))
+                self.assertEqual(session.request_count, 4)
+                self.assertEqual(sleeps, [1, 2, 4])
+                self.assertEqual(limiter.wait.call_count, 4)
+
+    def test_permanent_http_error_is_not_retried(self):
+        session = ResponseSession([404])
+        limiter = mock.Mock()
+        sleeps = []
+
+        with self.assertRaises(FakeHTTPError):
+            self.crawler.request_soup(
+                session,
+                "https://example.test/missing",
+                limiter=limiter,
+                sleep_func=sleeps.append,
+            )
+
+        self.assertEqual(session.request_count, 1)
+        self.assertEqual(sleeps, [])
+        limiter.wait.assert_called_once_with()
+
+    def test_exhausted_transient_retry_preserves_existing_output(self):
+        session = ResponseSession([503, 503, 503, 503])
+        limiter = mock.Mock()
+        title = {"value": "retry", "name": "Retry title"}
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "crawl.json"
+            original = b"original catalog bytes"
+            output_path.write_bytes(original)
+            with (
+                mock.patch.object(
+                    self.crawler,
+                    "get_title_options",
+                    return_value=[title],
+                ),
+                mock.patch.object(
+                    self.crawler,
+                    "get_card_links",
+                    return_value=["https://example.test/detail"],
+                ),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError,
+                    "retry.*https://example.test/detail.*HTTP 503",
+                ):
+                    self.crawler.crawl_ua_cards(
+                        output_path,
+                        session=session,
+                        sleep_func=lambda seconds: None,
+                        rate_limiter=limiter,
+                    )
+
+            self.assertEqual(output_path.read_bytes(), original)
+            self.assertFalse(Path(str(output_path) + ".tmp").exists())
+            self.assertEqual(session.request_count, 4)
+            self.assertEqual(limiter.wait.call_count, 4)
 
 
 class UaCrawlerTransactionTests(unittest.TestCase):
@@ -83,7 +246,7 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                 mock.patch.object(
                     self.crawler,
                     "request_soup",
-                    side_effect=lambda session, url: {"url": url},
+                    side_effect=lambda session, url, **kwargs: {"url": url},
                 ),
                 mock.patch.object(
                     self.crawler,
@@ -212,7 +375,16 @@ class UaCrawlerTransactionTests(unittest.TestCase):
                 if stage != "title-list":
                     get_links.assert_called_once_with(self.session, self.titles[0])
                 if stage not in {"title-list", "card-list"}:
-                    request_soup.assert_called_once_with(self.session, "detail-url")
+                    request_soup.assert_called_once()
+                    self.assertEqual(
+                        request_soup.call_args.args,
+                        (self.session, "detail-url"),
+                    )
+                    self.assertIsInstance(
+                        request_soup.call_args.kwargs["limiter"],
+                        self.crawler.RequestRateLimiter,
+                    )
+                    self.assertIn("sleep_func", request_soup.call_args.kwargs)
                 if stage == "parse":
                     parse_card.assert_called_once_with(
                         {"url": "detail-url"},

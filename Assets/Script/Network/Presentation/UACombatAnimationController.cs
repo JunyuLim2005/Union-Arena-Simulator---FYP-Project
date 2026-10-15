@@ -294,6 +294,8 @@ internal sealed class UACombatPreparedSequence
 
     internal Action<UACombatAnimationCue> CueCompletion { get; set; }
 
+    internal Action<UACombatAnimationCue> CueStarted { get; set; }
+
     internal bool Contains(UACombatAnimationCueType type) =>
         Cues.Any(item => item.Cue.Type == type);
 
@@ -303,6 +305,7 @@ internal sealed class UACombatPreparedSequence
         Completion = null;
         Cancellation = null;
         CueCompletion = null;
+        CueStarted = null;
         return completion;
     }
 
@@ -312,6 +315,7 @@ internal sealed class UACombatPreparedSequence
         Cancellation = null;
         Completion = null;
         CueCompletion = null;
+        CueStarted = null;
         return cancellation;
     }
 }
@@ -567,7 +571,8 @@ public sealed class UACombatAnimationController : MonoBehaviour
 
     internal void Enqueue(UACombatPreparedSequence sequence,
         Action onCompleted = null, Action onCancelled = null,
-        Action<UACombatAnimationCue> onCueCompleted = null)
+        Action<UACombatAnimationCue> onCueCompleted = null,
+        Action<UACombatAnimationCue> onCueStarted = null)
     {
         if (runner != null)
             overlay?.SetAsLastSibling();
@@ -589,6 +594,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
         sequence.Completion = onCompleted;
         sequence.Cancellation = onCancelled;
         sequence.CueCompletion = onCueCompleted;
+        sequence.CueStarted = onCueStarted;
         overlay?.SetAsLastSibling();
         queue.Enqueue(sequence);
         Debug.Log($"[UACombatAnimation] Enqueued {sequence.Cues.Count} " +
@@ -644,6 +650,7 @@ public sealed class UACombatAnimationController : MonoBehaviour
             {
                 Debug.Log($"[UACombatAnimation] Playing {cue.Cue.Type} " +
                     $"with {cue.Proxies.Count} proxy/proxies.");
+                current.CueStarted?.Invoke(cue.Cue);
                 switch (cue.Cue.Type)
                 {
                     case UACombatAnimationCueType.Attack:

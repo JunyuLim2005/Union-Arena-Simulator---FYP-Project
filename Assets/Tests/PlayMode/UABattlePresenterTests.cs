@@ -36,6 +36,79 @@ namespace FYP.UA.Networking.Tests
     {
         private readonly List<UnityEngine.Object> cleanup = new();
 
+        [UnityTest]
+        public IEnumerator FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "event")
+            });
+            Assert.That(audio.CardPlayCount, Is.Zero);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            yield return null;
+            Assert.That(audio.CardPlayCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void CharacterEventDoesNotBypassEntryCueOrDoublePlay()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CardPlayed, "character")
+            });
+            Assert.That(audio.CardPlayCount, Is.Zero);
+        }
+
+        [Test]
+        public void RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var events = new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
+            };
+            fixture.Presenter.ApplyEvents(events);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.Zero);
+
+            fixture.Presenter.ApplyEvents(events);
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.Zero,
+                "The already accepted revision must not be replayed at revision 3.");
+        }
+
+        [Test]
+        public void DuplicateFieldEventsAndSnapshotsPlayOnce()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var events = new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
+            };
+            fixture.Presenter.ApplyEvents(events);
+            fixture.Presenter.ApplyEvents(events);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -1998,6 +2071,8 @@ namespace FYP.UA.Networking.Tests
         public IEnumerator DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion()
         {
             PresenterFixture fixture = CreateDrawPresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
             UAYesNoConfirmationDialog dialog = UAYesNoConfirmationDialog.Create(
                 fixture.Presenter.transform, "AP draw confirmation");
             SetField(fixture.Presenter, "extraDrawDialog", dialog);
@@ -2009,6 +2084,7 @@ namespace FYP.UA.Networking.Tests
                 .GetComponent<UACombatAnimationController>();
 
             Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(audio.DrawPlayCount, Is.EqualTo(1));
             Assert.That(drawn.alpha, Is.Zero);
             Assert.That(drawn.blocksRaycasts, Is.False);
             Assert.That(drawn.interactable, Is.False);
@@ -2515,6 +2591,8 @@ namespace FYP.UA.Networking.Tests
         public IEnumerator CharacterEntryFinishesBeforeLatestEffectPanel()
         {
             PresenterFixture fixture = CreateEntryPresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
             RecordingEffectCardView view = BindDrawEffectView(fixture);
             ApplyEntryBefore(fixture);
             fixture.Presenter.ApplyEvents(new[]
@@ -2526,6 +2604,7 @@ namespace FYP.UA.Networking.Tests
                 .GetComponent<UACombatAnimationController>();
             Image face = EntryFace(fixture);
             Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
             Assert.That(face.enabled, Is.False);
             Assert.That(view.IsOpen, Is.False);
             Assert.That(GetField<long>(fixture.Presenter,
@@ -2537,12 +2616,15 @@ namespace FYP.UA.Networking.Tests
             Assert.That(face.enabled, Is.True);
             Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
             Assert.That(view.OpenCount, Is.EqualTo(1));
+            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
         }
 
         [UnityTest]
         public IEnumerator RaidEntryHidesOnlyTopFaceWhileBodyRemainsVisible()
         {
             PresenterFixture fixture = CreateEntryPresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
             CardSnapshot body = EntryCard("body", CardZone.FrontLine);
             fixture.Presenter.ApplySnapshot(Snapshot(1,
                 Player(0, hand: Zone(EntryCard("entry", CardZone.Hand)),
@@ -2562,6 +2644,7 @@ namespace FYP.UA.Networking.Tests
             Image face = root.Find("Front").GetComponent<Image>();
             Image bodyFace = root.Find("RaidLayers/body/Front").GetComponent<Image>();
             Assert.That(face.enabled, Is.False);
+            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
             Assert.That(root.gameObject.activeInHierarchy, Is.True);
             Assert.That(root.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
             Assert.That(bodyFace.enabled, Is.True);
@@ -8863,10 +8946,22 @@ namespace FYP.UA.Networking.Tests
             modalType.GetMethod("CloseAuthoritative").Invoke(modal, null);
         }
 
+        private UABattleAudioController ConfigureAudio(UABattleAudioController audio)
+        {
+            AudioClip bgm = Track(AudioClip.Create("bgm", 32, 1, 8000, false));
+            AudioClip draw = Track(AudioClip.Create("draw", 32, 1, 8000, false));
+            AudioClip play = Track(AudioClip.Create("play", 32, 1, 8000, false));
+            audio.ConfigureForTests(bgm, draw, play);
+            audio.ResetPresentation();
+            return audio;
+        }
+
         private PresenterFixture CreatePresenterFixture()
         {
             GameObject root = Track(new GameObject("PresenterFixture"));
+            root.AddComponent<UABattleAudioController>();
             UABattlePresenter presenter = root.AddComponent<UABattlePresenter>();
+            SetField(presenter, "battleAudio", root.GetComponent<UABattleAudioController>());
             PresenterFixture fixture = new PresenterFixture
             {
                 Presenter = presenter,

@@ -85,6 +85,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         normalRectTransformGeometries = new();
     private readonly HashSet<GameObject> previewVisuals = new();
     private readonly List<string> acceptedEventLines = new();
+    private readonly Dictionary<long, int> pendingPlayCardSounds = new();
     private long snapshotRevision = -1;
     private long eventRevision = -1;
     private int eventIndex = -1;
@@ -106,6 +107,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
     private UACombatAnimationController combatAnimation;
+    private UABattleAudioController battleAudio;
     private UACombatPreparedSequence deferredTriggerSequence;
     private UACombatPreparedSequence deferredDrawSequence;
     private UACombatPreparedSequence deferredEntrySequence;
@@ -132,6 +134,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         combatAnimation = GetComponent<UACombatAnimationController>() ??
             gameObject.AddComponent<UACombatAnimationController>();
+        battleAudio = GetComponent<UABattleAudioController>() ??
+            gameObject.AddComponent<UABattleAudioController>();
         ConfigureCombatAnimation();
         if (definitionArtResolverProvider != null)
             definitionArtResolver =
@@ -309,6 +313,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
+            pendingPlayCardSounds.Clear();
+            battleAudio?.ResetPresentation();
             animationInteractionDeferred = false;
             ClearDeferredReturnToDeck();
             ClearDeferredRetirement();
@@ -543,6 +549,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 ? null : snapshot.PendingEffectSession,
             new PlayerId(localPlayerSeat), snapshot);
         latestAcceptedSnapshot = snapshot;
+        PlayPendingCardSounds(snapshot.Revision, recovery);
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
@@ -594,7 +601,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                         () => CancelDeferredPresentation(
                             preparedPresentation, hiddenEntries, hiddenDrawCards),
                         cue => CompletePresentationCue(preparedPresentation,
-                            cue, hiddenEntries, hiddenDrawCards));
+                            cue, hiddenEntries, hiddenDrawCards),
+                        onCueStarted: cue => battleAudio?.PlayCue(cue));
                 }
             }
             else
@@ -1192,6 +1200,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        pendingPlayCardSounds.Clear();
+        battleAudio?.ResetPresentation();
         animationInteractionDeferred = false;
         ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
@@ -1272,6 +1282,13 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             eventRevision = item.Revision;
             eventIndex = item.EventIndex;
+            if (item.EventType == MatchEventType.CardPlayed &&
+                (string.Equals(item.Payload, "field", StringComparison.Ordinal) ||
+                 string.Equals(item.Payload, "event", StringComparison.Ordinal)))
+            {
+                pendingPlayCardSounds.TryGetValue(item.Revision, out int count);
+                pendingPlayCardSounds[item.Revision] = count + 1;
+            }
             if (item.EventType == MatchEventType.BlockDeclared)
             {
                 declaredBlockEventRevision = item.Revision;
@@ -1306,6 +1323,18 @@ public sealed class UABattlePresenter : MonoBehaviour
                 item.Payload);
         }
         HideEventLog();
+    }
+
+    private void PlayPendingCardSounds(long revision, bool recovery)
+    {
+        pendingPlayCardSounds.TryGetValue(revision, out int count);
+        foreach (long old in pendingPlayCardSounds.Keys
+                     .Where(value => value <= revision).ToArray())
+            pendingPlayCardSounds.Remove(old);
+        if (recovery)
+            return;
+        for (int index = 0; index < count; index++)
+            battleAudio?.PlayCard();
     }
 
     private void HideEventLog()

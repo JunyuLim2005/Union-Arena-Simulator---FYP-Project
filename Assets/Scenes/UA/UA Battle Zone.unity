@@ -6822,6 +6822,7 @@ GameObject:
   - component: {fileID: 1195515418}
   - component: {fileID: 1195515419}
   - component: {fileID: 1195515421}
+  - component: {fileID: 1195515422}
   m_Layer: 0
   m_Name: UABattleManager
   m_TagString: Untagged
@@ -7049,6 +7050,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UAAuthoritativeSelectionViewAdapter
   modalUI: {fileID: 376464336}
+--- !u!114 &1195515422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195515408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6548669c6abb3f4283e82888ee39fe5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FYP.UA.Presentation::UABattleAudioController
+  battleMusic: {fileID: 8300000, guid: 0bf84b32e1e76aa459c624701436eb39, type: 3}
+  drawCardSound: {fileID: 8300000, guid: ccccd8d818cbddc438bce53bbb3c7dfb, type: 3}
+  playCardSound: {fileID: 8300000, guid: 9871ab7f0ec55a34d9be4909436998cd, type: 3}
+  bgmVolume: 0.25
+  sfxVolume: 0.8
+  bgmSource: {fileID: 0}
+  sfxSource: {fileID: 0}
 --- !u!1 &1201438436
 GameObject:
   m_ObjectHideFlags: 0

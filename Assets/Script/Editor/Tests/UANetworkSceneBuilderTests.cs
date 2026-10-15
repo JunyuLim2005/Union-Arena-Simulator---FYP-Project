@@ -22,6 +22,36 @@ namespace FYP.UA.EditorTests
     public sealed class UANetworkSceneBuilderTests
     {
         [Test]
+        public void BattleAudioBuilderRunsTwiceWithoutDuplicates()
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            UABattlePresenter presenter = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<
+                    UABattlePresenter>(true)).Single();
+            UABattleAudioController[] controllers = presenter.GetComponents<
+                UABattleAudioController>();
+            Assert.That(controllers, Has.Length.EqualTo(1));
+
+            var state = new SerializedObject(controllers[0]);
+            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
+                "battleMusic").objectReferenceValue),
+                Is.EqualTo("Assets/Audio/UA/Battle/Slow Stride Loop.ogg"));
+            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
+                "drawCardSound").objectReferenceValue),
+                Is.EqualTo("Assets/Audio/UA/SFX/draw.wav"));
+            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
+                "playCardSound").objectReferenceValue),
+                Is.EqualTo("Assets/Audio/UA/SFX/playcard.wav"));
+            Assert.That(state.FindProperty("bgmVolume").floatValue,
+                Is.EqualTo(0.25f));
+            Assert.That(state.FindProperty("sfxVolume").floatValue,
+                Is.EqualTo(0.8f));
+        }
+
+        [Test]
         public void BattleAudioAssetsUseRuntimeAppropriateImportModes()
         {
             const string bgmPath =
@@ -201,7 +231,7 @@ namespace FYP.UA.EditorTests
 
             Assert.That(WithoutUiTextOrThemeBackground(workingScene),
                 Is.EqualTo(WithoutUiTextOrThemeBackground(localMainScene)),
-                "Battle UI must match the local main ref except m_text/m_Text values.");
+                "Battle UI must match local main except text, theme, and battle audio.");
         }
 
         [Test]
@@ -434,8 +464,18 @@ namespace FYP.UA.EditorTests
 
         private static string WithoutUiTextOrThemeBackground(string yaml)
         {
-            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
-                .Split('\n');
+            yaml = yaml.Replace("\r\n", "\n").Replace('\r', '\n');
+            // Audio wiring is validated separately; it does not alter authored UI.
+            foreach (string block in yaml.Split(new[] { "--- !u!" },
+                         StringSplitOptions.None).Where(block => block.Contains(
+                         "guid: d6548669c6abb3f4283e82888ee39fe5")))
+            {
+                string fileId = block.Split('\n')[0].Split('&')[1];
+                yaml = yaml.Replace("--- !u!" + block, string.Empty)
+                    .Replace("  - component: {fileID: " + fileId + "}\n",
+                        string.Empty);
+            }
+            string[] lines = yaml.Split('\n');
             var result = new StringBuilder(yaml.Length);
             int themeBackgroundCount = 0;
             for (int index = 0; index < lines.Length; index++)

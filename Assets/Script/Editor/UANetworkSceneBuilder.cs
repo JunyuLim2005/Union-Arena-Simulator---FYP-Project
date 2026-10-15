@@ -27,6 +27,42 @@ namespace FYP.UA.Editor
         private static readonly Color PrimaryText = Hex("#F8FAFC");
         private static readonly Color SecondaryText = Hex("#94A3B8");
 
+        [MenuItem("FYP/UA/Ensure Battle Audio")]
+        public static void EnsureBattleAudio()
+        {
+            const string bgmPath =
+                "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
+            const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
+            const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            UABattlePresenter presenter = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<
+                    UABattlePresenter>(true)).Single();
+            UABattleAudioController audio = presenter.GetComponent<
+                UABattleAudioController>() ??
+                presenter.gameObject.AddComponent<UABattleAudioController>();
+            AudioClip music = AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath);
+            AudioClip draw = AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath);
+            AudioClip play = AssetDatabase.LoadAssetAtPath<AudioClip>(playPath);
+            if (music == null || draw == null || play == null)
+                throw new InvalidOperationException(
+                    "UA battle audio assets are missing from Assets/Audio/UA.");
+
+            var state = new SerializedObject(audio);
+            state.FindProperty("battleMusic").objectReferenceValue = music;
+            state.FindProperty("drawCardSound").objectReferenceValue = draw;
+            state.FindProperty("playCardSound").objectReferenceValue = play;
+            state.FindProperty("bgmVolume").floatValue = 0.25f;
+            state.FindProperty("sfxVolume").floatValue = 0.8f;
+            state.ApplyModifiedPropertiesWithoutUndo();
+            if (!EditorSceneManager.SaveScene(scene,
+                    CardContentBuildSceneOrder.BattleScenePath))
+                throw new InvalidOperationException(
+                    "Failed to save UA battle audio wiring.");
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
         public static void Build()
         {

@@ -274,8 +274,18 @@ class RecordingRunner:
     def __call__(self, arguments, **kwargs):
         self.calls.append((list(arguments), kwargs))
         if self.outcomes:
-            return self.outcomes.pop(0)
-        return subprocess.CompletedProcess(arguments, 0, "", "")
+            result = self.outcomes.pop(0)
+        else:
+            result = subprocess.CompletedProcess(arguments, 0, "", "")
+        if result.returncode == 0 and "--output" in arguments:
+            output_index = arguments.index("--output") + 1
+            output_path = Path(arguments[output_index])
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(
+                json.dumps([sample_card("TST-1-001")]),
+                encoding="utf-8",
+            )
+        return result
 
 
 class DownloaderFlowTests(unittest.TestCase):
@@ -764,6 +774,18 @@ class PublishPipelineTests(unittest.TestCase):
             input_func=lambda prompt: confirmation,
         )
 
+    def _cache_path(self, tag):
+        return self.root / "CardContentPublish" / ".runs" / f"{tag}.crawl.json"
+
+    def _write_cache(self, tag, cards=None):
+        path = self._cache_path(tag)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(cards or [sample_card("TST-1-001")]),
+            encoding="utf-8",
+        )
+        return path
+
     def _command_kinds(self, runner):
         kinds = []
         for arguments, _ in runner.calls:
@@ -915,6 +937,127 @@ class PublishPipelineTests(unittest.TestCase):
         self.assertEqual(crawler_options["env"]["PYTHONUTF8"], "1")
         self.assertEqual(crawler_options["env"]["PYTHONUNBUFFERED"], "1")
         self.assertFalse(crawler_options.get("capture_output", False))
+
+    def test_fresh_crawl_writes_directly_to_tag_scoped_cache(self):
+        tag = "cards-fresh-cache"
+        runner = self._preflight(
+            self._result(),
+            self._result(),
+            self._result(),
+        )
+
+        self.downloader.run_publish_pipeline(
+            tag,
+            command_runner=runner,
+            input_func=lambda prompt: "",
+        )
+
+        crawler_arguments = next(
+            arguments
+            for arguments, _ in runner.calls
+            if arguments and str(arguments[0]).endswith("python.exe")
+        )
+        output_index = crawler_arguments.index("--output") + 1
+        self.assertEqual(
+            Path(crawler_arguments[output_index]),
+            self._cache_path(tag),
+        )
+
+    def test_completed_cache_skips_crawler_and_is_used_for_source_sync(self):
+        tag = "cards-reuse-cache"
+        cache = self._write_cache(tag)
+        runner = self._preflight(self._result(), self._result())
+
+        self.downloader.run_publish_pipeline(
+            tag,
+            command_runner=runner,
+            input_func=lambda prompt: "",
+        )
+
+        self.assertNotIn("crawler", self._command_kinds(runner))
+        self.downloader._perform_source_sync.assert_called_once_with(
+            cache,
+            False,
+        )
+
+    def test_source_sync_failure_keeps_completed_cache(self):
+        tag = "cards-sync-failure"
+        cache = self._write_cache(tag)
+        self.downloader._perform_source_sync.side_effect = RuntimeError(
+            "source sync failed"
+        )
+        runner = self._preflight()
+
+        with self.assertRaisesRegex(RuntimeError, "source sync failed"):
+            self.downloader.run_publish_pipeline(
+                tag,
+                command_runner=runner,
+                input_func=lambda prompt: "",
+            )
+
+        self.assertTrue(cache.is_file())
+        self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_corrupt_cache_fails_before_source_sync(self):
+        cases = {
+            "invalid-json": "{not-json",
+            "object-root": "{}",
+            "empty-list": "[]",
+            "missing-card-id": json.dumps([{"ImageUrl": "https://x/1.png"}]),
+            "missing-image-url": json.dumps([{"CardId": "TST-1"}]),
+        }
+        for suffix, content in cases.items():
+            with self.subTest(suffix=suffix):
+                tag = f"cards-corrupt-{suffix}"
+                cache = self._cache_path(tag)
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_text(content, encoding="utf-8")
+                runner = self._preflight()
+                self.downloader._perform_source_sync.reset_mock()
+
+                with self.assertRaises((ValueError, json.JSONDecodeError)):
+                    self.downloader.run_publish_pipeline(
+                        tag,
+                        command_runner=runner,
+                        input_func=lambda prompt: "",
+                    )
+
+                self.assertTrue(cache.is_file())
+                self.assertNotIn("crawler", self._command_kinds(runner))
+                self.downloader._perform_source_sync.assert_not_called()
+
+    def test_receipt_failure_keeps_cache(self):
+        tag = "cards-receipt-failure"
+        cache = self._write_cache(tag)
+        runner = self._preflight()
+        with mock.patch.object(
+            self.downloader,
+            "_write_receipt",
+            side_effect=OSError("receipt write failed"),
+        ):
+            with self.assertRaisesRegex(OSError, "receipt write failed"):
+                self.downloader.run_publish_pipeline(
+                    tag,
+                    command_runner=runner,
+                    input_func=lambda prompt: "",
+                )
+
+        self.assertTrue(cache.is_file())
+        self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_successful_source_receipt_removes_cache(self):
+        tag = "cards-cache-cleanup"
+        cache = self._write_cache(tag)
+        runner = self._preflight(self._result(), self._result())
+
+        self.downloader.run_publish_pipeline(
+            tag,
+            command_runner=runner,
+            input_func=lambda prompt: "",
+        )
+
+        self.assertFalse(cache.exists())
+        self.assertTrue(self.downloader.receipt_path(tag).is_file())
 
     def test_crawler_failure_stops_before_source_build_validation_and_confirmation(self):
         runner = self._preflight(self._result(9, stderr="crawl failed"))

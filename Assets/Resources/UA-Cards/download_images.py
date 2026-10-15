@@ -595,6 +595,30 @@ def receipt_path(tag):
     return RUN_RECEIPT_ROOT / f"{tag}.json"
 
 
+def crawl_cache_path(tag):
+    validate_tag(tag)
+    return RUN_RECEIPT_ROOT / f"{tag}.crawl.json"
+
+
+def _validate_crawl_cache(path):
+    try:
+        cards = load_json_strict(path)
+    except ValueError as error:
+        raise ValueError(f"Crawl cache is invalid: {error}") from error
+    if not isinstance(cards, list) or not cards:
+        raise ValueError("Crawl cache must be a non-empty JSON array.")
+    for index, card in enumerate(cards):
+        if not isinstance(card, dict):
+            raise ValueError(f"Crawl cache card {index} must be an object.")
+        for field in ("CardId", "ImageUrl"):
+            value = card.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Crawl cache card {index} has invalid {field}."
+                )
+    return Path(path)
+
+
 def _project_relative(path):
     root = PROJECT_ROOT.resolve()
     resolved = Path(path).resolve()
@@ -1016,11 +1040,10 @@ def run_publish_pipeline(
 
     if receipt is None:
         RUN_RECEIPT_ROOT.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(
-            prefix=f"{tag}-",
-            dir=RUN_RECEIPT_ROOT,
-        ) as working_directory:
-            crawl_output = Path(working_directory) / "ua_cards_cloud.json"
+        crawl_output = crawl_cache_path(tag)
+        if crawl_output.exists():
+            _print_phase(2, "Reusing completed crawl cache")
+        else:
             _print_phase(2, "Crawling all official titles")
             _run_visible_command(
                 visible_command_runner,
@@ -1034,11 +1057,12 @@ def run_publish_pipeline(
                 env=_python_child_environment(),
                 heartbeat_label="Crawler",
             )
-            _print_phase(3, "Aligning catalogs and synchronizing images")
-            source_report = _perform_source_sync(
-                crawl_output,
-                full_image_verification,
-            )
+        _validate_crawl_cache(crawl_output)
+        _print_phase(3, "Aligning catalogs and synchronizing images")
+        source_report = _perform_source_sync(
+            crawl_output,
+            full_image_verification,
+        )
         receipt = _write_receipt(
             tag,
             "source-synced",
@@ -1047,6 +1071,7 @@ def run_publish_pipeline(
             ),
             {},
         )
+        crawl_output.unlink()
 
     if receipt["Phase"] == "source-synced":
         _print_phase(4, "Starting Windows and Android Addressables build")

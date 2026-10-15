@@ -114,6 +114,29 @@ class PreferredCardSelectionTests(unittest.TestCase):
                 )
                 self.assertEqual(selected, [normal])
 
+    def test_normal_art_wins_over_all_numbered_parallel_variants(self):
+        normal = {
+            "CardId": "PC01BT/IMS-3-AP05",
+            "ImageUrl": "https://example.test/PC01BT_IMS-3-AP05.png?v9",
+        }
+        cards = [normal] + [
+            {
+                "CardId": normal["CardId"],
+                "ImageUrl": (
+                    "https://example.test/PC01BT_IMS-3-AP05_"
+                    f"p{index}.png?v9"
+                ),
+            }
+            for index in range(1, 4)
+        ]
+
+        try:
+            selected = self.downloader.select_preferred_cards(cards)
+        except self.downloader.CardIdentityValidationError as error:
+            self.fail(str(error))
+
+        self.assertEqual(selected, [normal])
+
     def test_parallel_art_is_kept_when_it_is_the_only_version(self):
         parallel = {
             "CardId": "ONLY-P1",

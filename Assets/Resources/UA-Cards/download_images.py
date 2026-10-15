@@ -136,7 +136,7 @@ def is_parallel_art_url(image_url):
     path = urlparse(str(image_url or "")).path
     filename = os.path.basename(path)
     stem, _ = os.path.splitext(filename)
-    return stem.lower().endswith("_p1")
+    return re.search(r"_p\d+$", stem, re.IGNORECASE) is not None
 
 
 def select_preferred_cards(cards):

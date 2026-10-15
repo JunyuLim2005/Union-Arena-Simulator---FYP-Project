@@ -25,6 +25,14 @@ class FakeHTTPError(FakeRequestException):
         self.response = types.SimpleNamespace(status_code=status_code)
 
 
+class FakeConnectionError(FakeRequestException):
+    pass
+
+
+class FakeTimeout(FakeRequestException):
+    pass
+
+
 class FakeSession:
     def __init__(self):
         self.headers = {}
@@ -39,6 +47,8 @@ def load_crawler():
     fake_requests = types.ModuleType("requests")
     fake_requests.RequestException = FakeRequestException
     fake_requests.HTTPError = FakeHTTPError
+    fake_requests.ConnectionError = FakeConnectionError
+    fake_requests.Timeout = FakeTimeout
     fake_requests.Session = FakeSession
     fake_bs4 = types.ModuleType("bs4")
     fake_bs4.BeautifulSoup = lambda text, parser: (text, parser)
@@ -80,14 +90,21 @@ class FakeResponse:
 
 
 class ResponseSession(FakeSession):
-    def __init__(self, status_codes):
+    def __init__(self, outcomes):
         super().__init__()
-        self.responses = [FakeResponse(code) for code in status_codes]
+        self.responses = [
+            outcome
+            if isinstance(outcome, BaseException)
+            else FakeResponse(outcome)
+            for outcome in outcomes
+        ]
         self.request_count = 0
 
     def get(self, url, timeout):
         response = self.responses[self.request_count]
         self.request_count += 1
+        if isinstance(response, BaseException):
+            raise response
         return response
 
     def post(self, url, data, timeout):
@@ -194,6 +211,46 @@ class UaCrawlerRequestTests(unittest.TestCase):
             self.crawler.request_soup(
                 session,
                 "https://example.test/missing",
+                limiter=limiter,
+                sleep_func=sleeps.append,
+            )
+
+        self.assertEqual(session.request_count, 1)
+        self.assertEqual(sleeps, [])
+        limiter.wait.assert_called_once_with()
+
+    def test_connection_errors_and_timeouts_use_the_retry_schedule(self):
+        failures = (
+            FakeConnectionError("remote disconnected"),
+            FakeTimeout("request timed out"),
+        )
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__):
+                session = ResponseSession([failure, failure, failure, 200])
+                limiter = mock.Mock()
+                sleeps = []
+
+                result = self.crawler.request_soup(
+                    session,
+                    "https://example.test/detail",
+                    limiter=limiter,
+                    sleep_func=sleeps.append,
+                )
+
+                self.assertEqual(result, ("<html></html>", "html.parser"))
+                self.assertEqual(session.request_count, 4)
+                self.assertEqual(sleeps, [1, 2, 4])
+                self.assertEqual(limiter.wait.call_count, 4)
+
+    def test_other_request_errors_are_not_retried(self):
+        session = ResponseSession([FakeRequestException("protocol failure")])
+        limiter = mock.Mock()
+        sleeps = []
+
+        with self.assertRaisesRegex(FakeRequestException, "protocol failure"):
+            self.crawler.request_soup(
+                session,
+                "https://example.test/detail",
                 limiter=limiter,
                 sleep_func=sleeps.append,
             )

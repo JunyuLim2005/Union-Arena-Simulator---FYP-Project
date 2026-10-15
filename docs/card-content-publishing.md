@@ -45,9 +45,10 @@ directly.
 Card detail pages are fetched by four workers. All title-list, card-list, and
 detail request starts share one process-wide limit of three requests per
 second. HTTP 429, 500, 502, 503, and 504 responses are retried after 1, 2, and
-4 seconds; other HTTP failures stop the crawl immediately. Worker results are
-consumed in the official link order, and the completed JSON still replaces its
-target only after the complete crawl passes round-trip validation.
+4 seconds. Connection interruptions and request timeouts use the same retry
+schedule; other HTTP and request failures stop the crawl immediately. Worker
+results are consumed in the official link order, and the completed JSON still
+replaces its target only after the complete crawl passes round-trip validation.
 
 `Ctrl+C` stops the active child. Before source synchronization succeeds, the
 formal catalogs and canonical images remain unchanged and the unpublished tag

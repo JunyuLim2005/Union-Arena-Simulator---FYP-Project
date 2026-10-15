@@ -99,6 +99,10 @@ def request_soup(
             ):
                 raise
             sleep_func(retry_delays[attempt])
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == len(retry_delays):
+                raise
+            sleep_func(retry_delays[attempt])
 
 
 def get_title_options(session, *, limiter=None, sleep_func=time.sleep):

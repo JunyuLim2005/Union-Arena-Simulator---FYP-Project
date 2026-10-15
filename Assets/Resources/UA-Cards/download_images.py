@@ -139,6 +139,15 @@ def is_parallel_art_url(image_url):
     return re.search(r"_p\d+$", stem, re.IGNORECASE) is not None
 
 
+def is_placeholder_art_url(image_url):
+    path = urlparse(str(image_url or "")).path
+    return os.path.basename(path).casefold() == "comingsoon.png"
+
+
+def is_action_point_card(card):
+    return card.get("CardType") == "アクションポイント"
+
+
 def select_preferred_cards(cards):
     selected = []
     selected_index_by_id = {}
@@ -170,6 +179,13 @@ def select_preferred_cards(cards):
         )
 
         if current_is_parallel == candidate_is_parallel:
+            if is_action_point_card(current) and is_action_point_card(card):
+                if (
+                    is_placeholder_art_url(current.get("ImageUrl", ""))
+                    and not is_placeholder_art_url(card.get("ImageUrl", ""))
+                ):
+                    selected[selected_index] = card
+                continue
             raise CardIdentityValidationError([{
                 "Reason": f"Ambiguous duplicate CardId: {card_id}."
             }])

@@ -149,6 +149,83 @@ class PreferredCardSelectionTests(unittest.TestCase):
 
         self.assertEqual(selected, [parallel])
 
+    def test_ap_duplicate_prefers_real_art_over_comingsoon(self):
+        real = sample_card(
+            "UA57BT/STG-1-AP01",
+            CardType="アクションポイント",
+            ImageUrl=(
+                "https://example.test/"
+                "UA57BT_STG-1-AP01.png?v9"
+            ),
+        )
+        placeholder = sample_card(
+            real["CardId"],
+            CardType="アクションポイント",
+            ImageUrl="https://example.test/comingsoon.png?v",
+        )
+
+        for cards in ([placeholder, real], [real, placeholder]):
+            with self.subTest(cards=cards):
+                selected = self.downloader.select_preferred_cards(cards)
+                self.assertEqual(selected, [real])
+
+    def test_unique_ap_card_keeps_comingsoon_image(self):
+        placeholder = sample_card(
+            "UA57BT/STG-1-AP02",
+            CardType="アクションポイント",
+            ImageUrl="https://example.test/comingsoon.png?v",
+        )
+
+        selected = self.downloader.select_preferred_cards([placeholder])
+
+        self.assertEqual(selected, [placeholder])
+
+    def test_equal_rank_ap_duplicates_keep_first_official_record(self):
+        first = sample_card(
+            "UA57BT/STG-1-AP03",
+            CardType="アクションポイント",
+            ImageUrl="https://example.test/first.png",
+        )
+        second = sample_card(
+            first["CardId"],
+            CardType="アクションポイント",
+            ImageUrl="https://example.test/second.png",
+        )
+
+        selected = self.downloader.select_preferred_cards([first, second])
+
+        self.assertEqual(selected, [first])
+
+    def test_non_ap_and_mixed_duplicates_remain_ambiguous(self):
+        card_id = "UA57BT/STG-1-001C"
+        action_point = sample_card(
+            card_id,
+            CardType="アクションポイント",
+            ImageUrl="https://example.test/comingsoon.png",
+        )
+        character = sample_card(
+            card_id,
+            CardType="キャラクター",
+            ImageUrl="https://example.test/character.png",
+        )
+        character_variant = sample_card(
+            card_id,
+            CardType="キャラクター",
+            ImageUrl="https://example.test/character-2.png",
+        )
+
+        for cards in (
+            [action_point, character],
+            [character, action_point],
+            [character, character_variant],
+        ):
+            with self.subTest(cards=cards):
+                with self.assertRaisesRegex(
+                    self.downloader.CardIdentityValidationError,
+                    "Ambiguous duplicate CardId",
+                ):
+                    self.downloader.select_preferred_cards(cards)
+
     def test_unique_and_missing_ids_keep_order(self):
         cards = [
             {

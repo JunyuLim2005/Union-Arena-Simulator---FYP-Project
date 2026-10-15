@@ -22,6 +22,29 @@ namespace FYP.UA.EditorTests
     public sealed class UANetworkSceneBuilderTests
     {
         [Test]
+        public void BattleAudioAssetsUseRuntimeAppropriateImportModes()
+        {
+            const string bgmPath =
+                "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
+            const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
+            const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
+
+            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(playPath), Is.Not.Null);
+
+            var bgmImporter = (AudioImporter)AssetImporter.GetAtPath(bgmPath);
+            Assert.That(bgmImporter.defaultSampleSettings.loadType,
+                Is.EqualTo(AudioClipLoadType.Streaming));
+            foreach (string path in new[] { drawPath, playPath })
+            {
+                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+                Assert.That(importer.defaultSampleSettings.loadType,
+                    Is.EqualTo(AudioClipLoadType.DecompressOnLoad));
+            }
+        }
+
+        [Test]
         public void AuthoritativeSelectionBridgeContractExists()
         {
             Type adapterType = Type.GetType(

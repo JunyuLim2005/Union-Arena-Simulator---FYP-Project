@@ -16,6 +16,7 @@
 - 只有 `EffectText*` 和 `TriggerEffect` 使用格式归一化后比较；归一化不得改写显示文本。
 - 决议根节点使用 JSON 数组。每项必须且只能包含 `CanonicalKey`、`Members`、`AuthoritativeCardId`、`ExpectedConflicts`、`FieldOverrides`、`Reason` 六个字段；缺失的卡牌字段在 `ExpectedConflicts` 中用 JSON `null` 表示。
 - 决议的成员、字段和值快照必须完全匹配当前冲突；新增印刷版本、新字段或值变化都使旧决议失效。
+- 若原冲突已消失，仅当当前成员与 `Members` 完全相同，且每个 `ExpectedConflicts` 字段的所有成员都等于已批准最终值时接受；最终值取该字段的 `FieldOverrides`，没有 override 时取 `AuthoritativeCardId` 的审核快照。文本字段继续使用格式归一化比较。决议不删除，继续锁定成员与批准值。
 - BT/EXBT 只是人工选择的候选来源，程序不得自动偏好。初始迁移按已确认规则人工录入：UAPR/DC/ST 与星级复刻通常跟随对应 BT/EXBT 的非星版本；`HTR-1-026` 强制 `CardType = フィールド`；`REZ-1-086` 强制 `GeneratedEnergy = 紫1`，不得复制 BT 的错误值 `0`。
 - 同步时先复制权威记录的全部非印刷字段，再应用 `FieldOverrides`；每条记录自己的完整 `CardId` 与 `ImageUrl` 不得改变。
 - 不引入第三方 Python 包、新数据库、自动选择“正确版本”的启发式或运行时网络请求。
@@ -437,3 +438,20 @@ HTR-1-026 的所有印刷版本输出 CardType=フィールド。
 REZ-1-086 的所有印刷版本输出 GeneratedEnergy=紫1；BT 的 0 仍在 ExpectedConflicts/Reason 中作为爬取失误证据。
 新增印刷版本、字段或值变化会令旧决议过期，并在正式 JSON、Unity 构建及 GitHub Release 前失败。
 ```
+
+### 任务 8：允许已审核冲突安全收敛
+
+**文件：**
+
+- 修改：`Tests/UAData/test_card_identity.py`
+- 修改：`Assets/Resources/UA-Cards/card_identity.py`
+
+- [ ] **步骤 1：写安全收敛红测试。** 覆盖：权威快照为 A、原始 A/B 后续变为 A/A 时成功；override 为 C、后续变为 C/C 时成功；后续变为 B/B 时失败；成员增加或减少时失败。
+
+- [ ] **步骤 2：运行聚焦红测试。** 确认成功案例因 `Resolution is stale because the raw group no longer has the reviewed conflicts.` 失败，而安全案例仍保持失败。
+
+- [ ] **步骤 3：实现最小判定。** 对没有出现在当前冲突表中的持久化决议，读取当前标准键分组；要求成员完全相同，并逐个 `ExpectedConflicts` 字段验证所有成员都匹配批准最终值。复用 `_expected_matches`，不新增另一套文本比较规则。任何条件不满足时保留明确的 stale-resolution 错误。
+
+- [ ] **步骤 4：运行聚焦测试、全部 UAData 测试和发布脚本测试。** 不执行真实爬取、图片下载、Unity 内容构建或 GitHub Release。
+
+- [ ] **步骤 5：使用 `CardContentPublish/.runs/stein_gate.crawl.json` 只读调用 `build_catalog_pair`。** 确认 11,043 条缓存可经过 AP 去重和持久化决议同步，不修改正式 JSON 与缓存文件。

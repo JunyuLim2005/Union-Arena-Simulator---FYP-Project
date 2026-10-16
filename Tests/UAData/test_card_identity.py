@@ -365,6 +365,95 @@ class ResolutionApplicationTests(unittest.TestCase):
             {"紫1"},
         )
 
+    def test_reviewed_conflict_may_converge_to_authoritative_value(self):
+        reviewed = [
+            sample_card("UA01BT/TST-1-018C", TriggerEffect="Approved"),
+            sample_card("UAPR/TST-1-018C", TriggerEffect="Old"),
+        ]
+        resolution = resolution_for(
+            reviewed,
+            ["TriggerEffect"],
+            authority=reviewed[0]["CardId"],
+        )
+        converged = copy.deepcopy(reviewed)
+        converged[1]["TriggerEffect"] = "Approved"
+
+        synchronized = self.identity.synchronize_cards(
+            converged,
+            [resolution],
+        )
+
+        self.assertEqual(
+            {card["TriggerEffect"] for card in synchronized},
+            {"Approved"},
+        )
+
+    def test_reviewed_conflict_may_converge_to_override_value(self):
+        reviewed = [
+            sample_card("UA01BT/TST-1-019C", GeneratedEnergy="A"),
+            sample_card("UAPR/TST-1-019C", GeneratedEnergy="B"),
+        ]
+        resolution = resolution_for(
+            reviewed,
+            ["GeneratedEnergy"],
+            overrides={"GeneratedEnergy": "Approved"},
+        )
+        converged = copy.deepcopy(reviewed)
+        for card in converged:
+            card["GeneratedEnergy"] = "Approved"
+
+        synchronized = self.identity.synchronize_cards(
+            converged,
+            [resolution],
+        )
+
+        self.assertEqual(
+            {card["GeneratedEnergy"] for card in synchronized},
+            {"Approved"},
+        )
+
+    def test_reviewed_conflict_cannot_converge_to_unapproved_value(self):
+        reviewed = [
+            sample_card("UA01BT/TST-1-020C", Traits="Approved"),
+            sample_card("UAPR/TST-1-020C", Traits="Old"),
+        ]
+        resolution = resolution_for(reviewed, ["Traits"])
+        converged = copy.deepcopy(reviewed)
+        for card in converged:
+            card["Traits"] = "Old"
+
+        with self.assertRaisesRegex(
+            self.identity.CardIdentityValidationError,
+            "Resolution is stale",
+        ):
+            self.identity.synchronize_cards(converged, [resolution])
+
+    def test_converged_resolution_requires_exact_reviewed_members(self):
+        reviewed = [
+            sample_card("UA01BT/TST-1-021C", Traits="Approved"),
+            sample_card("UAPR/TST-1-021C", Traits="Old"),
+        ]
+        resolution = resolution_for(reviewed, ["Traits"])
+        converged = copy.deepcopy(reviewed)
+        for card in converged:
+            card["Traits"] = "Approved"
+        added = converged + [
+            sample_card("UA01ST/TST-1-021C", Traits="Approved"),
+        ]
+
+        for changed_members in (converged[:1], added):
+            with self.subTest(
+                members=[card["CardId"] for card in changed_members],
+            ):
+                with self.assertRaisesRegex(
+                    self.identity.CardIdentityValidationError,
+                    "Resolution is stale",
+                ):
+                    self.identity.synchronize_cards(
+                        changed_members,
+                        [resolution],
+                    )
+
     def test_new_member_and_stale_non_text_value_invalidate_resolution(self):
         cards = [
             sample_card("UA01BT/TST-1-007C", Traits="A"),

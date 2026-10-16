@@ -330,14 +330,34 @@ def synchronize_cards(cards, resolutions):
         resolution["CanonicalKey"]: resolution
         for resolution in validated_resolutions
     }
+    raw_groups = _groups(validated_cards)
     issues = []
 
     for key in sorted(set(resolution_by_key) - set(conflict_by_key)):
-        issues.append(_issue(
-            "Resolution is stale because the raw group no longer has "
-            "the reviewed conflicts.",
-            key,
-        ))
+        resolution = resolution_by_key[key]
+        group = raw_groups.get(key, [])
+        members_match = (
+            [card["CardId"] for card in group] == resolution["Members"]
+        )
+        values_match = members_match and all(
+            _expected_matches(
+                field,
+                resolution["FieldOverrides"].get(
+                    field,
+                    snapshots[resolution["AuthoritativeCardId"]],
+                ),
+                _raw(card, field),
+            )
+            for field, snapshots in resolution["ExpectedConflicts"].items()
+            for card in group
+        )
+        if not values_match:
+            issues.append(_issue(
+                "Resolution is stale because the raw group no longer has "
+                "the reviewed conflicts and did not converge exactly to "
+                "the approved values.",
+                key,
+            ))
 
     for key, conflict in sorted(conflict_by_key.items()):
         resolution = resolution_by_key.get(key)
@@ -368,7 +388,7 @@ def synchronize_cards(cards, resolutions):
         stale = False
         group_by_id = {
             card["CardId"]: card
-            for card in _groups(validated_cards)[key]
+            for card in raw_groups[key]
         }
         for field, snapshots in resolution["ExpectedConflicts"].items():
             for member, expected in snapshots.items():

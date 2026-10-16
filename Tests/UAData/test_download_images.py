@@ -668,10 +668,12 @@ class DownloaderFlowTests(unittest.TestCase):
             sample_card("UA01BT/TST-1-001C", Traits="A"),
             sample_card("UAPR/TST-1-001C", Traits="B"),
         ]
-        stale_cards = [
+        reviewed_cards = [
             sample_card("UA01BT/TST-1-001C", Traits="A"),
-            sample_card("UAPR/TST-1-001C", Traits="A"),
+            sample_card("UAPR/TST-1-001C", Traits="B"),
         ]
+        stale_cards = copy.deepcopy(reviewed_cards)
+        stale_cards[0]["Traits"] = "B"
         duplicate = [
             sample_card("UA01BT/TST-1-001C"),
             sample_card("UA01BT/TST-1-001C"),
@@ -682,7 +684,11 @@ class DownloaderFlowTests(unittest.TestCase):
         ]
         cases = (
             ("unknown", unknown_conflict, []),
-            ("stale", stale_cards, [resolution_for(stale_cards, ["Traits"])]),
+            (
+                "stale",
+                stale_cards,
+                [resolution_for(reviewed_cards, ["Traits"])],
+            ),
             ("duplicate", duplicate, []),
             ("collision", collision, []),
         )

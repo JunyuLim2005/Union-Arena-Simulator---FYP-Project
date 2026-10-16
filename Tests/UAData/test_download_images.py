@@ -907,6 +907,7 @@ class PublishPipelineTests(unittest.TestCase):
         self.assertEqual(environment["PYTHONIOENCODING"], "utf-8")
         self.assertEqual(environment["PYTHONUTF8"], "1")
         self.assertEqual(environment["PYTHONUNBUFFERED"], "1")
+        self.assertEqual(environment["FYP_PYTHON"], sys.executable)
 
     def test_stream_command_forwards_unicode_and_retains_it_for_failures(self):
         output = io.StringIO()

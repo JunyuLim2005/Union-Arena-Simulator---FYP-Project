@@ -806,6 +806,7 @@ def _python_child_environment():
         "PYTHONIOENCODING": "utf-8",
         "PYTHONUTF8": "1",
         "PYTHONUNBUFFERED": "1",
+        "FYP_PYTHON": sys.executable,
     })
     return environment
 
@@ -1125,6 +1126,7 @@ def run_publish_pipeline(
             visible_command_runner,
             _publisher_command(tag, True),
             "payload validation",
+            env=_python_child_environment(),
             heartbeat_label="Payload validation",
         )
         receipt = _write_receipt(
@@ -1172,6 +1174,7 @@ def run_publish_pipeline(
         visible_command_runner,
         _publisher_command(tag, False),
         "publication",
+        env=_python_child_environment(),
         heartbeat_label="Publication",
     )
     receipt_path(tag).unlink(missing_ok=True)

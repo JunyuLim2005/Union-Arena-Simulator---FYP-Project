@@ -36,6 +36,47 @@ namespace FYP.UA.Networking.Tests
     {
         private readonly List<UnityEngine.Object> cleanup = new();
 
+        [Test]
+        public void InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(1, 0, MatchEventType.CardPlayed, "field"),
+                new MatchEvent(1, 1, MatchEventType.CardPlayed, "event")
+            });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.Zero);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.Zero);
+        }
+
+        [Test]
+        public void PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UABattleAudioController audio = ConfigureAudio(
+                fixture.Presenter.GetComponent<UABattleAudioController>());
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),
+                new MatchEvent(2, 1, MatchEventType.CardPlayed, "event")
+            });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
+            Assert.That(GetField<bool>(fixture.Presenter, "recoveryInProgress"),
+                Is.True);
+            Assert.That(audio.CardPlayCount, Is.Zero);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(3, Player(0), Player(1)));
+            fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1)));
+            Assert.That(audio.CardPlayCount, Is.Zero);
+        }
+
         [UnityTest]
         public IEnumerator FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot()
         {

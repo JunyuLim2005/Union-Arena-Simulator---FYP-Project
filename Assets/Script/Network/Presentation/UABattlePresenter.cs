@@ -548,8 +548,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             deferAnyPanel || !isActiveAndEnabled
                 ? null : snapshot.PendingEffectSession,
             new PlayerId(localPlayerSeat), snapshot);
+        bool canPlayCardSounds = latestAcceptedSnapshot != null &&
+            !recovery && !recoveryInProgress;
         latestAcceptedSnapshot = snapshot;
-        PlayPendingCardSounds(snapshot.Revision, recovery);
+        PlayPendingCardSounds(snapshot.Revision, canPlayCardSounds);
         if (recovery)
         {
             effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
@@ -1325,13 +1327,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         HideEventLog();
     }
 
-    private void PlayPendingCardSounds(long revision, bool recovery)
+    private void PlayPendingCardSounds(long revision, bool canPlay)
     {
         pendingPlayCardSounds.TryGetValue(revision, out int count);
         foreach (long old in pendingPlayCardSounds.Keys
                      .Where(value => value <= revision).ToArray())
             pendingPlayCardSounds.Remove(old);
-        if (recovery)
+        if (!canPlay)
             return;
         for (int index = 0; index < count; index++)
             battleAudio?.PlayCard();

@@ -9,6 +9,18 @@ public interface IUACardDetailPresenter
     void ShowDetail(string definitionId);
 }
 
+public interface IUAReadOnlyCardInspector
+{
+    bool IsOpen { get; }
+    string ViewerKey { get; }
+    void OpenDefinitions(string viewerKey, string title,
+        IReadOnlyList<string> definitionIds);
+    void OpenUnderCards(string viewerKey, string title,
+        IReadOnlyList<UAUnderCardViewerItem> items);
+    void ShowDetail(string definitionId);
+    void Close();
+}
+
 public sealed class UAUnderCardViewerItem
 {
     public UAUnderCardViewerItem(string definitionId, bool showCardBack)

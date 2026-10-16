@@ -32,6 +32,43 @@ namespace FYP.UA.Networking.Tests
         }
     }
 
+    public sealed class RecordingReadOnlyInspector : MonoBehaviour,
+        IUAReadOnlyCardInspector
+    {
+        public bool IsOpen { get; private set; }
+        public string ViewerKey { get; private set; }
+        public IReadOnlyList<string> Definitions { get; private set; }
+        public IReadOnlyList<UAUnderCardViewerItem> UnderCards { get; private set; }
+        public string DetailId { get; private set; }
+
+        public void OpenDefinitions(string viewerKey, string title,
+            IReadOnlyList<string> definitionIds)
+        {
+            IsOpen = true;
+            ViewerKey = viewerKey;
+            Definitions = definitionIds;
+        }
+
+        public void OpenUnderCards(string viewerKey, string title,
+            IReadOnlyList<UAUnderCardViewerItem> items)
+        {
+            IsOpen = true;
+            ViewerKey = viewerKey;
+            UnderCards = items;
+        }
+
+        public void ShowDetail(string definitionId) => DetailId = definitionId;
+
+        public void Close() => IsOpen = false;
+    }
+
+    public sealed class RecordingReadOnlyDetailPresenter : MonoBehaviour,
+        IUACardDetailPresenter
+    {
+        public readonly List<string> Requests = new();
+        public void ShowDetail(string definitionId) => Requests.Add(definitionId);
+    }
+
     public sealed class UABattlePresenterTests
     {
         private readonly List<UnityEngine.Object> cleanup = new();
@@ -8101,6 +8138,118 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void ReadOnlyInspectorOpensDefinitionsWithoutCommandCapability()
+        {
+            IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
+                out Component viewer);
+            inspector.OpenDefinitions("Player:graveyard", "Player Graveyard",
+                new[] { "UA01BT-001", "UA01BT-002" });
+
+            Assert.That(inspector.IsOpen, Is.True);
+            Assert.That(inspector.ViewerKey, Is.EqualTo("Player:graveyard"));
+            Assert.That(viewer.GetComponentsInChildren<Button>(true)
+                .Where(button => button.gameObject.activeSelf &&
+                    button.interactable)
+                .Select(button => button.name),
+                Is.EquivalentTo(new[] { "Cancel" }));
+            Assert.That(inspector.GetType().GetMethods(
+                    BindingFlags.Instance | BindingFlags.Public |
+                    BindingFlags.DeclaredOnly).Select(method => method.Name),
+                Is.EquivalentTo(new[]
+                {
+                    "OpenDefinitions", "OpenUnderCards", "ShowDetail", "Close",
+                    "get_IsOpen", "get_ViewerKey"
+                }));
+            Assert.That(viewer.GetComponent(
+                Type.GetType("UAAuthoritativeSelectionViewAdapter, Assembly-CSharp",
+                    true)), Is.Null);
+        }
+
+        [Test]
+        public void OpeningReadOnlyInspectorPreservesPendingSelection()
+        {
+            Component pending = CreateDefinitionViewer(Track(new GameObject(
+                "pending-canvas", typeof(RectTransform))).transform);
+            var request = new UAEffectCardSelectionRequest("session", "Choose",
+                1, 2, true, true, new[]
+                {
+                    new UAEffectCardCandidate("candidate-a", "DEF/A", "A"),
+                    new UAEffectCardCandidate("candidate-b", "DEF/B", "B")
+                });
+            pending.GetType().GetMethod("OpenAuthoritative").Invoke(pending,
+                new object[] { request,
+                    new Action<IReadOnlyList<string>>(_ => { }),
+                    new Action(() => { }) });
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component first = pending.GetComponentsInChildren(optionType, true)
+                .First();
+            pending.GetType().GetMethod("ToggleSelection").Invoke(pending,
+                new object[] { first });
+            string countBefore = GetField<TMP_Text>(pending,
+                "selectedCountText").text;
+
+            IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
+                out Component dedicated);
+            inspector.OpenDefinitions("Player:graveyard", "Player Graveyard",
+                new[] { "UA01BT-001" });
+            inspector.Close();
+
+            Assert.That(dedicated, Is.Not.SameAs(pending));
+            Assert.That(GetField<TMP_Text>(pending, "selectedCountText").text,
+                Is.EqualTo(countBefore));
+            Assert.That(GetField<object>(pending, "authoritativeRequest"),
+                Is.SameAs(request));
+            Assert.That(pending.GetType().GetProperty("CurrentViewerKey")
+                .GetValue(pending), Is.Null);
+            Assert.That(pending.gameObject.activeSelf, Is.True);
+        }
+
+        [Test]
+        public void ReadOnlyInspectorKeepsUnknownUnderCardFaceDown()
+        {
+            IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
+                out Component viewer);
+            inspector.OpenUnderCards("under:1", "Under Cards", new[]
+            {
+                new UAUnderCardViewerItem("SECRET", true)
+            });
+
+            Type optionType = Type.GetType(
+                "UACardSelectionOptionUI, Assembly-CSharp", true);
+            Component option = viewer.GetComponentsInChildren(optionType, true)
+                .Single();
+            Sprite back = GetField<Sprite>(GetField<Component>(viewer,
+                "optionPrefab"), "unresolvedCardBack");
+            Assert.That(GetField<Image>(option, "cardImage").sprite,
+                Is.SameAs(back));
+            Assert.That(option.GetComponent<Button>().interactable, Is.False);
+        }
+
+        [Test]
+        public void ReadOnlyInspectorDetailsAndCloseHaveNoSelectionCallbacks()
+        {
+            RecordingReadOnlyDetailPresenter details = Track(new GameObject(
+                "detail-provider")).AddComponent<RecordingReadOnlyDetailPresenter>();
+            IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
+                out Component viewer, details);
+            inspector.OpenDefinitions("Player:removed", "Removed",
+                new[] { "UA01BT-001" });
+            inspector.ShowDetail("UA01BT-001");
+            inspector.ShowDetail(" ");
+            inspector.Close();
+            inspector.Close();
+
+            Assert.That(details.Requests, Is.EqualTo(new[] { "UA01BT-001" }));
+            Assert.That(inspector.IsOpen, Is.False);
+            Assert.That(inspector.ViewerKey, Is.Null);
+            Assert.That(GetField<object>(viewer, "authoritativeConfirm"),
+                Is.Null);
+            Assert.That(GetField<object>(viewer, "authoritativeCancel"),
+                Is.Null);
+        }
+
+        [Test]
         public void AuthoritativeAdapterForwardsSelectionAnimationSource()
         {
             Type modalType = Type.GetType(
@@ -9075,6 +9224,23 @@ namespace FYP.UA.Networking.Tests
                 face.transform.SetParent(prefab.transform, false);
             }
             SetField(presenter, "cardPrefab", prefab);
+        }
+
+        private IUAReadOnlyCardInspector CreateReadOnlyInspector(
+            out Component viewer, MonoBehaviour detailProvider = null)
+        {
+            GameObject canvas = Track(new GameObject("inspector-canvas",
+                typeof(RectTransform)));
+            viewer = CreateDefinitionViewer(canvas.transform);
+            GameObject root = Track(new GameObject("read-only-inspector"));
+            Type inspectorType = Type.GetType(
+                "UAReadOnlyCardInspector, Assembly-CSharp", true);
+            Component inspector = root.AddComponent(inspectorType);
+            SetField(inspector, "viewerModal", viewer);
+            SetField(inspector, "detailPresenterProvider", detailProvider);
+            inspectorType.GetMethod("Awake", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(inspector, null);
+            return (IUAReadOnlyCardInspector)inspector;
         }
 
         private Component CreateDefinitionViewer(Transform parent)

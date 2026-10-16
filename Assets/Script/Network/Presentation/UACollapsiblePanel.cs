@@ -25,6 +25,11 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     private LayoutElement barLayout;
     private Coroutine transition;
     private string status = "Action pending";
+    private bool interactionSuppressed;
+    private bool contentInteractable;
+    private bool contentBlocksRaycasts;
+    private bool backdropInteractable;
+    private bool backdropBlocksRaycasts;
 
     public static UACollapsiblePanel Attach(GameObject operationRoot,
         GameObject fullContent, Graphic backdrop)
@@ -118,8 +123,12 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         bool visible = IsOpen && !IsCollapsed;
         if (statusBar != null)
             statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
-        SetInteraction(contentGroup, visible);
-        SetInteraction(backdropGroup, visible);
+        bool suppress = IsOpen && IsCollapsed;
+        SetInteraction(contentGroup, suppress, interactionSuppressed,
+            ref contentInteractable, ref contentBlocksRaycasts);
+        SetInteraction(backdropGroup, suppress, interactionSuppressed,
+            ref backdropInteractable, ref backdropBlocksRaycasts);
+        interactionSuppressed = suppress;
         if (backdrop != null)
             backdrop.raycastTarget = visible;
         if (visible)
@@ -155,15 +164,26 @@ public sealed class UACollapsiblePanel : MonoBehaviour
             contentGroup.alpha = visible ? 1f : 0f;
         if (backdropGroup != null)
             backdropGroup.alpha = visible ? 1f : 0f;
+        else if (backdrop != null)
+            backdrop.enabled = visible;
         fullContent.SetActive(visible);
     }
 
-    private static void SetInteraction(CanvasGroup group, bool visible)
+    private static void SetInteraction(CanvasGroup group, bool suppress,
+        bool wasSuppressed, ref bool interactable, ref bool blocksRaycasts)
     {
         if (group == null)
             return;
-        group.interactable = visible;
-        group.blocksRaycasts = visible;
+        if (suppress && !wasSuppressed)
+        {
+            interactable = group.interactable;
+            blocksRaycasts = group.blocksRaycasts;
+        }
+        if (suppress || wasSuppressed)
+        {
+            group.interactable = !suppress && interactable;
+            group.blocksRaycasts = !suppress && blocksRaycasts;
+        }
     }
 
     private void StopTransition()

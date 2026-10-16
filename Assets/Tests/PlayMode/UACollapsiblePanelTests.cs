@@ -137,9 +137,47 @@ namespace FYP.UA.Networking.Tests
             Assert.DoesNotThrow(panel.Collapse);
             Assert.That(content.activeSelf, Is.False);
             Assert.That(backdrop.raycastTarget, Is.False);
+            Assert.That(backdrop.enabled, Is.False);
             Assert.DoesNotThrow(panel.Expand);
             Assert.That(content.activeSelf, Is.True);
             Assert.That(backdrop.raycastTarget, Is.True);
+            Assert.That(backdrop.enabled, Is.True);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ExpandRestoresCallerInteractionFlags(bool disabledBeforeBegin)
+        {
+            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
+            CanvasGroup contentGroup = content.GetComponent<CanvasGroup>();
+            CanvasGroup backdropGroup = backdrop.GetComponent<CanvasGroup>();
+            if (!disabledBeforeBegin)
+                panel.BeginOperation("one", "One");
+            contentGroup.interactable = false;
+            contentGroup.blocksRaycasts = false;
+            backdropGroup.interactable = false;
+            backdropGroup.blocksRaycasts = false;
+            if (disabledBeforeBegin)
+                panel.BeginOperation("one", "One");
+            Assert.That(contentGroup.interactable, Is.False);
+            Assert.That(contentGroup.blocksRaycasts, Is.False);
+            Assert.That(backdropGroup.interactable, Is.False);
+            Assert.That(backdropGroup.blocksRaycasts, Is.False);
+            panel.Collapse();
+            panel.Expand();
+            Assert.That(contentGroup.interactable, Is.False);
+            Assert.That(contentGroup.blocksRaycasts, Is.False);
+            Assert.That(backdropGroup.interactable, Is.False);
+            Assert.That(backdropGroup.blocksRaycasts, Is.False);
+
+            contentGroup.interactable = true;
+            backdropGroup.blocksRaycasts = true;
+            panel.Collapse();
+            panel.Expand();
+            Assert.That(contentGroup.interactable, Is.True);
+            Assert.That(contentGroup.blocksRaycasts, Is.False);
+            Assert.That(backdropGroup.interactable, Is.False);
+            Assert.That(backdropGroup.blocksRaycasts, Is.True);
         }
 
         [UnityTest]

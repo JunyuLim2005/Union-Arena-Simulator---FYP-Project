@@ -22,6 +22,8 @@ namespace FYP.UA.Networking.Tests
             {
                 var controller = root.AddComponent<UABattleAudioController>();
                 controller.ConfigureForTests(bgm, draw, play);
+                Object.DestroyImmediate(controller.BgmSource);
+                Object.DestroyImmediate(controller.SfxSource);
                 root.SetActive(true);
                 yield return null;
 
@@ -32,6 +34,9 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
                 Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
                 Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
+                Object.DestroyImmediate(controller.BgmSource);
+                Object.DestroyImmediate(controller.SfxSource);
+                controller.enabled = false;
             }
             finally
             {

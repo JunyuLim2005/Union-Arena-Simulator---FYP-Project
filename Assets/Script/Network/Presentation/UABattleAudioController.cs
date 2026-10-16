@@ -26,8 +26,10 @@ public sealed class UABattleAudioController : MonoBehaviour
 
     private void OnDisable()
     {
-        bgmSource?.Stop();
-        sfxSource?.Stop();
+        if (bgmSource != null)
+            bgmSource.Stop();
+        if (sfxSource != null)
+            sfxSource.Stop();
     }
 
     internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
@@ -72,8 +74,10 @@ public sealed class UABattleAudioController : MonoBehaviour
 
     private void EnsureSources()
     {
-        bgmSource ??= gameObject.AddComponent<AudioSource>();
-        sfxSource ??= gameObject.AddComponent<AudioSource>();
+        if (bgmSource == null)
+            bgmSource = gameObject.AddComponent<AudioSource>();
+        if (sfxSource == null)
+            sfxSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
         bgmSource.loop = true;
         bgmSource.spatialBlend = 0f;

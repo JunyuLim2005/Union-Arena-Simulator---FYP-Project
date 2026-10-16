@@ -544,10 +544,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         else
             UpdateExtraDrawDialog(snapshot);
-        effectSessionPresenter?.ApplySnapshot(
-            deferAnyPanel || !isActiveAndEnabled
-                ? null : snapshot.PendingEffectSession,
-            new PlayerId(localPlayerSeat), snapshot);
+        if (!recovery)
+            effectSessionPresenter?.ApplySnapshot(
+                deferAnyPanel || !isActiveAndEnabled
+                    ? null : snapshot.PendingEffectSession,
+                new PlayerId(localPlayerSeat), snapshot);
         bool canPlayCardSounds = latestAcceptedSnapshot != null &&
             !recovery && !recoveryInProgress;
         latestAcceptedSnapshot = snapshot;

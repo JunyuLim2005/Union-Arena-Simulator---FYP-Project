@@ -143,13 +143,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     internal void ApplyRecoverySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer, PlayerSnapshot snapshot = null)
     {
-        bool retryPendingRaid = awaitingRaidSnapshot && session != null &&
-            session.Owner == localPlayer &&
-            session.RuleId == EffectSessionKind.RaidTriggerChoice.ToString() &&
-            presentedRaidFingerprint ==
-                BuildOptionPresentationFingerprint(session);
-        if (retryPendingRaid)
-            ClearRaidWizard();
+        ResetForNewMatch();
         ApplySnapshot(session, localPlayer, snapshot);
     }
 

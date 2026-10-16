@@ -229,6 +229,106 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RecoverySnapshotRestartsSameInlineOperationExpandedWithoutOldSelection()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(effect, "inputAdapter", adapter);
+            GameObject root = Track(new GameObject("recovery-inline", typeof(RectTransform)));
+            GameObject content = new GameObject("Content", typeof(RectTransform));
+            content.transform.SetParent(root.transform, false);
+            Transform candidates = Child(content, "Candidates");
+            UACollapsiblePanel panel = UACollapsiblePanel.Attach(root, content, null);
+            SetField(effect, "sessionRoot", root);
+            SetField(effect, "candidateRoot", candidates);
+            SetField(effect, "inlineCollapsiblePanel", panel);
+            EffectSessionSnapshot session = CreateCardSession("recovery-inline",
+                EffectSessionKind.Generic, "top", EffectChoiceKind.OrderCards, false,
+                new EffectSessionCandidateSnapshot("a", null, "A"),
+                new EffectSessionCandidateSnapshot("b", null, "B"),
+                new EffectSessionCandidateSnapshot("c", null, "C"));
+            PlayerSnapshot snapshot = Snapshot(1, Player(0), Player(1), effectSession: session);
+            fixture.Presenter.ApplySnapshot(snapshot);
+            candidates.GetChild(1).GetComponent<Button>().onClick.Invoke();
+            candidates.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            Assert.That(GetField<List<string>>(effect, "selectedTokens"), Is.EqualTo(new[] { "b", "a" }));
+            panel.Collapse();
+
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyRecoverySnapshot(snapshot);
+
+            Assert.That(GetField<List<string>>(effect, "selectedTokens"), Is.Empty);
+            Assert.That(panel.OperationId, Is.EqualTo("effect:recovery-inline:0:top"));
+            Assert.That(panel.IsOpen, Is.True);
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(content.activeSelf, Is.True);
+            Assert.That(effect.InteractionEnabled, Is.True);
+            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true).Any(label => label.text.EndsWith("0/3")), Is.True);
+            foreach (int index in new[] { 2, 1, 0 })
+                candidates.GetChild(index).GetComponent<Button>().onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(((OrderCardsCommand)commands.Single()).CandidateTokens,
+                Is.EqualTo(new[] { "c", "b", "a" }));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void RecoverySnapshotRestartsSameModalOperationAndInvalidatesOldCallbacks(bool option, bool pending)
+        {
+            GameObject owner = Track(new GameObject("recovery-modal-owner"));
+            UAEffectSessionPresenter effect = owner.AddComponent<UAEffectSessionPresenter>();
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(effect, "inputAdapter", adapter);
+            var cards = new RecordingEffectCardView();
+            var options = new RecordingEffectOptionView();
+            SetField(effect, "cardSelectionView", cards);
+            SetField(effect, "optionSelectionView", options);
+            EffectSessionSnapshot session = CreateCardSession("recovery-modal",
+                EffectSessionKind.Generic, "choose",
+                option ? EffectChoiceKind.Option : EffectChoiceKind.Cards, true,
+                new EffectSessionCandidateSnapshot("a", null, "A"),
+                new EffectSessionCandidateSnapshot("b", null, "B"));
+            effect.ApplySnapshot(session, new PlayerId(0));
+            Action<IReadOnlyList<string>> cardConfirm = cards.Confirm;
+            Action<string> optionConfirm = options.ChooseCallback;
+            Action oldConfirm = option ? () => optionConfirm("a") : () => cardConfirm(new[] { "a" });
+            Action oldCancel = option ? GetField<Action>(options, "cancel") : cards.Cancel;
+            if (pending)
+                oldConfirm();
+            int previousCommands = commands.Count;
+            effect.SetInteractionEnabled(false);
+
+            effect.ApplyRecoverySnapshot(session, new PlayerId(0));
+
+            Assert.That(GetField<bool>(effect, "awaitingCardSelectionSnapshot"), Is.False);
+            Assert.That(GetField<bool>(effect, "awaitingOptionSelectionSnapshot"), Is.False);
+            effect.SetInteractionEnabled(true);
+            oldConfirm();
+            oldCancel();
+            Assert.That(commands, Has.Count.EqualTo(previousCommands),
+                "Callbacks captured before recovery must remain invalid after interaction resumes.");
+            Assert.That(option ? options.OpenCount : cards.OpenCount, Is.EqualTo(2));
+            Assert.That(option ? options.InteractionEnabled : cards.InteractionEnabled, Is.True);
+            if (option)
+                options.Choose("b");
+            else
+                cards.Confirm(new[] { "b" });
+            Assert.That(commands, Has.Count.EqualTo(previousCommands + 1));
+            Assert.That(option ? options.InteractionEnabled : cards.InteractionEnabled, Is.False);
+        }
+
+        [Test]
         public void EffectRequestsShareStableOperationIdsIncludingRaidSubsteps()
         {
             GameObject owner = Track(new GameObject("operation-presenter"));

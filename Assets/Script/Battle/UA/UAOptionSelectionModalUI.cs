@@ -11,6 +11,7 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
 
     [Header("Root")]
     [SerializeField] private CanvasGroup canvasGroup;
+    [SerializeField] private UACollapsiblePanel collapsiblePanel;
 
     [Header("Texts")]
     [SerializeField] private TMP_Text titleText;
@@ -32,6 +33,7 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
     private Action onAuthoritativeCancel;
     private int selectedIndex = 0;
     private bool allowCancel;
+    private bool interactionEnabled = true;
 
     private void Awake()
     {
@@ -91,14 +93,20 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
         if (request == null)
             throw new ArgumentNullException(nameof(request));
 
+        bool sameOperation = authoritativeRequest != null &&
+            authoritativeRequest.OperationId == request.OperationId;
+        if (!sameOperation)
+        {
+            ClearTabs();
+            selectedIndex = 0;
+            onAuthoritativeSelected = onSelected;
+            onAuthoritativeCancel = onCancel;
+            interactionEnabled = true;
+        }
         currentOptions = null;
         this.onSelected = null;
         authoritativeRequest = request;
-        onAuthoritativeSelected = onSelected;
-        onAuthoritativeCancel = onCancel;
-        selectedIndex = 0;
         allowCancel = request.AllowCancel;
-        ClearTabs();
 
         if (titleText != null)
             titleText.text = string.IsNullOrEmpty(request.Title)
@@ -107,16 +115,20 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
         if (cancelButton != null)
             cancelButton.gameObject.SetActive(request.AllowCancel);
 
-        for (int index = 0; index < request.Options.Count; index++)
+        for (int index = spawnedTabs.Count; index < request.Options.Count; index++)
         {
             UAEffectOptionTabUI tab = Instantiate(tabPrefab, tabContent);
             tab.Init(index, SelectTab);
             spawnedTabs.Add(tab);
         }
+        for (int index = 0; index < spawnedTabs.Count; index++)
+            spawnedTabs[index].gameObject.SetActive(index < request.Options.Count);
 
-        SelectTab(0);
+        SelectTab(selectedIndex);
         Show();
-        SetInteractionEnabled(true);
+        SetInteractionEnabled(interactionEnabled);
+        collapsiblePanel?.BeginOperation(request.OperationId, request.Title,
+            $"{(request.Options.Count == 0 ? 0 : selectedIndex + 1)}/{request.Options.Count}");
     }
 
     private void SelectTab(int index)
@@ -153,13 +165,16 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
                 };
             }
         }
+        if (authoritativeRequest != null)
+            collapsiblePanel?.UpdateStatus(authoritativeRequest.Title,
+                $"{selectedIndex + 1}/{optionCount}");
     }
 
     private void Confirm()
     {
         if (authoritativeRequest != null)
         {
-            if (authoritativeRequest.Options.Count == 0)
+            if (!interactionEnabled || authoritativeRequest.Options.Count == 0)
                 return;
             string token = authoritativeRequest.Options[selectedIndex].Token;
             Action<string> authoritativeCallback = onAuthoritativeSelected;
@@ -182,6 +197,8 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
     {
         if (authoritativeRequest != null)
         {
+            if (!interactionEnabled || !allowCancel)
+                return;
             onAuthoritativeCancel?.Invoke();
             return;
         }
@@ -197,12 +214,14 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
         onSelected = null;
         onAuthoritativeSelected = null;
         onAuthoritativeCancel = null;
+        collapsiblePanel?.EndOperation();
         allowCancel = false;
         Hide();
     }
 
     public void SetInteractionEnabled(bool enabled)
     {
+        interactionEnabled = enabled;
         if (okButton != null)
             okButton.interactable = enabled;
         if (cancelButton != null)

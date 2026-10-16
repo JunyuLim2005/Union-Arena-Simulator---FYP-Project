@@ -74,6 +74,257 @@ namespace FYP.UA.Networking.Tests
         private readonly List<UnityEngine.Object> cleanup = new();
 
         [Test]
+        public void SelectionOperationContractsHaveStableFallbacksAndExplicitIds()
+        {
+            var cards = new UAEffectCardSelectionRequest("legacy-session", "Cards",
+                0, 1, false, false, Array.Empty<UAEffectCardCandidate>());
+            Assert.That(OperationId(cards), Is.EqualTo("legacy-session"));
+            var options = new[] { new UAEffectOptionSelectionItem("a", "First") };
+            var first = new UAEffectOptionSelectionRequest("Choose", options, false);
+            Assert.That(OperationId(first), Is.Not.Null.And.Not.Empty);
+            Assert.That(OperationId(new UAEffectOptionSelectionRequest("Choose", options, false)),
+                Is.EqualTo(OperationId(first)));
+            Assert.That(OperationId(new UAEffectOptionSelectionRequest("Choose",
+                new[] { new UAEffectOptionSelectionItem("b", "Second") }, false)),
+                Is.Not.EqualTo(OperationId(first)));
+            Assert.That(OperationId(CollapseCardRequest("explicit")), Is.EqualTo("explicit"));
+            Assert.That(OperationId(CollapseOptionRequest("explicit")), Is.EqualTo("explicit"));
+        }
+
+        [Test]
+        public void CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction()
+        {
+            Component modal = CreateDefinitionViewer(Track(new GameObject("collapse-canvas",
+                typeof(RectTransform))).transform);
+            UACollapsiblePanel panel = AttachSelectionCollapse(modal, "collapsiblePanel");
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(modal, null);
+            string[] submitted = null;
+            int cancelled = 0;
+            Action<IReadOnlyList<string>> confirm = tokens => submitted = tokens.ToArray();
+            Action cancel = () => cancelled++;
+            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top"), confirm, cancel);
+            Transform cards = GetField<Transform>(modal, "cardGridContent");
+            Component[] visuals = cards.Cast<Transform>().Select(child => child.GetComponent(
+                Type.GetType("UACardSelectionOptionUI, Assembly-CSharp", true))).ToArray();
+            modal.GetType().GetMethod("ToggleSelection").Invoke(modal, new object[] { visuals[1] });
+            modal.GetType().GetMethod("ToggleSelection").Invoke(modal, new object[] { visuals[0] });
+            panel.Collapse();
+            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top", "Updated"),
+                _ => Assert.Fail("Refresh replaced confirmation"), () => Assert.Fail("Refresh replaced cancel"));
+            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text, Is.EqualTo("2 / 3"));
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true).Any(label =>
+                label.text == "Updated · 2/3"), Is.True);
+            var source = (IUAEffectCardSelectionAnimationSource)modal;
+            Assert.That(source.AnimationRoot, Is.SameAs(cards));
+            Assert.That(source.TryGetCandidateVisual("a", out GameObject visual), Is.True);
+            Assert.That(visual, Is.SameAs(visuals[0].gameObject));
+            Assert.That(visual.transform.Find("ZoneLabel").GetComponent<TMP_Text>().text,
+                Is.EqualTo("Updated A"));
+            panel.Expand();
+            GetField<Button>(modal, "confirmButton").onClick.Invoke();
+            Assert.That(submitted, Is.EqualTo(new[] { "b", "a" }));
+            panel.Collapse();
+            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top"), confirm, cancel);
+            panel.Expand();
+            Assert.That(GetField<Button>(modal, "confirmButton").interactable, Is.False);
+            Assert.That(GetField<Button>(modal, "cancelButton").interactable, Is.False);
+            modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled").Invoke(modal, new object[] { true });
+            GetField<Button>(modal, "cancelButton").onClick.Invoke();
+            Assert.That(cancelled, Is.EqualTo(1));
+            panel.Collapse();
+            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:1:bottom"), confirm, cancel);
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text, Is.EqualTo("0 / 3"));
+            modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(GetField<object>(modal, "authoritativeConfirm"), Is.Null);
+            modal.GetType().GetMethod("OpenDefinitionViewer").Invoke(modal,
+                new object[] { "viewer", "Viewer", Array.Empty<string>() });
+            Assert.That(panel.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction()
+        {
+            Component modal = Track(new GameObject("collapse-options", typeof(RectTransform)))
+                .AddComponent(Type.GetType("UAOptionSelectionModalUI, Assembly-CSharp", true));
+            SetField(modal, "effectText", TmpChild(modal.gameObject, "Effect"));
+            SetField(modal, "tabContent", Child(modal.gameObject, "Tabs"));
+            SetField(modal, "tabPrefab", Track(new GameObject("tab-prefab"))
+                .AddComponent(Type.GetType("UAEffectOptionTabUI, Assembly-CSharp", true)));
+            Button ok = ButtonChild(modal.gameObject, "OK");
+            SetField(modal, "okButton", ok);
+            SetField(modal, "cancelButton", ButtonChild(modal.gameObject, "Cancel"));
+            modal.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(modal, null);
+            UACollapsiblePanel panel = AttachSelectionCollapse(modal, "collapsiblePanel");
+            var view = (IUAEffectOptionSelectionView)modal;
+            string submitted = null;
+            int cancelled = 0;
+            view.Open(CollapseOptionRequest("effect:options:0:choice"), token => submitted = token, () => cancelled++);
+            modal.GetType().GetMethod("SelectTab", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(modal, new object[] { 1 });
+            panel.Collapse();
+            view.Open(CollapseOptionRequest("effect:options:0:choice", "Updated second"),
+                _ => Assert.Fail("Refresh replaced confirmation"), () => Assert.Fail("Refresh replaced cancel"));
+            Assert.That(GetField<TMP_Text>(modal, "effectText").text, Is.EqualTo("Updated second"));
+            Assert.That(panel.IsCollapsed, Is.True);
+            panel.Expand();
+            ok.onClick.Invoke();
+            Assert.That(submitted, Is.EqualTo("b"));
+            view.SetInteractionEnabled(false);
+            panel.Collapse();
+            view.Open(CollapseOptionRequest("effect:options:0:choice"), _ => { }, () => { });
+            panel.Expand();
+            Assert.That(ok.interactable, Is.False);
+            view.SetInteractionEnabled(true);
+            GetField<Button>(modal, "cancelButton").onClick.Invoke();
+            Assert.That(cancelled, Is.EqualTo(1));
+            panel.Collapse();
+            view.Open(CollapseOptionRequest("effect:options:1:choice"), _ => { }, () => { });
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(GetField<int>(modal, "selectedIndex"), Is.Zero);
+            view.Close();
+            Assert.That(panel.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle()
+        {
+            GameObject owner = Track(new GameObject("inline-owner"));
+            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
+            GameObject root = Track(new GameObject("inline-root", typeof(RectTransform)));
+            GameObject content = new GameObject("Content", typeof(RectTransform));
+            content.transform.SetParent(root.transform, false);
+            UACollapsiblePanel panel = UACollapsiblePanel.Attach(root, content, null);
+            SetField(presenter, "sessionRoot", root);
+            SetField(presenter, "candidateRoot", Child(content, "Candidates"));
+            presenter.GetType().GetField("inlineCollapsiblePanel", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(presenter, panel);
+            var candidates = new[] { new EffectSessionCandidateSnapshot("a", null, "A"),
+                new EffectSessionCandidateSnapshot("b", null, "B"), new EffectSessionCandidateSnapshot("c", null, "C") };
+            EffectSessionSnapshot session = CreateCardSession("inline", EffectSessionKind.Generic,
+                "top", EffectChoiceKind.OrderCards, false, candidates);
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            Transform items = GetField<Transform>(presenter, "candidateRoot");
+            items.GetChild(1).GetComponent<Button>().onClick.Invoke();
+            items.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            panel.Collapse();
+            presenter.ApplySnapshot(CreateCardSession("inline", EffectSessionKind.Generic,
+                "top", EffectChoiceKind.OrderCards, false, candidates), new PlayerId(0));
+            Assert.That(GetField<List<string>>(presenter, "selectedTokens"), Is.EqualTo(new[] { "b", "a" }));
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true).Any(label => label.text.EndsWith("2/3")), Is.True);
+            presenter.ApplySnapshot(CreateCardSession("inline", EffectSessionKind.Generic,
+                "bottom", EffectChoiceKind.OrderCards, false, candidates), new PlayerId(0));
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(GetField<List<string>>(presenter, "selectedTokens"), Is.Empty);
+            presenter.ApplySnapshot(null, new PlayerId(0));
+            Assert.That(panel.IsOpen, Is.False);
+            presenter.ApplySnapshot(session, new PlayerId(0));
+            panel.Collapse();
+            presenter.ResetForNewMatch();
+            Assert.That(panel.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void EffectRequestsShareStableOperationIdsIncludingRaidSubsteps()
+        {
+            GameObject owner = Track(new GameObject("operation-presenter"));
+            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
+            var cards = new RecordingEffectCardView();
+            var options = new RecordingEffectOptionView();
+            SetField(presenter, "cardSelectionView", cards);
+            SetField(presenter, "optionSelectionView", options);
+            var candidate = new EffectSessionCandidateSnapshot("a", null, "A");
+            presenter.ApplySnapshot(CreateCardSession("stable", EffectSessionKind.Generic,
+                "top", EffectChoiceKind.Cards, false, candidate), new PlayerId(0));
+            Assert.That(OperationId(cards.Request), Is.EqualTo("effect:stable:0:top"));
+            presenter.ApplySnapshot(CreateCardSession("stable", EffectSessionKind.Generic,
+                "choice", EffectChoiceKind.Option, false, candidate), new PlayerId(0));
+            Assert.That(OperationId(options.Request), Is.EqualTo("effect:stable:0:choice"));
+            RaidPresenterFixture raid = CreateRaidWizardFixture(true, 4);
+            Assert.That(OperationId(raid.OptionView.Request), Is.EqualTo("effect:raid-session:0:raid"));
+            raid.OptionView.Choose("raid");
+            Assert.That(OperationId(raid.CardView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-body"));
+            raid.CardView.Confirm(new[] { "body" });
+            Assert.That(OperationId(raid.OptionView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-position"));
+            raid.OptionView.Choose("move");
+            Assert.That(OperationId(raid.CardView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-retire"));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void SameOperationPresentationRefreshPreservesCallbackAndPendingState(bool option, bool pending)
+        {
+            GameObject owner = Track(new GameObject("refresh-operation-owner"));
+            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            var cards = new RecordingEffectCardView();
+            var options = new RecordingEffectOptionView();
+            SetField(presenter, "cardSelectionView", cards);
+            SetField(presenter, "optionSelectionView", options);
+            EffectChoiceKind kind = option ? EffectChoiceKind.Option : EffectChoiceKind.Cards;
+            presenter.ApplySnapshot(CreateCardSession("refresh", EffectSessionKind.Generic,
+                "choose", kind, false, new EffectSessionCandidateSnapshot("a", null, "Before")), new PlayerId(0));
+            Action<IReadOnlyList<string>> cardConfirm = cards.Confirm;
+            Action<string> optionConfirm = options.ChooseCallback;
+            Action confirm = option ? () => optionConfirm("a") : () => cardConfirm(new[] { "a" });
+            if (pending)
+                confirm();
+            presenter.ApplySnapshot(CreateCardSession("refresh", EffectSessionKind.Generic,
+                "choose", kind, false, new EffectSessionCandidateSnapshot("a", null, "After")), new PlayerId(0));
+            if (!pending)
+                confirm();
+            Assert.That(commands, Has.Count.EqualTo(1), "The original operation callback must remain valid after a display refresh.");
+            Assert.That(option ? options.InteractionEnabled : cards.InteractionEnabled, Is.False,
+                "A pending operation must stay disabled across a display refresh.");
+            confirm();
+            Assert.That(commands, Has.Count.EqualTo(1));
+        }
+
+        private static string OperationId(object request)
+        {
+            PropertyInfo property = request.GetType().GetProperty("OperationId");
+            Assert.That(property, Is.Not.Null, "Requests must expose stable operation identity");
+            return (string)property.GetValue(request);
+        }
+
+        private static UAEffectCardSelectionRequest CollapseCardRequest(string operationId, string title = "Cards")
+        {
+            var candidates = new[] { new UAEffectCardCandidate("a", null, title + " A"),
+                new UAEffectCardCandidate("b", null, "B"), new UAEffectCardCandidate("c", null, "C") };
+            return new UAEffectCardSelectionRequest("cards", title, 1, 3, true, true,
+                candidates, operationId: operationId);
+        }
+
+        private static UAEffectOptionSelectionRequest CollapseOptionRequest(string operationId, string second = "Second")
+        {
+            return new UAEffectOptionSelectionRequest("Options", new[] {
+                new UAEffectOptionSelectionItem("a", "First"),
+                new UAEffectOptionSelectionItem("b", second) }, true, operationId);
+        }
+
+        private UACollapsiblePanel AttachSelectionCollapse(Component modal, string field)
+        {
+            GameObject operation = Track(new GameObject("Operation", typeof(RectTransform)));
+            modal.transform.SetParent(operation.transform, false);
+            UACollapsiblePanel panel = UACollapsiblePanel.Attach(operation, modal.gameObject, null);
+            modal.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(modal, panel);
+            return panel;
+        }
+
+        private static void OpenCollapseCards(Component modal, UAEffectCardSelectionRequest request,
+            Action<IReadOnlyList<string>> confirm, Action cancel) => modal.GetType()
+            .GetMethod("OpenAuthoritative").Invoke(modal, new object[] { request, confirm, cancel });
+
+        [Test]
         public void InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently()
         {
             PresenterFixture fixture = CreatePresenterFixture();

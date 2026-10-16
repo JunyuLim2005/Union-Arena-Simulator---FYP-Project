@@ -13,6 +13,7 @@ public class UACardSelectionModalUI : MonoBehaviour,
 
     [Header("Root")]
     [SerializeField] private CanvasGroup canvasGroup;
+    [SerializeField] private UACollapsiblePanel collapsiblePanel;
 
     [Header("Texts")]
     [SerializeField] private TMP_Text titleText;
@@ -34,6 +35,8 @@ public class UACardSelectionModalUI : MonoBehaviour,
     private UAEffectCardSelectionRequest authoritativeRequest;
     private Action<IReadOnlyList<string>> authoritativeConfirm;
     private Action authoritativeCancel;
+    private string operationId;
+    private bool authoritativeInteractionEnabled = true;
     private readonly List<UACardSelectionOptionUI> optionUIs = new();
     private readonly UASelectionOrderState<UACardSelectionOptionUI>
         selectedOptions = new();
@@ -178,6 +181,9 @@ public class UACardSelectionModalUI : MonoBehaviour,
         if (option == null)
             return;
 
+        if (authoritativeRequest != null && !authoritativeInteractionEnabled)
+            return;
+
         if (authoritativeRequest != null &&
             string.IsNullOrWhiteSpace(option.AuthoritativeToken))
             return;
@@ -197,6 +203,8 @@ public class UACardSelectionModalUI : MonoBehaviour,
     {
         if (authoritativeRequest != null)
         {
+            if (!authoritativeInteractionEnabled)
+                return;
             if (selectedOptions.Count < authoritativeRequest.MinimumSelections ||
                 selectedOptions.Count > authoritativeRequest.MaximumSelections)
                 return;
@@ -254,7 +262,8 @@ public class UACardSelectionModalUI : MonoBehaviour,
     {
         if (authoritativeRequest != null)
         {
-            if (!authoritativeRequest.AllowCancel)
+            if ((CurrentViewerKey == null && !authoritativeInteractionEnabled) ||
+                !authoritativeRequest.AllowCancel)
                 return;
             SetAuthoritativeInteractionEnabled(false);
             authoritativeCancel?.Invoke();
@@ -284,6 +293,12 @@ public class UACardSelectionModalUI : MonoBehaviour,
         if (confirmButton != null)
             confirmButton.interactable =
                 selectedOptions.Count >= CurrentMinSelectCount;
+        if (authoritativeRequest != null)
+        {
+            SetAuthoritativeInteractionEnabled(authoritativeInteractionEnabled);
+            collapsiblePanel?.UpdateStatus(authoritativeRequest.Title,
+                $"{selectedOptions.Count}/{CurrentMaxSelectCount}");
+        }
     }
 
     private void RefreshOptionVisuals()
@@ -330,6 +345,8 @@ public class UACardSelectionModalUI : MonoBehaviour,
         authoritativeRequest = null;
         authoritativeConfirm = null;
         authoritativeCancel = null;
+        operationId = null;
+        collapsiblePanel?.EndOperation();
         CurrentViewerKey = null;
 
         if (canvasGroup != null)
@@ -394,10 +411,19 @@ public class UACardSelectionModalUI : MonoBehaviour,
     {
         if (request == null)
             throw new ArgumentNullException(nameof(request));
-        ResetModesAndOptions();
+        string nextOperationId = string.IsNullOrWhiteSpace(request.OperationId)
+            ? BuildRequestFingerprint(request)
+            : request.OperationId;
+        bool sameOperation = authoritativeRequest != null && operationId == nextOperationId;
+        if (!sameOperation)
+        {
+            ResetModesAndOptions();
+            operationId = nextOperationId;
+            authoritativeInteractionEnabled = true;
+            authoritativeConfirm = onConfirm;
+            authoritativeCancel = onCancel;
+        }
         authoritativeRequest = request;
-        authoritativeConfirm = onConfirm;
-        authoritativeCancel = onCancel;
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
         if (titleText != null)
@@ -412,6 +438,7 @@ public class UACardSelectionModalUI : MonoBehaviour,
             request.ConfirmText, "Confirm");
         SetButtonText(cancelButton, cancelButtonText,
             request.CancelText, "Cancel");
+        var visibleOptions = new HashSet<UACardSelectionOptionUI>();
         foreach (UAEffectCardCandidate candidate in request.Candidates)
         {
             UACardTemplate card = string.IsNullOrWhiteSpace(
@@ -419,20 +446,38 @@ public class UACardSelectionModalUI : MonoBehaviour,
                 UACardDatabase.Instance == null
                 ? null
                 : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
-            UACardSelectionOptionUI option =
-                Instantiate(optionPrefab, cardGridContent);
+            UACardSelectionOptionUI option = optionUIs.FirstOrDefault(item =>
+                item != null && !visibleOptions.Contains(item) &&
+                item.AuthoritativeToken == candidate.Token);
+            if (option == null)
+            {
+                option = Instantiate(optionPrefab, cardGridContent);
+                optionUIs.Add(option);
+            }
+            visibleOptions.Add(option);
+            option.gameObject.SetActive(true);
+            option.transform.SetAsLastSibling();
             option.InitAuthoritative(card, candidate.DefinitionId,
                 candidate.Token, candidate.DisplayText, this, card == null);
-            optionUIs.Add(option);
         }
+        foreach (UACardSelectionOptionUI option in optionUIs)
+            option.gameObject.SetActive(visibleOptions.Contains(option));
         SetCanvasVisible(true);
         RefreshState();
+        collapsiblePanel?.BeginOperation(operationId, request.Title,
+            $"{selectedOptions.Count}/{request.MaximumSelections}");
     }
+
+    private static string BuildRequestFingerprint(UAEffectCardSelectionRequest request) =>
+        string.Join(":", request.Title, request.MinimumSelections,
+            request.MaximumSelections, string.Join("|",
+                request.Candidates.Select(candidate => candidate.Token)));
 
     public void SetAuthoritativeInteractionEnabled(bool enabled)
     {
         if (authoritativeRequest == null)
             return;
+        authoritativeInteractionEnabled = enabled;
         if (confirmButton != null)
         {
             confirmButton.interactable = enabled &&
@@ -575,6 +620,7 @@ public class UACardSelectionModalUI : MonoBehaviour,
         authoritativeRequest = null;
         authoritativeConfirm = null;
         authoritativeCancel = null;
+        operationId = null;
         CurrentViewerKey = null;
         selectedOptions.Clear();
         ClearOptions();

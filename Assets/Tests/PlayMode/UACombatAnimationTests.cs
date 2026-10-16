@@ -1697,10 +1697,17 @@ namespace FYP.UA.Networking.Tests
                 Does.Not.Contain("DEF/").And.Not.Contain("token"));
         }
 
-        [Test]
-        public void ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot(bool collapsed)
         {
-            GameObject selection = new GameObject("return-selection");
+            GameObject operation = new GameObject("return-operation", typeof(RectTransform));
+            GameObject selection = new GameObject("return-selection", typeof(RectTransform));
+            selection.transform.SetParent(operation.transform, false);
+            UACollapsiblePanel panel = UACollapsiblePanel.Attach(operation, selection, null);
+            panel.BeginOperation("effect:order-session:0:top", "Order cards");
+            if (collapsed)
+                panel.Collapse();
             try
             {
                 EffectSessionSnapshot session = ReturnOrderSession(
@@ -1770,10 +1777,12 @@ namespace FYP.UA.Networking.Tests
                     Is.EqualTo(new[] { 5, 3, 2, 4, 7, 1 }));
                 Assert.That(cue.ReturnToDeckItems.Select(item => item.IsRaidStack),
                     Is.EqualTo(new[] { false, true, false, false, false, false }));
+                Assert.That(visuals[0].Visual, Is.SameAs(selection));
+                Assert.That(selection.transform.parent, Is.SameAs(operation.transform));
             }
             finally
             {
-                UnityEngine.Object.DestroyImmediate(selection);
+                UnityEngine.Object.DestroyImmediate(operation);
             }
         }
 

@@ -14,6 +14,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     private const string AttackEndSourceRule = "system.attack-end.source";
 
     [SerializeField] private GameObject sessionRoot;
+    [SerializeField] private UACollapsiblePanel inlineCollapsiblePanel;
     [SerializeField] private UnityEngine.Object sessionSummaryText;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
     [SerializeField] private Transform candidateRoot;
@@ -32,6 +33,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     [NonSerialized] internal IUAEffectOptionSelectionView optionSelectionView;
     private string presentedCardFingerprint;
     private string presentedOptionFingerprint;
+    private string presentedCardOperationId;
+    private string presentedOptionOperationId;
     private long cardPresentationVersion;
     private long optionPresentationVersion;
     private bool awaitingCardSelectionSnapshot;
@@ -101,16 +104,28 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     internal void ApplySnapshot(EffectSessionSnapshot session,
         PlayerId localPlayer, PlayerSnapshot snapshot = null)
     {
-        confirmedReturnToDeckSessionId = null;
+        string previousOperationId = BuildOperationId(currentSession);
         currentSnapshot = snapshot;
         currentSession = session != null && session.Owner == localPlayer
             ? session
             : null;
+        bool sameOperation = previousOperationId != null &&
+            previousOperationId == BuildOperationId(currentSession);
+        if (!sameOperation)
+        {
+            confirmedReturnToDeckSessionId = null;
+            selectedTokens.Clear();
+        }
         if (!UsesRaidTriggerWizard())
             ClearRaidWizard();
-        selectedTokens.Clear();
         if (sessionRoot != null)
             sessionRoot.SetActive(UsesInlineSelectionView());
+        if (UsesInlineSelectionView())
+            inlineCollapsiblePanel?.BeginOperation(BuildOperationId(currentSession),
+                BuildPendingEffectStatus(currentSession),
+                $"{selectedTokens.Count}/{currentSession.MaximumSelections}");
+        else
+            inlineCollapsiblePanel?.EndOperation();
         ReconcileCandidates();
         WireButtons();
         UpdateButtonState();
@@ -144,11 +159,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         currentSnapshot = null;
         ClearRaidWizard();
         selectedTokens.Clear();
+        inlineCollapsiblePanel?.ResetForLifecycle();
         if (sessionRoot != null)
             sessionRoot.SetActive(false);
         ReconcileCandidates();
         presentedCardFingerprint = null;
         presentedOptionFingerprint = null;
+        presentedCardOperationId = null;
+        presentedOptionOperationId = null;
         cardPresentationVersion++;
         optionPresentationVersion++;
         awaitingCardSelectionSnapshot = false;
@@ -646,7 +664,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private void PresentRaidBodies()
     {
-        OpenRaidCards("Choose Raid base character", raidCandidates
+        OpenRaidCards("Choose Raid base character", ":raid-body", raidCandidates
             .Where(candidate => candidate.TargetId != null)
             .Select(candidate => candidate.TargetId), body =>
         {
@@ -674,7 +692,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                         selectedRaidBody, null);
                 else
                     PresentRaidMove();
-            });
+            }, ":raid-position");
         });
     }
 
@@ -691,7 +709,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 selectedRaidBody, null);
             return;
         }
-        OpenRaidCards("Choose a front line character for the sideline", moves
+        OpenRaidCards("Choose a front line character for the sideline", ":raid-retire", moves
             .Where(candidate => candidate.ReplacementId != null)
             .Select(candidate => candidate.ReplacementId), replacement =>
                 SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
@@ -699,10 +717,12 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     }
 
     private void OpenRaidOptions(string title,
-        IEnumerable<UAEffectOptionSelectionItem> options, Action<string> selected)
+        IEnumerable<UAEffectOptionSelectionItem> options, Action<string> selected,
+        string operationSuffix = "")
     {
         cardSelectionView.Close();
-        var request = new UAEffectOptionSelectionRequest(title, options, false);
+        var request = new UAEffectOptionSelectionRequest(title, options, false,
+            BuildOperationId(currentSession) + operationSuffix);
         string sessionId = currentSession.Id;
         long version = ++raidPresentationVersion;
         optionSelectionView.Open(request, token =>
@@ -714,7 +734,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         optionSelectionView.SetInteractionEnabled(interactionEnabled);
     }
 
-    private void OpenRaidCards(string title, IEnumerable<string> instanceIds,
+    private void OpenRaidCards(string title, string operationSuffix, IEnumerable<string> instanceIds,
         Action<string> selected)
     {
         optionSelectionView.Close();
@@ -731,7 +751,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                     string zoneLabel = card?.Zone == CardZone.FrontLine ? "Front line" :
                         card?.Zone == CardZone.EnergyLine ? "Energy line" : string.Empty;
                     return new UAEffectCardCandidate(id, card?.DefinitionId, zoneLabel);
-                }));
+                }), operationId: BuildOperationId(currentSession) + operationSuffix);
         long version = ++raidPresentationVersion;
         cardSelectionView.Open(request, tokens =>
         {
@@ -768,6 +788,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             if (presentedCardFingerprint != null)
                 cardSelectionView?.Close();
             presentedCardFingerprint = null;
+            presentedCardOperationId = null;
             cardPresentationVersion++;
             awaitingCardSelectionSnapshot = false;
             return;
@@ -777,8 +798,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             return;
 
         presentedCardFingerprint = fingerprint;
-        long presentationVersion = ++cardPresentationVersion;
-        awaitingCardSelectionSnapshot = false;
+        string operationId = BuildOperationId(currentSession);
+        if (presentedCardOperationId != operationId)
+        {
+            presentedCardOperationId = operationId;
+            cardPresentationVersion++;
+            awaitingCardSelectionSnapshot = false;
+        }
+        long presentationVersion = cardPresentationVersion;
         EffectSessionCandidateSnapshot[] candidates =
             currentSession.Candidates.ToArray();
         bool invalidTokens = candidates
@@ -805,13 +832,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 new UAEffectCardCandidate(candidate.Token,
                     candidate.DefinitionId, candidate.DisplayText)),
             BuildCardDescription(currentSession),
-            BuildCardConfirmText(currentSession), "Cancel");
+            BuildCardConfirmText(currentSession), "Cancel", operationId);
         cardSelectionView?.Open(request,
             tokens => SubmitCardViewSelection(request.SessionId,
                 presentationVersion, tokens),
             () => CancelCardViewSelection(request.SessionId,
                 presentationVersion));
-        cardSelectionView?.SetInteractionEnabled(interactionEnabled);
+        cardSelectionView?.SetInteractionEnabled(
+            interactionEnabled && !awaitingCardSelectionSnapshot);
     }
 
     private void ReconcileOptionSelectionView()
@@ -821,6 +849,7 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             if (presentedOptionFingerprint != null)
                 optionSelectionView?.Close();
             presentedOptionFingerprint = null;
+            presentedOptionOperationId = null;
             optionPresentationVersion++;
             awaitingOptionSelectionSnapshot = false;
             return;
@@ -831,8 +860,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             return;
 
         presentedOptionFingerprint = fingerprint;
-        long presentationVersion = ++optionPresentationVersion;
-        awaitingOptionSelectionSnapshot = false;
+        string operationId = BuildOperationId(currentSession);
+        if (presentedOptionOperationId != operationId)
+        {
+            presentedOptionOperationId = operationId;
+            optionPresentationVersion++;
+            awaitingOptionSelectionSnapshot = false;
+        }
+        long presentationVersion = optionPresentationVersion;
         UAEffectOptionSelectionItem[] options = currentSession.Candidates
             .Select((candidate, index) => new UAEffectOptionSelectionItem(
                 candidate.Token,
@@ -840,14 +875,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             .ToArray();
         var request = new UAEffectOptionSelectionRequest(
             BuildOptionTitle(currentSession), options,
-            currentSession.IsOptional);
+            currentSession.IsOptional, operationId);
         cardSelectionView?.Close();
         optionSelectionView.Open(request,
             token => SubmitOptionViewSelection(request, presentationVersion,
                 token),
             () => CancelOptionViewSelection(request, presentationVersion));
-        optionSelectionView.SetInteractionEnabled(interactionEnabled);
+        optionSelectionView.SetInteractionEnabled(
+            interactionEnabled && !awaitingOptionSelectionSnapshot);
     }
+
+    internal static string BuildOperationId(EffectSessionSnapshot session) =>
+        session == null ? null : string.Join(":", "effect", session.Id,
+            session.Step.ToString(), session.StepId ?? string.Empty);
 
     private static string BuildOptionPresentationFingerprint(
         EffectSessionSnapshot session)
@@ -1114,7 +1154,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
             presentationVersion != optionPresentationVersion ||
             currentSession == null ||
-            request.Options.All(option => option.Token != token))
+            request.OperationId != BuildOperationId(currentSession) ||
+            currentSession.Candidates.All(candidate => candidate.Token != token))
             return;
         awaitingOptionSelectionSnapshot = true;
         optionSelectionView?.SetInteractionEnabled(false);
@@ -1126,7 +1167,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     {
         if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
             presentationVersion != optionPresentationVersion ||
-            currentSession == null || !request.AllowCancel)
+            currentSession == null || !currentSession.IsOptional ||
+            request.OperationId != BuildOperationId(currentSession))
             return;
         awaitingOptionSelectionSnapshot = true;
         optionSelectionView?.SetInteractionEnabled(false);
@@ -1215,6 +1257,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     {
         if (!UsesInlineSelectionView())
             return;
+        inlineCollapsiblePanel?.UpdateStatus(BuildPendingEffectStatus(currentSession),
+            $"{selectedTokens.Count}/{currentSession.MaximumSelections}");
         if (submitButton != null)
             submitButton.interactable = interactionEnabled &&
                 CanSubmitSelection();

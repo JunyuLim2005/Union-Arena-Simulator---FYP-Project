@@ -55,9 +55,11 @@ public sealed class UAEffectCardSelectionRequest
         bool showSelectionOrder,
         IEnumerable<UAEffectCardCandidate> candidates,
         string description = null, string confirmText = null,
-        string cancelText = null)
+        string cancelText = null, string operationId = null)
     {
         SessionId = sessionId;
+        OperationId = string.IsNullOrWhiteSpace(operationId)
+            ? sessionId : operationId;
         Title = title;
         Description = description ?? string.Empty;
         ConfirmText = confirmText ?? string.Empty;
@@ -71,6 +73,7 @@ public sealed class UAEffectCardSelectionRequest
     }
 
     public string SessionId { get; }
+    public string OperationId { get; }
     public string Title { get; }
     public string Description { get; }
     public string ConfirmText { get; }
@@ -126,15 +129,21 @@ public readonly struct UAEffectOptionSelectionItem
 public sealed class UAEffectOptionSelectionRequest
 {
     public UAEffectOptionSelectionRequest(string title,
-        IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel)
+        IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel,
+        string operationId = null)
     {
         Title = title ?? string.Empty;
         Options = new ReadOnlyCollection<UAEffectOptionSelectionItem>(
             (options ?? Array.Empty<UAEffectOptionSelectionItem>()).ToArray());
         AllowCancel = allowCancel;
+        OperationId = string.IsNullOrWhiteSpace(operationId)
+            ? "option:" + string.Join("\u001e", Options.Select(option =>
+                $"{option.Token?.Length ?? 0}:{option.Token}{option.Text?.Length ?? 0}:{option.Text}"))
+            : operationId;
     }
 
     public string Title { get; }
+    public string OperationId { get; }
     public IReadOnlyList<UAEffectOptionSelectionItem> Options { get; }
     public bool AllowCancel { get; }
 }

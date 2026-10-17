@@ -204,6 +204,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        bool restoreInputOnEnable = inputWasEnabledBeforeCollapse ||
+            restoreInputAfterInspection;
         UnsubscribePanelEvents();
         ClearReadOnlyInspection();
         restoreAnimationPanelsOnEnable |= deferredEntrySequence != null ||
@@ -223,6 +225,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
         ResetConfirmationPanelsForLifecycle();
+        restoreInputAfterInspection = restoreInputOnEnable;
     }
 
     private void OnEnable()

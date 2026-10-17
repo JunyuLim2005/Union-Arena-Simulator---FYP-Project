@@ -6339,6 +6339,38 @@ namespace FYP.UA.Networking.Tests
             Assert.That(adapter.InputEnabled, Is.True);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CollapsedDisableEnableRestoresOnlyPriorInput(bool initiallyEnabled)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            adapter.SetInputEnabled(initiallyEnabled);
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+            inspector.OpenDefinitions("Player:removed", "Removed",
+                new[] { "DEF/REMOVED" });
+            Assert.That(adapter.InputEnabled, Is.False);
+
+            fixture.Presenter.enabled = false;
+            Assert.That(inspector.IsOpen, Is.False);
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(panel.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.False);
+            fixture.Presenter.enabled = true;
+
+            Assert.That(adapter.InputEnabled, Is.EqualTo(initiallyEnabled));
+            adapter.RequestAdvancePhase();
+            Assert.That(commands.Count, Is.EqualTo(initiallyEnabled ? 1 : 0));
+        }
+
         [TestCase("operation")]
         [TestCase("recovery")]
         [TestCase("snapshot")]

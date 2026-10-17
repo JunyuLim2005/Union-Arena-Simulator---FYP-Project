@@ -7,6 +7,7 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
 {
     private const float ButtonWidth = 120f;
     private RectTransform selectedCard;
+    private Button viewDetailsButton;
     private Button inspectButton;
     private Button activateButton;
     private Button attackButton;
@@ -26,7 +27,7 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         RectTransform rect = (RectTransform)root.transform;
         rect.SetParent(parent, false);
         rect.pivot = new Vector2(0.5f, 0f);
-        rect.sizeDelta = new Vector2(ButtonWidth * 3f, 48f);
+        rect.sizeDelta = new Vector2(ButtonWidth * 4f, 48f);
         HorizontalLayoutGroup layout = root.GetComponent<HorizontalLayoutGroup>();
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = false;
@@ -34,6 +35,8 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         layout.spacing = 4f;
 
         UAFieldCardActionMenu menu = root.GetComponent<UAFieldCardActionMenu>();
+        menu.viewDetailsButton = menu.CreateButton("View Details",
+            "View details");
         menu.inspectButton = menu.CreateButton("Inspect Under Cards",
             "Inspect under cards");
         menu.activateButton = menu.CreateButton("Activate Main",
@@ -43,8 +46,10 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         return menu;
     }
 
-    public void Show(RectTransform target, bool canInspect, bool canActivate,
-        bool canAttack, Action inspect, Action activate, Action attack)
+    public void Show(RectTransform target, bool canViewDetails,
+        bool canInspectUnderCards, bool canActivate, bool canAttack,
+        Action viewDetails, Action inspectUnderCards,
+        Action activate, Action attack)
     {
         if (target == null)
         {
@@ -53,10 +58,12 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         }
 
         selectedCard = target;
-        SetAction(inspectButton, canInspect, inspect);
+        SetAction(viewDetailsButton, canViewDetails, viewDetails);
+        SetAction(inspectButton, canInspectUnderCards, inspectUnderCards);
         SetAction(activateButton, canActivate, activate);
         SetAction(attackButton, canAttack, attack);
-        if (!canInspect && !canActivate && !canAttack)
+        if (!canViewDetails && !canInspectUnderCards &&
+            !canActivate && !canAttack)
         {
             Hide();
             return;

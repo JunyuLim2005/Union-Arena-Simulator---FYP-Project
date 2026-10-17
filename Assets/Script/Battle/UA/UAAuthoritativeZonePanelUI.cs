@@ -15,6 +15,8 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
     [SerializeField] private Button graveyardButton;
     [SerializeField] private Button removeAreaButton;
     [SerializeField] private UAInputCommandAdapter inputAdapter;
+    [SerializeField] private MonoBehaviour readOnlyInspectorProvider;
+    [SerializeField] private UABattlePresenter battlePresenter;
     private UAPublicZonePanelView current;
     private Outline graveyardOutline;
 
@@ -41,7 +43,11 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
             current.RemovedCount.ToString());
         SetGraveyardOutline(panelKey == "Player" &&
             current.GraveyardCards.Any(card => card.CanActivate));
-        string viewerKey = modalUI == null ? null : modalUI.CurrentViewerKey;
+        string viewerKey = battlePresenter != null &&
+            battlePresenter.IsReadOnlyInspectionMode
+                ? (readOnlyInspectorProvider as IUAReadOnlyCardInspector)
+                    ?.ViewerKey
+                : modalUI == null ? null : modalUI.CurrentViewerKey;
         if (viewerKey == panelKey + ":graveyard")
             OpenGraveyard();
         else if (viewerKey == panelKey + ":removed")
@@ -50,6 +56,16 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
 
     private void OpenGraveyard()
     {
+        if (battlePresenter != null && battlePresenter.IsReadOnlyInspectionMode)
+        {
+            (readOnlyInspectorProvider as IUAReadOnlyCardInspector)
+                ?.OpenDefinitions(panelKey + ":graveyard",
+                    panelKey + " Graveyard",
+                    (current?.GraveyardCards ??
+                     Array.Empty<UAPublicZoneCardView>())
+                    .Select(card => card.DefinitionId).ToArray());
+            return;
+        }
         if (modalUI == null)
             return;
         string viewerKey = panelKey + ":graveyard";
@@ -72,9 +88,20 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
             cards.Select(card => card.DefinitionId).ToArray());
     }
 
-    private void OpenRemoved() => modalUI?.OpenDefinitionViewer(
-        panelKey + ":removed", panelKey + " Remove Area",
-        current?.RemovedDefinitionIds ?? Array.Empty<string>());
+    private void OpenRemoved()
+    {
+        if (battlePresenter != null && battlePresenter.IsReadOnlyInspectionMode)
+        {
+            (readOnlyInspectorProvider as IUAReadOnlyCardInspector)
+                ?.OpenDefinitions(panelKey + ":removed",
+                    panelKey + " Remove Area",
+                    current?.RemovedDefinitionIds ?? Array.Empty<string>());
+            return;
+        }
+        modalUI?.OpenDefinitionViewer(panelKey + ":removed",
+            panelKey + " Remove Area",
+            current?.RemovedDefinitionIds ?? Array.Empty<string>());
+    }
 
     private static void SetText(TMP_Text target, string value)
     {

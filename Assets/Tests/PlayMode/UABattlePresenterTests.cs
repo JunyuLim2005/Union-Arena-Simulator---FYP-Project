@@ -40,6 +40,7 @@ namespace FYP.UA.Networking.Tests
         public IReadOnlyList<string> Definitions { get; private set; }
         public IReadOnlyList<UAUnderCardViewerItem> UnderCards { get; private set; }
         public string DetailId { get; private set; }
+        public int CloseCount { get; private set; }
 
         public void OpenDefinitions(string viewerKey, string title,
             IReadOnlyList<string> definitionIds)
@@ -59,7 +60,11 @@ namespace FYP.UA.Networking.Tests
 
         public void ShowDetail(string definitionId) => DetailId = definitionId;
 
-        public void Close() => IsOpen = false;
+        public void Close()
+        {
+            CloseCount++;
+            IsOpen = false;
+        }
     }
 
     public sealed class RecordingReadOnlyDetailPresenter : MonoBehaviour,
@@ -6039,6 +6044,385 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void CollapsedAdapterStillReportsBlockerClickWithoutCommand()
+        {
+            UAInputCommandAdapter adapter = Track(new GameObject("block-click"))
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            var clicked = new List<string>();
+            adapter.Configure(commands.Add, 1);
+            adapter.CardClicked += clicked.Add;
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/BLOCKER"] = CardType.Character
+                }));
+            CardSnapshot blocker = Card("blocker", "DEF/BLOCKER", null,
+                1, CardZone.FrontLine, 0);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            adapter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(blocker)), UAPhase.Attack,
+                new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker));
+            adapter.SetInputEnabled(false);
+
+            adapter.ReportCardClick("instance:blocker");
+
+            Assert.That(clicked, Is.EqualTo(new[] { "instance:blocker" }));
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedBlockerClickOnlyOpensInspection()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 1);
+            SetField(adapter, "localCardTypeResolver",
+                new RecordingCardTypeResolver(new Dictionary<string, CardType>
+                {
+                    ["DEF/BLOCKER"] = CardType.Character
+                }));
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot blocker = Card("blocker-1", "DEF/BLOCKER", null,
+                1, CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("under", "DEF/UNDER", null, 1) });
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0),
+                Player(1, front: Zone(blocker)), UAPhase.Attack,
+                new PlayerId(0), pendingAttack: pending,
+                attackStep: AttackStep.SelectingBlocker));
+            panel.BeginOperation("block", "Choose blocker");
+            panel.Collapse();
+            int clicks = 0;
+            adapter.CardClicked += _ => clicks++;
+
+            adapter.ReportCardClick("instance:blocker-1");
+            adapter.ReportDropIntent("instance:blocker-1", CardZone.EnergyLine);
+
+            Assert.That(commands, Is.Empty);
+            Assert.That(clicks, Is.EqualTo(1));
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "View Details").activeSelf,
+                Is.True);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Inspect Under Cards")
+                .activeSelf, Is.True);
+            ActionButton(fixture.Presenter.transform.parent,
+                "Inspect Under Cards")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(inspector.IsOpen, Is.True);
+            Assert.That(inspector.UnderCards.Select(item => item.DefinitionId),
+                Is.EqualTo(new[] { "DEF/UNDER" }));
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedEffectPanelOffersOnlyViewActionsAndRejectsCommands()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("main-1", "DEF/MAIN", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("under", "DEF/UNDER", null, 0) });
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "main-1" }));
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+
+            adapter.ReportCardClick("instance:main-1");
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "View Details").activeSelf,
+                Is.True);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Inspect Under Cards")
+                .activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Activate Main")
+                .activeSelf, Is.False);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Attack").activeSelf,
+                Is.False);
+            ActionButton(fixture.Presenter.transform.parent, "View Details")
+                .GetComponent<Button>().onClick.Invoke();
+            Assert.That(inspector.DetailId, Is.EqualTo("DEF/MAIN"));
+            adapter.RequestActivateMain("main-1");
+            adapter.RequestAttack("main-1");
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedWithoutInspectorFallsBackToDetailsOnly()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out _);
+            SetField(fixture.Presenter, "readOnlyInspectorProvider", null);
+            RecordingReadOnlyDetailPresenter details = Track(new GameObject(
+                "fallback-details")).AddComponent<RecordingReadOnlyDetailPresenter>();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("host", "DEF/HOST", null, 0,
+                CardZone.FrontLine, 0, CardOrientation.Active,
+                new[] { Layer("under", "DEF/UNDER", null, 0) });
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1),
+                activatableMain: new[] { "host" }));
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+
+            adapter.ReportCardClick("instance:host");
+
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "View Details").activeSelf, Is.True);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Inspect Under Cards").activeSelf, Is.False);
+            Assert.That(ActionButton(fixture.Presenter.transform.parent,
+                "Activate Main").activeSelf, Is.False);
+            ActionButton(fixture.Presenter.transform.parent,
+                "View Details").GetComponent<Button>().onClick.Invoke();
+            Assert.That(details.Requests, Is.EqualTo(new[] { "DEF/HOST" }));
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedPanelRejectsDropMovePhaseAndDecisionRequests()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out _);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot hand = Card("hand-1", "DEF/HAND", null, 0,
+                CardZone.Hand, 0);
+            CardSnapshot front = Card("front-1", "DEF/FRONT", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, hand: Zone(hand), front: Zone(front)), Player(1)));
+            panel.BeginOperation("decision", "Choose");
+            panel.Collapse();
+
+            adapter.ReportDropIntent("instance:hand-1", CardZone.FrontLine);
+            adapter.ReportDropIntent("instance:front-1", CardZone.EnergyLine);
+            adapter.RequestMove("front-1", CardZone.EnergyLine);
+            adapter.RequestAdvancePhase();
+            adapter.RequestEffectOption("session", "choice");
+            adapter.RequestCancelOptionalEffect("session");
+            adapter.RequestExtraDraw(true);
+
+            Assert.That(adapter.InputEnabled, Is.False);
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedZonesUseDedicatedInspectorWithPublicDefinitionsOnly()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out _);
+            IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
+                out Component viewer);
+            SetField(fixture.Presenter, "readOnlyInspectorProvider",
+                (MonoBehaviour)inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            Component ordinaryModal = CreateDefinitionViewer(
+                fixture.Presenter.transform);
+            ordinaryModal.gameObject.SetActive(false);
+            Component local = CreateZonePanel("Player", ordinaryModal,
+                out Button graveyard, out Button removed);
+            SetField(local, "battlePresenter", fixture.Presenter);
+            SetField(local, "readOnlyInspectorProvider", (MonoBehaviour)inspector);
+            Component opponent = CreateZonePanel("Opponent", ordinaryModal,
+                out Button opposingGraveyard, out _);
+            SetField(opponent, "battlePresenter", fixture.Presenter);
+            SetField(opponent, "readOnlyInspectorProvider", (MonoBehaviour)inspector);
+            CardSnapshot localDead = Card("secret-local", "DEF/LOCAL", null,
+                0, CardZone.Outside, 0);
+            CardSnapshot remoteDead = Card("secret-remote", "DEF/REMOTE", null,
+                1, CardZone.Outside, 0);
+            CardSnapshot removedCard = Card("secret-removed", "DEF/REMOVED",
+                null, 0, CardZone.Removed, 0);
+            var localView = new UAPublicZonePanelView(0, 1, 1,
+                new[] { new UAPublicZoneCardView(localDead.InstanceId,
+                    localDead.DefinitionId, true) },
+                new[] { removedCard.DefinitionId });
+            ((IUAAuthoritativeZonePanelView)local).Apply(localView);
+            ((IUAAuthoritativeZonePanelView)opponent).Apply(
+                new UAPublicZonePanelView(0, 1, 0,
+                    new[] { new UAPublicZoneCardView(remoteDead.InstanceId,
+                        remoteDead.DefinitionId, false) },
+                    Array.Empty<string>()));
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(localDead), removed: Zone(removedCard)),
+                Player(1, outside: Zone(remoteDead)),
+                activatableMain: new[] { localDead.InstanceId }));
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+
+            graveyard.onClick.Invoke();
+            Assert.That(inspector.IsOpen, Is.True);
+            Assert.That(inspector.ViewerKey, Is.EqualTo("Player:graveyard"));
+            Assert.That(ViewerDefinitionIds(viewer),
+                Is.EqualTo(new[] { "DEF/LOCAL" }));
+            Assert.That(viewer.GetComponentsInChildren<Button>(true)
+                .Where(button => button.gameObject.activeSelf &&
+                    button.interactable).Select(button => button.name),
+                Is.EquivalentTo(new[] { "Cancel" }));
+            removed.onClick.Invoke();
+            Assert.That(ViewerDefinitionIds(viewer),
+                Is.EqualTo(new[] { "DEF/REMOVED" }));
+            opposingGraveyard.onClick.Invoke();
+            Assert.That(ViewerDefinitionIds(viewer),
+                Is.EqualTo(new[] { "DEF/REMOTE" }));
+            Assert.That(ordinaryModal.gameObject.activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedStatusSurvivesInspectionAndExpandClosesItFirst()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+            inspector.OpenDefinitions("Player:removed", "Removed",
+                new[] { "DEF/REMOVED" });
+            Transform status = panel.transform.Find("Collapsed Status Bar");
+            Assert.That(status.gameObject.activeSelf, Is.True);
+            bool closedBeforeExpanded = false;
+            void Observe(UACollapsiblePanel source, bool collapsed)
+            {
+                if (source == panel && !collapsed)
+                    closedBeforeExpanded = !inspector.IsOpen;
+            }
+            UACollapsiblePanel.GlobalCollapseStateChanged += Observe;
+            try { panel.Expand(); }
+            finally { UACollapsiblePanel.GlobalCollapseStateChanged -= Observe; }
+
+            Assert.That(closedBeforeExpanded, Is.True);
+            Assert.That(inspector.IsOpen, Is.False);
+            Assert.That(status.gameObject.activeSelf, Is.False);
+            Assert.That(adapter.InputEnabled, Is.True);
+        }
+
+        [TestCase("operation")]
+        [TestCase("recovery")]
+        [TestCase("snapshot")]
+        [TestCase("match")]
+        [TestCase("disable")]
+        public void CollapsedLifecycleClearsInspectorMenuAndOldStatus(string action)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("host", "DEF/HOST", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1)));
+            panel.BeginOperation("old", "Old operation");
+            panel.Collapse();
+            adapter.ReportCardClick("instance:host");
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.True);
+            inspector.OpenDefinitions("Player:graveyard", "Graveyard",
+                new[] { "DEF/HOST" });
+
+            switch (action)
+            {
+                case "operation":
+                    CreateReadOnlyPanelRoot(fixture.Presenter.transform.parent)
+                        .BeginOperation("new", "New operation");
+                    break;
+                case "recovery":
+                    fixture.Presenter.BeginRecovery();
+                    break;
+                case "snapshot":
+                    fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2,
+                        Player(0, front: Zone(card)), Player(1)));
+                    break;
+                case "match":
+                    fixture.Presenter.ApplySnapshot(Snapshot(2,
+                        Player(0, front: Zone(card)), Player(1),
+                        matchId: "next-match"));
+                    break;
+                case "disable":
+                    fixture.Presenter.enabled = false;
+                    break;
+            }
+
+            Assert.That(inspector.IsOpen, Is.False);
+            Assert.That(ActionMenuRoot(fixture.Presenter).activeSelf, Is.False);
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(panel.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.False);
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void OtherCanvasCollapseCannotDisableThisPresentersCommands()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UACollapsiblePanel ownPanel = CreateReadOnlyPanel(fixture.Presenter,
+                out _);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            GameObject otherCanvas = Track(new GameObject("other-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            UACollapsiblePanel foreign = CreateReadOnlyPanelRoot(
+                otherCanvas.transform);
+            foreign.BeginOperation("foreign", "Foreign");
+            foreign.Collapse();
+
+            Assert.That(adapter.InputEnabled, Is.True);
+            adapter.RequestAdvancePhase();
+            Assert.That(commands.Single(), Is.TypeOf<AdvancePhaseCommand>());
+            Assert.That(ownPanel.IsOpen, Is.False);
+        }
+
+        [Test]
         public void FieldClickShowsApplicableActionsWithoutSendingCommand()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -9889,6 +10273,30 @@ namespace FYP.UA.Networking.Tests
                 face.transform.SetParent(prefab.transform, false);
             }
             SetField(presenter, "cardPrefab", prefab);
+        }
+
+        private UACollapsiblePanel CreateReadOnlyPanel(
+            UABattlePresenter presenter,
+            out RecordingReadOnlyInspector inspector)
+        {
+            GameObject canvas = Track(new GameObject("read-only-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            presenter.transform.SetParent(canvas.transform, false);
+            inspector = Track(new GameObject("recording-inspector"))
+                .AddComponent<RecordingReadOnlyInspector>();
+            SetField(presenter, "readOnlyInspectorProvider", inspector);
+            return CreateReadOnlyPanelRoot(canvas.transform);
+        }
+
+        private UACollapsiblePanel CreateReadOnlyPanelRoot(Transform parent)
+        {
+            GameObject root = Track(new GameObject("operation-panel",
+                typeof(RectTransform)));
+            root.transform.SetParent(parent, false);
+            GameObject content = Track(new GameObject("operation-content",
+                typeof(RectTransform), typeof(CanvasGroup)));
+            content.transform.SetParent(root.transform, false);
+            return UACollapsiblePanel.Attach(root, content, null);
         }
 
         private IUAReadOnlyCardInspector CreateReadOnlyInspector(

@@ -35,6 +35,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private GameObject cardPrefab;
     [SerializeField] private MonoBehaviour definitionArtResolverProvider;
     [SerializeField] private MonoBehaviour cardDetailPresenterProvider;
+    [SerializeField] private MonoBehaviour readOnlyInspectorProvider;
 
     [Header("Local Zones")]
     [SerializeField] private Transform playerHand;
@@ -101,6 +102,10 @@ public sealed class UABattlePresenter : MonoBehaviour
     private Button wiredPassBlockButton;
     private UAInputCommandAdapter wiredInputAdapter;
     private UAFieldCardActionMenu fieldActionMenu;
+    private IUAReadOnlyCardInspector readOnlyInspector;
+    private UACollapsiblePanel collapsedPanel;
+    private bool inputWasEnabledBeforeCollapse;
+    private bool restoreInputAfterInspection;
     private UAYesNoConfirmationDialog blockDecisionDialog;
     private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
@@ -128,8 +133,12 @@ public sealed class UABattlePresenter : MonoBehaviour
     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
 
+    public bool IsReadOnlyInspectionMode => collapsedPanel != null &&
+        collapsedPanel.IsOpen && collapsedPanel.IsCollapsed;
+
     internal bool AllowsInteraction => isActiveAndEnabled &&
-        !recoveryInProgress && !animationInteractionDeferred;
+        !recoveryInProgress && !animationInteractionDeferred &&
+        !IsReadOnlyInspectionMode;
 
     private void Awake()
     {
@@ -144,6 +153,8 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (cardDetailPresenterProvider != null)
             cardDetailPresenter =
                 cardDetailPresenterProvider as IUACardDetailPresenter;
+        readOnlyInspector = readOnlyInspectorProvider as
+            IUAReadOnlyCardInspector;
         if (localZonePanelProvider != null)
             localZonePanel =
                 localZonePanelProvider as IUAAuthoritativeZonePanelView;
@@ -158,6 +169,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        UnsubscribePanelEvents();
+        ClearReadOnlyInspection();
         ClearDeferredReturnToDeck();
         ClearDeferredRetirement();
         characterPlayedEventRevision = -1;
@@ -191,6 +204,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        UnsubscribePanelEvents();
+        ClearReadOnlyInspection();
         restoreAnimationPanelsOnEnable |= deferredEntrySequence != null ||
             deferredDrawSequence != null ||
             deferredBlockSequence != null || deferredRetirementSequence != null ||
@@ -212,6 +227,12 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnEnable()
     {
+        UACollapsiblePanel.GlobalCollapseStateChanged +=
+            HandlePanelCollapseStateChanged;
+        UACollapsiblePanel.GlobalExpandRequested +=
+            HandlePanelExpandRequested;
+        UACollapsiblePanel.GlobalOperationBegan +=
+            HandlePanelOperationBegan;
         HideEventLog();
         if (!recoveryInProgress && latestAcceptedSnapshot != null)
         {
@@ -224,6 +245,82 @@ public sealed class UABattlePresenter : MonoBehaviour
             restoreAnimationPanelsOnEnable = false;
             RefreshPresentation();
         }
+    }
+
+    private void UnsubscribePanelEvents()
+    {
+        UACollapsiblePanel.GlobalCollapseStateChanged -=
+            HandlePanelCollapseStateChanged;
+        UACollapsiblePanel.GlobalExpandRequested -=
+            HandlePanelExpandRequested;
+        UACollapsiblePanel.GlobalOperationBegan -=
+            HandlePanelOperationBegan;
+    }
+
+    private bool Owns(UACollapsiblePanel panel)
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        return panel != null && canvas != null &&
+            panel.GetComponentInParent<Canvas>() == canvas;
+    }
+
+    private void HandlePanelCollapseStateChanged(UACollapsiblePanel panel,
+        bool collapsed)
+    {
+        if (!Owns(panel))
+            return;
+        if (collapsed)
+        {
+            readOnlyInspector = readOnlyInspectorProvider as
+                IUAReadOnlyCardInspector;
+            collapsedPanel = panel;
+            inputWasEnabledBeforeCollapse = inputAdapter?.InputEnabled == true;
+            fieldActionMenu?.Hide();
+            inputAdapter?.SetInputEnabled(false);
+            RefreshPresentation();
+        }
+        else if (collapsedPanel == panel)
+        {
+            collapsedPanel = null;
+            restoreInputAfterInspection = inputWasEnabledBeforeCollapse;
+            inputWasEnabledBeforeCollapse = false;
+            RefreshPresentation();
+        }
+    }
+
+    private void HandlePanelExpandRequested(UACollapsiblePanel panel)
+    {
+        if (Owns(panel) && collapsedPanel == panel)
+            readOnlyInspector?.Close();
+    }
+
+    private void HandlePanelOperationBegan(UACollapsiblePanel panel)
+    {
+        if (!Owns(panel))
+            return;
+        if (collapsedPanel != null && collapsedPanel != panel)
+        {
+            bool restore = inputWasEnabledBeforeCollapse;
+            ClearReadOnlyInspection();
+            restoreInputAfterInspection = restore;
+            RefreshPresentation();
+        }
+        else
+        {
+            readOnlyInspector?.Close();
+            fieldActionMenu?.Hide();
+        }
+    }
+
+    private void ClearReadOnlyInspection()
+    {
+        readOnlyInspector?.Close();
+        fieldActionMenu?.Hide();
+        UACollapsiblePanel oldPanel = collapsedPanel;
+        collapsedPanel = null;
+        inputWasEnabledBeforeCollapse = false;
+        restoreInputAfterInspection = false;
+        oldPanel?.ResetForLifecycle();
     }
 
     private void LateUpdate()
@@ -300,6 +397,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void BeginRecovery()
     {
+        ClearReadOnlyInspection();
         recoveryInProgress = true;
         animationInteractionDeferred = false;
         ClearDeferredReturnToDeck();
@@ -336,6 +434,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
+            ClearReadOnlyInspection();
             ResetConfirmationPanelsForLifecycle();
             pendingPlayCardSounds.Clear();
             battleAudio?.ResetPresentation();
@@ -1105,7 +1204,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             animationInteractionDeferred = false;
             effectSessionPresenter?.SetInteractionEnabled(true);
-            inputAdapter?.SetInputEnabled(true);
+            inputAdapter?.SetInputEnabled(AllowsInteraction);
         }
         UpdateExtraDrawDialog(latestAcceptedSnapshot);
         effectSessionPresenter?.ApplySnapshot(
@@ -1227,6 +1326,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        ClearReadOnlyInspection();
         pendingPlayCardSounds.Clear();
         battleAudio?.ResetPresentation();
         animationInteractionDeferred = false;
@@ -1817,8 +1917,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool selectingBlocker = localDefender &&
             snapshot.AttackStep == AttackStep.SelectingBlocker;
 
-        UpdateBlockDecisionDialog(snapshot,
-            awaitingDecision && inputAvailable);
+        if (!(awaitingDecision && IsReadOnlyInspectionMode &&
+              blockDecisionDialog?.CollapsiblePanel == collapsedPanel))
+            UpdateBlockDecisionDialog(snapshot,
+                awaitingDecision && inputAvailable);
         canPassBlock = selectingBlocker && inputAvailable;
         if (passBlockButton != null)
         {
@@ -1841,6 +1943,13 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void RefreshPresentation()
     {
+        if (restoreInputAfterInspection)
+        {
+            restoreInputAfterInspection = false;
+            if (AllowsInteraction && latestAcceptedSnapshot != null &&
+                !HasDeferredAnimations())
+                inputAdapter?.SetInputEnabled(true);
+        }
         UpdateAttackPresentation(latestAcceptedSnapshot);
         UpdateActionableOutlines(latestAcceptedSnapshot);
         UpdateFieldActionMenu(latestAcceptedSnapshot);
@@ -1874,10 +1983,11 @@ public sealed class UABattlePresenter : MonoBehaviour
         return isActiveAndEnabled && snapshot != null &&
             !recoveryInProgress &&
             snapshot.Outcome == MatchOutcome.InProgress &&
+            (IsReadOnlyInspectionMode ||
             snapshot.PendingDecision == null &&
             snapshot.PendingEffectSession == null &&
             snapshot.PendingTriggerCheck == null &&
-            (inputAdapter == null || inputAdapter.InputEnabled);
+            (inputAdapter == null || inputAdapter.InputEnabled));
     }
 
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
@@ -1930,7 +2040,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void HandleAttackIntentStateChanged()
     {
-        if (animationInteractionDeferred && HasDeferredAnimations() &&
+        if ((IsReadOnlyInspectionMode ||
+             animationInteractionDeferred && HasDeferredAnimations()) &&
             inputAdapter?.InputEnabled == true)
         {
             inputAdapter.SetInputEnabled(false);
@@ -1976,14 +2087,18 @@ public sealed class UABattlePresenter : MonoBehaviour
             return;
         }
 
-        bool canActivate = latestAcceptedSnapshot.ActivatableMainInstanceIds
+        bool readOnly = IsReadOnlyInspectionMode;
+        bool canActivate = !readOnly &&
+            latestAcceptedSnapshot.ActivatableMainInstanceIds
             .Contains(card.InstanceId);
-        bool canAttack = inputAdapter != null &&
+        bool canAttack = !readOnly && inputAdapter != null &&
             inputAdapter.CanRequestAttack(card);
         IReadOnlyList<UAUnderCardViewerItem> underCards =
             UnderCardViewerItems(card);
-        bool canInspect = underCards.Count > 0;
-        if (!canInspect && !canActivate && !canAttack)
+        bool canInspect = underCards.Count > 0 &&
+            (!readOnly || readOnlyInspector != null);
+        bool canViewDetails = readOnly;
+        if (!canViewDetails && !canInspect && !canActivate && !canAttack)
         {
             fieldActionMenu?.Hide();
             return;
@@ -1996,7 +2111,15 @@ public sealed class UABattlePresenter : MonoBehaviour
             fieldActionMenu = UAFieldCardActionMenu.Create(
                 canvas != null ? canvas.transform : transform);
         }
-        fieldActionMenu.Show(target, canInspect, canActivate, canAttack,
+        fieldActionMenu.Show(target, canViewDetails, canInspect,
+            canActivate, canAttack,
+            () =>
+            {
+                if (readOnlyInspector != null)
+                    readOnlyInspector.ShowDetail(card.DefinitionId);
+                else
+                    cardDetailPresenter?.ShowDetail(card.DefinitionId);
+            },
             () => OpenUnderCards(card),
             () => inputAdapter?.RequestActivateMain(card.InstanceId),
             () => inputAdapter?.RequestAttack(card.InstanceId));
@@ -2033,6 +2156,12 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OpenUnderCards(CardSnapshot card)
     {
+        if (IsReadOnlyInspectionMode)
+        {
+            readOnlyInspector?.OpenUnderCards("under-card:" + card.InstanceId,
+                "Cards under this card", UnderCardViewerItems(card));
+            return;
+        }
         Canvas canvas = GetComponentInParent<Canvas>() ??
             CanvasOf(matchStatusText) ?? CanvasOf(eventLogText);
         Type modalType = Type.GetType(

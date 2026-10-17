@@ -211,6 +211,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         {
             if (CanSelectBlocker(card))
                 RequestBlock(instanceId);
+            else
+                CardClicked?.Invoke(presentationKey);
             return;
         }
         CardClicked?.Invoke(presentationKey);

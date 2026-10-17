@@ -422,6 +422,11 @@ namespace FYP.UA.Editor
                     foreach (Transform child in grid.Cast<Transform>().ToArray())
                         UnityEngine.Object.DestroyImmediate(child.gameObject);
             }
+            foreach (Transform control in inspectorRoot
+                         .GetComponentsInChildren<Transform>(true)
+                         .Where(item => item.name == "Collapse Button" ||
+                             item.name == "Collapsed Status Bar").ToArray())
+                UnityEngine.Object.DestroyImmediate(control.gameObject);
             foreach (UACollapsiblePanel extra in inspectorRoot
                          .GetComponentsInChildren<UACollapsiblePanel>(true))
                 UnityEngine.Object.DestroyImmediate(extra);

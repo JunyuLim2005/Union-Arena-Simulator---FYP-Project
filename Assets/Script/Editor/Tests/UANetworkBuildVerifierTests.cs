@@ -8,6 +8,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.UI;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 
@@ -426,9 +427,12 @@ namespace FYP.UA.EditorTests
         [TestCase("inspector input", "inspector")]
         [TestCase("inspector selection", "inspector")]
         [TestCase("inspector collapsible", "inspector")]
+        [TestCase("inspector collapse button", "inspector")]
+        [TestCase("inspector status bar", "inspector")]
         [TestCase("hud collapsible", "collapsible")]
         [TestCase("missing content", "content")]
         [TestCase("missing backdrop", "backdrop")]
+        [TestCase("wrong backdrop", "backdrop")]
         public void InvalidBattlePanelWiringFailsClosed(string fault, string reason)
         {
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
@@ -474,6 +478,14 @@ namespace FYP.UA.EditorTests
                     case "inspector collapsible":
                         inspector.gameObject.AddComponent<UACollapsiblePanel>();
                         break;
+                    case "inspector collapse button":
+                        new GameObject("Collapse Button").transform
+                            .SetParent(inspector.transform);
+                        break;
+                    case "inspector status bar":
+                        new GameObject("Collapsed Status Bar").transform
+                            .SetParent(inspector.transform);
+                        break;
                     case "hud collapsible":
                         roots.SelectMany(root => root.GetComponentsInChildren<UABattleInfoUI>(true))
                             .Single().energyText.gameObject.AddComponent<UACollapsiblePanel>();
@@ -483,6 +495,10 @@ namespace FYP.UA.EditorTests
                         break;
                     case "missing backdrop":
                         SetReference(panel, "backdrop", null);
+                        break;
+                    case "wrong backdrop":
+                        SetReference(panel, "backdrop", panel.transform
+                            .Find("MainFrame").GetComponent<Image>());
                         break;
                 }
                 AssertFailure("ValidateCollapsibleBattlePanels", new object[] { roots }, reason);

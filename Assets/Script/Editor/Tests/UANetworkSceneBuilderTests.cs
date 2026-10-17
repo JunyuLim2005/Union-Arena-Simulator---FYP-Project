@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using FYP.CardContent.Editor;
@@ -423,6 +424,75 @@ namespace FYP.UA.EditorTests
                 item.name == "Switch Phase Button");
             Assert.That(nextPhase.GetComponentInChildren<TextMeshProUGUI>(
                 true).text, Is.EqualTo("Next phase"));
+        }
+
+        [Test]
+        public void RebuildingInspectorDoesNotCloneCollapseControls()
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            try
+            {
+                GameObject[] roots = scene.GetRootGameObjects();
+                UAReadOnlyCardInspector oldInspector = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
+                UACardSelectionModalUI selection = roots.SelectMany(root =>
+                        root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                    .Single(modal => modal.name == "SelectionModalUI");
+                Assert.That(selection.transform.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapse Button"), Is.EqualTo(1));
+                Assert.That(selection.transform.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapsed Status Bar"), Is.EqualTo(1));
+                UnityEngine.Object.DestroyImmediate(oldInspector.gameObject);
+                UABattlePresenter presenter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+                UAOptionSelectionModalUI option = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAOptionSelectionModalUI>(true)).Single();
+                MethodInfo rebuild = typeof(FYP.UA.Editor.UANetworkSceneBuilder)
+                    .GetMethod("EnsureCollapsibleBattlePanels",
+                        BindingFlags.NonPublic | BindingFlags.Static);
+                Assert.That(rebuild, Is.Not.Null);
+                object[] arguments = { roots, presenter, selection, option };
+                rebuild.Invoke(null, arguments);
+                UAReadOnlyCardInspector inspector = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
+                UACardSelectionModalUI viewer = new SerializedObject(inspector)
+                    .FindProperty("viewerModal").objectReferenceValue as
+                    UACardSelectionModalUI;
+                selection = roots.SelectMany(root =>
+                        root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                    .Single(modal => modal.name == "SelectionModalUI");
+                Assert.That(viewer, Is.Not.Null);
+                Assert.That(viewer, Is.Not.SameAs(selection));
+                Assert.That(viewer.transform.IsChildOf(inspector.transform), Is.True);
+                Assert.That(inspector.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapse Button"), Is.Zero);
+                Assert.That(inspector.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapsed Status Bar"), Is.Zero);
+                Assert.That(inspector.GetComponentsInChildren<UACollapsiblePanel>(true),
+                    Is.Empty);
+                Assert.That(inspector.GetComponentsInChildren<UAInputCommandAdapter>(true),
+                    Is.Empty);
+                Assert.That(inspector.GetComponentsInChildren<
+                    UAAuthoritativeSelectionViewAdapter>(true), Is.Empty);
+                Assert.That(selection.transform.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapse Button"), Is.EqualTo(1));
+                Assert.That(selection.transform.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapsed Status Bar"), Is.EqualTo(1));
+
+                rebuild.Invoke(null, arguments);
+                Assert.That(inspector.GetComponentsInChildren<Transform>(true)
+                    .Count(item => item.name == "Collapse Button" ||
+                        item.name == "Collapsed Status Bar"), Is.Zero);
+                Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<
+                    UAReadOnlyCardInspector>(true)).Count(), Is.EqualTo(1));
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath,
+                    OpenSceneMode.Single);
+            }
         }
 
         [Test]

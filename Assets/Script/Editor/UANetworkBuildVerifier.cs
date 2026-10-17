@@ -693,8 +693,9 @@ namespace FYP.UA.Editor
                         " collapsible content is invalid.");
                 Graphic backdrop = ReadObjectReference(panels[index],
                     "backdrop") as Graphic;
-                if (backdrop == null ||
-                    !backdrop.transform.IsChildOf(target.transform))
+                Graphic expectedBackdrop = target.transform
+                    .Find("BackgroundBlocker")?.GetComponent<Graphic>();
+                if (backdrop == null || backdrop != expectedBackdrop)
                     throw new InvalidOperationException(target.name +
                         " collapsible backdrop is invalid.");
                 if (content.GetComponentsInChildren<Transform>(true)
@@ -736,7 +737,10 @@ namespace FYP.UA.Editor
                 inspector.GetComponentsInChildren<UACollapsiblePanel>(true).Length != 0 ||
                 inspector.GetComponentsInChildren<UAInputCommandAdapter>(true).Length != 0 ||
                 inspector.GetComponentsInChildren<
-                    UAAuthoritativeSelectionViewAdapter>(true).Length != 0)
+                    UAAuthoritativeSelectionViewAdapter>(true).Length != 0 ||
+                inspector.GetComponentsInChildren<Transform>(true).Any(item =>
+                    item.name == "Collapse Button" ||
+                    item.name == "Collapsed Status Bar"))
                 throw new InvalidOperationException(
                     "Battle read-only inspector is not independent.");
             if (roots.SelectMany(root => root.GetComponentsInChildren<

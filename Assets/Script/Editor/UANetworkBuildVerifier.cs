@@ -656,6 +656,126 @@ namespace FYP.UA.Editor
             references["Effect.inputAdapter exact"] =
                 ReadObjectReference(effect, "inputAdapter") == input;
             ValidateSerializedReferences(references, "Battle Zone scene");
+            ValidateCollapsibleBattlePanels(roots);
+        }
+
+        internal static void ValidateCollapsibleBattlePanels(GameObject[] roots)
+        {
+            UACardSelectionModalUI[] selections = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                .Where(modal => modal.name == "SelectionModalUI").ToArray();
+            UAOptionSelectionModalUI[] options = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
+                .ToArray();
+            UAEffectSessionPresenter effect = FindSingle<UAEffectSessionPresenter>(roots);
+            GameObject session = ReadObjectReference(effect, "sessionRoot") as GameObject;
+            if (selections.Length != 1 || options.Length != 1 ||
+                session == null || session.name != "Effect Session Root" ||
+                session == selections[0].gameObject ||
+                session == options[0].gameObject)
+                throw new InvalidOperationException(
+                    "Battle collapsible panel targets are invalid.");
+            GameObject[] targets =
+                { selections[0].gameObject, options[0].gameObject, session };
+            UACollapsiblePanel[] panels = new UACollapsiblePanel[3];
+            for (int index = 0; index < targets.Length; index++)
+            {
+                GameObject target = targets[index];
+                panels[index] = target.GetComponent<UACollapsiblePanel>();
+                if (target.GetComponents<UACollapsiblePanel>().Length != 1)
+                    throw new InvalidOperationException(
+                        target.name + " requires one collapsible panel.");
+                GameObject content = ReadObjectReference(panels[index],
+                    "fullContent") as GameObject;
+                if (content == null || content == target ||
+                    !content.transform.IsChildOf(target.transform))
+                    throw new InvalidOperationException(target.name +
+                        " collapsible content is invalid.");
+                Graphic backdrop = ReadObjectReference(panels[index],
+                    "backdrop") as Graphic;
+                if (backdrop == null ||
+                    !backdrop.transform.IsChildOf(target.transform))
+                    throw new InvalidOperationException(target.name +
+                        " collapsible backdrop is invalid.");
+                if (content.GetComponentsInChildren<Transform>(true)
+                        .Count(item => item.name == "Collapse Button") != 1 ||
+                    target.transform.Cast<Transform>().Count(item =>
+                        item.name == "Collapsed Status Bar") != 1)
+                    throw new InvalidOperationException(target.name +
+                        " collapsible controls are invalid.");
+            }
+            if (ReadObjectReference(selections[0], "collapsiblePanel") != panels[0] ||
+                ReadObjectReference(options[0], "collapsiblePanel") != panels[1] ||
+                ReadObjectReference(effect, "inlineCollapsiblePanel") != panels[2] ||
+                ReadObjectReference(effect, "candidateRoot") is not Transform candidates ||
+                !candidates.IsChildOf(session.transform) ||
+                ReadObjectReference(effect, "sessionSummaryText") is not Component summary ||
+                !summary.transform.IsChildOf(session.transform))
+                throw new InvalidOperationException(
+                    "Battle collapsible content references are invalid.");
+            foreach (string buttonField in new[] { "submitButton", "cancelButton" })
+            {
+                if (ReadObjectReference(effect, buttonField) is not Button button ||
+                    !button.transform.IsChildOf(session.transform))
+                    throw new InvalidOperationException(
+                        "Effect session " + buttonField + " is invalid.");
+            }
+
+            UAReadOnlyCardInspector[] inspectors = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAReadOnlyCardInspector>(true))
+                .ToArray();
+            if (inspectors.Length != 1)
+                throw new InvalidOperationException(
+                    "Battle scene requires exactly one read-only inspector.");
+            UAReadOnlyCardInspector inspector = inspectors[0];
+            UACardSelectionModalUI viewer = ReadObjectReference(inspector,
+                "viewerModal") as UACardSelectionModalUI;
+            if (viewer == null || viewer == selections[0] ||
+                !viewer.transform.IsChildOf(inspector.transform) ||
+                inspector.transform.IsChildOf(selections[0].transform) ||
+                inspector.GetComponentsInChildren<UACollapsiblePanel>(true).Length != 0 ||
+                inspector.GetComponentsInChildren<UAInputCommandAdapter>(true).Length != 0 ||
+                inspector.GetComponentsInChildren<
+                    UAAuthoritativeSelectionViewAdapter>(true).Length != 0)
+                throw new InvalidOperationException(
+                    "Battle read-only inspector is not independent.");
+            if (roots.SelectMany(root => root.GetComponentsInChildren<
+                    UACollapsiblePanel>(true)).Count() != 3)
+                throw new InvalidOperationException(
+                    "Battle scene requires exactly three collapsible panels.");
+            UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
+            if (ReadObjectReference(inspector, "detailPresenterProvider") !=
+                    ReadObjectReference(presenter, "cardDetailPresenterProvider") ||
+                ReadObjectReference(presenter, "readOnlyInspectorProvider") != inspector)
+                throw new InvalidOperationException(
+                    "Battle presenter inspector provider is invalid.");
+            UAAuthoritativeZonePanelUI[] zones = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                .ToArray();
+            if (zones.Length != 2 || zones.Any(zone =>
+                    ReadObjectReference(zone, "readOnlyInspectorProvider") != inspector))
+                throw new InvalidOperationException(
+                    "Battle zone inspector provider is invalid.");
+
+            UABattleInfoUI info = FindSingle<UABattleInfoUI>(roots);
+            var hud = new List<Component> { info.apText, info.energyText };
+            foreach (string field in new[]
+            {
+                "localActionPointsText", "opponentActionPointsText",
+                "localEnergyText", "matchStatusText"
+            })
+                hud.Add(ReadObjectReference(presenter, field) as Component);
+            foreach (UAAuthoritativeZonePanelUI zone in zones)
+                foreach (string field in new[]
+                {
+                    "deckCountText", "graveyardCountText", "removeAreaCountText"
+                })
+                    hud.Add(ReadObjectReference(zone, field) as Component);
+            if (hud.Any(item => item == null ||
+                    item.GetComponentsInParent<UACollapsiblePanel>(true).Length != 0 ||
+                    item.GetComponentsInChildren<UACollapsiblePanel>(true).Length != 0))
+                throw new InvalidOperationException(
+                    "Permanent battle HUD contains a collapsible panel.");
         }
 
         private static EvaRedDeckDefinition LoadProductionDeck()

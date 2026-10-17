@@ -9976,13 +9976,28 @@ namespace FYP.UA.Networking.Tests
             });
             effect.ApplySnapshot(new EffectSessionSnapshot(triggerView, null,
                 new[] { triggerCandidate }), new PlayerId(0));
-            GetField<Button>(effect, "cancelButton").onClick.Invoke();
+            GetField<Button>(FindBattleCardSelectionModal(),
+                "cancelButton").onClick.Invoke();
             Assert.That(triggerCommands, Has.Count.EqualTo(1),
-                "The real modal Cancel button must emit only one command.");
+                "The main selection modal Cancel button must emit one command.");
             Assert.That(triggerCommands[0],
                 Is.TypeOf<OrderLifeTriggersCommand>());
             Assert.That(((OrderLifeTriggersCommand)triggerCommands[0])
                 .OrderedCandidateTokens, Is.Empty);
+            effect.ApplySnapshot(null, new PlayerId(0));
+
+            SetField(effect, "cardSelectionView", null);
+            SetField(effect, "optionSelectionView", null);
+            var inlineCommands = new List<MatchCommand>();
+            adapter.Configure(inlineCommands.Add, 0);
+            effect.ApplySnapshot(CreateCardSession("scene-inline-optional",
+                EffectSessionKind.Generic, "inline", EffectChoiceKind.Cards,
+                true, new EffectSessionCandidateSnapshot("scene-inline-card",
+                    "DEF/MISSING", "Card")), new PlayerId(0));
+            GetField<Button>(effect, "cancelButton").onClick.Invoke();
+            Assert.That(inlineCommands, Has.Count.EqualTo(1));
+            Assert.That(inlineCommands[0],
+                Is.TypeOf<CancelOptionalChoiceCommand>());
             effect.ApplySnapshot(null, new PlayerId(0));
 
             string smokeAddress = sceneArtResolver.GetType().GetMethod("Resolve")
@@ -10178,9 +10193,7 @@ namespace FYP.UA.Networking.Tests
                 "UACardSelectionOptionUI, Assembly-CSharp");
             Type detailType = Type.GetType(
                 "UABattleDetailPanel, Assembly-CSharp");
-            Component modal = SceneManager.GetActiveScene()
-                .GetRootGameObjects().SelectMany(root =>
-                    root.GetComponentsInChildren(modalType, true)).Single();
+            Component modal = FindBattleCardSelectionModal();
             SetPublicCandidateArtAddress("UA44BT/EVA-1-084C", "-");
             var request = new UAEffectCardSelectionRequest("hover-session",
                 "Choose", 1, 1, false, false, new[]
@@ -11012,9 +11025,27 @@ namespace FYP.UA.Networking.Tests
             Type modalType = Type.GetType(
                 "UACardSelectionModalUI, Assembly-CSharp");
             Assert.That(modalType, Is.Not.Null);
-            return SceneManager.GetActiveScene().GetRootGameObjects()
+            Type inspectorType = Type.GetType(
+                "UAReadOnlyCardInspector, Assembly-CSharp");
+            Assert.That(inspectorType, Is.Not.Null);
+            GameObject[] roots = SceneManager.GetActiveScene()
+                .GetRootGameObjects();
+            Component[] modals = roots
                 .SelectMany(root => root.GetComponentsInChildren(modalType, true))
+                .ToArray();
+            Component inspector = roots.SelectMany(root =>
+                root.GetComponentsInChildren(inspectorType, true))
                 .Single();
+            Component main = modals.Single(modal =>
+                modal.name == "SelectionModalUI" &&
+                !modal.transform.IsChildOf(inspector.transform));
+            Component viewer = modals.Single(modal =>
+                modal.transform.IsChildOf(inspector.transform));
+            Assert.That(modals, Has.Length.EqualTo(2));
+            Assert.That(viewer, Is.Not.SameAs(main));
+            Assert.That(GetField<Component>(inspector,
+                "viewerModal"), Is.SameAs(viewer));
+            return main;
         }
 
         private static void OpenAuthoritativeCandidate(Component modal,

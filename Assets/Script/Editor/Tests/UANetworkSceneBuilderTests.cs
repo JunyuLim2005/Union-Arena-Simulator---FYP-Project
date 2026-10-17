@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using NUnit.Framework;
@@ -211,12 +212,13 @@ namespace FYP.UA.EditorTests
             Assert.That(scrollRect, Is.Not.Null);
             Assert.That(scrollRect.viewport, Is.Not.Null);
             Assert.That(scrollRect.content, Is.Not.Null);
-            Assert.That(scrollRect.GetComponent<RectTransform>().rect.width,
+            Assert.That(leftPanel.GetComponent<LayoutElement>().preferredWidth,
                 Is.GreaterThan(0f));
-            Assert.That(scrollRect.GetComponent<RectTransform>().rect.height,
+            Assert.That(scrollRect.GetComponent<RectTransform>().sizeDelta.x,
                 Is.GreaterThan(0f));
-            Assert.That(scrollRect.viewport.rect.width, Is.GreaterThan(0f));
-            Assert.That(scrollRect.viewport.rect.height, Is.GreaterThan(0f));
+            Assert.That(scrollRect.GetComponent<RectTransform>().sizeDelta.y,
+                Is.GreaterThan(0f));
+            Assert.That(scrollRect.viewport.GetComponent<Mask>(), Is.Not.Null);
             Assert.That(scrollRect.content.GetComponentInChildren<TMP_Text>(true),
                 Is.Not.Null);
         }
@@ -229,9 +231,9 @@ namespace FYP.UA.EditorTests
             string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
             string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
 
-            Assert.That(WithoutUiTextOrThemeBackground(workingScene),
-                Is.EqualTo(WithoutUiTextOrThemeBackground(localMainScene)),
-                "Battle UI must match local main except text, theme, and battle audio.");
+            Assert.That(AuthoredUiGeometry(workingScene, localMainScene),
+                Is.EqualTo(AuthoredUiGeometry(localMainScene, localMainScene)),
+                "Original Battle UI geometry must match local main.");
         }
 
         [Test]
@@ -268,12 +270,11 @@ namespace FYP.UA.EditorTests
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
 
             string after = File.ReadAllText(Path.Combine(projectRoot, scenePath));
-            Assert.That(WithoutUiTextOrThemeBackground(after),
-                Is.EqualTo(WithoutUiTextOrThemeBackground(before)),
-                "Battle wiring may change copy but must preserve authored UI.");
-            Assert.That(WithoutUiTextOrThemeBackground(after),
-                Is.EqualTo(WithoutUiTextOrThemeBackground(
-                    ReadLocalMainBattleScene(projectRoot, scenePath))));
+            Assert.That(after, Is.EqualTo(before),
+                "Repeated Battle wiring must not change the scene file.");
+            string localMain = ReadLocalMainBattleScene(projectRoot, scenePath);
+            Assert.That(AuthoredUiGeometry(after, localMain),
+                Is.EqualTo(AuthoredUiGeometry(localMain, localMain)));
         }
 
         [Test]
@@ -281,6 +282,8 @@ namespace FYP.UA.EditorTests
         {
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath,
+                OpenSceneMode.Single);
 
             GameObject[] roots = SceneManager.GetActiveScene()
                 .GetRootGameObjects();
@@ -328,6 +331,72 @@ namespace FYP.UA.EditorTests
                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
                 .ToArray();
             Assert.That(zonePanels, Has.Length.EqualTo(2));
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Count(),
+                Is.EqualTo(1));
+            Assert.That(allTransforms.Count(item =>
+                item.name == "Read Only Card Inspector"), Is.EqualTo(1));
+            Assert.That(allTransforms.Count(item =>
+                item.name == "Collapsed Status Bar"), Is.EqualTo(3));
+            Assert.That(allTransforms.Count(item =>
+                item.name == "Collapse Button"), Is.EqualTo(3));
+            UAReadOnlyCardInspector inspector = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
+            Assert.That(inspector.GetComponentsInChildren<UACollapsiblePanel>(true),
+                Is.Empty);
+            Assert.That(inspector.GetComponentsInChildren<UAInputCommandAdapter>(true),
+                Is.Empty);
+            Assert.That(inspector.GetComponentsInChildren<UAAuthoritativeSelectionViewAdapter>(true),
+                Is.Empty);
+            var inspectorState = new SerializedObject(inspector);
+            UACardSelectionModalUI viewer = inspectorState.FindProperty("viewerModal")
+                .objectReferenceValue as UACardSelectionModalUI;
+            Assert.That(viewer, Is.Not.Null);
+            Assert.That(viewer.transform.IsChildOf(inspector.transform), Is.True);
+            Assert.That(inspectorState.FindProperty("detailPresenterProvider")
+                .objectReferenceValue, Is.EqualTo(serialized.FindProperty(
+                    "cardDetailPresenterProvider").objectReferenceValue));
+            Assert.That(serialized.FindProperty("readOnlyInspectorProvider")
+                .objectReferenceValue, Is.SameAs(inspector));
+            UAAuthoritativeSelectionViewAdapter selection = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAAuthoritativeSelectionViewAdapter>(true)).Single();
+            var selectionModal = (UACardSelectionModalUI)new SerializedObject(selection)
+                .FindProperty("modalUI").objectReferenceValue;
+            Assert.That(viewer, Is.Not.SameAs(selectionModal));
+            UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAOptionSelectionModalUI>(true)).Single();
+            UAEffectSessionPresenter effect = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAEffectSessionPresenter>(true)).Single();
+            var effectState = new SerializedObject(effect);
+            var effectRoot = (GameObject)effectState.FindProperty("sessionRoot")
+                .objectReferenceValue;
+            Assert.That(effectRoot.name, Is.EqualTo("Effect Session Root"));
+            Assert.That(allTransforms.Count(item => item.name == "Effect Session Root"),
+                Is.EqualTo(1));
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<UACollapsiblePanel>(true)).Count(),
+                Is.EqualTo(3));
+            foreach (GameObject target in new[]
+                { selectionModal.gameObject, optionModal.gameObject, effectRoot })
+            {
+                UACollapsiblePanel collapsible = target.GetComponent<UACollapsiblePanel>();
+                Assert.That(collapsible, Is.Not.Null, target.name);
+                var panelState = new SerializedObject(collapsible);
+                Assert.That(panelState.FindProperty("fullContent"), Is.Not.Null);
+                var content = panelState.FindProperty("fullContent")
+                    .objectReferenceValue as GameObject;
+                Assert.That(content, Is.Not.Null, target.name);
+                Assert.That(content, Is.Not.SameAs(target));
+                Assert.That(content.transform.IsChildOf(target.transform), Is.True);
+                Assert.That(panelState.FindProperty("backdrop").objectReferenceValue,
+                    Is.Not.Null, target.name);
+            }
+            Assert.That(new SerializedObject(selectionModal).FindProperty("collapsiblePanel")
+                .objectReferenceValue, Is.EqualTo(selectionModal.GetComponent<UACollapsiblePanel>()));
+            Assert.That(new SerializedObject(optionModal).FindProperty("collapsiblePanel")
+                .objectReferenceValue, Is.EqualTo(optionModal.GetComponent<UACollapsiblePanel>()));
+            Assert.That(effectState.FindProperty("inlineCollapsiblePanel")
+                .objectReferenceValue, Is.EqualTo(effectRoot.GetComponent<UACollapsiblePanel>()));
             var panelsByKey = zonePanels.ToDictionary(panel =>
                 new SerializedObject(panel).FindProperty("panelKey")
                     .stringValue);
@@ -336,6 +405,8 @@ namespace FYP.UA.EditorTests
             foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
             {
                 var panelState = new SerializedObject(panel);
+                Assert.That(panelState.FindProperty("readOnlyInspectorProvider")
+                    .objectReferenceValue, Is.SameAs(inspector));
                 foreach (string fieldName in new[]
                 {
                     "modalUI", "deckCountText", "graveyardCountText",
@@ -460,6 +531,30 @@ namespace FYP.UA.EditorTests
                     "Unable to read local main Battle Scene: " + error);
                 return output;
             }
+        }
+
+        private static string AuthoredUiGeometry(string scene, string baseline)
+        {
+            const string blocks =
+                @"(?ms)^--- !u!224 &(\d+)\r?\nRectTransform:\r?\n.*?(?=^--- !u!|\z)";
+            var actual = Regex.Matches(scene, blocks).Cast<Match>()
+                .ToDictionary(match => match.Groups[1].Value,
+                    match => match.Value);
+            var result = new StringBuilder();
+            foreach (Match authored in Regex.Matches(baseline, blocks)
+                         .Cast<Match>().Where(match =>
+                             match.Value.Contains("m_AnchorMin:")))
+            {
+                string id = authored.Groups[1].Value;
+                Assert.That(actual.TryGetValue(id, out string block), Is.True,
+                    "Missing authored RectTransform " + id);
+                result.Append(id);
+                foreach (Match property in Regex.Matches(block,
+                             @"(?m)^  m_(LocalRotation|LocalPosition|LocalScale|Father|AnchorMin|AnchorMax|AnchoredPosition|SizeDelta|Pivot):.*$"))
+                    result.Append('|').Append(property.Value.TrimEnd());
+                result.AppendLine();
+            }
+            return result.ToString();
         }
 
         private static string WithoutUiTextOrThemeBackground(string yaml)

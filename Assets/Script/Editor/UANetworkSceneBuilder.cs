@@ -198,6 +198,31 @@ namespace FYP.UA.Editor
                     "Build Settings are not in the required exact order.");
         }
 
+        public static void EnsureBattlePanelsTwiceAndValidate()
+        {
+            EnsureBattlePassBlockButton();
+            EnsureBattlePassBlockButton();
+            Scene scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            if (roots.SelectMany(root => root.GetComponentsInChildren<
+                    UACardSelectionModalUI>(true)).Count(modal =>
+                    modal.name == "SelectionModalUI") != 1 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<
+                    UAOptionSelectionModalUI>(true)).Count() != 1 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                    .Count(item => item.name == "Effect Session Root") != 1 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<
+                    UACollapsiblePanel>(true)).Count() != 3 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<
+                    UAReadOnlyCardInspector>(true)).Count() != 1)
+            {
+                throw new InvalidOperationException(
+                    "Battle collapsible panels are not idempotent.");
+            }
+            UANetworkBuildVerifier.ValidateCollapsibleBattlePanels(roots);
+        }
+
         [MenuItem("FYP/UA/Create SimHei Font Asset")]
         public static void CreateSimHeiFontAsset()
         {
@@ -345,6 +370,7 @@ namespace FYP.UA.Editor
                 .Single();
             serialized.FindProperty("localEnergyText").objectReferenceValue =
                 info.energyText;
+            info.energyText.text = "Energy: ";
             TMP_Text opponentAp = serialized.FindProperty(
                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
             if (opponentAp == null)
@@ -354,19 +380,154 @@ namespace FYP.UA.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
-                .Single();
+                .Single(modal => modal.name == "SelectionModalUI");
             UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
                     root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
                 .Single();
             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
                 optionModal);
             BindExistingZonePanelInputs(roots);
+            EnsureCollapsibleBattlePanels(roots, presenter, selectionModal,
+                optionModal);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.BattleScenePath))
                 throw new InvalidOperationException(
                     "Failed to save Battle pass-block wiring.");
             AssetDatabase.SaveAssets();
             Debug.Log("UA Battle pass-block button wired.");
+        }
+
+        private static void EnsureCollapsibleBattlePanels(GameObject[] roots,
+            UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+            UAOptionSelectionModalUI optionModal)
+        {
+            Transform parent = selectionModal.transform.parent;
+            RectTransform inspectorRoot = FindOrCreateRect(parent,
+                "Read Only Card Inspector");
+            StretchToParent(inspectorRoot);
+            UACardSelectionModalUI viewer = inspectorRoot
+                .GetComponentInChildren<UACardSelectionModalUI>(true);
+            if (viewer == null)
+            {
+                GameObject copy = UnityEngine.Object.Instantiate(
+                    selectionModal.gameObject, inspectorRoot, false);
+                copy.name = "Inspector Selection Modal";
+                viewer = copy.GetComponent<UACardSelectionModalUI>();
+                Transform candidates = copy.transform.Find("AuthoritativeCandidates");
+                if (candidates != null)
+                    UnityEngine.Object.DestroyImmediate(candidates.gameObject);
+                Transform grid = new SerializedObject(viewer)
+                    .FindProperty("cardGridContent").objectReferenceValue as Transform;
+                if (grid != null)
+                    foreach (Transform child in grid.Cast<Transform>().ToArray())
+                        UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+            foreach (UACollapsiblePanel extra in inspectorRoot
+                         .GetComponentsInChildren<UACollapsiblePanel>(true))
+                UnityEngine.Object.DestroyImmediate(extra);
+            foreach (UAAuthoritativeSelectionViewAdapter extra in inspectorRoot
+                         .GetComponentsInChildren<UAAuthoritativeSelectionViewAdapter>(true))
+                UnityEngine.Object.DestroyImmediate(extra);
+            foreach (UAInputCommandAdapter extra in inspectorRoot
+                         .GetComponentsInChildren<UAInputCommandAdapter>(true))
+                UnityEngine.Object.DestroyImmediate(extra);
+            UAReadOnlyCardInspector inspector =
+                GetOrAdd<UAReadOnlyCardInspector>(inspectorRoot.gameObject);
+            SetSerializedReference(inspector, "viewerModal", viewer);
+            SetSerializedReference(inspector, "detailPresenterProvider",
+                new SerializedObject(presenter).FindProperty(
+                    "cardDetailPresenterProvider").objectReferenceValue);
+            SetSerializedReference(presenter, "readOnlyInspectorProvider",
+                inspector);
+            foreach (UAAuthoritativeZonePanelUI zone in roots.SelectMany(root =>
+                         root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true)))
+            {
+                SetSerializedReference(zone, "readOnlyInspectorProvider",
+                    inspector);
+                SetSerializedReference(zone, "battlePresenter", presenter);
+            }
+
+            UACollapsiblePanel selectionPanel = AttachAuthoredPanel(selectionModal);
+            UACollapsiblePanel optionPanel = AttachAuthoredPanel(optionModal);
+            SetSerializedReference(selectionModal, "collapsiblePanel", selectionPanel);
+            SetSerializedReference(optionModal, "collapsiblePanel", optionPanel);
+
+            UAEffectSessionPresenter effect = presenter.GetComponent<
+                UAEffectSessionPresenter>();
+            RectTransform session = FindOrCreateRect(parent, "Effect Session Root");
+            StretchToParent(session);
+            session.gameObject.layer = 5;
+            RectTransform shade = FindOrCreateRect(session, "BackgroundBlocker");
+            StretchToParent(shade);
+            Image backdrop = GetOrAdd<Image>(shade.gameObject);
+            backdrop.color = new Color(0f, 0f, 0f, 0.7f);
+            GetOrAdd<CanvasGroup>(shade.gameObject);
+            RectTransform frame = FindOrCreateRect(session, "MainFrame");
+            frame.anchorMin = frame.anchorMax = frame.pivot =
+                new Vector2(0.5f, 0.5f);
+            frame.sizeDelta = new Vector2(800f, 560f);
+            frame.anchoredPosition = Vector2.zero;
+            GetOrAdd<Image>(frame.gameObject).color = Panel;
+            GetOrAdd<CanvasGroup>(frame.gameObject);
+            TMP_FontAsset font = new SerializedObject(selectionModal)
+                .FindProperty("titleText").objectReferenceValue is TMP_Text title
+                ? title.font : null;
+            if (font == null)
+                throw new InvalidOperationException("Battle modal font is missing.");
+            TMP_Text summary = FindOrCreateTmpText(frame, "Summary", font);
+            summary.text = "Choose an effect";
+            summary.fontSize = 28f;
+            summary.alignment = TextAlignmentOptions.Center;
+            summary.rectTransform.anchorMin = new Vector2(0f, 1f);
+            summary.rectTransform.anchorMax = Vector2.one;
+            summary.rectTransform.pivot = new Vector2(0.5f, 1f);
+            summary.rectTransform.sizeDelta = new Vector2(-40f, 56f);
+            summary.rectTransform.anchoredPosition = new Vector2(0f, -24f);
+            RectTransform candidatesRoot = FindOrCreateRect(frame, "Candidates");
+            candidatesRoot.anchorMin = new Vector2(0f, 0f);
+            candidatesRoot.anchorMax = new Vector2(1f, 1f);
+            candidatesRoot.offsetMin = new Vector2(48f, 92f);
+            candidatesRoot.offsetMax = new Vector2(-48f, -96f);
+            Font legacyFont = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (legacyFont == null)
+                throw new InvalidOperationException("Battle legacy UI font is missing.");
+            Button submit = EnsureSessionButton(frame, "Submit", "Confirm",
+                legacyFont, new Vector2(-110f, -230f));
+            Button cancel = EnsureSessionButton(frame, "Cancel", "Cancel",
+                legacyFont, new Vector2(110f, -230f));
+            UACollapsiblePanel effectPanel = UACollapsiblePanel.Attach(
+                session.gameObject, frame.gameObject, backdrop);
+            SetSerializedReference(effect, "sessionRoot", session.gameObject);
+            SetSerializedReference(effect, "inlineCollapsiblePanel", effectPanel);
+            SetSerializedReference(effect, "sessionSummaryText", summary);
+            SetSerializedReference(effect, "candidateRoot", candidatesRoot);
+            SetSerializedReference(effect, "submitButton", submit);
+            SetSerializedReference(effect, "cancelButton", cancel);
+            session.gameObject.SetActive(false);
+        }
+
+        private static UACollapsiblePanel AttachAuthoredPanel(Component modal)
+        {
+            Transform frame = modal.transform.Find("MainFrame");
+            Image backdrop = modal.transform.Find("BackgroundBlocker")
+                ?.GetComponent<Image>();
+            if (frame == null || backdrop == null)
+                throw new InvalidOperationException(
+                    modal.name + " content or backdrop is missing.");
+            GetOrAdd<CanvasGroup>(frame.gameObject);
+            GetOrAdd<CanvasGroup>(backdrop.gameObject);
+            return UACollapsiblePanel.Attach(modal.gameObject,
+                frame.gameObject, backdrop);
+        }
+
+        private static Button EnsureSessionButton(Transform parent, string name,
+            string caption, Font font, Vector2 position)
+        {
+            Transform existing = parent.Find(name);
+            return existing != null
+                ? existing.GetComponent<Button>()
+                : CreateButton(parent, name, caption, font, position,
+                    Accent, new Vector2(180f, 48f));
         }
 
         private static void BindExistingZonePanelInputs(GameObject[] roots)

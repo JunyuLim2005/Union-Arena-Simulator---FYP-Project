@@ -6,6 +6,10 @@ using FYP.UA.MatchCore;
 using FYP.UA.Network.Adapters;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using FYP.CardContent.Editor;
+using FYP.UA.Presentation;
 
 namespace FYP.UA.EditorTests
 {
@@ -412,6 +416,90 @@ namespace FYP.UA.EditorTests
         {
             Assert.DoesNotThrow(() =>
                 VerifierMethod("ValidateBattleScene").Invoke(null, null));
+        }
+
+        [TestCase("missing panel", "collapsible")]
+        [TestCase("duplicate inspector", "inspector")]
+        [TestCase("presenter provider", "inspector")]
+        [TestCase("zone provider", "inspector")]
+        [TestCase("shared modal", "inspector")]
+        [TestCase("inspector input", "inspector")]
+        [TestCase("inspector selection", "inspector")]
+        [TestCase("inspector collapsible", "inspector")]
+        [TestCase("hud collapsible", "collapsible")]
+        [TestCase("missing content", "content")]
+        [TestCase("missing backdrop", "backdrop")]
+        public void InvalidBattlePanelWiringFailsClosed(string fault, string reason)
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            var scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            MethodInfo validate = VerifierMethod("ValidateCollapsibleBattlePanels");
+            Assert.DoesNotThrow(() => validate.Invoke(null, new object[] { roots }));
+            try
+            {
+                UAReadOnlyCardInspector inspector = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
+                UACollapsiblePanel panel = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UACollapsiblePanel>(true)).First();
+                UABattlePresenter presenter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+                switch (fault)
+                {
+                    case "missing panel":
+                        UnityEngine.Object.DestroyImmediate(panel);
+                        break;
+                    case "duplicate inspector":
+                        UnityEngine.Object.Instantiate(inspector.gameObject, inspector.transform.parent);
+                        break;
+                    case "presenter provider":
+                        SetReference(presenter, "readOnlyInspectorProvider", null);
+                        break;
+                    case "zone provider":
+                        SetReference(roots.SelectMany(root => root.GetComponentsInChildren<
+                            UAAuthoritativeZonePanelUI>(true)).First(), "readOnlyInspectorProvider", null);
+                        break;
+                    case "shared modal":
+                        SetReference(inspector, "viewerModal", roots.SelectMany(root =>
+                            root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                            .Single(modal => !modal.transform.IsChildOf(inspector.transform)));
+                        break;
+                    case "inspector input":
+                        inspector.gameObject.AddComponent<UAInputCommandAdapter>();
+                        break;
+                    case "inspector selection":
+                        inspector.gameObject.AddComponent<UAAuthoritativeSelectionViewAdapter>();
+                        break;
+                    case "inspector collapsible":
+                        inspector.gameObject.AddComponent<UACollapsiblePanel>();
+                        break;
+                    case "hud collapsible":
+                        roots.SelectMany(root => root.GetComponentsInChildren<UABattleInfoUI>(true))
+                            .Single().energyText.gameObject.AddComponent<UACollapsiblePanel>();
+                        break;
+                    case "missing content":
+                        SetReference(panel, "fullContent", null);
+                        break;
+                    case "missing backdrop":
+                        SetReference(panel, "backdrop", null);
+                        break;
+                }
+                AssertFailure("ValidateCollapsibleBattlePanels", new object[] { roots }, reason);
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath,
+                    OpenSceneMode.Single);
+            }
+        }
+
+        private static void SetReference(UnityEngine.Object target, string name,
+            UnityEngine.Object value)
+        {
+            var state = new SerializedObject(target);
+            state.FindProperty(name).objectReferenceValue = value;
+            state.ApplyModifiedPropertiesWithoutUndo();
         }
 
         [Test]

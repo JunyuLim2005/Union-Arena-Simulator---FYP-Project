@@ -23,6 +23,41 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller()
+        {
+            UACollapsiblePanel authored = CreatePanel(out GameObject content,
+                out Image backdrop);
+            GameObject clone = Object.Instantiate(authored.gameObject, canvas.transform);
+            UACollapsiblePanel panel = clone.GetComponent<UACollapsiblePanel>();
+            GameObject clonedContent = clone.transform.Find("Content").gameObject;
+            Image clonedBackdrop = clone.transform.Find("Backdrop").GetComponent<Image>();
+
+            Assert.That(content.activeSelf, Is.True, "Attach must not hide idle viewer content.");
+            Assert.That(clonedContent.activeSelf, Is.True,
+                "Awake must not hide serialized idle viewer content.");
+            Assert.That(backdrop.raycastTarget, Is.True);
+            Assert.That(clonedBackdrop.raycastTarget, Is.True);
+            Assert.That(clonedContent.transform.Find("Collapse Button")
+                .gameObject.activeSelf, Is.False);
+            Assert.That(clone.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.False);
+
+            panel.BeginOperation("choice", "Choose");
+            Assert.That(clonedContent.transform.Find("Collapse Button")
+                .gameObject.activeSelf, Is.True);
+            panel.Collapse();
+            yield return WaitForTransition();
+            panel.EndOperation();
+            Assert.That(clonedContent.activeSelf, Is.True);
+            Assert.That(clonedBackdrop.raycastTarget, Is.True);
+            Assert.That(clonedBackdrop.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(clonedContent.transform.Find("Collapse Button")
+                .gameObject.activeSelf, Is.False);
+            Assert.That(clone.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals()
         {
             UACollapsiblePanel original = CreatePanel(out GameObject originalContent,

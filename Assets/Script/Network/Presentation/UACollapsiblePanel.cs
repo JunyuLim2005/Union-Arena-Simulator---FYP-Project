@@ -30,6 +30,11 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     private bool contentBlocksRaycasts;
     private bool backdropInteractable;
     private bool backdropBlocksRaycasts;
+    private bool contentWasActive;
+    private float contentAlpha;
+    private bool backdropWasEnabled;
+    private bool backdropWasRaycastTarget;
+    private float backdropAlpha;
 
     public static UACollapsiblePanel Attach(GameObject operationRoot,
         GameObject fullContent, Graphic backdrop)
@@ -66,6 +71,8 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         string next = string.IsNullOrWhiteSpace(operationId)
             ? BuildFallbackOperationId(title) : operationId;
         bool sameOperation = IsOpen && string.Equals(OperationId, next, StringComparison.Ordinal);
+        if (!IsOpen)
+            CaptureCallerVisualState();
         IsOpen = true;
         OperationId = next;
         UpdateStatus(title, progressText);
@@ -106,10 +113,12 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     public void EndOperation()
     {
         StopTransition();
+        bool wasOpen = IsOpen;
         IsOpen = false;
         OperationId = null;
         SetCollapsed(false, false);
-        ApplyCurrentState(false);
+        if (wasOpen)
+            RestoreCallerVisualState();
     }
 
     public void ResetForLifecycle() => EndOperation();
@@ -129,11 +138,22 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     private void ApplyCurrentState(bool animate)
     {
         StopTransition();
+        if (collapseButton != null)
+            collapseButton.gameObject.SetActive(IsOpen);
+        if (statusBar != null)
+            statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
+        if (!IsOpen)
+        {
+            SetInteraction(contentGroup, false, interactionSuppressed,
+                ref contentInteractable, ref contentBlocksRaycasts);
+            SetInteraction(backdropGroup, false, interactionSuppressed,
+                ref backdropInteractable, ref backdropBlocksRaycasts);
+            interactionSuppressed = false;
+            return;
+        }
         if (fullContent == null)
             return;
         bool visible = IsOpen && !IsCollapsed;
-        if (statusBar != null)
-            statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
         bool suppress = IsOpen && IsCollapsed;
         SetInteraction(contentGroup, suppress, interactionSuppressed,
             ref contentInteractable, ref contentBlocksRaycasts);
@@ -149,6 +169,31 @@ public sealed class UACollapsiblePanel : MonoBehaviour
             transition = StartCoroutine(Transition(visible));
         else
             FinishTransition(visible);
+    }
+
+    private void CaptureCallerVisualState()
+    {
+        contentWasActive = fullContent != null && fullContent.activeSelf;
+        contentAlpha = contentGroup != null ? contentGroup.alpha : 1f;
+        if (backdrop == null)
+            return;
+        backdropWasEnabled = backdrop.enabled;
+        backdropWasRaycastTarget = backdrop.raycastTarget;
+        backdropAlpha = backdropGroup != null ? backdropGroup.alpha : 1f;
+    }
+
+    private void RestoreCallerVisualState()
+    {
+        if (contentGroup != null)
+            contentGroup.alpha = contentAlpha;
+        if (fullContent != null)
+            fullContent.SetActive(contentWasActive);
+        if (backdrop == null)
+            return;
+        if (backdropGroup != null)
+            backdropGroup.alpha = backdropAlpha;
+        backdrop.enabled = backdropWasEnabled;
+        backdrop.raycastTarget = backdropWasRaycastTarget;
     }
 
     private IEnumerator Transition(bool visible)

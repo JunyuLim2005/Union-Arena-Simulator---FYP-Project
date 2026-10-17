@@ -14,8 +14,8 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     public bool IsCollapsed { get; private set; }
     public string OperationId { get; private set; }
 
-    private GameObject fullContent;
-    private Graphic backdrop;
+    [SerializeField] private GameObject fullContent;
+    [SerializeField] private Graphic backdrop;
     private CanvasGroup contentGroup;
     private CanvasGroup backdropGroup;
     private RectTransform statusBar;
@@ -43,11 +43,22 @@ public sealed class UACollapsiblePanel : MonoBehaviour
             panel = operationRoot.AddComponent<UACollapsiblePanel>();
         panel.fullContent = fullContent;
         panel.backdrop = backdrop;
-        panel.contentGroup = fullContent.GetComponent<CanvasGroup>();
-        panel.backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
-        panel.EnsureVisuals();
-        panel.ApplyCurrentState(false);
+        panel.InitializeBindings();
         return panel;
+    }
+
+    private void Awake()
+    {
+        if (fullContent != null)
+            InitializeBindings();
+    }
+
+    private void InitializeBindings()
+    {
+        contentGroup = fullContent.GetComponent<CanvasGroup>();
+        backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
+        EnsureVisuals();
+        ApplyCurrentState(false);
     }
 
     public void BeginOperation(string operationId, string title, string progressText = null)

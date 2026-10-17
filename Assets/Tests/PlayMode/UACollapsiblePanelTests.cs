@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -19,6 +20,44 @@ namespace FYP.UA.Networking.Tests
             Time.timeScale = 1f;
             if (canvas != null)
                 Object.DestroyImmediate(canvas);
+        }
+
+        [UnityTest]
+        public IEnumerator ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals()
+        {
+            UACollapsiblePanel original = CreatePanel(out GameObject originalContent,
+                out Image originalBackdrop);
+            original.BeginOperation("original", "Original");
+            GameObject clone = Object.Instantiate(original.gameObject, canvas.transform);
+            UACollapsiblePanel panel = clone.GetComponent<UACollapsiblePanel>();
+            GameObject content = clone.transform.Find("Content").gameObject;
+            Image backdrop = clone.transform.Find("Backdrop").GetComponent<Image>();
+
+            panel.BeginOperation("clone", "Cloned operation");
+            Assert.That(content.activeSelf, Is.True);
+            panel.Collapse();
+            yield return WaitForTransition();
+            Assert.That(content.activeSelf, Is.False,
+                "A reloaded panel must retain its cloned full-content binding.");
+            Assert.That(backdrop.raycastTarget, Is.False);
+            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(originalContent.activeSelf, Is.True);
+            Assert.That(originalBackdrop.raycastTarget, Is.True);
+
+            clone.transform.Find("Collapsed Status Bar/Expand Button")
+                .GetComponent<Button>().onClick.Invoke();
+            yield return WaitForTransition();
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(content.activeSelf, Is.True);
+            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            content.transform.Find("Collapse Button").GetComponent<Button>().onClick.Invoke();
+            yield return WaitForTransition();
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(content.activeSelf, Is.False);
+            Assert.That(clone.GetComponentsInChildren<Transform>(true)
+                .Count(item => item.name == "Collapsed Status Bar"), Is.EqualTo(1));
+            Assert.That(clone.GetComponentsInChildren<Transform>(true)
+                .Count(item => item.name == "Collapse Button"), Is.EqualTo(1));
         }
 
         [UnityTest]

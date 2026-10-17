@@ -1065,6 +1065,41 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void MulliganNewOperationReplacesOldButtonListeners()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(0))));
+            GameObject dialog = GetField<GameObject>(fixture.Presenter,
+                "mulliganDialog");
+            UACollapsiblePanel panel = dialog.GetComponent<UACollapsiblePanel>();
+            Assert.That(panel.OperationId,
+                Is.EqualTo("decision:presentation-test:0:Mulligan"));
+
+            adapter.Configure(commands.Add, 1);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(1))));
+            Assert.That(dialog.activeSelf, Is.True);
+            Assert.That(panel.OperationId,
+                Is.EqualTo("decision:presentation-test:1:Mulligan"));
+
+            GetField<Button>(fixture.Presenter, "mulliganRedrawButton")
+                .onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<DecideMulliganCommand>());
+            Assert.That(((DecideMulliganCommand)commands[0]).Redraw, Is.True);
+        }
+
+        [Test]
         public void CollapsibleConfirmationAttackEndKeepsIdAndRecoveryExpands()
         {
             GameObject root = Track(new GameObject("attack-end-collapse"));

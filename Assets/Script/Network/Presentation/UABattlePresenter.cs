@@ -2261,6 +2261,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 {
                     mulliganRedrawButton.interactable = true;
                     mulliganKeepButton.interactable = true;
+                    mulliganRedrawButton.onClick.RemoveAllListeners();
+                    mulliganKeepButton.onClick.RemoveAllListeners();
                     mulliganRedrawButton.onClick.AddListener(
                         () => HandleMulliganChoice(true));
                     mulliganKeepButton.onClick.AddListener(

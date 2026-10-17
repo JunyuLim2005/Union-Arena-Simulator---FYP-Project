@@ -908,6 +908,285 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.gameObject.activeSelf, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator CollapsibleConfirmationKeepsCallbacksWithoutResolving()
+        {
+            UAYesNoConfirmationDialog dialog = CreateCollapsibleConfirmation();
+            int yes = 0;
+            int no = 0;
+            ShowCollapsibleConfirmation(dialog, "decision:m1:ExtraDraw:0",
+                () => yes++, () => no++);
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            panel.Collapse();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(yes + no, Is.Zero);
+            Assert.That(dialog.transform.Find("Collapsed Status Bar").gameObject.activeSelf,
+                Is.True);
+            panel.Expand();
+            yield return new WaitForSecondsRealtime(0.25f);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(yes, Is.EqualTo(1));
+            Assert.That(no, Is.Zero);
+        }
+
+        [Test]
+        public void CollapsibleConfirmationSameIdRetainsCollapseAndDisabledButtons()
+        {
+            UAYesNoConfirmationDialog dialog = CreateCollapsibleConfirmation();
+            int old = 0;
+            int refreshed = 0;
+            ShowCollapsibleConfirmation(dialog, "same", () => old++, null);
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            GetField<Button>(dialog, "yesButton").interactable = false;
+            GetField<Button>(dialog, "noButton").interactable = false;
+            panel.Collapse();
+            ShowCollapsibleConfirmation(dialog, "same", () => refreshed++, null);
+            Assert.That(panel.IsCollapsed, Is.True);
+            panel.Expand();
+            Assert.That(GetField<Button>(dialog, "yesButton").interactable, Is.False);
+            Assert.That(GetField<Button>(dialog, "noButton").interactable, Is.False);
+            GetField<Button>(dialog, "yesButton").interactable = true;
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(old, Is.Zero);
+            Assert.That(refreshed, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CollapsibleConfirmationNewIdExpandsAndHideClearsOperationAndCallbacks()
+        {
+            UAYesNoConfirmationDialog dialog = CreateCollapsibleConfirmation();
+            int callbacks = 0;
+            ShowCollapsibleConfirmation(dialog, "old", () => callbacks++, () => callbacks++);
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            panel.Collapse();
+            ShowCollapsibleConfirmation(dialog, "new", () => callbacks++, () => callbacks++);
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(panel.OperationId, Is.EqualTo("new"));
+            panel.Collapse();
+            dialog.Hide();
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(panel.OperationId, Is.Null);
+            Assert.That(panel.IsCollapsed, Is.False);
+            Assert.That(GetField<Action>(dialog, "onYes"), Is.Null);
+            Assert.That(GetField<Action>(dialog, "onNo"), Is.Null);
+            Assert.That(GetField<Button>(dialog, "yesButton").interactable, Is.False);
+            Assert.That(GetField<Button>(dialog, "noButton").interactable, Is.False);
+            Assert.That(dialog.transform.Find("Collapsed Status Bar").gameObject.activeSelf,
+                Is.False);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+            Assert.That(callbacks, Is.Zero);
+        }
+
+        [Test]
+        public void CollapsibleConfirmationDirectDisableClearsOldCallback()
+        {
+            UAYesNoConfirmationDialog dialog = CreateCollapsibleConfirmation();
+            int callbacks = 0;
+            ShowCollapsibleConfirmation(dialog, "old", () => callbacks++, null);
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            panel.Collapse();
+            dialog.gameObject.SetActive(false);
+            Assert.That(panel.OperationId, Is.Null);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(callbacks, Is.Zero);
+        }
+
+        [TestCase("block")]
+        [TestCase("extra-draw")]
+        [TestCase("mulligan")]
+        public void CollapsibleConfirmationBattleDecisionsKeepStableIdAndDoNotSendCommands(
+            string kind)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            int seat = kind == "block" ? 1 : 0;
+            adapter.Configure(commands.Add, seat);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(seat));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            var pending = new PendingAttackSnapshot(new PlayerId(0),
+                new PlayerId(1), "attacker", null, 1);
+            PlayerSnapshot Decision(long revision, string match = "presentation-test",
+                string attacker = "attacker") => kind == "block"
+                ? Snapshot(revision, Player(0), Player(1), UAPhase.Attack,
+                    pendingAttack: new PendingAttackSnapshot(new PlayerId(0),
+                        new PlayerId(1), attacker, null, 1),
+                    attackStep: AttackStep.AwaitingBlockDecision, matchId: match)
+                : Snapshot(revision, Player(0), Player(1), UAPhase.Draw,
+                    decision: new PendingDecisionSnapshot(kind == "mulligan"
+                        ? DecisionKind.Mulligan : DecisionKind.ExtraDraw,
+                        new PlayerId(0)), matchId: match);
+            fixture.Presenter.ApplySnapshot(Decision(1));
+            UAYesNoConfirmationDialog dialog = kind == "mulligan" ? null :
+                GetField<UAYesNoConfirmationDialog>(fixture.Presenter,
+                    kind == "block" ? "blockDecisionDialog" : "extraDrawDialog");
+            GameObject root = kind == "mulligan"
+                ? GetField<GameObject>(fixture.Presenter, "mulliganDialog")
+                : dialog.gameObject;
+            UACollapsiblePanel panel = root.GetComponent<UACollapsiblePanel>();
+            Assert.That(panel, Is.Not.Null, "Every battle confirmation must attach a panel.");
+            string expected = kind == "block" ? "block:presentation-test:attacker:1"
+                : kind == "mulligan" ? "decision:presentation-test:0:Mulligan"
+                : "decision:presentation-test:ExtraDraw:0";
+            Assert.That(panel.OperationId, Is.EqualTo(expected));
+            panel.Collapse();
+            fixture.Presenter.ApplySnapshot(Decision(2));
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(commands, Is.Empty);
+            panel.Expand();
+            Assert.That(commands, Is.Empty);
+            panel.Collapse();
+            fixture.Presenter.ApplySnapshot(Decision(3, "next-match", "next-attacker"));
+            Assert.That(panel.IsOpen, Is.True);
+            Assert.That(panel.IsCollapsed, Is.False);
+            panel.Collapse();
+            fixture.Presenter.BeginRecovery();
+            Assert.That(panel.OperationId, Is.Null);
+            Assert.That(root.activeSelf, Is.False);
+            foreach (Button button in root.GetComponentsInChildren<Button>(true)
+                .Where(button => button.name != "Collapse Button" &&
+                    button.name != "Expand Button"))
+                button.onClick.Invoke();
+            Assert.That(commands, Is.Empty, "Recovery must discard old callbacks.");
+            fixture.Presenter.ApplyRecoverySnapshot(Decision(3, "next-match", "next-attacker"));
+            Assert.That(panel.IsOpen, Is.True);
+            Assert.That(panel.IsCollapsed, Is.False);
+            panel.Collapse();
+            fixture.Presenter.ApplyRecoverySnapshot(Decision(3, "next-match", "next-attacker"));
+            Assert.That(panel.IsCollapsed, Is.False,
+                "Direct recovery must reset even the same operation.");
+            panel.Collapse();
+            fixture.Presenter.enabled = false;
+            Assert.That(panel.OperationId, Is.Null);
+            Assert.That(root.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void CollapsibleConfirmationAttackEndKeepsIdAndRecoveryExpands()
+        {
+            GameObject root = Track(new GameObject("attack-end-collapse"));
+            UAEffectSessionPresenter effect = root.AddComponent<UAEffectSessionPresenter>();
+            UAInputCommandAdapter adapter = root.AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(effect, "inputAdapter", adapter);
+            EffectSessionSnapshot session = CreateCardSession("attack-session",
+                EffectSessionKind.Generic, "activate", EffectChoiceKind.Option,
+                true, new EffectSessionCandidateSnapshot("yes", null, "yes"));
+            SetAutoProperty(session, "RuleId", "system.attack-end.activation");
+            effect.ApplySnapshot(session, new PlayerId(0));
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                effect, "attackEndDialog");
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            Assert.That(panel.OperationId, Is.EqualTo(
+                $"effect:{session.Id}:{session.Step}:{session.StepId}:attack-end"));
+            panel.Collapse();
+            effect.ApplySnapshot(session, new PlayerId(0));
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(commands, Is.Empty);
+            panel.Expand();
+            Assert.That(commands, Is.Empty);
+            panel.Collapse();
+            effect.ApplyRecoverySnapshot(session, new PlayerId(0));
+            Assert.That(panel.IsCollapsed, Is.False);
+            panel.Collapse();
+            effect.enabled = false;
+            Assert.That(panel.OperationId, Is.Null);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CollapsibleConfirmationPhaseUsesStableAuthoritativeOrLocalId(bool authoritative)
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
+            var commands = new List<MatchCommand>();
+            if (authoritative)
+            {
+                UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
+                    .AddComponent<UAInputCommandAdapter>();
+                adapter.Configure(commands.Add, 1);
+                Component manager = Track(new GameObject("battle-manager"))
+                    .AddComponent(managerType);
+                SetField(manager, "inputCommandAdapter", adapter);
+            }
+            Component rule = Track(new GameObject("rule-manager")).AddComponent(ruleType);
+            Component phase = Track(new GameObject("phase-ui")).AddComponent(phaseType);
+            TMP_Text text = Track(new GameObject("phase-text", typeof(RectTransform),
+                typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            text.text = "Main phase";
+            SetField(phase, "phaseText", text);
+            Component ambientManager = authoritative ? null :
+                UnityEngine.Object.FindFirstObjectByType(managerType) as Component;
+            UAInputCommandAdapter ambientAdapter = ambientManager == null ? null :
+                (UAInputCommandAdapter)managerType.GetProperty("InputCommandAdapter")
+                    .GetValue(ambientManager);
+            if (ambientManager != null)
+                SetField(ambientManager, "inputCommandAdapter", null);
+            try
+            {
+                MethodInfo click = phaseType.GetMethod("OnNextPhaseClicked",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                click.Invoke(phase, null);
+                UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(phase,
+                    "phaseConfirmationDialog");
+                UACollapsiblePanel panel = ConfirmationPanel(dialog);
+                Assert.That(panel.OperationId, Is.EqualTo(authoritative ? "phase:1:Main phase"
+                    : "phase:local:" + ruleType.GetProperty("CurrentPhase").GetValue(rule)));
+                panel.Collapse();
+                click.Invoke(phase, null);
+                Assert.That(panel.IsCollapsed, Is.True);
+                Assert.That(commands, Is.Empty);
+                panel.Expand();
+                Assert.That(commands, Is.Empty);
+                GetField<Button>(dialog, "noButton").onClick.Invoke();
+                Assert.That(panel.OperationId, Is.Null);
+                click.Invoke(phase, null);
+                panel.Collapse();
+                ((Behaviour)phase).enabled = false;
+                Assert.That(panel.OperationId, Is.Null);
+                GetField<Button>(dialog, "yesButton").onClick.Invoke();
+                Assert.That(commands, Is.Empty);
+            }
+            finally
+            {
+                if (ambientManager != null)
+                    SetField(ambientManager, "inputCommandAdapter", ambientAdapter);
+            }
+        }
+
+        private UAYesNoConfirmationDialog CreateCollapsibleConfirmation() =>
+            UAYesNoConfirmationDialog.Create(Track(new GameObject("confirmation-host",
+                typeof(RectTransform))).transform, "Confirmation");
+
+        private static UACollapsiblePanel ConfirmationPanel(UAYesNoConfirmationDialog dialog)
+        {
+            PropertyInfo property = dialog.GetType().GetProperty("CollapsiblePanel");
+            Assert.That(property, Is.Not.Null, "Dialog must expose its collapsible panel.");
+            UACollapsiblePanel panel = property.GetValue(dialog) as UACollapsiblePanel;
+            Assert.That(panel, Is.Not.Null);
+            return panel;
+        }
+
+        private static void ShowCollapsibleConfirmation(UAYesNoConfirmationDialog dialog,
+            string operationId, Action yes, Action no)
+        {
+            MethodInfo show = dialog.GetType().GetMethod("Show", new[]
+            {
+                typeof(string), typeof(string), typeof(string), typeof(string),
+                typeof(string), typeof(Action), typeof(Action), typeof(string)
+            });
+            Assert.That(show, Is.Not.Null, "Dialog needs the stable operation ID overload.");
+            show.Invoke(dialog, new object[] { operationId, "AP draw", "Draw?", "Yes",
+                "No", yes, no, "Waiting" });
+        }
+
         [Test]
         public void RejectedDeckSaveShowsExactErrorAndKeepsDeckCount()
         {

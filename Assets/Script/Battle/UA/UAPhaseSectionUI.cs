@@ -40,6 +40,8 @@ public class UAPhaseSectionUI : MonoBehaviour
 
     private void OnDisable()
     {
+        if (phaseConfirmationDialog != null)
+            phaseConfirmationDialog.CollapsiblePanel?.ResetForLifecycle();
         phaseConfirmationDialog?.Hide();
     }
 
@@ -71,7 +73,12 @@ public class UAPhaseSectionUI : MonoBehaviour
                 host, "Phase advance confirmation");
         }
 
-        phaseConfirmationDialog.Show(
+        UABattleManager battleManager = FindFirstObjectByType<UABattleManager>();
+        string operationId = battleManager != null &&
+            battleManager.IsAuthoritativePresentation
+            ? $"phase:{battleManager.InputCommandAdapter.LocalPlayer.Value}:{phaseText?.text}"
+            : $"phase:local:{UARuleManager.Instance?.CurrentPhase}";
+        phaseConfirmationDialog.Show(operationId,
             "Phase confirmation", "Proceed to the next phase?", "Yes", "No",
             AdvanceConfirmed, null);
     }

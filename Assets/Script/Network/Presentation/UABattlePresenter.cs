@@ -106,6 +106,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private GameObject mulliganDialog;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
+    private UACollapsiblePanel mulliganCollapsiblePanel;
     private UACombatAnimationController combatAnimation;
     private UABattleAudioController battleAudio;
     private UACombatPreparedSequence deferredTriggerSequence;
@@ -178,6 +179,14 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         DestroyBlockDecisionDialog();
         DestroyExtraDrawDialog();
+        HideMulliganDialog();
+        if (mulliganDialog != null)
+        {
+            if (Application.isPlaying)
+                Destroy(mulliganDialog);
+            else
+                DestroyImmediate(mulliganDialog);
+        }
     }
 
     private void OnDisable()
@@ -198,9 +207,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         combatAnimation?.CancelAll();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
-        if (extraDrawDialog != null)
-            extraDrawDialog.Hide();
-        HideBlockDecisionDialog();
+        ResetConfirmationPanelsForLifecycle();
     }
 
     private void OnEnable()
@@ -263,6 +270,23 @@ public sealed class UABattlePresenter : MonoBehaviour
             blockDecisionDialog.Hide();
     }
 
+    private void ResetConfirmationPanelsForLifecycle()
+    {
+        if (extraDrawDialog != null)
+        {
+            extraDrawDialog.CollapsiblePanel?.ResetForLifecycle();
+            extraDrawDialog.Hide();
+        }
+        if (blockDecisionDialog != null)
+        {
+            blockDecisionDialog.CollapsiblePanel?.ResetForLifecycle();
+            blockDecisionDialog.Hide();
+        }
+        if (mulliganCollapsiblePanel != null)
+            mulliganCollapsiblePanel.ResetForLifecycle();
+        HideMulliganDialog();
+    }
+
     public void ApplySnapshot(PlayerSnapshot snapshot)
     {
         ApplySnapshot(snapshot, false);
@@ -290,8 +314,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         combatAnimation?.CancelAll();
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
-        extraDrawDialog?.Hide();
-        HideBlockDecisionDialog();
+        ResetConfirmationPanelsForLifecycle();
         inputAdapter?.SetInputEnabled(false);
         effectSessionPresenter?.SetInteractionEnabled(false);
         UpdateZonePanels(latestAcceptedSnapshot);
@@ -313,6 +336,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             throw new ArgumentNullException(nameof(snapshot));
         if (recovery)
         {
+            ResetConfirmationPanelsForLifecycle();
             pendingPlayCardSounds.Clear();
             battleAudio?.ResetPresentation();
             animationInteractionDeferred = false;
@@ -529,7 +553,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             eventIndex = -1;
         }
         UpdateStatus(snapshot);
-        UpdateMulliganDialog(snapshot);
+        UpdateMulliganDialog(snapshot, recovery);
         if (recovery)
             recoveryInProgress = false;
         if (deferAnyPanel)
@@ -1222,8 +1246,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         ClearActionableOutlines();
         fieldActionMenu?.Hide();
         effectSessionPresenter?.ResetForNewMatch();
-        extraDrawDialog?.Hide();
-        HideBlockDecisionDialog();
+        ResetConfirmationPanelsForLifecycle();
         foreach (GameObject visual in visuals.Values
             .Where(item => item != null).Distinct())
         {
@@ -2050,6 +2073,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
 
         blockDecisionDialog.Show(
+            $"block:{snapshot.MatchId}:{snapshot.PendingAttack.AttackerInstanceId}:{snapshot.PendingAttack.DefendingPlayer.Value}",
             "Block", "Block this attack?", "Yes", "No",
             () => inputAdapter?.RequestBeginBlockSelection(),
             () => inputAdapter?.RequestPassBlock());
@@ -2210,6 +2234,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
 
         extraDrawDialog.Show(
+            $"decision:{snapshot.MatchId}:ExtraDraw:{localPlayerSeat}",
             "AP draw",
             "Pay 1 AP to draw 1 extra card?",
             "Yes", "No",
@@ -2217,9 +2242,10 @@ public sealed class UABattlePresenter : MonoBehaviour
             () => inputAdapter?.RequestExtraDraw(false));
     }
 
-    private void UpdateMulliganDialog(PlayerSnapshot snapshot)
+    private void UpdateMulliganDialog(PlayerSnapshot snapshot, bool recovery)
     {
-        bool shouldShow = snapshot.PendingDecision != null &&
+        bool shouldShow = isActiveAndEnabled && (!recoveryInProgress || recovery) &&
+            snapshot.PendingDecision != null &&
             snapshot.PendingDecision.Kind == DecisionKind.Mulligan &&
             snapshot.PendingDecision.Player.Value == localPlayerSeat &&
             snapshot.Outcome == MatchOutcome.InProgress;
@@ -2229,14 +2255,37 @@ public sealed class UABattlePresenter : MonoBehaviour
                 CreateMulliganDialog();
             if (mulliganDialog != null)
             {
+                string operationId = $"decision:{snapshot.MatchId}:{localPlayerSeat}:Mulligan";
+                if (!mulliganCollapsiblePanel.IsOpen ||
+                    mulliganCollapsiblePanel.OperationId != operationId)
+                {
+                    mulliganRedrawButton.interactable = true;
+                    mulliganKeepButton.interactable = true;
+                    mulliganRedrawButton.onClick.AddListener(
+                        () => HandleMulliganChoice(true));
+                    mulliganKeepButton.onClick.AddListener(
+                        () => HandleMulliganChoice(false));
+                }
                 mulliganDialog.SetActive(true);
+                mulliganCollapsiblePanel.BeginOperation(operationId,
+                    "Redraw opening hand?");
                 mulliganDialog.transform.SetAsLastSibling();
             }
         }
-        else if (mulliganDialog != null)
-        {
-            mulliganDialog.SetActive(false);
-        }
+        else
+            HideMulliganDialog();
+    }
+
+    private void HideMulliganDialog()
+    {
+        if (mulliganDialog == null)
+            return;
+        mulliganRedrawButton.interactable = false;
+        mulliganKeepButton.interactable = false;
+        mulliganRedrawButton.onClick.RemoveAllListeners();
+        mulliganKeepButton.onClick.RemoveAllListeners();
+        mulliganCollapsiblePanel.EndOperation();
+        mulliganDialog.SetActive(false);
     }
 
     private void CreateMulliganDialog()
@@ -2299,10 +2348,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             "Keep Button", "Keep",
             new Color(0.24f, 0.28f, 0.38f, 1f),
             new Vector2(178f, -272f));
-        mulliganRedrawButton.onClick.AddListener(
-            () => HandleMulliganChoice(true));
-        mulliganKeepButton.onClick.AddListener(
-            () => HandleMulliganChoice(false));
+        mulliganCollapsiblePanel = UACollapsiblePanel.Attach(mulliganDialog,
+            panel, mulliganDialog.GetComponent<Image>());
     }
 
     private void HandleMulliganChoice(bool redraw)

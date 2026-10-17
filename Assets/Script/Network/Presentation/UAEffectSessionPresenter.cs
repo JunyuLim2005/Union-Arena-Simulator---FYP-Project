@@ -171,6 +171,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         awaitingAttackEndSnapshot = false;
         cardSelectionView?.Close();
         optionSelectionView?.Close();
+        if (attackEndDialog != null)
+            attackEndDialog.CollapsiblePanel?.ResetForLifecycle();
         attackEndDialog?.Hide();
     }
 
@@ -1041,7 +1043,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
         string sessionId = currentSession.Id;
         string token = candidates[0].Token;
-        attackEndDialog.Show("Attack end effect", "Activate this effect?",
+        attackEndDialog.Show(BuildOperationId(currentSession) + ":attack-end",
+            "Attack end effect", "Activate this effect?",
             "Yes", "No",
             () => ResolveAttackEndDialog(sessionId, token,
                 presentationVersion, true),

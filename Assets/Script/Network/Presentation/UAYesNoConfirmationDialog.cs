@@ -13,6 +13,10 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
     private TMP_Text noButtonText;
     private Action onYes;
     private Action onNo;
+    private UACollapsiblePanel collapsiblePanel;
+
+    public UACollapsiblePanel CollapsiblePanel => collapsiblePanel;
+    public string OperationId => collapsiblePanel?.OperationId;
 
     public static UAYesNoConfirmationDialog Create(
         Transform host, string objectName)
@@ -41,6 +45,15 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
     public void Show(string title, string description,
         string yesCaption, string noCaption, Action yes, Action no)
     {
+        Show(null, title, description, yesCaption, noCaption, yes, no);
+    }
+
+    public void Show(string operationId, string title, string description,
+        string yesCaption, string noCaption, Action yes, Action no,
+        string progressText = null)
+    {
+        string previousOperationId = collapsiblePanel.OperationId;
+        bool wasOpen = collapsiblePanel.IsOpen;
         ((RectTransform)yesButton.transform).anchoredPosition =
             new Vector2(-178f, -250f);
         noButton.gameObject.SetActive(true);
@@ -51,6 +64,12 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
         onYes = yes;
         onNo = no;
         gameObject.SetActive(true);
+        collapsiblePanel.BeginOperation(operationId, title, progressText);
+        if (!wasOpen || previousOperationId != collapsiblePanel.OperationId)
+        {
+            yesButton.interactable = true;
+            noButton.interactable = true;
+        }
         transform.SetAsLastSibling();
     }
 
@@ -64,10 +83,17 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
 
     public void Hide()
     {
+        if (yesButton != null)
+            yesButton.interactable = false;
+        if (noButton != null)
+            noButton.interactable = false;
         onYes = null;
         onNo = null;
+        collapsiblePanel?.EndOperation();
         gameObject.SetActive(false);
     }
+
+    private void OnDisable() => Hide();
 
     private void Resolve(bool accepted)
     {
@@ -102,6 +128,8 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
             new Vector2(178f, -250f), out noButtonText);
         yesButton.onClick.AddListener(() => Resolve(true));
         noButton.onClick.AddListener(() => Resolve(false));
+        collapsiblePanel = UACollapsiblePanel.Attach(gameObject, panel,
+            GetComponent<Image>());
     }
 
     private static TMP_Text CreateLabel(Transform parent, string name,

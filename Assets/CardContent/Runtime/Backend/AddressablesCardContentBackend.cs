@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -174,6 +173,8 @@ namespace FYP.CardContent
             }
 
             string temporaryPath = null;
+            bool ownsPart = false;
+            bool registeredInCache = false;
             CardContentBackendResult result = null;
             try
             {
@@ -181,20 +182,26 @@ namespace FYP.CardContent
                 {
                     stagingFileSystem.EnsureDirectory(stagingRoot);
                     stagingFileSystem.SweepStaleTemporaryFiles(stagingRoot, path => activeTemporaryPaths.Contains(path));
-                    temporaryPath = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N") + ".tmp");
-                    activeTemporaryPaths.Add(temporaryPath);
+                    temporaryPath = Path.Combine(stagingRoot, record.Name + "." + record.Sha256 + ".part");
+                    if (!activeTemporaryPaths.Add(temporaryPath))
+                        throw new StageFailureException(CardContentBackendStatus.CacheFailure, "This bundle is already being staged.");
+                    ownsPart = true;
                 }
 
-                await DownloadToFileAsync(record, temporaryPath, progress, cancellationToken);
-                ValidateDownloadedFile(record, temporaryPath);
+                temporaryPath = await new ResumableBundleDownload().DownloadAsync(record, stagingRoot, progress, cancellationToken);
                 await ImportIntoCacheAsync(temporaryPath, cacheKey, cancellationToken);
                 if (!Caching.IsVersionCached(cacheKey))
                 {
                     throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity did not register the staged AssetBundle in its cache.");
                 }
 
+                registeredInCache = true;
                 Report(progress, record.SizeBytes, record.SizeBytes);
                 result = CardContentBackendResult.Success();
+            }
+            catch (BundleDownloadException exception)
+            {
+                result = CardContentBackendResult.Failure(exception.Status, exception.Message, exception);
             }
             catch (StageFailureException exception)
             {
@@ -214,18 +221,15 @@ namespace FYP.CardContent
             }
             finally
             {
-                if (temporaryPath != null)
+                if (ownsPart)
                 {
                     lock (stagingGate)
                     {
+                        Exception cleanupError = registeredInCache ? stagingFileSystem.TryDeleteFile(temporaryPath) : null;
+                        if (cleanupError != null)
+                            result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
                         activeTemporaryPaths.Remove(temporaryPath);
                     }
-                }
-
-                Exception cleanupError = temporaryPath == null ? null : stagingFileSystem.TryDeleteFile(temporaryPath);
-                if (cleanupError != null)
-                {
-                    result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
                 }
             }
 
@@ -365,72 +369,6 @@ namespace FYP.CardContent
             {
                 RejectCandidate(candidate, CaptureCandidate(candidate));
                 return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception);
-            }
-        }
-
-        private async Task DownloadToFileAsync(
-            CardBundleRecord record,
-            string path,
-            IProgress<CardDownloadProgress> progress,
-            CancellationToken cancellationToken)
-        {
-            var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET);
-            try
-            {
-                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
-            }
-            catch
-            {
-                request.Dispose();
-                throw;
-            }
-
-            Report(progress, 0, record.SizeBytes);
-            Task<UnityWebRequestResponse> requestTask = UnityWebRequestTask.SendAsync(
-                request,
-                cancellationToken,
-                completed => new UnityWebRequestResponse(completed.result, completed.responseCode, completed.error, null, completed.downloadedBytes));
-            long lastReported = 0;
-            while (!requestTask.IsCompleted)
-            {
-                long downloaded = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
-                if (downloaded > lastReported)
-                {
-                    lastReported = downloaded;
-                    Report(progress, downloaded, record.SizeBytes);
-                }
-
-                await Awaitable.NextFrameAsync();
-            }
-
-            UnityWebRequestResponse response = await requestTask;
-            if (response.Result != UnityWebRequest.Result.Success)
-            {
-                throw new StageFailureException(CardContentBackendStatus.NetworkFailure, response.ErrorMessage);
-            }
-
-            long finalBytes = response.DownloadedBytes > long.MaxValue ? long.MaxValue : (long)response.DownloadedBytes;
-            Report(progress, Math.Max(lastReported, finalBytes), record.SizeBytes);
-        }
-
-        private static void ValidateDownloadedFile(CardBundleRecord record, string path)
-        {
-            var info = new FileInfo(path);
-            if (!info.Exists || info.Length != record.SizeBytes)
-            {
-                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle size does not match the manifest.");
-            }
-
-            string actualSha;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan))
-            using (SHA256 sha = SHA256.Create())
-            {
-                actualSha = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty).ToLowerInvariant();
-            }
-
-            if (!string.Equals(actualSha, record.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle SHA-256 does not match the manifest.");
             }
         }
 

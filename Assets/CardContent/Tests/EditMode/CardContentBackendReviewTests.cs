@@ -82,22 +82,25 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void StagingFileSystem_next_sweep_removes_stale_temp_without_deleting_an_active_temp()
+        public void StagingFileSystem_next_sweep_removes_stale_temp_without_deleting_active_temp_or_resumable_part()
         {
             string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "card-content-review-" + Guid.NewGuid().ToString("N"));
             string stale = System.IO.Path.Combine(root, "stale.tmp");
             string active = System.IO.Path.Combine(root, "active.tmp");
+            string part = System.IO.Path.Combine(root, "bundle.sha.part");
             var files = new CardContentStagingFileSystem();
             try
             {
                 files.EnsureDirectory(root);
                 System.IO.File.WriteAllText(stale, "stale");
                 System.IO.File.WriteAllText(active, "active");
+                System.IO.File.WriteAllText(part, "prefix");
 
                 files.SweepStaleTemporaryFiles(root, path => string.Equals(path, active, StringComparison.OrdinalIgnoreCase));
 
                 Assert.That(System.IO.File.Exists(stale), Is.False);
                 Assert.That(System.IO.File.Exists(active), Is.True);
+                Assert.That(System.IO.File.ReadAllText(part), Is.EqualTo("prefix"));
             }
             finally
             {

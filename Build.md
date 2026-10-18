@@ -1050,8 +1050,9 @@ Build/CardContentVerification/Reports/windows-build-audit.json
 `CardContentPublisher` 构建 Windows/Android 两个平台的不可变 Release payload：
 
 - 平台 catalog。
-- catalog hash/data。
-- bundles。
+- manifest 中的 catalog hash 和完整 bundle 清单。
+- 只包含当前 tag 新增/变更身份的 bundles；未变更项继承原 Release URL。
+- `addressables-content-state-windows.bin` 与 `addressables-content-state-android.bin`。
 - `content-manifest-windows.json`。
 - `content-manifest-android.json`。
 
@@ -1060,13 +1061,14 @@ Build/CardContentVerification/Reports/windows-build-audit.json
 ```text
 python Assets/Resources/UA-Cards/download_images.py
   -> [4] 增量图片发布，或 [5] 强制全量图片校验
+  -> 自动获取 latest 前序 manifest（v2 同时获取双平台 content state），保存 baseline 与 receipt
   -> 爬取所有系列到 ua_cards_cloud.json
   -> 身份同步生成对齐的 ua_cards_unity.json
   -> 原子同步 RemoteContent 图片和 data/ua_cards_unity.json
   -> 生成/更新 cards-data 与图片 Addressables groups
-  -> 分别构建 Windows 和 Android remote content
-  -> Rewriter 把 catalog bundle URL 改为 Release asset URL
-  -> ManifestBuilder 生成 size/hash/version/catalog URL
+  -> v1 前序执行完整本地迁移构建；v2 前序使用 BuildContentUpdate
+  -> Rewriter 保留未变更 bundle 的历史 URL，为新增/变更项写入当前 tag URL
+  -> ManifestBuilder 生成 v2 完整清单，但 payload 只复制新增/变更身份
   -> 本地 ValidateOnly
   -> 操作员输入完全一致的大写 PUBLISH
   -> 发布新的不可变 GitHub Release tag
@@ -1077,7 +1079,22 @@ python Assets/Resources/UA-Cards/download_images.py
 
 菜单 4 只下载新卡、图片 URL 已改变、或本地缺失/无效的图片。菜单 5 会重新下载并校验全部当前卡图，但相同 bytes 不会被替换。两种模式都保留单次爬取暂时遗漏的旧卡，不自动删除旧图或 `.meta`。
 
-每个阶段会在 `CardContentPublish/.runs` 保存带 hash 的 tag receipt；重跑只能在 source、Addressables 和 payload hash 都未变化时从 `source-synced`、`built` 或 `validated` 继续。确认前取消会保留已验证的本地产物。不要直接覆盖、删除或复用旧 tag；manifest、catalog、数据和 bundle 必须属于同一个不可变版本。
+`STEIN_GATE` 是 schema-v1 lineage root。首个 schema-v2 Release 会执行完整的本地迁移构建，但只上传新增/变更的 `(Name, Hash128, Sha256, SizeBytes)` 身份；已有玩家预计为拆分后的 UAPR 下载约 **192 MB**，这不是本轮离线测试的实测流量。UAPR groups 命名为 `cards-uapr-<work>`，原有 `images/<CardId>` 地址不变。后续 Release 使用 `ContentUpdateScript.BuildContentUpdate`；菜单 5 的全量图片校验不会改变这一构建策略。
+
+菜单 4 和 5 均自动获取并记录 latest baseline：`CardContentPublish/.runs/<tag>.baseline`。schema-v2 receipt 的 `PreviousTag` 与 `BaselineHashes` 固定前序，重跑不会悄悄改用更新的 latest。每个阶段保存 source、Addressables、baseline 和 payload hash，全部匹配才可从 `source-synced`、`built` 或 `validated` 继续。确认前取消会保留已验证 payload、baseline 和 receipt；只有完全一致的大写 `PUBLISH` 才发布一次，成功后删除本次本地 baseline 与 receipt，保留 payload。
+
+**永远不要删除旧 Release。** 当前 manifest 的 `PreviousContentVersion` 指向前序，但其中每项 bundle 可以归属于更早的 tag；未变更项保留原始 URL，不重复上传。`TotalBytes` 是完整清单总字节数，不等于本次上传量或玩家增量下载量。不要覆盖、复用或改写已发布 tag；回滚也需要创建新的不可变 Release。
+
+运行时使用 `Cards/staging/<Name>.<Sha256>.part` 保留中断下载；重试发送 HTTP Range，验证 206 的 Content-Range，服务器忽略 Range 返回 200 时从零重试一次。完成后先校验 size/SHA-256，再导入 `Name + Hash128` 对应的 Unity cache，确认注册成功后才删除 `.part`。保留 `D:\FYP\Cards`，可用以下只读命令诊断：
+
+```powershell
+Get-ChildItem -LiteralPath 'D:\FYP\Cards\staging' -Filter '*.part' -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
+$manifest = Get-Content -LiteralPath 'D:\FYP\Cards\active-manifest.json' -Raw | ConvertFrom-Json
+$manifest | Select-Object SchemaVersion, ContentVersion, PreviousContentVersion, TotalBytes
+$manifest.Bundles | Select-Object Name, SizeBytes, @{Name='OwnerTag'; Expression={ ($_.Url -split '/releases/download/')[1].Split('/')[0] }}, Url
+```
+
+完整操作说明与离线验证证据见 `docs/card-content-publishing.md` 和 `docs/card-content-verification.md`。下次经明确授权并指定新 tag 后，人工入口仍为 `python Assets/Resources/UA-Cards/download_images.py`；本轮仅离线验证，未运行真实菜单 4/5、爬取、内容构建或发布。
 
 效果文字会随 `ua_cards_unity.json` 更新并通过 `UACardDatabase` 提供给现有 UI/网络适配器，但它仍只是资料，不会自动变成可执行比赛规则。
 

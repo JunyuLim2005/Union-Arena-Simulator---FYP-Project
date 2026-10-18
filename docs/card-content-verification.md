@@ -1,5 +1,65 @@
 # Card content verification record
 
+## Incremental migration verification (2026-10-19)
+
+The current migration starts at `STEIN_GATE`, the schema-v1 lineage root. The first schema-v2 release is a full local migration build but uploads only new/changed identities. Existing players are expected to download about **192 MB** for UAPR split into `cards-uapr-<work>` groups. Later releases use `ContentUpdateScript.BuildContentUpdate`. This estimate is not a live release or traffic measurement. Old releases must never be deleted because current manifests inherit their bundle URLs.
+
+Options 4 and 5 automatically acquire and receipt the latest predecessor baseline, including both state files for schema v2. Receipt hashes pin that baseline across resume. Cancellation at confirmation retains the validated payload, baseline, and receipt; exact `PUBLISH` invokes publication once and successful publication removes the local baseline and receipt. Runtime `.part` files survive interruption and resume with HTTP Range; validation and successful Unity cache registration precede removal.
+
+Run the offline checks from the project root using the project's Codex Python:
+
+```powershell
+$env:FYP_PYTHON = 'C:\Users\Inori\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+$env:PYTHONIOENCODING = 'utf-8'
+$env:PYTHONUTF8 = '1'
+& $env:FYP_PYTHON -m unittest discover -s Tests/UAData -p 'test_*.py' -v
+& '.\Tools\tests\publish-card-content.tests.ps1'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
+```
+
+Python crawler/pipeline tests use fake external commands and temporary sources; publisher tests use fake `gh` and public downloads. Unity backend tests use local loopback/cache fixtures. Public catalog cases remain opt-in. No real option 4/5, official-site crawl, release content build, or GitHub release is part of this verification.
+
+Fresh results below are from this migration verification. Older sections retain historical evidence and their original totals. The historical fault-matrix expectation that interrupted temporary downloads are removed is superseded by deterministic resumable `.part` retention.
+
+| Check | Fresh result | Evidence |
+| --- | --- | --- |
+| Complete Python UAData suite | 111 passed, 0 failures/errors | `Logs/task7-python-tests-unsandboxed.log`; includes the Windows PowerShell 5.1 reduced-v2 payload case |
+| Fake PowerShell publisher suite | Script passed, exit 0; no per-case counter emitted | `Logs/task7-publisher-tests-unsandboxed.log`; fake `gh` and public downloader only |
+| CardContent EditMode | 336 total, 336 passed, 0 failed/skipped | `TestResults-EditMode.xml`, `Logs/UnityTests-EditMode-20261018T232850017Z.log`; runner exit 0 |
+| CardContent PlayMode | 49 total, 44 passed, 2 failed, 3 skipped | `TestResults-PlayMode.xml`, `Logs/UnityTests-PlayMode-20261018T233054207Z.log`; runner exit 1 |
+| Extra fake option-4 harness | 4 scenarios passed, exit 0 | `Logs/task7-fake-option4-harness.log`; reproducible harness in local `.superpowers/sdd/task-7-report.md` |
+
+The PlayMode failures are unchanged from the Task 6 baseline (`Logs/UnityTests-PlayMode-20261018T232103480Z.log`): `CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce(Ready)` and `(ReadyWithOldVersion)` expect `UA Network Bootstrap` but observe `UA Main Menu`. No UI/scene correction was made. The backend fixture passes 14/14, and EditMode resume cases pass 25/25. The three public-catalog integration cases are skipped because `FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG` is unset. The complete PlayMode suite is therefore not green, with no new failure relative to that baseline.
+
+The additional harness runs the actual Python orchestration, baseline acquisition, receipt/resume logic, and local Python manifest validator against temporary files. It intercepts every external command, uses a fake builder/publisher, and forbids real subprocess creation. Its build-mode events model the C# dispatch; the EditMode suite separately verifies the production full-build/content-update selection.
+
+| Fake option-4 scenario | Asserted result |
+| --- | --- |
+| Schema-v1 `STEIN_GATE` predecessor | Acquired 2 manifests; fake full build for both platforms; reduced v2 payload has 2 current and 2 inherited bundles; real local validation passes |
+| Schema-v2 predecessor | Acquired 2 manifests plus 2 state files; fake `BuildContentUpdate` for both platforms; reduced payload has 2 current and 4 inherited bundles, preserving exact inherited URLs; real local validation passes |
+| Cancel at confirmation, both lineages | Zero publisher calls; validated receipt, baseline hashes, and payload remain resumable |
+| Exact `PUBLISH` on resume, both lineages | One fake publisher call per candidate; no recrawl/rebuild/baseline download; local receipt and baseline removed, payload retained |
+
+Initial sandbox attempts were environmental failures, not the final results: Python temporary-directory access was denied and Unity licensing IPC timed out. The PowerShell suite also required the explicit `FYP_PYTHON` above instead of the default launcher. Successful reruns used that Codex Python and normal temporary-directory/Unity license access outside the sandbox.
+
+For read-only diagnosis, list interrupted downloads and inspect the bundle owners in the installed manifest:
+
+```powershell
+Get-ChildItem -LiteralPath 'D:\FYP\Cards\staging' -Filter '*.part' -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
+$manifest = Get-Content -LiteralPath 'D:\FYP\Cards\active-manifest.json' -Raw | ConvertFrom-Json
+$manifest | Select-Object SchemaVersion, ContentVersion, PreviousContentVersion, TotalBytes
+$manifest.Bundles | Select-Object Name, SizeBytes, @{Name='OwnerTag'; Expression={ ($_.Url -split '/releases/download/')[1].Split('/')[0] }}, Url
+```
+
+Keep `D:\FYP\Cards` intact. An inherited bundle owner tag can be older than the installed `ContentVersion`.
+
+The next manual entry point, after a new explicit release request and tag, is:
+
+```powershell
+python Assets/Resources/UA-Cards/download_images.py
+```
+
 ## Source recovery and public catalog
 
 The legacy source count is 9,438 PNG plus 9,438 `.png.meta` files, not the

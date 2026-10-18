@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using NUnit.Framework;
 using UnityEngine;
 using FYP.CardContent.Editor;
@@ -147,6 +149,108 @@ namespace FYP.CardContent.Tests.EditMode
             }
         }
 
+        [Test]
+        public void BuildAndCopy_InheritsExactPredecessorBundlesAndCopiesOnlyCurrentReleaseBytes()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            string output = Path.Combine(tempRoot, "output");
+            Directory.CreateDirectory(source);
+            string catalog = Write(
+                source,
+                "catalog.json",
+                Encoding.UTF8.GetBytes(
+                    "{\"m_InternalIds\":[" +
+                    "\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2/inherited.bundle\"," +
+                    "\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2/changed.bundle\"," +
+                    "\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2/new.bundle\"]}"));
+            string inherited = Write(source, "inherited.bundle", new byte[] { 1, 2 });
+            string changed = Write(source, "changed.bundle", new byte[] { 3, 4 });
+            string added = Write(source, "new.bundle", new byte[] { 5, 6, 7 });
+            const string inheritedHash128 = "0123456789abcdef0123456789abcdef";
+            const string changedHash128 = "11111111111111111111111111111111";
+            const string newHash128 = "22222222222222222222222222222222";
+            var predecessor = new CardContentManifest
+            {
+                SchemaVersion = 1,
+                ContentVersion = "STEIN_GATE",
+                Platform = "WindowsPlayer",
+                CatalogUrl = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/catalog-windows.json",
+                CatalogHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                TotalBytes = 4,
+                Bundles = new System.Collections.Generic.List<CardBundleRecord>
+                {
+                    new CardBundleRecord
+                    {
+                        Name = "windows-inherited.bundle",
+                        Url = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/windows-inherited.bundle",
+                        SizeBytes = 2,
+                        Hash128 = inheritedHash128,
+                        Sha256 = Sha256Hex(new byte[] { 1, 2 })
+                    },
+                    new CardBundleRecord
+                    {
+                        Name = "windows-changed.bundle",
+                        Url = "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/windows-changed.bundle",
+                        SizeBytes = 2,
+                        Hash128 = "ffffffffffffffffffffffffffffffff",
+                        Sha256 = Sha256Hex(new byte[] { 9, 9 })
+                    }
+                }
+            };
+            CardContentManifestBundleInput[] inputs =
+            {
+                new CardContentManifestBundleInput(inherited, inheritedHash128),
+                new CardContentManifestBundleInput(changed, changedHash128),
+                new CardContentManifestBundleInput(added, newHash128)
+            };
+
+            CardContentCatalogRewriteResult result =
+                CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
+                    catalog,
+                    "WindowsPlayer",
+                    "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2/",
+                    inputs,
+                    predecessor);
+
+            Assert.That(
+                result.Plans.Single(plan =>
+                        plan.Record.Name == "windows-inherited.bundle")
+                    .Record.Url,
+                Does.Contain("/STEIN_GATE/"));
+            Assert.That(
+                result.Plans.Single(plan =>
+                        plan.Record.Name == "windows-changed.bundle")
+                    .Record.Url,
+                Does.Contain("/cards-v2/"));
+            Assert.That(
+                result.Plans.Count(plan => plan.IsCurrentRelease),
+                Is.EqualTo(2));
+
+            CardContentManifest manifest = CardContentManifestBuilder.BuildAndCopy(
+                new CardContentManifestBuildRequest(
+                    "cards-v2",
+                    "WindowsPlayer",
+                    catalog,
+                    result.Plans,
+                    predecessor,
+                    output));
+
+            Assert.That(manifest.SchemaVersion, Is.EqualTo(2));
+            Assert.That(manifest.PreviousContentVersion, Is.EqualTo("STEIN_GATE"));
+            Assert.That(manifest.TotalBytes, Is.EqualTo(7));
+            Assert.That(File.Exists(Path.Combine(output, "windows-inherited.bundle")), Is.False);
+            Assert.That(File.ReadAllBytes(Path.Combine(output, "windows-changed.bundle")),
+                Is.EqualTo(new byte[] { 3, 4 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(output, "windows-new.bundle")),
+                Is.EqualTo(new byte[] { 5, 6, 7 }));
+            Assert.That(
+                CardContentManifest.ParseAndValidate(
+                    File.ReadAllText(
+                        Path.Combine(output, "content-manifest-windows.json")),
+                    RuntimePlatform.WindowsPlayer).Bundles,
+                Has.Count.EqualTo(3));
+        }
+
         private static string Write(string root, string name, byte[] bytes)
         {
             Directory.CreateDirectory(root);
@@ -158,6 +262,15 @@ namespace FYP.CardContent.Tests.EditMode
         private static CardContentManifestBundleInput[] Inputs(params string[] paths)
         {
             return paths.Select(path => new CardContentManifestBundleInput(path, "0123456789abcdef0123456789abcdef")).ToArray();
+        }
+
+        private static string Sha256Hex(byte[] bytes)
+        {
+            using (SHA256 sha256 = SHA256.Create())
+            {
+                return string.Concat(
+                    sha256.ComputeHash(bytes).Select(value => value.ToString("x2")));
+            }
         }
     }
 }

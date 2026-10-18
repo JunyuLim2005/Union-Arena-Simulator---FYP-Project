@@ -23,6 +23,35 @@ namespace FYP.CardContent.Editor
         public string PublishedName { get; }
     }
 
+    public sealed class CardContentManifestBundlePlan
+    {
+        public CardContentManifestBundlePlan(
+            CardContentManifestBundleInput input,
+            CardBundleRecord record,
+            bool isCurrentRelease)
+        {
+            Input = input;
+            Record = record ?? throw new ArgumentNullException(nameof(record));
+            IsCurrentRelease = isCurrentRelease;
+        }
+
+        public CardContentManifestBundleInput Input { get; }
+        public CardBundleRecord Record { get; }
+        public bool IsCurrentRelease { get; }
+    }
+
+    public sealed class CardContentCatalogRewriteResult
+    {
+        public CardContentCatalogRewriteResult(
+            IEnumerable<CardContentManifestBundlePlan> plans)
+        {
+            Plans = (plans ?? throw new ArgumentNullException(nameof(plans)))
+                .ToArray();
+        }
+
+        public IReadOnlyList<CardContentManifestBundlePlan> Plans { get; }
+    }
+
     public sealed class CardContentManifestBuildRequest
     {
         public CardContentManifestBuildRequest(string tag, string platform, string catalogSourcePath, IEnumerable<CardContentManifestBundleInput> bundles, string outputDirectory)
@@ -34,10 +63,28 @@ namespace FYP.CardContent.Editor
             OutputDirectory = outputDirectory;
         }
 
+        public CardContentManifestBuildRequest(
+            string tag,
+            string platform,
+            string catalogSourcePath,
+            IEnumerable<CardContentManifestBundlePlan> plans,
+            CardContentManifest previousManifest,
+            string outputDirectory)
+        {
+            Tag = tag;
+            Platform = platform;
+            CatalogSourcePath = catalogSourcePath;
+            Plans = plans == null ? null : plans.ToArray();
+            PreviousManifest = previousManifest;
+            OutputDirectory = outputDirectory;
+        }
+
         public string Tag { get; }
         public string Platform { get; }
         public string CatalogSourcePath { get; }
         public IReadOnlyList<CardContentManifestBundleInput> Bundles { get; }
+        public IReadOnlyList<CardContentManifestBundlePlan> Plans { get; }
+        public CardContentManifest PreviousManifest { get; }
         public string OutputDirectory { get; }
     }
 
@@ -47,6 +94,7 @@ namespace FYP.CardContent.Editor
         private const string Repository = "JunyuLim2005/FYP-CardContent";
         private static readonly Regex TagPattern = new Regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.CultureInvariant);
         private static readonly Regex Hash128Pattern = new Regex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant);
+        private static readonly Regex Sha256Pattern = new Regex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
 
         public static CardContentManifest BuildAndCopy(CardContentManifestBuildRequest request)
         {
@@ -55,10 +103,33 @@ namespace FYP.CardContent.Editor
 
             string sourceRoot = Path.GetDirectoryName(Path.GetFullPath(request.CatalogSourcePath));
             string catalogPath = Path.GetFullPath(request.CatalogSourcePath);
-            CardContentManifestBundleInput[] bundles = request.Bundles
-                .OrderBy(input => input.PublishedName, StringComparer.Ordinal)
-                .ToArray();
-            ValidateBundleInputs(bundles, sourceRoot);
+            CardContentManifestBundlePlan[] plans;
+            if (request.PreviousManifest == null)
+            {
+                CardContentManifestBundleInput[] bundles = request.Bundles
+                    .OrderBy(input => input.PublishedName, StringComparer.Ordinal)
+                    .ToArray();
+                ValidateBundleInputs(bundles, sourceRoot);
+                plans = bundles.Select(input =>
+                {
+                    var record = new CardBundleRecord
+                    {
+                        Name = input.PublishedName,
+                        Url = ReleaseUrl(request.Tag, input.PublishedName),
+                        SizeBytes = new FileInfo(input.SourcePath).Length,
+                        Hash128 = input.Hash128,
+                        Sha256 = Sha256File(input.SourcePath)
+                    };
+                    return new CardContentManifestBundlePlan(input, record, true);
+                }).ToArray();
+            }
+            else
+            {
+                plans = request.Plans
+                    .OrderBy(plan => plan.Record.Name, StringComparer.Ordinal)
+                    .ToArray();
+                ValidateBundlePlans(plans, sourceRoot);
+            }
 
             string catalogAssetName = CatalogAssetName(request.Platform);
             var reservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -66,33 +137,26 @@ namespace FYP.CardContent.Editor
                 catalogAssetName,
                 ManifestAssetName(request.Platform)
             };
-            var records = new List<CardBundleRecord>(bundles.Length);
+            var records = new List<CardBundleRecord>(plans.Length);
             long totalBytes = 0;
-            foreach (CardContentManifestBundleInput input in bundles)
+            foreach (CardContentManifestBundlePlan plan in plans)
             {
-                string name = input.PublishedName;
+                string name = plan.Record.Name;
                 if (!reservedNames.Add(name))
                 {
                     throw new InvalidOperationException("duplicate publish asset name: " + name);
                 }
 
-                long size = new FileInfo(input.SourcePath).Length;
-                totalBytes = checked(totalBytes + size);
-                records.Add(new CardBundleRecord
-                {
-                    Name = name,
-                    Url = ReleaseUrl(request.Tag, name),
-                    SizeBytes = size,
-                    Hash128 = input.Hash128,
-                    Sha256 = Sha256File(input.SourcePath)
-                });
+                totalBytes = checked(totalBytes + plan.Record.SizeBytes);
+                records.Add(plan.Record);
             }
 
             byte[] catalogBytes = File.ReadAllBytes(catalogPath);
             var manifest = new CardContentManifest
             {
-                SchemaVersion = 1,
+                SchemaVersion = request.PreviousManifest == null ? 1 : 2,
                 ContentVersion = request.Tag,
+                PreviousContentVersion = request.PreviousManifest?.ContentVersion,
                 Platform = request.Platform,
                 CatalogUrl = ReleaseUrl(request.Tag, catalogAssetName),
                 CatalogHash = CatalogArtifactHash.Compute(catalogBytes),
@@ -103,9 +167,13 @@ namespace FYP.CardContent.Editor
             string outputDirectory = Path.GetFullPath(request.OutputDirectory);
             Directory.CreateDirectory(outputDirectory);
             File.WriteAllBytes(Path.Combine(outputDirectory, catalogAssetName), catalogBytes);
-            foreach (CardContentManifestBundleInput input in bundles)
+            foreach (CardContentManifestBundlePlan plan in plans.Where(
+                         plan => plan.IsCurrentRelease))
             {
-                File.Copy(input.SourcePath, Path.Combine(outputDirectory, input.PublishedName), false);
+                File.Copy(
+                    plan.Input.SourcePath,
+                    Path.Combine(outputDirectory, plan.Record.Name),
+                    false);
             }
 
             string manifestJson = JsonConvert.SerializeObject(manifest, Formatting.None);
@@ -133,8 +201,28 @@ namespace FYP.CardContent.Editor
             CatalogAssetName(request.Platform);
             if (string.IsNullOrWhiteSpace(request.CatalogSourcePath) || !File.Exists(request.CatalogSourcePath))
                 throw new InvalidOperationException("catalog source file is missing.");
-            if (request.Bundles == null)
-                throw new InvalidOperationException("bundle inputs are required.");
+            if (request.PreviousManifest == null)
+            {
+                if (request.Bundles == null)
+                    throw new InvalidOperationException("bundle inputs are required.");
+            }
+            else
+            {
+                if (request.Plans == null)
+                    throw new InvalidOperationException("bundle plans are required.");
+                if (!string.Equals(
+                        request.PreviousManifest.Platform,
+                        request.Platform,
+                        StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        "predecessor manifest platform does not match the build platform.");
+                if (string.Equals(
+                        request.PreviousManifest.ContentVersion,
+                        request.Tag,
+                        StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        "predecessor content version must differ from the candidate tag.");
+            }
             if (string.IsNullOrWhiteSpace(request.OutputDirectory))
                 throw new InvalidOperationException("output directory is required.");
         }
@@ -164,12 +252,52 @@ namespace FYP.CardContent.Editor
             }
         }
 
+        private static void ValidateBundlePlans(
+            IEnumerable<CardContentManifestBundlePlan> plans,
+            string sourceRoot)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string rootWithSeparator = AppendDirectorySeparator(Path.GetFullPath(sourceRoot));
+            foreach (CardContentManifestBundlePlan plan in plans)
+            {
+                if (plan == null || plan.Record == null)
+                    throw new InvalidOperationException("bundle plan and record are required.");
+                CardBundleRecord record = plan.Record;
+                if (!IsSafeFileName(record.Name) || !names.Add(record.Name))
+                    throw new InvalidOperationException(
+                        "bundle plan has an unsafe or duplicate publish asset name: " +
+                        record.Name);
+                if (record.SizeBytes < 0 ||
+                    !Hash128Pattern.IsMatch(record.Hash128 ?? string.Empty) ||
+                    !Sha256Pattern.IsMatch(record.Sha256 ?? string.Empty))
+                    throw new InvalidOperationException(
+                        "bundle plan metadata is invalid: " + record.Name);
+                if (!plan.IsCurrentRelease)
+                    continue;
+                if (plan.Input == null ||
+                    string.IsNullOrWhiteSpace(plan.Input.SourcePath) ||
+                    !File.Exists(plan.Input.SourcePath))
+                    throw new InvalidOperationException(
+                        "current-release bundle plan has no source file: " + record.Name);
+                string fullPath = Path.GetFullPath(plan.Input.SourcePath);
+                if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(
+                        "bundle source is outside the catalog build root: " + fullPath);
+                if (!string.Equals(plan.Input.Hash128, record.Hash128, StringComparison.Ordinal) ||
+                    new FileInfo(fullPath).Length != record.SizeBytes ||
+                    !string.Equals(Sha256File(fullPath), record.Sha256, StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        "current-release bundle bytes do not match their planned metadata: " +
+                        record.Name);
+            }
+        }
+
         private static string ReleaseUrl(string tag, string assetName)
         {
             return "https://github.com/" + Repository + "/releases/download/" + tag + "/" + assetName;
         }
 
-        private static string Sha256File(string path)
+        internal static string Sha256File(string path)
         {
             using (SHA256 sha256 = SHA256.Create())
             using (FileStream stream = File.OpenRead(path))

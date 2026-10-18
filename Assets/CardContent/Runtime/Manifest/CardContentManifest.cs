@@ -24,6 +24,8 @@ namespace FYP.CardContent
     {
         public int SchemaVersion;
         public string ContentVersion;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string PreviousContentVersion;
         public string Platform;
         public string CatalogUrl;
         public string CatalogHash;
@@ -32,9 +34,14 @@ namespace FYP.CardContent
 
         private static readonly Regex Hash128Pattern = new Regex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant);
         private static readonly Regex Sha256Pattern = new Regex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
-        private static readonly HashSet<string> ManifestFields = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly Regex VersionPattern = new Regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.CultureInvariant);
+        private static readonly HashSet<string> ManifestV1Fields = new HashSet<string>(StringComparer.Ordinal)
         {
             "SchemaVersion", "ContentVersion", "Platform", "CatalogUrl", "CatalogHash", "TotalBytes", "Bundles"
+        };
+        private static readonly HashSet<string> ManifestV2Fields = new HashSet<string>(ManifestV1Fields, StringComparer.Ordinal)
+        {
+            "PreviousContentVersion"
         };
         private static readonly HashSet<string> BundleFields = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -47,12 +54,24 @@ namespace FYP.CardContent
             try
             {
                 JObject root = ParseObject(json, "manifest");
-                EnsureExactFields(root, ManifestFields, "manifest");
+                int schemaVersion = RequireInt32(root, "SchemaVersion");
+                if (schemaVersion != 1 && schemaVersion != 2)
+                {
+                    throw Invalid("SchemaVersion", "must be 1 or 2.");
+                }
+
+                EnsureExactFields(
+                    root,
+                    schemaVersion == 1 ? ManifestV1Fields : ManifestV2Fields,
+                    "manifest");
 
                 var manifest = new CardContentManifest
                 {
-                    SchemaVersion = RequireInt32(root, "SchemaVersion"),
+                    SchemaVersion = schemaVersion,
                     ContentVersion = RequireString(root, "ContentVersion"),
+                    PreviousContentVersion = schemaVersion == 2
+                        ? RequireString(root, "PreviousContentVersion")
+                        : null,
                     Platform = RequireString(root, "Platform"),
                     CatalogUrl = RequireString(root, "CatalogUrl"),
                     CatalogHash = RequireString(root, "CatalogHash"),
@@ -108,9 +127,9 @@ namespace FYP.CardContent
 
         private static void Validate(CardContentManifest manifest, string expectedPlatform)
         {
-            if (manifest.SchemaVersion != 1)
+            if (manifest.SchemaVersion != 1 && manifest.SchemaVersion != 2)
             {
-                throw Invalid("SchemaVersion", "must be 1.");
+                throw Invalid("SchemaVersion", "must be 1 or 2.");
             }
 
             if (!string.Equals(manifest.Platform, expectedPlatform, StringComparison.Ordinal))
@@ -119,6 +138,18 @@ namespace FYP.CardContent
             }
 
             ValidateImmutableReleaseUrl(manifest.CatalogUrl, "CatalogUrl", manifest.ContentVersion);
+
+            if (manifest.SchemaVersion == 2 &&
+                (!VersionPattern.IsMatch(manifest.PreviousContentVersion) ||
+                 string.Equals(
+                     manifest.PreviousContentVersion,
+                     manifest.ContentVersion,
+                     StringComparison.Ordinal)))
+            {
+                throw Invalid(
+                    "PreviousContentVersion",
+                    "must be a safe immutable tag different from ContentVersion.");
+            }
 
             if (!Hash128Pattern.IsMatch(manifest.CatalogHash))
             {
@@ -141,7 +172,11 @@ namespace FYP.CardContent
                     throw Invalid("Bundles", "contains duplicate bundle names under Windows/Android case-insensitive semantics.");
                 }
 
-                ValidateImmutableReleaseUrl(bundle.Url, prefix + "Url", manifest.ContentVersion, bundle.Name);
+                ValidateImmutableReleaseUrl(
+                    bundle.Url,
+                    prefix + "Url",
+                    manifest.SchemaVersion == 1 ? manifest.ContentVersion : null,
+                    bundle.Name);
                 if (bundle.SizeBytes < 0)
                 {
                     throw Invalid(prefix + "SizeBytes", "cannot be negative.");
@@ -290,7 +325,7 @@ namespace FYP.CardContent
             return bundleIndex.HasValue ? "Bundles[" + bundleIndex.Value + "]." + field : field;
         }
 
-        private static void ValidateImmutableReleaseUrl(string url, string field, string contentVersion, string expectedFileName = null)
+        private static void ValidateImmutableReleaseUrl(string url, string field, string requiredContentVersion, string expectedFileName = null)
         {
             Uri uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
@@ -318,13 +353,14 @@ namespace FYP.CardContent
                     throw Invalid(field, "must be an immutable tag URL and cannot contain /latest/.");
                 }
 
-                if (string.Equals(segment, contentVersion, StringComparison.Ordinal))
+                if (requiredContentVersion != null &&
+                    string.Equals(segment, requiredContentVersion, StringComparison.Ordinal))
                 {
                     hasContentVersion = true;
                 }
             }
 
-            if (!hasContentVersion)
+            if (requiredContentVersion != null && !hasContentVersion)
             {
                 throw Invalid(field, "must contain ContentVersion as an exact path segment.");
             }

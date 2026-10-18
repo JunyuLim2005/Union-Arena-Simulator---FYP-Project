@@ -18,7 +18,94 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(manifest.Bundles, Has.Count.EqualTo(1));
         }
 
-        [TestCase("{\"SchemaVersion\":2,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/v1.2.3/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}", "SchemaVersion")]
+        [Test]
+        public void ParseAndValidate_AcceptsVersionTwoWithInheritedBundleUrl()
+        {
+            const string json =
+                "{\"SchemaVersion\":2," +
+                "\"ContentVersion\":\"cards-v2\"," +
+                "\"PreviousContentVersion\":\"STEIN_GATE\"," +
+                "\"Platform\":\"WindowsPlayer\"," +
+                "\"CatalogUrl\":\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/cards-v2/catalog-windows.json\"," +
+                "\"CatalogHash\":\"0123456789abcdef0123456789abcdef\"," +
+                "\"TotalBytes\":42," +
+                "\"Bundles\":[{" +
+                "\"Name\":\"windows-cards.bundle\"," +
+                "\"Url\":\"https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/windows-cards.bundle\"," +
+                "\"SizeBytes\":42," +
+                "\"Hash128\":\"0123456789abcdef0123456789abcdef\"," +
+                "\"Sha256\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\"}]}";
+
+            CardContentManifest manifest = CardContentManifest.ParseAndValidate(
+                json,
+                RuntimePlatform.WindowsPlayer);
+
+            Assert.That(manifest.PreviousContentVersion, Is.EqualTo("STEIN_GATE"));
+            Assert.That(manifest.Bundles[0].Url, Does.Contain("/STEIN_GATE/"));
+        }
+
+        [Test]
+        public void ParseAndValidate_EnforcesSchemaSpecificManifestFields()
+        {
+            string versionOneWithPrevious = ValidManifest().Replace(
+                "\"Platform\"",
+                "\"PreviousContentVersion\":\"STEIN_GATE\",\"Platform\"");
+            const string versionTwoWithoutPrevious =
+                "{\"SchemaVersion\":2,\"ContentVersion\":\"cards-v2\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/cards-v2/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}";
+            const string versionTwoSamePrevious =
+                "{\"SchemaVersion\":2,\"ContentVersion\":\"cards-v2\",\"PreviousContentVersion\":\"cards-v2\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/cards-v2/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}";
+
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(
+                    versionOneWithPrevious,
+                    RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains(
+                    "PreviousContentVersion"));
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(
+                    versionTwoWithoutPrevious,
+                    RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains(
+                    "PreviousContentVersion"));
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(
+                    versionTwoSamePrevious,
+                    RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains(
+                    "PreviousContentVersion"));
+        }
+
+        [TestCase("https://cdn.example.com/releases/latest/windows-cards.bundle")]
+        [TestCase("https://cdn.example.com/releases/STEIN_GATE/windows-cards.bundle?revision=1")]
+        [TestCase("https://cdn.example.com/releases/STEIN_GATE/windows-cards.bundle#fragment")]
+        [TestCase("https://cdn.example.com/releases/STEIN_GATE/WINDOWS-CARDS.BUNDLE")]
+        public void ParseAndValidate_VersionTwoStillRejectsMutableOrMismatchedBundleUrls(
+            string bundleUrl)
+        {
+            string json =
+                "{\"SchemaVersion\":2," +
+                "\"ContentVersion\":\"cards-v2\"," +
+                "\"PreviousContentVersion\":\"STEIN_GATE\"," +
+                "\"Platform\":\"WindowsPlayer\"," +
+                "\"CatalogUrl\":\"https://cdn.example.com/releases/cards-v2/catalog.json\"," +
+                "\"CatalogHash\":\"0123456789abcdef0123456789abcdef\"," +
+                "\"TotalBytes\":42," +
+                "\"Bundles\":[{" +
+                "\"Name\":\"windows-cards.bundle\"," +
+                "\"Url\":\"" + bundleUrl + "\"," +
+                "\"SizeBytes\":42," +
+                "\"Hash128\":\"0123456789abcdef0123456789abcdef\"," +
+                "\"Sha256\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\"}]}";
+
+            Assert.That(
+                () => CardContentManifest.ParseAndValidate(
+                    json,
+                    RuntimePlatform.WindowsPlayer),
+                Throws.TypeOf<CardContentManifestException>().With.Message.Contains(
+                    "Bundles[0].Url"));
+        }
+
+        [TestCase("{\"SchemaVersion\":3,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"https://cdn.example.com/releases/v1.2.3/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}", "SchemaVersion")]
         [TestCase("{\"SchemaVersion\":1,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"Android\",\"CatalogUrl\":\"https://cdn.example.com/releases/v1.2.3/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}", "Platform")]
         [TestCase("{\"SchemaVersion\":1,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"http://cdn.example.com/releases/v1.2.3/catalog.json\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}", "CatalogUrl")]
         [TestCase("{\"SchemaVersion\":1,\"ContentVersion\":\"v1.2.3\",\"Platform\":\"WindowsPlayer\",\"CatalogUrl\":\"\",\"CatalogHash\":\"0123456789abcdef0123456789abcdef\",\"TotalBytes\":0,\"Bundles\":[]}", "CatalogUrl")]

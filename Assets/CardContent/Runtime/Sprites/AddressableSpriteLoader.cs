@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceLocations;
 
 #if UNITY_EDITOR
 using System.IO;
@@ -15,7 +16,8 @@ namespace FYP.CardContent
 {
     internal sealed class AddressableSpriteLoader : IAddressableSpriteLoader
     {
-        private readonly Func<string, SpriteLoadOperation>
+        private readonly IActiveCatalogLocationResolver resolver;
+        private readonly Func<IResourceLocation, SpriteLoadOperation>
             loadOperationFactory;
 
 #if UNITY_EDITOR
@@ -23,7 +25,7 @@ namespace FYP.CardContent
 #endif
 
         internal AddressableSpriteLoader()
-            : this(CreateLoadOperation
+            : this(new ActiveCatalogLocationResolver(), CreateLoadOperation
 #if UNITY_EDITOR
                 , EditorRuntimeDataExists
 #endif
@@ -33,13 +35,17 @@ namespace FYP.CardContent
 
 #if UNITY_EDITOR
         internal AddressableSpriteLoader(
-            Func<string, SpriteLoadOperation> loadOperationFactory,
+            IActiveCatalogLocationResolver resolver,
+            Func<IResourceLocation, SpriteLoadOperation> loadOperationFactory,
             Func<bool> editorRuntimeDataExists)
 #else
         internal AddressableSpriteLoader(
-            Func<string, SpriteLoadOperation> loadOperationFactory)
+            IActiveCatalogLocationResolver resolver,
+            Func<IResourceLocation, SpriteLoadOperation> loadOperationFactory)
 #endif
         {
+            this.resolver = resolver ??
+                throw new ArgumentNullException(nameof(resolver));
             this.loadOperationFactory = loadOperationFactory ??
                 throw new ArgumentNullException(
                     nameof(loadOperationFactory));
@@ -60,8 +66,16 @@ namespace FYP.CardContent
             }
 #endif
 
+            if (!resolver.TryLocate(address, typeof(Sprite),
+                    out IResourceLocation location))
+            {
+                throw new InvalidOperationException(
+                    "The active catalog has no sprite address '" +
+                    address + "'.");
+            }
+
             SpriteLoadOperation operation =
-                loadOperationFactory(address);
+                loadOperationFactory(location);
             try
             {
                 Sprite sprite = await operation.Task;
@@ -93,10 +107,10 @@ namespace FYP.CardContent
         }
 
         private static SpriteLoadOperation CreateLoadOperation(
-            string address)
+            IResourceLocation location)
         {
             AsyncOperationHandle<Sprite> operation =
-                Addressables.LoadAssetAsync<Sprite>(address);
+                Addressables.LoadAssetAsync<Sprite>(location);
             return new SpriteLoadOperation(
                 operation.Task,
                 () => operation.Status ==

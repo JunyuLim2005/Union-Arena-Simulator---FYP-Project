@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -17,21 +16,21 @@ namespace FYP.CardContent
 
     internal sealed class AddressableCardDataLoader : ICardDataLoader
     {
-        private readonly Func<string, Type, CardDataLocationsOperation>
-            locationsFactory;
-        private readonly Func<string, CardDataAssetOperation> assetFactory;
+        private readonly IActiveCatalogLocationResolver resolver;
+        private readonly Func<IResourceLocation, CardDataAssetOperation>
+            assetFactory;
 
         internal AddressableCardDataLoader()
-            : this(CreateLocationsOperation, CreateAssetOperation)
+            : this(new ActiveCatalogLocationResolver(), CreateAssetOperation)
         {
         }
 
         internal AddressableCardDataLoader(
-            Func<string, Type, CardDataLocationsOperation> locationsFactory,
-            Func<string, CardDataAssetOperation> assetFactory)
+            IActiveCatalogLocationResolver resolver,
+            Func<IResourceLocation, CardDataAssetOperation> assetFactory)
         {
-            this.locationsFactory = locationsFactory ??
-                throw new ArgumentNullException(nameof(locationsFactory));
+            this.resolver = resolver ??
+                throw new ArgumentNullException(nameof(resolver));
             this.assetFactory = assetFactory ??
                 throw new ArgumentNullException(nameof(assetFactory));
         }
@@ -39,31 +38,22 @@ namespace FYP.CardContent
         public async Task<CardContentBackendResult<string>> LoadAsync(
             CancellationToken cancellationToken)
         {
-            CardDataLocationsOperation locations = null;
             CardDataAssetOperation asset = null;
             try
             {
-                locations = locationsFactory(
-                    CardContentData.Address,
-                    typeof(TextAsset));
-                Exception locationAwaitError = null;
-                try { await locations.Task; }
-                catch (Exception exception) { locationAwaitError = exception; }
                 if (cancellationToken.IsCancellationRequested)
                     return Cancelled();
-                if (!locations.Succeeded)
-                    return Failure(
-                        locations.OperationException ?? locationAwaitError,
-                        "Card data location lookup failed.");
-                IList<IResourceLocation> result = locations.Task.Result;
-                if (result == null || result.Count == 0)
+                if (!resolver.TryLocate(
+                        CardContentData.Address,
+                        typeof(TextAsset),
+                        out IResourceLocation location))
                 {
                     return CardContentBackendResult<string>.Failure(
                         CardContentBackendStatus.ContentNotFound,
                         "The active catalog has no card-data address.");
                 }
 
-                asset = assetFactory(CardContentData.Address);
+                asset = assetFactory(location);
                 Exception assetAwaitError = null;
                 try { await asset.Task; }
                 catch (Exception exception) { assetAwaitError = exception; }
@@ -85,7 +75,6 @@ namespace FYP.CardContent
             finally
             {
                 asset?.Release();
-                locations?.Release();
             }
         }
 
@@ -106,26 +95,11 @@ namespace FYP.CardContent
                 exception);
         }
 
-        private static CardDataLocationsOperation CreateLocationsOperation(
-            string address,
-            Type type)
-        {
-            AsyncOperationHandle<IList<IResourceLocation>> operation =
-                Addressables.LoadResourceLocationsAsync(address, type);
-            return new CardDataLocationsOperation(
-                operation.Task,
-                () => operation.Status == AsyncOperationStatus.Succeeded,
-                () => operation.OperationException,
-                () =>
-                {
-                    if (operation.IsValid()) Addressables.Release(operation);
-                });
-        }
-
-        private static CardDataAssetOperation CreateAssetOperation(string address)
+        private static CardDataAssetOperation CreateAssetOperation(
+            IResourceLocation location)
         {
             AsyncOperationHandle<TextAsset> operation =
-                Addressables.LoadAssetAsync<TextAsset>(address);
+                Addressables.LoadAssetAsync<TextAsset>(location);
             return new CardDataAssetOperation(
                 operation.Task,
                 () => operation.Status == AsyncOperationStatus.Succeeded,
@@ -135,30 +109,6 @@ namespace FYP.CardContent
                     if (operation.IsValid()) Addressables.Release(operation);
                 });
         }
-    }
-
-    internal sealed class CardDataLocationsOperation
-    {
-        private Action release;
-        private readonly Func<bool> succeeded;
-        private readonly Func<Exception> error;
-
-        internal CardDataLocationsOperation(
-            Task<IList<IResourceLocation>> task,
-            Func<bool> succeeded,
-            Func<Exception> error,
-            Action release)
-        {
-            Task = task ?? throw new ArgumentNullException(nameof(task));
-            this.succeeded = succeeded ?? throw new ArgumentNullException(nameof(succeeded));
-            this.error = error ?? throw new ArgumentNullException(nameof(error));
-            this.release = release ?? throw new ArgumentNullException(nameof(release));
-        }
-
-        internal Task<IList<IResourceLocation>> Task { get; }
-        internal bool Succeeded => succeeded();
-        internal Exception OperationException => error();
-        internal void Release() => Interlocked.Exchange(ref release, null)?.Invoke();
     }
 
     internal sealed class CardDataAssetOperation

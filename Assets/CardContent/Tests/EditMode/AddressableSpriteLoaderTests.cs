@@ -7,6 +7,8 @@ using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.TestTools;
 
 namespace FYP.CardContent.Tests.EditMode
@@ -36,6 +38,38 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public async Task LoadAsync_loads_the_exact_active_catalog_location()
+        {
+            sprite = CreateSprite();
+            var location = new ResourceLocationBase(
+                "remote-sprite",
+                "https://content.example.test/cards-images.bundle",
+                "provider",
+                typeof(Sprite));
+            var resolver = new FixedLocationResolver(location);
+            IResourceLocation loadedLocation = null;
+            var loader = new AddressableSpriteLoader(
+                resolver,
+                candidate =>
+                {
+                    loadedLocation = candidate;
+                    return new SpriteLoadOperation(
+                        Task.FromResult(sprite),
+                        () => true,
+                        () => null,
+                        () => { });
+                },
+                () => true);
+
+            SpriteHandle handle = await loader.LoadAsync("images/card");
+
+            Assert.That(handle.Sprite, Is.SameAs(sprite));
+            Assert.That(loadedLocation, Is.SameAs(location));
+            Assert.That(resolver.Key, Is.EqualTo("images/card"));
+            Assert.That(resolver.Type, Is.EqualTo(typeof(Sprite)));
+        }
+
+        [Test]
         public async Task LoadAsync_lets_Addressables_lazy_initialize_without_locator_precheck()
         {
             sprite = CreateSprite();
@@ -45,6 +79,7 @@ namespace FYP.CardContent.Tests.EditMode
                 SpriteResult = sprite
             };
             var loader = new AddressableSpriteLoader(
+                new FixedLocationResolver(Location()),
                 runtime.LoadSprite,
                 () => runtime.RuntimeDataExists);
 
@@ -65,6 +100,7 @@ namespace FYP.CardContent.Tests.EditMode
                 RuntimeDataExists = false,
             };
             var loader = new AddressableSpriteLoader(
+                new FixedLocationResolver(Location()),
                 runtime.LoadSprite,
                 () => runtime.RuntimeDataExists);
 
@@ -138,6 +174,7 @@ namespace FYP.CardContent.Tests.EditMode
                 SpriteException = failure
             };
             var loader = new AddressableSpriteLoader(
+                new FixedLocationResolver(Location()),
                 runtime.LoadSprite,
                 () => runtime.RuntimeDataExists);
 
@@ -197,7 +234,7 @@ namespace FYP.CardContent.Tests.EditMode
 
             public int SpriteReleaseCount { get; private set; }
 
-            public SpriteLoadOperation LoadSprite(string address)
+            public SpriteLoadOperation LoadSprite(IResourceLocation location)
             {
                 Events.Add("load");
                 Task<Sprite> task = SpriteException == null
@@ -208,6 +245,46 @@ namespace FYP.CardContent.Tests.EditMode
                     () => SpriteException == null,
                     () => SpriteException,
                     () => SpriteReleaseCount++);
+            }
+        }
+
+        private static IResourceLocation Location()
+        {
+            return new ResourceLocationBase(
+                "remote-sprite",
+                "https://content.example.test/cards-images.bundle",
+                "provider",
+                typeof(Sprite));
+        }
+
+        private sealed class FixedLocationResolver :
+            IActiveCatalogLocationResolver
+        {
+            private readonly IResourceLocation location;
+
+            public FixedLocationResolver(IResourceLocation location)
+            {
+                this.location = location;
+            }
+
+            public object Key { get; private set; }
+            public Type Type { get; private set; }
+
+            public void Activate(IResourceLocator locator)
+            {
+            }
+
+            public void Deactivate(IResourceLocator locator)
+            {
+            }
+
+            public bool TryLocate(object key, Type type,
+                out IResourceLocation resolved)
+            {
+                Key = key;
+                Type = type;
+                resolved = location;
+                return location != null;
             }
         }
     }

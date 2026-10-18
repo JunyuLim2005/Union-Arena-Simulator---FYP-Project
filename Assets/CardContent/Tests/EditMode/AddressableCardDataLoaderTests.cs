@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -50,38 +49,59 @@ namespace FYP.CardContent.Tests.EditMode
     public sealed class AddressableCardDataLoaderTests
     {
         [Test]
-        public async Task LoadAsync_ZeroLocationsReturnsContentNotFoundAndReleasesHandle()
+        public async Task LoadAsync_loads_the_exact_active_catalog_location()
         {
-            int releases = 0;
+            var location = new ResourceLocationBase(
+                "remote-data",
+                "https://content.example.test/cards-data.bundle",
+                "provider",
+                typeof(TextAsset));
+            var resolver = new FixedLocationResolver(location);
+            IResourceLocation loadedLocation = null;
+            var text = new TextAsset("[{\"CardId\":\"A\"}]");
             var loader = new AddressableCardDataLoader(
-                (address, type) => new CardDataLocationsOperation(
-                    Task.FromResult<IList<IResourceLocation>>(new List<IResourceLocation>()),
-                    () => true,
-                    () => null,
-                    () => releases++),
-                address => throw new AssertionException("Asset load must not start."));
+                resolver,
+                candidate =>
+                {
+                    loadedLocation = candidate;
+                    return new CardDataAssetOperation(
+                        Task.FromResult(text),
+                        () => true,
+                        () => null,
+                        () => { });
+                });
+
+            CardContentBackendResult<string> result =
+                await loader.LoadAsync(CancellationToken.None);
+
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(loadedLocation, Is.SameAs(location));
+            Assert.That(resolver.Key, Is.EqualTo(CardContentData.Address));
+            Assert.That(resolver.Type, Is.EqualTo(typeof(TextAsset)));
+        }
+
+        [Test]
+        public async Task LoadAsync_MissingLocationReturnsContentNotFound()
+        {
+            var loader = new AddressableCardDataLoader(
+                new FixedLocationResolver(null),
+                location => throw new AssertionException(
+                    "Asset load must not start."));
 
             CardContentBackendResult<string> result =
                 await loader.LoadAsync(CancellationToken.None);
 
             Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.ContentNotFound));
-            Assert.That(releases, Is.EqualTo(1));
         }
 
         [Test]
-        public async Task LoadAsync_SuccessReturnsExactTextAndReleasesBothHandles()
+        public async Task LoadAsync_SuccessReturnsExactTextAndReleasesHandle()
         {
-            int locationReleases = 0;
             int assetReleases = 0;
             var text = new TextAsset("[{\"CardId\":\"A\"}]");
             var loader = new AddressableCardDataLoader(
-                (address, type) => new CardDataLocationsOperation(
-                    Task.FromResult<IList<IResourceLocation>>(
-                        new List<IResourceLocation> { null }),
-                    () => true,
-                    () => null,
-                    () => locationReleases++),
-                address => new CardDataAssetOperation(
+                new FixedLocationResolver(Location()),
+                location => new CardDataAssetOperation(
                     Task.FromResult(text),
                     () => true,
                     () => null,
@@ -92,7 +112,6 @@ namespace FYP.CardContent.Tests.EditMode
 
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value, Is.EqualTo(text.text));
-            Assert.That(locationReleases, Is.EqualTo(1));
             Assert.That(assetReleases, Is.EqualTo(1));
         }
 
@@ -100,20 +119,12 @@ namespace FYP.CardContent.Tests.EditMode
         public async Task LoadAsync_FailedLocationOrNullAssetReturnsCatalogFailure()
         {
             var failedLocations = new AddressableCardDataLoader(
-                (address, type) => new CardDataLocationsOperation(
-                    Task.FromResult<IList<IResourceLocation>>(null),
-                    () => false,
-                    () => new InvalidOperationException("locations failed"),
-                    () => { }),
-                address => throw new AssertionException("Asset load must not start."));
+                new ThrowingLocationResolver(),
+                location => throw new AssertionException(
+                    "Asset load must not start."));
             var nullAsset = new AddressableCardDataLoader(
-                (address, type) => new CardDataLocationsOperation(
-                    Task.FromResult<IList<IResourceLocation>>(
-                        new List<IResourceLocation> { null }),
-                    () => true,
-                    () => null,
-                    () => { }),
-                address => new CardDataAssetOperation(
+                new FixedLocationResolver(Location()),
+                location => new CardDataAssetOperation(
                     Task.FromResult<TextAsset>(null),
                     () => true,
                     () => null,
@@ -134,13 +145,8 @@ namespace FYP.CardContent.Tests.EditMode
             var completion = new TaskCompletionSource<TextAsset>();
             var cancellation = new CancellationTokenSource();
             var loader = new AddressableCardDataLoader(
-                (address, type) => new CardDataLocationsOperation(
-                    Task.FromResult<IList<IResourceLocation>>(
-                        new List<IResourceLocation> { null }),
-                    () => true,
-                    () => null,
-                    () => releases++),
-                address => new CardDataAssetOperation(
+                new FixedLocationResolver(Location()),
+                location => new CardDataAssetOperation(
                     completion.Task,
                     () => true,
                     () => null,
@@ -154,7 +160,70 @@ namespace FYP.CardContent.Tests.EditMode
 
             Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
             Assert.That(result.Value, Is.Null);
-            Assert.That(releases, Is.EqualTo(2));
+            Assert.That(releases, Is.EqualTo(1));
+        }
+
+        private static IResourceLocation Location()
+        {
+            return new ResourceLocationBase(
+                "remote-data",
+                "https://content.example.test/cards-data.bundle",
+                "provider",
+                typeof(TextAsset));
+        }
+
+        private sealed class FixedLocationResolver :
+            IActiveCatalogLocationResolver
+        {
+            private readonly IResourceLocation location;
+
+            public FixedLocationResolver(IResourceLocation location)
+            {
+                this.location = location;
+            }
+
+            public object Key { get; private set; }
+            public Type Type { get; private set; }
+
+            public void Activate(
+                UnityEngine.AddressableAssets.ResourceLocators.IResourceLocator locator)
+            {
+            }
+
+            public void Deactivate(
+                UnityEngine.AddressableAssets.ResourceLocators.IResourceLocator locator)
+            {
+            }
+
+            public bool TryLocate(object key, Type type,
+                out IResourceLocation resolved)
+            {
+                Key = key;
+                Type = type;
+                resolved = location;
+                return location != null;
+            }
+        }
+
+        private sealed class ThrowingLocationResolver :
+            IActiveCatalogLocationResolver
+        {
+            public void Activate(
+                UnityEngine.AddressableAssets.ResourceLocators.IResourceLocator locator)
+            {
+            }
+
+            public void Deactivate(
+                UnityEngine.AddressableAssets.ResourceLocators.IResourceLocator locator)
+            {
+            }
+
+            public bool TryLocate(object key, Type type,
+                out IResourceLocation resolved)
+            {
+                resolved = null;
+                throw new InvalidOperationException("locations failed");
+            }
         }
     }
 }

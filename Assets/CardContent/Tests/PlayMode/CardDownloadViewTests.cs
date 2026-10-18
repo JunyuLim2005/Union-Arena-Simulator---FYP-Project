@@ -28,6 +28,20 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [Test]
+        public void FatalResultShowsTheRealFailureDetail()
+        {
+            CardDownloadPresentation presentation =
+                CardDownloadPresentation.FromResult(new CardContentResult(
+                    CardContentState.FatalFirstInstallFailure,
+                    errorMessage:
+                        "Invalid path in AssetBundleProvider: '<undefined>'."));
+
+            Assert.That(presentation.StatusText, Is.EqualTo(
+                "首次安装必须完成卡图下载，请重试。\n" +
+                "详细信息：Invalid path in AssetBundleProvider: '<undefined>'."));
+        }
+
+        [Test]
         public void DownloadingPresentationShowsZeroTotalCurrentBundleAndChineseStatus()
         {
             CardDownloadPresentation presentation =

@@ -77,6 +77,16 @@ per platform with the predecessor's matching state file. A build failure,
 validation failure, cancelled confirmation, or failed public verification does
 not advance the baseline.
 
+Addressables 2.7.6 requires the `RemoteCatalogLoadPath` stored in the prior
+content state to equal the value used by every content-update build. The
+publisher therefore keeps this build-only value pinned to the `STEIN_GATE`
+lineage-root catalog base URL for both the migration build and every later
+update. Card bundle group load paths may still use the candidate tag before the
+catalog is lineage-rewritten. Players do not discover card catalogs through
+the pinned build value; the runtime continues to fetch the latest manifest and
+load its exact immutable `CatalogUrl`. The publisher restores the operator's
+original Addressables profile values after either success or failure.
+
 The generated catalog is rewritten so every remote bundle InternalId exactly
 matches the selected manifest URL. The release payload contains only bundles
 whose URL belongs to the new tag. Catalogs, manifests, and both content-state

@@ -12,6 +12,37 @@ namespace FYP.CardContent.Tests.EditMode
     public sealed class CardContentBackendReviewTests
     {
         [Test]
+        public async Task Catalog_lifecycle_publishes_only_the_successful_active_locator()
+        {
+            var loader = new DeferredCatalogLoader();
+            FakeCatalogHandle oldHandle = loader.EnqueueSuccess("old");
+            var locations = new RecordingActiveCatalogLocationResolver();
+            var backend = new AddressablesCardContentBackend(
+                "C:/tmp/card-content-review",
+                RuntimePlatform.WindowsPlayer,
+                loader,
+                null,
+                locations);
+
+            CardContentBackendResult loaded = await backend
+                .LoadActiveCatalogAsync(Version("old"), CancellationToken.None);
+            Assert.That(loaded.IsSuccess, Is.True);
+            Assert.That(locations.Active, Is.SameAs(oldHandle.Locator));
+
+            Task<CardContentBackendResult> failedActivation = backend
+                .ActivateCatalogAsync(Manifest("failed"), CancellationToken.None);
+            FakeCatalogHandle failedHandle = loader.LastIssuedHandle;
+            loader.ResolveLastIssued(success: false);
+            Assert.That((await failedActivation).Status,
+                Is.EqualTo(CardContentBackendStatus.CatalogFailure));
+            Assert.That(locations.Active, Is.SameAs(oldHandle.Locator));
+            Assert.That(locations.Active, Is.Not.SameAs(failedHandle.Locator));
+
+            backend.Dispose();
+            Assert.That(locations.Active, Is.Null);
+        }
+
+        [Test]
         public async Task FakeCardContentBackend_returns_queued_results_in_order()
         {
             var backend = new FakeCardContentBackend();
@@ -468,6 +499,29 @@ namespace FYP.CardContent.Tests.EditMode
             public bool Locate(object key, Type type, out IList<IResourceLocation> locations)
             {
                 locations = null;
+                return false;
+            }
+        }
+
+        private sealed class RecordingActiveCatalogLocationResolver :
+            IActiveCatalogLocationResolver
+        {
+            public IResourceLocator Active { get; private set; }
+
+            public void Activate(IResourceLocator locator)
+            {
+                Active = locator;
+            }
+
+            public void Deactivate(IResourceLocator locator)
+            {
+                if (ReferenceEquals(Active, locator)) Active = null;
+            }
+
+            public bool TryLocate(object key, Type type,
+                out IResourceLocation location)
+            {
+                location = null;
                 return false;
             }
         }

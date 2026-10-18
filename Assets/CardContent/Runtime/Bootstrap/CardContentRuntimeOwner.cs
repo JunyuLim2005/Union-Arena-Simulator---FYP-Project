@@ -8,14 +8,25 @@ namespace FYP.CardContent
         internal CardContentRuntimeDependencies(
             ICardContentBackend backend,
             CardContentCoordinator coordinator)
+            : this(backend, coordinator, new CardSpriteProvider())
+        {
+        }
+
+        internal CardContentRuntimeDependencies(
+            ICardContentBackend backend,
+            CardContentCoordinator coordinator,
+            CardSpriteProvider spriteProvider)
         {
             Backend = backend ?? throw new ArgumentNullException(nameof(backend));
             Coordinator = coordinator ??
                 throw new ArgumentNullException(nameof(coordinator));
+            SpriteProvider = spriteProvider ??
+                throw new ArgumentNullException(nameof(spriteProvider));
         }
 
         internal ICardContentBackend Backend { get; }
         internal CardContentCoordinator Coordinator { get; }
+        internal CardSpriteProvider SpriteProvider { get; }
     }
 
     internal sealed class CardContentRuntimeOwner : MonoBehaviour
@@ -24,6 +35,7 @@ namespace FYP.CardContent
         private ICardContentBackend backend;
 
         internal CardContentCoordinator Coordinator { get; private set; }
+        internal CardSpriteProvider SpriteProvider { get; private set; }
 
         internal static CardContentRuntimeOwner GetOrCreate(
             Func<CardContentRuntimeDependencies> factory = null)
@@ -40,6 +52,7 @@ namespace FYP.CardContent
                     host.AddComponent<CardContentRuntimeOwner>();
                 owner.backend = dependencies.Backend;
                 owner.Coordinator = dependencies.Coordinator;
+                owner.SpriteProvider = dependencies.SpriteProvider;
                 instance = owner;
                 DontDestroyOnLoad(host);
                 return owner;
@@ -61,6 +74,7 @@ namespace FYP.CardContent
                 Application.persistentDataPath);
             new CardContentStorageInitializer().Initialize(paths);
 
+            var activeLocations = new ActiveCatalogLocationResolver();
             var backend = new AddressablesCardContentBackend(
                 paths.StagingPath,
                 UnityRuntimeEnvironment.NormalizePlatform(
@@ -68,7 +82,9 @@ namespace FYP.CardContent
                 new AddressablesCatalogLoader(),
                 null,
                 new ActiveCatalogArtifactStore(paths.CatalogsPath),
-                new UnityCatalogBytesDownloader());
+                new UnityCatalogBytesDownloader(),
+                null,
+                activeLocations);
             try
             {
                 var coordinator = new CardContentCoordinator(
@@ -77,7 +93,10 @@ namespace FYP.CardContent
                     new ActiveManifestStore(paths.ActiveManifestPath),
                     new UnityRuntimeEnvironment(paths.RootPath));
                 return new CardContentRuntimeDependencies(
-                    backend, coordinator);
+                    backend,
+                    coordinator,
+                    new CardSpriteProvider(
+                        new AddressableSpriteLoader(activeLocations)));
             }
             catch
             {
@@ -94,6 +113,7 @@ namespace FYP.CardContent
             backend?.Dispose();
             backend = null;
             Coordinator = null;
+            SpriteProvider = null;
         }
     }
 }

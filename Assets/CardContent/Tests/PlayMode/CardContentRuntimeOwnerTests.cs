@@ -16,6 +16,23 @@ namespace FYP.CardContent.Tests.PlayMode
         public void TearDown() => CardContentData.Clear();
 
         [UnityTest]
+        public IEnumerator Owner_exposes_the_resolver_backed_sprite_provider()
+        {
+            var backend = new TrackingBackend();
+            CardContentCoordinator coordinator = CreateCoordinator(backend);
+            var provider = new CardSpriteProvider(new NoopSpriteLoader());
+
+            CardContentRuntimeOwner owner = CardContentRuntimeOwner.GetOrCreate(
+                () => new CardContentRuntimeDependencies(
+                    backend, coordinator, provider));
+
+            Assert.That(owner.SpriteProvider, Is.SameAs(provider));
+
+            UnityEngine.Object.Destroy(owner.gameObject);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown()
         {
             Scene original = SceneManager.GetActiveScene();
@@ -145,6 +162,16 @@ namespace FYP.CardContent.Tests.PlayMode
                     System.Threading.CancellationToken token) =>
                     throw new NotSupportedException();
             public void Dispose() { DisposeCallCount++; }
+        }
+
+        private sealed class NoopSpriteLoader : IAddressableSpriteLoader
+        {
+            public System.Threading.Tasks.Task<SpriteHandle> LoadAsync(
+                string address) => throw new NotSupportedException();
+
+            public void Release(SpriteHandle handle)
+            {
+            }
         }
 
         private sealed class EmptyVersionStore : IActiveContentStore

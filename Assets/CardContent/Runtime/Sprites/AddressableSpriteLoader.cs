@@ -33,6 +33,16 @@ namespace FYP.CardContent
         {
         }
 
+        internal AddressableSpriteLoader(
+            IActiveCatalogLocationResolver resolver)
+            : this(resolver, CreateLoadOperation
+#if UNITY_EDITOR
+                , EditorRuntimeDataExists
+#endif
+            )
+        {
+        }
+
 #if UNITY_EDITOR
         internal AddressableSpriteLoader(
             IActiveCatalogLocationResolver resolver,

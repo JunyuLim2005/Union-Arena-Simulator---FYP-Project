@@ -8,8 +8,6 @@ namespace FYP.CardContent
 {
     public sealed class CardArtBinder : MonoBehaviour
     {
-        private static readonly CardSpriteProvider SharedProvider = new CardSpriteProvider();
-
         [SerializeField] private Sprite placeholder;
 
         private CardSpriteLease currentLease;
@@ -64,7 +62,10 @@ namespace FYP.CardContent
             CardSpriteLease lease = null;
             try
             {
-                lease = await (provider ?? SharedProvider).AcquireAsync(address, cancellation.Token);
+                CardSpriteProvider effectiveProvider = provider ??
+                    CardContentRuntimeOwner.GetOrCreate().SpriteProvider;
+                lease = await effectiveProvider.AcquireAsync(
+                    address, cancellation.Token);
                 if (cancellation.IsCancellationRequested || version != requestVersion || image == null || this == null)
                 {
                     return;

@@ -26,6 +26,12 @@ namespace FYP.CardContent
         }
 
         internal AddressableCardDataLoader(
+            IActiveCatalogLocationResolver resolver)
+            : this(resolver, CreateAssetOperation)
+        {
+        }
+
+        internal AddressableCardDataLoader(
             IActiveCatalogLocationResolver resolver,
             Func<IResourceLocation, CardDataAssetOperation> assetFactory)
         {

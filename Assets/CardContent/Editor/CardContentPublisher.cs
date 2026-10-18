@@ -25,6 +25,8 @@ namespace FYP.CardContent.Editor
         public static void BuildAll()
         {
             string tag = RequiredCommandLineValue("-cardContentTag");
+            string baselineRoot = RequiredCommandLineValue(
+                "-cardContentBaselineRoot");
             CardContentManifestBuilder.ValidateTag(tag);
             string projectRoot = Directory.GetCurrentDirectory();
             string publishRoot = Path.Combine(projectRoot, "CardContentPublish", tag);
@@ -32,6 +34,25 @@ namespace FYP.CardContent.Editor
                 throw new InvalidOperationException("The immutable publish root already exists and cannot be overwritten: " + publishRoot);
             if (!Directory.Exists(CardContentNaming.SourceRoot))
                 throw new InvalidOperationException("Card image source root is missing; refusing to publish empty content: " + CardContentNaming.SourceRoot);
+
+            CardContentManifest windowsPrevious = LoadBaselineManifest(
+                baselineRoot,
+                "WindowsPlayer");
+            CardContentManifest androidPrevious = LoadBaselineManifest(
+                baselineRoot,
+                "Android");
+            if (!string.Equals(
+                    windowsPrevious.ContentVersion,
+                    androidPrevious.ContentVersion,
+                    StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Windows and Android baseline manifests do not name the same predecessor version.");
+            if (string.Equals(
+                    tag,
+                    windowsPrevious.ContentVersion,
+                    StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "The candidate tag must differ from the predecessor version.");
 
             string publishParent = Path.GetDirectoryName(publishRoot);
             Directory.CreateDirectory(publishParent);
@@ -46,6 +67,7 @@ namespace FYP.CardContent.Editor
             string originalRemoteLoadPath = settings.profileSettings.GetValueByName(originalProfileId, AddressableAssetSettings.kRemoteLoadPath);
             ProfileValueReference originalRemoteCatalogBuildPath = settings.RemoteCatalogBuildPath;
             ProfileValueReference originalRemoteCatalogLoadPath = settings.RemoteCatalogLoadPath;
+            string originalContentStateBuildPath = settings.ContentStateBuildPath;
             try
             {
                 BuildAll(
@@ -63,14 +85,18 @@ namespace FYP.CardContent.Editor
                                 BuildTarget.StandaloneWindows64,
                                 BuildTargetGroup.Standalone,
                                 "WindowsPlayer",
-                                stagingRoot),
+                                stagingRoot,
+                                baselineRoot,
+                                windowsPrevious),
                             () => BuildPlatform(
                                 settings,
                                 tag,
                                 BuildTarget.Android,
                                 BuildTargetGroup.Android,
                                 "Android",
-                                stagingRoot));
+                                stagingRoot,
+                                baselineRoot,
+                                androidPrevious));
                         PublishStagingAtomically(stagingRoot, publishRoot);
                         Debug.Log("Card content release payload is ready: " + publishRoot);
                     });
@@ -82,6 +108,7 @@ namespace FYP.CardContent.Editor
                     settings.activeProfileId = originalProfileId;
                     settings.RemoteCatalogBuildPath = originalRemoteCatalogBuildPath;
                     settings.RemoteCatalogLoadPath = originalRemoteCatalogLoadPath;
+                    settings.ContentStateBuildPath = originalContentStateBuildPath;
                     settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteBuildPath, originalRemoteBuildPath);
                     settings.profileSettings.SetValue(originalProfileId, AddressableAssetSettings.kRemoteLoadPath, originalRemoteLoadPath);
                     AssetDatabase.SaveAssets();
@@ -161,7 +188,15 @@ namespace FYP.CardContent.Editor
             }
         }
 
-        private static void BuildPlatform(AddressableAssetSettings settings, string tag, BuildTarget target, BuildTargetGroup targetGroup, string platform, string stagingRoot)
+        private static void BuildPlatform(
+            AddressableAssetSettings settings,
+            string tag,
+            BuildTarget target,
+            BuildTargetGroup targetGroup,
+            string platform,
+            string stagingRoot,
+            string baselineRoot,
+            CardContentManifest previousManifest)
         {
             if (EditorUserBuildSettings.activeBuildTarget != target &&
                 !EditorUserBuildSettings.SwitchActiveBuildTarget(targetGroup, target))
@@ -171,9 +206,22 @@ namespace FYP.CardContent.Editor
                 settings.activeProfileId,
                 AddressableAssetSettings.kRemoteLoadPath,
                 "https://github.com/" + Repository + "/releases/download/" + tag + "/");
+            string stateBuildRoot = Path.Combine(stagingRoot, "state-" + platform);
+            settings.ContentStateBuildPath = stateBuildRoot;
             AssetDatabase.SaveAssets();
             string playerVersion = settings.PlayerBuildVersion;
-            AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult result);
+            AddressablesPlayerBuildResult result = BuildAddressablesContent(
+                settings,
+                previousManifest,
+                baselineRoot,
+                platform,
+                currentSettings =>
+                {
+                    AddressableAssetSettings.BuildPlayerContent(
+                        out AddressablesPlayerBuildResult fullResult);
+                    return fullResult;
+                },
+                ContentUpdateScript.BuildContentUpdate);
             if (result == null || !string.IsNullOrEmpty(result.Error))
                 throw new InvalidOperationException("Addressables content build failed for " + platform + ": " + (result == null ? "no result" : result.Error));
             string remoteCatalogJsonPath = RequireRemoteCatalogJsonPath(settings, playerVersion);
@@ -183,17 +231,65 @@ namespace FYP.CardContent.Editor
                 .Where(bundle => IsRemoteBundle(settings, bundle, releaseBaseUrl))
                 .Select(bundle => new CardContentManifestBundleInput(bundle.FilePath, bundle.Hash))
                 .ToArray();
-            if (bundles.Length == 0)
+            if (previousManifest.SchemaVersion == 1 && bundles.Length == 0)
                 throw new InvalidOperationException("Addressables build produced no remote bundle results for " + platform + ".");
-            bundles = CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
+            CardContentCatalogRewriteResult rewrite =
+                CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
                 remoteCatalogJsonPath,
                 platform,
                 releaseBaseUrl,
-                bundles).ToArray();
+                bundles,
+                previousManifest);
 
             string platformStage = Path.Combine(stagingRoot, platform);
             CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
-                tag, platform, remoteCatalogJsonPath, bundles, platformStage));
+                tag,
+                platform,
+                remoteCatalogJsonPath,
+                rewrite.Plans,
+                previousManifest,
+                platformStage));
+            string stateSource = previousManifest.SchemaVersion == 1
+                ? Path.Combine(stateBuildRoot, "addressables_content_state.bin")
+                : Path.Combine(baselineRoot, StateAssetName(platform));
+            if (!File.Exists(stateSource))
+                throw new InvalidOperationException(
+                    "Addressables content state file is missing: " + stateSource);
+            File.Copy(
+                stateSource,
+                Path.Combine(platformStage, StateAssetName(platform)),
+                false);
+        }
+
+        private static AddressablesPlayerBuildResult BuildAddressablesContent(
+            AddressableAssetSettings settings,
+            CardContentManifest previousManifest,
+            string baselineRoot,
+            string platform,
+            Func<AddressableAssetSettings, AddressablesPlayerBuildResult> fullBuild,
+            Func<AddressableAssetSettings, string, AddressablesPlayerBuildResult> updateBuild)
+        {
+            if (previousManifest == null ||
+                !string.Equals(
+                    previousManifest.Platform,
+                    platform,
+                    StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "A matching predecessor manifest is required for " + platform + ".");
+            if (previousManifest.SchemaVersion == 1)
+                return fullBuild(settings);
+            if (previousManifest.SchemaVersion != 2)
+                throw new InvalidOperationException(
+                    "Unsupported predecessor manifest schema: " +
+                    previousManifest.SchemaVersion);
+
+            string statePath = Path.Combine(
+                baselineRoot,
+                StateAssetName(platform));
+            if (!File.Exists(statePath))
+                throw new InvalidOperationException(
+                    "Required predecessor state file is missing: " + statePath);
+            return updateBuild(settings, statePath);
         }
 
         private static string RequireRemoteCatalogJsonPath(
@@ -218,8 +314,42 @@ namespace FYP.CardContent.Editor
             settings.BuildRemoteCatalog = true;
             settings.RemoteCatalogBuildPath = new ProfileValueReference();
             settings.RemoteCatalogBuildPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteBuildPath);
-            settings.RemoteCatalogLoadPath = new ProfileValueReference();
-            settings.RemoteCatalogLoadPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteLoadPath);
+            CardContentGroupConfigurator.ConfigureCatalogLineage(settings);
+        }
+
+        private static CardContentManifest LoadBaselineManifest(
+            string baselineRoot,
+            string platform)
+        {
+            if (string.IsNullOrWhiteSpace(baselineRoot) ||
+                !Directory.Exists(baselineRoot))
+                throw new InvalidOperationException(
+                    "Card content baseline root is missing: " + baselineRoot);
+            string path = Path.Combine(
+                baselineRoot,
+                CardContentManifestBuilder.ManifestAssetName(platform));
+            if (!File.Exists(path))
+                throw new InvalidOperationException(
+                    "Baseline manifest is missing: " + path);
+            RuntimePlatform runtimePlatform = string.Equals(
+                platform,
+                "WindowsPlayer",
+                StringComparison.Ordinal)
+                ? RuntimePlatform.WindowsPlayer
+                : RuntimePlatform.Android;
+            return CardContentManifest.ParseAndValidate(
+                File.ReadAllText(path),
+                runtimePlatform);
+        }
+
+        private static string StateAssetName(string platform)
+        {
+            if (string.Equals(platform, "WindowsPlayer", StringComparison.Ordinal))
+                return "addressables-content-state-windows.bin";
+            if (string.Equals(platform, "Android", StringComparison.Ordinal))
+                return "addressables-content-state-android.bin";
+            throw new InvalidOperationException(
+                "unsupported content platform: " + platform);
         }
 
         private static string[] GetScriptingDefineSymbols(NamedBuildTarget target)
@@ -329,7 +459,7 @@ namespace FYP.CardContent.Editor
                 if (string.Equals(arguments[index], option, StringComparison.Ordinal)) return arguments[index + 1];
             }
 
-            throw new InvalidOperationException("BuildAll requires " + option + " <immutable-release-tag>.");
+            throw new InvalidOperationException("BuildAll requires " + option + " <value>.");
         }
     }
 }

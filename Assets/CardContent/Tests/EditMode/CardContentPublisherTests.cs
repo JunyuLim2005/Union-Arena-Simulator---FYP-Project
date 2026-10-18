@@ -5,6 +5,7 @@ using System.Reflection;
 using FYP.CardContent.Editor;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.AddressableAssets.Build;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build;
 using UnityEngine;
@@ -43,6 +44,133 @@ namespace FYP.CardContent.Tests.EditMode
 
             Assert.That(settings.BuildRemoteCatalog, Is.True);
             Assert.That(settings.EnableJsonCatalog, Is.EqualTo(enableJsonCatalog));
+            Assert.That(
+                settings.profileSettings.GetValueByName(
+                    settings.activeProfileId,
+                    "CardContent.CatalogLineageLoadPath"),
+                Is.EqualTo(
+                    "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/"));
+            Assert.That(
+                settings.RemoteCatalogLoadPath.GetName(settings),
+                Is.EqualTo("CardContent.CatalogLineageLoadPath"));
+        }
+
+        [TestCase(1, "WindowsPlayer", true, false, null)]
+        [TestCase(1, "Android", true, false, null)]
+        [TestCase(2, "WindowsPlayer", false, true,
+            "addressables-content-state-windows.bin")]
+        [TestCase(2, "Android", false, true,
+            "addressables-content-state-android.bin")]
+        public void BuildAddressablesContent_SelectsFullMigrationOrContentUpdate(
+            int schemaVersion,
+            string platform,
+            bool expectedFullBuild,
+            bool expectedUpdateBuild,
+            string expectedStateName)
+        {
+            Directory.CreateDirectory(TempRoot);
+            AddressableAssetSettings settings =
+                AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
+            string baselineRoot = Path.Combine(TempRoot, "baseline");
+            Directory.CreateDirectory(baselineRoot);
+            if (expectedStateName != null)
+                File.WriteAllText(Path.Combine(baselineRoot, expectedStateName), "state");
+            var previous = new CardContentManifest
+            {
+                SchemaVersion = schemaVersion,
+                ContentVersion = schemaVersion == 1 ? "STEIN_GATE" : "cards-v2",
+                Platform = platform
+            };
+            bool fullBuild = false;
+            bool updateBuild = false;
+            string observedStatePath = null;
+            Func<AddressableAssetSettings, AddressablesPlayerBuildResult> full = _ =>
+            {
+                fullBuild = true;
+                return new AddressablesPlayerBuildResult();
+            };
+            Func<AddressableAssetSettings, string, AddressablesPlayerBuildResult> update =
+                (_, statePath) =>
+                {
+                    updateBuild = true;
+                    observedStatePath = statePath;
+                    return new AddressablesPlayerBuildResult();
+                };
+            MethodInfo selectBuild = typeof(CardContentPublisher).GetMethod(
+                "BuildAddressablesContent",
+                BindingFlags.NonPublic | BindingFlags.Static);
+
+            Assert.That(selectBuild, Is.Not.Null);
+            selectBuild.Invoke(
+                null,
+                new object[]
+                {
+                    settings,
+                    previous,
+                    baselineRoot,
+                    platform,
+                    full,
+                    update
+                });
+
+            Assert.That(fullBuild, Is.EqualTo(expectedFullBuild));
+            Assert.That(updateBuild, Is.EqualTo(expectedUpdateBuild));
+            Assert.That(
+                observedStatePath,
+                expectedStateName == null
+                    ? Is.Null
+                    : Is.EqualTo(Path.Combine(baselineRoot, expectedStateName)));
+        }
+
+        [Test]
+        public void BuildAddressablesContent_RejectsMissingPlatformStateBeforeUpdate()
+        {
+            Directory.CreateDirectory(TempRoot);
+            AddressableAssetSettings settings =
+                AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
+            string baselineRoot = Path.Combine(TempRoot, "baseline");
+            Directory.CreateDirectory(baselineRoot);
+            var previous = new CardContentManifest
+            {
+                SchemaVersion = 2,
+                ContentVersion = "cards-v2",
+                Platform = "Android"
+            };
+            bool buildInvoked = false;
+            Func<AddressableAssetSettings, AddressablesPlayerBuildResult> full = _ =>
+            {
+                buildInvoked = true;
+                return new AddressablesPlayerBuildResult();
+            };
+            Func<AddressableAssetSettings, string, AddressablesPlayerBuildResult> update =
+                (_, __) =>
+                {
+                    buildInvoked = true;
+                    return new AddressablesPlayerBuildResult();
+                };
+            MethodInfo selectBuild = typeof(CardContentPublisher).GetMethod(
+                "BuildAddressablesContent",
+                BindingFlags.NonPublic | BindingFlags.Static);
+
+            Assert.That(selectBuild, Is.Not.Null);
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => selectBuild.Invoke(
+                    null,
+                    new object[]
+                    {
+                        settings,
+                        previous,
+                        baselineRoot,
+                        "Android",
+                        full,
+                        update
+                    }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(
+                exception.InnerException.Message,
+                Does.Contain("addressables-content-state-android.bin"));
+            Assert.That(buildInvoked, Is.False);
         }
 
         [TestCase(false)]

@@ -21,11 +21,33 @@ namespace FYP.CardContent.Editor
         public static void ConfigureGroups()
         {
             AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
+            ConfigureCatalogLineage(settings);
             ConfigureJsonCatalog(
                 settings,
                 GetScriptingDefineSymbols,
                 PlayerSettings.SetScriptingDefineSymbols);
             Configure(settings, CardContentNaming.SourceRoot, CardJsonPath);
+        }
+
+        internal static void ConfigureCatalogLineage(
+            AddressableAssetSettings settings)
+        {
+            if (settings.profileSettings.GetProfileDataByName(
+                    CardContentNaming.CatalogLineageLoadPathVariable) == null)
+            {
+                settings.profileSettings.CreateValue(
+                    CardContentNaming.CatalogLineageLoadPathVariable,
+                    CardContentNaming.CatalogLineageLoadPath);
+            }
+
+            settings.profileSettings.SetValue(
+                settings.activeProfileId,
+                CardContentNaming.CatalogLineageLoadPathVariable,
+                CardContentNaming.CatalogLineageLoadPath);
+            settings.RemoteCatalogLoadPath = new ProfileValueReference();
+            settings.RemoteCatalogLoadPath.SetVariableByName(
+                settings,
+                CardContentNaming.CatalogLineageLoadPathVariable);
         }
 
         private static void ConfigureJsonCatalog(

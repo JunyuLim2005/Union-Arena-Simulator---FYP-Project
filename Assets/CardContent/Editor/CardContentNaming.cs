@@ -14,6 +14,10 @@ namespace FYP.CardContent.Editor
         public const string DataAddress = "data/ua_cards_unity";
         public const string DataGroup = "cards-data";
         public const string DataLabel = "ua-card-data";
+        public const string CatalogLineageLoadPathVariable =
+            "CardContent.CatalogLineageLoadPath";
+        public const string CatalogLineageLoadPath =
+            "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/STEIN_GATE/";
 
         public static string GetPrefix(string fileName)
         {

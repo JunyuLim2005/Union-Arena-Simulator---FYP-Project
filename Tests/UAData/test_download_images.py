@@ -365,6 +365,140 @@ class RecordingRunner:
         return result
 
 
+class ReleaseBaselineTests(unittest.TestCase):
+    def setUp(self):
+        self.downloader = load_downloader()
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.receipts = self.root / "CardContentPublish" / ".runs"
+        self.project_patch = mock.patch.object(
+            self.downloader,
+            "PROJECT_ROOT",
+            self.root,
+        )
+        self.receipt_patch = mock.patch.object(
+            self.downloader,
+            "RUN_RECEIPT_ROOT",
+            self.receipts,
+        )
+        self.project_patch.start()
+        self.receipt_patch.start()
+
+    def tearDown(self):
+        self.receipt_patch.stop()
+        self.project_patch.stop()
+        self.temporary.cleanup()
+
+    @staticmethod
+    def _manifest(platform, schema=1, version="STEIN_GATE"):
+        document = {
+            "SchemaVersion": schema,
+            "ContentVersion": version,
+            "Platform": platform,
+            "CatalogUrl": (
+                "https://github.com/JunyuLim2005/FYP-CardContent/"
+                f"releases/download/{version}/catalog.json"
+            ),
+            "CatalogHash": "0" * 32,
+            "TotalBytes": 0,
+            "Bundles": [],
+        }
+        if schema == 2:
+            document["PreviousContentVersion"] = "OLDER"
+        return json.dumps(document)
+
+    def test_prepare_release_baseline_downloads_and_validates_latest_v1(self):
+        calls = []
+
+        def runner(arguments, **_):
+            calls.append(list(arguments))
+            if arguments[:3] == ["gh", "api", f"repos/{self.downloader.REPOSITORY}/releases/latest"]:
+                return subprocess.CompletedProcess(arguments, 0, "STEIN_GATE\n", "")
+            if arguments[:3] == ["gh", "release", "download"]:
+                pattern = arguments[arguments.index("--pattern") + 1]
+                destination = Path(arguments[arguments.index("--dir") + 1])
+                destination.mkdir(parents=True, exist_ok=True)
+                platform = "WindowsPlayer" if "windows" in pattern else "Android"
+                (destination / pattern).write_text(
+                    self._manifest(platform),
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(arguments, 0, "", "")
+            return subprocess.CompletedProcess(arguments, 1, "", "unexpected")
+
+        baseline = self.downloader._prepare_release_baseline(
+            "cards-v2",
+            runner,
+        )
+
+        self.assertEqual(baseline.tag, "STEIN_GATE")
+        self.assertEqual(baseline.schema_version, 1)
+        self.assertTrue(
+            (baseline.root / "content-manifest-windows.json").is_file()
+        )
+        self.assertEqual(len(baseline.hashes), 2)
+        self.assertEqual(
+            [call[:3] for call in calls],
+            [
+                ["gh", "api", f"repos/{self.downloader.REPOSITORY}/releases/latest"],
+                ["gh", "release", "download"],
+                ["gh", "release", "download"],
+            ],
+        )
+
+    def test_prepare_release_baseline_downloads_both_v2_state_files(self):
+        calls = []
+
+        def runner(arguments, **_):
+            calls.append(list(arguments))
+            if arguments[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(arguments, 0, "cards-v2\n", "")
+            if arguments[:3] == ["gh", "release", "download"]:
+                pattern = arguments[arguments.index("--pattern") + 1]
+                destination = Path(arguments[arguments.index("--dir") + 1])
+                destination.mkdir(parents=True, exist_ok=True)
+                target = destination / pattern
+                if pattern.startswith("content-manifest-"):
+                    platform = "WindowsPlayer" if "windows" in pattern else "Android"
+                    target.write_text(
+                        self._manifest(platform, schema=2, version="cards-v2"),
+                        encoding="utf-8",
+                    )
+                else:
+                    target.write_bytes(pattern.encode("utf-8"))
+                return subprocess.CompletedProcess(arguments, 0, "", "")
+            return subprocess.CompletedProcess(arguments, 1, "", "unexpected")
+
+        baseline = self.downloader._prepare_release_baseline(
+            "cards-v3",
+            runner,
+        )
+
+        self.assertEqual(baseline.schema_version, 2)
+        self.assertEqual(len(baseline.hashes), 4)
+        downloaded = [
+            call[call.index("--pattern") + 1]
+            for call in calls
+            if "--pattern" in call
+        ]
+        self.assertEqual(
+            downloaded,
+            [
+                "content-manifest-windows.json",
+                "content-manifest-android.json",
+                "addressables-content-state-windows.bin",
+                "addressables-content-state-android.bin",
+            ],
+        )
+
+    def test_prepare_release_baseline_rejects_candidate_equal_to_latest(self):
+        def runner(arguments, **_):
+            return subprocess.CompletedProcess(arguments, 0, "cards-v2\n", "")
+
+        with self.assertRaisesRegex(ValueError, "differ"):
+            self.downloader._prepare_release_baseline("cards-v2", runner)
+
+
 class DownloaderFlowTests(unittest.TestCase):
     def setUp(self):
         self.downloader = load_downloader()
@@ -814,6 +948,11 @@ class PublishPipelineTests(unittest.TestCase):
                 "_perform_source_sync",
                 side_effect=self._fake_source_sync,
             ),
+            mock.patch.object(
+                self.downloader,
+                "_prepare_release_baseline",
+                side_effect=self._fake_prepare_baseline,
+            ),
         ]
         for patcher in self.patchers:
             patcher.start()
@@ -836,6 +975,27 @@ class PublishPipelineTests(unittest.TestCase):
             changed_images=1,
             unchanged_images=1,
             synchronized_image_paths=(),
+        )
+
+    def _fake_prepare_baseline(
+        self,
+        tag,
+        command_runner,
+        expected_previous_tag=None,
+    ):
+        previous_tag = expected_previous_tag or "STEIN_GATE"
+        root = self.downloader.baseline_path(tag)
+        root.mkdir(parents=True, exist_ok=True)
+        for name in (
+            "content-manifest-windows.json",
+            "content-manifest-android.json",
+        ):
+            (root / name).write_text(name, encoding="utf-8")
+        return self.downloader.ReleaseBaseline(
+            tag=previous_tag,
+            root=root,
+            schema_version=1,
+            hashes=self.downloader._tree_hashes(root),
         )
 
     @staticmethod
@@ -1021,6 +1181,29 @@ class PublishPipelineTests(unittest.TestCase):
         self.assertEqual(crawler_options["env"]["PYTHONUTF8"], "1")
         self.assertEqual(crawler_options["env"]["PYTHONUNBUFFERED"], "1")
         self.assertFalse(crawler_options.get("capture_output", False))
+        unity_arguments = next(
+            arguments
+            for arguments, _ in runner.calls
+            if arguments and arguments[0] == str(self.unity)
+        )
+        baseline_root = self.downloader.baseline_path("cards-phases")
+        self.assertEqual(
+            Path(unity_arguments[unity_arguments.index(
+                "-cardContentBaselineRoot"
+            ) + 1]),
+            baseline_root,
+        )
+        validate_arguments = next(
+            arguments
+            for arguments, _ in runner.calls
+            if "-ValidateOnly" in arguments
+        )
+        self.assertEqual(
+            Path(validate_arguments[validate_arguments.index(
+                "-PreviousRoot"
+            ) + 1]),
+            baseline_root,
+        )
 
     def test_fresh_crawl_writes_directly_to_tag_scoped_cache(self):
         tag = "cards-fresh-cache"
@@ -1263,8 +1446,13 @@ class PublishPipelineTests(unittest.TestCase):
                 )
                 self.downloader._write_receipt(
                     "cards-resume",
+                    "STEIN_GATE",
                     phase,
                     controlled,
+                    self._fake_prepare_baseline(
+                        "cards-resume",
+                        None,
+                    ).hashes,
                     publish_hashes,
                 )
                 runner = self._preflight(self._result(), self._result())
@@ -1283,8 +1471,13 @@ class PublishPipelineTests(unittest.TestCase):
         controlled = self.downloader._collect_controlled_hashes(())
         self.downloader._write_receipt(
             "cards-resume",
+            "STEIN_GATE",
             "source-synced",
             controlled,
+            self._fake_prepare_baseline(
+                "cards-resume",
+                None,
+            ).hashes,
             {},
         )
         self.cloud.write_text("[{}]\n", encoding="utf-8")
@@ -1298,6 +1491,45 @@ class PublishPipelineTests(unittest.TestCase):
             )
 
         self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_receipt_schema_two_pins_and_verifies_baseline_hashes(self):
+        tag = "cards-baseline-receipt"
+        baseline = self._fake_prepare_baseline(tag, None)
+        controlled = self.downloader._collect_controlled_hashes(())
+        receipt = self.downloader._write_receipt(
+            tag,
+            baseline.tag,
+            "source-synced",
+            controlled,
+            baseline.hashes,
+            {},
+        )
+
+        self.assertEqual(
+            set(receipt),
+            {
+                "SchemaVersion",
+                "Tag",
+                "PreviousTag",
+                "Phase",
+                "ControlledHashes",
+                "BaselineHashes",
+                "PublishRootHashes",
+            },
+        )
+        self.assertEqual(receipt["SchemaVersion"], 2)
+        self.assertEqual(receipt["PreviousTag"], "STEIN_GATE")
+
+        first_baseline_file = next(baseline.root.iterdir())
+        first_baseline_file.write_text("changed", encoding="utf-8")
+        runner = self._preflight()
+        with self.assertRaisesRegex(RuntimeError, "baseline hash"):
+            self.downloader.run_publish_pipeline(
+                tag,
+                command_runner=runner,
+                input_func=lambda prompt: "PUBLISH",
+            )
+        self.assertNotIn("unity", self._command_kinds(runner))
 
     def test_menu_options_four_and_five_select_incremental_and_full_modes(self):
         with mock.patch.object(self.downloader, "run_publish_pipeline") as pipeline:

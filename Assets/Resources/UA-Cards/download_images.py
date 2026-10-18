@@ -4,6 +4,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ from card_identity import (
     synchronize_cards,
     validate_catalog_pair,
 )
-
+## Copy $env:FYP_UNITY_EDITOR = "D:\Unity\6000.3.9f1\Editor\Unity.exe"
 
 SCRIPT_DIRECTORY = os.path.dirname(
     os.path.abspath(__file__)
@@ -81,8 +82,10 @@ RECEIPT_PHASES = frozenset({"source-synced", "built", "validated"})
 RECEIPT_KEYS = frozenset({
     "SchemaVersion",
     "Tag",
+    "PreviousTag",
     "Phase",
     "ControlledHashes",
+    "BaselineHashes",
     "PublishRootHashes",
 })
 CONTROLLED_GIT_PATHS = (
@@ -130,6 +133,14 @@ class PublishReport:
 
     def with_publication(self, published):
         return dataclass_replace(self, published=published)
+
+
+@dataclass(frozen=True)
+class ReleaseBaseline:
+    tag: str
+    root: Path
+    schema_version: int
+    hashes: dict
 
 
 def is_parallel_art_url(image_url):
@@ -616,6 +627,11 @@ def crawl_cache_path(tag):
     return RUN_RECEIPT_ROOT / f"{tag}.crawl.json"
 
 
+def baseline_path(tag):
+    validate_tag(tag)
+    return RUN_RECEIPT_ROOT / f"{tag}.baseline"
+
+
 def _validate_crawl_cache(path):
     try:
         cards = load_json_strict(path)
@@ -702,17 +718,30 @@ def _validate_hash_map(value, context):
     return validated
 
 
-def _receipt_document(tag, phase, controlled_hashes, publish_root_hashes):
+def _receipt_document(
+    tag,
+    previous_tag,
+    phase,
+    controlled_hashes,
+    baseline_hashes,
+    publish_root_hashes,
+):
     validate_tag(tag)
+    validate_tag(previous_tag)
     if phase not in RECEIPT_PHASES:
         raise ValueError(f"Unknown receipt phase: {phase}")
     return {
-        "SchemaVersion": 1,
+        "SchemaVersion": 2,
         "Tag": tag,
+        "PreviousTag": previous_tag,
         "Phase": phase,
         "ControlledHashes": _validate_hash_map(
             controlled_hashes,
             "ControlledHashes",
+        ),
+        "BaselineHashes": _validate_hash_map(
+            baseline_hashes,
+            "BaselineHashes",
         ),
         "PublishRootHashes": _validate_hash_map(
             publish_root_hashes,
@@ -721,11 +750,20 @@ def _receipt_document(tag, phase, controlled_hashes, publish_root_hashes):
     }
 
 
-def _write_receipt(tag, phase, controlled_hashes, publish_root_hashes):
+def _write_receipt(
+    tag,
+    previous_tag,
+    phase,
+    controlled_hashes,
+    baseline_hashes,
+    publish_root_hashes,
+):
     document = _receipt_document(
         tag,
+        previous_tag,
         phase,
         controlled_hashes,
+        baseline_hashes,
         publish_root_hashes,
     )
     target = receipt_path(tag)
@@ -744,14 +782,16 @@ def _load_receipt(tag):
     document = load_json_strict(path)
     if not isinstance(document, dict) or set(document) != RECEIPT_KEYS:
         raise ValueError("Run receipt has unknown or missing fields.")
-    if type(document["SchemaVersion"]) is not int or document["SchemaVersion"] != 1:
+    if type(document["SchemaVersion"]) is not int or document["SchemaVersion"] != 2:
         raise ValueError("Run receipt schema is unsupported.")
     if document["Tag"] != tag:
         raise ValueError("Run receipt tag does not match.")
     return _receipt_document(
         tag,
+        document["PreviousTag"],
         document["Phase"],
         document["ControlledHashes"],
+        document["BaselineHashes"],
         document["PublishRootHashes"],
     )
 
@@ -760,6 +800,12 @@ def _verify_receipt(receipt):
     for key, expected in receipt["ControlledHashes"].items():
         if _hash_or_missing(_path_from_receipt_key(key)) != expected:
             raise RuntimeError(f"Run receipt hash mismatch: {key}")
+
+    for key, expected in receipt["BaselineHashes"].items():
+        if _hash_or_missing(_path_from_receipt_key(key)) != expected:
+            raise RuntimeError(f"Run receipt baseline hash mismatch: {key}")
+    if _tree_hashes(baseline_path(receipt["Tag"])) != receipt["BaselineHashes"]:
+        raise RuntimeError("Run receipt baseline hash mismatch: baseline changed.")
 
     addressables_prefix = "Assets/AddressableAssetsData/"
     recorded_addressables = {
@@ -798,6 +844,181 @@ def _run_command(command_runner, arguments, phase):
         detail = (result.stderr or result.stdout or "unknown error").strip()
         raise RuntimeError(f"{phase} failed ({result.returncode}): {detail}")
     return result
+
+
+def _read_release_manifest(path, expected_platform, expected_tag=None):
+    document = load_json_strict(path)
+    if not isinstance(document, dict):
+        raise ValueError(f"Release manifest must be an object: {path}")
+    schema = document.get("SchemaVersion")
+    if type(schema) is not int or schema not in {1, 2}:
+        raise ValueError(f"Release manifest schema is unsupported: {path}")
+    expected_fields = {
+        "SchemaVersion",
+        "ContentVersion",
+        "Platform",
+        "CatalogUrl",
+        "CatalogHash",
+        "TotalBytes",
+        "Bundles",
+    }
+    if schema == 2:
+        expected_fields.add("PreviousContentVersion")
+    if set(document) != expected_fields:
+        raise ValueError(f"Release manifest has unknown or missing fields: {path}")
+    version = document.get("ContentVersion")
+    validate_tag(version)
+    if expected_tag is not None and version != expected_tag:
+        raise ValueError(
+            f"Release manifest content version mismatch: {path}"
+        )
+    if document.get("Platform") != expected_platform:
+        raise ValueError(f"Release manifest platform mismatch: {path}")
+    if not isinstance(document.get("Bundles"), list):
+        raise ValueError(f"Release manifest Bundles must be an array: {path}")
+    return document
+
+
+def _validate_release_baseline(root, expected_tag):
+    root = Path(root)
+    windows_path = root / "content-manifest-windows.json"
+    android_path = root / "content-manifest-android.json"
+    if not windows_path.is_file() or not android_path.is_file():
+        raise ValueError("Release baseline is missing a platform manifest.")
+    windows = _read_release_manifest(
+        windows_path,
+        "WindowsPlayer",
+        expected_tag,
+    )
+    android = _read_release_manifest(
+        android_path,
+        "Android",
+        expected_tag,
+    )
+    if windows["SchemaVersion"] != android["SchemaVersion"]:
+        raise ValueError("Release baseline platform schemas do not match.")
+    schema = windows["SchemaVersion"]
+    expected_names = {
+        "content-manifest-windows.json",
+        "content-manifest-android.json",
+    }
+    if schema == 2:
+        expected_names.update({
+            "addressables-content-state-windows.bin",
+            "addressables-content-state-android.bin",
+        })
+    actual_names = {
+        path.name
+        for path in root.iterdir()
+        if path.is_file()
+    }
+    if actual_names != expected_names:
+        raise ValueError("Release baseline has missing or unexpected files.")
+    return ReleaseBaseline(
+        tag=expected_tag,
+        root=root,
+        schema_version=schema,
+        hashes=_tree_hashes(root),
+    )
+
+
+def _prepare_release_baseline(tag, command_runner, expected_previous_tag=None):
+    validate_tag(tag)
+    RUN_RECEIPT_ROOT.mkdir(parents=True, exist_ok=True)
+    target = baseline_path(tag)
+    if expected_previous_tag is not None:
+        return _validate_release_baseline(target, expected_previous_tag)
+
+    latest = _run_command(
+        command_runner,
+        [
+            "gh",
+            "api",
+            f"repos/{REPOSITORY}/releases/latest",
+            "--jq",
+            ".tag_name",
+        ],
+        "latest release lookup",
+    )
+    previous_tag = latest.stdout.strip()
+    validate_tag(previous_tag)
+    if previous_tag == tag:
+        raise ValueError("Candidate tag must differ from the latest release tag.")
+    if target.exists():
+        return _validate_release_baseline(target, previous_tag)
+
+    temporary = Path(tempfile.mkdtemp(
+        prefix=f"{tag}.baseline-",
+        dir=RUN_RECEIPT_ROOT,
+    ))
+    try:
+        for name in (
+            "content-manifest-windows.json",
+            "content-manifest-android.json",
+        ):
+            _run_command(
+                command_runner,
+                [
+                    "gh",
+                    "release",
+                    "download",
+                    previous_tag,
+                    "--repo",
+                    REPOSITORY,
+                    "--pattern",
+                    name,
+                    "--dir",
+                    str(temporary),
+                ],
+                f"download predecessor {name}",
+            )
+        preliminary = _validate_release_baseline_manifests(
+            temporary,
+            previous_tag,
+        )
+        if preliminary == 2:
+            for name in (
+                "addressables-content-state-windows.bin",
+                "addressables-content-state-android.bin",
+            ):
+                _run_command(
+                    command_runner,
+                    [
+                        "gh",
+                        "release",
+                        "download",
+                        previous_tag,
+                        "--repo",
+                        REPOSITORY,
+                        "--pattern",
+                        name,
+                        "--dir",
+                        str(temporary),
+                    ],
+                    f"download predecessor {name}",
+                )
+        baseline = _validate_release_baseline(temporary, previous_tag)
+        os.replace(temporary, target)
+        return dataclass_replace(baseline, root=target, hashes=_tree_hashes(target))
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+
+
+def _validate_release_baseline_manifests(root, expected_tag):
+    windows = _read_release_manifest(
+        Path(root) / "content-manifest-windows.json",
+        "WindowsPlayer",
+        expected_tag,
+    )
+    android = _read_release_manifest(
+        Path(root) / "content-manifest-android.json",
+        "Android",
+        expected_tag,
+    )
+    if windows["SchemaVersion"] != android["SchemaVersion"]:
+        raise ValueError("Release baseline platform schemas do not match.")
+    return windows["SchemaVersion"]
 
 
 def _python_child_environment():
@@ -1015,7 +1236,7 @@ def _image_paths_from_receipt(receipt):
     ]
 
 
-def _publisher_command(tag, validate_only):
+def _publisher_command(tag, baseline_root, validate_only):
     command = [
         "powershell.exe",
         "-NoProfile",
@@ -1029,6 +1250,8 @@ def _publisher_command(tag, validate_only):
         REPOSITORY,
         "-PublishRoot",
         str(PROJECT_ROOT / "CardContentPublish" / tag),
+        "-PreviousRoot",
+        str(baseline_root),
     ]
     if validate_only:
         command.append("-ValidateOnly")
@@ -1052,6 +1275,11 @@ def run_publish_pipeline(
 
     _print_phase(1, "Publishing preflight")
     unity_executable, receipt = _preflight_publish(tag, command_runner)
+    baseline = _prepare_release_baseline(
+        tag,
+        command_runner,
+        receipt["PreviousTag"] if receipt else None,
+    )
     resumed_from = receipt["Phase"] if receipt else None
     source_report = None
 
@@ -1082,10 +1310,12 @@ def run_publish_pipeline(
         )
         receipt = _write_receipt(
             tag,
+            baseline.tag,
             "source-synced",
             _collect_controlled_hashes(
                 source_report.synchronized_image_paths
             ),
+            baseline.hashes,
             {},
         )
         crawl_output.unlink()
@@ -1104,6 +1334,8 @@ def run_publish_pipeline(
                 "FYP.CardContent.Editor.CardContentPublisher.BuildAll",
                 "-cardContentTag",
                 tag,
+                "-cardContentBaselineRoot",
+                str(baseline.root),
                 "-logFile",
                 "-",
             ],
@@ -1115,8 +1347,10 @@ def run_publish_pipeline(
         publish_root = PROJECT_ROOT / "CardContentPublish" / tag
         receipt = _write_receipt(
             tag,
+            baseline.tag,
             "built",
             _collect_controlled_hashes(_image_paths_from_receipt(receipt)),
+            baseline.hashes,
             _tree_hashes(publish_root),
         )
 
@@ -1124,15 +1358,17 @@ def run_publish_pipeline(
         _print_phase(6, "Validating the local release payload")
         _run_visible_command(
             visible_command_runner,
-            _publisher_command(tag, True),
+            _publisher_command(tag, baseline.root, True),
             "payload validation",
             env=_python_child_environment(),
             heartbeat_label="Payload validation",
         )
         receipt = _write_receipt(
             tag,
+            baseline.tag,
             "validated",
             receipt["ControlledHashes"],
+            baseline.hashes,
             _tree_hashes(PROJECT_ROOT / "CardContentPublish" / tag),
         )
 
@@ -1172,11 +1408,12 @@ def run_publish_pipeline(
 
     _run_visible_command(
         visible_command_runner,
-        _publisher_command(tag, False),
+        _publisher_command(tag, baseline.root, False),
         "publication",
         env=_python_child_environment(),
         heartbeat_label="Publication",
     )
+    shutil.rmtree(baseline.root)
     receipt_path(tag).unlink(missing_ok=True)
     return report.with_publication(True)
 

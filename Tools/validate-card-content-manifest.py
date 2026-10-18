@@ -10,7 +10,7 @@ INT32_MIN = -(2**31)
 INT32_MAX = 2**31 - 1
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
-MANIFEST_KEYS = {
+MANIFEST_V1_KEYS = {
     "SchemaVersion",
     "ContentVersion",
     "Platform",
@@ -19,6 +19,7 @@ MANIFEST_KEYS = {
     "TotalBytes",
     "Bundles",
 }
+MANIFEST_V2_KEYS = MANIFEST_V1_KEYS | {"PreviousContentVersion"}
 BUNDLE_KEYS = {"Name", "Url", "SizeBytes", "Hash128", "Sha256"}
 
 
@@ -118,6 +119,20 @@ def assert_release_url(url, asset_name, tag, repository, context):
         fail(f"{context} must equal immutable release URL {expected}.")
 
 
+def release_url_tag(url, asset_name, repository, context):
+    prefix = f"https://github.com/{repository}/releases/download/"
+    if not url.startswith(prefix):
+        fail(f"{context} must use the configured immutable release repository.")
+    remainder = url[len(prefix) :]
+    pieces = remainder.split("/")
+    if len(pieces) != 2 or pieces[1] != asset_name:
+        fail(f"{context} must end with the exact bundle file name.")
+    tag = pieces[0]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", tag) or tag.lower() == "latest":
+        fail(f"{context} must contain a safe immutable release tag.")
+    return tag
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -137,16 +152,36 @@ def validate_manifest(
     tag,
     repository,
     verify_local_assets,
+    previous_manifest=None,
 ):
     context = f"{platform} manifest"
-    assert_exact_keys(manifest, MANIFEST_KEYS, context)
+    for name in manifest:
+        if name not in MANIFEST_V2_KEYS:
+            fail(f"{context}.{name} is unknown.")
     schema_version = require_integer(
         manifest, "SchemaVersion", context, INT32_MIN, INT32_MAX, "Int32"
     )
-    if schema_version != 1:
-        fail(f"{context} SchemaVersion must be 1.")
+    if schema_version not in {1, 2}:
+        fail(f"{context} SchemaVersion must be 1 or 2.")
+    assert_exact_keys(
+        manifest,
+        MANIFEST_V1_KEYS if schema_version == 1 else MANIFEST_V2_KEYS,
+        context,
+    )
     if require_string(manifest, "ContentVersion", context) != tag:
         fail(f"{context} ContentVersion does not match -Tag.")
+    if schema_version == 2:
+        previous_version = require_string(
+            manifest, "PreviousContentVersion", context
+        )
+        if previous_version == tag or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*", previous_version
+        ):
+            fail(f"{context} PreviousContentVersion is invalid.")
+        if previous_manifest is not None and previous_manifest.get(
+            "ContentVersion"
+        ) != previous_version:
+            fail(f"{context} PreviousContentVersion does not match predecessor.")
     if require_string(manifest, "Platform", context) != platform:
         fail(f"{context} Platform is incorrect.")
     if platform == "WindowsPlayer":
@@ -171,6 +206,11 @@ def validate_manifest(
     if type(bundles) is not list:
         fail(f"{context} Bundles must be an array.")
     names = set()
+    previous_by_name = {
+        bundle.get("Name"): bundle
+        for bundle in (previous_manifest or {}).get("Bundles", [])
+        if type(bundle) is dict
+    }
     total = 0
     for index, bundle in enumerate(bundles):
         bundle_context = f"{context} Bundles[{index}]"
@@ -181,12 +221,9 @@ def validate_manifest(
         if folded_name in names:
             fail(f"{context} contains duplicate bundle asset {name}.")
         names.add(folded_name)
-        assert_release_url(
-            require_string(bundle, "Url", bundle_context),
-            name,
-            tag,
-            repository,
-            f"{platform} bundle Url",
+        url = require_string(bundle, "Url", bundle_context)
+        owner_tag = release_url_tag(
+            url, name, repository, f"{platform} bundle Url"
         )
         hash128 = require_string(bundle, "Hash128", bundle_context)
         if not re.fullmatch(r"[0-9a-f]{32}", hash128):
@@ -207,7 +244,17 @@ def validate_manifest(
         total += size
         if total > INT64_MAX:
             fail(f"{context} TotalBytes overflows Int64.")
-        if verify_local_assets:
+        is_current = owner_tag == tag
+        if schema_version == 1 and not is_current:
+            fail(f"{platform} bundle Url must belong to ContentVersion.")
+        if schema_version == 2 and not is_current and previous_manifest is not None:
+            previous = previous_by_name.get(name)
+            if previous is None or any(
+                previous.get(field) != bundle.get(field)
+                for field in BUNDLE_KEYS
+            ):
+                fail(f"Inherited bundle metadata changed: {name}")
+        if verify_local_assets and is_current:
             path = root / name
             if not path.is_file():
                 fail(f"{platform} bundle asset is missing: {name}")
@@ -215,6 +262,8 @@ def validate_manifest(
                 fail(f"{platform} bundle size does not match: {name}")
             if sha256(path) != expected_sha256:
                 fail(f"{platform} bundle SHA-256 does not match: {name}")
+        elif verify_local_assets and (root / name).exists():
+            fail(f"Inherited bundle must not be copied locally: {name}")
 
     declared_total = require_integer(
         manifest,
@@ -242,6 +291,7 @@ def parse_arguments():
     parser.add_argument("--tag", required=True)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--verify-local-assets", action="store_true")
+    parser.add_argument("--previous-root", type=Path)
     return parser.parse_args()
 
 
@@ -253,6 +303,26 @@ def main():
         else "Android manifest"
     )
     manifest = read_manifest(arguments.manifest, context)
+    previous_manifest = None
+    if manifest.get("SchemaVersion") == 2:
+        if arguments.previous_root is None:
+            fail(f"{context} requires --previous-root for SchemaVersion 2.")
+        suffix = "windows" if arguments.platform == "WindowsPlayer" else "android"
+        previous_path = (
+            arguments.previous_root / f"content-manifest-{suffix}.json"
+        )
+        previous_manifest = read_manifest(
+            previous_path,
+            f"previous {context}",
+        )
+        validate_manifest(
+            previous_manifest,
+            arguments.platform,
+            arguments.previous_root,
+            previous_manifest.get("ContentVersion"),
+            arguments.repository,
+            False,
+        )
     validate_manifest(
         manifest,
         arguments.platform,
@@ -260,6 +330,7 @@ def main():
         arguments.tag,
         arguments.repository,
         arguments.verify_local_assets,
+        previous_manifest,
     )
 
 

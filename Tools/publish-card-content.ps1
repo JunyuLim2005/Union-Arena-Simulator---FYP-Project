@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Tag,
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository,
     [Parameter(Mandatory = $true)][string]$PublishRoot,
+    [string]$PreviousRoot,
     [switch]$ValidateOnly,
     [string]$GhExecutable = 'gh',
     [scriptblock]$PublicDownloadCommand,
@@ -15,7 +16,15 @@ $ErrorActionPreference = 'Stop'
 function Fail([string]$Message) { throw "Card content publish validation failed: $Message" }
 
 function Get-Sha256Hex([string]$Path) {
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        return ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
 }
 
 function Get-CatalogHash([string]$Path) {
@@ -34,6 +43,7 @@ function Invoke-ManifestValidation(
     [string]$Root,
     [string]$ExpectedTag,
     [string]$ExpectedRepository,
+    [string]$PredecessorRoot,
     [switch]$VerifyLocalAssets
 ) {
     $python = if ([string]::IsNullOrWhiteSpace($env:FYP_PYTHON)) { 'python' } else { $env:FYP_PYTHON }
@@ -47,6 +57,9 @@ function Invoke-ManifestValidation(
         '--repository', $ExpectedRepository
     )
     if ($VerifyLocalAssets) { $arguments += '--verify-local-assets' }
+    if (-not [string]::IsNullOrWhiteSpace($PredecessorRoot)) {
+        $arguments += @('--previous-root', $PredecessorRoot)
+    }
     $output = @(& $python @arguments 2>&1)
     if ($LASTEXITCODE -ne 0) {
         Fail (($output | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
@@ -144,19 +157,91 @@ $androidManifestPath = Join-Path $root 'content-manifest-android.json'
 if (-not (Test-Path -LiteralPath $windowsManifestPath -PathType Leaf) -or -not (Test-Path -LiteralPath $androidManifestPath -PathType Leaf)) { Fail 'Both fixed latest-discovery manifest assets are required.' }
 
 Invoke-Gh @('auth','status')
-Invoke-ManifestValidation $windowsManifestPath 'WindowsPlayer' $root $Tag $Repository -VerifyLocalAssets
-Invoke-ManifestValidation $androidManifestPath 'Android' $root $Tag $Repository -VerifyLocalAssets
 $windowsManifest = Read-JsonObject $windowsManifestPath
 $androidManifest = Read-JsonObject $androidManifestPath
+$isVersionTwo = [int]$windowsManifest.SchemaVersion -eq 2
+if ($isVersionTwo -ne ([int]$androidManifest.SchemaVersion -eq 2)) {
+    Fail 'Windows and Android manifest schemas must match.'
+}
+$previous = $null
+if ($isVersionTwo) {
+    if ([string]::IsNullOrWhiteSpace($PreviousRoot)) {
+        Fail 'SchemaVersion 2 requires -PreviousRoot.'
+    }
+    $previous = [IO.Path]::GetFullPath($PreviousRoot)
+    if (-not (Test-Path -LiteralPath $previous -PathType Container)) {
+        Fail "PreviousRoot does not exist: $previous"
+    }
+}
+Invoke-ManifestValidation $windowsManifestPath 'WindowsPlayer' $root $Tag $Repository $previous -VerifyLocalAssets
+Invoke-ManifestValidation $androidManifestPath 'Android' $root $Tag $Repository $previous -VerifyLocalAssets
+
+if ($isVersionTwo) {
+    $windowsPrevious = Read-JsonObject (Join-Path $previous 'content-manifest-windows.json')
+    $androidPrevious = Read-JsonObject (Join-Path $previous 'content-manifest-android.json')
+    if ($windowsManifest.PreviousContentVersion -cne $windowsPrevious.ContentVersion -or
+        $androidManifest.PreviousContentVersion -cne $androidPrevious.ContentVersion -or
+        $windowsPrevious.ContentVersion -cne $androidPrevious.ContentVersion) {
+        Fail 'Candidate PreviousContentVersion does not match both predecessor manifests.'
+    }
+    foreach ($prior in @($windowsPrevious, $androidPrevious)) {
+        if ([int]$prior.SchemaVersion -eq 2 -and
+            $prior.PreviousContentVersion -ceq $Tag) {
+            Fail 'Release lineage cycle detected.'
+        }
+    }
+}
 
 $releaseNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($manifestName in @('content-manifest-windows.json','content-manifest-android.json','catalog-windows.json','catalog-android.json')) {
     if (-not $releaseNames.Add($manifestName)) { Fail "Duplicate release asset $manifestName." }
 }
+if ($isVersionTwo) {
+    foreach ($stateName in @('addressables-content-state-windows.bin','addressables-content-state-android.bin')) {
+        if (-not $releaseNames.Add($stateName)) { Fail "Duplicate release asset $stateName." }
+        if (-not (Test-Path -LiteralPath (Join-Path $root $stateName) -PathType Leaf)) {
+            Fail "Required content state asset is missing: $stateName"
+        }
+    }
+    if ((Get-Sha256Hex (Join-Path $root 'addressables-content-state-windows.bin')) -ceq
+        (Get-Sha256Hex (Join-Path $root 'addressables-content-state-android.bin'))) {
+        Fail 'Windows and Android content state files must remain platform-distinct.'
+    }
+}
 foreach ($manifest in @($windowsManifest, $androidManifest)) {
     foreach ($bundle in @($manifest.Bundles)) {
         $name = $bundle.Name
-        if (-not $releaseNames.Add($name)) { Fail "Windows and Android cannot share release asset name $name." }
+        $ownerTag = ([Uri]$bundle.Url).Segments[-2].TrimEnd('/')
+        if (-not $isVersionTwo -or $ownerTag -ceq $Tag) {
+            if (-not $releaseNames.Add($name)) { Fail "Windows and Android cannot share release asset name $name." }
+        }
+    }
+}
+
+if ($isVersionTwo) {
+    foreach ($pair in @(
+        @($windowsManifest, (Join-Path $root 'catalog-windows.json'), 'WindowsPlayer'),
+        @($androidManifest, (Join-Path $root 'catalog-android.json'), 'Android')
+    )) {
+        $manifest = $pair[0]
+        $catalog = Read-JsonObject $pair[1]
+        $internalIds = @($catalog.m_InternalIds)
+        $manifestUrls = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($bundle in @($manifest.Bundles)) { [void]$manifestUrls.Add([string]$bundle.Url) }
+        foreach ($bundle in @($manifest.Bundles)) {
+            $matches = @($internalIds | Where-Object { $_ -ceq $bundle.Url })
+            if ($matches.Count -ne 1) {
+                Fail "$($pair[2]) catalog must contain exactly one InternalId equal to $($bundle.Url)."
+            }
+        }
+        $remotePrefix = "https://github.com/$Repository/releases/download/"
+        foreach ($internalId in $internalIds) {
+            if ($internalId -is [string] -and
+                $internalId.StartsWith($remotePrefix, [StringComparison]::Ordinal) -and
+                -not $manifestUrls.Contains($internalId)) {
+                Fail "$($pair[2]) catalog contains an unreferenced remote bundle InternalId: $internalId"
+            }
+        }
     }
 }
 
@@ -193,7 +278,7 @@ try {
         $manifestPath = Join-Path $temporary $manifestName
         Invoke-PublicDownload -Uri "https://github.com/$Repository/releases/latest/download/$manifestName" -OutFile $manifestPath
         $platform = if ($suffix -eq 'windows') { 'WindowsPlayer' } else { 'Android' }
-        Invoke-ManifestValidation $manifestPath $platform $temporary $Tag $Repository
+        Invoke-ManifestValidation $manifestPath $platform $temporary $Tag $Repository $previous
         $manifest = Read-JsonObject $manifestPath
         $catalogName = "catalog-$suffix.json"
         $catalogPath = Join-Path $temporary $catalogName
@@ -201,13 +286,28 @@ try {
         if ((Get-CatalogHash $catalogPath) -cne $manifest.CatalogHash) { Fail "Public $platform catalog bytes do not match CatalogHash." }
         $bundles = @($manifest.Bundles)
         if ($bundles.Count -eq 0) { Fail "Public $platform manifest has no bundle to verify." }
-        $sample = $bundles[0]
-        $sampleName = $sample.Name
-        $sampleSize = [Int64]$sample.SizeBytes
-        $sampleSha = $sample.Sha256
-        $bundlePath = Join-Path $temporary $sampleName
-        Invoke-PublicDownload -Uri $sample.Url -OutFile $bundlePath
-        if ((Get-Item -LiteralPath $bundlePath).Length -ne $sampleSize -or (Get-Sha256Hex $bundlePath) -cne $sampleSha) { Fail "Public $platform sample bundle failed integrity verification." }
+        $verificationBundles = if ($isVersionTwo) {
+            $current = @($bundles | Where-Object { ([Uri]$_.Url).Segments[-2].TrimEnd('/') -ceq $Tag })
+            $inherited = @($bundles | Where-Object { ([Uri]$_.Url).Segments[-2].TrimEnd('/') -cne $Tag })
+            @($current) + @($inherited | Select-Object -First 1)
+        }
+        else { @($bundles | Select-Object -First 1) }
+        foreach ($sample in $verificationBundles) {
+            $sampleName = $sample.Name
+            $sampleSize = [Int64]$sample.SizeBytes
+            $sampleSha = $sample.Sha256
+            $bundlePath = Join-Path $temporary $sampleName
+            Invoke-PublicDownload -Uri $sample.Url -OutFile $bundlePath
+            if ((Get-Item -LiteralPath $bundlePath).Length -ne $sampleSize -or (Get-Sha256Hex $bundlePath) -cne $sampleSha) { Fail "Public $platform bundle failed integrity verification: $sampleName" }
+        }
+        if ($isVersionTwo) {
+            $stateName = "addressables-content-state-$suffix.bin"
+            $statePath = Join-Path $temporary $stateName
+            Invoke-PublicDownload -Uri "https://github.com/$Repository/releases/download/$Tag/$stateName" -OutFile $statePath
+            if ((Get-Sha256Hex $statePath) -cne (Get-Sha256Hex (Join-Path $root $stateName))) {
+                Fail "Public $platform content state bytes do not match."
+            }
+        }
     }
 }
 catch {

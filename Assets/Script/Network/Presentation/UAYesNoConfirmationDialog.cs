@@ -25,15 +25,23 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
             throw new ArgumentNullException(nameof(host));
 
         GameObject root = new GameObject(objectName,
-            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
-            typeof(UAYesNoConfirmationDialog));
+            typeof(RectTransform), typeof(UAYesNoConfirmationDialog));
         RectTransform rect = (RectTransform)root.transform;
         rect.SetParent(host, false);
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-        root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.72f);
+        GameObject shade = new GameObject("BackgroundBlocker",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+            typeof(CanvasGroup));
+        RectTransform shadeRect = (RectTransform)shade.transform;
+        shadeRect.SetParent(root.transform, false);
+        shadeRect.anchorMin = Vector2.zero;
+        shadeRect.anchorMax = Vector2.one;
+        shadeRect.offsetMin = Vector2.zero;
+        shadeRect.offsetMax = Vector2.zero;
+        shade.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.72f);
 
         UAYesNoConfirmationDialog dialog =
             root.GetComponent<UAYesNoConfirmationDialog>();
@@ -105,7 +113,7 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
     private void BuildVisuals()
     {
         GameObject panel = new GameObject("Panel", typeof(RectTransform),
-            typeof(CanvasRenderer), typeof(Image));
+            typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
         RectTransform panelRect = (RectTransform)panel.transform;
         panelRect.SetParent(transform, false);
         panelRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -129,7 +137,7 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
         yesButton.onClick.AddListener(() => Resolve(true));
         noButton.onClick.AddListener(() => Resolve(false));
         collapsiblePanel = UACollapsiblePanel.Attach(gameObject, panel,
-            GetComponent<Image>());
+            transform.Find("BackgroundBlocker").GetComponent<Image>());
     }
 
     private static TMP_Text CreateLabel(Transform parent, string name,

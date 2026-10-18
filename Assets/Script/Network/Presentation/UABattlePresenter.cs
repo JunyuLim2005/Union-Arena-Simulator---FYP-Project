@@ -245,6 +245,7 @@ public sealed class UABattlePresenter : MonoBehaviour
                 PresentLatestPanelsAfterAnimations();
             else
                 UpdateExtraDrawDialog(latestAcceptedSnapshot);
+            UpdateMulliganDialog(latestAcceptedSnapshot, false);
             restoreAnimationPanelsOnEnable = false;
             RefreshPresentation();
         }
@@ -284,6 +285,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         else if (collapsedPanel == panel)
         {
+            readOnlyInspector?.Close();
             collapsedPanel = null;
             restoreInputAfterInspection = inputWasEnabledBeforeCollapse;
             inputWasEnabledBeforeCollapse = false;
@@ -372,6 +374,15 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetConfirmationPanelsForLifecycle()
     {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas != null)
+            foreach (UAYesNoConfirmationDialog dialog in canvas
+                         .GetComponentsInChildren<UAYesNoConfirmationDialog>(true))
+                if (dialog.name == "Phase advance confirmation")
+                {
+                    dialog.CollapsiblePanel?.ResetForLifecycle();
+                    dialog.Hide();
+                }
         if (extraDrawDialog != null)
         {
             extraDrawDialog.CollapsiblePanel?.ResetForLifecycle();
@@ -2100,7 +2111,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             UnderCardViewerItems(card);
         bool canInspect = underCards.Count > 0 &&
             (!readOnly || readOnlyInspector != null);
-        bool canViewDetails = readOnly;
+        bool canViewDetails = readOnly &&
+            (readOnlyInspector != null || cardDetailPresenter != null);
         if (!canViewDetails && !canInspect && !canActivate && !canAttack)
         {
             fieldActionMenu?.Hide();
@@ -2431,18 +2443,26 @@ public sealed class UABattlePresenter : MonoBehaviour
         Transform host = canvas != null ? canvas.transform : transform;
 
         mulliganDialog = new GameObject("Mulligan Dialog",
-            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            typeof(RectTransform));
         RectTransform dialogRect = (RectTransform)mulliganDialog.transform;
         dialogRect.SetParent(host, false);
         dialogRect.anchorMin = Vector2.zero;
         dialogRect.anchorMax = Vector2.one;
         dialogRect.offsetMin = Vector2.zero;
         dialogRect.offsetMax = Vector2.zero;
-        mulliganDialog.GetComponent<Image>().color =
-            new Color(0f, 0f, 0f, 0.72f);
+        GameObject shade = new GameObject("BackgroundBlocker",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+            typeof(CanvasGroup));
+        RectTransform shadeRect = (RectTransform)shade.transform;
+        shadeRect.SetParent(mulliganDialog.transform, false);
+        shadeRect.anchorMin = Vector2.zero;
+        shadeRect.anchorMax = Vector2.one;
+        shadeRect.offsetMin = Vector2.zero;
+        shadeRect.offsetMax = Vector2.zero;
+        shade.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.72f);
 
         GameObject panel = new GameObject("Panel", typeof(RectTransform),
-            typeof(CanvasRenderer), typeof(Image));
+            typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
         RectTransform panelRect = (RectTransform)panel.transform;
         panelRect.SetParent(mulliganDialog.transform, false);
         panelRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -2483,7 +2503,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             new Color(0.24f, 0.28f, 0.38f, 1f),
             new Vector2(178f, -272f));
         mulliganCollapsiblePanel = UACollapsiblePanel.Attach(mulliganDialog,
-            panel, mulliganDialog.GetComponent<Image>());
+            panel, shade.GetComponent<Image>());
     }
 
     private void HandleMulliganChoice(bool redraw)

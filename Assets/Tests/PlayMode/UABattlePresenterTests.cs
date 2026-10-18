@@ -935,6 +935,66 @@ namespace FYP.UA.Networking.Tests
             Assert.That(no, Is.Zero);
         }
 
+        [UnityTest]
+        public IEnumerator RuntimeYesNoCollapseFadesContentAndIndependentBackdrop()
+        {
+            UAYesNoConfirmationDialog dialog = CreateCollapsibleConfirmation();
+            ShowCollapsibleConfirmation(dialog, "fade:yes-no", null, null);
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            CanvasGroup content = dialog.transform.Find("Panel")
+                .GetComponent<CanvasGroup>();
+            Graphic backdrop = GetField<Graphic>(panel, "backdrop");
+            Assert.That(content, Is.Not.Null);
+            Assert.That(backdrop, Is.Not.Null);
+            Assert.That(backdrop.gameObject, Is.Not.SameAs(dialog.gameObject));
+            CanvasGroup shade = backdrop.GetComponent<CanvasGroup>();
+            Assert.That(shade, Is.Not.Null);
+            Assert.That(dialog.GetComponent<CanvasGroup>(), Is.Null);
+            yield return null;
+
+            panel.Collapse();
+
+            Assert.That(content.alpha, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.That(shade.alpha, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.That(dialog.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.True);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(content.alpha, Is.Zero);
+            Assert.That(shade.alpha, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RuntimeMulliganCollapseFadesContentAndIndependentBackdrop()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(0))));
+            GameObject dialog = GetField<GameObject>(fixture.Presenter,
+                "mulliganDialog");
+            UACollapsiblePanel panel = dialog.GetComponent<UACollapsiblePanel>();
+            CanvasGroup content = dialog.transform.Find("Panel")
+                .GetComponent<CanvasGroup>();
+            Graphic backdrop = GetField<Graphic>(panel, "backdrop");
+            Assert.That(content, Is.Not.Null);
+            Assert.That(backdrop, Is.Not.Null);
+            Assert.That(backdrop.gameObject, Is.Not.SameAs(dialog));
+            CanvasGroup shade = backdrop.GetComponent<CanvasGroup>();
+            Assert.That(shade, Is.Not.Null);
+            Assert.That(dialog.GetComponent<CanvasGroup>(), Is.Null);
+            yield return null;
+
+            panel.Collapse();
+
+            Assert.That(content.alpha, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.That(shade.alpha, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.That(dialog.transform.Find("Collapsed Status Bar")
+                .gameObject.activeSelf, Is.True);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(content.alpha, Is.Zero);
+            Assert.That(shade.alpha, Is.Zero);
+        }
+
         [Test]
         public void CollapsibleConfirmationSameIdRetainsCollapseAndDisabledButtons()
         {
@@ -2591,6 +2651,35 @@ namespace FYP.UA.Networking.Tests
             fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1)));
             Assert.That(dialog.activeSelf, Is.False,
                 "Resolved decisions must hide the dialog.");
+        }
+
+        [Test]
+        public void ReenableRestoresPendingMulliganWithoutNewSnapshot()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                decision: new PendingDecisionSnapshot(DecisionKind.Mulligan,
+                    new PlayerId(0))));
+            GameObject dialog = GetField<GameObject>(fixture.Presenter,
+                "mulliganDialog");
+            UACollapsiblePanel panel = dialog.GetComponent<UACollapsiblePanel>();
+            Assert.That(panel.IsOpen, Is.True);
+
+            fixture.Presenter.enabled = false;
+            Assert.That(dialog.activeSelf, Is.False);
+            fixture.Presenter.enabled = true;
+
+            Assert.That(dialog.activeSelf, Is.True);
+            Assert.That(panel.IsOpen, Is.True);
+            GetField<Button>(fixture.Presenter, "mulliganKeepButton")
+                .onClick.Invoke();
+            Assert.That(commands.OfType<DecideMulliganCommand>()
+                .Select(command => command.Redraw), Is.EqualTo(new[] { false }));
         }
 
         [Test]
@@ -6168,6 +6257,30 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void OrdinarySnapshotEndingCollapsedDecisionClosesInspector()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            CreateReadOnlyPanel(fixture.Presenter,
+                out RecordingReadOnlyInspector inspector);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Draw, decision: new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(0))));
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                fixture.Presenter, "extraDrawDialog");
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            panel.Collapse();
+            inspector.OpenDefinitions("Player:graveyard", "Graveyard",
+                new[] { "DEF/CARD" });
+            Assert.That(inspector.IsOpen, Is.True);
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Draw));
+
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(inspector.IsOpen, Is.False);
+        }
+
+        [Test]
         public void CollapsedWithoutInspectorFallsBackToDetailsOnly()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -6204,6 +6317,31 @@ namespace FYP.UA.Networking.Tests
                 "View Details").GetComponent<Button>().onClick.Invoke();
             Assert.That(details.Requests, Is.EqualTo(new[] { "DEF/HOST" }));
             Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
+        public void CollapsedWithoutAnyDetailViewerDoesNotOfferEmptyAction()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            UACollapsiblePanel panel = CreateReadOnlyPanel(fixture.Presenter,
+                out _);
+            SetField(fixture.Presenter, "readOnlyInspectorProvider", null);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot card = Card("host", "DEF/HOST", null, 0,
+                CardZone.FrontLine, 0);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, front: Zone(card)), Player(1)));
+            panel.BeginOperation("effect", "Choose effect");
+            panel.Collapse();
+
+            adapter.ReportCardClick("instance:host");
+
+            Assert.That(GetField<UAFieldCardActionMenu>(fixture.Presenter,
+                "fieldActionMenu"), Is.Null);
         }
 
         [Test]
@@ -9257,18 +9395,28 @@ namespace FYP.UA.Networking.Tests
                     new UAEffectCardCandidate("candidate-a", "DEF/A", "A"),
                     new UAEffectCardCandidate("candidate-b", "DEF/B", "B")
                 });
+            Action<IReadOnlyList<string>> confirm = _ => { };
+            Action cancel = () => { };
             pending.GetType().GetMethod("OpenAuthoritative").Invoke(pending,
-                new object[] { request,
-                    new Action<IReadOnlyList<string>>(_ => { }),
-                    new Action(() => { }) });
+                new object[] { request, confirm, cancel });
             Type optionType = Type.GetType(
                 "UACardSelectionOptionUI, Assembly-CSharp", true);
-            Component first = pending.GetComponentsInChildren(optionType, true)
-                .First();
+            Component[] options = pending.GetComponentsInChildren(optionType,
+                true);
+            Component first = options[0];
             pending.GetType().GetMethod("ToggleSelection").Invoke(pending,
                 new object[] { first });
+            pending.GetType().GetMethod("ToggleSelection").Invoke(pending,
+                new object[] { options[1] });
             string countBefore = GetField<TMP_Text>(pending,
                 "selectedCountText").text;
+            object selection = GetField<object>(pending, "selectedOptions");
+            IEnumerable selected = (IEnumerable)selection.GetType()
+                .GetProperty("Items").GetValue(selection);
+            string[] tokensBefore = selected.Cast<Component>()
+                .Select(option => (string)option.GetType()
+                    .GetProperty("AuthoritativeToken").GetValue(option))
+                .ToArray();
 
             IUAReadOnlyCardInspector inspector = CreateReadOnlyInspector(
                 out Component dedicated);
@@ -9281,6 +9429,13 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(countBefore));
             Assert.That(GetField<object>(pending, "authoritativeRequest"),
                 Is.SameAs(request));
+            Assert.That(selected.Cast<Component>().Select(option =>
+                (string)option.GetType().GetProperty("AuthoritativeToken")
+                    .GetValue(option)), Is.EqualTo(tokensBefore));
+            Assert.That(GetField<object>(pending, "authoritativeConfirm"),
+                Is.SameAs(confirm));
+            Assert.That(GetField<object>(pending, "authoritativeCancel"),
+                Is.SameAs(cancel));
             Assert.That(pending.GetType().GetProperty("CurrentViewerKey")
                 .GetValue(pending), Is.Null);
             Assert.That(pending.gameObject.activeSelf, Is.True);
@@ -9828,6 +9983,64 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
             Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
                 Is.EqualTo(phaseBefore));
+        }
+
+        [TestCase("recovery", false)]
+        [TestCase("recovery", true)]
+        [TestCase("new-match", false)]
+        [TestCase("new-match", true)]
+        [TestCase("disable", false)]
+        [TestCase("disable", true)]
+        public void PresenterLifecycleClosesPhaseConfirmationAndOldYes(
+            string lifecycle, bool collapsed)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject canvas = Track(new GameObject("phase-lifecycle-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+            Component manager = Track(new GameObject("phase-lifecycle-manager"))
+                .AddComponent(managerType);
+            SetField(manager, "inputCommandAdapter", adapter);
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
+            GameObject phaseObject = new GameObject("phase-lifecycle-section");
+            phaseObject.transform.SetParent(canvas.transform, false);
+            Component section = phaseObject.AddComponent(phaseType);
+            phaseType.GetMethod("OnNextPhaseClicked", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(section, null);
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
+            if (collapsed)
+                panel.Collapse();
+
+            switch (lifecycle)
+            {
+                case "recovery":
+                    fixture.Presenter.BeginRecovery();
+                    break;
+                case "new-match":
+                    typeof(UABattlePresenter).GetMethod("ResetForNewMatch",
+                        BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(fixture.Presenter, null);
+                    break;
+                case "disable":
+                    fixture.Presenter.enabled = false;
+                    break;
+            }
+
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(panel.IsOpen, Is.False);
+            Assert.That(panel.OperationId, Is.Null);
+            Assert.That(GetField<Action>(dialog, "onYes"), Is.Null);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
         }
 
         [Test]

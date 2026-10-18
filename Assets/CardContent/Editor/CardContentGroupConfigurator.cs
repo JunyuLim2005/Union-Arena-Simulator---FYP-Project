@@ -107,6 +107,12 @@ namespace FYP.CardContent.Editor
                 }
             }
 
+            AddressableAssetGroup legacyUapr = settings.FindGroup("cards-uapr");
+            if (legacyUapr != null && legacyUapr.entries.Count == 0)
+            {
+                settings.RemoveGroup(legacyUapr);
+            }
+
             ConfigureDataEntry(settings, dataGuid);
             AssetDatabase.SaveAssets();
         }
@@ -186,7 +192,7 @@ namespace FYP.CardContent.Editor
                     assetPath,
                     guid,
                     address,
-                    CardContentNaming.GetPrefix(assetPath)));
+                    CardContentNaming.GetGroupKey(assetPath)));
             }
 
             ValidateJsonAddresses(jsonPath, new HashSet<string>(

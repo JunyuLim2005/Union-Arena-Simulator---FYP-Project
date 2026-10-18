@@ -34,6 +34,27 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(() => CardContentNaming.GetPrefix(file), Throws.TypeOf<ArgumentException>());
         }
 
+        [TestCase("UA44BT_EVA-1-001C.png", "UA44BT")]
+        [TestCase("UAPR_EVA-1-010C.png", "UAPR-EVA")]
+        [TestCase("UAPR_EVA-P-001.png", "UAPR-EVA")]
+        [TestCase("UAPR_IMS_AP04.png", "UAPR-IMS")]
+        [TestCase("UAPR_2026-AP01.png", "UAPR-2026")]
+        [TestCase("UAPR_MMM.png", "UAPR-MMM")]
+        public void GetGroupKey_PartitionsOnlyUaprByWork(string fileName, string expected)
+        {
+            Assert.That(CardContentNaming.GetGroupKey(fileName), Is.EqualTo(expected));
+        }
+
+        [TestCase("UAPR_.png")]
+        [TestCase("UAPR_-1-001.png")]
+        [TestCase("UAPR_作品-1-001.png")]
+        public void GetGroupKey_RejectsInvalidUaprWorkCode(string fileName)
+        {
+            Assert.That(
+                () => CardContentNaming.GetGroupKey(fileName),
+                Throws.TypeOf<ArgumentException>());
+        }
+
         [Test]
         public void GetAddress_PreservesExistingJsonContract()
         {
@@ -86,8 +107,14 @@ namespace FYP.CardContent.Tests.EditMode
             WritePng(SourceRoot + "/UA44BT_EVA-1-001C.png");
             WritePng(SourceRoot + "/UA44BT_EVA-1-002C.png");
             WritePng(SourceRoot + "/UAPR_EVA-1-001.png");
+            WritePng(SourceRoot + "/UAPR_EVA-P-001.png");
+            WritePng(SourceRoot + "/UAPR_IMS_AP04.png");
             string json =
-                "{\"cards\":[{\"ImageUrl\":\"images/UA44BT_EVA-1-001C\"},{\"ImageUrl\":\"images/UAPR_EVA-1-001\"}]}";
+                "{\"cards\":[" +
+                "{\"ImageUrl\":\"images/UA44BT_EVA-1-001C\"}," +
+                "{\"ImageUrl\":\"images/UAPR_EVA-1-001\"}," +
+                "{\"ImageUrl\":\"images/UAPR_EVA-P-001\"}," +
+                "{\"ImageUrl\":\"images/UAPR_IMS_AP04\"}]}";
             File.WriteAllText(JsonPath, json);
             File.WriteAllText(DataPath, json);
             AssetDatabase.Refresh();
@@ -124,7 +151,7 @@ namespace FYP.CardContent.Tests.EditMode
                 .ToArray();
             Dictionary<string, byte[]> secondSerializedAssets = SnapshotSerializedAssets();
 
-            Assert.That(firstGroups, Has.Length.EqualTo(2));
+            Assert.That(firstGroups, Has.Length.EqualTo(3));
             Assert.That(secondGroups, Has.Length.EqualTo(firstGroups.Length));
             Assert.That(secondGroups.Sum(group => group.entries.Count), Is.EqualTo(firstEntryCount));
             Assert.That(settings.GetLabels(), Has.Count.EqualTo(firstLabelCount));
@@ -133,13 +160,54 @@ namespace FYP.CardContent.Tests.EditMode
             {
                 "images/UA44BT_EVA-1-001C",
                 "images/UA44BT_EVA-1-002C",
-                "images/UAPR_EVA-1-001"
+                "images/UAPR_EVA-1-001",
+                "images/UAPR_EVA-P-001",
+                "images/UAPR_IMS_AP04"
             }));
             Assert.That(secondSerializedAssets.Keys, Is.EquivalentTo(firstSerializedAssets.Keys));
             foreach (string path in firstSerializedAssets.Keys)
             {
                 Assert.That(secondSerializedAssets[path], Is.EqualTo(firstSerializedAssets[path]), path);
             }
+        }
+
+        [Test]
+        public void Configure_SplitsUaprByWorkAndRetiresOnlyManagedLegacyGroup()
+        {
+            AddressableAssetGroup legacy = settings.CreateGroup(
+                "cards-uapr",
+                false,
+                false,
+                false,
+                null,
+                typeof(BundledAssetGroupSchema));
+            AddressableAssetGroup unrelated = settings.CreateGroup(
+                "user-cards-uapr",
+                false,
+                false,
+                false,
+                null,
+                typeof(BundledAssetGroupSchema));
+
+            Configure();
+
+            Assert.That(settings.FindGroup(legacy.Name), Is.Null);
+            Assert.That(settings.FindGroup(unrelated.Name), Is.SameAs(unrelated));
+            Assert.That(
+                settings.FindAssetEntry(
+                    AssetDatabase.AssetPathToGUID(SourceRoot + "/UAPR_EVA-1-001.png"))
+                    .parentGroup.Name,
+                Is.EqualTo("cards-uapr-eva"));
+            Assert.That(
+                settings.FindAssetEntry(
+                    AssetDatabase.AssetPathToGUID(SourceRoot + "/UAPR_EVA-P-001.png"))
+                    .parentGroup.Name,
+                Is.EqualTo("cards-uapr-eva"));
+            Assert.That(
+                settings.FindAssetEntry(
+                    AssetDatabase.AssetPathToGUID(SourceRoot + "/UAPR_IMS_AP04.png"))
+                    .parentGroup.Name,
+                Is.EqualTo("cards-uapr-ims"));
         }
 
         [Test]

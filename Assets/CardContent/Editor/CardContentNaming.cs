@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 
 namespace FYP.CardContent.Editor
 {
@@ -24,6 +25,33 @@ namespace FYP.CardContent.Editor
             }
 
             return name.Substring(0, split).ToUpperInvariant();
+        }
+
+        public static string GetGroupKey(string fileName)
+        {
+            string prefix = GetPrefix(fileName);
+            if (!string.Equals(prefix, "UAPR", StringComparison.Ordinal))
+            {
+                return prefix;
+            }
+
+            string stem = Path.GetFileNameWithoutExtension(fileName);
+            const string marker = "UAPR_";
+            string remainder = stem.Substring(marker.Length);
+            int separator = remainder.IndexOfAny(new[] { '-', '_' });
+            string work = separator < 0
+                ? remainder
+                : remainder.Substring(0, separator);
+            if (string.IsNullOrEmpty(work) || work.Any(character =>
+                    !((character >= 'A' && character <= 'Z') ||
+                      (character >= 'a' && character <= 'z') ||
+                      (character >= '0' && character <= '9'))))
+            {
+                throw new ArgumentException(
+                    $"Invalid UAPR work code: {fileName}", nameof(fileName));
+            }
+
+            return "UAPR-" + work.ToUpperInvariant();
         }
 
         public static string GetAddress(string assetPath)

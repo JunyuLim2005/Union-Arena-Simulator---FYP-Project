@@ -291,6 +291,35 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StageBundleAsync_CancelledInitial200RetainsPrefixAndNextCallResumes()
+        {
+            using (var server = new LoopbackHttpServer())
+            using (var backend = Backend())
+            using (var cancellation = new CancellationTokenSource())
+            {
+                server.AddRange("/bundle", bundleBytes, slow: true);
+                CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
+                Assert.That(File.Exists(PartPath(record)), Is.False);
+                var progress = new ProgressRecorder();
+                Task<CardContentBackendResult> interrupted = backend.StageBundleAsync(record, progress, cancellation.Token);
+                yield return WaitUntil(() => progress.Values.Any(value => value.DownloadedBytes > 0));
+                cancellation.Cancel();
+                yield return Await(interrupted);
+
+                Assert.That(interrupted.Result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
+                Assert.That(File.ReadAllBytes(PartPath(record)), Is.EqualTo(bundleBytes.Take(32)));
+                server.AddRange("/bundle", bundleBytes);
+                Task<CardContentBackendResult> resumed = backend.StageBundleAsync(record, null, CancellationToken.None);
+                yield return Await(resumed);
+
+                Assert.That(resumed.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
+                Assert.That(server.RangeHeaders, Is.EqualTo(new[] { null, "bytes=32-" }));
+                Assert.That(backend.IsBundleCached(record), Is.True);
+                Assert.That(File.Exists(PartPath(record)), Is.False);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StageBundleAsync_Cancelled206RetainsNewBytes()
         {
             using (var server = new LoopbackHttpServer())
@@ -590,12 +619,13 @@ namespace FYP.CardContent.Tests.PlayMode
                         return;
                     }
 
-                    if (response.SupportsRange && range != null)
+                    if (response.SupportsRange && (range != null || response.Slow))
                     {
-                        int offset = int.Parse(range.Substring(6).TrimEnd('-'));
+                        int offset = range == null ? 0 : int.Parse(range.Substring(6).TrimEnd('-'));
                         byte[] body = response.Body.Skip(offset).ToArray();
-                        string headers = "HTTP/1.1 206 Partial Content\r\nContent-Length: " + body.Length +
-                            "\r\nContent-Range: bytes " + offset + "-" + (response.Body.Length - 1) + "/" + response.Body.Length +
+                        string headers = (range == null ? "HTTP/1.1 200 OK" : "HTTP/1.1 206 Partial Content") +
+                            "\r\nContent-Length: " + body.Length +
+                            (range == null ? "" : "\r\nContent-Range: bytes " + offset + "-" + (response.Body.Length - 1) + "/" + response.Body.Length) +
                             "\r\nConnection: close\r\n\r\n";
                         byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
                         await stream.WriteAsync(headerBytes, 0, headerBytes.Length).ConfigureAwait(false);

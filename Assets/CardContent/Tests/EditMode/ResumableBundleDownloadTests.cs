@@ -114,14 +114,37 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes.Take(5)));
         }
 
-        [TestCase(0, true)]
-        [TestCase(0, false)]
-        [TestCase(3, true)]
-        [TestCase(3, false)]
-        public void Interrupted_response_without_valid_206_truncates_to_original_length(int originalLength, bool cancelled)
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task Interrupted_initial_200_retains_prefix_and_next_call_resumes_to_validated_bundle(bool cancelled)
+        {
+            Assert.That(File.Exists(Part), Is.False);
+            BundleRangeRequest interrupted = Appending(0, 200, null, bytes.Take(3).ToArray(),
+                cancelled, cancelled ? null : "connection closed");
+            if (cancelled) Assert.CatchAsync<OperationCanceledException>(async () => await Download(interrupted));
+            else
+            {
+                BundleDownloadException exception = Assert.ThrowsAsync<BundleDownloadException>(async () => await Download(interrupted));
+                Assert.That(exception.Status, Is.EqualTo(CardContentBackendStatus.NetworkFailure));
+            }
+            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes.Take(3)));
+
+            Assert.That(await Download(Appending(3, 206, "bytes 3-7/8", bytes.Skip(3).ToArray())), Is.EqualTo(Part));
+            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes));
+        }
+
+        [TestCase(0, 0, true)]
+        [TestCase(0, 0, false)]
+        [TestCase(0, 503, true)]
+        [TestCase(0, 503, false)]
+        [TestCase(3, 200, true)]
+        [TestCase(3, 200, false)]
+        [TestCase(3, 206, true)]
+        [TestCase(3, 206, false)]
+        public void Interrupted_response_without_trusted_prefix_truncates_to_original_length(int originalLength, long status, bool cancelled)
         {
             Prefix(originalLength);
-            BundleRangeRequest request = Appending(originalLength, 200, null, new byte[] { 9, 9 }, cancelled, "connection closed");
+            BundleRangeRequest request = Appending(originalLength, status, null, new byte[] { 9, 9 }, cancelled, "connection closed");
             if (cancelled) Assert.CatchAsync<OperationCanceledException>(async () => await Download(request));
             else Assert.ThrowsAsync<BundleDownloadException>(async () => await Download(request));
             Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes.Take(originalLength)));

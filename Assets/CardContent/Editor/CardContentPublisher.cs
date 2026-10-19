@@ -209,7 +209,6 @@ namespace FYP.CardContent.Editor
             string stateBuildRoot = Path.Combine(stagingRoot, "state-" + platform);
             settings.ContentStateBuildPath = stateBuildRoot;
             AssetDatabase.SaveAssets();
-            string playerVersion = settings.PlayerBuildVersion;
             AddressablesPlayerBuildResult result = BuildAddressablesContent(
                 settings,
                 previousManifest,
@@ -224,7 +223,7 @@ namespace FYP.CardContent.Editor
                 ContentUpdateScript.BuildContentUpdate);
             if (result == null || !string.IsNullOrEmpty(result.Error))
                 throw new InvalidOperationException("Addressables content build failed for " + platform + ": " + (result == null ? "no result" : result.Error));
-            string remoteCatalogJsonPath = RequireRemoteCatalogJsonPath(settings, playerVersion);
+            string remoteCatalogJsonPath = RequireRemoteCatalogJsonPath(settings, result);
 
             string releaseBaseUrl = ReleaseBaseUrl(tag);
             CardContentManifestBundleInput[] bundles = result.AssetBundleBuildResults
@@ -294,15 +293,32 @@ namespace FYP.CardContent.Editor
 
         private static string RequireRemoteCatalogJsonPath(
             AddressableAssetSettings settings,
-            string playerVersion)
+            AddressablesPlayerBuildResult result)
         {
             string remoteBuildRoot = settings.RemoteCatalogBuildPath.GetValue(settings);
             if (string.IsNullOrWhiteSpace(remoteBuildRoot))
                 throw new InvalidOperationException("Addressables remote catalog build path is empty.");
+            if (result?.FileRegistry == null)
+                throw new InvalidOperationException("Addressables did not report a file registry for the JSON remote catalog.");
 
-            string expectedPath = Path.Combine(
-                remoteBuildRoot,
-                "catalog_" + playerVersion + ".json");
+            // Content updates use the baseline's player version; only this build's registry
+            // identifies its output without selecting a stale catalog from another version.
+            string fullRoot = Path.GetFullPath(remoteBuildRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string[] catalogs = result.FileRegistry.GetFilePaths()
+                .Select(Path.GetFullPath)
+                .Where(path => Path.GetFileName(path).StartsWith("catalog_", StringComparison.Ordinal) &&
+                    string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(Path.GetDirectoryName(path)
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        fullRoot, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (catalogs.Length != 1)
+                throw new InvalidOperationException(
+                    "Addressables must register exactly one JSON remote catalog for this build in " +
+                    remoteBuildRoot + "; found " + catalogs.Length + ".");
+            string expectedPath = catalogs[0];
             if (!File.Exists(expectedPath))
                 throw new InvalidOperationException(
                     "Addressables did not produce the required JSON remote catalog: " + expectedPath);

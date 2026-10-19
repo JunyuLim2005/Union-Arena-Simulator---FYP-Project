@@ -706,7 +706,9 @@ valid prefix            -> Range offset, HTTP 206, matching Content-Range
 Range request gets 200  -> discard appended full response, retry once at 0
 complete valid part     -> no request
 cancelled valid 206     -> retain bytes received after the original offset
-connection failure      -> retain appended bytes only with valid 206 range
+interrupted initial 200 -> retain prefix from offset 0; next call resumes via 206
+connection failure      -> retain valid 206 append or observed offset-0 HTTP 200 prefix
+unknown/non-200 status  -> truncate to original length without a valid 206 range
 invalid Content-Range   -> delete contaminated part and fail
 oversized part          -> delete and fail integrity
 wrong final size/hash   -> delete and fail integrity
@@ -764,10 +766,13 @@ Path.Combine(stagingRoot,
 Before appending, record the original length. For offset requests, accept only
 `206` with `Content-Range: bytes <offset>-<end>/<SizeBytes>`. A `200` response
 at nonzero offset deletes the contaminated part and retries once at offset zero.
-On cancellation or transport error, retain newly written bytes only when the
-observed `206` range is valid; otherwise truncate to the original length. On a
-successful response, require exact final size and SHA-256. Delete invalid parts
-before returning an integrity exception.
+On cancellation or transport error, retain newly written bytes when the
+observed `206` range is valid, or when the request began at offset zero and
+HTTP `200` was observed: that body is a prefix starting at byte zero. Otherwise
+truncate to the original length, including unknown statuses and a nonzero
+Range request answered with `200`. On a successful response, require exact
+final size and SHA-256. Delete invalid parts before returning an integrity
+exception.
 
 - [ ] **Step 4: Implement the UnityWebRequest transport**
 

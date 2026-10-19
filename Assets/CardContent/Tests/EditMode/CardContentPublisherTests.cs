@@ -466,40 +466,117 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
+        public void BuildAddressablesContent_UpdateCatalogUsesBaselineVersionFromCurrentBuildInsteadOfCurrentPlayerVersion()
+        {
+            AddressableAssetSettings settings = CreateRemoteCatalogSettings(out string remoteBuildRoot);
+            settings.OverridePlayerVersion = "current-player";
+            string baselineRoot = Path.Combine(TempRoot, "baseline");
+            Directory.CreateDirectory(baselineRoot);
+            string statePath = Path.Combine(baselineRoot, "addressables-content-state-windows.bin");
+            using (var stream = File.Create(statePath))
+                new System.Runtime.Serialization.Formatters.Binary.BinaryFormatter().Serialize(
+                    stream, new AddressablesContentState { playerVersion = "baseline-player" });
+            File.WriteAllText(Path.Combine(remoteBuildRoot, "catalog_current-player.json"), "stale current version");
+            File.WriteAllText(Path.Combine(remoteBuildRoot, "catalog_another-old-player.json"), "stale other version");
+            var previous = new CardContentManifest { SchemaVersion = 2, Platform = "WindowsPlayer" };
+            Func<AddressableAssetSettings, AddressablesPlayerBuildResult> full = _ =>
+                throw new AssertionException("An update must not run a full build.");
+            Func<AddressableAssetSettings, string, AddressablesPlayerBuildResult> update = (_, selectedState) =>
+            {
+                Assert.That(selectedState, Is.EqualTo(statePath));
+                AddressablesContentState state = ContentUpdateScript.LoadContentState(selectedState);
+                Assert.That(state.playerVersion, Is.Not.EqualTo(settings.PlayerBuildVersion));
+                string output = Path.Combine(remoteBuildRoot, "catalog_" + state.playerVersion + ".json");
+                File.WriteAllText(output, "current update catalog");
+                var built = new AddressablesPlayerBuildResult { IsUpdateContentBuild = true, FileRegistry = new FileRegistry() };
+                built.FileRegistry.AddFile(output);
+                return built;
+            };
+            MethodInfo selectBuild = typeof(CardContentPublisher).GetMethod(
+                "BuildAddressablesContent", BindingFlags.NonPublic | BindingFlags.Static);
+            var result = (AddressablesPlayerBuildResult)selectBuild.Invoke(
+                null, new object[] { settings, previous, baselineRoot, "WindowsPlayer", full, update });
+
+            string catalog = RequireCatalog(settings, result);
+
+            Assert.That(Path.GetFullPath(catalog), Is.EqualTo(Path.Combine(remoteBuildRoot, "catalog_baseline-player.json")));
+            Assert.That(File.ReadAllText(catalog), Is.EqualTo("current update catalog"));
+        }
+
+        [TestCase("missing-registry")]
+        [TestCase("unregistered")]
+        [TestCase("binary")]
+        [TestCase("missing-file")]
+        [TestCase("outside-root")]
+        [TestCase("local-catalog")]
+        [TestCase("ambiguous")]
+        public void RequireRemoteCatalogJsonPath_RejectsOutputNotProvenByThisBuild(string invalidOutput)
+        {
+            AddressableAssetSettings settings = CreateRemoteCatalogSettings(out string remoteBuildRoot);
+            string stalePath = Path.Combine(remoteBuildRoot, "catalog_0.1.0.json");
+            File.WriteAllText(stalePath, "stale catalog must not be selected");
+            var result = new AddressablesPlayerBuildResult { FileRegistry = new FileRegistry() };
+            if (invalidOutput == "missing-registry") result.FileRegistry = null;
+            else if (invalidOutput != "unregistered")
+            {
+                string candidate = invalidOutput == "binary" ? Path.ChangeExtension(stalePath, ".bin")
+                    : invalidOutput == "outside-root" ? Path.GetFullPath(Path.Combine(TempRoot, "catalog_outside.json"))
+                    : invalidOutput == "local-catalog" ? Path.Combine(remoteBuildRoot, "catalog.json")
+                    : Path.Combine(remoteBuildRoot, "catalog_baseline-player.json");
+                if (invalidOutput != "missing-file") File.WriteAllText(candidate, "candidate");
+                result.FileRegistry.AddFile(candidate);
+                if (invalidOutput == "ambiguous") result.FileRegistry.AddFile(stalePath);
+            }
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => RequireCatalog(settings, result));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Does.Contain("JSON remote catalog"));
+        }
+
+        [Test]
         public void RequireRemoteCatalogJsonPath_RejectsBinaryFallbackAndReturnsExpectedJson()
         {
-            Directory.CreateDirectory(TempRoot);
-            AddressableAssetSettings settings =
-                AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
-            string remoteBuildRoot = Path.GetFullPath(Path.Combine(TempRoot, "ServerData"));
-            Directory.CreateDirectory(remoteBuildRoot);
-            settings.profileSettings.SetValue(
-                settings.activeProfileId,
-                AddressableAssetSettings.kRemoteBuildPath,
-                remoteBuildRoot);
-            settings.RemoteCatalogBuildPath = new ProfileValueReference();
-            settings.RemoteCatalogBuildPath.SetVariableByName(
-                settings,
-                AddressableAssetSettings.kRemoteBuildPath);
+            AddressableAssetSettings settings = CreateRemoteCatalogSettings(out string remoteBuildRoot);
             string binaryPath = Path.Combine(remoteBuildRoot, "catalog_0.1.0.bin");
             string expectedJsonPath = Path.Combine(remoteBuildRoot, "catalog_0.1.0.json");
             File.WriteAllText(binaryPath, "binary fallback must not be accepted");
-            MethodInfo requireCatalog = typeof(CardContentPublisher).GetMethod(
-                "RequireRemoteCatalogJsonPath",
-                BindingFlags.NonPublic | BindingFlags.Static);
+            var result = new AddressablesPlayerBuildResult { FileRegistry = new FileRegistry() };
+            result.FileRegistry.AddFile(binaryPath);
 
-            Assert.That(requireCatalog, Is.Not.Null);
             TargetInvocationException missingJson = Assert.Throws<TargetInvocationException>(
-                () => requireCatalog.Invoke(null, new object[] { settings, "0.1.0" }));
+                () => RequireCatalog(settings, result));
             Assert.That(missingJson.InnerException, Is.TypeOf<InvalidOperationException>());
-            Assert.That(missingJson.InnerException.Message, Does.Contain(expectedJsonPath));
+            Assert.That(missingJson.InnerException.Message, Does.Contain("JSON remote catalog"));
 
             File.WriteAllText(expectedJsonPath, "{}");
-            string resolvedPath = (string)requireCatalog.Invoke(
-                null,
-                new object[] { settings, "0.1.0" });
+            result.FileRegistry.AddFile(expectedJsonPath);
+            string resolvedPath = RequireCatalog(settings, result);
 
             Assert.That(Path.GetFullPath(resolvedPath), Is.EqualTo(Path.GetFullPath(expectedJsonPath)));
+        }
+
+        private static AddressableAssetSettings CreateRemoteCatalogSettings(out string remoteBuildRoot)
+        {
+            Directory.CreateDirectory(TempRoot);
+            AddressableAssetSettings settings = AddressableAssetSettings.Create(TempRoot, "Settings", false, true);
+            settings.OverridePlayerVersion = "0.1.0";
+            remoteBuildRoot = Path.GetFullPath(Path.Combine(TempRoot, "ServerData"));
+            Directory.CreateDirectory(remoteBuildRoot);
+            settings.profileSettings.SetValue(
+                settings.activeProfileId, AddressableAssetSettings.kRemoteBuildPath, remoteBuildRoot);
+            settings.RemoteCatalogBuildPath = new ProfileValueReference();
+            settings.RemoteCatalogBuildPath.SetVariableByName(settings, AddressableAssetSettings.kRemoteBuildPath);
+            return settings;
+        }
+
+        private static string RequireCatalog(AddressableAssetSettings settings, AddressablesPlayerBuildResult result)
+        {
+            MethodInfo requireCatalog = typeof(CardContentPublisher).GetMethod(
+                "RequireRemoteCatalogJsonPath", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(requireCatalog, Is.Not.Null);
+            return (string)requireCatalog.Invoke(null, new object[] { settings, result });
         }
 
         [Test]

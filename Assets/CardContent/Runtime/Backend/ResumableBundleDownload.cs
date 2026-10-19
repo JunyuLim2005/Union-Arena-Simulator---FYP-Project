@@ -76,7 +76,8 @@ namespace FYP.CardContent
                 if (response.Cancelled || cancellationToken.IsCancellationRequested || !string.IsNullOrEmpty(response.Error) ||
                     (response.StatusCode != 200 && response.StatusCode != 206))
                 {
-                    if (!validRange) Truncate(path, originalLength);
+                    if (!validRange && !(originalLength == 0 && response.StatusCode == 200))
+                        Truncate(path, originalLength);
                     if (response.Cancelled || cancellationToken.IsCancellationRequested)
                         throw new OperationCanceledException(cancellationToken);
                     throw new BundleDownloadException(CardContentBackendStatus.NetworkFailure,

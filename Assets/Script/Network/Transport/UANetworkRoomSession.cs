@@ -907,9 +907,9 @@ namespace FYP.UA.Networking
                 !deckAccepted[0] || !deckAccepted[1] ||
                 !ready[0] || !ready[1] || !remoteConnectionId.HasValue)
                 return;
+            SetPhase(UARoomPhase.InMatch);
             if (!hostStateInitialized)
             {
-                SetPhase(UARoomPhase.InMatch);
                 try
                 {
                     hostStateInitialized = coordinator.InitializeHostState(
@@ -921,6 +921,7 @@ namespace FYP.UA.Networking
                 }
                 if (!hostStateInitialized)
                 {
+                    SetPhase(UARoomPhase.WaitingForReady);
                     Fail("Cannot create the host match", false);
                     return;
                 }
@@ -928,6 +929,7 @@ namespace FYP.UA.Networking
             if (!transport.SendRoomMessage(remoteConnectionId.Value,
                     UARoomMessage.Start(0)))
             {
+                SetPhase(UARoomPhase.WaitingForReady);
                 Fail("Failed to send start signal — both players remain in room", false);
                 return;
             }
@@ -936,6 +938,7 @@ namespace FYP.UA.Networking
                 transport.SendRoomMessage(remoteConnectionId.Value,
                     UARoomMessage.Error(1,
                         "Host scene failed to start — both players remain in room"));
+                SetPhase(UARoomPhase.WaitingForReady);
                 Fail("Host scene failed to start — both players remain in room", false);
                 return;
             }

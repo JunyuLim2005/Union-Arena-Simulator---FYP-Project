@@ -715,11 +715,13 @@ namespace FYP.UA.Networking.Tests
             Assert.That(starts, Is.Zero);
             Assert.That(transport.SceneLoads, Is.Empty);
             Assert.That(room.Status, Does.Contain("send"));
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
 
             transport.RoomSendSucceeds = true;
             room.SetReady();
             Assert.That(starts, Is.EqualTo(1));
             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
         }
 
         [Test]
@@ -743,11 +745,37 @@ namespace FYP.UA.Networking.Tests
             Assert.That(starts, Is.Zero);
             Assert.That(room.Status, Does.Contain("scene"));
             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
 
             transport.SceneLoadSucceeds = true;
             room.SetReady();
             Assert.That(starts, Is.EqualTo(1));
             Assert.That(transport.SceneLoads, Has.Count.EqualTo(2));
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
+        }
+
+        [Test]
+        public void StateCreationFailureRestoresWaitingPhaseAndAllowsRetry()
+        {
+            var transport = new FakeRoomTransport();
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            int attempts = 0;
+            using var room = new UANetworkRoomSession(transport, deck, ids => deck,
+                (host, client) => ++attempts == 1 ? null :
+                    MatchSetupEngine.Create("retry-state", host, client, 1414),
+                () => new UAReconnectService());
+            room.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            room.SetReady();
+
+            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+            Assert.That(room.Status, Does.Contain("Cannot create"));
+            room.SetReady();
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
         }
 
         [Test]

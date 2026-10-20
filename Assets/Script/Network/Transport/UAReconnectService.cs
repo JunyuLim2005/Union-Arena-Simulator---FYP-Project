@@ -78,8 +78,18 @@ namespace FYP.UA.Networking
             byte[] tokenBytes = new byte[TokenBytes];
             RandomNumberGenerator.Fill(tokenBytes);
             string token = ToLowerHex(tokenBytes);
-            records[player.Value] = new TokenRecord(player,
-                Hash(tokenBytes), ttl);
+            byte[] verificationHash = Hash(tokenBytes);
+            if (records.TryGetValue(player.Value, out TokenRecord record))
+            {
+                record.PreviousVerificationHash = record.VerificationHash;
+                record.VerificationHash = verificationHash;
+                if (!record.Active)
+                    record.Ttl = ttl;
+                ttl = record.Ttl;
+            }
+            else
+                records[player.Value] = new TokenRecord(player,
+                    verificationHash, ttl);
             CryptographicOperations.ZeroMemory(tokenBytes);
             return new ReconnectGrant(player, token, ttl);
         }
@@ -103,8 +113,12 @@ namespace FYP.UA.Networking
             {
                 foreach (TokenRecord record in records.Values)
                 {
-                    if (!CryptographicOperations.FixedTimeEquals(
-                            presentedHash, record.VerificationHash))
+                    bool matchesCurrent = CryptographicOperations.FixedTimeEquals(
+                        presentedHash, record.VerificationHash);
+                    bool matchesPrevious = record.PreviousVerificationHash != null &&
+                        CryptographicOperations.FixedTimeEquals(presentedHash,
+                            record.PreviousVerificationHash);
+                    if (!matchesCurrent && !matchesPrevious)
                         continue;
                     if (record.Player.Value != 1 || !record.Active ||
                         clock.UtcNow > record.ExpiresAt)
@@ -189,6 +203,7 @@ namespace FYP.UA.Networking
 
             internal PlayerId Player;
             internal byte[] VerificationHash;
+            internal byte[] PreviousVerificationHash;
             internal TimeSpan Ttl;
             internal bool Active;
             internal DateTimeOffset ExpiresAt;

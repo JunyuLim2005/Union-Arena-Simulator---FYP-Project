@@ -540,6 +540,7 @@ namespace FYP.UA.Networking
         private UANetworkCoordinator coordinator;
         private EvaRedDeckDefinition remoteDeck;
         private bool hostStateInitialized;
+        private bool reconnectGrantRefreshed;
         private ulong? remoteConnectionId;
         private bool disposed;
         private bool started;
@@ -742,6 +743,8 @@ namespace FYP.UA.Networking
                     transport.DisconnectClient(connectionId);
                     return;
                 }
+                if (!remoteConnectionId.HasValue)
+                    reconnectGrantRefreshed = false;
                 remoteConnectionId = connectionId;
                 SetPhase(UARoomPhase.ValidatingDecks);
                 SetStatus("Opponent connected — validating deck", true);
@@ -769,6 +772,7 @@ namespace FYP.UA.Networking
             if (role == RoomRole.Host && remoteConnectionId == connectionId)
             {
                 remoteConnectionId = null;
+                reconnectGrantRefreshed = false;
                 deckAccepted[1] = false;
                 ready[1] = false;
                 SetPhase(UARoomPhase.WaitingForPlayer);
@@ -838,7 +842,11 @@ namespace FYP.UA.Networking
                         return;
                     }
                     deckAccepted[1] = true;
-                    coordinator.RefreshReconnectGrant(sender);
+                    if (!reconnectGrantRefreshed)
+                    {
+                        reconnectGrantRefreshed = true;
+                        coordinator.RefreshReconnectGrant(sender);
+                    }
                     SetPhase(UARoomPhase.WaitingForReady);
                     transport.SendRoomMessage(sender,
                         UARoomMessage.Validation(1, true));

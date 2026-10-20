@@ -69,6 +69,11 @@ namespace FYP.UA.Networking.Tests
                 message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2));
             Assert.That(transport.ReconnectMessages[0].Token,
                 Is.Not.EqualTo(transport.ReconnectMessages[1].Token));
+            transport.ReceiveRoom(9, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            Assert.That(transport.ReconnectMessages.Count(message =>
+                message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2),
+                "Repeated accepted Deck messages must not evict the first grant.");
         }
 
         [Test]

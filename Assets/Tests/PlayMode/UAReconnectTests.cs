@@ -48,6 +48,55 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void LostRefreshKeepsPreviousGrantUntilOriginalDeadlineAndConsumesBoth()
+        {
+            var clock = new FakeClock();
+            var service = new UAReconnectService(clock);
+            ReconnectGrant original = service.Issue(new PlayerId(1),
+                TimeSpan.FromSeconds(30));
+            ReconnectGrant refreshed = service.Issue(new PlayerId(1),
+                TimeSpan.FromSeconds(30));
+            ReconnectGrant otherSeat = service.Issue(new PlayerId(0),
+                TimeSpan.FromSeconds(30));
+            service.Activate(new PlayerId(1));
+            service.Activate(new PlayerId(0));
+            clock.Advance(TimeSpan.FromSeconds(30));
+
+            Assert.That(service.TryRebind(otherSeat.Token, 8).Accepted, Is.False);
+            ReconnectResult result = service.TryRebind(original.Token, 8);
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Player, Is.EqualTo(new PlayerId(1)));
+            Assert.That(service.TryRebind(original.Token, 9).Accepted, Is.False);
+            Assert.That(service.TryRebind(refreshed.Token, 9).Accepted, Is.False);
+            service.Activate(new PlayerId(1));
+            Assert.That(service.TryRebind(refreshed.Token, 9).Accepted, Is.False,
+                "Consuming the old token must revoke its refreshed sibling.");
+            Assert.That(service.TryRebind(result.NextGrant.Token, 9).Accepted,
+                Is.True);
+        }
+
+        [Test]
+        public void RefreshWindowRetainsOnlyLatestTwoHashesWithoutExtendingGrace()
+        {
+            var clock = new FakeClock();
+            var service = new UAReconnectService(clock);
+            ReconnectGrant oldest = service.Issue(new PlayerId(1),
+                TimeSpan.FromSeconds(30));
+            service.Activate(new PlayerId(1));
+            clock.Advance(TimeSpan.FromSeconds(20));
+            ReconnectGrant previous = service.Issue(new PlayerId(1),
+                TimeSpan.FromSeconds(30));
+            ReconnectGrant current = service.Issue(new PlayerId(1),
+                TimeSpan.FromSeconds(30));
+
+            Assert.That(service.TryRebind(oldest.Token, 8).Accepted, Is.False);
+            clock.Advance(TimeSpan.FromSeconds(10) + TimeSpan.FromTicks(1));
+            Assert.That(service.IsExpired(new PlayerId(1)), Is.True);
+            Assert.That(service.TryRebind(previous.Token, 8).Accepted, Is.False);
+            Assert.That(service.TryRebind(current.Token, 8).Accepted, Is.False);
+        }
+
+        [Test]
         public void GraceStartsAtDisconnectAndIncludesExactThirtySecondBoundary()
         {
             var clock = new FakeClock();

@@ -1,0 +1,460 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using FYP.UA.MatchCore;
+using NUnit.Framework;
+using UnityEngine.TestTools;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UAOnlineSessionTests
+    {
+        private static readonly UAOnlineCompatibility Compatibility =
+            new UAOnlineCompatibility("1", 1, "rules", "cards");
+
+        [Test]
+        public async Task InitializeAndRefreshExposeOnlyCompatibleJoinableRooms()
+        {
+            var platform = new FakeOnlinePlatform();
+            platform.Rooms.Add(Room("oldest", createdSeconds: 1));
+            platform.Rooms.Add(Room("newest", createdSeconds: 2));
+            platform.Rooms.Add(Room("full", playerCount: 2));
+            platform.Rooms.Add(Room("closed", status: UAOnlineRoomStatus.Closing));
+            platform.Rooms.Add(Room("wrong", compatibility:
+                new UAOnlineCompatibility("2", 1, "rules", "cards")));
+            using var online = Create(platform);
+            await online.InitializeAsync("  玩家-1234  ");
+            await online.RefreshRoomsAsync();
+            Assert.That(platform.InitializedEnvironment,
+                Is.EqualTo(UAOnlineSession.EnvironmentName));
+            Assert.That(online.DisplayName, Is.EqualTo("玩家-1234"));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            Assert.That(online.Rooms.Select(room => room.Id),
+                Is.EqualTo(new[] { "newest", "oldest" }));
+        }
+
+        [UnityTest]
+        public IEnumerator RefreshSkipsWhileBusyAndWithinRefreshInterval()
+        {
+            return Run(async () =>
+            {
+            var platform = new FakeOnlinePlatform { PauseCreate = true };
+            using var online = Create(platform);
+            await online.InitializeAsync("Host");
+            await online.RefreshRoomsAsync();
+            await online.RefreshRoomsAsync();
+            Assert.That(platform.QueryCalls, Is.EqualTo(1));
+            Task create = online.CreateRoomAsync("Room", ValidDeck());
+            await online.RefreshRoomsAsync();
+            Assert.That(platform.QueryCalls, Is.EqualTo(1));
+            platform.ReleaseCreate();
+            await create;
+            await online.RefreshRoomsAsync();
+            Assert.That(platform.QueryCalls, Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public async Task CreateAttachesHostWithoutCallingLanStart()
+        {
+            var platform = new FakeOnlinePlatform();
+            var room = new FakeBootstrapSession();
+            using var online = Create(platform, _ => room);
+            await online.InitializeAsync("Host");
+            await online.CreateRoomAsync("  EVA Room  ", ValidDeck());
+            Assert.That(platform.CreatedName, Is.EqualTo("EVA Room"));
+            Assert.That(room.AttachHostCalls, Is.EqualTo(1));
+            Assert.That(room.StartHostCalls, Is.Zero);
+            Assert.That(online.RoomSession, Is.SameAs(room));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+        }
+
+        [Test]
+        public async Task JoinRevalidatesAndCleansPartialMembershipOnAttachFailure()
+        {
+            var platform = new FakeOnlinePlatform();
+            platform.Rooms.Add(Room("room"));
+            var room = new FakeBootstrapSession { AttachClientResult = false };
+            using var online = Create(platform, _ => room);
+            await online.InitializeAsync("Client");
+            UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                () => online.JoinRoomAsync("room", ValidDeck()));
+            Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+            Assert.That(error.Message, Is.EqualTo("无法连接房主"));
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(room.Disposed, Is.True);
+            Assert.That(online.RoomSession, Is.Null);
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
+        [TestCase(UAOnlineRoomStatus.Closing, 1, "1", UAOnlineErrorCode.RoomClosed)]
+        [TestCase(UAOnlineRoomStatus.WaitingForPlayer, 2, "1", UAOnlineErrorCode.RoomFull)]
+        [TestCase(UAOnlineRoomStatus.WaitingForPlayer, 1, "2", UAOnlineErrorCode.IncompatibleVersion)]
+        public async Task JoinRevalidatesMembershipBeforeAttach(
+            UAOnlineRoomStatus status, int players, string build,
+            UAOnlineErrorCode expected)
+        {
+            var platform = new FakeOnlinePlatform
+            {
+                JoinResult = new UAOnlineMembership(Room("room", players,
+                    status: status, compatibility: new UAOnlineCompatibility(
+                        build, 1, "rules", "cards")), false)
+            };
+            var room = new FakeBootstrapSession();
+            using var online = Create(platform, _ => room);
+            await online.InitializeAsync("Client");
+            UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                () => online.JoinRoomAsync("room", ValidDeck()));
+            Assert.That(error.Code, Is.EqualTo(expected));
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(room.AttachClientCalls, Is.Zero);
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
+        [UnityTest]
+        public IEnumerator MembershipOperationsSerializeAndLeaveIsIdempotent()
+        {
+            return Run(async () =>
+            {
+            var platform = new FakeOnlinePlatform { PauseCreate = true };
+            using var online = Create(platform);
+            await online.InitializeAsync("Host");
+            Task create = online.CreateRoomAsync("Room", ValidDeck());
+            Assert.ThrowsAsync<InvalidOperationException>(() =>
+                online.JoinRoomAsync("other", ValidDeck()));
+            platform.ReleaseCreate();
+            await create;
+            await Task.WhenAll(online.LeaveAsync(), online.LeaveAsync());
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator TimedOutCreateCleansMembershipAndReturnsToBrowsing()
+        {
+            return Run(async () =>
+            {
+            var platform = new FakeOnlinePlatform { NeverCompleteCreate = true };
+            using var online = Create(platform,
+                operationTimeout: TimeSpan.FromMilliseconds(20));
+            await online.InitializeAsync("Host");
+            UAOnlineException error = null;
+            try { await online.CreateRoomAsync("Room", ValidDeck()); }
+            catch (UAOnlineException caught) { error = caught; }
+            Assert.That(error, Is.Not.Null);
+            Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout));
+            Assert.That(error.Message, Is.EqualTo("连接超时"));
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [Test]
+        public async Task HostPhaseUpdatesStatusAndLockButClientDoesNot()
+        {
+            var hostPlatform = new FakeOnlinePlatform();
+            var hostRoom = new FakeBootstrapSession();
+            using (var host = Create(hostPlatform, _ => hostRoom))
+            {
+                await host.InitializeAsync("Host");
+                await host.CreateRoomAsync("Room", ValidDeck());
+                hostRoom.RaisePhase(UARoomPhase.WaitingForPlayer);
+                hostRoom.RaisePhase(UARoomPhase.ValidatingDecks);
+                hostRoom.RaisePhase(UARoomPhase.WaitingForReady);
+                hostRoom.RaisePhase(UARoomPhase.InMatch);
+                await hostPlatform.WaitForUpdatesAsync(4);
+                Assert.That(hostPlatform.Updates, Is.EqualTo(new[]
+                {
+                    (UAOnlineRoomStatus.WaitingForPlayer, false),
+                    (UAOnlineRoomStatus.ValidatingDecks, true),
+                    (UAOnlineRoomStatus.WaitingForReady, true),
+                    (UAOnlineRoomStatus.InMatch, true)
+                }));
+                await host.LeaveAsync();
+                hostRoom.RaisePhase(UARoomPhase.InMatch);
+                Assert.That(hostPlatform.Updates.Count, Is.EqualTo(4));
+            }
+
+            var clientPlatform = new FakeOnlinePlatform();
+            var clientRoom = new FakeBootstrapSession();
+            using var client = Create(clientPlatform, _ => clientRoom);
+            await client.InitializeAsync("Client");
+            await client.JoinRoomAsync("room", ValidDeck());
+            clientRoom.RaisePhase(UARoomPhase.InMatch);
+            Assert.That(clientPlatform.Updates, Is.Empty);
+        }
+
+        [Test]
+        public async Task PlayerNamesAreCopiedAndClearedOnLeave()
+        {
+            var platform = new FakeOnlinePlatform();
+            using var online = Create(platform);
+            await online.InitializeAsync("Host");
+            await online.CreateRoomAsync("Room", ValidDeck());
+            var source = new List<string> { "Host", "Client" };
+            platform.RaiseNames(source);
+            source[0] = "Changed";
+            Assert.That(online.PlayerNames, Is.EqualTo(new[] { "Host", "Client" }));
+            Assert.Throws<NotSupportedException>(() =>
+                ((IList<string>)online.PlayerNames)[0] = "Changed");
+            await online.LeaveAsync();
+            Assert.That(online.PlayerNames, Is.Empty);
+            platform.RaiseNames(new[] { "Late" });
+            Assert.That(online.PlayerNames, Is.Empty);
+        }
+
+        [Test]
+        public async Task ReconnectUsesStoredRoomAndAttachesClient()
+        {
+            var platform = new FakeOnlinePlatform();
+            var rooms = new List<FakeBootstrapSession>();
+            using var online = Create(platform, _ =>
+            {
+                var room = new FakeBootstrapSession();
+                rooms.Add(room);
+                return room;
+            });
+            await online.InitializeAsync("Client");
+            await online.JoinRoomAsync("room", ValidDeck());
+            Assert.That(online.TryBeginReconnect(), Is.True);
+            Assert.That(online.TryBeginReconnect(), Is.False);
+            await online.ReconnectAsync();
+            Assert.That(platform.ReconnectedId, Is.EqualTo("room"));
+            Assert.That(rooms[0].Disposed, Is.True);
+            Assert.That(rooms[1].AttachClientCalls, Is.EqualTo(1));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+        }
+
+        [Test]
+        public async Task ReconnectAcceptsAnExistingLockedMatch()
+        {
+            var platform = new FakeOnlinePlatform
+            {
+                ReconnectResult = new UAOnlineMembership(Room("room", 2,
+                    status: UAOnlineRoomStatus.InMatch), false)
+            };
+            using var online = Create(platform);
+            await online.InitializeAsync("Client");
+            await online.JoinRoomAsync("room", ValidDeck());
+            Assert.That(online.TryBeginReconnect(), Is.True);
+            await online.ReconnectAsync();
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+            Assert.That(platform.LeaveCalls, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator DisposeDuringPendingCreateCleansMembership()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseCreate = true };
+                var room = new FakeBootstrapSession();
+                var online = Create(platform, _ => room);
+                await online.InitializeAsync("Host");
+                Task create = online.CreateRoomAsync("Room", ValidDeck());
+                online.Dispose();
+                online.Dispose();
+                platform.ReleaseCreate();
+                try { await create; }
+                catch (UAOnlineException) { }
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                Assert.That(room.AttachHostCalls, Is.Zero);
+            });
+        }
+
+        [TestCase(UAOnlineErrorCode.InitializationFailed, "无法初始化线上服务")]
+        [TestCase(UAOnlineErrorCode.SignInFailed, "匿名登入失败")]
+        [TestCase(UAOnlineErrorCode.QueryFailed, "无法取得房间列表")]
+        [TestCase(UAOnlineErrorCode.RoomClosed, "房间已经关闭")]
+        [TestCase(UAOnlineErrorCode.RoomFull, "房间已经满员")]
+        [TestCase(UAOnlineErrorCode.IncompatibleVersion, "游戏或卡牌资料版本不相容")]
+        [TestCase(UAOnlineErrorCode.RelayFailed, "无法建立 Relay")]
+        [TestCase(UAOnlineErrorCode.ConnectionFailed, "无法连接房主")]
+        [TestCase(UAOnlineErrorCode.Timeout, "连接超时")]
+        [TestCase(UAOnlineErrorCode.HostLeft, "房主已断线，对局已结束")]
+        [TestCase(UAOnlineErrorCode.ServiceUnavailable, "线上服务暂时不可用")]
+        [TestCase(UAOnlineErrorCode.InvalidInput, "名称或牌组无效")]
+        public async Task PlatformErrorsRaiseStableChineseMessages(
+            UAOnlineErrorCode code, string expected)
+        {
+            var platform = new FakeOnlinePlatform();
+            using var online = Create(platform);
+            await online.InitializeAsync("Host");
+            platform.QueryError = new UAOnlineException(
+                code, "SDK message");
+            UAOnlineErrorCode raised = default;
+            string message = null;
+            online.ErrorRaised += (code, value) =>
+            {
+                raised = code;
+                message = value;
+            };
+            UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                () => online.RefreshRoomsAsync());
+            Assert.That(error.Message, Is.EqualTo(expected));
+            Assert.That(raised, Is.EqualTo(error.Code));
+            Assert.That(message, Is.EqualTo(error.Message));
+        }
+
+        private static UAOnlineSession Create(FakeOnlinePlatform platform,
+            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> factory = null,
+            TimeSpan? operationTimeout = null)
+        {
+            return new UAOnlineSession(platform, Compatibility,
+                factory ?? (_ => new FakeBootstrapSession()),
+                operationTimeout ?? UAOnlineSession.MembershipTimeout,
+                UAOnlineSession.LeaveTimeout);
+        }
+
+        private static IEnumerator Run(Func<Task> action)
+        {
+            Task task = action();
+            while (!task.IsCompleted)
+                yield return null;
+            task.GetAwaiter().GetResult();
+        }
+
+        private static EvaRedDeckDefinition ValidDeck() =>
+            new EvaRedDeckDefinition(new[] { "card" },
+                new Dictionary<string, CardDefinition>(), "hash");
+
+        private static UAOnlineRoomInfo Room(string id, int playerCount = 1,
+            UAOnlineRoomStatus status = UAOnlineRoomStatus.WaitingForPlayer,
+            UAOnlineCompatibility compatibility = null, int createdSeconds = 0) =>
+            new UAOnlineRoomInfo(id, "Room", "Host", playerCount, 2,
+                status, "asia", compatibility ?? Compatibility,
+                DateTimeOffset.UnixEpoch.AddSeconds(createdSeconds));
+
+        private sealed class FakeOnlinePlatform : IUAOnlinePlatform
+        {
+            private readonly TaskCompletionSource<bool> createGate =
+                new TaskCompletionSource<bool>();
+            public readonly List<UAOnlineRoomInfo> Rooms = new List<UAOnlineRoomInfo>();
+            public readonly List<(UAOnlineRoomStatus, bool)> Updates =
+                new List<(UAOnlineRoomStatus, bool)>();
+            public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+            public bool HasActiveSession { get; private set; }
+            public bool IsHost { get; private set; }
+            public string ActiveSessionId { get; private set; }
+            public bool PauseCreate;
+            public bool NeverCompleteCreate;
+            public int QueryCalls;
+            public int LeaveCalls;
+            public string CreatedName;
+            public string ReconnectedId;
+            public string InitializedEnvironment;
+            public Exception QueryError;
+            public UAOnlineMembership JoinResult;
+            public UAOnlineMembership ReconnectResult;
+
+            public Task InitializeAsync(string environmentName, string displayName,
+                CancellationToken token)
+            {
+                InitializedEnvironment = environmentName;
+                return Task.CompletedTask;
+            }
+
+            public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
+                UAOnlineCompatibility compatibility, CancellationToken token)
+            {
+                QueryCalls++;
+                if (QueryError != null)
+                    throw QueryError;
+                return Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(Rooms.ToArray());
+            }
+
+            public async Task<UAOnlineMembership> CreateRoomAsync(string roomName,
+                string displayName, UAOnlineCompatibility compatibility,
+                CancellationToken token)
+            {
+                CreatedName = roomName;
+                HasActiveSession = true;
+                IsHost = true;
+                ActiveSessionId = "created";
+                if (NeverCompleteCreate)
+                    await Task.Delay(Timeout.Infinite, token);
+                if (PauseCreate)
+                    await createGate.Task;
+                return new UAOnlineMembership(Room("created"), true);
+            }
+
+            public Task<UAOnlineMembership> JoinRoomAsync(string roomId,
+                string displayName, UAOnlineCompatibility compatibility,
+                CancellationToken token)
+            {
+                HasActiveSession = true;
+                IsHost = false;
+                ActiveSessionId = roomId;
+                return Task.FromResult(JoinResult ??
+                    new UAOnlineMembership(Room(roomId), false));
+            }
+
+            public Task<UAOnlineMembership> ReconnectAsync(string roomId,
+                CancellationToken token)
+            {
+                ReconnectedId = roomId;
+                HasActiveSession = true;
+                IsHost = false;
+                return Task.FromResult(ReconnectResult ??
+                    new UAOnlineMembership(Room(roomId), false));
+            }
+
+            public Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+                bool isLocked, CancellationToken token)
+            {
+                Updates.Add((status, isLocked));
+                return Task.CompletedTask;
+            }
+
+            public Task LeaveAsync(CancellationToken token)
+            {
+                LeaveCalls++;
+                HasActiveSession = false;
+                ActiveSessionId = null;
+                return Task.CompletedTask;
+            }
+
+            public void ReleaseCreate() => createGate.TrySetResult(true);
+            public void RaiseNames(IReadOnlyList<string> names) =>
+                ActivePlayerNamesChanged?.Invoke(names);
+            public async Task WaitForUpdatesAsync(int count)
+            {
+                for (int attempt = 0; attempt < 100 && Updates.Count < count;
+                    attempt++)
+                    await Task.Delay(10);
+                Assert.That(Updates.Count, Is.EqualTo(count));
+            }
+        }
+
+        private sealed class FakeBootstrapSession : IUANetworkBootstrapSession
+        {
+            public bool IsConnected => true;
+            public bool CanReady => true;
+            public string Status => string.Empty;
+            public UARoomPhase Phase { get; private set; }
+            public event Action<UARoomPhase> PhaseChanged;
+            public event Action<string> StatusChanged { add { } remove { } }
+            public event Action MatchStarting { add { } remove { } }
+            public bool AttachClientResult = true;
+            public int AttachHostCalls;
+            public int AttachClientCalls;
+            public int StartHostCalls;
+            public bool Disposed;
+            public bool StartHost(ushort port) { StartHostCalls++; return true; }
+            public bool StartClient(string address, ushort port) => true;
+            public bool AttachHost() { AttachHostCalls++; return true; }
+            public bool AttachClient() { AttachClientCalls++; return AttachClientResult; }
+            public bool SetReady() => true;
+            public void RaisePhase(UARoomPhase phase)
+            {
+                Phase = phase;
+                PhaseChanged?.Invoke(phase);
+            }
+            public void Dispose() { Disposed = true; }
+        }
+    }
+}

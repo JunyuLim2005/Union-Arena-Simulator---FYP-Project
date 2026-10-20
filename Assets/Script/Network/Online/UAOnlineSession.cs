@@ -1,0 +1,456 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using FYP.UA.MatchCore;
+
+[assembly: InternalsVisibleTo("FYP.UA.Networking.Tests")]
+
+namespace FYP.UA.Networking
+{
+    public sealed class UAOnlineSession : IDisposable
+    {
+        public const string EnvironmentName = "development";
+        public static readonly TimeSpan MembershipTimeout =
+            TimeSpan.FromSeconds(15);
+        public static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(10);
+        public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+
+        private readonly IUAOnlinePlatform platform;
+        private readonly UAOnlineCompatibility compatibility;
+        private readonly Func<EvaRedDeckDefinition, IUANetworkBootstrapSession>
+            roomFactory;
+        private readonly TimeSpan membershipTimeout;
+        private readonly TimeSpan leaveTimeout;
+        private readonly SemaphoreSlim operationGate = new SemaphoreSlim(1, 1);
+        private readonly object leaveLock = new object();
+        private IUANetworkBootstrapSession roomSession;
+        private IReadOnlyList<UAOnlineRoomInfo> rooms =
+            Array.Empty<UAOnlineRoomInfo>();
+        private IReadOnlyList<string> playerNames = Array.Empty<string>();
+        private Task leaveTask;
+        private DateTimeOffset lastRefresh = DateTimeOffset.MinValue;
+        private string activeRoomId;
+        private EvaRedDeckDefinition activeDeck;
+        private bool disposed;
+
+        public UAOnlineSession(IUAOnlinePlatform platform,
+            UAOnlineCompatibility compatibility,
+            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory)
+            : this(platform, compatibility, roomFactory, MembershipTimeout,
+                LeaveTimeout) { }
+
+        internal UAOnlineSession(IUAOnlinePlatform platform,
+            UAOnlineCompatibility compatibility,
+            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
+            TimeSpan membershipTimeout, TimeSpan leaveTimeout)
+        {
+            this.platform = platform ?? throw new ArgumentNullException(nameof(platform));
+            this.compatibility = compatibility ??
+                throw new ArgumentNullException(nameof(compatibility));
+            this.roomFactory = roomFactory ??
+                throw new ArgumentNullException(nameof(roomFactory));
+            this.membershipTimeout = membershipTimeout;
+            this.leaveTimeout = leaveTimeout;
+            platform.ActivePlayerNamesChanged += HandlePlayerNamesChanged;
+        }
+
+        public UAOnlineSessionState State { get; private set; }
+        public IReadOnlyList<UAOnlineRoomInfo> Rooms => rooms;
+        public IReadOnlyList<string> PlayerNames => playerNames;
+        public IUANetworkBootstrapSession RoomSession => roomSession;
+        public string DisplayName { get; private set; }
+        public event Action<UAOnlineSessionState> StateChanged;
+        public event Action<IReadOnlyList<UAOnlineRoomInfo>> RoomsChanged;
+        public event Action<IReadOnlyList<string>> PlayerNamesChanged;
+        public event Action<UAOnlineErrorCode, string> ErrorRaised;
+
+        public async Task InitializeAsync(string displayName,
+            CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            if (State != UAOnlineSessionState.Uninitialized)
+                throw new InvalidOperationException("Already initialized.");
+            if (!UAOnlineInput.TryNormalizeName(displayName, 20,
+                out string normalized))
+                throw Fail(UAOnlineErrorCode.InvalidInput);
+            SetState(UAOnlineSessionState.Initializing);
+            try
+            {
+                await WithTimeoutAsync(ct => platform.InitializeAsync(
+                    EnvironmentName, normalized, ct), membershipTimeout, token);
+                DisplayName = normalized;
+                SetState(UAOnlineSessionState.Browsing);
+            }
+            catch (Exception error)
+            {
+                SetState(UAOnlineSessionState.Uninitialized);
+                throw Translate(error, UAOnlineErrorCode.InitializationFailed,
+                    token);
+            }
+        }
+
+        public async Task RefreshRoomsAsync(CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            if (State != UAOnlineSessionState.Browsing ||
+                DateTimeOffset.UtcNow - lastRefresh < RefreshInterval ||
+                !operationGate.Wait(0))
+                return;
+            try
+            {
+                IReadOnlyList<UAOnlineRoomInfo> queried = await WithTimeoutAsync(
+                    ct => platform.QueryRoomsAsync(compatibility, ct),
+                    membershipTimeout, token);
+                rooms = new ReadOnlyCollection<UAOnlineRoomInfo>(
+                    (queried ?? Array.Empty<UAOnlineRoomInfo>())
+                    .Where(room => room != null && room.CanJoin(compatibility))
+                    .OrderByDescending(room => room.Created).ToArray());
+                lastRefresh = DateTimeOffset.UtcNow;
+                RoomsChanged?.Invoke(rooms);
+            }
+            catch (Exception error)
+            {
+                throw Translate(error, UAOnlineErrorCode.QueryFailed, token);
+            }
+            finally
+            {
+                operationGate.Release();
+            }
+        }
+
+        public Task CreateRoomAsync(string roomName, EvaRedDeckDefinition deck,
+            CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            if (!UAOnlineInput.TryNormalizeName(roomName, 32,
+                out string normalized) || deck == null)
+                throw Fail(UAOnlineErrorCode.InvalidInput);
+            return EnterRoomAsync(UAOnlineSessionState.Creating, deck,
+                ct => platform.CreateRoomAsync(normalized, DisplayName,
+                    compatibility, ct), true, token);
+        }
+
+        public Task JoinRoomAsync(string roomId, EvaRedDeckDefinition deck,
+            CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            if (string.IsNullOrWhiteSpace(roomId) || deck == null)
+                throw Fail(UAOnlineErrorCode.InvalidInput);
+            return EnterRoomAsync(UAOnlineSessionState.Joining, deck,
+                ct => platform.JoinRoomAsync(roomId.Trim(), DisplayName,
+                    compatibility, ct), false, token);
+        }
+
+        public Task ReconnectAsync(CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            if (State != UAOnlineSessionState.Reconnecting ||
+                string.IsNullOrEmpty(activeRoomId) || activeDeck == null)
+                throw new InvalidOperationException("No room to reconnect.");
+            return EnterRoomAsync(UAOnlineSessionState.Reconnecting, activeDeck,
+                ct => platform.ReconnectAsync(activeRoomId, ct), false, token);
+        }
+
+        public bool TryBeginReconnect()
+        {
+            ThrowIfDisposed();
+            if (State != UAOnlineSessionState.InRoom || platform.IsHost ||
+                string.IsNullOrEmpty(activeRoomId))
+                return false;
+            SetState(UAOnlineSessionState.Reconnecting);
+            return true;
+        }
+
+        public Task LeaveAsync(CancellationToken token = default)
+        {
+            ThrowIfDisposed();
+            lock (leaveLock)
+            {
+                if (leaveTask != null && !leaveTask.IsCompleted)
+                    return leaveTask;
+                if (State == UAOnlineSessionState.Uninitialized ||
+                    State == UAOnlineSessionState.Browsing)
+                    return Task.CompletedTask;
+                leaveTask = LeaveCoreAsync(token);
+                return leaveTask;
+            }
+        }
+
+        private async Task LeaveCoreAsync(CancellationToken token)
+        {
+            await operationGate.WaitAsync(token);
+            try
+            {
+                SetState(UAOnlineSessionState.Leaving);
+                await CleanupWithTimeoutAsync();
+                SetState(UAOnlineSessionState.Browsing);
+            }
+            catch (Exception error)
+            {
+                SetState(UAOnlineSessionState.Browsing);
+                throw Translate(error, UAOnlineErrorCode.ServiceUnavailable,
+                    token);
+            }
+            finally
+            {
+                operationGate.Release();
+            }
+        }
+
+        private async Task EnterRoomAsync(UAOnlineSessionState entering,
+            EvaRedDeckDefinition deck,
+            Func<CancellationToken, Task<UAOnlineMembership>> acquire,
+            bool host, CancellationToken token)
+        {
+            if (!operationGate.Wait(0))
+                throw new InvalidOperationException("Membership operation in progress.");
+            try
+            {
+                if (State != UAOnlineSessionState.Browsing &&
+                    !(entering == UAOnlineSessionState.Reconnecting &&
+                        State == UAOnlineSessionState.Reconnecting))
+                    throw new InvalidOperationException("Cannot enter a room now.");
+                SetState(entering);
+                if (entering == UAOnlineSessionState.Reconnecting)
+                    ReleaseRoomSession();
+                try
+                {
+                    UAOnlineMembership membership = await WithTimeoutAsync(
+                        acquire, membershipTimeout, token);
+                    ThrowIfDisposed();
+                    if (membership?.Room == null)
+                        throw new UAOnlineException(
+                            UAOnlineErrorCode.ConnectionFailed, string.Empty);
+                    if (entering == UAOnlineSessionState.Joining &&
+                        !membership.Room.CanJoin(compatibility))
+                        throw new UAOnlineException(JoinError(membership.Room),
+                            string.Empty);
+                    roomSession = roomFactory(deck) ?? throw new InvalidOperationException(
+                        "Room factory returned null.");
+                    bool attached = host ? roomSession.AttachHost() :
+                        roomSession.AttachClient();
+                    if (!attached)
+                        throw new UAOnlineException(host ?
+                            UAOnlineErrorCode.RelayFailed :
+                            UAOnlineErrorCode.ConnectionFailed, string.Empty);
+                    roomSession.PhaseChanged += HandleRoomPhaseChanged;
+                    activeRoomId = membership.Room.Id;
+                    activeDeck = deck;
+                    SetState(UAOnlineSessionState.InRoom);
+                    if (host)
+                        HandleRoomPhaseChanged(roomSession.Phase);
+                }
+                catch (Exception error)
+                {
+                    try { await CleanupWithTimeoutAsync(); }
+                    catch { /* Preserve the operation error. */ }
+                    SetState(UAOnlineSessionState.Browsing);
+                    throw Translate(error, host ? UAOnlineErrorCode.RelayFailed :
+                        UAOnlineErrorCode.ConnectionFailed, token);
+                }
+            }
+            finally
+            {
+                operationGate.Release();
+            }
+        }
+
+        private UAOnlineErrorCode JoinError(UAOnlineRoomInfo room)
+        {
+            if (room.Compatibility == null ||
+                !room.Compatibility.IsCompatibleWith(compatibility))
+                return UAOnlineErrorCode.IncompatibleVersion;
+            if (room.PlayerCount >= room.MaxPlayers)
+                return UAOnlineErrorCode.RoomFull;
+            return UAOnlineErrorCode.RoomClosed;
+        }
+
+        private async Task CleanupWithTimeoutAsync()
+        {
+            using var timeout = new CancellationTokenSource();
+            timeout.CancelAfter(leaveTimeout);
+            try
+            {
+                await CleanupAsync(timeout.Token);
+            }
+            catch (OperationCanceledException error) when (timeout.IsCancellationRequested)
+            {
+                throw new UAOnlineException(UAOnlineErrorCode.Timeout,
+                    Message(UAOnlineErrorCode.Timeout), error);
+            }
+        }
+
+        private async Task CleanupAsync(CancellationToken token)
+        {
+            ReleaseRoomSession();
+            try
+            {
+                if (platform.HasActiveSession)
+                    await platform.LeaveAsync(token);
+            }
+            finally
+            {
+                activeRoomId = null;
+                activeDeck = null;
+                SetPlayerNames(Array.Empty<string>());
+            }
+        }
+
+        private void ReleaseRoomSession()
+        {
+            IUANetworkBootstrapSession room = roomSession;
+            roomSession = null;
+            if (room == null)
+                return;
+            room.PhaseChanged -= HandleRoomPhaseChanged;
+            room.Dispose();
+        }
+
+        private void HandleRoomPhaseChanged(UARoomPhase phase)
+        {
+            if (State != UAOnlineSessionState.InRoom || !platform.IsHost)
+                return;
+            UAOnlineRoomStatus status;
+            switch (phase)
+            {
+                case UARoomPhase.WaitingForPlayer:
+                    status = UAOnlineRoomStatus.WaitingForPlayer;
+                    break;
+                case UARoomPhase.ValidatingDecks:
+                    status = UAOnlineRoomStatus.ValidatingDecks;
+                    break;
+                case UARoomPhase.WaitingForReady:
+                    status = UAOnlineRoomStatus.WaitingForReady;
+                    break;
+                case UARoomPhase.InMatch:
+                    status = UAOnlineRoomStatus.InMatch;
+                    break;
+                default:
+                    return;
+            }
+            _ = UpdateHostPhaseAsync(status);
+        }
+
+        private async Task UpdateHostPhaseAsync(UAOnlineRoomStatus status)
+        {
+            try
+            {
+                await WithTimeoutAsync(ct => platform.UpdateHostRoomAsync(status,
+                    status != UAOnlineRoomStatus.WaitingForPlayer, ct),
+                    membershipTimeout, CancellationToken.None);
+            }
+            catch (Exception error)
+            {
+                Translate(error, UAOnlineErrorCode.ServiceUnavailable,
+                    CancellationToken.None);
+            }
+        }
+
+        private void HandlePlayerNamesChanged(IReadOnlyList<string> names)
+        {
+            if (State == UAOnlineSessionState.Creating ||
+                State == UAOnlineSessionState.Joining ||
+                State == UAOnlineSessionState.InRoom ||
+                State == UAOnlineSessionState.Reconnecting)
+                SetPlayerNames(names ?? Array.Empty<string>());
+        }
+
+        private void SetPlayerNames(IReadOnlyList<string> names)
+        {
+            playerNames = new ReadOnlyCollection<string>(names.ToArray());
+            PlayerNamesChanged?.Invoke(playerNames);
+        }
+
+        private void SetState(UAOnlineSessionState value)
+        {
+            if (State == value)
+                return;
+            State = value;
+            StateChanged?.Invoke(value);
+        }
+
+        private static async Task WithTimeoutAsync(
+            Func<CancellationToken, Task> action, TimeSpan timeout,
+            CancellationToken token)
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+            linked.CancelAfter(timeout);
+            try { await action(linked.Token); }
+            catch (OperationCanceledException error) when (!token.IsCancellationRequested &&
+                linked.IsCancellationRequested)
+            {
+                throw new UAOnlineException(UAOnlineErrorCode.Timeout,
+                    Message(UAOnlineErrorCode.Timeout), error);
+            }
+        }
+
+        private static async Task<T> WithTimeoutAsync<T>(
+            Func<CancellationToken, Task<T>> action, TimeSpan timeout,
+            CancellationToken token)
+        {
+            T result = default;
+            await WithTimeoutAsync(async ct => { result = await action(ct); },
+                timeout, token);
+            return result;
+        }
+
+        private UAOnlineException Fail(UAOnlineErrorCode code,
+            Exception inner = null)
+        {
+            string message = Message(code);
+            ErrorRaised?.Invoke(code, message);
+            return new UAOnlineException(code, message, inner);
+        }
+
+        private Exception Translate(Exception error, UAOnlineErrorCode fallback,
+            CancellationToken token)
+        {
+            if (error is OperationCanceledException && token.IsCancellationRequested)
+                return error;
+            UAOnlineErrorCode code = error is UAOnlineException online ?
+                online.Code : fallback;
+            return Fail(code, error);
+        }
+
+        private static string Message(UAOnlineErrorCode code)
+        {
+            switch (code)
+            {
+                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
+                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
+                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
+                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
+                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
+                case UAOnlineErrorCode.IncompatibleVersion:
+                    return "游戏或卡牌资料版本不相容";
+                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
+                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
+                case UAOnlineErrorCode.Timeout: return "连接超时";
+                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
+                case UAOnlineErrorCode.ServiceUnavailable:
+                    return "线上服务暂时不可用";
+                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
+                default: throw new ArgumentOutOfRangeException(nameof(code));
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (disposed)
+                throw new ObjectDisposedException(nameof(UAOnlineSession));
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            platform.ActivePlayerNamesChanged -= HandlePlayerNamesChanged;
+            ReleaseRoomSession();
+        }
+    }
+}

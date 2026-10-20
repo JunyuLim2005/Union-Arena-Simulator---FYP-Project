@@ -35,7 +35,7 @@ namespace FYP.UA.Networking
             LoadSceneMode mode);
     }
 
-    internal interface IUALanTransport : IDisposable
+    internal interface IUANetworkTransport : IDisposable
     {
         ulong ServerClientId { get; }
         bool IsHost { get; }
@@ -50,6 +50,9 @@ namespace FYP.UA.Networking
 
         bool StartHost(ushort port);
         bool StartClient(string address, ushort port);
+        bool AttachHost();
+        bool AttachClient();
+        void SetExternalReconnectHandler(Func<bool> handler);
         bool SendCommandToServer(byte[] payload);
         void SendSnapshot(ulong clientId, byte[] payload);
         void SendRejection(ulong clientId, byte[] payload);
@@ -59,7 +62,7 @@ namespace FYP.UA.Networking
         void DisconnectClient(ulong clientId);
     }
 
-    public sealed class UALanConnectionService : IUALanTransport,
+    public sealed class UALanConnectionService : IUANetworkTransport,
         IUARoomTransport
     {
         private const string CommandMessage = "fyp.ua.command.v1";
@@ -85,6 +88,8 @@ namespace FYP.UA.Networking
         private bool hooked;
         private bool disposed;
         private bool restartingClient;
+        private bool ownsNetworkLifecycle;
+        private Func<bool> externalReconnectHandler;
         private string clientAddress;
         private ushort clientPort;
         private ConnectionRole role;
@@ -146,42 +151,42 @@ namespace FYP.UA.Networking
                 restartStarter.ClientStopped += HandleClientStopped;
         }
 
-        ulong IUALanTransport.ServerClientId => NetworkManager.ServerClientId;
-        bool IUALanTransport.IsHost => role == ConnectionRole.Host;
-        bool IUALanTransport.IsClient => role == ConnectionRole.Client;
+        ulong IUANetworkTransport.ServerClientId => NetworkManager.ServerClientId;
+        bool IUANetworkTransport.IsHost => role == ConnectionRole.Host;
+        bool IUANetworkTransport.IsClient => role == ConnectionRole.Client;
 
-        event Action<ulong> IUALanTransport.ClientConnected
+        event Action<ulong> IUANetworkTransport.ClientConnected
         {
             add => clientConnected += value;
             remove => clientConnected -= value;
         }
 
-        event Action<ulong> IUALanTransport.ClientDisconnected
+        event Action<ulong> IUANetworkTransport.ClientDisconnected
         {
             add => clientDisconnected += value;
             remove => clientDisconnected -= value;
         }
 
-        event Action<ulong, byte[]> IUALanTransport.CommandReceived
+        event Action<ulong, byte[]> IUANetworkTransport.CommandReceived
         {
             add => commandReceived += value;
             remove => commandReceived -= value;
         }
 
-        event Action<ulong, byte[]> IUALanTransport.SnapshotReceived
+        event Action<ulong, byte[]> IUANetworkTransport.SnapshotReceived
         {
             add => snapshotReceived += value;
             remove => snapshotReceived -= value;
         }
 
-        event Action<ulong, byte[]> IUALanTransport.RejectionReceived
+        event Action<ulong, byte[]> IUANetworkTransport.RejectionReceived
         {
             add => rejectionReceived += value;
             remove => rejectionReceived -= value;
         }
 
         event Action<ulong, UAReconnectMessage>
-            IUALanTransport.ReconnectMessageReceived
+            IUANetworkTransport.ReconnectMessageReceived
         {
             add => reconnectMessageReceived += value;
             remove => reconnectMessageReceived -= value;
@@ -201,6 +206,7 @@ namespace FYP.UA.Networking
             if (!starter.StartHost())
                 return false;
             role = ConnectionRole.Host;
+            ownsNetworkLifecycle = true;
             if (!Hook())
             {
                 role = ConnectionRole.None;
@@ -218,6 +224,7 @@ namespace FYP.UA.Networking
             if (!starter.StartClient())
                 return false;
             role = ConnectionRole.Client;
+            ownsNetworkLifecycle = true;
             if (!Hook())
             {
                 role = ConnectionRole.None;
@@ -229,26 +236,67 @@ namespace FYP.UA.Networking
             return true;
         }
 
-        bool IUALanTransport.SendCommandToServer(byte[] payload)
+        public bool AttachHost()
+        {
+            if (disposed || networkManager == null || !networkManager.IsHost)
+                return false;
+            if (hooked && role == ConnectionRole.Host)
+                return true;
+            role = ConnectionRole.Host;
+            ownsNetworkLifecycle = false;
+            if (!Hook())
+            {
+                role = ConnectionRole.None;
+                return false;
+            }
+            foreach (ulong id in networkManager.ConnectedClientsIds)
+                OnClientConnected(id);
+            return true;
+        }
+
+        public bool AttachClient()
+        {
+            if (disposed || networkManager == null || !networkManager.IsClient)
+                return false;
+            if (hooked && role == ConnectionRole.Client)
+                return true;
+            role = ConnectionRole.Client;
+            ownsNetworkLifecycle = false;
+            if (!Hook())
+            {
+                role = ConnectionRole.None;
+                return false;
+            }
+            if (networkManager.IsConnectedClient)
+                OnClientConnected(NetworkManager.ServerClientId);
+            return true;
+        }
+
+        public void SetExternalReconnectHandler(Func<bool> handler)
+        {
+            externalReconnectHandler = handler;
+        }
+
+        bool IUANetworkTransport.SendCommandToServer(byte[] payload)
         {
             return role == ConnectionRole.Client &&
                 Send(CommandMessage, NetworkManager.ServerClientId,
                 payload);
         }
 
-        void IUALanTransport.SendSnapshot(ulong clientId, byte[] payload)
+        void IUANetworkTransport.SendSnapshot(ulong clientId, byte[] payload)
         {
             if (role == ConnectionRole.Host)
                 Send(SnapshotMessage, clientId, payload);
         }
 
-        void IUALanTransport.SendRejection(ulong clientId, byte[] payload)
+        void IUANetworkTransport.SendRejection(ulong clientId, byte[] payload)
         {
             if (role == ConnectionRole.Host)
                 Send(RejectionMessage, clientId, payload);
         }
 
-        bool IUALanTransport.SendReconnectToServer(
+        bool IUANetworkTransport.SendReconnectToServer(
             UAReconnectMessage message)
         {
             return role == ConnectionRole.Client && message != null &&
@@ -256,7 +304,7 @@ namespace FYP.UA.Networking
                 SendReconnectMessage(NetworkManager.ServerClientId, message);
         }
 
-        bool IUALanTransport.SendReconnect(ulong clientId,
+        bool IUANetworkTransport.SendReconnect(ulong clientId,
             UAReconnectMessage message)
         {
             return role == ConnectionRole.Host && message != null &&
@@ -264,8 +312,12 @@ namespace FYP.UA.Networking
                 SendReconnectMessage(clientId, message);
         }
 
-        bool IUALanTransport.RestartClient()
+        bool IUANetworkTransport.RestartClient()
         {
+            if (disposed || restartingClient || role != ConnectionRole.Client)
+                return false;
+            if (externalReconnectHandler != null)
+                return externalReconnectHandler();
             if (disposed || restartingClient ||
                 role != ConnectionRole.Client ||
                 starter is not IUAClientRestartStarter restartStarter ||
@@ -286,7 +338,7 @@ namespace FYP.UA.Networking
             }
         }
 
-        void IUALanTransport.DisconnectClient(ulong clientId)
+        void IUANetworkTransport.DisconnectClient(ulong clientId)
         {
             if (!disposed && networkManager != null &&
                 role == ConnectionRole.Host &&
@@ -348,6 +400,9 @@ namespace FYP.UA.Networking
             Unhook();
             restartingClient = false;
             role = ConnectionRole.None;
+            externalReconnectHandler = null;
+            if (ownsNetworkLifecycle && networkManager != null)
+                networkManager.Shutdown();
         }
 
         private void Unhook()

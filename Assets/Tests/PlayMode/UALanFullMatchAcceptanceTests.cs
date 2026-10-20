@@ -515,7 +515,7 @@ namespace FYP.UA.Networking.Tests
 
         private IEnumerator CompleteRoomHandshake()
         {
-            ((IUALanTransport)hostService).ClientConnected += id =>
+            ((IUANetworkTransport)hostService).ClientConnected += id =>
                 observedHostConnections.Add(id);
             Assert.That(hostRoom.StartHost(18123), Is.True);
             Assert.That(clientRoom.StartClient("127.0.0.1", 18123), Is.True);

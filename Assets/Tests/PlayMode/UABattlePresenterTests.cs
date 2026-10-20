@@ -11578,8 +11578,11 @@ namespace FYP.UA.Networking.Tests
             public void Cancel() => cancel?.Invoke();
         }
 
-        private sealed class RejectionBindingTransport : IUALanTransport
+        private sealed class RejectionBindingTransport : IUANetworkTransport
         {
+            public bool AttachHost() => IsHost;
+            public bool AttachClient() => IsClient;
+            public void SetExternalReconnectHandler(Func<bool> handler) { }
             public ulong ServerClientId => 0;
             public bool IsHost => false;
             public bool IsClient { get; private set; }

@@ -7,7 +7,7 @@ namespace FYP.UA.Networking
 {
     public sealed class UANetworkCoordinator : IDisposable
     {
-        private readonly IUALanTransport transport;
+        private readonly IUANetworkTransport transport;
         private MatchState hostState;
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
@@ -29,18 +29,18 @@ namespace FYP.UA.Networking
         public UANetworkCoordinator(
             UALanConnectionService connectionService,
             MatchState hostState)
-            : this((IUALanTransport)connectionService, hostState)
+            : this((IUANetworkTransport)connectionService, hostState)
         {
         }
 
         internal UANetworkCoordinator(
-            IUALanTransport transport,
+            IUANetworkTransport transport,
             MatchState hostState)
             : this(transport, hostState, new UAReconnectService())
         {
         }
 
-        internal UANetworkCoordinator(IUALanTransport transport,
+        internal UANetworkCoordinator(IUANetworkTransport transport,
             MatchState hostState, UAReconnectService reconnectService)
         {
             this.transport = transport ??
@@ -87,6 +87,35 @@ namespace FYP.UA.Networking
                 return false;
             hostState = state;
             return true;
+        }
+
+        public bool AttachHost()
+        {
+            if (disposed || !transport.AttachHost())
+                return false;
+            AssignHostSeat();
+            SetConnectionStatus("Host connected");
+            return true;
+        }
+
+        public bool AttachClient()
+        {
+            if (disposed)
+                return false;
+            SetConnectionStatus("Connecting to host");
+            return transport.AttachClient();
+        }
+
+        internal bool RefreshReconnectGrant(ulong connectionId)
+        {
+            if (disposed || !transport.IsHost ||
+                !seatsByConnection.TryGetValue(connectionId, out PlayerId player) ||
+                player.Value != 1)
+                return false;
+            ReconnectGrant grant = reconnectService.Issue(
+                player, TimeSpan.FromSeconds(30));
+            return transport.SendReconnect(connectionId,
+                UAReconnectMessage.Grant(grant.Token));
         }
 
         public bool StartClient(string address, ushort port)
@@ -265,6 +294,11 @@ namespace FYP.UA.Networking
             }
             if (seatsByConnection.ContainsKey(connectionId))
                 return;
+            if (connectionId == transport.ServerClientId)
+            {
+                AssignHostSeat();
+                return;
+            }
             if (!reservedSeats.Contains(1))
             {
                 var seat = new PlayerId(1);

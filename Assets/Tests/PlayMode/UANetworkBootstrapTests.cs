@@ -29,6 +29,83 @@ namespace FYP.UA.Networking.Tests
         private readonly List<GameObject> cleanup = new List<GameObject>();
 
         [Test]
+        public void AttachedHostUsesExistingNgoWithoutStartingLanAgain()
+        {
+            var transport = new FakeRoomTransport { IsHost = true };
+            using var room = CreateHostRoom(transport);
+            Assert.That(room.AttachHost(), Is.True);
+            Assert.That(room.AttachHost(), Is.True);
+            Assert.That(transport.AttachHostCalls, Is.EqualTo(1));
+            Assert.That(transport.StartHostCalls, Is.Zero);
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForPlayer));
+            Assert.That(room.Coordinator.TryGetSeat(0, out PlayerId seat), Is.True);
+            Assert.That(seat.Value, Is.Zero);
+        }
+
+        [Test]
+        public void AttachedClientSubmitsDeckWhenNgoWasAlreadyConnected()
+        {
+            var transport = new FakeRoomTransport { IsClient = true };
+            using var room = CreateClientRoom(transport);
+            Assert.That(room.AttachClient(), Is.True);
+            Assert.That(room.AttachClient(), Is.True);
+            transport.Connect(transport.ServerClientId);
+            Assert.That(transport.RoomToServer.Single().Kind,
+                Is.EqualTo(UARoomMessageKind.Deck));
+            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.ValidatingDecks));
+        }
+
+        [Test]
+        public void AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach()
+        {
+            var transport = new FakeRoomTransport { IsHost = true };
+            using var room = CreateHostRoom(transport);
+            room.AttachHost();
+            transport.Connect(9);
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            transport.ReceiveRoom(9, UARoomMessage.Deck(1,
+                UADeckIdentity.FromDeck(deck), deck.CardIds));
+            Assert.That(transport.ReconnectMessages.Count(message =>
+                message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2));
+            Assert.That(transport.ReconnectMessages[0].Token,
+                Is.Not.EqualTo(transport.ReconnectMessages[1].Token));
+        }
+
+        [Test]
+        public void AttachedHostReplaysExistingRemoteAndPhasesBeforeStateCreation()
+        {
+            var transport = new FakeRoomTransport { IsHost = true,
+                ExistingRemote = 9 };
+            EvaRedDeckDefinition deck = CreateRoomDeck();
+            UANetworkRoomSession room = null;
+            using (room = new UANetworkRoomSession(transport, deck, ids => deck,
+                (host, client) =>
+                {
+                    Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
+                    return MatchSetupEngine.Create("attached", host, client, 17);
+                }, () => new UAReconnectService()))
+            {
+                var phases = new List<UARoomPhase>();
+                room.PhaseChanged += phases.Add;
+                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.NotConnected));
+                Assert.That(room.AttachHost(), Is.True);
+                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.ValidatingDecks));
+                transport.ReceiveRoom(9, UARoomMessage.Deck(1,
+                    UADeckIdentity.FromDeck(deck), deck.CardIds));
+                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+                room.SetReady();
+                transport.ReceiveRoom(9, UARoomMessage.Ready(1));
+                room.Dispose();
+                room.Dispose();
+                Assert.That(phases, Is.EqualTo(new[] { UARoomPhase.WaitingForPlayer,
+                    UARoomPhase.ValidatingDecks, UARoomPhase.WaitingForReady,
+                    UARoomPhase.InMatch, UARoomPhase.Closed }));
+            }
+            Assert.That(UARoomMessage.Ready(1).Version,
+                Is.EqualTo(UANetworkRoomSession.RoomProtocolVersion));
+        }
+
+        [Test]
         public void DeckMessageRoundTripsExactlyFiftyCardIds()
         {
             EvaRedDeckDefinition deck = CreateRoomDeck();
@@ -1277,6 +1354,10 @@ namespace FYP.UA.Networking.Tests
 
         private sealed class FakeBootstrapSession : IUANetworkBootstrapSession
         {
+            public UARoomPhase Phase => UARoomPhase.NotConnected;
+            public event Action<UARoomPhase> PhaseChanged { add { } remove { } }
+            public bool AttachHost() => true;
+            public bool AttachClient() => true;
             public bool IsConnected { get; private set; }
             public bool CanReady { get; private set; }
             public string Status { get; private set; } = "Not connected";
@@ -1324,8 +1405,13 @@ namespace FYP.UA.Networking.Tests
         private sealed class FakeRoomTransport : IUARoomTransport
         {
             public ulong ServerClientId => 0;
-            public bool IsHost { get; private set; }
-            public bool IsClient { get; private set; }
+            public bool IsHost { get; set; }
+            public bool IsClient { get; set; }
+            public ulong? ExistingRemote { get; set; }
+            public int AttachHostCalls { get; private set; }
+            public int StartHostCalls { get; private set; }
+            public List<UAReconnectMessage> ReconnectMessages { get; } =
+                new List<UAReconnectMessage>();
             public List<UARoomMessage> RoomToServer { get; } =
                 new List<UARoomMessage>();
             public List<RoomDelivery> RoomToClients { get; } =
@@ -1347,6 +1433,7 @@ namespace FYP.UA.Networking.Tests
 
             public bool StartHost(ushort port)
             {
+                StartHostCalls++;
                 IsHost = port != 0;
                 IsClient = IsHost;
                 return IsHost;
@@ -1359,12 +1446,31 @@ namespace FYP.UA.Networking.Tests
             }
 
             public bool SendCommandToServer(byte[] payload) => true;
+            public bool AttachHost()
+            {
+                AttachHostCalls++;
+                if (!IsHost) return false;
+                Connect(ServerClientId);
+                if (ExistingRemote.HasValue) Connect(ExistingRemote.Value);
+                return true;
+            }
+            public bool AttachClient()
+            {
+                if (!IsClient) return false;
+                Connect(ServerClientId);
+                return true;
+            }
+            public void SetExternalReconnectHandler(Func<bool> handler) { }
             public void SendSnapshot(ulong clientId, byte[] payload) { }
             public void SendRejection(ulong clientId, byte[] payload) { }
             public bool SendReconnectToServer(UAReconnectMessage message) =>
                 true;
             public bool SendReconnect(ulong clientId,
-                UAReconnectMessage message) => true;
+                UAReconnectMessage message)
+            {
+                ReconnectMessages.Add(message);
+                return true;
+            }
             public bool RestartClient() => false;
             public void DisconnectClient(ulong clientId) { }
             public bool SendRoomMessageToServer(UARoomMessage message)

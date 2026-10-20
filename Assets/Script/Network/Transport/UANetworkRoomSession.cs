@@ -39,19 +39,29 @@ namespace FYP.UA.Networking
             (Version * 397) ^ StringComparer.Ordinal.GetHashCode(Sha256);
     }
 
+    public enum UARoomPhase
+    {
+        NotConnected, WaitingForPlayer, ValidatingDecks,
+        WaitingForReady, InMatch, Closed
+    }
+
     public interface IUANetworkBootstrapSession : IDisposable
     {
         bool IsConnected { get; }
         bool CanReady { get; }
         string Status { get; }
+        UARoomPhase Phase { get; }
+        event Action<UARoomPhase> PhaseChanged;
         event Action<string> StatusChanged;
         event Action MatchStarting;
         bool StartHost(ushort port);
         bool StartClient(string address, ushort port);
+        bool AttachHost();
+        bool AttachClient();
         bool SetReady();
     }
 
-    internal interface IUARoomTransport : IUALanTransport
+    internal interface IUARoomTransport : IUANetworkTransport
     {
         event Action<ulong, UARoomMessage> RoomMessageReceived;
         bool SendRoomMessageToServer(UARoomMessage message);
@@ -72,7 +82,7 @@ namespace FYP.UA.Networking
     internal sealed class UARoomMessage
     {
         [JsonProperty("version", Order = 0)]
-        public int Version { get; private set; } = 1;
+        public int Version { get; private set; } = UANetworkRoomSession.RoomProtocolVersion;
 
         [JsonProperty("kind", Order = 1)]
         public UARoomMessageKind Kind { get; private set; }
@@ -518,6 +528,7 @@ namespace FYP.UA.Networking
     public sealed class UANetworkRoomSession : IUANetworkBootstrapSession
     {
         public const string BattleSceneName = "UA Battle Zone";
+        public const int RoomProtocolVersion = 1;
 
         private readonly IUARoomTransport transport;
         private readonly EvaRedDeckDefinition localDeck;
@@ -579,6 +590,7 @@ namespace FYP.UA.Networking
             (role == RoomRole.Host && deckAccepted[0] ||
              role == RoomRole.Client && deckAccepted[1]);
         public string Status { get; private set; }
+        public UARoomPhase Phase { get; private set; }
         public UADeckIdentity LocalDeckIdentity => UADeckIdentity.FromDeck(localDeck);
         public UANetworkCoordinator Coordinator => coordinator;
         public PlayerId? LocalPlayer => role == RoomRole.Host
@@ -586,6 +598,7 @@ namespace FYP.UA.Networking
             : role == RoomRole.Client ? new PlayerId(1) : (PlayerId?)null;
 
         public event Action<string> StatusChanged;
+        public event Action<UARoomPhase> PhaseChanged;
         public event Action MatchStarting;
 
         public bool StartHost(ushort port)
@@ -605,6 +618,7 @@ namespace FYP.UA.Networking
             role = RoomRole.Host;
             IsConnected = true;
             deckAccepted[0] = true;
+            SetPhase(UARoomPhase.WaitingForPlayer);
             SetStatus("Host connected — waiting for opponent", true);
             return true;
         }
@@ -627,6 +641,41 @@ namespace FYP.UA.Networking
             role = RoomRole.Client;
             SetStatus("Connecting to host", true);
             return true;
+        }
+
+        public bool AttachHost() => Attach(RoomRole.Host);
+
+        public bool AttachClient() => Attach(RoomRole.Client);
+
+        private bool Attach(RoomRole attachedRole)
+        {
+            if (disposed)
+                return false;
+            if (role != RoomRole.None)
+                return role == attachedRole;
+            role = attachedRole;
+            if (role == RoomRole.Host)
+            {
+                IsConnected = true;
+                deckAccepted[0] = true;
+                SetPhase(UARoomPhase.WaitingForPlayer);
+                SetStatus("Host connected — waiting for opponent", true);
+            }
+            coordinator = new UANetworkCoordinator(transport, null,
+                reconnectServiceFactory());
+            coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
+            bool attached = role == RoomRole.Host
+                ? coordinator.AttachHost() : coordinator.AttachClient();
+            if (attached)
+                return true;
+            coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+            coordinator.Dispose();
+            coordinator = null;
+            role = RoomRole.None;
+            IsConnected = false;
+            deckAccepted[0] = false;
+            SetPhase(UARoomPhase.NotConnected);
+            return Fail("Cannot attach to existing network session", false);
         }
 
         public bool SetReady()
@@ -652,6 +701,7 @@ namespace FYP.UA.Networking
             if (disposed)
                 return;
             disposed = true;
+            SetPhase(UARoomPhase.Closed);
             transport.ClientConnected -= HandleConnected;
             transport.ClientDisconnected -= HandleDisconnected;
             transport.RoomMessageReceived -= HandleRoomMessage;
@@ -693,12 +743,14 @@ namespace FYP.UA.Networking
                     return;
                 }
                 remoteConnectionId = connectionId;
+                SetPhase(UARoomPhase.ValidatingDecks);
                 SetStatus("Opponent connected — validating deck", true);
                 return;
             }
             if (role != RoomRole.Client || IsConnected)
                 return;
             IsConnected = true;
+            SetPhase(UARoomPhase.ValidatingDecks);
             if (!transport.SendRoomMessageToServer(UARoomMessage.Deck(
                     1, LocalDeckIdentity, localDeck.CardIds)))
             {
@@ -719,6 +771,7 @@ namespace FYP.UA.Networking
                 remoteConnectionId = null;
                 deckAccepted[1] = false;
                 ready[1] = false;
+                SetPhase(UARoomPhase.WaitingForPlayer);
                 SetStatus("Client disconnected", true);
             }
             else if (role == RoomRole.Client)
@@ -726,6 +779,7 @@ namespace FYP.UA.Networking
                 IsConnected = false;
                 deckAccepted[1] = false;
                 ready[1] = false;
+                SetPhase(UARoomPhase.NotConnected);
                 SetStatus("Host disconnected", true);
             }
         }
@@ -784,6 +838,8 @@ namespace FYP.UA.Networking
                         return;
                     }
                     deckAccepted[1] = true;
+                    coordinator.RefreshReconnectGrant(sender);
+                    SetPhase(UARoomPhase.WaitingForReady);
                     transport.SendRoomMessage(sender,
                         UARoomMessage.Validation(1, true));
                     SetStatus("Opponent deck accepted", true);
@@ -822,6 +878,7 @@ namespace FYP.UA.Networking
                         return;
                     }
                     deckAccepted[1] = true;
+                    SetPhase(UARoomPhase.WaitingForReady);
                     SetStatus("Deck accepted — ready available", true);
                     break;
                 case UARoomMessageKind.Error:
@@ -835,6 +892,7 @@ namespace FYP.UA.Networking
                         return;
                     }
                     started = true;
+                    SetPhase(UARoomPhase.InMatch);
                     SetStatus("Host authorized match — waiting for scene synchronization", true);
                     break;
                 default:
@@ -851,6 +909,7 @@ namespace FYP.UA.Networking
                 return;
             if (!hostStateInitialized)
             {
+                SetPhase(UARoomPhase.InMatch);
                 try
                 {
                     hostStateInitialized = coordinator.InitializeHostState(
@@ -905,6 +964,14 @@ namespace FYP.UA.Networking
             Status = status;
             if (notify)
                 StatusChanged?.Invoke(status);
+        }
+
+        private void SetPhase(UARoomPhase phase)
+        {
+            if (Phase == phase)
+                return;
+            Phase = phase;
+            PhaseChanged?.Invoke(phase);
         }
 
         private static bool ValidAddress(string address)

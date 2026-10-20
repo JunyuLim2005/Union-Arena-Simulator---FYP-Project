@@ -1238,8 +1238,11 @@ namespace FYP.UA.Networking.Tests
             internal void Choose(string token) => choose?.Invoke(token);
         }
 
-        private sealed class ColorTriggerTransport : IUALanTransport
+        private sealed class ColorTriggerTransport : IUANetworkTransport
         {
+            public bool AttachHost() => IsHost;
+            public bool AttachClient() => IsClient;
+            public void SetExternalReconnectHandler(Func<bool> handler) { }
             public ulong ServerClientId => 0;
             public bool IsHost { get; private set; }
             public bool IsClient => IsHost;

@@ -1314,8 +1314,11 @@ namespace FYP.UA.Networking.Tests
             }
         }
 
-        private sealed class ReconnectTransport : IUALanTransport
+        private sealed class ReconnectTransport : IUANetworkTransport
         {
+            public bool AttachHost() => IsHost;
+            public bool AttachClient() => IsClient;
+            public void SetExternalReconnectHandler(Func<bool> handler) { }
             public ulong ServerClientId => 0;
             public bool IsHost { get; private set; }
             public bool IsClient { get; private set; }

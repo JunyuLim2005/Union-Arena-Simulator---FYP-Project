@@ -23,6 +23,68 @@ namespace FYP.UA.Networking.Tests
         private readonly List<Action> restorations = new List<Action>();
 
         [Test]
+        public void ExternalReconnectHandlerOwnsOnlineRestart()
+        {
+            var gameObject = NewObject("external-reconnect");
+            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            var starter = new FakeNetworkStarter();
+            using var service = new UALanConnectionService(manager, unityTransport,
+                starter, new RecordingNamedMessageChannel());
+            bool requested = false;
+            service.SetExternalReconnectHandler(() => requested = true);
+            using var coordinator = new UANetworkCoordinator(service, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            typeof(UALanConnectionService).GetMethod("OnClientDisconnected",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(service,
+                    new object[] { 0UL });
+            Assert.That(requested, Is.True);
+            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
+            Assert.That(coordinator.IsMatchPaused, Is.True);
+        }
+
+        [Test]
+        public void AttachRequiresExistingNgoRoleAndDoesNotStartLan()
+        {
+            var gameObject = NewObject("attach-offline");
+            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            var starter = new FakeNetworkStarter();
+            using var service = new UALanConnectionService(manager, unityTransport,
+                starter, new RecordingNamedMessageChannel());
+            Assert.That(service.AttachHost(), Is.False);
+            Assert.That(service.AttachClient(), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AttachedHostDisposalPreservesNgoAndHooksOnlyOnce()
+        {
+            var gameObject = NewObject("existing-ngo-host");
+            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
+            unityTransport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig { NetworkTransport = unityTransport,
+                EnableSceneManagement = false };
+            Assert.That(manager.StartHost(), Is.True);
+            var channel = new RecordingNamedMessageChannel();
+            using var service = new UALanConnectionService(manager, unityTransport,
+                new FakeNetworkStarter(), channel);
+            using var coordinator = new UANetworkCoordinator(service, null);
+            Assert.That(coordinator.AttachHost(), Is.True);
+            Assert.That(coordinator.AttachHost(), Is.True);
+            Assert.That(channel.RegisteredNames, Has.Count.EqualTo(5));
+            Assert.That(coordinator.TryGetSeat(0, out PlayerId host), Is.True);
+            Assert.That(host.Value, Is.Zero);
+            service.Dispose();
+            Assert.That(manager.IsListening, Is.True);
+            Assert.That(manager.ShutdownInProgress, Is.False);
+            Assert.That(channel.UnregisteredNames, Has.Count.EqualTo(5));
+            manager.Shutdown();
+            yield return null;
+        }
+
+        [Test]
         public void ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity()
         {
             MatchState state = CreateState();
@@ -340,9 +402,9 @@ namespace FYP.UA.Networking.Tests
         [Test]
         public void ResultTransportEventsCarryNgoSenderIdentity()
         {
-            EventInfo snapshot = typeof(IUALanTransport).GetEvent(
+            EventInfo snapshot = typeof(IUANetworkTransport).GetEvent(
                 "SnapshotReceived");
-            EventInfo rejection = typeof(IUALanTransport).GetEvent(
+            EventInfo rejection = typeof(IUANetworkTransport).GetEvent(
                 "RejectionReceived");
 
             Assert.That(snapshot.EventHandlerType,
@@ -417,7 +479,7 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
                 unityTransport, new FakeNetworkStarter(), channel);
-            var transport = (IUALanTransport)service;
+            var transport = (IUANetworkTransport)service;
             int commands = 0;
             int snapshots = 0;
             int rejections = 0;
@@ -456,7 +518,7 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
                 unityTransport, new FakeNetworkStarter(), channel);
-            var transport = (IUALanTransport)service;
+            var transport = (IUANetworkTransport)service;
             Assert.That(service.StartHost(8123), Is.True);
             byte[] snapshot = Enumerable.Range(0, 5139)
                 .Select(index => (byte)(index % 251)).ToArray();
@@ -480,7 +542,7 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
                 unityTransport, new FakeNetworkStarter(), channel);
-            var transport = (IUALanTransport)service;
+            var transport = (IUANetworkTransport)service;
             int commands = 0;
             int snapshots = 0;
             int rejections = 0;
@@ -516,7 +578,7 @@ namespace FYP.UA.Networking.Tests
             var hostChannel = new RecordingNamedMessageChannel();
             using var host = new UALanConnectionService(hostManager, hostUnity,
                 new FakeNetworkStarter(), hostChannel);
-            var hostTransport = (IUALanTransport)host;
+            var hostTransport = (IUANetworkTransport)host;
             var hostReceived = new List<UAReconnectMessage>();
             hostTransport.ReconnectMessageReceived += (_, message) =>
                 hostReceived.Add(message);
@@ -553,7 +615,7 @@ namespace FYP.UA.Networking.Tests
             var clientChannel = new RecordingNamedMessageChannel();
             using var client = new UALanConnectionService(clientManager,
                 clientUnity, new FakeNetworkStarter(), clientChannel);
-            var clientTransport = (IUALanTransport)client;
+            var clientTransport = (IUANetworkTransport)client;
             var clientKinds = new List<UAReconnectMessageKind>();
             clientTransport.ReconnectMessageReceived += (_, message) =>
                 clientKinds.Add(message.Kind);
@@ -628,7 +690,7 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             var service = new UALanConnectionService(manager, unityTransport,
                 starter, channel);
-            var transport = (IUALanTransport)service;
+            var transport = (IUANetworkTransport)service;
             Assert.That(service.StartClient("192.168.1.42", 9000), Is.True);
 
             Assert.That(transport.RestartClient(), Is.True);
@@ -776,6 +838,7 @@ namespace FYP.UA.Networking.Tests
             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
             RaiseConnection(clientService, true, 41);
             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+            Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
             Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
             Assert.That(clientRoom.SetReady(), Is.True);
             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
@@ -1184,8 +1247,11 @@ namespace FYP.UA.Networking.Tests
             public NetworkDelivery Delivery { get; }
         }
 
-        internal sealed class FakeLanTransport : IUALanTransport
+        internal sealed class FakeLanTransport : IUANetworkTransport
         {
+            public bool AttachHost() => IsHost;
+            public bool AttachClient() => IsClient;
+            public void SetExternalReconnectHandler(Func<bool> handler) { }
             public ulong ServerClientId => 0;
             public bool IsHost { get; private set; }
             public bool IsClient { get; private set; }

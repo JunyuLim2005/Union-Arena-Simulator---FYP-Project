@@ -760,6 +760,52 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SceneLoadFailureAfterDeliveredStartReturnsBothPlayersForRetry()
+        {
+            var hostTransport = new FakeRoomTransport { SceneLoadSucceeds = false };
+            var clientTransport = new FakeRoomTransport();
+            using var hostRoom = CreateHostRoom(hostTransport);
+            using var clientRoom = CreateClientRoom(clientTransport);
+            Assert.That(hostRoom.StartHost(7777), Is.True);
+            Assert.That(clientRoom.StartClient("127.0.0.1", 7777), Is.True);
+            hostTransport.Connect(9);
+            clientTransport.Connect(0);
+            hostTransport.ReceiveRoom(9, clientTransport.RoomToServer.Single());
+            clientTransport.ReceiveRoom(0, hostTransport.RoomToClients.Single(item =>
+                item.Message.Kind == UARoomMessageKind.Validation).Message);
+            Assert.That(clientRoom.SetReady(), Is.True);
+            hostTransport.ReceiveRoom(9, clientTransport.RoomToServer.Last());
+            Assert.That(hostRoom.SetReady(), Is.True);
+
+            UARoomMessage[] firstAttempt = hostTransport.RoomToClients
+                .Select(item => item.Message)
+                .Where(message => message.Kind == UARoomMessageKind.Start ||
+                    message.Kind == UARoomMessageKind.Error).ToArray();
+            Assert.That(firstAttempt.Select(message => message.Kind), Is.EqualTo(
+                new[] { UARoomMessageKind.Start, UARoomMessageKind.Error }));
+            clientTransport.ReceiveRoom(0, firstAttempt[0]);
+            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
+            clientTransport.ReceiveRoom(9, firstAttempt[1]);
+            clientTransport.ReceiveRoom(0, UARoomMessage.Error(1,
+                "Unrelated room error"));
+            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
+            clientTransport.ReceiveRoom(0, firstAttempt[1]);
+            Assert.That(hostRoom.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+            Assert.That(clientRoom.CanReady, Is.True);
+
+            hostTransport.SceneLoadSucceeds = true;
+            Assert.That(hostRoom.SetReady(), Is.True);
+            clientTransport.ReceiveRoom(0, hostTransport.RoomToClients.Last(item =>
+                item.Message.Kind == UARoomMessageKind.Start).Message);
+            Assert.That(hostRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
+            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
+            clientTransport.ReceiveRoom(0, UARoomMessage.Error(1,
+                "Unrelated room error"));
+            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
+        }
+
+        [Test]
         public void StateCreationFailureRestoresWaitingPhaseAndAllowsRetry()
         {
             var transport = new FakeRoomTransport();

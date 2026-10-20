@@ -529,6 +529,10 @@ namespace FYP.UA.Networking
     {
         public const string BattleSceneName = "UA Battle Zone";
         public const int RoomProtocolVersion = 1;
+        private const string AwaitingSceneStatus =
+            "Host authorized match — waiting for scene synchronization";
+        private const string SceneLoadFailureStatus =
+            "Host scene failed to start — both players remain in room";
 
         private readonly IUARoomTransport transport;
         private readonly EvaRedDeckDefinition localDeck;
@@ -790,7 +794,14 @@ namespace FYP.UA.Networking
 
         private void HandleRoomMessage(ulong sender, UARoomMessage message)
         {
-            if (disposed || started)
+            if (disposed || started &&
+                !(role == RoomRole.Client &&
+                  sender == transport.ServerClientId &&
+                  message?.Kind == UARoomMessageKind.Error &&
+                  message.Seat == 1 &&
+                  message.Status == SceneLoadFailureStatus &&
+                  Status == AwaitingSceneStatus &&
+                  Phase == UARoomPhase.InMatch))
                 return;
             if (!UARoomMessageCodec.Valid(message))
             {
@@ -891,7 +902,14 @@ namespace FYP.UA.Networking
                     break;
                 case UARoomMessageKind.Error:
                     if (message.Seat == 1)
+                    {
+                        if (started)
+                        {
+                            started = false;
+                            SetPhase(UARoomPhase.WaitingForReady);
+                        }
                         Fail(message.Status, false);
+                    }
                     break;
                 case UARoomMessageKind.Start:
                     if (message.Seat != 0 || !deckAccepted[1] || !ready[1])
@@ -901,7 +919,7 @@ namespace FYP.UA.Networking
                     }
                     started = true;
                     SetPhase(UARoomPhase.InMatch);
-                    SetStatus("Host authorized match — waiting for scene synchronization", true);
+                    SetStatus(AwaitingSceneStatus, true);
                     break;
                 default:
                     Fail("Invalid host message direction", false);
@@ -945,9 +963,9 @@ namespace FYP.UA.Networking
             {
                 transport.SendRoomMessage(remoteConnectionId.Value,
                     UARoomMessage.Error(1,
-                        "Host scene failed to start — both players remain in room"));
+                        SceneLoadFailureStatus));
                 SetPhase(UARoomPhase.WaitingForReady);
-                Fail("Host scene failed to start — both players remain in room", false);
+                Fail(SceneLoadFailureStatus, false);
                 return;
             }
             started = true;

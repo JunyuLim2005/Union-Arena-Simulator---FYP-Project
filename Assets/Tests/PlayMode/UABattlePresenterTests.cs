@@ -1792,6 +1792,43 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog == null, Is.True);
         }
 
+        [Test]
+        public void RejectedAttackEndChoiceReopensCurrentPanel()
+        {
+            GameObject owner = Track(new GameObject(
+                "rejected-attack-end-panel"));
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            EffectSessionSnapshot activation = CreateCardSession(
+                "rejected-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "opaque-yes", null, "yes"));
+            SetAutoProperty(activation, "RuleId",
+                "system.attack-end.activation");
+            presenter.ApplySnapshot(activation, new PlayerId(0));
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(presenter,
+                    "attackEndDialog");
+
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+            presenter.NotifyCommandRejected(RejectReason.InvalidSelection);
+
+            Assert.That(dialog.gameObject.activeSelf, Is.True,
+                "A rejection has no replacement snapshot, so the current " +
+                "panel must become actionable again.");
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(2));
+        }
+
         [TestCase(UATriggerEngine.LifeCardSidelineRuleId, false)]
         [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true)]
         public void ReenableRestoresLifeConfirmationWithoutNewRevision(
@@ -11075,7 +11112,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void BindingRaidRejectionRetriesOnlyUnchangedAwaitingRaid()
+        public void BindingRejectionRetriesOnlyCurrentAwaitingPanel()
         {
             PresenterFixture fixture = CreatePresenterFixture();
             GameObject owner = fixture.Presenter.gameObject;
@@ -11133,9 +11170,11 @@ namespace FYP.UA.Networking.Tests
             optionView.Choose("ordinary");
             Assert.That(optionView.InteractionEnabled, Is.False);
             transport.ReceiveRejection(RejectReason.InvalidSelection);
-            Assert.That(optionView.InteractionEnabled, Is.False,
-                "An ordinary Option rejection is not a RAID retry signal.");
-            Assert.That(optionView.OpenCount, Is.EqualTo(replacementOpenCount));
+            Assert.That(optionView.InteractionEnabled, Is.True,
+                "The rejected current Option panel must become actionable " +
+                "again when no replacement snapshot follows.");
+            Assert.That(optionView.OpenCount,
+                Is.EqualTo(replacementOpenCount + 1));
         }
 
         [Test]

@@ -859,6 +859,7 @@ namespace FYP.UA.MatchCore.Tests
         {
             MatchState state = CreateReadyState();
             string disappearingId = state.Player(0).Deck[0].TopInstanceId;
+            string remainingId = state.Player(0).Deck[1].TopInstanceId;
             var request = new EffectChoiceRequest(
                 "test.atomic-next-step",
                 "source-card",
@@ -873,11 +874,11 @@ namespace FYP.UA.MatchCore.Tests
                         EffectCandidateQuery.OwnerZone(CardZone.Hand)),
                     EffectChoiceStepDefinition.ChooseCards(
                         "missing",
-                        1,
-                        1,
+                        2,
+                        2,
                         false,
                         EffectCandidateQuery.FixedInstances(
-                            new[] { disappearingId }))
+                            new[] { disappearingId, remainingId }))
                 });
             Assert.That(engine.OpenChoice(state, request).Accepted, Is.True);
             string firstToken = state.PendingEffectSession.CandidateTokens[0];
@@ -894,6 +895,62 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidSelection));
             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
             state.Player(0).Deck.Insert(0, disappearing);
+        }
+
+        [Test]
+        public void OpenChoiceWithNoLegalTargetCompletesWithoutPanel()
+        {
+            MatchState state = CreateReadyState();
+
+            RuleResult result = engine.OpenChoice(state,
+                new EffectChoiceRequest(
+                    "test.no-target",
+                    "source-card",
+                    new PlayerId(0),
+                    EffectChoiceStepDefinition.ChooseCards(
+                        "target",
+                        1,
+                        1,
+                        false,
+                        EffectCandidateQuery.FixedInstances(
+                            new[] { "missing-target" }))));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "A zero-target effect must not open an unusable panel.");
+            Assert.That(state.CompletedEffectSession, Is.Null,
+                "An effect with no initial legal target simply fizzles.");
+        }
+
+        [Test]
+        public void ChosenOptionWithNoLegalTargetCompletesWithoutPanel()
+        {
+            MatchState state = CreateReadyState();
+            Assert.That(engine.OpenChoice(state,
+                new EffectChoiceRequest(
+                    "test.option-no-target",
+                    "source-card",
+                    new PlayerId(0),
+                    new[]
+                    {
+                        EffectChoiceStepDefinition.ChooseOption(
+                            "activate", false, new[] { "yes" }),
+                        EffectChoiceStepDefinition.ChooseCards(
+                            "target", 1, 1, false,
+                            EffectCandidateQuery.FixedInstances(
+                                new[] { "missing-target" }))
+                    })).Accepted, Is.True);
+            EffectSessionState activation = state.PendingEffectSession;
+
+            RuleResult result = engine.ChooseOption(state,
+                new PlayerId(0), activation.Id,
+                activation.CandidateTokens.Single());
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(state.CompletedEffectSession, Is.Null,
+                "A zero-target effect fizzles instead of reaching its rule " +
+                "resolver with an impossible mandatory selection.");
         }
 
         [Test]

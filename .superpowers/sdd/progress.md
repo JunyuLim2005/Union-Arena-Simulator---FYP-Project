@@ -163,3 +163,39 @@ Task 1: complete (commit bdb8e188, TDD RED confirmed actionable-border failures,
 Task 2: complete (verification-only at bdb8e188, fresh Networking PlayMode 423/423, linker files restored, committed diff check clean, task review approved)
 Final review: ready to merge at bdb8e188; 0 Critical / 0 Important / 1 deferred Minor (outdated UABattlePresenter Graphic Outline comment); fresh Networking PlayMode 423/423.
 
+Plan: docs/superpowers/plans/2026-10-15-battle-audio.md
+Mode: in-place on animation-branch, explicitly requested by user; subagent-driven development
+Baseline: HEAD d6b044ad; preserve all pre-existing unrelated dirty files and untracked docs/research note
+Protected scope: stage and commit only battle-audio files named by each task
+Task 1: complete (commit 88cdde14..a2333381, asset/import test passed; review clean; full EditMode 900/902 with two unchanged pre-existing UI failures)
+Task 2: complete (commit a2333381..b36a0874, Networking PlayMode 686/686; review clean; full EditMode 900/902 with the same two pre-existing UI failures)
+Task 3: complete (commits 696f6d05, d34c7a22, 157615c5; focused 8/8 + Networking PlayMode 692/692; scene builder idempotent; review fix applied and approved 0 Critical/0 Important/0 Minor)
+Task 4: complete for automated verification (no commit; Networking PlayMode 692/692; EditMode 901/903 with exactly two pre-existing UI failures; build verifier UA_NETWORK_BUILD_VERIFY_OK; asset/scene audit clean; review approved; audible editor smoke remains manual)
+Final review: code ready, 0 Critical / 0 Important / 1 nonblocking Minor (no direct repeated enable-cycle source-reuse or null-clip regression assertions); manual audible acceptance remains outstanding
+
+Plan: docs/superpowers/plans/2026-10-17-collapsible-battle-panels.md
+Mode: in-place on animation-branch, explicitly selected subagent-driven development
+Baseline: HEAD 3cf4a5be; Networking PlayMode 692/692 GREEN
+Protected state: preserve and never stage unrelated Addressables, card data, scene, cache, test-result, research, and existing .superpowers files
+Task 1: complete (commits 3cf4a5be..9cd06785, TDD RED missing component plus review RED 3 targeted failures, focused 10/10 and Networking PlayMode 702/702 GREEN, review approved 0 Critical/0 Important/0 Minor)
+Task 2: complete (commit e2041b54, first executable run exposed 2 new lifecycle failures, focused 4/4 and Networking PlayMode 706/706 GREEN, review approved 0 Critical/0 Important/1 Minor: selection isolation test does not compare token order/callback identity)
+Task 3: complete (commits e2041b54..17c4c4ab, stable operation IDs and card/option/inline collapse state retention; Recovery lifecycle/double-presentation review fix applied; focused 51/51 and Networking PlayMode 721/721 GREEN; re-review approved 0 Critical/0 Important/0 Minor)
+Task 4: complete (commits 17c4c4ab..07830a2d, collapsible Yes/No, Mulligan, block, extra-draw, AttackEnd, and phase confirmations; Mulligan new-operation listener isolation review fix applied; focused 11/11 and Networking PlayMode 732/732 GREEN; re-review approved 0 Critical/0 Important/0 Minor)
+Task 5: complete (commits 07830a2d..8e987a94, collapsed read-only field/zone inspection with authoritative command gates preserved and lifecycle-safe input restoration; focused matrix 15/15 and Networking PlayMode 747/747 GREEN; re-review approved 0 Critical/0 Important/1 deferred Minor: hide no-op View Details when both inspector and detail presenter are unavailable)
+Task 6: complete (commits 3c234cd8..d21c53e6, idempotent Battle Scene wiring and strict build verification; Inspector rebuild orphan-control and wrong-backdrop review fixes applied; final Builder third-run SHA256 E262F20EA52E993438EBE42BD2E8BFB69FD35551D2395027A43F3A7A6142AA60 unchanged with no scene diff; EditMode 918/918, Networking PlayMode 749/749, NetworkVerifier UA_NETWORK_BUILD_VERIFY_OK, Windows64 build exit 0; re-review approved 0 Critical/0 Important/0 Minor)
+Final review fixes: complete (commit 3700688c, normal-operation Inspector cleanup, no-snapshot Mulligan restoration, phase-confirmation lifecycle cleanup, runtime Yes/No and Mulligan 0.2-second fade paths, selection identity coverage, and empty-details action suppression; focused 13/13, EditMode 918/918, Networking PlayMode 760/760, NetworkVerifier UA_NETWORK_BUILD_VERIFY_OK, Windows64 build exit 0; final re-review ready to merge with 0 Critical/0 Important/1 deferred Minor: nested Canvas phase-dialog filtering)
+Manual acceptance: blocked before Battle UI. Fresh workspace Player downloaded 3.56 GiB first-install content but repeated validation failed with `First install must complete card download. Please retry.` Player.log reports `<undefined>/cards-data_assets_all_3ee27967c38553b6df6a438a91a3afa0.bundle` and `RemoteProviderException`; 1920x1080, 1600x900, resize, two-player interaction, and visual timing acceptance remain pending. No Win+Shift+S was used; D3D12 screenshot-triggered FYP.exe exit reminder remains active.
+
+Plan: docs/superpowers/plans/2026-10-18-incremental-card-content-delivery.md
+Mode: in-place on animation-branch, explicitly requested by user; subagent-driven development
+Baseline: HEAD 31e0bdce; preserve all pre-existing unrelated Addressables, card data, scene, cache, test-result, and .superpowers changes
+Task 1: complete (commit 02fb7054, UAPR split by work, EditMode 299/299 GREEN)
+Task 2: complete (commit f034fe78, manifest v2 immutable bundle lineage, EditMode 306/306 GREEN)
+Task 3: complete (commit ca2050c9, incremental Addressables build and fixed catalog lineage, EditMode 311/311 GREEN)
+Task 4: complete (commit 47e9408c, automatic predecessor acquisition and schema-2 receipts, UAData 110/110 GREEN)
+Task 5: complete (commit 5a2f070b, reduced lineage payload validation/publication, PowerShell fake-gh and Windows PowerShell 5.1 suites GREEN)
+Task 6: complete (commit 9d8e5434, resumable `.part` bundle downloads with HTTP Range and cache-safe deletion; EditMode 336/336; PlayMode backend 14/14 with only two allowed pre-existing CardDownloadView failures in the full suite; review approved 0 Critical/0 Important/0 Minor)
+Task 7: complete (commits 42b49fe1..f2f53e4c, operator docs and committed self-contained fake option-4 migration/update verification; Python 111/111, fake PowerShell publisher GREEN, EditMode 336/336, PlayMode backend 14/14 with only two unchanged CardDownloadView failures; re-review approved 0 Critical/0 Important/0 Minor)
+Final review fixes: complete (commit 50f12df5, first-HTTP-200 interruption now resumes from retained prefix; schema2 catalogs selected only from the current build FileRegistry; public-verification docs corrected; EditMode 350/350; PlayMode backend 15/15 with only two unchanged CardDownloadView failures; final re-review Ready to merge with 0 Critical/0 Important/0 Minor)
+Final verification: controller rerun on 50f12df5; Python UAData 111/111 GREEN after creating ignored Unity Temp directory; fake PowerShell publisher GREEN; EditMode 350/350 GREEN; PlayMode backend 15/15 GREEN and full suite 45 passed/2 unchanged CardDownloadView failures/3 opt-in skips; committed range diff-check clean; final task-owned paths and index clean. Real crawl/build/publication intentionally not run.
+

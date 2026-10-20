@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.0820155">
+  <test-suite type="TestSuite" id="1881" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="802" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.082016" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1054" name="FYP.CardContent.PlayModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.CardContent.PlayModeTests.dll" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.065977" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38776" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1055" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.064162" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1056" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.062974" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1057" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.062084" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1058" name="PlayMode" fullname="FYP.CardContent.Tests.PlayMode" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.061204" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1019" name="CardContentRuntimeOwnerTests" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.059004" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1022" name="Destroying_bootstrapper_keeps_runtime_owner_backend_alive" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Destroying_bootstrapper_keeps_runtime_owner_backend_alive" methodname="Destroying_bootstrapper_keeps_runtime_owner_backend_alive" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="1267800338" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.021168" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1024" name="Destroying_owner_clears_active_card_data" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Destroying_owner_clears_active_card_data" methodname="Destroying_owner_clears_active_card_data" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="1646837721" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.009723" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1023" name="Failed_initialization_does_not_publish_a_half_initialized_singleton" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Failed_initialization_does_not_publish_a_half_initialized_singleton" methodname="Failed_initialization_does_not_publish_a_half_initialized_singleton" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="1732103274" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.007292" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1020" name="Owner_exposes_the_resolver_backed_sprite_provider" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Owner_exposes_the_resolver_backed_sprite_provider" methodname="Owner_exposes_the_resolver_backed_sprite_provider" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="257675735" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.002076" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1021" name="Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" methodname="Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="900427196" result="Passed" start-time="2026-10-18 13:21:13Z" end-time="2026-10-18 13:21:13Z" duration="0.004404" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

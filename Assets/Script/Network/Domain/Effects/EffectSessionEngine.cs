@@ -40,11 +40,23 @@ namespace FYP.UA.MatchCore
                 return populated;
             }
 
-            while (session.HasNextStep &&
-                session.MinimumSelections == 0 &&
-                session.CandidateTokens.Count == 0)
+            while (session.CandidateTokens.Count == 0)
             {
-                session.CompleteStep(Array.Empty<string>());
+                if (session.MinimumSelections > 0)
+                {
+                    state.CompletedEffectSession = null;
+                    state.PendingEffectSession = null;
+                    return RuleResult.Accept();
+                }
+
+                if (session.CompleteStep(Array.Empty<string>()))
+                {
+                    state.CompletedEffectSession =
+                        session.CreateResolution(false);
+                    state.PendingEffectSession = null;
+                    return RuleResult.Accept();
+                }
+
                 populated = PopulateCurrentStep(state, session);
                 if (!populated.Accepted)
                 {
@@ -343,10 +355,16 @@ namespace FYP.UA.MatchCore
                     return populated;
                 }
 
-                if (session.MinimumSelections != 0 ||
-                    session.CandidateTokens.Count != 0)
+                if (session.CandidateTokens.Count != 0)
                 {
                     state.PendingEffectSession = session;
+                    return RuleResult.Accept();
+                }
+
+                if (session.MinimumSelections > 0)
+                {
+                    state.CompletedEffectSession = null;
+                    state.PendingEffectSession = null;
                     return RuleResult.Accept();
                 }
 
@@ -381,6 +399,7 @@ namespace FYP.UA.MatchCore
                 ? cards
                 : ResolveCards(state, session, step.DisplayQuery);
             if (step.Kind == EffectChoiceKind.Cards &&
+                cards.Count != 0 &&
                 cards.Count < session.MinimumSelections)
             {
                 return RuleResult.Reject(RejectReason.InvalidSelection);

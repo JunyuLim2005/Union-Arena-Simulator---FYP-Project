@@ -232,15 +232,37 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     internal void NotifyCommandRejected(RejectReason reason)
     {
-        if ((reason != RejectReason.InvalidSelection &&
-             reason != RejectReason.InvalidState) ||
-            !awaitingRaidSnapshot || !UsesRaidTriggerWizard() ||
-            presentedRaidFingerprint !=
-                BuildOptionPresentationFingerprint(currentSession))
+        if (awaitingRaidSnapshot && UsesRaidTriggerWizard() &&
+            presentedRaidFingerprint ==
+                BuildOptionPresentationFingerprint(currentSession) &&
+            (reason == RejectReason.InvalidSelection ||
+             reason == RejectReason.InvalidState))
+        {
+            ClearRaidWizard();
+            ReconcileRaidWizard();
             return;
+        }
 
-        ClearRaidWizard();
-        ReconcileRaidWizard();
+        if (awaitingCardSelectionSnapshot)
+        {
+            awaitingCardSelectionSnapshot = false;
+            presentedCardFingerprint = null;
+            cardPresentationVersion++;
+            ReconcileCardSelectionView();
+        }
+        if (awaitingOptionSelectionSnapshot)
+        {
+            awaitingOptionSelectionSnapshot = false;
+            presentedOptionFingerprint = null;
+            optionPresentationVersion++;
+            ReconcileOptionSelectionView();
+        }
+        if (awaitingAttackEndSnapshot)
+        {
+            awaitingAttackEndSnapshot = false;
+            presentedAttackEndFingerprint = null;
+            ReconcileAttackEndDialog();
+        }
     }
 
     public void ChooseOption(string candidateToken)

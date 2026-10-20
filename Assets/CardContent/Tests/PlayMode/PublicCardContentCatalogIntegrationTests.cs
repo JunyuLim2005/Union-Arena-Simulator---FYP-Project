@@ -23,6 +23,57 @@ namespace FYP.CardContent.Tests.PlayMode
             "images/UA44BT_EVA-1-084C";
 
         [UnityTest]
+        public IEnumerator Active_catalog_data_location_loads_without_undefined_dependency()
+        {
+            string catalogPath = RequiredFixture(CatalogEnvironmentVariable);
+            string catalogUri = new Uri(Path.GetFullPath(catalogPath)).AbsoluteUri;
+            AsyncOperationHandle<IResourceLocator> catalogOperation =
+                Addressables.LoadContentCatalogAsync(catalogUri, false);
+            IResourceLocator locator = null;
+            AsyncOperationHandle<TextAsset> dataOperation = default;
+            try
+            {
+                yield return Await(catalogOperation.Task, 120f);
+                Assert.That(catalogOperation.Status,
+                    Is.EqualTo(AsyncOperationStatus.Succeeded),
+                    catalogOperation.OperationException?.ToString());
+                locator = catalogOperation.Result;
+                Assert.That(locator, Is.Not.Null);
+                Assert.That(locator.Locate(
+                    CardContentData.Address,
+                    typeof(TextAsset),
+                    out IList<IResourceLocation> locations), Is.True);
+                Assert.That(locations, Is.Not.Null.And.Not.Empty);
+
+                string[] internalIds = Flatten(locations[0])
+                    .Select(location => location.InternalId)
+                    .ToArray();
+                Debug.Log("[CardContentPublicCatalog] data locations=" +
+                          string.Join(" | ", internalIds));
+                Assert.That(internalIds,
+                    Has.None.Contains("<undefined>"));
+
+                dataOperation = Addressables.LoadAssetAsync<TextAsset>(
+                    locations[0]);
+                yield return Await(dataOperation.Task, 120f);
+                Assert.That(dataOperation.Status,
+                    Is.EqualTo(AsyncOperationStatus.Succeeded),
+                    dataOperation.OperationException?.ToString());
+                Assert.That(dataOperation.Result, Is.Not.Null);
+                Assert.That(dataOperation.Result.text, Is.Not.Empty);
+            }
+            finally
+            {
+                if (dataOperation.IsValid())
+                    Addressables.Release(dataOperation);
+                if (locator != null)
+                    Addressables.RemoveResourceLocator(locator);
+                if (catalogOperation.IsValid())
+                    Addressables.Release(catalogOperation);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location()
         {
             string catalogPath = RequiredFixture(CatalogEnvironmentVariable);
@@ -168,6 +219,23 @@ namespace FYP.CardContent.Tests.PlayMode
             }
 
             return null;
+        }
+
+        private static IEnumerable<IResourceLocation> Flatten(
+            IResourceLocation root)
+        {
+            var pending = new Stack<IResourceLocation>();
+            var seen = new HashSet<IResourceLocation>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                IResourceLocation current = pending.Pop();
+                if (current == null || !seen.Add(current)) continue;
+                yield return current;
+                if (!current.HasDependencies) continue;
+                foreach (IResourceLocation dependency in current.Dependencies)
+                    pending.Push(dependency);
+            }
         }
 
         private static IEnumerator Await(Task task, float timeoutSeconds)

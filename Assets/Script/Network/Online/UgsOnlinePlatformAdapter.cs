@@ -18,6 +18,7 @@ namespace FYP.UA.Networking
         private const string WaitingStatus = "WaitingForPlayer";
 
         private ISession activeSession;
+        private bool activeSessionSubscribed;
         private UAOnlineCompatibility activeCompatibility;
         private DateTimeOffset activeCreated;
 
@@ -205,12 +206,13 @@ namespace FYP.UA.Networking
         {
             token.ThrowIfCancellationRequested();
             ISession session = activeSession;
-            activeSession = null;
-            activeCompatibility = null;
-            activeCreated = default;
             if (session == null)
                 return;
-            Unsubscribe(session);
+            if (activeSessionSubscribed)
+            {
+                Unsubscribe(session);
+                activeSessionSubscribed = false;
+            }
 
             try
             {
@@ -218,6 +220,9 @@ namespace FYP.UA.Networking
                     await session.AsHost().DeleteAsync();
                 else
                     await session.LeaveAsync();
+                activeSession = null;
+                activeCompatibility = null;
+                activeCreated = default;
             }
             catch (Exception error) when (!(error is OperationCanceledException &&
                 token.IsCancellationRequested))
@@ -231,7 +236,7 @@ namespace FYP.UA.Networking
             UAOnlineCompatibility compatibility,
             DateTimeOffset created = default)
         {
-            if (activeSession != null)
+            if (activeSession != null && activeSessionSubscribed)
                 Unsubscribe(activeSession);
             activeSession = session;
             activeCompatibility = compatibility;
@@ -239,6 +244,7 @@ namespace FYP.UA.Networking
             session.PlayerJoined += OnPlayerChanged;
             session.PlayerHasLeft += OnPlayerChanged;
             session.PlayerPropertiesChanged += PublishPlayerNames;
+            activeSessionSubscribed = true;
             PublishPlayerNames();
         }
 

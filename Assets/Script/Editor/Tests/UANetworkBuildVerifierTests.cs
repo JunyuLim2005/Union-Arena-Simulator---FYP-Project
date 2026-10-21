@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using FYP.UA.MatchCore;
 using FYP.UA.Network.Adapters;
 using NUnit.Framework;
+using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -188,6 +191,72 @@ namespace FYP.UA.EditorTests
             Assert.That(adapter, Is.Not.Null);
             Assert.That(typeof(FYP.UA.Networking.IUAOnlinePlatform)
                 .IsAssignableFrom(adapter), Is.True);
+        }
+
+        [Test]
+        public async Task FailedOnlineLeaveKeepsSessionForOneCleanRetry()
+        {
+            ISession session = DispatchProxy.Create<ISession,
+                RetryableSessionProxy>();
+            var proxy = (RetryableSessionProxy)session;
+            var adapter = new FYP.UA.Networking.UgsOnlinePlatformAdapter();
+            typeof(FYP.UA.Networking.UgsOnlinePlatformAdapter)
+                .GetMethod("SetActiveSession", BindingFlags.Instance |
+                    BindingFlags.NonPublic)
+                .Invoke(adapter, new object[] { session, null,
+                    default(DateTimeOffset) });
+
+            FYP.UA.Networking.UAOnlineException error = Assert.ThrowsAsync<
+                FYP.UA.Networking.UAOnlineException>(async () =>
+                    await adapter.LeaveAsync(CancellationToken.None));
+            Assert.That(error.Code, Is.EqualTo(
+                FYP.UA.Networking.UAOnlineErrorCode.ServiceUnavailable));
+            Assert.That(error.Message, Does.Not.Contain("secret"));
+            Assert.That(adapter.HasActiveSession, Is.True);
+            Assert.That(adapter.ActiveSessionId, Is.EqualTo("room"));
+            Assert.That(proxy.RemovedHandlers, Is.EqualTo(3));
+
+            await adapter.LeaveAsync(CancellationToken.None);
+
+            Assert.That(proxy.LeaveCalls, Is.EqualTo(2));
+            Assert.That(proxy.AddedHandlers, Is.EqualTo(3));
+            Assert.That(proxy.RemovedHandlers, Is.EqualTo(3));
+            Assert.That(adapter.HasActiveSession, Is.False);
+        }
+
+        public class RetryableSessionProxy : DispatchProxy
+        {
+            public int LeaveCalls;
+            public int AddedHandlers;
+            public int RemovedHandlers;
+
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                switch (method.Name)
+                {
+                    case "get_Players": return Array.Empty<IReadOnlyPlayer>();
+                    case "get_IsHost": return false;
+                    case "get_Id": return "room";
+                    case "LeaveAsync":
+                        LeaveCalls++;
+                        return LeaveCalls == 1 ? Task.FromException(
+                            new InvalidOperationException("secret")) :
+                            Task.CompletedTask;
+                    case "add_PlayerJoined":
+                    case "add_PlayerHasLeft":
+                    case "add_PlayerPropertiesChanged":
+                        AddedHandlers++;
+                        return null;
+                    case "remove_PlayerJoined":
+                    case "remove_PlayerHasLeft":
+                    case "remove_PlayerPropertiesChanged":
+                        RemovedHandlers++;
+                        return null;
+                    default:
+                        throw new InvalidOperationException(
+                            "Unexpected ISession call: " + method.Name);
+                }
+            }
         }
 
         [Test]

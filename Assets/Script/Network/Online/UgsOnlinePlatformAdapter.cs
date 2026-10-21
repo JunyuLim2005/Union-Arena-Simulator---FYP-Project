@@ -172,8 +172,12 @@ namespace FYP.UA.Networking
             catch (Exception error) when (!(error is OperationCanceledException &&
                 token.IsCancellationRequested))
             {
-                throw Translate("reconnect", error,
+                UAOnlineException translated = Translate("reconnect", error,
                     UAOnlineErrorCode.ConnectionFailed);
+                throw translated.Code == UAOnlineErrorCode.RoomClosed
+                    ? new UAOnlineException(UAOnlineErrorCode.HostLeft,
+                        "房主已断线，对局已结束", translated)
+                    : translated;
             }
         }
 
@@ -220,9 +224,19 @@ namespace FYP.UA.Networking
                     await session.AsHost().DeleteAsync();
                 else
                     await session.LeaveAsync();
-                activeSession = null;
-                activeCompatibility = null;
-                activeCreated = default;
+                ClearActiveSession();
+            }
+            catch (SessionException error) when (
+                error.Error == SessionError.SessionNotFound ||
+                error.Error == SessionError.SessionDeleted ||
+                error.Error == SessionError.NotInLobby)
+            {
+                ClearActiveSession();
+            }
+            catch (RequestFailedException error) when (
+                error.ErrorCode == CommonErrorCodes.NotFound)
+            {
+                ClearActiveSession();
             }
             catch (Exception error) when (!(error is OperationCanceledException &&
                 token.IsCancellationRequested))
@@ -230,6 +244,13 @@ namespace FYP.UA.Networking
                 throw Translate("leave", error,
                     UAOnlineErrorCode.ServiceUnavailable);
             }
+        }
+
+        private void ClearActiveSession()
+        {
+            activeSession = null;
+            activeCompatibility = null;
+            activeCreated = default;
         }
 
         private void SetActiveSession(ISession session,

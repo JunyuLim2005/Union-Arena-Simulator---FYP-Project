@@ -259,7 +259,7 @@ namespace FYP.UA.Networking
             if (disposed || networkManager == null || !networkManager.IsClient)
                 return false;
             if (hooked && role == ConnectionRole.Client)
-                return true;
+                Unhook();
             role = ConnectionRole.Client;
             ownsNetworkLifecycle = false;
             if (!Hook())

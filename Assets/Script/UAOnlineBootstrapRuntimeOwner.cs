@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using FYP.CardContent;
+using FYP.UA.MatchCore;
+using FYP.UA.Network.Adapters;
+using FYP.UA.Networking;
+using FYP.UA.Presentation;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[DefaultExecutionOrder(100)]
+public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
+{
+    private const string RestrictionVersion = "ua-restrictions-jp-v1";
+    private const string BuiltinContentVersion = "builtin-ua-cards-v1";
+
+    [SerializeField] private NetworkManager networkManager;
+    [SerializeField] private TextAsset restrictionSnapshot;
+    [SerializeField] private UACardDatabase cardDatabase;
+
+    private static UAOnlineBootstrapRuntimeOwner instance;
+    private static string generatedDisplayName;
+    private UAOnlineSession onlineSession;
+    private UALanConnectionService connectionService;
+    private UANetworkBattleBinding battleBinding;
+    private CardUsageRestrictionPolicy restrictions;
+    private EvaRedDeckDefinition selectedDeck;
+    private bool returningToMenu;
+    private Action<string> loadScene = name => SceneManager.LoadScene(name);
+
+    public UAOnlineSession Session => onlineSession;
+    public EvaRedDeckDefinition SelectedDeck => selectedDeck;
+    public IReadOnlyList<string> AvailableDeckNames =>
+        UADeckFileStore.GetAllDeckNames();
+    public event Action<string> StatusChanged;
+
+    private void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+
+    private async void Start()
+    {
+        if (instance != this || onlineSession != null)
+            return;
+        try
+        {
+            if (networkManager == null || restrictionSnapshot == null ||
+                cardDatabase == null)
+                throw new InvalidOperationException(
+                    "Online bootstrap scene references are incomplete.");
+            restrictions = EvaRedDeckLoader.LoadRestrictions(
+                restrictionSnapshot);
+            string contentVersion = new ActiveContentStore().Load()
+                ?.ContentVersion ?? BuiltinContentVersion;
+            var compatibility = new UAOnlineCompatibility(
+                Application.version, UANetworkRoomSession.RoomProtocolVersion,
+                RestrictionVersion, contentVersion);
+            onlineSession = new UAOnlineSession(
+                new UgsOnlinePlatformAdapter(), compatibility,
+                CreateRoomSession,
+                () => connectionService != null &&
+                    connectionService.AttachClient());
+            onlineSession.ErrorRaised += HandleOnlineError;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+            generatedDisplayName ??= "玩家-" +
+                UnityEngine.Random.Range(1000, 10000);
+            await onlineSession.InitializeAsync(generatedDisplayName);
+        }
+        catch (Exception error)
+        {
+            Debug.LogError("UA online bootstrap failed: " + error);
+            StatusChanged?.Invoke("无法初始化线上服务");
+        }
+    }
+
+    public bool TrySetDisplayName(string name) =>
+        onlineSession != null && onlineSession.TrySetDisplayName(name);
+
+    public DeckSelectionResult SelectDeck(string deckName)
+    {
+        if (onlineSession?.State != UAOnlineSessionState.Browsing)
+            return DeckSelectionResult.Invalid("请先返回房间列表");
+        if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
+            out _))
+            return DeckSelectionResult.Invalid("无法读取牌组");
+        try
+        {
+            if (!EvaRedDeckLoader.TryLoad(data.CardIds, cardDatabase,
+                    restrictions, out EvaRedDeckDefinition deck,
+                    out DeckValidationResult validation))
+                return DeckSelectionResult.Invalid(
+                    ValidationStatus(validation));
+            selectedDeck = deck;
+            return DeckSelectionResult.Valid(
+                $"牌组有效 — {deck.CardIds.Count} 张卡", deckName);
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning("Saved deck validation failed: " + error);
+            return DeckSelectionResult.Invalid("无法验证牌组");
+        }
+    }
+
+    public async Task ReturnToMainMenuAsync()
+    {
+        if (returningToMenu)
+            return;
+        returningToMenu = true;
+        try
+        {
+            if (onlineSession != null)
+                await onlineSession.LeaveAsync();
+        }
+        catch
+        {
+            returningToMenu = false;
+            throw;
+        }
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        battleBinding?.Dispose();
+        battleBinding = null;
+        if (onlineSession != null)
+        {
+            onlineSession.ErrorRaised -= HandleOnlineError;
+            onlineSession.Dispose();
+            onlineSession = null;
+        }
+        connectionService = null;
+        if (instance == this)
+            instance = null;
+        Destroy(gameObject);
+        loadScene("UA Main Menu");
+    }
+
+    private IUANetworkBootstrapSession CreateRoomSession(
+        EvaRedDeckDefinition deck)
+    {
+        connectionService = new UALanConnectionService(networkManager);
+        connectionService.SetExternalReconnectHandler(() =>
+            onlineSession != null && onlineSession.TryBeginReconnect());
+        return new UANetworkRoomSession(connectionService, deck,
+            ValidateRemoteDeck);
+    }
+
+    private EvaRedDeckDefinition ValidateRemoteDeck(
+        IReadOnlyList<string> cardIds) =>
+        EvaRedDeckLoader.TryLoad(cardIds, cardDatabase, restrictions,
+            out EvaRedDeckDefinition deck, out _) ? deck : null;
+
+    private static string ValidationStatus(DeckValidationResult validation)
+    {
+        if (validation?.RestrictionViolations.Count > 0)
+        {
+            var violation = validation.RestrictionViolations[0];
+            return $"牌组无效 — {violation.CardNumber} 最多可放 " +
+                $"{violation.MaxCopies} 张";
+        }
+        return "牌组不符合规则";
+    }
+
+    private void HandleOnlineError(UAOnlineErrorCode _, string message) =>
+        StatusChanged?.Invoke(message);
+
+    private void Update()
+    {
+        if (onlineSession?.RoomSession is UANetworkRoomSession room)
+            room.Tick();
+    }
+
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != UANetworkRoomSession.BattleSceneName ||
+            onlineSession?.RoomSession is not UANetworkRoomSession room ||
+            room.Coordinator == null || !room.LocalPlayer.HasValue)
+            return;
+        battleBinding?.Dispose();
+        UABattlePresenter presenter = UnityEngine.Object
+            .FindFirstObjectByType<UABattlePresenter>();
+        UAInputCommandAdapter adapter = UnityEngine.Object
+            .FindFirstObjectByType<UAInputCommandAdapter>();
+        UAEffectSessionPresenter effect = UnityEngine.Object
+            .FindFirstObjectByType<UAEffectSessionPresenter>();
+        UAInMemoryMatchHost inMemory = UnityEngine.Object
+            .FindFirstObjectByType<UAInMemoryMatchHost>();
+        if (presenter == null || adapter == null || effect == null)
+        {
+            StatusChanged?.Invoke("战斗场景网络组件不完整，对局已结束");
+            return;
+        }
+        battleBinding = new UANetworkBattleBinding(room.Coordinator,
+            room.LocalPlayer.Value, presenter, adapter, effect, inMemory,
+            message => StatusChanged?.Invoke(message));
+        room.Coordinator.PublishCurrentSnapshots();
+    }
+
+    private async void OnDestroy()
+    {
+        if (instance != this)
+            return;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        try
+        {
+            if (onlineSession != null)
+                await onlineSession.LeaveAsync();
+        }
+        catch (Exception error)
+        {
+            Debug.LogError("UA online leave failed on destroy: " + error);
+            return;
+        }
+        battleBinding?.Dispose();
+        onlineSession?.Dispose();
+        instance = null;
+    }
+}

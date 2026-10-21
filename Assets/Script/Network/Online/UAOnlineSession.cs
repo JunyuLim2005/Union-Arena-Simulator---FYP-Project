@@ -23,6 +23,7 @@ namespace FYP.UA.Networking
         private readonly UAOnlineCompatibility compatibility;
         private readonly Func<EvaRedDeckDefinition, IUANetworkBootstrapSession>
             roomFactory;
+        private readonly Func<bool> reattachClient;
         private readonly TimeSpan membershipTimeout;
         private readonly TimeSpan leaveTimeout;
         private readonly SemaphoreSlim operationGate = new SemaphoreSlim(1, 1);
@@ -34,6 +35,7 @@ namespace FYP.UA.Networking
             Array.Empty<UAOnlineRoomInfo>();
         private IReadOnlyList<string> playerNames = Array.Empty<string>();
         private Task leaveTask;
+        private Task reconnectTask;
         private DateTimeOffset lastRefresh = DateTimeOffset.MinValue;
         private string activeRoomId;
         private EvaRedDeckDefinition activeDeck;
@@ -42,20 +44,23 @@ namespace FYP.UA.Networking
 
         public UAOnlineSession(IUAOnlinePlatform platform,
             UAOnlineCompatibility compatibility,
-            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory)
+            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
+            Func<bool> reattachClient = null)
             : this(platform, compatibility, roomFactory, MembershipTimeout,
-                LeaveTimeout) { }
+                LeaveTimeout, reattachClient) { }
 
         internal UAOnlineSession(IUAOnlinePlatform platform,
             UAOnlineCompatibility compatibility,
             Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
-            TimeSpan membershipTimeout, TimeSpan leaveTimeout)
+            TimeSpan membershipTimeout, TimeSpan leaveTimeout,
+            Func<bool> reattachClient = null)
         {
             this.platform = platform ?? throw new ArgumentNullException(nameof(platform));
             this.compatibility = compatibility ??
                 throw new ArgumentNullException(nameof(compatibility));
             this.roomFactory = roomFactory ??
                 throw new ArgumentNullException(nameof(roomFactory));
+            this.reattachClient = reattachClient;
             this.membershipTimeout = membershipTimeout;
             this.leaveTimeout = leaveTimeout;
             platform.ActivePlayerNamesChanged += HandlePlayerNamesChanged;
@@ -70,6 +75,17 @@ namespace FYP.UA.Networking
         public event Action<IReadOnlyList<UAOnlineRoomInfo>> RoomsChanged;
         public event Action<IReadOnlyList<string>> PlayerNamesChanged;
         public event Action<UAOnlineErrorCode, string> ErrorRaised;
+
+        public bool TrySetDisplayName(string value)
+        {
+            ThrowIfDisposed();
+            if (State != UAOnlineSessionState.Browsing ||
+                !UAOnlineInput.TryNormalizeName(value, 20,
+                    out string normalized))
+                return false;
+            DisplayName = normalized;
+            return true;
+        }
 
         public async Task InitializeAsync(string displayName,
             CancellationToken token = default)
@@ -134,7 +150,7 @@ namespace FYP.UA.Networking
                 throw Fail(UAOnlineErrorCode.InvalidInput);
             return EnterRoomAsync(UAOnlineSessionState.Creating, deck,
                 ct => platform.CreateRoomAsync(normalized, DisplayName,
-                    compatibility, ct), true, token);
+                    compatibility, ct), true, null, token);
         }
 
         public Task JoinRoomAsync(string roomId, EvaRedDeckDefinition deck,
@@ -143,29 +159,51 @@ namespace FYP.UA.Networking
             ThrowIfDisposed();
             if (string.IsNullOrWhiteSpace(roomId) || deck == null)
                 throw Fail(UAOnlineErrorCode.InvalidInput);
+            if (State != UAOnlineSessionState.Browsing)
+                throw new InvalidOperationException("Cannot enter a room now.");
+            roomId = roomId.Trim();
+            UAOnlineRoomInfo selected = rooms.FirstOrDefault(room => room.Id == roomId);
+            if (selected == null || !selected.CanJoin(compatibility))
+                throw Fail(selected == null ? UAOnlineErrorCode.RoomClosed :
+                    JoinError(selected));
             return EnterRoomAsync(UAOnlineSessionState.Joining, deck,
-                ct => platform.JoinRoomAsync(roomId.Trim(), DisplayName,
-                    compatibility, ct), false, token);
+                ct => platform.JoinRoomAsync(roomId, DisplayName,
+                    compatibility, ct), false, roomId, token);
         }
 
         public Task ReconnectAsync(CancellationToken token = default)
         {
             ThrowIfDisposed();
-            if (State != UAOnlineSessionState.Reconnecting ||
-                string.IsNullOrEmpty(activeRoomId) || activeDeck == null)
+            if (reconnectTask == null)
                 throw new InvalidOperationException("No room to reconnect.");
-            return EnterRoomAsync(UAOnlineSessionState.Reconnecting, activeDeck,
-                ct => platform.ReconnectAsync(activeRoomId, ct), false, token);
+            return reconnectTask;
         }
 
         public bool TryBeginReconnect()
         {
             ThrowIfDisposed();
             if (State != UAOnlineSessionState.InRoom || platform.IsHost ||
-                string.IsNullOrEmpty(activeRoomId))
+                string.IsNullOrEmpty(activeRoomId) || activeDeck == null ||
+                roomSession == null)
                 return false;
             SetState(UAOnlineSessionState.Reconnecting);
+            reconnectTask = ReconnectSafelyAsync(activeRoomId, activeDeck);
             return true;
+        }
+
+        private async Task ReconnectSafelyAsync(string roomId,
+            EvaRedDeckDefinition deck)
+        {
+            try
+            {
+                await EnterRoomAsync(UAOnlineSessionState.Reconnecting, deck,
+                    ct => platform.ReconnectAsync(roomId, ct), false, roomId,
+                    CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                // EnterRoomAsync has already reported the stable error and cleaned up.
+            }
         }
 
         public Task LeaveAsync(CancellationToken token = default)
@@ -243,7 +281,7 @@ namespace FYP.UA.Networking
         private async Task EnterRoomAsync(UAOnlineSessionState entering,
             EvaRedDeckDefinition deck,
             Func<CancellationToken, Task<UAOnlineMembership>> acquire,
-            bool host, CancellationToken token)
+            bool host, string expectedRoomId, CancellationToken token)
         {
             if (!operationGate.Wait(0))
                 throw new InvalidOperationException("Membership operation in progress.");
@@ -254,8 +292,6 @@ namespace FYP.UA.Networking
                         State == UAOnlineSessionState.Reconnecting))
                     throw new InvalidOperationException("Cannot enter a room now.");
                 SetState(entering);
-                if (entering == UAOnlineSessionState.Reconnecting)
-                    ReleaseRoomSession();
                 var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
                 lock (leaveLock)
                 {
@@ -274,19 +310,42 @@ namespace FYP.UA.Networking
                     if (membership?.Room == null)
                         throw new UAOnlineException(
                             UAOnlineErrorCode.ConnectionFailed, string.Empty);
-                    if (entering == UAOnlineSessionState.Joining &&
-                        !membership.Room.CanJoin(compatibility))
-                        throw new UAOnlineException(JoinError(membership.Room),
+                    if (!host && (membership.IsHost ||
+                        membership.Room.Id != expectedRoomId))
+                        throw new UAOnlineException(entering ==
+                            UAOnlineSessionState.Reconnecting ?
+                            UAOnlineErrorCode.HostLeft :
+                            UAOnlineErrorCode.RoomClosed, string.Empty);
+                    if (!host && (membership.Room.Compatibility == null ||
+                        !membership.Room.Compatibility.IsCompatibleWith(
+                            compatibility)))
+                        throw new UAOnlineException(
+                            UAOnlineErrorCode.IncompatibleVersion,
                             string.Empty);
-                    roomSession = roomFactory(deck) ?? throw new InvalidOperationException(
-                        "Room factory returned null.");
-                    bool attached = host ? roomSession.AttachHost() :
-                        roomSession.AttachClient();
+                    if (entering == UAOnlineSessionState.Joining &&
+                        (membership.Room.Status == UAOnlineRoomStatus.Closing ||
+                         membership.Room.Status == UAOnlineRoomStatus.InMatch))
+                        throw new UAOnlineException(UAOnlineErrorCode.RoomClosed,
+                            string.Empty);
+                    if (entering == UAOnlineSessionState.Reconnecting &&
+                        membership.Room.Status == UAOnlineRoomStatus.Closing)
+                        throw new UAOnlineException(UAOnlineErrorCode.HostLeft,
+                            string.Empty);
+                    bool reusedRoom = entering ==
+                        UAOnlineSessionState.Reconnecting;
+                    if (!reusedRoom)
+                        roomSession = roomFactory(deck) ??
+                            throw new InvalidOperationException(
+                                "Room factory returned null.");
+                    bool attached = reusedRoom && reattachClient != null &&
+                        !reattachClient() ? false : host
+                            ? roomSession.AttachHost() : roomSession.AttachClient();
                     if (!attached)
                         throw new UAOnlineException(host ?
                             UAOnlineErrorCode.RelayFailed :
                             UAOnlineErrorCode.ConnectionFailed, string.Empty);
-                    roomSession.PhaseChanged += HandleRoomPhaseChanged;
+                    if (!reusedRoom)
+                        roomSession.PhaseChanged += HandleRoomPhaseChanged;
                     activeRoomId = membership.Room.Id;
                     activeDeck = deck;
                     SetState(UAOnlineSessionState.InRoom);

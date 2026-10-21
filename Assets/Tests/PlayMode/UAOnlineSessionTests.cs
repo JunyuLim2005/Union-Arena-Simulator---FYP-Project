@@ -154,6 +154,47 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator ThrowingErrorObserverPreservesLeaveErrorAndRetry()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform
+                {
+                    FailLeaveAttempts = 1, PauseLeave = true
+                };
+                using var online = Create(platform);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                var observed = new List<(UAOnlineErrorCode, string)>();
+                online.ErrorRaised += (_, __) =>
+                    throw new InvalidOperationException("Observer failed.");
+                online.ErrorRaised += (code, message) =>
+                    observed.Add((code, message));
+
+                Task leave = online.LeaveAsync();
+                Assert.That(leave.IsCompleted, Is.False);
+                platform.ReleaseLeave();
+                UAOnlineException error = null;
+                try { await leave; }
+                catch (UAOnlineException caught) { error = caught; }
+                Assert.That(error?.Code,
+                    Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
+                Assert.That(error?.Message,
+                    Is.EqualTo("线上服务暂时不可用"));
+                Assert.That(observed, Is.EqualTo(new[]
+                {
+                    (UAOnlineErrorCode.ServiceUnavailable,
+                        "线上服务暂时不可用")
+                }));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                Assert.That(platform.HasActiveSession, Is.True);
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [UnityTest]
         public IEnumerator TimedOutLeaveRetainsMembershipForRetry()
         {
             return Run(async () =>
@@ -199,6 +240,48 @@ namespace FYP.UA.Networking.Tests
             }));
             await online.LeaveAsync();
             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
+        [UnityTest]
+        public IEnumerator ThrowingErrorObserverPreservesEntryFailureCleanupState()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform
+                {
+                    FailLeaveAttempts = 1, PauseLeave = true
+                };
+                var room = new FakeBootstrapSession
+                {
+                    AttachClientResult = false
+                };
+                using var online = Create(platform, _ => room);
+                var observed = new List<UAOnlineErrorCode>();
+                online.ErrorRaised += (_, __) =>
+                    throw new InvalidOperationException("Observer failed.");
+                online.ErrorRaised += (code, _) => observed.Add(code);
+                await online.InitializeAsync("Client");
+
+                Task join = online.JoinRoomAsync("room", ValidDeck());
+                Assert.That(join.IsCompleted, Is.False);
+                platform.ReleaseLeave();
+                UAOnlineException error = null;
+                try { await join; }
+                catch (UAOnlineException caught) { error = caught; }
+                Assert.That(error?.Code,
+                    Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+                Assert.That(error?.Message, Is.EqualTo("无法连接房主"));
+                Assert.That(observed, Is.EqualTo(new[]
+                {
+                    UAOnlineErrorCode.ServiceUnavailable,
+                    UAOnlineErrorCode.ConnectionFailed
+                }));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                Assert.That(platform.HasActiveSession, Is.True);
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
         }
 
         [UnityTest]
@@ -629,13 +712,13 @@ namespace FYP.UA.Networking.Tests
             public async Task LeaveAsync(CancellationToken token)
             {
                 LeaveCalls++;
+                if (PauseLeave)
+                    await leaveGate.Task;
                 if (FailLeaveAttempts-- > 0)
                     throw new UAOnlineException(
                         UAOnlineErrorCode.ServiceUnavailable, "SDK message");
                 if (NeverCompleteFirstLeave && LeaveCalls == 1)
                     await Task.Delay(Timeout.Infinite, token);
-                if (PauseLeave)
-                    await leaveGate.Task;
                 UpdateOrder.Add("leave");
                 HasActiveSession = false;
                 ActiveSessionId = null;

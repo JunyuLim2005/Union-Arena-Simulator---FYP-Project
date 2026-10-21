@@ -493,7 +493,16 @@ namespace FYP.UA.Networking
             Exception inner = null)
         {
             string message = Message(code);
-            ErrorRaised?.Invoke(code, message);
+            Action<UAOnlineErrorCode, string> observers = ErrorRaised;
+            if (observers != null)
+            {
+                foreach (Action<UAOnlineErrorCode, string> observer in
+                    observers.GetInvocationList())
+                {
+                    try { observer(code, message); }
+                    catch { /* An observer must not replace the original error. */ }
+                }
+            }
             return new UAOnlineException(code, message, inner);
         }
 

@@ -221,6 +221,35 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator LeavingStateObserverFailureDoesNotStrandCleanup()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform();
+                using var online = Create(platform);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                online.StateChanged += state =>
+                {
+                    if (state == UAOnlineSessionState.Leaving)
+                        throw new InvalidOperationException("Observer failed.");
+                };
+
+                Task leave = online.LeaveAsync();
+                Assert.That(await Task.WhenAny(leave, Task.Delay(300)),
+                    Is.SameAs(leave), "Leave must finish despite the observer.");
+                await leave;
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                Assert.That(platform.HasActiveSession, Is.False);
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+
+                await online.CreateRoomAsync("Again", ValidDeck());
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+            });
+        }
+
+        [UnityTest]
         public IEnumerator LeaveDeadlineIncludesWaitingForPendingCreate()
         {
             return Run(async () =>

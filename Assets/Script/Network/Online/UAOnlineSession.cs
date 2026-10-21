@@ -460,7 +460,8 @@ namespace FYP.UA.Networking
             if (State == value)
                 return;
             State = value;
-            StateChanged?.Invoke(value);
+            try { StateChanged?.Invoke(value); }
+            catch { /* An observer must not interrupt the session lifecycle. */ }
         }
 
         private static async Task WithTimeoutAsync(

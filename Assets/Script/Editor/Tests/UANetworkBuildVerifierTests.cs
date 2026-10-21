@@ -164,6 +164,33 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public void WrongMultiplayerServicesVersionFailsClosed()
+        {
+            Dictionary<string, string> expected = ExpectedPackages();
+            var wrong = new Dictionary<string, string>(expected)
+            {
+                ["com.unity.services.multiplayer"] = "2.4.0"
+            };
+
+            AssertFailure("ValidatePackageVersions",
+                new object[] { wrong, expected }, "2.4.1");
+            AssertFailure("ValidatePackageVersions",
+                new object[] { expected, wrong }, "2.4.1");
+        }
+
+        [Test]
+        public void OnlinePlatformAdapterImplementsContract()
+        {
+            Type adapter = Type.GetType(
+                "FYP.UA.Networking.UgsOnlinePlatformAdapter, FYP.UA.Online",
+                false);
+
+            Assert.That(adapter, Is.Not.Null);
+            Assert.That(typeof(FYP.UA.Networking.IUAOnlinePlatform)
+                .IsAssignableFrom(adapter), Is.True);
+        }
+
+        [Test]
         public void WrongBuildSceneOrderFailsClosed()
         {
             string[] expected = ExpectedScenes();
@@ -531,8 +558,9 @@ namespace FYP.UA.EditorTests
             return new Dictionary<string, string>
             {
                 ["com.unity.netcode.gameobjects"] = "2.7.0",
-                ["com.unity.transport"] = "2.6.0",
-                ["com.unity.multiplayer.playmode"] = "1.3.3",
+                ["com.unity.services.multiplayer"] = "2.4.1",
+                ["com.unity.transport"] = "2.7.4",
+                ["com.unity.multiplayer.playmode"] = "1.6.3",
                 ["com.unity.multiplayer.tools"] = "2.2.6"
             };
         }
@@ -579,6 +607,8 @@ namespace FYP.UA.EditorTests
                 "InvalidSnapshotMetadataIsRejected",
                 "WrongUnityVersionFailsClosed",
                 "WrongManifestOrResolvedPackageFailsClosed",
+                "WrongMultiplayerServicesVersionFailsClosed",
+                "OnlinePlatformAdapterImplementsContract",
                 "WrongBuildSceneOrderFailsClosed",
                 "MissingOrDuplicateRequiredComponentFailsClosed",
                 "MissingSerializedReferenceFailsClosed",

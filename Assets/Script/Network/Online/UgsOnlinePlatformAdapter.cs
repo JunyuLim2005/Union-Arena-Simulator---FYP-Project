@@ -1,0 +1,413 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Core.Environments;
+using Unity.Services.Multiplayer;
+using UnityEngine;
+
+namespace FYP.UA.Networking
+{
+    public sealed class UgsOnlinePlatformAdapter : IUAOnlinePlatform
+    {
+        private const string SessionType = "ua-online-v1";
+        private const string Region = "自动（QoS）";
+        private const string WaitingStatus = "WaitingForPlayer";
+
+        private ISession activeSession;
+        private UAOnlineCompatibility activeCompatibility;
+        private DateTimeOffset activeCreated;
+
+        public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+
+        public bool HasActiveSession => activeSession != null;
+        public bool IsHost => activeSession?.IsHost == true;
+        public string ActiveSessionId => activeSession?.Id;
+
+        public async Task InitializeAsync(string environmentName,
+            string displayName, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var options = new InitializationOptions();
+                options.SetEnvironmentName(environmentName);
+                await UnityServices.InitializeAsync(options);
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("initialize", error,
+                    UAOnlineErrorCode.InitializationFailed);
+            }
+
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                if (!AuthenticationService.Instance.IsSignedIn)
+                    await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("sign-in", error,
+                    UAOnlineErrorCode.SignInFailed);
+            }
+            token.ThrowIfCancellationRequested();
+        }
+
+        public async Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
+            UAOnlineCompatibility compatibility, CancellationToken token)
+        {
+            var options = new QuerySessionsOptions
+            {
+                Count = 50,
+                FilterOptions = new List<FilterOption>
+                {
+                    new(FilterField.MaxPlayers, "2", FilterOperation.Equal),
+                    new(FilterField.AvailableSlots, "0", FilterOperation.Greater),
+                    new(FilterField.StringIndex1, compatibility.Key,
+                        FilterOperation.Equal),
+                    new(FilterField.StringIndex2, WaitingStatus,
+                        FilterOperation.Equal)
+                },
+                SortOptions = new List<SortOption>
+                {
+                    new(SortOrder.Descending, SortField.CreationTime)
+                }
+            };
+
+            try
+            {
+                QuerySessionsResults results = await MultiplayerService.Instance
+                    .QuerySessionsAsync(options, token);
+                return (results?.Sessions ?? Array.Empty<ISessionInfo>())
+                    .Where(session => session != null)
+                    .Select(session => RoomInfo(session, compatibility))
+                    .ToArray();
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("query", error, UAOnlineErrorCode.QueryFailed);
+            }
+        }
+
+        public async Task<UAOnlineMembership> CreateRoomAsync(string roomName,
+            string displayName, UAOnlineCompatibility compatibility,
+            CancellationToken token)
+        {
+            var options = new SessionOptions
+            {
+                Type = SessionType,
+                Name = roomName,
+                MaxPlayers = 2,
+                IsPrivate = false,
+                IsLocked = false,
+                SessionProperties = PublicProperties(compatibility, displayName),
+                PlayerProperties = PlayerProperties(displayName)
+            }.WithRelayNetwork();
+
+            try
+            {
+                ISession session = await MultiplayerService.Instance
+                    .CreateSessionAsync(options, token);
+                SetActiveSession(session, compatibility);
+                return new UAOnlineMembership(
+                    RoomInfo(session, compatibility, activeCreated), true);
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("create", error, UAOnlineErrorCode.RelayFailed);
+            }
+        }
+
+        public async Task<UAOnlineMembership> JoinRoomAsync(string roomId,
+            string displayName, UAOnlineCompatibility compatibility,
+            CancellationToken token)
+        {
+            var options = new JoinSessionOptions
+            {
+                Type = SessionType,
+                PlayerProperties = PlayerProperties(displayName)
+            };
+
+            try
+            {
+                ISession session = await MultiplayerService.Instance
+                    .JoinSessionByIdAsync(roomId, options, token);
+                SetActiveSession(session, compatibility);
+                return new UAOnlineMembership(
+                    RoomInfo(session, compatibility, activeCreated), false);
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("join", error,
+                    UAOnlineErrorCode.ConnectionFailed);
+            }
+        }
+
+        public async Task<UAOnlineMembership> ReconnectAsync(string roomId,
+            CancellationToken token)
+        {
+            try
+            {
+                ISession session = await MultiplayerService.Instance
+                    .ReconnectToSessionAsync(roomId,
+                        new ReconnectSessionOptions { Type = SessionType },
+                        token);
+                UAOnlineCompatibility compatibility = activeCompatibility;
+                DateTimeOffset created = activeCreated;
+                SetActiveSession(session, compatibility, created);
+                return new UAOnlineMembership(
+                    RoomInfo(session, compatibility, activeCreated),
+                    session.IsHost);
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("reconnect", error,
+                    UAOnlineErrorCode.ConnectionFailed);
+            }
+        }
+
+        public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+            bool isLocked, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            ISession session = activeSession;
+            if (session == null || !session.IsHost)
+                throw new UAOnlineException(UAOnlineErrorCode.RoomClosed,
+                    Message(UAOnlineErrorCode.RoomClosed));
+
+            try
+            {
+                IHostSession host = session.AsHost();
+                host.IsLocked = isLocked;
+                host.SetProperty("status", new SessionProperty(status.ToString(),
+                    VisibilityPropertyOptions.Public, PropertyIndex.String2));
+                await host.SavePropertiesAsync();
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("update", error,
+                    UAOnlineErrorCode.ServiceUnavailable);
+            }
+        }
+
+        public async Task LeaveAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            ISession session = activeSession;
+            activeSession = null;
+            activeCompatibility = null;
+            activeCreated = default;
+            if (session == null)
+                return;
+            Unsubscribe(session);
+
+            try
+            {
+                if (session.IsHost)
+                    await session.AsHost().DeleteAsync();
+                else
+                    await session.LeaveAsync();
+            }
+            catch (Exception error) when (!(error is OperationCanceledException &&
+                token.IsCancellationRequested))
+            {
+                throw Translate("leave", error,
+                    UAOnlineErrorCode.ServiceUnavailable);
+            }
+        }
+
+        private void SetActiveSession(ISession session,
+            UAOnlineCompatibility compatibility,
+            DateTimeOffset created = default)
+        {
+            if (activeSession != null)
+                Unsubscribe(activeSession);
+            activeSession = session;
+            activeCompatibility = compatibility;
+            activeCreated = created == default ? DateTimeOffset.UtcNow : created;
+            session.PlayerJoined += OnPlayerChanged;
+            session.PlayerHasLeft += OnPlayerChanged;
+            session.PlayerPropertiesChanged += PublishPlayerNames;
+            PublishPlayerNames();
+        }
+
+        private void Unsubscribe(ISession session)
+        {
+            session.PlayerJoined -= OnPlayerChanged;
+            session.PlayerHasLeft -= OnPlayerChanged;
+            session.PlayerPropertiesChanged -= PublishPlayerNames;
+        }
+
+        private void OnPlayerChanged(string _) => PublishPlayerNames();
+
+        private void PublishPlayerNames()
+        {
+            IReadOnlyList<string> names = activeSession?.Players?
+                .OrderBy(player => player.Joined)
+                .ThenBy(player => player.Id, StringComparer.Ordinal)
+                .Select(player => Property(player.Properties, "displayName"))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToArray() ?? Array.Empty<string>();
+            ActivePlayerNamesChanged?.Invoke(names);
+        }
+
+        private static Dictionary<string, SessionProperty> PublicProperties(
+            UAOnlineCompatibility compatibility, string hostName) => new()
+        {
+            ["compatibility"] = new SessionProperty(compatibility.Key,
+                VisibilityPropertyOptions.Public, PropertyIndex.String1),
+            ["status"] = new SessionProperty(WaitingStatus,
+                VisibilityPropertyOptions.Public, PropertyIndex.String2),
+            ["region"] = new SessionProperty(Region,
+                VisibilityPropertyOptions.Public, PropertyIndex.String3),
+            ["hostName"] = new SessionProperty(hostName,
+                VisibilityPropertyOptions.Public)
+        };
+
+        private static Dictionary<string, PlayerProperty> PlayerProperties(
+            string displayName) => new()
+        {
+            ["displayName"] = new PlayerProperty(displayName,
+                VisibilityPropertyOptions.Public)
+        };
+
+        private static UAOnlineRoomInfo RoomInfo(ISessionInfo session,
+            UAOnlineCompatibility compatibility)
+        {
+            DateTime created = DateTime.SpecifyKind(session.Created,
+                DateTimeKind.Utc);
+            return new UAOnlineRoomInfo(session.Id, session.Name,
+                Property(session.Properties, "hostName"),
+                session.MaxPlayers - session.AvailableSlots, session.MaxPlayers,
+                Status(session.Properties), Region,
+                Compatible(session.Properties, compatibility),
+                new DateTimeOffset(created));
+        }
+
+        private static UAOnlineRoomInfo RoomInfo(ISession session,
+            UAOnlineCompatibility compatibility, DateTimeOffset created)
+        {
+            return new UAOnlineRoomInfo(session.Id, session.Name,
+                Property(session.Properties, "hostName"),
+                session.MaxPlayers - session.AvailableSlots, session.MaxPlayers,
+                Status(session.Properties), Region,
+                Compatible(session.Properties, compatibility), created);
+        }
+
+        private static UAOnlineCompatibility Compatible(
+            IReadOnlyDictionary<string, SessionProperty> properties,
+            UAOnlineCompatibility compatibility)
+        {
+            return compatibility != null && string.Equals(
+                Property(properties, "compatibility"), compatibility.Key,
+                StringComparison.Ordinal) ? compatibility : null;
+        }
+
+        private static UAOnlineRoomStatus Status(
+            IReadOnlyDictionary<string, SessionProperty> properties)
+        {
+            return Enum.TryParse(Property(properties, "status"), false,
+                out UAOnlineRoomStatus status) ? status :
+                UAOnlineRoomStatus.Closing;
+        }
+
+        private static string Property(
+            IReadOnlyDictionary<string, SessionProperty> properties, string key)
+        {
+            return properties != null && properties.TryGetValue(key,
+                out SessionProperty value) ? value?.Value : null;
+        }
+
+        private static string Property(
+            IReadOnlyDictionary<string, PlayerProperty> properties, string key)
+        {
+            return properties != null && properties.TryGetValue(key,
+                out PlayerProperty value) ? value?.Value : null;
+        }
+
+        private static UAOnlineException Translate(string operation,
+            Exception error, UAOnlineErrorCode fallback)
+        {
+            string serviceCode = error is SessionException sessionError
+                ? sessionError.Error.ToString()
+                : error is RequestFailedException requestError
+                    ? requestError.ErrorCode.ToString()
+                    : "none";
+            Debug.LogWarning($"UGS {operation}: {error.GetType().Name}, " +
+                $"code={serviceCode}");
+
+            UAOnlineErrorCode code = fallback;
+            if (error is SessionException session)
+            {
+                switch (session.Error)
+                {
+                    case SessionError.SessionNotFound:
+                    case SessionError.SessionDeleted:
+                    case SessionError.NotInLobby:
+                        code = UAOnlineErrorCode.RoomClosed;
+                        break;
+                    case SessionError.InvalidParameter:
+                    case SessionError.InvalidSessionIdentifier:
+                        code = UAOnlineErrorCode.InvalidInput;
+                        break;
+                    case SessionError.MigrationDataRequestTimeout:
+                        code = UAOnlineErrorCode.Timeout;
+                        break;
+                    case SessionError.RateLimitExceeded:
+                        code = UAOnlineErrorCode.ServiceUnavailable;
+                        break;
+                }
+            }
+            else if (error is RequestFailedException request)
+            {
+                switch (request.ErrorCode)
+                {
+                    case CommonErrorCodes.Timeout:
+                        code = UAOnlineErrorCode.Timeout;
+                        break;
+                    case CommonErrorCodes.NotFound:
+                        code = UAOnlineErrorCode.RoomClosed;
+                        break;
+                    case CommonErrorCodes.ServiceUnavailable:
+                    case CommonErrorCodes.TooManyRequests:
+                        code = UAOnlineErrorCode.ServiceUnavailable;
+                        break;
+                }
+            }
+            return new UAOnlineException(code, Message(code));
+        }
+
+        private static string Message(UAOnlineErrorCode code)
+        {
+            switch (code)
+            {
+                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
+                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
+                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
+                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
+                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
+                case UAOnlineErrorCode.IncompatibleVersion:
+                    return "游戏或卡牌资料版本不相容";
+                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
+                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
+                case UAOnlineErrorCode.Timeout: return "连接超时";
+                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
+                case UAOnlineErrorCode.ServiceUnavailable:
+                    return "线上服务暂时不可用";
+                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
+                default: throw new ArgumentOutOfRangeException(nameof(code));
+            }
+        }
+    }
+}

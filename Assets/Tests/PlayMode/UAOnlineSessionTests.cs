@@ -133,6 +133,178 @@ namespace FYP.UA.Networking.Tests
             });
         }
 
+        [Test]
+        public async Task FailedLeaveKeepsMembershipBlockedUntilRetrySucceeds()
+        {
+            var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
+            using var online = Create(platform);
+            await online.InitializeAsync("Host");
+            await online.CreateRoomAsync("Room", ValidDeck());
+            UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                () => online.LeaveAsync());
+            Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
+            Assert.That(error.Message, Is.EqualTo("线上服务暂时不可用"));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+            Assert.That(platform.HasActiveSession, Is.True);
+            Assert.ThrowsAsync<InvalidOperationException>(() =>
+                online.CreateRoomAsync("Other", ValidDeck()));
+            await online.LeaveAsync();
+            Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
+        [UnityTest]
+        public IEnumerator TimedOutLeaveRetainsMembershipForRetry()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform
+                {
+                    NeverCompleteFirstLeave = true
+                };
+                using var online = Create(platform,
+                    leaveTimeout: TimeSpan.FromMilliseconds(30));
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                UAOnlineException error = null;
+                try { await online.LeaveAsync(); }
+                catch (UAOnlineException caught) { error = caught; }
+                Assert.That(error?.Code, Is.EqualTo(UAOnlineErrorCode.Timeout));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                Assert.That(platform.HasActiveSession, Is.True);
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [Test]
+        public async Task EntryErrorSurvivesCleanupFailureAndLeavesRetryableState()
+        {
+            var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
+            var room = new FakeBootstrapSession { AttachClientResult = false };
+            using var online = Create(platform, _ => room);
+            var errors = new List<UAOnlineErrorCode>();
+            online.ErrorRaised += (code, _) => errors.Add(code);
+            await online.InitializeAsync("Client");
+            UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                () => online.JoinRoomAsync("room", ValidDeck()));
+            Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+            Assert.That(platform.HasActiveSession, Is.True);
+            Assert.That(errors, Is.EqualTo(new[]
+            {
+                UAOnlineErrorCode.ServiceUnavailable,
+                UAOnlineErrorCode.ConnectionFailed
+            }));
+            await online.LeaveAsync();
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
+        [UnityTest]
+        public IEnumerator ConcurrentLeaveCallsReturnTheSamePendingTask()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseLeave = true };
+                using var online = Create(platform);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                Task first = online.LeaveAsync();
+                Task second = online.LeaveAsync();
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(first.IsCompleted, Is.False);
+                platform.ReleaseLeave();
+                await first;
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator LeaveDeadlineIncludesWaitingForPendingCreate()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseCreate = true };
+                using var online = Create(platform,
+                    operationTimeout: TimeSpan.FromSeconds(2),
+                    leaveTimeout: TimeSpan.FromMilliseconds(30));
+                await online.InitializeAsync("Host");
+                Task create = online.CreateRoomAsync("Room", ValidDeck());
+                Task leave = online.LeaveAsync();
+                Assert.That(online.LeaveAsync(), Is.SameAs(leave));
+                UAOnlineException error = null;
+                try
+                {
+                    Task first = await Task.WhenAny(leave, Task.Delay(300));
+                    Assert.That(first, Is.SameAs(leave),
+                        "Leave must time out while waiting for the membership gate.");
+                    try { await leave; }
+                    catch (UAOnlineException caught) { error = caught; }
+                    Assert.That(error?.Code, Is.EqualTo(UAOnlineErrorCode.Timeout));
+                    Assert.That(online.State,
+                        Is.EqualTo(UAOnlineSessionState.Leaving));
+                    Assert.That(platform.LeaveCalls, Is.Zero);
+                    Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        online.JoinRoomAsync("other", ValidDeck()));
+                }
+                finally
+                {
+                    platform.ReleaseCreate();
+                    try { await create; }
+                    catch (UAOnlineException) { }
+                }
+                await online.LeaveAsync();
+                Assert.That(platform.HasActiveSession, Is.False);
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator HostPhaseWritesSerializeAndLeaveWaitsForTheirDrain()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseFirstUpdate = true };
+                var room = new FakeBootstrapSession();
+                using var online = Create(platform, _ => room);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                room.RaisePhase(UARoomPhase.ValidatingDecks);
+                room.RaisePhase(UARoomPhase.WaitingForReady);
+                Assert.That(platform.Updates.Count, Is.EqualTo(1),
+                    "The second phase must wait for the first platform write.");
+                Task leave = online.LeaveAsync();
+                platform.ReleaseFirstUpdate();
+                await leave;
+                Assert.That(platform.UpdateOrder, Is.EqualTo(new[]
+                {
+                    "start:ValidatingDecks", "end:ValidatingDecks",
+                    "start:WaitingForReady", "end:WaitingForReady", "leave"
+                }));
+            });
+        }
+
+        [Test]
+        public async Task PhaseErrorObserverFailureDoesNotBlockLaterUpdatesOrLeave()
+        {
+            var platform = new FakeOnlinePlatform { FailFirstUpdate = true };
+            var room = new FakeBootstrapSession();
+            using var online = Create(platform, _ => room);
+            await online.InitializeAsync("Host");
+            await online.CreateRoomAsync("Room", ValidDeck());
+            online.ErrorRaised += (_, __) => throw new InvalidOperationException(
+                "Observer failed.");
+            room.RaisePhase(UARoomPhase.ValidatingDecks);
+            room.RaisePhase(UARoomPhase.WaitingForReady);
+            await online.LeaveAsync();
+            Assert.That(platform.Updates.Select(update => update.Item1),
+                Is.EqualTo(new[] { UAOnlineRoomStatus.ValidatingDecks,
+                    UAOnlineRoomStatus.WaitingForReady }));
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+        }
+
         [UnityTest]
         public IEnumerator TimedOutCreateCleansMembershipAndReturnsToBrowsing()
         {
@@ -302,12 +474,12 @@ namespace FYP.UA.Networking.Tests
 
         private static UAOnlineSession Create(FakeOnlinePlatform platform,
             Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> factory = null,
-            TimeSpan? operationTimeout = null)
+            TimeSpan? operationTimeout = null, TimeSpan? leaveTimeout = null)
         {
             return new UAOnlineSession(platform, Compatibility,
                 factory ?? (_ => new FakeBootstrapSession()),
                 operationTimeout ?? UAOnlineSession.MembershipTimeout,
-                UAOnlineSession.LeaveTimeout);
+                leaveTimeout ?? UAOnlineSession.LeaveTimeout);
         }
 
         private static IEnumerator Run(Func<Task> action)
@@ -333,15 +505,25 @@ namespace FYP.UA.Networking.Tests
         {
             private readonly TaskCompletionSource<bool> createGate =
                 new TaskCompletionSource<bool>();
+            private readonly TaskCompletionSource<bool> leaveGate =
+                new TaskCompletionSource<bool>();
+            private readonly TaskCompletionSource<bool> updateGate =
+                new TaskCompletionSource<bool>();
             public readonly List<UAOnlineRoomInfo> Rooms = new List<UAOnlineRoomInfo>();
             public readonly List<(UAOnlineRoomStatus, bool)> Updates =
                 new List<(UAOnlineRoomStatus, bool)>();
+            public readonly List<string> UpdateOrder = new List<string>();
             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
             public bool HasActiveSession { get; private set; }
             public bool IsHost { get; private set; }
             public string ActiveSessionId { get; private set; }
             public bool PauseCreate;
             public bool NeverCompleteCreate;
+            public bool NeverCompleteFirstLeave;
+            public bool PauseLeave;
+            public bool PauseFirstUpdate;
+            public bool FailFirstUpdate;
+            public int FailLeaveAttempts;
             public int QueryCalls;
             public int LeaveCalls;
             public string CreatedName;
@@ -403,22 +585,36 @@ namespace FYP.UA.Networking.Tests
                     new UAOnlineMembership(Room(roomId), false));
             }
 
-            public Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+            public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
                 bool isLocked, CancellationToken token)
             {
                 Updates.Add((status, isLocked));
-                return Task.CompletedTask;
+                UpdateOrder.Add("start:" + status);
+                if (FailFirstUpdate && Updates.Count == 1)
+                    throw new InvalidOperationException("Phase update failed.");
+                if (PauseFirstUpdate && Updates.Count == 1)
+                    await updateGate.Task;
+                UpdateOrder.Add("end:" + status);
             }
 
-            public Task LeaveAsync(CancellationToken token)
+            public async Task LeaveAsync(CancellationToken token)
             {
                 LeaveCalls++;
+                if (FailLeaveAttempts-- > 0)
+                    throw new UAOnlineException(
+                        UAOnlineErrorCode.ServiceUnavailable, "SDK message");
+                if (NeverCompleteFirstLeave && LeaveCalls == 1)
+                    await Task.Delay(Timeout.Infinite, token);
+                if (PauseLeave)
+                    await leaveGate.Task;
+                UpdateOrder.Add("leave");
                 HasActiveSession = false;
                 ActiveSessionId = null;
-                return Task.CompletedTask;
             }
 
             public void ReleaseCreate() => createGate.TrySetResult(true);
+            public void ReleaseLeave() => leaveGate.TrySetResult(true);
+            public void ReleaseFirstUpdate() => updateGate.TrySetResult(true);
             public void RaiseNames(IReadOnlyList<string> names) =>
                 ActivePlayerNamesChanged?.Invoke(names);
             public async Task WaitForUpdatesAsync(int count)

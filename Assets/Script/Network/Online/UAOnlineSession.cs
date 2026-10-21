@@ -27,6 +27,8 @@ namespace FYP.UA.Networking
         private readonly TimeSpan leaveTimeout;
         private readonly SemaphoreSlim operationGate = new SemaphoreSlim(1, 1);
         private readonly object leaveLock = new object();
+        private CancellationTokenSource entryCancellation;
+        private Task phaseUpdateTask = Task.CompletedTask;
         private IUANetworkBootstrapSession roomSession;
         private IReadOnlyList<UAOnlineRoomInfo> rooms =
             Array.Empty<UAOnlineRoomInfo>();
@@ -35,6 +37,7 @@ namespace FYP.UA.Networking
         private DateTimeOffset lastRefresh = DateTimeOffset.MinValue;
         private string activeRoomId;
         private EvaRedDeckDefinition activeDeck;
+        private bool leaveRequested;
         private bool disposed;
 
         public UAOnlineSession(IUAOnlinePlatform platform,
@@ -173,31 +176,67 @@ namespace FYP.UA.Networking
                 if (leaveTask != null && !leaveTask.IsCompleted)
                     return leaveTask;
                 if (State == UAOnlineSessionState.Uninitialized ||
-                    State == UAOnlineSessionState.Browsing)
+                    (State == UAOnlineSessionState.Browsing &&
+                        !platform.HasActiveSession))
                     return Task.CompletedTask;
-                leaveTask = LeaveCoreAsync(token);
+                var completion = new TaskCompletionSource<bool>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                leaveTask = completion.Task;
+                leaveRequested = true;
+                SetState(UAOnlineSessionState.Leaving);
+                entryCancellation?.Cancel();
+                _ = CompleteLeaveAsync(completion, token);
                 return leaveTask;
+            }
+        }
+
+        private async Task CompleteLeaveAsync(
+            TaskCompletionSource<bool> completion, CancellationToken token)
+        {
+            try
+            {
+                await LeaveCoreAsync(token);
+                completion.TrySetResult(true);
+            }
+            catch (Exception error)
+            {
+                completion.TrySetException(error);
             }
         }
 
         private async Task LeaveCoreAsync(CancellationToken token)
         {
-            await operationGate.WaitAsync(token);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(leaveTimeout);
             try
             {
-                SetState(UAOnlineSessionState.Leaving);
-                await CleanupWithTimeoutAsync();
+                await operationGate.WaitAsync(deadline.Token);
+                try
+                {
+                    await CleanupAsync(deadline.Token);
+                }
+                finally
+                {
+                    operationGate.Release();
+                }
+                leaveRequested = false;
                 SetState(UAOnlineSessionState.Browsing);
             }
             catch (Exception error)
             {
-                SetState(UAOnlineSessionState.Browsing);
-                throw Translate(error, UAOnlineErrorCode.ServiceUnavailable,
-                    token);
-            }
-            finally
-            {
-                operationGate.Release();
+                if (!platform.HasActiveSession &&
+                    operationGate.CurrentCount != 0)
+                {
+                    leaveRequested = false;
+                    SetState(UAOnlineSessionState.Browsing);
+                }
+                else
+                    SetState(UAOnlineSessionState.Leaving);
+                if (error is OperationCanceledException &&
+                    deadline.IsCancellationRequested &&
+                    !token.IsCancellationRequested)
+                    throw Fail(UAOnlineErrorCode.Timeout, error);
+                throw Translate(error, UAOnlineErrorCode.ServiceUnavailable, token);
             }
         }
 
@@ -217,11 +256,21 @@ namespace FYP.UA.Networking
                 SetState(entering);
                 if (entering == UAOnlineSessionState.Reconnecting)
                     ReleaseRoomSession();
+                var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+                lock (leaveLock)
+                {
+                    entryCancellation = cancellation;
+                    if (leaveRequested)
+                        cancellation.Cancel();
+                }
                 try
                 {
                     UAOnlineMembership membership = await WithTimeoutAsync(
-                        acquire, membershipTimeout, token);
+                        acquire, membershipTimeout, cancellation.Token);
                     ThrowIfDisposed();
+                    if (leaveRequested)
+                        throw new OperationCanceledException(
+                            "Leave requested during room entry.");
                     if (membership?.Room == null)
                         throw new UAOnlineException(
                             UAOnlineErrorCode.ConnectionFailed, string.Empty);
@@ -247,10 +296,25 @@ namespace FYP.UA.Networking
                 catch (Exception error)
                 {
                     try { await CleanupWithTimeoutAsync(); }
-                    catch { /* Preserve the operation error. */ }
-                    SetState(UAOnlineSessionState.Browsing);
+                    catch (Exception cleanupError)
+                    {
+                        Translate(cleanupError,
+                            UAOnlineErrorCode.ServiceUnavailable,
+                            CancellationToken.None);
+                    }
+                    SetState(platform.HasActiveSession || leaveRequested ?
+                        UAOnlineSessionState.Leaving :
+                        UAOnlineSessionState.Browsing);
                     throw Translate(error, host ? UAOnlineErrorCode.RelayFailed :
                         UAOnlineErrorCode.ConnectionFailed, token);
+                }
+                finally
+                {
+                    lock (leaveLock)
+                    {
+                        entryCancellation = null;
+                        cancellation.Dispose();
+                    }
                 }
             }
             finally
@@ -289,15 +353,34 @@ namespace FYP.UA.Networking
             ReleaseRoomSession();
             try
             {
+                await AwaitWithCancellationAsync(phaseUpdateTask, token);
                 if (platform.HasActiveSession)
                     await platform.LeaveAsync(token);
             }
             finally
             {
-                activeRoomId = null;
-                activeDeck = null;
                 SetPlayerNames(Array.Empty<string>());
+                if (!platform.HasActiveSession)
+                {
+                    activeRoomId = null;
+                    activeDeck = null;
+                    phaseUpdateTask = Task.CompletedTask;
+                }
             }
+        }
+
+        private static async Task AwaitWithCancellationAsync(Task task,
+            CancellationToken token)
+        {
+            if (task.IsCompleted)
+            {
+                await task;
+                return;
+            }
+            Task canceled = Task.Delay(Timeout.Infinite, token);
+            if (await Task.WhenAny(task, canceled) == canceled)
+                await canceled;
+            await task;
         }
 
         private void ReleaseRoomSession()
@@ -332,11 +415,14 @@ namespace FYP.UA.Networking
                 default:
                     return;
             }
-            _ = UpdateHostPhaseAsync(status);
+            phaseUpdateTask = UpdateHostPhaseAsync(phaseUpdateTask, status);
         }
 
-        private async Task UpdateHostPhaseAsync(UAOnlineRoomStatus status)
+        private async Task UpdateHostPhaseAsync(Task previous,
+            UAOnlineRoomStatus status)
         {
+            try { await previous; }
+            catch { /* A failed earlier update must not stop the queue. */ }
             try
             {
                 await WithTimeoutAsync(ct => platform.UpdateHostRoomAsync(status,
@@ -345,8 +431,12 @@ namespace FYP.UA.Networking
             }
             catch (Exception error)
             {
-                Translate(error, UAOnlineErrorCode.ServiceUnavailable,
-                    CancellationToken.None);
+                try
+                {
+                    Translate(error, UAOnlineErrorCode.ServiceUnavailable,
+                        CancellationToken.None);
+                }
+                catch { /* An error observer must not fault the update queue. */ }
             }
         }
 

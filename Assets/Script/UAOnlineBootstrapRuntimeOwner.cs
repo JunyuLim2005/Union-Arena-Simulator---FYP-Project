@@ -88,7 +88,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         }
         catch (Exception error)
         {
-            Debug.LogError("UA online bootstrap failed: " + error);
+            LogSafeFailure("UA online bootstrap failed", error, LogType.Error);
             StatusChanged?.Invoke("无法初始化线上服务");
         }
     }
@@ -136,7 +136,8 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         }
         catch (Exception error)
         {
-            Debug.LogWarning("Saved deck validation failed: " + error);
+            LogSafeFailure("Saved deck validation failed", error,
+                LogType.Warning);
             return DeckSelectionResult.Invalid("无法验证牌组");
         }
     }
@@ -248,9 +249,17 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             }
             catch (Exception error)
             {
-                Debug.LogError("UA online leave failed on destroy: " + error);
+                LogSafeFailure("UA online leave failed on destroy", error,
+                    LogType.Error);
             }
         }
         battleBinding?.Dispose();
+    }
+
+    private static void LogSafeFailure(string operation, Exception error,
+        LogType level)
+    {
+        Debug.unityLogger.Log(level,
+            operation + ": " + error.GetType().Name);
     }
 }

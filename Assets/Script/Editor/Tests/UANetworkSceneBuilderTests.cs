@@ -27,6 +27,28 @@ namespace FYP.UA.EditorTests
     {
         private const string OnlineScenePath = "Assets/Scenes/UA/UA Online Lobby.unity";
 
+        [TestCase("UA online bootstrap failed", LogType.Error)]
+        [TestCase("Saved deck validation failed", LogType.Warning)]
+        [TestCase("UA online leave failed on destroy", LogType.Error)]
+        public void OnlineOwnerErrorLogOmitsExceptionDetails(
+            string operation, LogType level)
+        {
+            MethodInfo logFailure = typeof(UAOnlineBootstrapRuntimeOwner)
+                .GetMethod("LogSafeFailure", BindingFlags.NonPublic |
+                    BindingFlags.Static);
+            Assert.That(logFailure, Is.Not.Null);
+
+            var inner = new Exception("relay-token-fake cardId-fake");
+            var error = new InvalidOperationException(
+                "192.0.2.45 Bearer fake-secret " +
+                "aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbb.cccccccccccccccccccc",
+                inner);
+            LogAssert.Expect(level,
+                operation + ": InvalidOperationException");
+            logFailure.Invoke(null, new object[] { operation, error, level });
+            LogAssert.NoUnexpectedReceived();
+        }
+
         [Test]
         public void OnlineLobbyBuilderRestoresAuthoredTitleInExistingScene()
         {

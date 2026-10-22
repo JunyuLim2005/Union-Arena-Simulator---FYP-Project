@@ -1,0 +1,491 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UAOnlineLobbyUITests
+    {
+        private static readonly UAOnlineCompatibility Compatibility =
+            new UAOnlineCompatibility("test", 1, "rules", "cards");
+        private readonly List<GameObject> cleanup = new List<GameObject>();
+        private readonly List<UAOnlineSession> sessions = new List<UAOnlineSession>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (GameObject item in cleanup)
+                if (item != null) UnityEngine.Object.DestroyImmediate(item);
+            foreach (UAOnlineSession session in sessions) session.Dispose();
+            cleanup.Clear();
+            sessions.Clear();
+        }
+
+        [UnityTest]
+        public IEnumerator RoomRowShowsAllRequiredColumns()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            ui.RenderRooms(new[] { Room("room") });
+            Transform row = ui.RoomListRoot.GetChild(0);
+            Assert.That(Text(row, "Room Name"), Is.EqualTo("Room"));
+            Assert.That(Text(row, "Host Name"), Is.EqualTo("Host"));
+            Assert.That(Text(row, "Players"), Is.EqualTo("1/2"));
+            Assert.That(Text(row, "Status"), Is.EqualTo("等待玩家"));
+            Assert.That(Text(row, "Region"), Is.EqualTo("asia"));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BusyLocksControlsAndErrorUnlocksThem()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            ui.RenderState(UAOnlineSessionState.Joining);
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.RefreshButton.interactable, Is.False);
+            Assert.That(ui.DeckDropdown.interactable, Is.False);
+            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
+            ui.RenderError(UAOnlineErrorCode.RoomFull, "房间已经满员");
+            ui.RenderState(UAOnlineSessionState.Browsing);
+            Assert.That(ui.CreateButton.interactable, Is.True);
+            Assert.That(ui.StatusText.text, Is.EqualTo("房间已经满员"));
+            yield return null;
+        }
+
+        [Test]
+        public void OnlineLobbyContainsNoIpOrPortControls()
+        {
+            string[] names = CreateUi().GetComponentsInChildren<Transform>(true)
+                .Select(item => item.name).ToArray();
+            Assert.That(names, Has.None.Contains("IP").IgnoreCase);
+            Assert.That(names, Has.None.Contains("Port").IgnoreCase);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyListAndFullRoomCannotJoin()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            ui.RenderRooms(Array.Empty<UAOnlineRoomInfo>());
+            Assert.That(ui.RoomListRoot.childCount, Is.Zero);
+            Assert.That(Field<TMP_Text>(ui, "emptyListText").gameObject.activeSelf,
+                Is.True);
+            ui.RenderRooms(new[] { Room("full", 2) });
+            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>()
+                .interactable, Is.False);
+            Assert.That(Field<TMP_Text>(ui, "emptyListText").gameObject.activeSelf,
+                Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BindSelectsDeckAndInvalidSelectionBlocksEntry()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            UAOnlineSession session = CreateSession(new FakePlatform());
+            yield return Wait(session.InitializeAsync("Player"));
+            string selected = null;
+            ui.Bind(session, new[] { "Good", "Bad" }, name =>
+            {
+                selected = name;
+                return name == "Good" ? DeckSelectionResult.Valid("有效") :
+                    DeckSelectionResult.Invalid("无效");
+            });
+            Assert.That(selected, Is.EqualTo("Good"));
+            Assert.That(Field<InputField>(ui, "playerNameInput").text,
+                Is.EqualTo("Player"));
+            ui.DeckDropdown.value = 1;
+            Assert.That(selected, Is.EqualTo("Bad"));
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.StatusText.text, Is.EqualTo("无效"));
+            ui.Bind(session, Array.Empty<string>(), _ =>
+                throw new AssertionException("Empty decks must not be selected"));
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.DeckDropdown.interactable, Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseQuery = true };
+            UAOnlineSession session = CreateSession(platform);
+            yield return Wait(session.InitializeAsync("Player"));
+            Bind(ui, session);
+            ui.RefreshButton.onClick.Invoke();
+            ui.RefreshButton.onClick.Invoke();
+            Assert.That(platform.QueryCalls, Is.EqualTo(1));
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
+            platform.QueryGate.SetException(new UAOnlineException(
+                UAOnlineErrorCode.QueryFailed, "SDK details"));
+            yield return Until(() => ui.RefreshButton.interactable);
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+                Is.EqualTo("重试"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("无法取得房间列表"));
+            platform.PauseQuery = false;
+            ui.RefreshButton.onClick.Invoke();
+            yield return Until(() => ui.RefreshButton.interactable);
+            Assert.That(platform.QueryCalls, Is.EqualTo(2));
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+                Is.EqualTo("刷新"));
+            Assert.That(ui.CreateButton.interactable, Is.True);
+            Assert.That(ui.StatusText.text, Is.Not.EqualTo("无法取得房间列表"));
+        }
+
+        [UnityTest]
+        public IEnumerator AutoRefreshRequiresBrowsingIntervalAndNoNameEditing()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseQuery = true };
+            UAOnlineSession session = CreateSession(platform);
+            yield return Wait(session.InitializeAsync("Player"));
+            Bind(ui, session);
+            ui.enabled = false;
+            InvokeUpdate(ui);
+            Assert.That(platform.QueryCalls, Is.Zero);
+            Set(ui, "lastRefreshTime", Time.unscaledTime - 6f);
+            ui.RenderState(UAOnlineSessionState.Joining);
+            InvokeUpdate(ui);
+            Assert.That(platform.QueryCalls, Is.Zero);
+            ui.RenderState(UAOnlineSessionState.Browsing);
+            var events = new GameObject("Events", typeof(EventSystem),
+                typeof(StandaloneInputModule));
+            cleanup.Add(events);
+            InputField input = Field<InputField>(ui, "playerNameInput");
+            input.ActivateInputField();
+            yield return null;
+            Assert.That(input.isFocused, Is.True);
+            InvokeUpdate(ui);
+            Assert.That(platform.QueryCalls, Is.Zero);
+            input.DeactivateInputField();
+            input = Field<InputField>(ui, "roomNameInput");
+            input.ActivateInputField();
+            yield return null;
+            Assert.That(input.isFocused, Is.True);
+            InvokeUpdate(ui);
+            Assert.That(platform.QueryCalls, Is.Zero);
+            input.DeactivateInputField();
+            InvokeUpdate(ui);
+            InvokeUpdate(ui);
+            Assert.That(platform.QueryCalls, Is.EqualTo(1));
+            platform.QueryGate.SetResult(Array.Empty<UAOnlineRoomInfo>());
+            yield return Until(() => ui.RefreshButton.interactable);
+        }
+
+        [UnityTest]
+        public IEnumerator ServiceFailureDuringQueryAlsoOffersRetry()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseQuery = true };
+            UAOnlineSession session = CreateSession(platform);
+            yield return Wait(session.InitializeAsync("Player"));
+            Bind(ui, session);
+            ui.RefreshButton.onClick.Invoke();
+            platform.QueryGate.SetException(new UAOnlineException(
+                UAOnlineErrorCode.ServiceUnavailable, "SDK details"));
+            yield return Until(() => ui.RefreshButton.interactable);
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+                Is.EqualTo("重试"));
+        }
+
+        [UnityTest]
+        public IEnumerator CreateUsesSelectedDeckAndLeaveReturnsToBrowsing()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform();
+            EvaRedDeckDefinition used = null;
+            UAOnlineSession session = CreateSession(platform, deck =>
+            {
+                used = deck;
+                return new FakeRoom();
+            });
+            yield return Wait(session.InitializeAsync("Player"));
+            EvaRedDeckDefinition chosen = Deck("second");
+            ui.ConfigureActions(() => chosen, () => Task.CompletedTask);
+            Bind(ui, session);
+            Field<InputField>(ui, "playerNameInput").text = " New Player ";
+            Field<InputField>(ui, "roomNameInput").text = " New Room ";
+            ui.CreateButton.onClick.Invoke();
+            yield return Until(() => session.State == UAOnlineSessionState.InRoom);
+            Assert.That(used, Is.SameAs(chosen));
+            Assert.That(platform.CreatedName, Is.EqualTo("New Room"));
+            Assert.That(session.DisplayName, Is.EqualTo("New Player"));
+            Assert.That(Field<GameObject>(ui, "inRoomPanel").activeSelf, Is.True);
+            Assert.That(Field<TMP_Text>(ui, "roomNameText").text,
+                Is.EqualTo("New Room"));
+            Assert.That(Field<TMP_Text>(ui, "regionText").text,
+                Is.EqualTo("自动（QoS）"));
+            Field<Button>(ui, "leaveButton").onClick.Invoke();
+            yield return Until(() => session.State == UAOnlineSessionState.Browsing);
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(Field<GameObject>(ui, "browsingPanel").activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator JoinShowsRegionPlayersAndReadyTracksRoomStatus()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform();
+            platform.Rooms.Add(Room("join"));
+            var room = new FakeRoom();
+            EvaRedDeckDefinition used = null;
+            UAOnlineSession session = CreateSession(platform, deck =>
+            {
+                used = deck;
+                return room;
+            });
+            yield return Wait(session.InitializeAsync("Player"));
+            EvaRedDeckDefinition chosen = Deck("join-deck");
+            ui.ConfigureActions(() => chosen, () => Task.CompletedTask);
+            Bind(ui, session);
+            ui.RefreshButton.onClick.Invoke();
+            yield return Until(() => ui.RoomListRoot.childCount == 1);
+            ui.RoomListRoot.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            yield return Until(() => session.State == UAOnlineSessionState.InRoom);
+            Assert.That(used, Is.SameAs(chosen));
+            Assert.That(platform.JoinedId, Is.EqualTo("join"));
+            Assert.That(Field<TMP_Text>(ui, "regionText").text, Is.EqualTo("asia"));
+            platform.RaiseNames("Host", "Player");
+            Assert.That(Field<TMP_Text>(ui, "playerNamesText").text,
+                Does.Contain("Host").And.Contain("Player"));
+            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+            room.Raise(UARoomPhase.ValidatingDecks, false, "验证牌组");
+            Assert.That(Field<TMP_Text>(ui, "readyStatusText").text,
+                Is.EqualTo("验证牌组"));
+            room.Raise(UARoomPhase.WaitingForReady, true, "等待 Ready");
+            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.True);
+            Field<Button>(ui, "readyButton").onClick.Invoke();
+            Assert.That(room.ReadyCalls, Is.EqualTo(1));
+            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator BackRemainsAvailableDuringCreateAndLeavesBeforeMenu()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseCreate = true };
+            UAOnlineSession session = CreateSession(platform);
+            yield return Wait(session.InitializeAsync("Player"));
+            bool menu = false;
+            ui.ConfigureActions(() => Deck("chosen"), async () =>
+            {
+                await session.LeaveAsync();
+                menu = true;
+            });
+            Bind(ui, session);
+            ui.CreateButton.onClick.Invoke();
+            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
+            Button back = Field<Button>(ui, "backButton");
+            Assert.That(back.interactable, Is.True);
+            back.onClick.Invoke();
+            Assert.That(menu, Is.False);
+            platform.CreateGate.SetResult(true);
+            yield return Until(() => menu);
+            Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+            Assert.That(platform.HasActiveSession, Is.False);
+        }
+
+        [Test]
+        public void OwnerHasSerializedTypedLobbyReference()
+        {
+            Type owner = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(item => item.GetType("UAOnlineBootstrapRuntimeOwner"))
+                .First(item => item != null);
+            FieldInfo field = owner.GetFields(BindingFlags.Instance |
+                BindingFlags.NonPublic).Single(item => item.FieldType ==
+                    typeof(UAOnlineLobbyUI));
+            Assert.That(field.GetCustomAttribute<SerializeField>(), Is.Not.Null);
+        }
+
+        private UAOnlineLobbyUI CreateUi()
+        {
+            var root = new GameObject("Online Lobby", typeof(RectTransform));
+            cleanup.Add(root);
+            root.SetActive(false);
+            UAOnlineLobbyUI ui = root.AddComponent<UAOnlineLobbyUI>();
+            Set(ui, "browsingPanel", Child(root.transform, "Browsing"));
+            Set(ui, "inRoomPanel", Child(root.transform, "In Room"));
+            foreach (string name in new[] { "createButton", "refreshButton",
+                "backButton", "readyButton", "leaveButton" })
+            {
+                Button button = Child(root.transform, name).AddComponent<Button>();
+                Child(button.transform, "Label").AddComponent<TextMeshProUGUI>();
+                Set(ui, name, button);
+            }
+            Set(ui, "deckDropdown", Child(root.transform, "Deck")
+                .AddComponent<TMP_Dropdown>());
+            foreach (string name in new[] { "playerNameInput", "roomNameInput" })
+            {
+                InputField input = Child(root.transform, name).AddComponent<InputField>();
+                input.textComponent = Child(input.transform, "Text").AddComponent<Text>();
+                input.textComponent.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                input.text = name == "roomNameInput" ? "Room" : "Player";
+                Set(ui, name, input);
+            }
+            foreach (string name in new[] { "statusText", "emptyListText",
+                "roomNameText", "regionText", "playerNamesText", "readyStatusText" })
+                Set(ui, name, Child(root.transform, name).AddComponent<TextMeshProUGUI>());
+            Set(ui, "roomListRoot", Child(root.transform, "Rooms").transform);
+            GameObject template = Child(root.transform, "Room Template");
+            template.AddComponent<Button>();
+            foreach (string name in new[] { "Room Name", "Host Name", "Players",
+                "Status", "Region" })
+                Child(template.transform, name).AddComponent<TextMeshProUGUI>();
+            template.SetActive(false);
+            Set(ui, "rowTemplate", template);
+            root.SetActive(true);
+            return ui;
+        }
+
+        private UAOnlineSession CreateSession(FakePlatform platform,
+            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> factory = null)
+        {
+            var session = new UAOnlineSession(platform, Compatibility,
+                factory ?? (_ => new FakeRoom()));
+            sessions.Add(session);
+            return session;
+        }
+
+        private static void Bind(UAOnlineLobbyUI ui, UAOnlineSession session) =>
+            ui.Bind(session, new[] { "Deck" }, _ => DeckSelectionResult.Valid("有效"));
+        private static GameObject Child(Transform parent, string name)
+        {
+            var child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(parent, false);
+            return child;
+        }
+        private static string Text(Transform row, string name) =>
+            row.Find(name).GetComponent<TMP_Text>().text;
+        private static T Field<T>(object target, string name) =>
+            (T)target.GetType().GetField(name, BindingFlags.Instance |
+                BindingFlags.NonPublic).GetValue(target);
+        private static void Set(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.Instance |
+                BindingFlags.NonPublic).SetValue(target, value);
+        private static void InvokeUpdate(UAOnlineLobbyUI ui) =>
+            typeof(UAOnlineLobbyUI).GetMethod("Update", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(ui, null);
+        private static IEnumerator Wait(Task task)
+        {
+            while (!task.IsCompleted) yield return null;
+            task.GetAwaiter().GetResult();
+        }
+        private static IEnumerator Until(Func<bool> predicate)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!predicate() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(predicate(), Is.True, "UI operation did not complete");
+        }
+        private static EvaRedDeckDefinition Deck(string hash) =>
+            new EvaRedDeckDefinition(new[] { "card" },
+                new Dictionary<string, CardDefinition>(), hash);
+        private static UAOnlineRoomInfo Room(string id, int count = 1) =>
+            new UAOnlineRoomInfo(id, "Room", "Host", count, 2,
+                UAOnlineRoomStatus.WaitingForPlayer, "asia", Compatibility,
+                DateTimeOffset.UtcNow);
+
+        private sealed class FakePlatform : IUAOnlinePlatform
+        {
+            public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+            public bool HasActiveSession { get; private set; }
+            public bool IsHost { get; private set; }
+            public string ActiveSessionId { get; private set; }
+            public readonly List<UAOnlineRoomInfo> Rooms = new List<UAOnlineRoomInfo>();
+            public readonly TaskCompletionSource<IReadOnlyList<UAOnlineRoomInfo>>
+                QueryGate = new TaskCompletionSource<IReadOnlyList<UAOnlineRoomInfo>>();
+            public readonly TaskCompletionSource<bool> CreateGate =
+                new TaskCompletionSource<bool>();
+            public bool PauseQuery;
+            public bool PauseCreate;
+            public int QueryCalls;
+            public int LeaveCalls;
+            public string CreatedName;
+            public string JoinedId;
+            public Task InitializeAsync(string environment, string name,
+                CancellationToken token) => Task.CompletedTask;
+            public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
+                UAOnlineCompatibility compatibility, CancellationToken token)
+            {
+                QueryCalls++;
+                return PauseQuery ? QueryGate.Task :
+                    Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(Rooms.ToArray());
+            }
+            public async Task<UAOnlineMembership> CreateRoomAsync(string name,
+                string player, UAOnlineCompatibility compatibility, CancellationToken token)
+            {
+                CreatedName = name;
+                HasActiveSession = true;
+                IsHost = true;
+                ActiveSessionId = "created";
+                if (PauseCreate) await CreateGate.Task;
+                return new UAOnlineMembership(Room("created"), true);
+            }
+            public Task<UAOnlineMembership> JoinRoomAsync(string id, string player,
+                UAOnlineCompatibility compatibility, CancellationToken token)
+            {
+                JoinedId = id;
+                HasActiveSession = true;
+                ActiveSessionId = id;
+                return Task.FromResult(new UAOnlineMembership(Room(id), false));
+            }
+            public Task<UAOnlineMembership> ReconnectAsync(string id,
+                CancellationToken token) => throw new NotSupportedException();
+            public Task UpdateHostRoomAsync(UAOnlineRoomStatus status, bool locked,
+                CancellationToken token) => Task.CompletedTask;
+            public Task LeaveAsync(CancellationToken token)
+            {
+                LeaveCalls++;
+                HasActiveSession = false;
+                ActiveSessionId = null;
+                return Task.CompletedTask;
+            }
+            public void RaiseNames(params string[] names) =>
+                ActivePlayerNamesChanged?.Invoke(names);
+        }
+
+        private sealed class FakeRoom : IUANetworkBootstrapSession
+        {
+            public bool IsConnected => true;
+            public bool CanReady { get; private set; }
+            public string Status { get; private set; } = "等待玩家";
+            public UARoomPhase Phase { get; private set; } = UARoomPhase.WaitingForPlayer;
+            public event Action<UARoomPhase> PhaseChanged;
+            public event Action<string> StatusChanged;
+            public event Action MatchStarting { add { } remove { } }
+            public int ReadyCalls;
+            public bool StartHost(ushort value) => throw new NotSupportedException();
+            public bool StartClient(string value, ushort number) =>
+                throw new NotSupportedException();
+            public bool AttachHost() => true;
+            public bool AttachClient() => true;
+            public bool SetReady()
+            {
+                ReadyCalls++;
+                CanReady = false;
+                return true;
+            }
+            public void Raise(UARoomPhase phase, bool ready, string status)
+            {
+                Phase = phase;
+                CanReady = ready;
+                Status = status;
+                PhaseChanged?.Invoke(phase);
+                StatusChanged?.Invoke(status);
+            }
+            public void Dispose() { }
+        }
+    }
+}

@@ -19,6 +19,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
     [SerializeField] private NetworkManager networkManager;
     [SerializeField] private TextAsset restrictionSnapshot;
     [SerializeField] private UACardDatabase cardDatabase;
+    [SerializeField] private UAOnlineLobbyUI lobbyUI;
 
     private static UAOnlineBootstrapRuntimeOwner instance;
     private static string generatedDisplayName;
@@ -80,6 +81,11 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             generatedDisplayName ??= "玩家-" +
                 UnityEngine.Random.Range(1000, 10000);
             await onlineSession.InitializeAsync(generatedDisplayName);
+            if (this != null && lobbyUI != null)
+            {
+                lobbyUI.ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync);
+                lobbyUI.Bind(Session, AvailableDeckNames, SelectDeck);
+            }
         }
         catch (Exception error)
         {

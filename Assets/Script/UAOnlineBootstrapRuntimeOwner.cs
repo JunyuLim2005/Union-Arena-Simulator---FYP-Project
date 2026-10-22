@@ -49,6 +49,8 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         }
         instance = this;
         DontDestroyOnLoad(gameObject);
+        if (lobbyUI != null)
+            lobbyUI.ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync);
     }
 
     private async void Start()
@@ -82,10 +84,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
                 UnityEngine.Random.Range(1000, 10000);
             await onlineSession.InitializeAsync(generatedDisplayName);
             if (this != null && lobbyUI != null)
-            {
-                lobbyUI.ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync);
                 lobbyUI.Bind(Session, AvailableDeckNames, SelectDeck);
-            }
         }
         catch (Exception error)
         {

@@ -297,6 +297,65 @@ namespace FYP.UA.Networking.Tests
             Assert.That(platform.HasActiveSession, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator OwnerBackWhileInitializationPendingCleansBeforeMenu()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseInitialization = true };
+            UAOnlineSession session = CreateSession(platform);
+            Task initializing = session.InitializeAsync("Player");
+            int sceneLoads = 0;
+            bool disposedBeforeMenu = false;
+            CreateOwner(ui, session, _ =>
+            {
+                try { session.LeaveAsync(); }
+                catch (ObjectDisposedException) { disposedBeforeMenu = true; }
+                sceneLoads++;
+            });
+            try
+            {
+                Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Initializing));
+                Assert.That(initializing.IsCompleted, Is.False);
+                Button back = Field<Button>(ui, "backButton");
+                Assert.That(back.interactable, Is.True);
+                back.onClick.Invoke();
+                yield return null;
+                Assert.That(sceneLoads, Is.EqualTo(1),
+                    "Back must invoke the real owner action while initialization is pending");
+                Assert.That(disposedBeforeMenu, Is.True,
+                    "Owner must finish Leave and Dispose before loading the menu");
+                platform.InitializationGate.SetResult(true);
+                yield return Wait(initializing);
+            }
+            finally
+            {
+                platform.InitializationGate.TrySetResult(true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OwnerBackAfterInitializationFailureStillReturnsToMenu()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseInitialization = true };
+            UAOnlineSession session = CreateSession(platform);
+            Task initializing = session.InitializeAsync("Player");
+            int sceneLoads = 0;
+            CreateOwner(ui, session, _ => sceneLoads++);
+            platform.InitializationGate.SetException(new UAOnlineException(
+                UAOnlineErrorCode.InitializationFailed, "SDK details"));
+            yield return Until(() => initializing.IsCompleted);
+            Assert.That(initializing.Exception.GetBaseException(),
+                Is.TypeOf<UAOnlineException>());
+            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Uninitialized));
+            Button back = Field<Button>(ui, "backButton");
+            Assert.That(back.interactable, Is.True);
+            back.onClick.Invoke();
+            yield return null;
+            Assert.That(sceneLoads, Is.EqualTo(1),
+                "Failed initialization must not leave Back without its owner action");
+        }
+
         [Test]
         public void OwnerHasSerializedTypedLobbyReference()
         {
@@ -358,6 +417,23 @@ namespace FYP.UA.Networking.Tests
             return session;
         }
 
+        private void CreateOwner(UAOnlineLobbyUI ui, UAOnlineSession session,
+            Action<string> loadScene)
+        {
+            Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(item => item.GetType("UAOnlineBootstrapRuntimeOwner"))
+                .First(item => item != null);
+            var root = new GameObject("Online Owner");
+            root.SetActive(false);
+            cleanup.Add(root);
+            var owner = (Behaviour)root.AddComponent(ownerType);
+            owner.enabled = false;
+            Set(owner, "lobbyUI", ui);
+            Set(owner, "onlineSession", session);
+            Set(owner, "loadScene", loadScene);
+            root.SetActive(true);
+        }
+
         private static void Bind(UAOnlineLobbyUI ui, UAOnlineSession session) =>
             ui.Bind(session, new[] { "Deck" }, _ => DeckSelectionResult.Valid("有效"));
         private static GameObject Child(Transform parent, string name)
@@ -408,14 +484,18 @@ namespace FYP.UA.Networking.Tests
                 QueryGate = new TaskCompletionSource<IReadOnlyList<UAOnlineRoomInfo>>();
             public readonly TaskCompletionSource<bool> CreateGate =
                 new TaskCompletionSource<bool>();
+            public readonly TaskCompletionSource<bool> InitializationGate =
+                new TaskCompletionSource<bool>();
             public bool PauseQuery;
             public bool PauseCreate;
+            public bool PauseInitialization;
             public int QueryCalls;
             public int LeaveCalls;
             public string CreatedName;
             public string JoinedId;
             public Task InitializeAsync(string environment, string name,
-                CancellationToken token) => Task.CompletedTask;
+                CancellationToken token) => PauseInitialization ?
+                    InitializationGate.Task : Task.CompletedTask;
             public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
                 UAOnlineCompatibility compatibility, CancellationToken token)
             {

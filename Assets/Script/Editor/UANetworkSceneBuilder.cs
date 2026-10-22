@@ -33,27 +33,22 @@ namespace FYP.UA.Editor
         public static void BuildOnlineLobby()
         {
             string path = CardContentBuildSceneOrder.OnlineLobbyScenePath;
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
-            {
-                Scene existing = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
-                UANetworkBuildVerifier.ValidateOnlineLobbyRoots(existing.GetRootGameObjects());
-                WriteOnlineBuildSettings();
-                return;
-            }
-
             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
             TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiTmpFontPath);
             TextAsset restrictions = AssetDatabase.LoadAssetAtPath<TextAsset>(
                 "Assets/Resources/UA-Rules/card_usage_restrictions_jp.json");
             if (font == null || tmpFont == null || restrictions == null)
                 throw new InvalidOperationException("Online lobby fonts and restriction snapshot are required.");
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var runtime = new GameObject("UA Online Runtime");
-            UnityTransport transport = runtime.AddComponent<UnityTransport>();
-            NetworkManager manager = runtime.AddComponent<NetworkManager>();
-            manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport };
-            UAOnlineBootstrapRuntimeOwner owner = runtime.AddComponent<UAOnlineBootstrapRuntimeOwner>();
-            UACardDatabase database = new GameObject("UA Card Database").AddComponent<UACardDatabase>();
+            Scene scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null
+                ? EditorSceneManager.OpenScene(path, OpenSceneMode.Single)
+                : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            GameObject runtime = FindOrCreateRoot("UA Online Runtime");
+            UnityTransport transport = GetOrAdd<UnityTransport>(runtime);
+            NetworkManager manager = GetOrAdd<NetworkManager>(runtime);
+            manager.NetworkConfig ??= new NetworkConfig();
+            manager.NetworkConfig.NetworkTransport = transport;
+            UAOnlineBootstrapRuntimeOwner owner = GetOrAdd<UAOnlineBootstrapRuntimeOwner>(runtime);
+            UACardDatabase database = GetOrAdd<UACardDatabase>(FindOrCreateRoot("UA Card Database"));
             Canvas canvas = CreateCanvas();
             Image background = CreatePanel(canvas.transform, "Background", Background,
                 Vector2.zero, new Vector2(1920f, 1080f));
@@ -64,6 +59,7 @@ namespace FYP.UA.Editor
             title.alignment = TextAnchor.MiddleCenter;
             Image browse = CreatePanel(lobby.transform, "Browsing panel", Panel,
                 new Vector2(0f, 40f), new Vector2(1400f, 680f));
+            browse.gameObject.SetActive(true);
             Image waiting = CreatePanel(lobby.transform, "Waiting panel", Panel,
                 new Vector2(0f, 40f), new Vector2(1400f, 680f));
             var references = new Dictionary<string, UnityEngine.Object>
@@ -81,6 +77,7 @@ namespace FYP.UA.Editor
                 new Vector2(-460f, 90f), new Vector2(380f, 54f));
             foreach (TMP_Text text in deck.GetComponentsInChildren<TMP_Text>(true))
                 text.text = "选择牌组";
+            deck.RefreshShownValue();
             references["deckDropdown"] = deck;
             CreateFieldLabel(browse.transform, "Room name label", "房间名称", font,
                 new Vector2(-460f, 10f), new Vector2(380f, 32f));
@@ -90,10 +87,10 @@ namespace FYP.UA.Editor
                 font, new Vector2(-460f, -140f), Accent, new Vector2(380f, 58f));
             CreateFieldLabel(browse.transform, "Rooms title", "公开房间", font,
                 new Vector2(100f, 270f), new Vector2(500f, 40f));
-            Button refresh = CreateButton(browse.transform, "Refresh", "刷新", font,
-                new Vector2(540f, 270f), Control, new Vector2(200f, 58f));
+            Image refreshImage = CreatePanel(browse.transform, "Refresh", Control,
+                new Vector2(540f, 270f), new Vector2(200f, 58f));
+            Button refresh = GetOrAdd<Button>(refreshImage.gameObject);
             // The runtime UI updates this label through TMP_Text.
-            UnityEngine.Object.DestroyImmediate(refresh.GetComponentInChildren<Text>().gameObject);
             TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "刷新", tmpFont,
                 20f, Vector2.zero, new Vector2(200f, 58f));
             refreshLabel.alignment = TextAlignmentOptions.Center;
@@ -102,8 +99,8 @@ namespace FYP.UA.Editor
 
             Image viewport = CreatePanel(browse.transform, "Room list viewport", Control,
                 new Vector2(240f, -60f), new Vector2(850f, 410f));
-            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            GetOrAdd<Mask>(viewport.gameObject).showMaskGraphic = true;
+            ScrollRect scroll = GetOrAdd<ScrollRect>(viewport.gameObject);
             scroll.viewport = viewport.rectTransform;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
@@ -113,11 +110,11 @@ namespace FYP.UA.Editor
             list.pivot = new Vector2(0.5f, 1f);
             list.sizeDelta = Vector2.zero;
             list.anchoredPosition = Vector2.zero;
-            VerticalLayoutGroup layout = list.gameObject.AddComponent<VerticalLayoutGroup>();
+            VerticalLayoutGroup layout = GetOrAdd<VerticalLayoutGroup>(list.gameObject);
             layout.spacing = 8f;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandHeight = false;
-            list.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            GetOrAdd<ContentSizeFitter>(list.gameObject).verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = list;
             references["roomListRoot"] = list;
             references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "暂无房间",
@@ -125,8 +122,8 @@ namespace FYP.UA.Editor
 
             Image row = CreatePanel(lobby.transform, "Room row template", Control,
                 Vector2.zero, new Vector2(850f, 64f));
-            row.gameObject.AddComponent<Button>();
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+            GetOrAdd<Button>(row.gameObject);
+            GetOrAdd<LayoutElement>(row.gameObject).preferredHeight = 64f;
             string[] columns = { "Room Name", "Host Name", "Players", "Status", "Region" };
             string[] captions = { "房间名称", "房主", "人数", "状态", "区域" };
             float[] positions = { -300f, -110f, 35f, 185f, 340f };
@@ -170,14 +167,16 @@ namespace FYP.UA.Editor
             references["backButton"] = CreateButton(lobby.transform, "Back", "返回", font,
                 new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
             waiting.gameObject.SetActive(false);
-            UAOnlineLobbyUI ui = canvas.gameObject.AddComponent<UAOnlineLobbyUI>();
+            UAOnlineLobbyUI ui = GetOrAdd<UAOnlineLobbyUI>(canvas.gameObject);
             foreach (var reference in references)
                 SetSerializedReference(ui, reference.Key, reference.Value);
             SetSerializedReference(owner, "networkManager", manager);
             SetSerializedReference(owner, "restrictionSnapshot", restrictions);
             SetSerializedReference(owner, "cardDatabase", database);
             SetSerializedReference(owner, "lobbyUI", ui);
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            GameObject eventSystem = FindOrCreateRoot("EventSystem");
+            GetOrAdd<EventSystem>(eventSystem);
+            GetOrAdd<StandaloneInputModule>(eventSystem);
             UANetworkBuildVerifier.ValidateOnlineLobbyRoots(scene.GetRootGameObjects());
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new InvalidOperationException("Failed to save UA Online Lobby scene.");
@@ -202,7 +201,8 @@ namespace FYP.UA.Editor
             BuildOnlineLobby();
             byte[] first = File.ReadAllBytes(CardContentBuildSceneOrder.OnlineLobbyScenePath);
             BuildOnlineLobby();
-            if (!first.SequenceEqual(File.ReadAllBytes(CardContentBuildSceneOrder.OnlineLobbyScenePath)))
+            byte[] second = File.ReadAllBytes(CardContentBuildSceneOrder.OnlineLobbyScenePath);
+            if (!first.SequenceEqual(second))
                 throw new InvalidOperationException("Repeated Online lobby builds must serialize byte-identical scene YAML.");
             UANetworkBuildVerifier.ValidateOnlineLobbyRoots(SceneManager.GetActiveScene().GetRootGameObjects());
             if (!EditorBuildSettings.scenes.All(item => item.enabled) ||
@@ -967,6 +967,12 @@ namespace FYP.UA.Editor
             return component != null ? component : target.AddComponent<T>();
         }
 
+        private static GameObject FindOrCreateRoot(string name, params Type[] components)
+        {
+            return SceneManager.GetActiveScene().GetRootGameObjects()
+                .SingleOrDefault(root => root.name == name) ?? new GameObject(name, components);
+        }
+
         private static void SetSerializedReference(UnityEngine.Object target,
             string propertyName, UnityEngine.Object value)
         {
@@ -1056,12 +1062,11 @@ namespace FYP.UA.Editor
 
         private static Canvas CreateCanvas()
         {
-            GameObject gameObject = new GameObject("Canvas",
-                typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
-                typeof(GraphicRaycaster));
-            Canvas canvas = gameObject.GetComponent<Canvas>();
+            GameObject gameObject = FindOrCreateRoot("Canvas", typeof(RectTransform));
+            Canvas canvas = GetOrAdd<Canvas>(gameObject);
+            GetOrAdd<GraphicRaycaster>(gameObject);
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            CanvasScaler scaler = gameObject.GetComponent<CanvasScaler>();
+            CanvasScaler scaler = GetOrAdd<CanvasScaler>(gameObject);
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode =
@@ -1074,38 +1079,34 @@ namespace FYP.UA.Editor
             string caption, Font font, Vector2 position,
             Color? background = null, Vector2? dimensions = null)
         {
-            GameObject gameObject = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
-                typeof(Button));
-            gameObject.transform.SetParent(parent, false);
-            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            RectTransform rect = FindOrCreateRect(parent, name);
+            GameObject gameObject = rect.gameObject;
             rect.sizeDelta = dimensions ?? new Vector2(170f, 52f);
             rect.anchoredPosition = position;
-            Image image = gameObject.GetComponent<Image>();
+            Image image = GetOrAdd<Image>(gameObject);
             image.color = background ??
                 new Color(0.18f, 0.28f, 0.42f, 1f);
+            Button button = GetOrAdd<Button>(gameObject);
             Text label = CreateText(gameObject.transform, "Label", caption,
                 font, 20, Vector2.zero, rect.sizeDelta);
             label.alignment = TextAnchor.MiddleCenter;
             label.color = PrimaryText;
             label.raycastTarget = false;
-            return gameObject.GetComponent<Button>();
+            return button;
         }
 
         private static InputField CreateInput(Transform parent, string name,
             string value, string placeholderValue, Font font,
             Vector2 position, Vector2? dimensions = null)
         {
-            GameObject gameObject = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
-                typeof(InputField));
-            gameObject.transform.SetParent(parent, false);
-            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            RectTransform rect = FindOrCreateRect(parent, name);
+            GameObject gameObject = rect.gameObject;
             rect.sizeDelta = dimensions ?? (name == "Port"
                 ? new Vector2(180f, 48f)
                 : new Vector2(350f, 48f));
             rect.anchoredPosition = position;
-            gameObject.GetComponent<Image>().color = Control;
+            GetOrAdd<Image>(gameObject).color = Control;
+            InputField input = GetOrAdd<InputField>(gameObject);
             Text text = CreateText(gameObject.transform, "Text", value, font,
                 18, Vector2.zero, rect.sizeDelta - new Vector2(24f, 8f));
             text.color = PrimaryText;
@@ -1116,7 +1117,6 @@ namespace FYP.UA.Editor
             placeholder.color = SecondaryText;
             placeholder.fontStyle = FontStyle.Italic;
             placeholder.alignment = TextAnchor.MiddleLeft;
-            InputField input = gameObject.GetComponent<InputField>();
             input.textComponent = text;
             input.placeholder = placeholder;
             input.text = value;
@@ -1126,13 +1126,10 @@ namespace FYP.UA.Editor
         private static Image CreatePanel(Transform parent, string name,
             Color color, Vector2 position, Vector2 dimensions)
         {
-            GameObject gameObject = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            gameObject.transform.SetParent(parent, false);
-            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            RectTransform rect = FindOrCreateRect(parent, name);
             rect.sizeDelta = dimensions;
             rect.anchoredPosition = position;
-            Image image = gameObject.GetComponent<Image>();
+            Image image = GetOrAdd<Image>(rect.gameObject);
             image.color = color;
             return image;
         }
@@ -1150,10 +1147,13 @@ namespace FYP.UA.Editor
         private static TMP_Dropdown CreateDropdown(Transform parent,
             TMP_FontAsset font, Vector2 position, Vector2 dimensions)
         {
-            GameObject gameObject = TMP_DefaultControls.CreateDropdown(
-                new TMP_DefaultControls.Resources());
-            gameObject.name = "Deck dropdown";
-            gameObject.transform.SetParent(parent, false);
+            GameObject gameObject = parent.Find("Deck dropdown")?.gameObject;
+            if (gameObject == null)
+            {
+                gameObject = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
+                gameObject.name = "Deck dropdown";
+                gameObject.transform.SetParent(parent, false);
+            }
             RectTransform rect = gameObject.GetComponent<RectTransform>();
             rect.sizeDelta = dimensions;
             rect.anchoredPosition = position;
@@ -1177,13 +1177,10 @@ namespace FYP.UA.Editor
             string value, Font font, int size, Vector2 position,
             Vector2 dimensions)
         {
-            GameObject gameObject = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-            gameObject.transform.SetParent(parent, false);
-            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            RectTransform rect = FindOrCreateRect(parent, name);
             rect.sizeDelta = dimensions;
             rect.anchoredPosition = position;
-            Text text = gameObject.GetComponent<Text>();
+            Text text = GetOrAdd<Text>(rect.gameObject);
             text.font = font;
             text.fontSize = size;
             text.text = value;
@@ -1195,14 +1192,10 @@ namespace FYP.UA.Editor
             string name, string value, TMP_FontAsset font, float size,
             Vector2 position, Vector2 dimensions)
         {
-            GameObject gameObject = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer),
-                typeof(TextMeshProUGUI));
-            gameObject.transform.SetParent(parent, false);
-            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            RectTransform rect = FindOrCreateRect(parent, name);
             rect.sizeDelta = dimensions;
             rect.anchoredPosition = position;
-            TextMeshProUGUI text = gameObject.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI text = GetOrAdd<TextMeshProUGUI>(rect.gameObject);
             text.font = font;
             text.fontSize = size;
             text.text = value;

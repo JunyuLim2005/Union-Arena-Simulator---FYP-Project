@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using FYP.CardContent.Editor;
+using FYP.UA.Networking;
 using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
@@ -25,6 +26,62 @@ namespace FYP.UA.EditorTests
     public sealed class UANetworkSceneBuilderTests
     {
         private const string OnlineScenePath = "Assets/Scenes/UA/UA Online Lobby.unity";
+
+        [Test]
+        public void OnlineLobbyBuilderRestoresAuthoredTitleInExistingScene()
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+            Scene scene = SceneManager.GetActiveScene();
+            Text title = scene.GetRootGameObjects().SelectMany(root =>
+                root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+            try
+            {
+                title.text = "Changed title";
+                title.rectTransform.anchoredPosition = Vector2.zero;
+                Assert.That(EditorSceneManager.SaveScene(scene, OnlineScenePath), Is.True);
+                FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+                Text rebuilt = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+                Assert.That(rebuilt.text, Is.EqualTo("线上大厅"));
+                Assert.That(rebuilt.rectTransform.anchoredPosition, Is.EqualTo(new Vector2(0f, 420f)));
+            }
+            finally
+            {
+                // Keep the authored scene intact even during the expected RED run.
+                Text restored = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+                restored.text = "线上大厅";
+                restored.rectTransform.anchoredPosition = new Vector2(0f, 420f);
+                EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), OnlineScenePath);
+                FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+            }
+        }
+
+        [Test]
+        public void OnlineLobbyDeckCaptionShowsSelectedDeckAfterBind()
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+            UAOnlineLobbyUI ui = SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single();
+            // Construction does not initialize UGS or make any service calls.
+            using var session = new UAOnlineSession(new UgsOnlinePlatformAdapter(),
+                new UAOnlineCompatibility("test", 1, "rules", "cards"),
+                _ => throw new AssertionException("Room creation is not used by this UI check."));
+            try
+            {
+                Assert.That(ui.DeckDropdown.options, Is.Empty);
+                Assert.That(ui.DeckDropdown.captionText.text, Is.Empty);
+                ui.Bind(session, new[] { "牌组甲", "牌组乙" },
+                    _ => DeckSelectionResult.Valid("有效"));
+                Assert.That(ui.DeckDropdown.captionText.text, Is.EqualTo("牌组甲"));
+                ui.DeckDropdown.value = 1;
+                Assert.That(ui.DeckDropdown.captionText.text, Is.EqualTo("牌组乙"));
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(OnlineScenePath, OpenSceneMode.Single);
+            }
+        }
 
         [Test]
         public void OnlineLobbyContainsNoIpOrPortControls()

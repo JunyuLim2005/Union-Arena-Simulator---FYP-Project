@@ -17,12 +17,92 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace FYP.UA.EditorTests
 {
     public sealed class UANetworkSceneBuilderTests
     {
+        private const string OnlineScenePath = "Assets/Scenes/UA/UA Online Lobby.unity";
+
+        [Test]
+        public void OnlineLobbyContainsNoIpOrPortControls()
+        {
+            MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder)
+                .GetMethod("BuildOnlineLobbyTwiceAndValidate");
+            Assert.That(build, Is.Not.Null, "Online lobby builder is required.");
+            build.Invoke(null, null);
+            GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(OnlineScenePath));
+            AssertSingle<NetworkManager>(roots);
+            AssertSingle<UnityTransport>(roots);
+            AssertSingle<UAOnlineBootstrapRuntimeOwner>(roots);
+            AssertSingle<UAOnlineLobbyUI>(roots);
+            AssertSingle<Canvas>(roots);
+            AssertSingle<EventSystem>(roots);
+            AssertSingle<UACardDatabase>(roots);
+            Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Sum(item => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(item.gameObject)), Is.Zero);
+            InputField[] inputs = roots.SelectMany(root => root.GetComponentsInChildren<InputField>(true)).ToArray();
+            Assert.That(inputs.Select(input => input.name), Is.EquivalentTo(new[] { "Player name", "Room name" }));
+            foreach (string text in roots.SelectMany(root => root.GetComponentsInChildren<Text>(true))
+                .Select(item => item.text).Concat(roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).Select(item => item.text)))
+                Assert.That(text, Does.Not.Match("(?i)\\b(IP|port)\\b|127\\.0\\.0\\.1|7777"));
+            var ui = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single());
+            foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .Where(field => field.IsDefined(typeof(SerializeField), false)))
+                Assert.That(ui.FindProperty(field.Name).objectReferenceValue, Is.Not.Null, field.Name);
+            Transform list = ((Transform)ui.FindProperty("roomListRoot").objectReferenceValue);
+            GameObject template = (GameObject)ui.FindProperty("rowTemplate").objectReferenceValue;
+            Assert.That(template.activeSelf, Is.False);
+            Assert.That(template.transform.IsChildOf(list), Is.False);
+            Assert.That(list.childCount, Is.Zero);
+            Assert.That(template.GetComponent<Button>(), Is.Not.Null);
+            foreach (string column in new[] { "Room Name", "Host Name", "Players", "Status", "Region" })
+                Assert.That(template.transform.Find(column)?.GetComponent<TMP_Text>(), Is.Not.Null, column);
+            var owner = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineBootstrapRuntimeOwner>(true)).Single());
+            foreach (string reference in new[] { "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI" })
+                Assert.That(owner.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator OnlineLobbyBuildSettingsRetainTheSceneAssetGuid()
+        {
+            MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
+            Assert.That(build, Is.Not.Null);
+            build.Invoke(null, null);
+            yield return null; // Build Settings persist on the following Editor update.
+            var online = EditorBuildSettings.scenes.Single(item => item.path == OnlineScenePath);
+            string guid = AssetDatabase.AssetPathToGUID(OnlineScenePath);
+            Assert.That(online.guid.ToString(), Is.EqualTo(guid));
+            Assert.That(File.ReadAllText("ProjectSettings/EditorBuildSettings.asset"),
+                Does.Match(Regex.Escape("path: " + OnlineScenePath) + @"\r?\n\s+guid: " + guid));
+        }
+
+        [Test]
+        public void OnlineLobbyReusesLanVisualsAndSerializesIdentically()
+        {
+            MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
+            Assert.That(build, Is.Not.Null);
+            build.Invoke(null, null);
+            byte[] first = File.ReadAllBytes(OnlineScenePath);
+            build.Invoke(null, null);
+            CollectionAssert.AreEqual(first, File.ReadAllBytes(OnlineScenePath));
+            GameObject[] online = SceneManager.GetActiveScene().GetRootGameObjects();
+            Image background = online.SelectMany(root => root.GetComponentsInChildren<Image>(true)).Single(item => item.name == "Background");
+            Color backgroundColor = background.color;
+            Sprite panelSprite = online.SelectMany(root => root.GetComponentsInChildren<Image>(true)).Single(item => item.name == "Lobby panel").sprite;
+            Font font = online.SelectMany(root => root.GetComponentsInChildren<Text>(true)).First().font;
+            TMP_FontAsset tmpFont = online.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).First().font;
+            ColorBlock colors = online.SelectMany(root => root.GetComponentsInChildren<Button>(true)).First().colors;
+            GameObject[] lan = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.NetworkBootstrapScenePath, OpenSceneMode.Single).GetRootGameObjects();
+            Assert.That(backgroundColor, Is.EqualTo(lan.SelectMany(root => root.GetComponentsInChildren<Image>(true)).Single(item => item.name == "Background").color));
+            Assert.That(panelSprite, Is.EqualTo(lan.SelectMany(root => root.GetComponentsInChildren<Image>(true)).Single(item => item.name == "Lobby panel").sprite));
+            Assert.That(font, Is.EqualTo(lan.SelectMany(root => root.GetComponentsInChildren<Text>(true)).First().font));
+            Assert.That(tmpFont, Is.EqualTo(lan.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).First().font));
+            Assert.That(colors, Is.EqualTo(lan.SelectMany(root => root.GetComponentsInChildren<Button>(true)).First().colors));
+        }
         [Test]
         public void BattleAudioBuilderRunsTwiceWithoutDuplicates()
         {
@@ -150,6 +230,7 @@ namespace FYP.UA.EditorTests
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, EditorBuildSettings.scenes.Select(item => item.path));

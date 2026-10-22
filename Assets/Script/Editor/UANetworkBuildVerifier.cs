@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using FYP.CardContent;
 using FYP.CardContent.Editor;
 using FYP.UA.MatchCore;
@@ -10,6 +11,7 @@ using FYP.UA.Network.Adapters;
 using FYP.UA.Networking;
 using FYP.UA.Presentation;
 using Newtonsoft.Json.Linq;
+using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
@@ -71,7 +73,14 @@ namespace FYP.UA.Editor
             "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
             "CommentedFakeDoesNotSatisfyAssemblyTestDiscovery",
             "ActualCollectorIncludesMatchCorePublicSnapshotGraph",
-            "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand"
+            "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand",
+            "NameValidationRejectsEmptyRichTextAndControls",
+            "RoomIsJoinableOnlyWhileCompatibleWaitingAndNotFull",
+            "JoinRevalidatesAndCleansPartialMembershipOnAttachFailure",
+            "MembershipOperationsSerializeAndLeaveIsIdempotent",
+            "AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach",
+            "ClientDisconnectReconnectsSessionThenReattachesNgo",
+            "OnlineLobbyContainsNoIpOrPortControls"
         };
 
         public static void Verify()
@@ -120,6 +129,7 @@ namespace FYP.UA.Editor
                 .Distinct().ToArray();
             ValidateWireSurface(wireTypes);
             ValidatePublicNetworkSurface(CollectPublicSurfaceTypes());
+            ValidatePublicOnlineModels(CollectPublicOnlineModelTypes());
             ValidateReconnectPersistence(networkingAssembly.GetType(
                 "FYP.UA.Networking.UAReconnectService", true));
 
@@ -181,7 +191,7 @@ namespace FYP.UA.Editor
                     StringComparer.Ordinal))
                 throw new InvalidOperationException(
                     "Build Settings do not contain only the exact enabled " +
-                    "order required for the UA LAN build.");
+                    "order required for the UA network build.");
         }
 
         internal static void ValidateRequiredComponentCounts(
@@ -327,6 +337,35 @@ namespace FYP.UA.Editor
                     $"{serviceType.FullName}.{forbidden.Name}.");
         }
 
+        internal static Type[] CollectPublicOnlineModelTypes()
+        {
+            return typeof(UAOnlineRoomInfo).Assembly.GetExportedTypes()
+                .Where(type => type.IsClass && !type.IsAbstract &&
+                    type != typeof(UAOnlineSession) &&
+                    !typeof(IUAOnlinePlatform).IsAssignableFrom(type) &&
+                    !typeof(Exception).IsAssignableFrom(type)).ToArray();
+        }
+
+        internal static void ValidatePublicOnlineModels(IEnumerable<Type> modelTypes)
+        {
+            foreach (Type type in modelTypes ?? Array.Empty<Type>())
+                foreach (MemberInfo member in SerializableMembers(type))
+                {
+                    if (ContainsType(MemberType(member), typeof(byte[])))
+                        throw new InvalidOperationException($"Online public model Byte[] is forbidden: {type.FullName}.{member.Name}.");
+                    string name = member.Name;
+                    if (name.IndexOf("token", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        name.IndexOf("relay", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        name.IndexOf("port", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        ContainsType(MemberType(member), typeof(System.Net.IPAddress)) ||
+                        typeof(System.Net.EndPoint).IsAssignableFrom(MemberType(member)) ||
+                        Regex.IsMatch(name, @"(?i)(^|[<_])ip(address)?([>_]|$)|ipaddress") ||
+                        name.EndsWith("Ip", StringComparison.Ordinal) ||
+                        name.EndsWith("IP", StringComparison.Ordinal))
+                        throw new InvalidOperationException($"Online public model transport/secret field is forbidden: {type.FullName}.{member.Name}.");
+                }
+        }
+
         internal static void ValidateCommandCoverage(
             IEnumerable<string> commandTypes,
             IEnumerable<string> discriminators)
@@ -439,7 +478,7 @@ namespace FYP.UA.Editor
             EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
             if (settings.Any(scene => !scene.enabled))
                 throw new InvalidOperationException(
-                    "Build Settings contain a disabled scene; only the five " +
+                    "Build Settings contain a disabled scene; only the six " +
                     "required enabled scenes are allowed.");
             ValidateBuildScenePaths(settings.Select(scene => scene.path));
             foreach (string path in CardContentBuildSceneOrder.Paths)
@@ -456,6 +495,7 @@ namespace FYP.UA.Editor
                 ValidateCardContentScene();
                 ValidateMainMenuScene();
                 ValidateBootstrapScene();
+                ValidateOnlineLobbyScene();
                 ValidateBattleScene();
                 ValidateMissingScripts(
                     CardContentBuildSceneOrder.DeckBuilderScenePath);
@@ -516,9 +556,88 @@ namespace FYP.UA.Editor
             UAMainMenuUI menu = FindSingle<UAMainMenuUI>(roots);
             var references = new Dictionary<string, bool>();
             AddSerializedReferences(references, menu, "playButton",
+                "onlineBattleButton",
                 "deckBuilderButton", "settingsButton", "exitButton",
                 "statusText");
             ValidateSerializedReferences(references, "Main menu scene");
+            if (Count<Button>(roots) != 5 || roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Button>(true)).Count(button =>
+                    button.name == "Online Battle Button") != 1 ||
+                new SerializedObject(menu).FindProperty("onlineLobbySceneName")?.stringValue != "UA Online Lobby")
+                throw new InvalidOperationException("Main menu requires exactly one Online Battle Button and the Online lobby destination.");
+        }
+
+        private static void ValidateOnlineLobbyScene()
+        {
+            Scene scene = OpenScene(CardContentBuildSceneOrder.OnlineLobbyScenePath);
+            ValidateOnlineLobbyRoots(scene.GetRootGameObjects());
+        }
+
+        internal static void ValidateOnlineLobbyRoots(GameObject[] roots)
+        {
+            if (roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Any(item => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(item.gameObject) != 0))
+                throw new InvalidOperationException("Online lobby contains Missing Script references.");
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(NetworkManager)] = Count<NetworkManager>(roots),
+                [nameof(UnityTransport)] = Count<UnityTransport>(roots),
+                [nameof(UAOnlineBootstrapRuntimeOwner)] = Count<UAOnlineBootstrapRuntimeOwner>(roots),
+                [nameof(UAOnlineLobbyUI)] = Count<UAOnlineLobbyUI>(roots),
+                [nameof(UACardDatabase)] = Count<UACardDatabase>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots)
+            }, "Online lobby");
+            UAOnlineBootstrapRuntimeOwner owner = FindSingle<UAOnlineBootstrapRuntimeOwner>(roots);
+            UAOnlineLobbyUI ui = FindSingle<UAOnlineLobbyUI>(roots);
+            NetworkManager manager = FindSingle<NetworkManager>(roots);
+            UnityTransport transport = FindSingle<UnityTransport>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, owner, "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI");
+            string[] uiFields =
+            {
+                "browsingPanel", "inRoomPanel", "playerNameInput", "roomNameInput",
+                "deckDropdown", "createButton", "refreshButton", "backButton", "readyButton", "leaveButton",
+                "roomListRoot", "rowTemplate", "emptyListText", "statusText", "roomNameText",
+                "regionText", "playerNamesText", "readyStatusText"
+            };
+            AddSerializedReferences(references, ui, uiFields);
+            references["NetworkManager.NetworkTransport"] = manager.NetworkConfig?.NetworkTransport == transport;
+            references["owner.networkManager"] = ReadObjectReference(owner, "networkManager") == manager;
+            references["owner.cardDatabase"] = ReadObjectReference(owner, "cardDatabase") == FindSingle<UACardDatabase>(roots);
+            references["owner.lobbyUI"] = ReadObjectReference(owner, "lobbyUI") == ui;
+            ValidateSerializedReferences(references, "Online lobby");
+            foreach (string field in uiFields)
+            {
+                UnityEngine.Object value = ReadObjectReference(ui, field);
+                GameObject target = value is Component component ? component.gameObject : value as GameObject;
+                if (target == null || target.scene != ui.gameObject.scene)
+                    throw new InvalidOperationException("Online lobby reference must belong to its scene: " + field);
+            }
+            GameObject template = (GameObject)ReadObjectReference(ui, "rowTemplate");
+            Transform list = (Transform)ReadObjectReference(ui, "roomListRoot");
+            if (template.activeSelf || template.transform.IsChildOf(list) || list.childCount != 0 ||
+                template.GetComponent<Button>() == null)
+                throw new InvalidOperationException("Online room template must be an independent inactive Button outside the empty room list.");
+            foreach (string column in new[] { "Room Name", "Host Name", "Players", "Status", "Region" })
+                if (template.transform.Find(column)?.GetComponent<TMP_Text>() == null)
+                    throw new InvalidOperationException("Online room template column is missing: " + column);
+            InputField[] inputs = roots.SelectMany(root => root.GetComponentsInChildren<InputField>(true)).ToArray();
+            if (inputs.Length != 2 || Count<TMP_InputField>(roots) != 0 ||
+                !inputs.Contains(ReadObjectReference(ui, "playerNameInput") as InputField) ||
+                !inputs.Contains(ReadObjectReference(ui, "roomNameInput") as InputField))
+                throw new InvalidOperationException("Online lobby permits only player and room name inputs; no IP or port controls.");
+            var forbidden = new Regex(@"(?i)\b(IP|port)\b|127\.0\.0\.1|7777");
+            string[] copy = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true)).Select(item => item.name)
+                .Concat(roots.SelectMany(root => root.GetComponentsInChildren<Text>(true)).Select(item => item.text))
+                .Concat(roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).Select(item => item.text)).ToArray();
+            if (copy.Any(value => forbidden.IsMatch(value ?? string.Empty)))
+                throw new InvalidOperationException("Online lobby must contain no IP or port controls or labels.");
+            TMP_Dropdown deck = (TMP_Dropdown)ReadObjectReference(ui, "deckDropdown");
+            if (deck.captionText == null || deck.itemText == null || deck.template == null ||
+                inputs.Any(input => input.textComponent == null || input.placeholder == null) ||
+                ((Button)ReadObjectReference(ui, "refreshButton")).GetComponentInChildren<TMP_Text>(true) == null)
+                throw new InvalidOperationException("Online lobby input, dropdown or refresh label references are incomplete.");
         }
 
         private static void ValidateBootstrapScene()

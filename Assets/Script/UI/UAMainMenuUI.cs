@@ -13,6 +13,8 @@ namespace FYP.UA.Presentation
         public const string DeckBuilderSceneName = "UA Deck Builder Scene";
 
         [SerializeField] private Button playButton;
+        [SerializeField] private Button onlineBattleButton;
+        [SerializeField] private string onlineLobbySceneName = "UA Online Lobby";
         [SerializeField] private Button deckBuilderButton;
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button exitButton;
@@ -29,10 +31,11 @@ namespace FYP.UA.Presentation
 
         private void WireControls()
         {
-            if (wired || playButton == null || deckBuilderButton == null ||
+            if (wired || playButton == null || onlineBattleButton == null || deckBuilderButton == null ||
                 settingsButton == null || exitButton == null)
                 return;
             playButton.onClick.AddListener(() => loadScene(NetworkSceneName));
+            onlineBattleButton.onClick.AddListener(() => loadScene(onlineLobbySceneName));
             deckBuilderButton.onClick.AddListener(
                 () => loadScene(DeckBuilderSceneName));
             settingsButton.onClick.AddListener(ShowSettingsStatus);

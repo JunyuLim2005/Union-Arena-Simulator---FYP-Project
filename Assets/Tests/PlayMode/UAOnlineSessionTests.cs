@@ -542,7 +542,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReconnectUsesStoredRoomAndSameBridge()
+        public IEnumerator ClientDisconnectReconnectsSessionThenReattachesNgo()
         {
             return Run(async () =>
             {

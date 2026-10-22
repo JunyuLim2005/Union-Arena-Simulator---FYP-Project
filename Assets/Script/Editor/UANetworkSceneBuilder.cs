@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
@@ -26,6 +28,188 @@ namespace FYP.UA.Editor
         private static readonly Color Accent = Hex("#C93636");
         private static readonly Color PrimaryText = Hex("#F8FAFC");
         private static readonly Color SecondaryText = Hex("#94A3B8");
+
+        [MenuItem("FYP/UA/Build Online Lobby Scene")]
+        public static void BuildOnlineLobby()
+        {
+            string path = CardContentBuildSceneOrder.OnlineLobbyScenePath;
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
+            {
+                Scene existing = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                UANetworkBuildVerifier.ValidateOnlineLobbyRoots(existing.GetRootGameObjects());
+                WriteOnlineBuildSettings();
+                return;
+            }
+
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiTmpFontPath);
+            TextAsset restrictions = AssetDatabase.LoadAssetAtPath<TextAsset>(
+                "Assets/Resources/UA-Rules/card_usage_restrictions_jp.json");
+            if (font == null || tmpFont == null || restrictions == null)
+                throw new InvalidOperationException("Online lobby fonts and restriction snapshot are required.");
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var runtime = new GameObject("UA Online Runtime");
+            UnityTransport transport = runtime.AddComponent<UnityTransport>();
+            NetworkManager manager = runtime.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport };
+            UAOnlineBootstrapRuntimeOwner owner = runtime.AddComponent<UAOnlineBootstrapRuntimeOwner>();
+            UACardDatabase database = new GameObject("UA Card Database").AddComponent<UACardDatabase>();
+            Canvas canvas = CreateCanvas();
+            Image background = CreatePanel(canvas.transform, "Background", Background,
+                Vector2.zero, new Vector2(1920f, 1080f));
+            Image lobby = CreatePanel(background.transform, "Lobby panel", Panel,
+                Vector2.zero, new Vector2(1480f, 960f));
+            Text title = CreateText(lobby.transform, "Title", "线上大厅", font, 42,
+                new Vector2(0f, 420f), new Vector2(1300f, 60f));
+            title.alignment = TextAnchor.MiddleCenter;
+            Image browse = CreatePanel(lobby.transform, "Browsing panel", Panel,
+                new Vector2(0f, 40f), new Vector2(1400f, 680f));
+            Image waiting = CreatePanel(lobby.transform, "Waiting panel", Panel,
+                new Vector2(0f, 40f), new Vector2(1400f, 680f));
+            var references = new Dictionary<string, UnityEngine.Object>
+            {
+                ["browsingPanel"] = browse.gameObject,
+                ["inRoomPanel"] = waiting.gameObject
+            };
+            CreateFieldLabel(browse.transform, "Player name label", "玩家名称", font,
+                new Vector2(-460f, 270f), new Vector2(380f, 32f));
+            references["playerNameInput"] = CreateInput(browse.transform, "Player name", "",
+                "玩家名称", font, new Vector2(-460f, 220f), new Vector2(380f, 54f));
+            CreateFieldLabel(browse.transform, "Deck label", "牌组", font,
+                new Vector2(-460f, 140f), new Vector2(380f, 32f));
+            TMP_Dropdown deck = CreateDropdown(browse.transform, tmpFont,
+                new Vector2(-460f, 90f), new Vector2(380f, 54f));
+            foreach (TMP_Text text in deck.GetComponentsInChildren<TMP_Text>(true))
+                text.text = "选择牌组";
+            references["deckDropdown"] = deck;
+            CreateFieldLabel(browse.transform, "Room name label", "房间名称", font,
+                new Vector2(-460f, 10f), new Vector2(380f, 32f));
+            references["roomNameInput"] = CreateInput(browse.transform, "Room name", "",
+                "我的房间", font, new Vector2(-460f, -40f), new Vector2(380f, 54f));
+            references["createButton"] = CreateButton(browse.transform, "Create room", "建立房间",
+                font, new Vector2(-460f, -140f), Accent, new Vector2(380f, 58f));
+            CreateFieldLabel(browse.transform, "Rooms title", "公开房间", font,
+                new Vector2(100f, 270f), new Vector2(500f, 40f));
+            Button refresh = CreateButton(browse.transform, "Refresh", "刷新", font,
+                new Vector2(540f, 270f), Control, new Vector2(200f, 58f));
+            // The runtime UI updates this label through TMP_Text.
+            UnityEngine.Object.DestroyImmediate(refresh.GetComponentInChildren<Text>().gameObject);
+            TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "刷新", tmpFont,
+                20f, Vector2.zero, new Vector2(200f, 58f));
+            refreshLabel.alignment = TextAlignmentOptions.Center;
+            refreshLabel.raycastTarget = false;
+            references["refreshButton"] = refresh;
+
+            Image viewport = CreatePanel(browse.transform, "Room list viewport", Control,
+                new Vector2(240f, -60f), new Vector2(850f, 410f));
+            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport.rectTransform;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            RectTransform list = FindOrCreateRect(viewport.transform, "Room list");
+            list.anchorMin = new Vector2(0f, 1f);
+            list.anchorMax = Vector2.one;
+            list.pivot = new Vector2(0.5f, 1f);
+            list.sizeDelta = Vector2.zero;
+            list.anchoredPosition = Vector2.zero;
+            VerticalLayoutGroup layout = list.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            list.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = list;
+            references["roomListRoot"] = list;
+            references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "暂无房间",
+                tmpFont, 24f, Vector2.zero, new Vector2(600f, 50f));
+
+            Image row = CreatePanel(lobby.transform, "Room row template", Control,
+                Vector2.zero, new Vector2(850f, 64f));
+            row.gameObject.AddComponent<Button>();
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+            string[] columns = { "Room Name", "Host Name", "Players", "Status", "Region" };
+            string[] captions = { "房间名称", "房主", "人数", "状态", "区域" };
+            float[] positions = { -300f, -110f, 35f, 185f, 340f };
+            float[] widths = { 220f, 150f, 80f, 190f, 110f };
+            for (int index = 0; index < columns.Length; index++)
+            {
+                TMP_Text cell = CreateTmpText(row.transform, columns[index], captions[index],
+                    tmpFont, 18f, new Vector2(positions[index], 0f), new Vector2(widths[index], 60f));
+                cell.alignment = TextAlignmentOptions.Center;
+                cell.richText = false;
+                cell.raycastTarget = false;
+                TMP_Text heading = CreateTmpText(browse.transform, columns[index] + " heading",
+                    captions[index], tmpFont, 18f, new Vector2(240f + positions[index], 185f),
+                    new Vector2(widths[index], 40f));
+                heading.alignment = TextAlignmentOptions.Center;
+                heading.color = SecondaryText;
+            }
+            row.gameObject.SetActive(false);
+            references["rowTemplate"] = row.gameObject;
+
+            references["roomNameText"] = CreateTmpText(waiting.transform, "Room name", "等待房间",
+                tmpFont, 36f, new Vector2(0f, 260f), new Vector2(1100f, 70f));
+            CreateFieldLabel(waiting.transform, "Region label", "区域", font,
+                new Vector2(0f, 180f), new Vector2(1000f, 32f));
+            references["regionText"] = CreateTmpText(waiting.transform, "Region", "自动分配",
+                tmpFont, 22f, new Vector2(0f, 130f), new Vector2(1000f, 50f));
+            CreateFieldLabel(waiting.transform, "Players label", "房间玩家", font,
+                new Vector2(0f, 60f), new Vector2(1000f, 32f));
+            references["playerNamesText"] = CreateTmpText(waiting.transform, "Player names", "等待玩家",
+                tmpFont, 24f, new Vector2(0f, -20f), new Vector2(1000f, 110f));
+            references["readyStatusText"] = CreateTmpText(waiting.transform, "Ready status", "等待准备",
+                tmpFont, 22f, new Vector2(0f, -140f), new Vector2(1000f, 70f));
+            Button ready = CreateButton(waiting.transform, "Ready", "准备", font,
+                new Vector2(-220f, -250f), Accent, new Vector2(400f, 58f));
+            ready.interactable = false;
+            references["readyButton"] = ready;
+            references["leaveButton"] = CreateButton(waiting.transform, "Leave room", "离开房间",
+                font, new Vector2(220f, -250f), Control, new Vector2(400f, 58f));
+            references["statusText"] = CreateTmpText(lobby.transform, "Status", "正在连接线上服务",
+                tmpFont, 20f, new Vector2(0f, -355f), new Vector2(1300f, 60f));
+            references["backButton"] = CreateButton(lobby.transform, "Back", "返回", font,
+                new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
+            waiting.gameObject.SetActive(false);
+            UAOnlineLobbyUI ui = canvas.gameObject.AddComponent<UAOnlineLobbyUI>();
+            foreach (var reference in references)
+                SetSerializedReference(ui, reference.Key, reference.Value);
+            SetSerializedReference(owner, "networkManager", manager);
+            SetSerializedReference(owner, "restrictionSnapshot", restrictions);
+            SetSerializedReference(owner, "cardDatabase", database);
+            SetSerializedReference(owner, "lobbyUI", ui);
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            UANetworkBuildVerifier.ValidateOnlineLobbyRoots(scene.GetRootGameObjects());
+            if (!EditorSceneManager.SaveScene(scene, path))
+                throw new InvalidOperationException("Failed to save UA Online Lobby scene.");
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            WriteOnlineBuildSettings();
+            Debug.Log("UA Online Lobby scene and Build Settings built.");
+        }
+
+        private static void WriteOnlineBuildSettings()
+        {
+            // Unity retains a zero scene GUID when the path list is unchanged
+            // after a newly created scene is imported. Reinsert it to persist its GUID.
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes.Where(item =>
+                item.path != CardContentBuildSceneOrder.OnlineLobbyScenePath).ToArray();
+            EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths
+                .Select(item => new EditorBuildSettingsScene(item, true)).ToArray();
+        }
+
+        public static void BuildOnlineLobbyTwiceAndValidate()
+        {
+            BuildOnlineLobby();
+            byte[] first = File.ReadAllBytes(CardContentBuildSceneOrder.OnlineLobbyScenePath);
+            BuildOnlineLobby();
+            if (!first.SequenceEqual(File.ReadAllBytes(CardContentBuildSceneOrder.OnlineLobbyScenePath)))
+                throw new InvalidOperationException("Repeated Online lobby builds must serialize byte-identical scene YAML.");
+            UANetworkBuildVerifier.ValidateOnlineLobbyRoots(SceneManager.GetActiveScene().GetRootGameObjects());
+            if (!EditorBuildSettings.scenes.All(item => item.enabled) ||
+                !EditorBuildSettings.scenes.Select(item => item.path).SequenceEqual(CardContentBuildSceneOrder.Paths))
+                throw new InvalidOperationException("Build Settings are not in the required exact order.");
+            Debug.Log("UA Online Lobby repeated build and validation passed.");
+        }
 
         [MenuItem("FYP/UA/Ensure Battle Audio")]
         public static void EnsureBattleAudio()

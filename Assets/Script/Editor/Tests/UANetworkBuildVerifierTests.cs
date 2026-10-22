@@ -661,6 +661,7 @@ namespace FYP.UA.EditorTests
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             };
@@ -690,7 +691,14 @@ namespace FYP.UA.EditorTests
                 "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
                 "CommentedFakeDoesNotSatisfyAssemblyTestDiscovery",
                 "ActualCollectorIncludesMatchCorePublicSnapshotGraph",
-                "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand"
+                "ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand",
+                "NameValidationRejectsEmptyRichTextAndControls",
+                "RoomIsJoinableOnlyWhileCompatibleWaitingAndNotFull",
+                "JoinRevalidatesAndCleansPartialMembershipOnAttachFailure",
+                "MembershipOperationsSerializeAndLeaveIsIdempotent",
+                "AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach",
+                "ClientDisconnectReconnectsSessionThenReattachesNgo",
+                "OnlineLobbyContainsNoIpOrPortControls"
             };
         }
 
@@ -744,6 +752,81 @@ namespace FYP.UA.EditorTests
         {
             public byte[] Payload { get; set; }
         }
+
+        [TestCase(typeof(ForbiddenOnlineToken), "Token")]
+        [TestCase(typeof(ForbiddenOnlineRelay), "Relay")]
+        [TestCase(typeof(ForbiddenOnlineIp), "Ip")]
+        [TestCase(typeof(ForbiddenOnlinePort), "Port")]
+        [TestCase(typeof(ForbiddenOnlinePortNumber), "portNumber")]
+        [TestCase(typeof(ForbiddenOnlineTypedIp), "Address")]
+        [TestCase(typeof(ForbiddenPublicBytes), "Byte[]")]
+        public void PublicOnlineModelSecretsFailClosed(Type model, string reason)
+        {
+            AssertFailure("ValidatePublicOnlineModels", new object[] { new[] { model } }, reason);
+        }
+
+        [Test]
+        public void ActualCollectorIncludesOnlinePublicModels()
+        {
+            Type[] collected = (Type[])VerifierMethod("CollectPublicOnlineModelTypes").Invoke(null, null);
+            Assert.That(collected, Does.Contain(typeof(FYP.UA.Networking.UAOnlineRoomInfo)));
+            Assert.That(collected, Does.Contain(typeof(FYP.UA.Networking.UAOnlineCompatibility)));
+            AssertPass("ValidatePublicOnlineModels", new object[] { collected });
+        }
+
+        [TestCase("duplicate manager", "NetworkManager")]
+        [TestCase("duplicate transport", "UnityTransport")]
+        [TestCase("missing owner reference", "lobbyUI")]
+        [TestCase("missing UI reference", "regionText")]
+        [TestCase("active template", "template")]
+        [TestCase("template in list", "template")]
+        [TestCase("missing column", "Region")]
+        [TestCase("address input", "IP")]
+        public void InvalidOnlineLobbyWiringFailsClosed(string fault, string reason)
+        {
+            MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
+            Assert.That(build, Is.Not.Null);
+            build.Invoke(null, null);
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            GameObject[] roots = scene.GetRootGameObjects();
+            UAOnlineLobbyUI ui = roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single();
+            var state = new SerializedObject(ui);
+            GameObject template = (GameObject)state.FindProperty("rowTemplate").objectReferenceValue;
+            try
+            {
+                switch (fault)
+                {
+                    case "duplicate manager": ui.gameObject.AddComponent<Unity.Netcode.NetworkManager>(); break;
+                    case "duplicate transport": ui.gameObject.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>(); break;
+                    case "missing owner reference": SetReference(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineBootstrapRuntimeOwner>(true)).Single(), "lobbyUI", null); break;
+                    case "missing UI reference": SetReference(ui, "regionText", null); break;
+                    case "active template": template.SetActive(true); break;
+                    case "template in list": template.transform.SetParent((Transform)state.FindProperty("roomListRoot").objectReferenceValue); break;
+                    case "missing column": UnityEngine.Object.DestroyImmediate(template.transform.Find("Region").gameObject); break;
+                    case "address input": ((InputField)state.FindProperty("playerNameInput").objectReferenceValue).name = "IP address"; break;
+                }
+                AssertFailure("ValidateOnlineLobbyRoots", new object[] { roots }, reason);
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(scene.path, OpenSceneMode.Single);
+            }
+        }
+
+        [Test]
+        public void OnlineRequiredTestsFailClosedWhenAnyProofIsMissing()
+        {
+            string[] required = RequiredVerifierTests();
+            foreach (string onlineTest in required.Skip(required.Length - 7))
+                AssertFailure("ValidateVerifierTestDiscovery", new object[] { required.Where(name => name != onlineTest).ToArray() }, onlineTest);
+        }
+
+        public sealed class ForbiddenOnlineToken { public string AccessToken; }
+        public sealed class ForbiddenOnlineRelay { public string RelayCode; }
+        public sealed class ForbiddenOnlineIp { public string IpAddress; }
+        public sealed class ForbiddenOnlinePort { public int Port; }
+        public sealed class ForbiddenOnlinePortNumber { public int portNumber; }
+        public sealed class ForbiddenOnlineTypedIp { public System.Net.IPAddress Address; }
 
         public sealed class ForbiddenPublicClientId
         {

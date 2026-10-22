@@ -96,11 +96,14 @@ namespace FYP.UA.Networking.Tests
         [TestCase(UAOnlineRoomStatus.WaitingForReady, false)]
         [TestCase(UAOnlineRoomStatus.InMatch, false)]
         [TestCase(UAOnlineRoomStatus.Closing, false)]
-        public void RoomIsJoinableOnlyWhileWaiting(UAOnlineRoomStatus status,
+        public void RoomIsJoinableOnlyWhileCompatibleWaitingAndNotFull(UAOnlineRoomStatus status,
             bool expected)
         {
             Assert.That(Room(1, 2, status).CanJoin(Compatibility()),
                 Is.EqualTo(expected));
+            Assert.That(Room(2, 2, status).CanJoin(Compatibility()), Is.False);
+            Assert.That(Room(1, 2, status).CanJoin(new UAOnlineCompatibility(
+                "incompatible", 1, "rules-jp-1", "cards-2026-10")), Is.False);
         }
 
         [TestCase(2, 2)]

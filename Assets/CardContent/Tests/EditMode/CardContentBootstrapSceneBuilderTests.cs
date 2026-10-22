@@ -19,23 +19,25 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, FYP.CardContent.Editor.CardContentBuildSceneOrder.Paths);
         }
 
         [Test]
-        public void CurrentBuildSettingsContainOnlyFiveEnabledScenes()
+        public void CurrentBuildSettingsContainOnlySixEnabledScenes()
         {
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
-            Assert.That(scenes, Has.Length.EqualTo(5));
+            Assert.That(scenes, Has.Length.EqualTo(6));
             Assert.That(scenes.All(scene => scene.enabled), Is.True);
             CollectionAssert.AreEqual(new[]
             {
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, scenes.Select(scene => scene.path));
@@ -90,6 +92,7 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, EditorBuildSettings.scenes.Select(scene => scene.path));

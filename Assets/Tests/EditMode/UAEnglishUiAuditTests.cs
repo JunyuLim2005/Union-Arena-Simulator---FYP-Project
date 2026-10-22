@@ -21,12 +21,14 @@ namespace FYP.UA.Tests.EditMode
             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
 
         [Test]
-        public void AllRuntimeSceneUiCopyIsEnglishExceptBigImageEffectBody()
+        public void AllRuntimeSceneUiCopyIsEnglishExceptBigImageEffectBodyAndOnlineLobby()
         {
             foreach (string path in CardContentBuildSceneOrder.Paths)
             {
                 Scene scene = EditorSceneManager.OpenScene(path,
                     OpenSceneMode.Single);
+                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+                    continue;
                 foreach (UiString uiString in UiStrings(scene))
                     Assert.That(uiString.Value, Does.Not.Match(
                         "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
@@ -40,6 +42,8 @@ namespace FYP.UA.Tests.EditMode
             var violations = new List<string>();
             foreach (string path in CardContentBuildSceneOrder.Paths)
             {
+                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+                    continue;
                 Scene scene = EditorSceneManager.OpenScene(path,
                     OpenSceneMode.Single);
                 foreach (UiString uiString in UiStrings(scene))
@@ -48,6 +52,33 @@ namespace FYP.UA.Tests.EditMode
                             uiString.Value);
             }
             Assert.That(violations, Is.Empty, string.Join("\n", violations));
+        }
+
+        [Test]
+        public void OnlineLobbyPrimaryFontHasChineseFallback()
+        {
+            TMP_FontAsset primary = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
+            TMP_FontAsset fallback = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
+            Assert.That(primary.fallbackFontAssetTable, Does.Contain(fallback));
+            Assert.That(fallback.atlasPopulationMode, Is.EqualTo(AtlasPopulationMode.Dynamic));
+            Assert.That(fallback.sourceFontFile, Is.Not.Null);
+            foreach (char character in "刷新房间人数状态区域准备离开".Distinct())
+                Assert.That(fallback.sourceFontFile.HasCharacter(character), Is.True, "Missing glyph: " + character);
+        }
+
+        [Test]
+        public void OnlineLobbyHasChineseCopyAndOnlyThatSceneIsExempt()
+        {
+            const string onlinePath = "Assets/Scenes/UA/UA Online Lobby.unity";
+            Assert.That(CardContentBuildSceneOrder.Paths, Does.Contain(onlinePath));
+            Scene scene = EditorSceneManager.OpenScene(onlinePath, OpenSceneMode.Single);
+            string[] copy = UiStrings(scene).Select(item => item.Value).ToArray();
+            foreach (string label in new[] { "线上大厅", "玩家名称", "房间名称", "建立房间", "刷新", "返回", "准备", "离开房间", "暂无房间" })
+                Assert.That(copy, Does.Contain(label));
+            foreach (string value in copy.Where(value => !string.IsNullOrWhiteSpace(value)))
+                Assert.That(value, Does.Match("[\\p{IsCJKUnifiedIdeographs}]|^0/2$"));
         }
 
         [Test]

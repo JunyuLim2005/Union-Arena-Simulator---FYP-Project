@@ -574,6 +574,65 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReconnectingObserverCanAwaitOwnedOperationSynchronously()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseReconnect = true };
+                platform.Rooms.Add(Room("room"));
+                using var online = Create(platform);
+                await online.InitializeAsync("Client");
+                await online.RefreshRoomsAsync();
+                await online.JoinRoomAsync("room", ValidDeck());
+                Task observed = null;
+                online.StateChanged += state =>
+                {
+                    if (state == UAOnlineSessionState.Reconnecting)
+                        observed = online.ReconnectAsync();
+                };
+
+                Assert.That(online.TryBeginReconnect(), Is.True);
+                Assert.That(observed, Is.Not.Null);
+                Assert.That(observed, Is.SameAs(online.ReconnectAsync()));
+                Assert.That(observed.IsCompleted, Is.False);
+                platform.ReleaseReconnect();
+                await observed;
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectingObserverLeaveOwnsOperationBeforeSdkStarts()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseLeave = true };
+                platform.Rooms.Add(Room("room"));
+                using var online = Create(platform);
+                await online.InitializeAsync("Client");
+                await online.RefreshRoomsAsync();
+                await online.JoinRoomAsync("room", ValidDeck());
+                Task leave = null;
+                online.StateChanged += state =>
+                {
+                    if (state == UAOnlineSessionState.Reconnecting)
+                        leave = online.LeaveAsync();
+                };
+
+                Assert.That(online.TryBeginReconnect(), Is.True);
+                Task reconnect = online.ReconnectAsync();
+                Assert.That(leave, Is.Not.Null);
+                Assert.That(reconnect.IsCompleted, Is.False,
+                    "The reconnect operation must wait for its owner to leave.");
+                Assert.That(platform.ReconnectedId, Is.Null);
+                platform.ReleaseLeave();
+                await Task.WhenAll(leave, reconnect);
+                Assert.That(platform.ReconnectedId, Is.Null);
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [UnityTest]
         public IEnumerator ReconnectAcceptsAnExistingLockedMatch()
         {
             return Run(async () =>
@@ -666,6 +725,91 @@ namespace FYP.UA.Networking.Tests
                     if (gameObject != null)
                         UnityEngine.Object.DestroyImmediate(gameObject);
                 }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator DestroyedOwnerRetainsFailedLeaveForExplicitRetry()
+        {
+            return Run(async () =>
+            {
+                Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(assembly => assembly.GetType(
+                        "UAOnlineBootstrapRuntimeOwner"))
+                    .FirstOrDefault(type => type != null);
+                Assert.That(ownerType, Is.Not.Null);
+                var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
+                var online = Create(platform);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                GameObject gameObject = new GameObject("failed-owner-destroy");
+                Component owner = gameObject.AddComponent(ownerType);
+                ((Behaviour)owner).enabled = false;
+                ownerType.GetField("onlineSession",
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(owner, online);
+
+                LogAssert.Expect(LogType.Error,
+                    new System.Text.RegularExpressions.Regex(
+                        "UA online leave failed on destroy"));
+                UnityEngine.Object.DestroyImmediate(gameObject);
+
+                var pendingProperty = ownerType.GetProperty(
+                    "HasPendingCleanup",
+                    System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.Public);
+                var retry = ownerType.GetMethod("RetryPendingCleanupAsync",
+                    System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.Public);
+                Assert.That(pendingProperty, Is.Not.Null);
+                Assert.That(retry, Is.Not.Null);
+                Assert.That(pendingProperty.GetValue(null), Is.EqualTo(true));
+                Assert.That(platform.HasActiveSession, Is.True);
+                await (Task)retry.Invoke(null, null);
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                Assert.That(platform.HasActiveSession, Is.False);
+                Assert.That(pendingProperty.GetValue(null), Is.EqualTo(false));
+                Assert.Throws<ObjectDisposedException>(() => online.LeaveAsync());
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyReplacementOwnerCannotErasePendingCleanup()
+        {
+            return Run(async () =>
+            {
+                Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(assembly => assembly.GetType(
+                        "UAOnlineBootstrapRuntimeOwner"))
+                    .FirstOrDefault(type => type != null);
+                var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
+                var online = Create(platform);
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                GameObject first = new GameObject("failed-owner");
+                Component firstOwner = first.AddComponent(ownerType);
+                ((Behaviour)firstOwner).enabled = false;
+                ownerType.GetField("onlineSession",
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(firstOwner, online);
+                LogAssert.Expect(LogType.Error,
+                    new System.Text.RegularExpressions.Regex(
+                        "UA online leave failed on destroy"));
+                UnityEngine.Object.DestroyImmediate(first);
+
+                GameObject second = new GameObject("empty-replacement-owner");
+                Component secondOwner = second.AddComponent(ownerType);
+                ((Behaviour)secondOwner).enabled = false;
+                UnityEngine.Object.DestroyImmediate(second);
+
+                var pending = ownerType.GetProperty("HasPendingCleanup");
+                Assert.That(pending.GetValue(null), Is.EqualTo(true));
+                await (Task)ownerType.GetMethod("RetryPendingCleanupAsync")
+                    .Invoke(null, null);
+                Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                Assert.That(pending.GetValue(null), Is.EqualTo(false));
             });
         }
 

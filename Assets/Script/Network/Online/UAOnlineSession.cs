@@ -36,6 +36,7 @@ namespace FYP.UA.Networking
         private IReadOnlyList<string> playerNames = Array.Empty<string>();
         private Task leaveTask;
         private Task reconnectTask;
+        private CancellationTokenSource reconnectCancellation;
         private DateTimeOffset lastRefresh = DateTimeOffset.MinValue;
         private string activeRoomId;
         private EvaRedDeckDefinition activeDeck;
@@ -186,23 +187,66 @@ namespace FYP.UA.Networking
                 string.IsNullOrEmpty(activeRoomId) || activeDeck == null ||
                 roomSession == null)
                 return false;
+            var completion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancellation = new CancellationTokenSource();
+            reconnectTask = completion.Task;
+            reconnectCancellation = cancellation;
             SetState(UAOnlineSessionState.Reconnecting);
-            reconnectTask = ReconnectSafelyAsync(activeRoomId, activeDeck);
+            _ = CompleteReconnectAsync(activeRoomId, activeDeck,
+                cancellation, completion);
             return true;
         }
 
-        private async Task ReconnectSafelyAsync(string roomId,
-            EvaRedDeckDefinition deck)
+        private async Task CompleteReconnectAsync(string roomId,
+            EvaRedDeckDefinition deck, CancellationTokenSource cancellation,
+            TaskCompletionSource<bool> completion)
         {
             try
             {
+                if (cancellation.IsCancellationRequested ||
+                    State != UAOnlineSessionState.Reconnecting)
+                {
+                    if (leaveTask != null)
+                        await leaveTask;
+                    completion.TrySetResult(true);
+                    return;
+                }
                 await EnterRoomAsync(UAOnlineSessionState.Reconnecting, deck,
                     ct => platform.ReconnectAsync(roomId, ct), false, roomId,
-                    CancellationToken.None);
+                    cancellation.Token);
             }
-            catch (Exception)
+            catch (Exception error)
             {
-                // EnterRoomAsync has already reported the stable error and cleaned up.
+                if (leaveRequested)
+                {
+                    try
+                    {
+                        if (leaveTask != null)
+                            await leaveTask;
+                    }
+                    catch (Exception)
+                    {
+                        // LeaveAsync owns and reports its own failure.
+                    }
+                }
+                else if (State == UAOnlineSessionState.Reconnecting)
+                {
+                    Translate(error, UAOnlineErrorCode.ConnectionFailed,
+                        CancellationToken.None);
+                    try { await LeaveAsync(); }
+                    catch (Exception)
+                    {
+                        // LeaveAsync reports cleanup failure and remains retryable.
+                    }
+                }
+            }
+            finally
+            {
+                if (ReferenceEquals(reconnectCancellation, cancellation))
+                    reconnectCancellation = null;
+                cancellation.Dispose();
+                completion.TrySetResult(true);
             }
         }
 
@@ -222,6 +266,7 @@ namespace FYP.UA.Networking
                 leaveTask = completion.Task;
                 leaveRequested = true;
                 SetState(UAOnlineSessionState.Leaving);
+                reconnectCancellation?.Cancel();
                 entryCancellation?.Cancel();
                 _ = CompleteLeaveAsync(completion, token);
                 return leaveTask;

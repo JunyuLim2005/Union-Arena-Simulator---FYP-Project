@@ -22,6 +22,8 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
 
     private static UAOnlineBootstrapRuntimeOwner instance;
     private static string generatedDisplayName;
+    private static UAOnlineSession pendingCleanupSession;
+    private static Task pendingCleanupTask;
     private UAOnlineSession onlineSession;
     private UALanConnectionService connectionService;
     private UANetworkBattleBinding battleBinding;
@@ -31,6 +33,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
     private Action<string> loadScene = name => SceneManager.LoadScene(name);
 
     public UAOnlineSession Session => onlineSession;
+    public static bool HasPendingCleanup => pendingCleanupSession != null;
     public EvaRedDeckDefinition SelectedDeck => selectedDeck;
     public IReadOnlyList<string> AvailableDeckNames =>
         UADeckFileStore.GetAllDeckNames();
@@ -53,6 +56,9 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             return;
         try
         {
+            await RetryPendingCleanupAsync();
+            if (this == null)
+                return;
             if (networkManager == null || restrictionSnapshot == null ||
                 cardDatabase == null)
                 throw new InvalidOperationException(
@@ -80,6 +86,26 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             Debug.LogError("UA online bootstrap failed: " + error);
             StatusChanged?.Invoke("无法初始化线上服务");
         }
+    }
+
+    public static Task RetryPendingCleanupAsync()
+    {
+        if (pendingCleanupSession == null)
+            return Task.CompletedTask;
+        if (pendingCleanupTask != null && !pendingCleanupTask.IsCompleted)
+            return pendingCleanupTask;
+        pendingCleanupTask = CompletePendingCleanupAsync(
+            pendingCleanupSession);
+        return pendingCleanupTask;
+    }
+
+    private static async Task CompletePendingCleanupAsync(
+        UAOnlineSession session)
+    {
+        await session.LeaveAsync();
+        session.Dispose();
+        if (ReferenceEquals(pendingCleanupSession, session))
+            pendingCleanupSession = null;
     }
 
     public bool TrySetDisplayName(string name) =>
@@ -207,18 +233,19 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         if (instance != this)
             return;
         SceneManager.sceneLoaded -= HandleSceneLoaded;
-        try
+        instance = null;
+        if (onlineSession != null)
         {
-            if (onlineSession != null)
-                await onlineSession.LeaveAsync();
-        }
-        catch (Exception error)
-        {
-            Debug.LogError("UA online leave failed on destroy: " + error);
-            return;
+            pendingCleanupSession = onlineSession;
+            try
+            {
+                await RetryPendingCleanupAsync();
+            }
+            catch (Exception error)
+            {
+                Debug.LogError("UA online leave failed on destroy: " + error);
+            }
         }
         battleBinding?.Dispose();
-        onlineSession?.Dispose();
-        instance = null;
     }
 }

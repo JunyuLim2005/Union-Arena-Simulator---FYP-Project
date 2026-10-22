@@ -185,7 +185,8 @@ namespace FYP.UA.Networking
             ThrowIfDisposed();
             if (State != UAOnlineSessionState.InRoom || platform.IsHost ||
                 string.IsNullOrEmpty(activeRoomId) || activeDeck == null ||
-                roomSession == null)
+                roomSession == null || reconnectCancellation != null ||
+                (reconnectTask != null && !reconnectTask.IsCompleted))
                 return false;
             var completion = new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously);

@@ -602,6 +602,41 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator InRoomObserverCannotRestartSynchronousReconnect()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform();
+                platform.Rooms.Add(Room("room"));
+                var bridge = new FakeBootstrapSession();
+                using var online = Create(platform, _ => bridge);
+                await online.InitializeAsync("Client");
+                await online.RefreshRoomsAsync();
+                await online.JoinRoomAsync("room", ValidDeck());
+                bool? restarted = null;
+                Task firstReconnect = null;
+                online.StateChanged += state =>
+                {
+                    if (state != UAOnlineSessionState.InRoom || restarted.HasValue)
+                        return;
+                    firstReconnect = online.ReconnectAsync();
+                    restarted = false;
+                    restarted = online.TryBeginReconnect();
+                };
+
+                Assert.That(online.TryBeginReconnect(), Is.True);
+                Assert.That(firstReconnect, Is.Not.Null);
+                await firstReconnect;
+                Assert.That(restarted, Is.False);
+                Assert.That(platform.ReconnectCalls, Is.EqualTo(1));
+                Assert.That(platform.LeaveCalls, Is.Zero);
+                Assert.That(bridge.Disposed, Is.False);
+                Assert.That(online.RoomSession, Is.SameAs(bridge));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+            });
+        }
+
+        [UnityTest]
         public IEnumerator ReconnectingObserverLeaveOwnsOperationBeforeSdkStarts()
         {
             return Run(async () =>
@@ -944,6 +979,7 @@ namespace FYP.UA.Networking.Tests
             public int QueryCalls;
             public int JoinCalls;
             public int LeaveCalls;
+            public int ReconnectCalls;
             public bool PauseReconnect;
             public Exception ReconnectError;
             private readonly TaskCompletionSource<bool> reconnectGate =
@@ -1001,6 +1037,7 @@ namespace FYP.UA.Networking.Tests
             public async Task<UAOnlineMembership> ReconnectAsync(string roomId,
                 CancellationToken token)
             {
+                ReconnectCalls++;
                 ReconnectedId = roomId;
                 if (PauseReconnect)
                     await reconnectGate.Task;

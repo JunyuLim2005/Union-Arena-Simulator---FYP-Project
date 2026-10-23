@@ -7,8 +7,8 @@
 | 项目 | 实际值 |
 |---|---|
 | 验证日期 | 2026-10-23（Asia/Kuala_Lumpur；日志文件名使用 UTC） |
-| 产品源码 Git commit | `818c894a74535b693249d157dc0923bcf276a223`（最终审查修复；本清单的后续提交仅含文档） |
-| 本轮起始基线 | `7b364758159b8373e508bea6d477b306f5713c65`；Task 8 原始基线为 `0b0926703263e416cfbba7ccb3fe53b8fb54f1a2` |
+| 产品源码 Git commit | `e009f6f758e51801e652d6f628cc213e94a12868`（复审空牌组提示修复；本清单的后续提交仅含文档） |
+| 本轮起始基线 | `cb25350bfa1b75e2f5f70487b87195cac0109e92`（复审 Minor）；前次最终审查基线 `7b364758159b8373e508bea6d477b306f5713c65`，Task 8 原始基线 `0b0926703263e416cfbba7ccb3fe53b8fb54f1a2` |
 | Unity | `6000.3.9f1`，revision `7a9955a4f2fa` |
 | 自动化平台 | Windows、Unity batchmode / nographics |
 | UGS Environment | 目标为 `development`；真实 Dashboard 配置未执行、未核实 |
@@ -73,6 +73,14 @@ builder 对应 `Tools/RunUnityEditor.ps1 -ExecuteMethod <上表入口>` 的 batc
 
 最终 focused、动画 focused、成功完整 PlayMode/EditMode、两个 builder 共八份成功日志的合成敏感 sentinel 匹配数均为 0（只记录计数，不转录其内容）。这项扫描不等同于原始 Editor 日志完全无基础设施 IP，也不替代真实 Session properties / Player logs 隐私验收。
 
+### 复审 Minor：空牌组初始化完成提示
+
+产品提交 `e009f6f758e51801e652d6f628cc213e94a12868` 只修改 `UAOnlineLobbyUI` 与其测试：沿用现有 Initializing→Browsing 渲染路径，空牌组时恢复“没有已储存的牌组”，避免成功后仍显示“正在连接线上服务”；有牌组时继续原有选择流程。
+
+新增两项测试分别覆盖首次初始化成功、初始化失败后点击重试成功，并断言空牌组仍禁用建房与牌组选择。有效 RED 为 `TestResults-Final-Minor-EmptyDeck-RED.xml`（0/2，exit 2，均为中文状态断言）；最小修复后完整 `UAOnlineLobbyUITests` focused 为 `TestResults-Final-Minor-EmptyDeck-GREEN.xml`（32/32、failed=0、exit 0），对应 `Logs/UnityTests-Final-Minor-EmptyDeck-GREEN.log`，UTC 05:19:33–05:19:34。参数为 PlayMode、程序集 `FYP.UA.Networking.Tests`、`-testFilter UAOnlineLobbyUITests`；合成 SDK 细节日志匹配数为 0。
+
+按本轮复审范围只跑上述 focused fixture，未重复四项全量；上表四项仍是产品 `818c894a` 的历史全量证据，不冒称对新产品提交执行了全套。所有旧/新 XML、日志与 Unity 验证副作用保留未提交，真实 UGS/双公网项目仍未执行。
+
 ## Unity Cloud Dashboard（未执行）
 
 | 项目 | 通过标准 | 结果 |
@@ -115,4 +123,4 @@ builder 对应 `Tools/RunUnityEditor.ps1 -ExecuteMethod <上表入口>` 的 batc
 
 ## 当前结论
 
-产品提交 `818c894a` 的四项串行自动化均 PASS；仍保留既有动画时序 concern。真实 Unity Cloud Dashboard、不同公网双 Windows Build、实际并发加入、完整对局/断网重连/Host 结束、关闭 UGS 后 LAN 一局以及真实 properties / Player logs 隐私均未执行，不能作为已通过的演示验收。
+产品提交 `818c894a` 的四项串行自动化均 PASS；后续 `e009f6f7` 空牌组提示修复的 UI focused 为 32/32，本轮未重复全套。仍保留既有动画时序 concern。真实 Unity Cloud Dashboard、不同公网双 Windows Build、实际并发加入、完整对局/断网重连/Host 结束、关闭 UGS 后 LAN 一局以及真实 properties / Player logs 隐私均未执行，不能作为已通过的演示验收。

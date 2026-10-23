@@ -26,7 +26,8 @@ namespace FYP.UA.Networking
         ChooseCards = 19,
         OrderCards = 20,
         CancelOptionalChoice = 21,
-        BeginBlockSelection = 22
+        BeginBlockSelection = 22,
+        SelectPhase = 23
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -118,6 +119,10 @@ namespace FYP.UA.Networking
         [JsonProperty("optionToken", Order = 15,
             NullValueHandling = NullValueHandling.Ignore)]
         public string OptionToken;
+
+        [JsonProperty("targetPhase", Order = 16,
+            NullValueHandling = NullValueHandling.Ignore)]
+        public int? TargetPhase;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

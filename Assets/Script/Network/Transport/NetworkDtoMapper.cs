@@ -146,6 +146,10 @@ namespace FYP.UA.Networking
                 case AdvancePhaseCommand _:
                     type = MatchCommandWireType.AdvancePhase;
                     break;
+                case SelectPhaseCommand command:
+                    type = MatchCommandWireType.SelectPhase;
+                    payload.TargetPhase = (int)command.TargetPhase;
+                    break;
                 case DecideMulliganCommand command:
                     type = MatchCommandWireType.DecideMulligan;
                     payload.BoolValue = command.Redraw;
@@ -278,6 +282,8 @@ namespace FYP.UA.Networking
             {
                 case MatchCommandWireType.AdvancePhase:
                     return new AdvancePhaseCommand();
+                case MatchCommandWireType.SelectPhase:
+                    return new SelectPhaseCommand((UAPhase)payload.TargetPhase.Value);
                 case MatchCommandWireType.DecideMulligan:
                     return new DecideMulliganCommand(payload.BoolValue.Value);
                 case MatchCommandWireType.DecideExtraDraw:
@@ -368,6 +374,10 @@ namespace FYP.UA.Networking
                 case MatchCommandWireType.PassBlock:
                 case MatchCommandWireType.BeginBlockSelection:
                     return true;
+                case MatchCommandWireType.SelectPhase:
+                    return ValidEnum<UAPhase>(payload.TargetPhase) &&
+                        payload.TargetPhase.Value != (int)UAPhase.Start &&
+                        payload.TargetPhase.Value != (int)UAPhase.Draw;
                 case MatchCommandWireType.DecideMulligan:
                 case MatchCommandWireType.DecideExtraDraw:
                     return payload.BoolValue.HasValue;

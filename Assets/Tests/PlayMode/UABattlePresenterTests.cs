@@ -6097,6 +6097,23 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void InputAdapterSendsOneSelectPhaseCommandWithTarget()
+        {
+            UAInputCommandAdapter adapter = Track(
+                new GameObject("select-phase-adapter"))
+                .AddComponent<UAInputCommandAdapter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+
+            adapter.RequestSelectPhase(UAPhase.Attack);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<SelectPhaseCommand>());
+            Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase,
+                Is.EqualTo(UAPhase.Attack));
+        }
+
+        [Test]
         public void InputAdapterEmitsIntentWithoutMutatingCanonicalState()
         {
             GameObject owner = Track(new GameObject("adapter"));
@@ -6108,6 +6125,7 @@ namespace FYP.UA.Networking.Tests
                 Player(0, 3, 2), Player(1, 4, 3));
             string before = SnapshotFingerprint(canonical);
             adapter.ApplySnapshot(canonical);
+            Assert.That(adapter.CurrentSnapshot, Is.SameAs(canonical));
 
             adapter.RequestInitialization();
             adapter.RequestExtraDraw(true);

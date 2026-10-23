@@ -78,6 +78,47 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SelectPhaseUsesAppendOnlyWireValueAndPreservesTarget()
+        {
+            Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+                Is.EqualTo(22));
+            Assert.That((int)MatchCommandWireType.SelectPhase,
+                Is.EqualTo(23));
+
+            var original = new MatchCommandEnvelope(
+                "match", "select-main", 7,
+                new SelectPhaseCommand(UAPhase.Main));
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                NetworkDtoMapper.SerializeCommand(original),
+                out MatchCommandEnvelope decoded), Is.True);
+            Assert.That(((SelectPhaseCommand)decoded.Command).TargetPhase,
+                Is.EqualTo(UAPhase.Main));
+        }
+
+        [TestCase(null)]
+        [TestCase((int)UAPhase.Start)]
+        [TestCase((int)UAPhase.Draw)]
+        [TestCase(999)]
+        public void SelectPhaseRejectsMissingOrInvalidWireTarget(int? target)
+        {
+            var dto = new JObject
+            {
+                ["version"] = 1,
+                ["matchId"] = "match",
+                ["actionId"] = "invalid-phase",
+                ["expectedRevision"] = 7,
+                ["commandType"] = (int)MatchCommandWireType.SelectPhase,
+                ["payload"] = target.HasValue
+                    ? new JObject { ["targetPhase"] = target.Value }
+                    : new JObject()
+            };
+
+            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                Encoding.UTF8.GetBytes(dto.ToString()), out _), Is.False);
+        }
+
+        [Test]
         public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
         {
             const string cardId = "UA44BT/EVA-1-080SR★";
@@ -1293,6 +1334,7 @@ namespace FYP.UA.Networking.Tests
         private static IEnumerable SupportedCommands()
         {
             yield return new TestCaseData(new AdvancePhaseCommand());
+            yield return new TestCaseData(new SelectPhaseCommand(UAPhase.Attack));
             yield return new TestCaseData(new DecideMulliganCommand(true));
             yield return new TestCaseData(new DecideExtraDrawCommand(false));
             yield return new TestCaseData(new ResolveHandLimitCommand(
@@ -1352,6 +1394,8 @@ namespace FYP.UA.Networking.Tests
                 case PassBlockCommand _:
                 case BeginBlockSelectionCommand _:
                     return Array.Empty<string>();
+                case SelectPhaseCommand item:
+                    return new[] { "targetPhase:" + item.TargetPhase };
                 case DecideMulliganCommand item:
                     return new[] { "redraw:" + item.Redraw };
                 case DecideExtraDrawCommand item:

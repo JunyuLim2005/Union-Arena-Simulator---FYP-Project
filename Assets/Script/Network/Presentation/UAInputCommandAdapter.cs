@@ -37,6 +37,8 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
 
     public bool AttackIntentPending => attackIntentPending;
 
+    public PlayerSnapshot CurrentSnapshot => currentSnapshot;
+
     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
 
     public string LastRejectionReason { get; private set; } = string.Empty;
@@ -150,6 +152,9 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             replacementInstanceIds));
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
+
+    public void RequestSelectPhase(UAPhase targetPhase) =>
+        Emit(new SelectPhaseCommand(targetPhase));
 
     public void RequestAttack(string instanceId) =>
         Emit(new DeclareAttackCommand(instanceId));

@@ -15,6 +15,25 @@ namespace FYP.UA.MatchCore.Tests
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
 
+        [Test]
+        public void SelectPhaseCommandCommitsWholeJumpAsOneRevision()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            long beforeRevision = state.Revision;
+
+            CommandResult result = processor.Process(state, new PlayerId(0),
+                new MatchCommandEnvelope(state.MatchId, "select-attack",
+                    state.Revision, new SelectPhaseCommand(UAPhase.Attack)));
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
+            Assert.That(state.Revision, Is.EqualTo(beforeRevision + 1));
+            Assert.That(result.Events.Single(item =>
+                item.EventType == MatchEventType.PhaseAdvanced).Payload,
+                Is.EqualTo("Move>Attack"));
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("owner=0;items=")]

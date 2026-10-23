@@ -53,31 +53,10 @@ namespace FYP.UA.MatchCore
                 throw new ArgumentNullException(nameof(state));
             }
 
-            if (actor != state.ActivePlayer)
+            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
+            if (rejection != null)
             {
-                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
-            }
-
-            if (state.Outcome != MatchOutcome.InProgress)
-            {
-                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
-            }
-
-            if (state.PendingDecision != null)
-            {
-                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
-            }
-
-            if (state.PendingEffectSession != null)
-            {
-                return PhaseAdvanceResult.Reject(
-                    RejectReason.PendingEffectSession);
-            }
-
-            if (state.PendingAttackEndQueue != null)
-            {
-                return PhaseAdvanceResult.Reject(
-                    RejectReason.PendingDecision);
+                return rejection;
             }
 
             switch (state.Phase)
@@ -116,6 +95,95 @@ namespace FYP.UA.MatchCore
 
             return PhaseAdvanceResult.Accept();
         }
+
+        public static PhaseAdvanceResult AdvanceTo(
+            MatchState state,
+            PlayerId actor,
+            UAPhase target)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
+            if (rejection != null)
+            {
+                return rejection;
+            }
+
+            int currentOrder = ForwardOrder(state.Phase);
+            int targetOrder = ForwardOrder(target);
+            if (currentOrder < 0 || targetOrder <= currentOrder)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
+            }
+
+            while (state.Phase != target)
+            {
+                PhaseAdvanceResult step = Advance(state, actor);
+                if (!step.Accepted)
+                {
+                    return step;
+                }
+
+                if (HasRequiredInput(state))
+                {
+                    return PhaseAdvanceResult.Accept();
+                }
+            }
+
+            return target == UAPhase.End
+                ? Advance(state, actor)
+                : PhaseAdvanceResult.Accept();
+        }
+
+        private static PhaseAdvanceResult ValidateAdvanceRequest(
+            MatchState state,
+            PlayerId actor)
+        {
+            if (actor != state.ActivePlayer)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+            }
+
+            if (state.Outcome != MatchOutcome.InProgress)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
+            }
+
+            if (state.PendingDecision != null)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
+            }
+
+            if (state.PendingEffectSession != null)
+            {
+                return PhaseAdvanceResult.Reject(
+                    RejectReason.PendingEffectSession);
+            }
+
+            if (state.PendingAttackEndQueue != null)
+            {
+                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
+            }
+
+            return null;
+        }
+
+        private static int ForwardOrder(UAPhase phase) => phase switch
+        {
+            UAPhase.Move => 0,
+            UAPhase.Main => 1,
+            UAPhase.Attack => 2,
+            UAPhase.End => 3,
+            _ => -1
+        };
+
+        private static bool HasRequiredInput(MatchState state) =>
+            state.PendingDecision != null ||
+            state.PendingEffectSession != null ||
+            state.PendingAttackEndQueue != null;
 
         public static PhaseAdvanceResult DecideExtraDraw(
             MatchState state,

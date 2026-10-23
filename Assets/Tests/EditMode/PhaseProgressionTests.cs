@@ -133,6 +133,114 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.PendingDecision.Kind, Is.EqualTo(DecisionKind.ExtraDraw));
         }
 
+        [TestCase(UAPhase.Main)]
+        [TestCase(UAPhase.Attack)]
+        public void SelectPhaseAdvancesFromMoveToRequestedLaterPhase(
+            UAPhase target)
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            Assert.That(UAPhaseEngine.DecideExtraDraw(
+                state, state.ActivePlayer, false).Accepted, Is.True);
+
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, state.ActivePlayer, target);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Phase, Is.EqualTo(target));
+        }
+
+        [Test]
+        public void SelectAttackStillRunsMainExitCleanup()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            UAPhaseEngine.Advance(state, state.ActivePlayer);
+            CardState card = MoveToLine(state.Player(0), CardType.Character,
+                state.Player(0).FrontLine);
+            card.Modifiers.Add(new CardModifierState(
+                "test:end-main", 100, EnergyRequirement.None,
+                Array.Empty<Keyword>(), EffectExpiry.EndOfMain));
+
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, state.ActivePlayer, UAPhase.Attack);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
+            Assert.That(card.Modifiers.Any(item =>
+                item.Expiry == EffectExpiry.EndOfMain), Is.False);
+        }
+
+        [Test]
+        public void SelectEndCompletesTurnAndBeginsOpponentDraw()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, new PlayerId(0), UAPhase.End);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+            Assert.That(state.PendingDecision.Kind,
+                Is.EqualTo(DecisionKind.ExtraDraw));
+        }
+
+        [Test]
+        public void SelectEndStopsAtMandatoryHandLimitChoice()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+            PlayerMatchState player = state.Player(0);
+            while (player.Hand.Count <= 8)
+            {
+                CardState card = player.Deck[player.Deck.Count - 1];
+                player.Deck.RemoveAt(player.Deck.Count - 1);
+                card.Zone = CardZone.Hand;
+                player.Hand.Add(card);
+            }
+
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, state.ActivePlayer, UAPhase.End);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.End));
+            Assert.That(state.PendingEffectSession.Kind,
+                Is.EqualTo(EffectSessionKind.HandLimit));
+            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
+        }
+
+        [TestCase(UAPhase.Move)]
+        [TestCase(UAPhase.Draw)]
+        [TestCase(UAPhase.Start)]
+        [TestCase((UAPhase)999)]
+        public void SelectPhaseRejectsCurrentPastAndNonTurnTargets(UAPhase target)
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
+
+            string before = CanonicalStateWriter.Write(state);
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, state.ActivePlayer, target);
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void SelectPhaseRejectsWhileExtraDrawDecisionIsPending()
+        {
+            MatchState state = EvaRedFixture.CreateStartedMatch();
+
+            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                state, state.ActivePlayer, UAPhase.Main);
+
+            Assert.That(result.Accepted, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(RejectReason.PendingDecision));
+            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+        }
+
         [Test]
         public void EndPhasePausesForHandLimitSessionBeforeExpiringAndPassingTurn()
         {

@@ -191,6 +191,13 @@ namespace FYP.UA.MatchCore
                 return DispatchResult.From(result.Accepted, result.Reason);
             }
 
+            if (command is SelectPhaseCommand selectPhase)
+            {
+                PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
+                    state, actor, selectPhase.TargetPhase);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+
             if (command is DecideMulliganCommand mulligan)
             {
                 SetupResult result = MatchSetupEngine.DecideMulligan(
@@ -515,7 +522,7 @@ namespace FYP.UA.MatchCore
             MatchEventType eventType = MatchEventType.CommandApplied;
             string payload = string.Empty;
             bool hasSpecificEvent = true;
-            if (command is AdvancePhaseCommand)
+            if (command is AdvancePhaseCommand || command is SelectPhaseCommand)
             {
                 eventType = MatchEventType.PhaseAdvanced;
                 payload = $"{before.Phase}>{after.Phase}";

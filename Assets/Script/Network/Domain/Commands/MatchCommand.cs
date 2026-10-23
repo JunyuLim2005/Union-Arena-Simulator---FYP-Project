@@ -28,7 +28,8 @@ namespace FYP.UA.MatchCore
         ChooseCards,
         OrderCards,
         CancelOptionalChoice,
-        BeginBlockSelection
+        BeginBlockSelection,
+        SelectPhase
     }
 
     public abstract class MatchCommand
@@ -51,6 +52,17 @@ namespace FYP.UA.MatchCore
             : base(MatchCommandType.AdvancePhase)
         {
         }
+    }
+
+    public sealed class SelectPhaseCommand : MatchCommand
+    {
+        public SelectPhaseCommand(UAPhase targetPhase)
+            : base(MatchCommandType.SelectPhase)
+        {
+            TargetPhase = targetPhase;
+        }
+
+        public UAPhase TargetPhase { get; }
     }
 
     public sealed class DecideMulliganCommand : MatchCommand

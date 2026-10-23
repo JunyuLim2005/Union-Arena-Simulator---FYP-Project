@@ -31,6 +31,8 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
     private CardUsageRestrictionPolicy restrictions;
     private EvaRedDeckDefinition selectedDeck;
     private bool returningToMenu;
+    private bool battleSceneActive;
+    private Task initializationTask;
     private Action<string> loadScene = name => SceneManager.LoadScene(name);
 
     public UAOnlineSession Session => onlineSession;
@@ -50,45 +52,65 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         instance = this;
         DontDestroyOnLoad(gameObject);
         if (lobbyUI != null)
-            lobbyUI.ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync);
+            lobbyUI.ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync,
+                RetryInitializationAsync);
     }
 
     private async void Start()
     {
-        if (instance != this || onlineSession != null)
+        if (instance != this)
             return;
+        await RetryInitializationAsync();
+    }
+
+    public Task RetryInitializationAsync()
+    {
+        if (initializationTask != null && !initializationTask.IsCompleted)
+            return initializationTask;
+        initializationTask = InitializeOnlineAsync();
+        return initializationTask;
+    }
+
+    private async Task InitializeOnlineAsync()
+    {
         try
         {
             await RetryPendingCleanupAsync();
             if (this == null)
                 return;
-            if (networkManager == null || restrictionSnapshot == null ||
-                cardDatabase == null)
-                throw new InvalidOperationException(
-                    "Online bootstrap scene references are incomplete.");
-            restrictions = EvaRedDeckLoader.LoadRestrictions(
-                restrictionSnapshot);
-            string contentVersion = new ActiveContentStore().Load()
-                ?.ContentVersion ?? BuiltinContentVersion;
-            var compatibility = new UAOnlineCompatibility(
-                Application.version, UANetworkRoomSession.RoomProtocolVersion,
-                RestrictionVersion, contentVersion);
-            onlineSession = new UAOnlineSession(
-                new UgsOnlinePlatformAdapter(), compatibility,
-                CreateRoomSession,
-                () => connectionService != null &&
-                    connectionService.AttachClient());
-            onlineSession.ErrorRaised += HandleOnlineError;
-            SceneManager.sceneLoaded += HandleSceneLoaded;
+            if (onlineSession == null)
+            {
+                if (networkManager == null || restrictionSnapshot == null ||
+                    cardDatabase == null)
+                    throw new InvalidOperationException(
+                        "Online bootstrap scene references are incomplete.");
+                restrictions = EvaRedDeckLoader.LoadRestrictions(restrictionSnapshot);
+                string contentVersion = new ActiveContentStore().Load()
+                    ?.ContentVersion ?? BuiltinContentVersion;
+                var compatibility = new UAOnlineCompatibility(
+                    Application.version, UANetworkRoomSession.RoomProtocolVersion,
+                    RestrictionVersion, contentVersion);
+                onlineSession = new UAOnlineSession(
+                    new UgsOnlinePlatformAdapter(), compatibility, CreateRoomSession,
+                    () => connectionService != null && connectionService.AttachClient());
+                onlineSession.ErrorRaised += HandleOnlineError;
+                SceneManager.sceneLoaded += HandleSceneLoaded;
+            }
             generatedDisplayName ??= "玩家-" +
                 UnityEngine.Random.Range(1000, 10000);
-            await onlineSession.InitializeAsync(generatedDisplayName);
-            if (this != null && lobbyUI != null)
+            if (lobbyUI != null)
                 lobbyUI.Bind(Session, AvailableDeckNames, SelectDeck);
+            await onlineSession.InitializeAsync(generatedDisplayName);
         }
         catch (Exception error)
         {
             LogSafeFailure("UA online bootstrap failed", error, LogType.Error);
+            if (this != null && lobbyUI != null)
+            {
+                lobbyUI.RenderState(UAOnlineSessionState.Uninitialized);
+                lobbyUI.RenderError(UAOnlineErrorCode.InitializationFailed,
+                    "无法初始化线上服务");
+            }
             StatusChanged?.Invoke("无法初始化线上服务");
         }
     }
@@ -142,7 +164,19 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         }
     }
 
-    public async Task ReturnToMainMenuAsync()
+    public Task ReturnToMainMenuAsync() => ReturnToSceneAsync("UA Main Menu");
+
+    private async Task ReturnToOnlineLobbyAsync()
+    {
+        try { await ReturnToSceneAsync("UA Online Lobby"); }
+        catch (Exception error)
+        {
+            LogSafeFailure("UA online battle cleanup failed", error, LogType.Warning);
+            StatusChanged?.Invoke("离开房间超时或失败，正在重试");
+        }
+    }
+
+    private async Task ReturnToSceneAsync(string sceneName)
     {
         if (returningToMenu)
             return;
@@ -169,8 +203,13 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         connectionService = null;
         if (instance == this)
             instance = null;
+        Action<string> transition = loadScene;
         Destroy(gameObject);
-        loadScene("UA Main Menu");
+        // 等旧 NetworkManager/owner 销毁后，新大厅才可建立自己的持久实例。
+        if (sceneName == "UA Online Lobby")
+            while (this != null)
+                await Task.Yield();
+        transition(sceneName);
     }
 
     private IUANetworkBootstrapSession CreateRoomSession(
@@ -204,14 +243,21 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
 
     private void Update()
     {
-        if (onlineSession?.RoomSession is UANetworkRoomSession room)
-            room.Tick();
+        var room = onlineSession?.RoomSession as UANetworkRoomSession;
+        room?.Tick();
+        if (battleSceneActive && !returningToMenu && onlineSession != null &&
+            (room?.Coordinator?.IsMatchEndedSafely == true ||
+             onlineSession.State == UAOnlineSessionState.Browsing ||
+             onlineSession.State == UAOnlineSessionState.Leaving && room == null))
+            _ = ReturnToOnlineLobbyAsync();
     }
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name != UANetworkRoomSession.BattleSceneName ||
-            onlineSession?.RoomSession is not UANetworkRoomSession room ||
+        if (scene.name != UANetworkRoomSession.BattleSceneName)
+            return;
+        battleSceneActive = true;
+        if (onlineSession?.RoomSession is not UANetworkRoomSession room ||
             room.Coordinator == null || !room.LocalPlayer.HasValue)
             return;
         battleBinding?.Dispose();

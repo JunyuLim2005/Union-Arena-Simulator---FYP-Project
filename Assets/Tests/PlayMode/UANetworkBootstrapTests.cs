@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using FYP.UA.MatchCore;
 using FYP.UA.Presentation;
 using NUnit.Framework;
@@ -1040,6 +1042,134 @@ namespace FYP.UA.Networking.Tests
             Assert.That(send?.ReturnType, Is.EqualTo(typeof(bool)));
             Assert.That(transition, Is.Not.Null);
             Assert.That(transition?.ReturnType, Is.EqualTo(typeof(bool)));
+        }
+
+        [UnityTest]
+        public IEnumerator OnlineBattleHostEndReturnsOnlyAfterCleanupAndRecreatesOneLobbyOwner()
+        {
+            return OnlineBattleTerminationReturnsToLobby(false);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlineBattleUnrecoverableHostLossReturnsOnlyAfterCleanupAndRecreatesOneLobbyOwner()
+        {
+            return OnlineBattleTerminationReturnsToLobby(true);
+        }
+
+        private IEnumerator OnlineBattleTerminationReturnsToLobby(bool hostLoss)
+        {
+            var compatibility = new UAOnlineCompatibility("test", 1, "rules", "cards");
+            var platform = new BattleReturnPlatform(compatibility, !hostLoss);
+            var transport = new FakeRoomTransport { IsHost = !hostLoss, IsClient = true };
+            UANetworkRoomSession room = CreateHostRoom(transport);
+            var online = new UAOnlineSession(platform, compatibility, _ => room);
+            Task initialize = online.InitializeAsync("Player");
+            while (!initialize.IsCompleted) yield return null;
+            initialize.GetAwaiter().GetResult();
+            if (hostLoss)
+            {
+                online.RefreshRoomsAsync().GetAwaiter().GetResult();
+                online.JoinRoomAsync("room", CreateRoomDeck()).GetAwaiter().GetResult();
+            }
+            else
+            {
+                online.CreateRoomAsync("Room", CreateRoomDeck()).GetAwaiter().GetResult();
+                transport.Connect(1);
+                transport.ReceiveRoom(1, UARoomMessage.Deck(1,
+                    new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+                room.SetReady();
+                transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
+            }
+            Type ownerType = Type.GetType("UAOnlineBootstrapRuntimeOwner, Assembly-CSharp", true);
+            Component owner = Track(new GameObject("online-battle-return-owner")).AddComponent(ownerType);
+            ((Behaviour)owner).enabled = false;
+            SetField(owner, "onlineSession", online);
+            string requestedScene = null;
+            bool bindingReleasedBeforeLoad = false;
+            object binding = null;
+            SetField(owner, "loadScene", new Action<string>(name =>
+            {
+                requestedScene = name;
+                bindingReleasedBeforeLoad = GetField<object>(owner, "battleBinding") == null &&
+                    GetField<bool>(binding, "disposed");
+                SceneManager.LoadScene(name);
+            }));
+            void DisableCloudInitialization(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.name != "UA Online Lobby") return;
+                foreach (Component next in UnityEngine.Object.FindObjectsByType(ownerType,
+                    FindObjectsInactive.Include, FindObjectsSortMode.None).OfType<Component>())
+                {
+                    ((Behaviour)next).enabled = false;
+                    if (next != owner) cleanup.Add(next.gameObject);
+                }
+            }
+            SceneManager.sceneLoaded += DisableCloudInitialization;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync(UANetworkRoomSession.BattleSceneName);
+                ownerType.GetMethod("HandleSceneLoaded", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(owner, new object[] { SceneManager.GetActiveScene(), LoadSceneMode.Single });
+                binding = GetField<object>(owner, "battleBinding");
+                Assert.That(binding, Is.Not.Null, "必须建立真实 Battle 场景绑定");
+                if (hostLoss) transport.Disconnect(0);
+                else room.Coordinator.EndMatch("Host ended the match");
+                Assert.That(room.Coordinator.IsMatchEndedSafely, Is.True);
+                ownerType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(owner, null);
+                yield return null;
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1), "持久 owner 必须编排终止清理");
+                Assert.That(requestedScene, Is.Null, "平台离开完成前不能加载大厅");
+                Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(UANetworkRoomSession.BattleSceneName));
+                platform.LeaveGate.TrySetResult(true);
+                float deadline = Time.realtimeSinceStartup + 15f;
+                while ((requestedScene == null || SceneManager.GetActiveScene().name != "UA Online Lobby") &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                yield return null;
+                Assert.That(requestedScene, Is.EqualTo("UA Online Lobby"));
+                Assert.That(bindingReleasedBeforeLoad, Is.True);
+                Assert.That(platform.HasActiveSession, Is.False);
+                Assert.That(owner == null, Is.True);
+                Assert.That(UnityEngine.Object.FindObjectsByType(ownerType,
+                    FindObjectsInactive.Include, FindObjectsSortMode.None), Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= DisableCloudInitialization;
+                platform.LeaveGate.TrySetResult(true);
+            }
+        }
+
+        private sealed class BattleReturnPlatform : IUAOnlinePlatform
+        {
+            private readonly UAOnlineRoomInfo room;
+            public BattleReturnPlatform(UAOnlineCompatibility compatibility, bool host)
+            {
+                IsHost = host;
+                room = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
+                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
+            }
+            public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
+            public bool HasActiveSession { get; private set; }
+            public bool IsHost { get; }
+            public string ActiveSessionId => HasActiveSession ? "room" : null;
+            public int LeaveCalls;
+            public readonly TaskCompletionSource<bool> LeaveGate = new TaskCompletionSource<bool>();
+            public Task InitializeAsync(string environment, string name, CancellationToken token) => Task.CompletedTask;
+            public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(UAOnlineCompatibility compatibility,
+                CancellationToken token) => Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(new[] { room });
+            public Task<UAOnlineMembership> CreateRoomAsync(string name, string player,
+                UAOnlineCompatibility compatibility, CancellationToken token)
+            { HasActiveSession = true; return Task.FromResult(new UAOnlineMembership(room, true)); }
+            public Task<UAOnlineMembership> JoinRoomAsync(string id, string player,
+                UAOnlineCompatibility compatibility, CancellationToken token)
+            { HasActiveSession = true; return Task.FromResult(new UAOnlineMembership(room, false)); }
+            public Task<UAOnlineMembership> ReconnectAsync(string id, CancellationToken token) =>
+                Task.FromException<UAOnlineMembership>(new UAOnlineException(UAOnlineErrorCode.HostLeft, "synthetic"));
+            public Task UpdateHostRoomAsync(UAOnlineRoomStatus status, bool locked, CancellationToken token) => Task.CompletedTask;
+            public async Task LeaveAsync(CancellationToken token)
+            { LeaveCalls++; await LeaveGate.Task; HasActiveSession = false; }
         }
 
         [UnityTest]

@@ -35,6 +35,7 @@ namespace FYP.UA.Presentation
         private Func<string, DeckSelectionResult> selectDeck;
         private Func<EvaRedDeckDefinition> getSelectedDeck;
         private Func<Task> returnToMenu;
+        private Func<Task> retryInitialization;
         private UAOnlineSessionState state = UAOnlineSessionState.Browsing;
         private readonly List<(Button button, bool joinable)> rows =
             new List<(Button, bool)>();
@@ -60,12 +61,13 @@ namespace FYP.UA.Presentation
         }
 
         public void ConfigureActions(Func<EvaRedDeckDefinition> getSelectedDeck,
-            Func<Task> returnToMenu)
+            Func<Task> returnToMenu, Func<Task> retryInitialization = null)
         {
             this.getSelectedDeck = getSelectedDeck ??
                 throw new ArgumentNullException(nameof(getSelectedDeck));
             this.returnToMenu = returnToMenu ??
                 throw new ArgumentNullException(nameof(returnToMenu));
+            this.retryInitialization = retryInitialization;
         }
 
         public void Bind(UAOnlineSession session,
@@ -138,7 +140,18 @@ namespace FYP.UA.Presentation
 
         public void RenderState(UAOnlineSessionState state)
         {
+            bool initialized = this.state == UAOnlineSessionState.Initializing &&
+                state == UAOnlineSessionState.Browsing;
             this.state = state;
+            if (state == UAOnlineSessionState.Initializing)
+                SetText(statusText, "正在连接线上服务");
+            if (initialized && session != null)
+            {
+                if (playerNameInput != null)
+                    playerNameInput.SetTextWithoutNotify(session.DisplayName);
+                if (deckDropdown != null) OnDeckChanged(deckDropdown.value);
+                SetRefreshLabel("刷新");
+            }
             bool inRoom = state == UAOnlineSessionState.InRoom ||
                 state == UAOnlineSessionState.Reconnecting ||
                 (state == UAOnlineSessionState.Leaving && roomSession != null);
@@ -151,7 +164,8 @@ namespace FYP.UA.Presentation
         public void RenderError(UAOnlineErrorCode code, string message)
         {
             SetText(statusText, message);
-            if (code == UAOnlineErrorCode.QueryFailed)
+            if (code == UAOnlineErrorCode.QueryFailed ||
+                state == UAOnlineSessionState.Uninitialized)
                 SetRefreshLabel("重试");
         }
 
@@ -226,6 +240,12 @@ namespace FYP.UA.Presentation
 
         private void OnRefreshClicked()
         {
+            if (state == UAOnlineSessionState.Uninitialized &&
+                retryInitialization != null && pendingOperations == 0)
+            {
+                _ = RunAsync(retryInitialization);
+                return;
+            }
             if (session == null || state != UAOnlineSessionState.Browsing ||
                 pendingOperations > 0 || refreshInProgress) return;
             _ = RefreshAsync();
@@ -310,7 +330,9 @@ namespace FYP.UA.Presentation
         {
             bool browsing = state == UAOnlineSessionState.Browsing && pendingOperations == 0;
             if (createButton != null) createButton.interactable = browsing && deckIsValid;
-            if (refreshButton != null) refreshButton.interactable = browsing;
+            if (refreshButton != null) refreshButton.interactable = browsing ||
+                (state == UAOnlineSessionState.Uninitialized &&
+                    retryInitialization != null && pendingOperations == 0);
             if (deckDropdown != null)
                 deckDropdown.interactable = browsing && deckDropdown.options.Count > 0;
             if (playerNameInput != null) playerNameInput.interactable = browsing;
@@ -346,7 +368,8 @@ namespace FYP.UA.Presentation
         private void HandleRoomPhase(UARoomPhase _) => RenderRoomStatus();
         private void RenderRoomStatus()
         {
-            SetText(readyStatusText, roomSession?.Status ?? string.Empty);
+            SetText(readyStatusText, roomSession == null ? string.Empty :
+                SharedRoomStatus(roomSession.Status));
             RefreshControls();
         }
         private void RenderPlayers(IReadOnlyList<string> names) =>
@@ -372,6 +395,34 @@ namespace FYP.UA.Presentation
             UAOnlineRoomStatus.WaitingForReady => "等待 Ready",
             UAOnlineRoomStatus.InMatch => "对局中",
             _ => "关闭中"
+        };
+
+        private static string SharedRoomStatus(string value) => value switch
+        {
+            "Not connected" => "尚未连接",
+            "Host connected" or "Host connected — waiting for opponent" => "等待对手加入",
+            "Connecting to host" => "正在连接房主",
+            "Opponent connected — validating deck" => "正在验证对手牌组",
+            "Connected — waiting for host to validate deck" => "等待房主验证牌组",
+            "Host ready — waiting for opponent" => "已准备，等待对手",
+            "Ready — waiting for host" => "已准备，等待房主",
+            "Opponent deck accepted" => "对手牌组验证通过",
+            "Deck accepted — ready available" => "牌组验证通过，可以准备",
+            "Client ready" => "对手已准备",
+            "Both players ready — starting match" => "双方已准备，正在开始对局",
+            "Host authorized match — waiting for scene synchronization" => "等待战斗场景同步",
+            "Host scene failed to start — both players remain in room" => "战斗场景加载失败，请重新准备",
+            "Client disconnected" => "对手已断线",
+            "Host disconnected" => "房主已断线",
+            "Client disconnected — waiting for reconnect" => "对手已断线，等待重连",
+            "Connection interrupted — reconnecting" => "连接中断，正在重连",
+            "Restoring match" => "正在恢复对局",
+            "Reconnected" => "已重新连接",
+            "Host disconnected — match ended" => "房主已断线，对局已结束",
+            "Reconnect timed out — match ended safely" => "重连超时，对局已结束",
+            "Host ended the match" => "房主已结束对局",
+            "验证牌组" or "等待 Ready" or "等待玩家" => value,
+            _ => "房间状态更新中"
         };
 
         private void Unsubscribe()

@@ -34,6 +34,59 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseInitialization = true };
+            UAOnlineSession session = CreateSession(platform);
+            Component owner = CreateOwner(ui, session, _ => { });
+            owner.GetType().GetMethod("Start", BindingFlags.Instance |
+                BindingFlags.NonPublic).Invoke(owner, null);
+            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Initializing));
+            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
+            Assert.That(ui.RefreshButton.interactable, Is.False);
+            LogAssert.Expect(LogType.Error, "UA online bootstrap failed: UAOnlineException");
+            platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
+            yield return Until(() => session.State == UAOnlineSessionState.Uninitialized);
+            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
+            Assert.That(ui.RefreshButton.interactable, Is.True);
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("重试"));
+            platform.PauseInitialization = false;
+            ui.RefreshButton.onClick.Invoke();
+            yield return Until(() => session.State == UAOnlineSessionState.Browsing);
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
+            Assert.That(Field<InputField>(ui, "playerNameInput").text, Is.Not.Empty);
+            Assert.That(Field<GameObject>(ui, "browsingPanel").activeSelf, Is.True);
+        }
+
+        [TestCase("Host connected — waiting for opponent", "等待对手加入")]
+        [TestCase("Connecting to host", "正在连接房主")]
+        [TestCase("Opponent connected — validating deck", "正在验证对手牌组")]
+        [TestCase("Connected — waiting for host to validate deck", "等待房主验证牌组")]
+        [TestCase("Host ready — waiting for opponent", "已准备，等待对手")]
+        [TestCase("Ready — waiting for host", "已准备，等待房主")]
+        [TestCase("Opponent deck accepted", "对手牌组验证通过")]
+        [TestCase("Deck accepted — ready available", "牌组验证通过，可以准备")]
+        [TestCase("Client ready", "对手已准备")]
+        [TestCase("Both players ready — starting match", "双方已准备，正在开始对局")]
+        [TestCase("Host authorized match — waiting for scene synchronization", "等待战斗场景同步")]
+        [TestCase("Host scene failed to start — both players remain in room", "战斗场景加载失败，请重新准备")]
+        [TestCase("Client disconnected", "对手已断线")]
+        [TestCase("Host disconnected", "房主已断线")]
+        [TestCase("untrusted SDK details", "房间状态更新中")]
+        public async Task SharedRoomStatusIsDisplayedAsStableChinese(string source, string expected)
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var room = new FakeRoom();
+            UAOnlineSession session = CreateSession(new FakePlatform(), _ => room);
+            await session.InitializeAsync("Player");
+            Bind(ui, session);
+            await session.CreateRoomAsync("Room", Deck("chosen"));
+            room.Raise(UARoomPhase.WaitingForReady, true, source);
+            Assert.That(Field<TMP_Text>(ui, "readyStatusText").text, Is.EqualTo(expected));
+        }
+
+        [UnityTest]
         public IEnumerator RoomRowShowsAllRequiredColumns()
         {
             UAOnlineLobbyUI ui = CreateUi();
@@ -417,7 +470,7 @@ namespace FYP.UA.Networking.Tests
             return session;
         }
 
-        private void CreateOwner(UAOnlineLobbyUI ui, UAOnlineSession session,
+        private Component CreateOwner(UAOnlineLobbyUI ui, UAOnlineSession session,
             Action<string> loadScene)
         {
             Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
@@ -432,6 +485,7 @@ namespace FYP.UA.Networking.Tests
             Set(owner, "onlineSession", session);
             Set(owner, "loadScene", loadScene);
             root.SetActive(true);
+            return owner;
         }
 
         private static void Bind(UAOnlineLobbyUI ui, UAOnlineSession session) =>

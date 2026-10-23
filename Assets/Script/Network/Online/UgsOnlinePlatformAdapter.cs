@@ -68,7 +68,6 @@ namespace FYP.UA.Networking
                 Count = 50,
                 FilterOptions = new List<FilterOption>
                 {
-                    new(FilterField.MaxPlayers, "2", FilterOperation.Equal),
                     new(FilterField.AvailableSlots, "0", FilterOperation.Greater),
                     new(FilterField.StringIndex1, compatibility.Key,
                         FilterOperation.Equal),
@@ -86,7 +85,7 @@ namespace FYP.UA.Networking
                 QuerySessionsResults results = await MultiplayerService.Instance
                     .QuerySessionsAsync(options, token);
                 return (results?.Sessions ?? Array.Empty<ISessionInfo>())
-                    .Where(session => session != null)
+                    .Where(session => session != null && session.MaxPlayers == 2)
                     .Select(session => RoomInfo(session, compatibility))
                     .ToArray();
             }

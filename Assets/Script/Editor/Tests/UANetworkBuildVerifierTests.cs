@@ -195,6 +195,61 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
+        public async Task QueryRoomsDoesNotSendUnsupportedMaxPlayersFilter()
+        {
+            IMultiplayerService previous = MultiplayerService.Instance;
+            var service = DispatchProxy.Create<IMultiplayerService, JoinRaceServiceProxy>();
+            var proxy = (JoinRaceServiceProxy)service;
+            proxy.Rooms = new List<ISessionInfo>();
+            MultiplayerService.Instance = service;
+            try
+            {
+                var adapter = new UgsOnlinePlatformAdapter();
+                var compatibility = new UAOnlineCompatibility("1", 1, "rules", "cards");
+
+                await adapter.QueryRoomsAsync(compatibility, CancellationToken.None);
+
+                Assert.That(proxy.Options.FilterOptions.Any(filter =>
+                    filter.Field == FilterField.MaxPlayers), Is.False);
+            }
+            finally { MultiplayerService.Instance = previous; }
+        }
+
+        [Test]
+        public async Task QueryRoomsFiltersNonTwoPlayerSessionsLocally()
+        {
+            IMultiplayerService previous = MultiplayerService.Instance;
+            var service = DispatchProxy.Create<IMultiplayerService, JoinRaceServiceProxy>();
+            var proxy = (JoinRaceServiceProxy)service;
+            proxy.Rooms = new List<ISessionInfo>
+            {
+                new JoinRaceRoomInfo
+                {
+                    Id = "two-player", MaxPlayers = 2, AvailableSlots = 1,
+                    Status = "WaitingForPlayer"
+                },
+                new JoinRaceRoomInfo
+                {
+                    Id = "four-player", MaxPlayers = 4, AvailableSlots = 3,
+                    Status = "WaitingForPlayer"
+                }
+            };
+            MultiplayerService.Instance = service;
+            try
+            {
+                var adapter = new UgsOnlinePlatformAdapter();
+                var compatibility = new UAOnlineCompatibility("1", 1, "rules", "cards");
+
+                IReadOnlyList<UAOnlineRoomInfo> rooms = await adapter.QueryRoomsAsync(
+                    compatibility, CancellationToken.None);
+
+                Assert.That(rooms.Select(room => room.Id),
+                    Is.EqualTo(new[] { "two-player" }));
+            }
+            finally { MultiplayerService.Instance = previous; }
+        }
+
+        [Test]
         [TestCase(0, "WaitingForPlayer", true, UAOnlineErrorCode.RoomFull)]
         [TestCase(1, "Closing", true, UAOnlineErrorCode.RoomClosed)]
         [TestCase(1, "WaitingForPlayer", false, UAOnlineErrorCode.RoomClosed)]
@@ -286,11 +341,11 @@ namespace FYP.UA.EditorTests
         private sealed class JoinRaceRoomInfo : ISessionInfo
         {
             public string Name => "Room";
-            public string Id => "room";
+            public string Id { get; set; } = "room";
             public string Upid => "project";
             public string HostId => "host";
             public int AvailableSlots { get; set; }
-            public int MaxPlayers => 2;
+            public int MaxPlayers { get; set; } = 2;
             public bool IsLocked => false;
             public bool HasPassword => false;
             public DateTime LastUpdated => DateTime.UnixEpoch;

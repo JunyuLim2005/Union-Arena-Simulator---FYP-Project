@@ -30,6 +30,10 @@ namespace FYP.UA.Networking
         private readonly object leaveLock = new object();
         private CancellationTokenSource entryCancellation;
         private Task phaseUpdateTask = Task.CompletedTask;
+        private Task pendingAcquisition;
+        private Task platformLeaveTask;
+        private Task initializationTask;
+        private bool phaseWritesTimedOut;
         private IUANetworkBootstrapSession roomSession;
         private IReadOnlyList<UAOnlineRoomInfo> rooms =
             Array.Empty<UAOnlineRoomInfo>();
@@ -100,8 +104,10 @@ namespace FYP.UA.Networking
             SetState(UAOnlineSessionState.Initializing);
             try
             {
-                await WithTimeoutAsync(ct => platform.InitializeAsync(
-                    EnvironmentName, normalized, ct), membershipTimeout, token);
+                await WithTimeoutAsync(ct => initializationTask != null &&
+                    !initializationTask.IsCompleted ? initializationTask :
+                    initializationTask = platform.InitializeAsync(
+                        EnvironmentName, normalized, ct), membershipTimeout, token);
                 DisplayName = normalized;
                 SetState(UAOnlineSessionState.Browsing);
             }
@@ -260,7 +266,7 @@ namespace FYP.UA.Networking
                     return leaveTask;
                 if (State == UAOnlineSessionState.Uninitialized ||
                     (State == UAOnlineSessionState.Browsing &&
-                        !platform.HasActiveSession))
+                        !platform.HasActiveSession && !HasPendingPlatformWork))
                     return Task.CompletedTask;
                 var completion = new TaskCompletionSource<bool>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
@@ -308,7 +314,7 @@ namespace FYP.UA.Networking
             }
             catch (Exception error)
             {
-                if (!platform.HasActiveSession &&
+                if (!platform.HasActiveSession && !HasPendingPlatformWork &&
                     operationGate.CurrentCount != 0)
                 {
                     leaveRequested = false;
@@ -348,7 +354,13 @@ namespace FYP.UA.Networking
                 try
                 {
                     UAOnlineMembership membership = await WithTimeoutAsync(
-                        acquire, membershipTimeout, cancellation.Token);
+                        ct =>
+                        {
+                            Task<UAOnlineMembership> acquisition = acquire(ct);
+                            pendingAcquisition = acquisition;
+                            return acquisition;
+                        }, membershipTimeout, cancellation.Token);
+                    pendingAcquisition = null;
                     ThrowIfDisposed();
                     if (leaveRequested)
                         throw new OperationCanceledException(
@@ -400,14 +412,24 @@ namespace FYP.UA.Networking
                 }
                 catch (Exception error)
                 {
-                    try { await CleanupWithTimeoutAsync(); }
+                    if (pendingAcquisition != null && !pendingAcquisition.IsCompleted)
+                        await Task.Yield(); // 让已响应取消的 SDK continuation 排空当前帧。
+                    try
+                    {
+                        // 不响应取消的进入任务仍可能迟到建立成员资格。先按成员期限返回，
+                        // 保留所有权，后续 Leave 排空原任务后再清理。
+                        if (pendingAcquisition == null || pendingAcquisition.IsCompleted)
+                            await CleanupWithTimeoutAsync();
+                        else
+                            ReleaseRoomSession();
+                    }
                     catch (Exception cleanupError)
                     {
                         Translate(cleanupError,
                             UAOnlineErrorCode.ServiceUnavailable,
                             CancellationToken.None);
                     }
-                    SetState(platform.HasActiveSession || leaveRequested ?
+                    SetState(platform.HasActiveSession || HasPendingPlatformWork || leaveRequested ?
                         UAOnlineSessionState.Leaving :
                         UAOnlineSessionState.Browsing);
                     throw Translate(error, host ? UAOnlineErrorCode.RelayFailed :
@@ -458,21 +480,52 @@ namespace FYP.UA.Networking
             ReleaseRoomSession();
             try
             {
+                Task acquisition = pendingAcquisition;
+                if (acquisition != null)
+                {
+                    try { await AwaitWithCancellationAsync(acquisition, token); }
+                    catch when (acquisition.IsCompleted)
+                    { /* 失败的进入操作仍由原调用方报告；清理继续。 */ }
+                    pendingAcquisition = null;
+                }
                 await AwaitWithCancellationAsync(phaseUpdateTask, token);
-                if (platform.HasActiveSession)
-                    await platform.LeaveAsync(token);
+                if (platform.HasActiveSession || platformLeaveTask != null)
+                {
+                    bool reusedTask = platformLeaveTask != null;
+                    Task leaving = platformLeaveTask ??=
+                        platform.LeaveAsync(token);
+                    try { await AwaitWithCancellationAsync(leaving, token); }
+                    catch (OperationCanceledException) when (reusedTask &&
+                        leaving.IsCanceled && !token.IsCancellationRequested)
+                    {
+                        // 前次操作已确认响应取消，才允许重试一次真正的 SDK 离开。
+                        leaving = platformLeaveTask = platform.LeaveAsync(token);
+                        await AwaitWithCancellationAsync(leaving, token);
+                    }
+                    finally
+                    {
+                        if (leaving.IsCompleted)
+                            platformLeaveTask = null;
+                    }
+                }
             }
             finally
             {
                 SetPlayerNames(Array.Empty<string>());
-                if (!platform.HasActiveSession)
+                if (!platform.HasActiveSession && !HasPendingPlatformWork)
                 {
                     activeRoomId = null;
                     activeDeck = null;
                     phaseUpdateTask = Task.CompletedTask;
+                    phaseWritesTimedOut = false;
                 }
             }
         }
+
+        private bool HasPendingPlatformWork =>
+            pendingAcquisition != null && !pendingAcquisition.IsCompleted ||
+            platformLeaveTask != null && !platformLeaveTask.IsCompleted ||
+            !phaseUpdateTask.IsCompleted;
 
         private static async Task AwaitWithCancellationAsync(Task task,
             CancellationToken token)
@@ -484,7 +537,12 @@ namespace FYP.UA.Networking
             }
             Task canceled = Task.Delay(Timeout.Infinite, token);
             if (await Task.WhenAny(task, canceled) == canceled)
+            {
+                _ = task.ContinueWith(completed => { _ = completed.Exception; },
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted |
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                 await canceled;
+            }
             await task;
         }
 
@@ -528,20 +586,32 @@ namespace FYP.UA.Networking
         {
             try { await previous; }
             catch { /* A failed earlier update must not stop the queue. */ }
+            if (phaseWritesTimedOut)
+                return;
+            Task update = null;
             try
             {
-                await WithTimeoutAsync(ct => platform.UpdateHostRoomAsync(status,
+                await WithTimeoutAsync(ct => update = platform.UpdateHostRoomAsync(status,
                     status != UAOnlineRoomStatus.WaitingForPlayer, ct),
                     membershipTimeout, CancellationToken.None);
             }
             catch (Exception error)
             {
+                if (error is UAOnlineException online &&
+                    online.Code == UAOnlineErrorCode.Timeout)
+                    phaseWritesTimedOut = true;
                 try
                 {
                     Translate(error, UAOnlineErrorCode.ServiceUnavailable,
                         CancellationToken.None);
                 }
                 catch { /* An error observer must not fault the update queue. */ }
+            }
+            // 超时只结束等待，旧 SDK 写入仍占有本房间，完成前不能清理或写下一阶段。
+            if (update != null)
+            {
+                try { await update; }
+                catch { /* 已在上方报告，排空后才能离开。 */ }
             }
         }
 
@@ -575,7 +645,7 @@ namespace FYP.UA.Networking
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
             linked.CancelAfter(timeout);
-            try { await action(linked.Token); }
+            try { await AwaitWithCancellationAsync(action(linked.Token), linked.Token); }
             catch (OperationCanceledException error) when (!token.IsCancellationRequested &&
                 linked.IsCancellationRequested)
             {

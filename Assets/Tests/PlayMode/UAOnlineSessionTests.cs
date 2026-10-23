@@ -421,6 +421,113 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator IgnoredEntryCancellationKeepsOwnershipWithoutExtendingMembershipDeadline()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseCreate = true };
+                using var online = Create(platform,
+                    operationTimeout: TimeSpan.FromMilliseconds(30),
+                    leaveTimeout: TimeSpan.FromSeconds(2));
+                await online.InitializeAsync("Host");
+                Task create = online.CreateRoomAsync("Room", ValidDeck());
+                try
+                {
+                    Assert.That(await Task.WhenAny(create, Task.Delay(500)),
+                        Is.SameAs(create), "成员 deadline 不应再等待清理 deadline");
+                    try { await create; Assert.Fail("应超时"); }
+                    catch (UAOnlineException error)
+                    { Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout)); }
+                    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                    Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        online.CreateRoomAsync("New Room", ValidDeck()));
+                    Assert.That(platform.LeaveCalls, Is.Zero);
+                }
+                finally
+                {
+                    platform.ReleaseCreate();
+                    try { await create; } catch (UAOnlineException) { }
+                }
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                await online.CreateRoomAsync("New Room", ValidDeck());
+                Assert.That(platform.HasActiveSession, Is.True);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator IgnoredLeaveCancellationReturnsAtDeadlineAndRetryOwnsOriginalTask()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseLeave = true };
+                using var online = Create(platform,
+                    leaveTimeout: TimeSpan.FromMilliseconds(30));
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                Task leave = online.LeaveAsync();
+                try
+                {
+                    Assert.That(await Task.WhenAny(leave, Task.Delay(500)),
+                        Is.SameAs(leave), "忽略取消的 SDK 离开仍必须按时返回");
+                    try { await leave; Assert.Fail("应超时"); }
+                    catch (UAOnlineException error)
+                    { Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout)); }
+                    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                    Task retry = online.LeaveAsync();
+                    Assert.That(platform.LeaveCalls, Is.EqualTo(1), "重试必须沿用原 SDK task");
+                    platform.ReleaseLeave();
+                    await retry;
+                    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+                    await online.CreateRoomAsync("New Room", ValidDeck());
+                    Assert.That(platform.HasActiveSession, Is.True);
+                }
+                finally
+                {
+                    platform.ReleaseLeave();
+                    try { await leave; } catch (UAOnlineException) { }
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator IgnoredPhaseCancellationReportsDeadlineAndBlocksCleanupUntilDrained()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { PauseFirstUpdate = true };
+                var room = new FakeBootstrapSession();
+                using var online = Create(platform, _ => room,
+                    operationTimeout: TimeSpan.FromMilliseconds(30),
+                    leaveTimeout: TimeSpan.FromMilliseconds(30));
+                await online.InitializeAsync("Host");
+                await online.CreateRoomAsync("Room", ValidDeck());
+                var timeout = new TaskCompletionSource<bool>();
+                online.ErrorRaised += (code, _) =>
+                { if (code == UAOnlineErrorCode.Timeout) timeout.TrySetResult(true); };
+                room.RaisePhase(UARoomPhase.ValidatingDecks);
+                try
+                {
+                    Assert.That(await Task.WhenAny(timeout.Task, Task.Delay(500)),
+                        Is.SameAs(timeout.Task), "忽略取消的属性写入必须报告超时");
+                    room.RaisePhase(UARoomPhase.WaitingForReady);
+                    Task leave = online.LeaveAsync();
+                    try { await leave; Assert.Fail("等待阶段写入应超时"); }
+                    catch (UAOnlineException error)
+                    { Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout)); }
+                    Assert.That(platform.LeaveCalls, Is.Zero);
+                    Assert.That(platform.Updates.Count, Is.EqualTo(1));
+                    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                }
+                finally { platform.ReleaseFirstUpdate(); }
+                await online.LeaveAsync();
+                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                Assert.That(platform.Updates.Count, Is.EqualTo(1));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            });
+        }
+
+        [UnityTest]
         public IEnumerator HostPhaseWritesSerializeAndLeaveWaitsForTheirDrain()
         {
             return Run(async () =>

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using FYP.UA.MatchCore;
+using FYP.UA.Networking;
 using FYP.UA.Network.Adapters;
 using NUnit.Framework;
 using Unity.Services.Multiplayer;
@@ -191,6 +192,113 @@ namespace FYP.UA.EditorTests
             Assert.That(adapter, Is.Not.Null);
             Assert.That(typeof(FYP.UA.Networking.IUAOnlinePlatform)
                 .IsAssignableFrom(adapter), Is.True);
+        }
+
+        [Test]
+        [TestCase(0, "WaitingForPlayer", true, UAOnlineErrorCode.RoomFull)]
+        [TestCase(1, "Closing", true, UAOnlineErrorCode.RoomClosed)]
+        [TestCase(1, "WaitingForPlayer", false, UAOnlineErrorCode.RoomClosed)]
+        public async Task UnknownJoinFailureRechecksPublicRoomBeforeMappingError(
+            int slots, string status, bool exists, UAOnlineErrorCode expected)
+        {
+            IMultiplayerService previous = MultiplayerService.Instance;
+            var service = DispatchProxy.Create<IMultiplayerService, JoinRaceServiceProxy>();
+            var proxy = (JoinRaceServiceProxy)service;
+            proxy.Rooms = exists ? new List<ISessionInfo>
+            { new JoinRaceRoomInfo { AvailableSlots = slots, Status = status } } :
+                new List<ISessionInfo>();
+            MultiplayerService.Instance = service;
+            try
+            {
+                var adapter = new UgsOnlinePlatformAdapter();
+                var compatibility = new UAOnlineCompatibility("1", 1, "rules", "cards");
+                using var online = new UAOnlineSession(new JoinRacePlatform(adapter, compatibility),
+                    compatibility, _ => throw new AssertionException("失败加入不应附着"));
+                await online.InitializeAsync("Player");
+                await online.RefreshRoomsAsync();
+                UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(() =>
+                    online.JoinRoomAsync("room", new EvaRedDeckDefinition(new[] { "card" },
+                        new Dictionary<string, CardDefinition>(), "hash")));
+                Assert.That(error.Code, Is.EqualTo(expected));
+                Assert.That(error.Message, Is.EqualTo(expected == UAOnlineErrorCode.RoomFull ?
+                    "房间已经满员" : "房间已经关闭"));
+                Assert.That(proxy.QueryCalls, Is.EqualTo(1));
+                Assert.That(proxy.Options.FilterOptions.Any(filter =>
+                    filter.Field == FilterField.AvailableSlots ||
+                    filter.Field == FilterField.StringIndex2), Is.False,
+                    "重新核实必须能看见满员或已经改变状态的房间");
+                Assert.That(adapter.HasActiveSession, Is.False);
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+                Assert.That(online.RoomSession, Is.Null);
+            }
+            finally { MultiplayerService.Instance = previous; }
+        }
+
+        private sealed class JoinRacePlatform : IUAOnlinePlatform
+        {
+            private readonly UgsOnlinePlatformAdapter adapter;
+            private readonly UAOnlineRoomInfo listedRoom;
+            public JoinRacePlatform(UgsOnlinePlatformAdapter adapter, UAOnlineCompatibility compatibility)
+            {
+                this.adapter = adapter;
+                listedRoom = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
+                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
+            }
+            public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
+            public bool HasActiveSession => adapter.HasActiveSession;
+            public bool IsHost => adapter.IsHost;
+            public string ActiveSessionId => adapter.ActiveSessionId;
+            public Task InitializeAsync(string environment, string name, CancellationToken token) => Task.CompletedTask;
+            public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(UAOnlineCompatibility compatibility,
+                CancellationToken token) => Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(new[] { listedRoom });
+            public Task<UAOnlineMembership> JoinRoomAsync(string id, string name,
+                UAOnlineCompatibility compatibility, CancellationToken token) => adapter.JoinRoomAsync(id, name, compatibility, token);
+            public Task<UAOnlineMembership> CreateRoomAsync(string name, string player,
+                UAOnlineCompatibility compatibility, CancellationToken token) => throw new NotSupportedException();
+            public Task<UAOnlineMembership> ReconnectAsync(string id, CancellationToken token) => throw new NotSupportedException();
+            public Task UpdateHostRoomAsync(UAOnlineRoomStatus status, bool locked, CancellationToken token) => throw new NotSupportedException();
+            public Task LeaveAsync(CancellationToken token) => adapter.LeaveAsync(token);
+        }
+
+        public class JoinRaceServiceProxy : DispatchProxy
+        {
+            public List<ISessionInfo> Rooms;
+            public int QueryCalls;
+            public QuerySessionsOptions Options;
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                if (method.Name == "JoinSessionByIdAsync")
+                    return Task.FromException<ISession>(new SessionException(
+                        "synthetic SDK details", SessionError.Unknown, null));
+                if (method.Name == "QuerySessionsAsync")
+                {
+                    QueryCalls++;
+                    Options = (QuerySessionsOptions)args[0];
+                    var result = (QuerySessionsResults)typeof(QuerySessionsResults)
+                        .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Single().Invoke(new object[] { Rooms, null, Options, null, null });
+                    return Task.FromResult(result);
+                }
+                throw new InvalidOperationException("Unexpected service call: " + method.Name);
+            }
+        }
+
+        private sealed class JoinRaceRoomInfo : ISessionInfo
+        {
+            public string Name => "Room";
+            public string Id => "room";
+            public string Upid => "project";
+            public string HostId => "host";
+            public int AvailableSlots { get; set; }
+            public int MaxPlayers => 2;
+            public bool IsLocked => false;
+            public bool HasPassword => false;
+            public DateTime LastUpdated => DateTime.UnixEpoch;
+            public DateTime Created => DateTime.UnixEpoch;
+            public string Status;
+            public IReadOnlyDictionary<string, SessionProperty> Properties =>
+                new Dictionary<string, SessionProperty>
+                { ["status"] = new SessionProperty(Status) };
         }
 
         [Test]

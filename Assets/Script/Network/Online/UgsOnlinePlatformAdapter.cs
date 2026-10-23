@@ -148,9 +148,59 @@ namespace FYP.UA.Networking
             catch (Exception error) when (!(error is OperationCanceledException &&
                 token.IsCancellationRequested))
             {
-                throw Translate("join", error,
-                    UAOnlineErrorCode.ConnectionFailed);
+                UAOnlineErrorCode fallback = UAOnlineErrorCode.ConnectionFailed;
+                if (error is SessionException sessionError &&
+                    sessionError.Error == SessionError.Unknown)
+                    fallback = await RecheckJoinFailureAsync(roomId,
+                        compatibility, token);
+                throw Translate("join", error, fallback);
             }
+        }
+
+        private static async Task<UAOnlineErrorCode> RecheckJoinFailureAsync(
+            string roomId, UAOnlineCompatibility compatibility, CancellationToken token)
+        {
+            // 2.4.1 将 LobbyFull 丢成 Unknown；通过 Sessions 公开资料重新核实，
+            // 不解析服务英文讯息，也不接入独立 Lobby API。
+            var options = new QuerySessionsOptions
+            {
+                Count = 100,
+                FilterOptions = new List<FilterOption>
+                {
+                    new(FilterField.MaxPlayers, "2", FilterOperation.Equal),
+                    new(FilterField.StringIndex1, compatibility.Key, FilterOperation.Equal)
+                }
+            };
+            try
+            {
+                do
+                {
+                    token.ThrowIfCancellationRequested();
+                    QuerySessionsResults result = await MultiplayerService.Instance
+                        .QuerySessionsAsync(options, token);
+                    if (result == null)
+                        break;
+                    ISessionInfo room = result.Sessions?.FirstOrDefault(item => item.Id == roomId);
+                    if (room != null)
+                    {
+                        if (Status(room.Properties) != UAOnlineRoomStatus.WaitingForPlayer)
+                            return UAOnlineErrorCode.RoomClosed;
+                        if (room.AvailableSlots <= 0)
+                            return UAOnlineErrorCode.RoomFull;
+                        return room.IsLocked ? UAOnlineErrorCode.RoomClosed :
+                            UAOnlineErrorCode.ConnectionFailed;
+                    }
+                    if (string.IsNullOrEmpty(result.ContinuationToken))
+                        return UAOnlineErrorCode.RoomClosed;
+                    if (options.ContinuationToken == result.ContinuationToken)
+                        break;
+                    options.ContinuationToken = result.ContinuationToken;
+                } while (true);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            { /* 核实失败不能猜测满员或已关闭，保留原连接失败。 */ }
+            token.ThrowIfCancellationRequested();
+            return UAOnlineErrorCode.ConnectionFailed;
         }
 
         public async Task<UAOnlineMembership> ReconnectAsync(string roomId,

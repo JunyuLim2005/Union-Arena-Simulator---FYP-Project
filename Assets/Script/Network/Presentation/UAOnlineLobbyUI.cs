@@ -149,7 +149,10 @@ namespace FYP.UA.Presentation
             {
                 if (playerNameInput != null)
                     playerNameInput.SetTextWithoutNotify(session.DisplayName);
-                if (deckDropdown != null) OnDeckChanged(deckDropdown.value);
+                if (deckDropdown != null && deckDropdown.options.Count > 0)
+                    OnDeckChanged(deckDropdown.value);
+                else
+                    SetText(statusText, "没有已储存的牌组");
                 SetRefreshLabel("刷新");
             }
             bool inRoom = state == UAOnlineSessionState.InRoom ||

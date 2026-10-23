@@ -34,6 +34,52 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator EmptyDeckInitializationSuccessRestoresSavedDeckHint()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseInitialization = true };
+            UAOnlineSession session = CreateSession(platform);
+            ui.Bind(session, Array.Empty<string>(), _ =>
+                throw new AssertionException("空牌组不能尝试选择"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Task initializing = session.InitializeAsync("Player");
+            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
+            platform.InitializationGate.SetResult(true);
+            yield return Wait(initializing);
+            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.DeckDropdown.interactable, Is.False);
+            Assert.That(ui.RefreshButton.interactable, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyDeckInitializationRetrySuccessRestoresSavedDeckHint()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            var platform = new FakePlatform { PauseInitialization = true };
+            UAOnlineSession session = CreateSession(platform);
+            ui.ConfigureActions(() => null, () => Task.CompletedTask,
+                () => session.InitializeAsync("Player"));
+            ui.Bind(session, Array.Empty<string>(), _ =>
+                throw new AssertionException("空牌组不能尝试选择"));
+            Task initializing = session.InitializeAsync("Player");
+            platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
+            yield return Until(() => initializing.IsCompleted);
+            Assert.That(initializing.Exception.GetBaseException(), Is.TypeOf<UAOnlineException>());
+            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
+            Assert.That(ui.RefreshButton.interactable, Is.True);
+            platform.PauseInitialization = false;
+            ui.RefreshButton.onClick.Invoke();
+            yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
+                ui.RefreshButton.interactable);
+            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.DeckDropdown.interactable, Is.False);
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
+        }
+
+        [UnityTest]
         public IEnumerator OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry()
         {
             UAOnlineLobbyUI ui = CreateUi();

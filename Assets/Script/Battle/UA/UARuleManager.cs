@@ -248,6 +248,9 @@ public class UARuleManager : MonoBehaviour
         return currentPhase == UAPhase.Move;
     }
 
+    public bool CanSelectPhase(UAPhase target) =>
+        target > currentPhase && target <= UAPhase.End;
+
     public void NextPhase()
     {
         currentPhase = currentPhase switch

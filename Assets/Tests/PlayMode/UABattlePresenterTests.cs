@@ -1203,62 +1203,37 @@ namespace FYP.UA.Networking.Tests
         [TestCase(false)]
         public void CollapsibleConfirmationPhaseUsesStableAuthoritativeOrLocalId(bool authoritative)
         {
-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
+            if (authoritative)
+                CheckPhaseConfirmationId(true);
+            else
+                WithLocalPhaseRules(_ => CheckPhaseConfirmationId(false));
+        }
+
+        private void CheckPhaseConfirmationId(bool authoritative)
+        {
             var commands = new List<MatchCommand>();
             if (authoritative)
-            {
-                UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
-                    .AddComponent<UAInputCommandAdapter>();
-                adapter.Configure(commands.Add, 1);
-                Component manager = Track(new GameObject("battle-manager"))
-                    .AddComponent(managerType);
-                SetField(manager, "inputCommandAdapter", adapter);
-            }
-            Component rule = Track(new GameObject("rule-manager")).AddComponent(ruleType);
-            Component phase = Track(new GameObject("phase-ui")).AddComponent(phaseType);
-            TMP_Text text = Track(new GameObject("phase-text", typeof(RectTransform),
-                typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
-            text.text = "Main phase";
-            SetField(phase, "phaseText", text);
-            Component ambientManager = authoritative ? null :
-                UnityEngine.Object.FindFirstObjectByType(managerType) as Component;
-            UAInputCommandAdapter ambientAdapter = ambientManager == null ? null :
-                (UAInputCommandAdapter)managerType.GetProperty("InputCommandAdapter")
-                    .GetValue(ambientManager);
-            if (ambientManager != null)
-                SetField(ambientManager, "inputCommandAdapter", null);
-            try
-            {
-                MethodInfo click = phaseType.GetMethod("OnNextPhaseClicked",
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                click.Invoke(phase, null);
-                UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(phase,
-                    "phaseConfirmationDialog");
-                UACollapsiblePanel panel = ConfirmationPanel(dialog);
-                Assert.That(panel.OperationId, Is.EqualTo(authoritative ? "phase:1:Main phase"
-                    : "phase:local:" + ruleType.GetProperty("CurrentPhase").GetValue(rule)));
-                panel.Collapse();
-                click.Invoke(phase, null);
-                Assert.That(panel.IsCollapsed, Is.True);
-                Assert.That(commands, Is.Empty);
-                panel.Expand();
-                Assert.That(commands, Is.Empty);
-                GetField<Button>(dialog, "noButton").onClick.Invoke();
-                Assert.That(panel.OperationId, Is.Null);
-                click.Invoke(phase, null);
-                panel.Collapse();
-                ((Behaviour)phase).enabled = false;
-                Assert.That(panel.OperationId, Is.Null);
-                GetField<Button>(dialog, "yesButton").onClick.Invoke();
-                Assert.That(commands, Is.Empty);
-            }
-            finally
-            {
-                if (ambientManager != null)
-                    SetField(ambientManager, "inputCommandAdapter", ambientAdapter);
-            }
+                CreatePhaseAdapter(commands, UAPhase.Main);
+            Component section = CreatePhaseSection(out Button selectButton);
+            OpenEndPhase(section, selectButton);
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            UACollapsiblePanel panel = ConfirmationPanel(dialog);
+            Assert.That(panel.OperationId, Is.EqualTo(authoritative
+                ? "phase:presentation-test:1:0:End" : "phase:local:Draw:End"));
+            panel.Collapse();
+            OpenEndPhase(section, selectButton);
+            Assert.That(panel.IsCollapsed, Is.True);
+            Assert.That(commands, Is.Empty);
+            panel.Expand();
+            GetField<Button>(dialog, "noButton").onClick.Invoke();
+            Assert.That(panel.OperationId, Is.Null);
+            OpenEndPhase(section, selectButton);
+            panel.Collapse();
+            ((Behaviour)section).enabled = false;
+            Assert.That(panel.OperationId, Is.Null);
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            Assert.That(commands, Is.Empty);
         }
 
         private UAYesNoConfirmationDialog CreateCollapsibleConfirmation() =>
@@ -9832,212 +9807,260 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(CardZone.EnergyLine));
         }
 
-        [Test]
-        public void AuthoritativePhaseButtonSendsOnlyAfterYesConfirmation()
+        private Component CreatePhaseSection(out Button selectButton, Transform parent = null)
         {
-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
-            Assert.That(managerType, Is.Not.Null);
-            Assert.That(phaseType, Is.Not.Null);
-            Assert.That(ruleType, Is.Not.Null);
-            GameObject adapterObject = Track(new GameObject("phase-adapter"));
-            UAInputCommandAdapter adapter =
-                adapterObject.AddComponent<UAInputCommandAdapter>();
-            var commands = new List<MatchCommand>();
+            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
+            GameObject root = Track(new GameObject("phase-section", typeof(RectTransform)));
+            if (parent != null)
+                root.transform.SetParent(parent, false);
+            selectButton = new GameObject("Select Phase Button", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image), typeof(Button)).GetComponent<Button>();
+            selectButton.transform.SetParent(root.transform, false);
+            ((RectTransform)selectButton.transform).sizeDelta = new Vector2(120f, 40f);
+            new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI)).transform.SetParent(selectButton.transform, false);
+            Component section = root.AddComponent(phaseType);
+            SetField(section, "nextPhaseButton", selectButton);
+            phaseType.GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(section, null);
+            return section;
+        }
+
+        private void WithLocalPhaseRules(Action<Component> check)
+        {
+            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+            Component ambientManager = UnityEngine.Object.FindFirstObjectByType(managerType)
+                as Component;
+            UAInputCommandAdapter ambientAdapter = ambientManager == null ? null
+                : GetField<UAInputCommandAdapter>(ambientManager, "inputCommandAdapter");
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
+            FieldInfo instance = ruleType.GetField("Instance");
+            object previousRule = instance.GetValue(null);
+            try
+            {
+                if (ambientManager != null)
+                    SetField(ambientManager, "inputCommandAdapter", null);
+                instance.SetValue(null, null);
+                Component rule = Track(new GameObject("local-rules")).AddComponent(ruleType);
+                Assert.That(instance.GetValue(null), Is.SameAs(rule));
+                check(rule);
+            }
+            finally
+            {
+                instance.SetValue(null, previousRule);
+                if (ambientManager != null)
+                    SetField(ambientManager, "inputCommandAdapter", ambientAdapter);
+            }
+        }
+
+        private UAInputCommandAdapter CreatePhaseAdapter(List<MatchCommand> commands,
+            UAPhase phase = UAPhase.Move)
+        {
+            UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
+                .AddComponent<UAInputCommandAdapter>();
             adapter.Configure(commands.Add, 0);
-            GameObject managerObject = Track(new GameObject("battle-manager"));
-            Component manager = managerObject.AddComponent(managerType);
+            adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), phase));
+            Component manager = Track(new GameObject("phase-manager"))
+                .AddComponent(Type.GetType("UABattleManager, Assembly-CSharp", true));
             SetField(manager, "inputCommandAdapter", adapter);
-            GameObject ruleObject = Track(new GameObject("rule-manager"));
-            Component rule = ruleObject.AddComponent(ruleType);
-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
-                ?.GetValue(rule);
-            GameObject phaseObject = Track(new GameObject("phase-ui"));
-            Component phaseUi = phaseObject.AddComponent(phaseType);
+            return adapter;
+        }
 
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
+        private static Button PhaseChoice(Component section, string caption) =>
+            GetField<GameObject>(section, "phaseMenu").GetComponentsInChildren<Button>(true)
+                .Single(button => button.name == caption + " Phase Button");
 
+        private static void OpenEndPhase(Component section, Button selectButton)
+        {
+            selectButton.onClick.Invoke();
+            PhaseChoice(section, "END").onClick.Invoke();
+        }
+
+        [TestCase("MAIN", UAPhase.Main)]
+        [TestCase("BATTLE", UAPhase.Attack)]
+        public void PhaseButtonOpensHorizontalMenuAndSendsTargetWithoutConfirmation(
+            string caption, UAPhase target)
+        {
+            var commands = new List<MatchCommand>();
+            CreatePhaseAdapter(commands);
+            Component section = CreatePhaseSection(out Button selectButton);
+            Assert.That(GetField<GameObject>(section, "phaseMenu")?.activeSelf, Is.Not.True);
+            Assert.That(selectButton.GetComponentInChildren<TMP_Text>().text,
+                Is.EqualTo("Select Phase"));
+            selectButton.onClick.Invoke();
+            GameObject menu = GetField<GameObject>(section, "phaseMenu");
+            Assert.That(menu.activeSelf, Is.True);
+            Assert.That(menu.GetComponent<HorizontalLayoutGroup>(), Is.Not.Null);
+            Assert.That(menu.GetComponentsInChildren<Button>().Select(button => button.name),
+                Is.EqualTo(new[] { "DRAW Phase Button", "MOVE Phase Button",
+                    "MAIN Phase Button", "BATTLE Phase Button", "END Phase Button" }));
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)menu.transform);
+            RectTransform first = (RectTransform)PhaseChoice(section, "DRAW").transform;
+            RectTransform last = (RectTransform)PhaseChoice(section, "END").transform;
+            Assert.That(first.position.x, Is.LessThan(last.position.x));
+            Assert.That(((RectTransform)menu.transform).rect.width,
+                Is.GreaterThanOrEqualTo(first.rect.width * 5f));
+            Assert.That(PhaseChoice(section, "DRAW").interactable, Is.False);
+            Assert.That(PhaseChoice(section, "MOVE").interactable, Is.False);
+            Assert.That(PhaseChoice(section, "MOVE").image.color,
+                Is.EqualTo(new Color(0.1f, 0.75f, 1f, 1f)));
+            PhaseChoice(section, caption).onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase, Is.EqualTo(target));
+            Assert.That(menu.activeSelf, Is.False);
+            Assert.That(GetField<UAYesNoConfirmationDialog>(section,
+                "phaseConfirmationDialog"), Is.Null);
+            PhaseChoice(section, caption).onClick.Invoke();
+            Assert.That(commands, Has.Count.EqualTo(1), "Hidden menu callbacks are stale.");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EndRequiresConfirmationAndOnlyYesSends(bool accepted)
+        {
+            var commands = new List<MatchCommand>();
+            CreatePhaseAdapter(commands, UAPhase.Main);
+            Component section = CreatePhaseSection(out Button selectButton);
+            OpenEndPhase(section, selectButton);
             Assert.That(commands, Is.Empty);
-            UAYesNoConfirmationDialog dialog =
-                GetField<UAYesNoConfirmationDialog>(phaseUi,
-                    "phaseConfirmationDialog");
+            Assert.That(GetField<GameObject>(section, "phaseMenu").activeSelf, Is.False);
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            Assert.That(dialog.gameObject.activeSelf, Is.True);
             Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
                 Is.EqualTo("Phase confirmation"));
             Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
-                Is.EqualTo("Proceed to the next phase?"));
-            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
-                Is.EqualTo("Yes"));
-            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
-                Is.EqualTo("No"));
-            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+                Is.EqualTo("End the current turn?"));
+            GetField<Button>(dialog, accepted ? "yesButton" : "noButton").onClick.Invoke();
+            Assert.That(commands.Count, Is.EqualTo(accepted ? 1 : 0));
+            if (accepted)
+                Assert.That(((SelectPhaseCommand)commands.Single()).TargetPhase,
+                    Is.EqualTo(UAPhase.End));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+        }
 
-            Assert.That(commands, Has.Count.EqualTo(1));
-            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
-                Is.EqualTo(phaseBefore));
+        [TestCase("extra-draw")]
+        [TestCase("opponent")]
+        [TestCase("finished")]
+        [TestCase("input-disabled")]
+        [TestCase("effect")]
+        [TestCase("attack")]
+        public void BlockedPhaseMenuDisablesEveryChoice(string reason)
+        {
+            var commands = new List<MatchCommand>();
+            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
+            adapter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                reason == "extra-draw" ? UAPhase.Draw : UAPhase.Main,
+                active: new PlayerId(reason == "opponent" ? 1 : 0),
+                outcome: reason == "finished" ? MatchOutcome.PlayerZeroWon : MatchOutcome.InProgress,
+                decision: reason == "extra-draw" ? new PendingDecisionSnapshot(
+                    DecisionKind.ExtraDraw, new PlayerId(0)) : null,
+                effectSession: reason == "effect" ? RaidSession("phase-effect", "candidate") : null,
+                pendingAttack: reason == "attack" ? new PendingAttackSnapshot(
+                    new PlayerId(0), new PlayerId(1), "attacker", null, 1) : null));
+            if (reason == "input-disabled")
+                adapter.SetInputEnabled(false);
+            Component section = CreatePhaseSection(out Button selectButton);
+            selectButton.onClick.Invoke();
+            foreach (Button button in GetField<GameObject>(section, "phaseMenu")
+                .GetComponentsInChildren<Button>(true))
+            {
+                Assert.That(button.interactable, Is.False);
+                button.onClick.Invoke();
+            }
+            Assert.That(commands, Is.Empty);
         }
 
         [Test]
-        public void PhaseAdvanceNoClosesDialogWithoutSendingCommand()
+        public void EndConfirmationCannotSubmitAfterSnapshotChanges()
         {
-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
-            Assert.That(managerType, Is.Not.Null);
-            Assert.That(phaseType, Is.Not.Null);
-            Assert.That(ruleType, Is.Not.Null);
-            GameObject adapterObject = Track(new GameObject("phase-skip-adapter"));
-            UAInputCommandAdapter adapter =
-                adapterObject.AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
-            adapter.Configure(commands.Add, 0);
-            GameObject managerObject = Track(new GameObject("battle-manager-skip"));
-            Component manager = managerObject.AddComponent(managerType);
-            SetField(manager, "inputCommandAdapter", adapter);
-            GameObject ruleObject = Track(new GameObject("rule-manager-skip"));
-            Component rule = ruleObject.AddComponent(ruleType);
-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
-                ?.GetValue(rule);
-            GameObject phaseObject = Track(new GameObject("phase-ui-skip"));
-            Component phaseUi = phaseObject.AddComponent(phaseType);
-
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-
-            UAYesNoConfirmationDialog dialog =
-                GetField<UAYesNoConfirmationDialog>(phaseUi,
-                    "phaseConfirmationDialog");
-            GetField<Button>(dialog, "noButton").onClick.Invoke();
-
+            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
+            Component section = CreatePhaseSection(out Button selectButton);
+            OpenEndPhase(section, selectButton);
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            adapter.ApplySnapshot(Snapshot(2, Player(0), Player(1), UAPhase.Main));
+            GetField<Button>(dialog, "yesButton").onClick.Invoke();
             Assert.That(commands, Is.Empty);
-            Assert.That(dialog.gameObject.activeSelf, Is.False);
-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
-                Is.EqualTo(phaseBefore));
         }
 
         [UnityTest]
-        public IEnumerator PersistentCanvasPhaseDialogFollowsSectionLifecycle()
+        public IEnumerator PersistentCanvasPhaseMenuAndDialogFollowSectionLifecycle()
         {
-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
-            Assert.That(managerType, Is.Not.Null);
-            Assert.That(phaseType, Is.Not.Null);
-            GameObject canvasObject = Track(new GameObject("phase-canvas",
-                typeof(RectTransform), typeof(Canvas)));
-            GameObject unrelated = new GameObject("unrelated-phase-ui");
-            unrelated.transform.SetParent(canvasObject.transform, false);
-            GameObject adapterObject = Track(new GameObject("lifecycle-adapter"));
-            UAInputCommandAdapter adapter =
-                adapterObject.AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();
-            adapter.Configure(commands.Add, 0);
-            GameObject managerObject = Track(new GameObject("lifecycle-manager"));
-            Component manager = managerObject.AddComponent(managerType);
-            SetField(manager, "inputCommandAdapter", adapter);
-            GameObject phaseObject = new GameObject("lifecycle-phase-ui");
-            phaseObject.transform.SetParent(canvasObject.transform, false);
-            Component phaseUi = phaseObject.AddComponent(phaseType);
-
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-            UAYesNoConfirmationDialog dialog =
-                GetField<UAYesNoConfirmationDialog>(phaseUi,
-                    "phaseConfirmationDialog");
-            Assert.That(dialog.transform.parent,
-                Is.SameAs(canvasObject.transform));
-            Assert.That(dialog.gameObject.activeSelf, Is.True);
-
-            phaseObject.SetActive(false);
-
+            CreatePhaseAdapter(commands);
+            GameObject canvas = Track(new GameObject("phase-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            GameObject unrelated = new GameObject("unrelated");
+            unrelated.transform.SetParent(canvas.transform, false);
+            Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
+            selectButton.onClick.Invoke();
+            GameObject menu = GetField<GameObject>(section, "phaseMenu");
+            Button main = PhaseChoice(section, "MAIN");
+            Assert.That(menu.transform.parent, Is.SameAs(canvas.transform));
+            selectButton.onClick.Invoke();
+            Assert.That(menu.activeSelf, Is.False, "A second click toggles the menu closed.");
+            main.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+            selectButton.onClick.Invoke();
+            ((Behaviour)section).enabled = false;
+            Assert.That(menu.activeSelf, Is.False);
+            main.onClick.Invoke();
+            selectButton.onClick.Invoke();
+            Assert.That(menu.activeSelf, Is.False);
+            ((Behaviour)section).enabled = true;
+            main.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+            OpenEndPhase(section, selectButton);
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            Assert.That(dialog.transform.parent, Is.SameAs(canvas.transform));
+            dialog.CollapsiblePanel.Collapse();
+            ((Behaviour)section).enabled = false;
             Assert.That(dialog.gameObject.activeSelf, Is.False);
+            Assert.That(dialog.OperationId, Is.Null);
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
-            Assert.That(commands, Is.Empty,
-                "Disabling the section must clear the detached dialog callback.");
-
-            phaseObject.SetActive(true);
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-            Assert.That(dialog.gameObject.activeSelf, Is.True,
-                "Re-enabling the section must allow a fresh prompt.");
+            Assert.That(commands, Is.Empty);
+            ((Behaviour)section).enabled = true;
+            OpenEndPhase(section, selectButton);
+            Assert.That(dialog.CollapsiblePanel.IsCollapsed, Is.False);
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
             Assert.That(commands, Has.Count.EqualTo(1));
-
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-            Assert.That(dialog.gameObject.activeSelf, Is.True);
-            UnityEngine.Object.Destroy(phaseObject);
+            selectButton.onClick.Invoke();
+            UnityEngine.Object.Destroy(section.gameObject);
             yield return null;
-
-            Assert.That(dialog == null, Is.True,
-                "Destroying the section must destroy its detached dialog only.");
-            Assert.That(unrelated, Is.Not.Null);
+            Assert.That(menu == null, Is.True);
+            Assert.That(dialog == null, Is.True);
             Assert.That(unrelated.activeSelf, Is.True);
             Assert.That(commands, Has.Count.EqualTo(1));
         }
 
         [Test]
-        public void DisabledPhaseSectionIgnoresConfirmationIntentUntilReenabled()
+        public void LocalSelectionTraversesIntermediatePhasesAndEndReturnsToDraw()
         {
-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
-            Assert.That(managerType, Is.Not.Null);
-            Assert.That(phaseType, Is.Not.Null);
-            Assert.That(ruleType, Is.Not.Null);
-            GameObject canvasObject = Track(new GameObject(
-                "disabled-phase-canvas", typeof(RectTransform),
-                typeof(Canvas)));
-            GameObject adapterObject = Track(new GameObject(
-                "disabled-phase-adapter"));
-            UAInputCommandAdapter adapter =
-                adapterObject.AddComponent<UAInputCommandAdapter>();
-            var commands = new List<MatchCommand>();
-            adapter.Configure(commands.Add, 0);
-            GameObject managerObject = Track(new GameObject(
-                "disabled-phase-manager"));
-            Component manager = managerObject.AddComponent(managerType);
-            SetField(manager, "inputCommandAdapter", adapter);
-            GameObject ruleObject = Track(new GameObject(
-                "disabled-phase-rule"));
-            Component rule = ruleObject.AddComponent(ruleType);
-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
-                ?.GetValue(rule);
-            GameObject phaseObject = new GameObject("disabled-phase-ui");
-            phaseObject.transform.SetParent(canvasObject.transform, false);
-            Component phaseUi = phaseObject.AddComponent(phaseType);
+            WithLocalPhaseRules(CheckLocalPhaseTraversal);
+        }
 
-            ((Behaviour)phaseUi).enabled = false;
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-
-            Assert.That(GetField<UAYesNoConfirmationDialog>(phaseUi,
-                "phaseConfirmationDialog"), Is.Null);
-            Assert.That(commands, Is.Empty);
-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
-                Is.EqualTo(phaseBefore));
-
-            ((Behaviour)phaseUi).enabled = true;
-            phaseType.GetMethod("OnNextPhaseClicked",
-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
-                phaseUi, null);
-            UAYesNoConfirmationDialog dialog =
-                GetField<UAYesNoConfirmationDialog>(phaseUi,
-                    "phaseConfirmationDialog");
-            Assert.That(dialog.gameObject.activeSelf, Is.True);
-            GetField<Button>(dialog, "yesButton").onClick.Invoke();
-
-            Assert.That(commands, Has.Count.EqualTo(1));
-            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
-                Is.EqualTo(phaseBefore));
+        private void CheckLocalPhaseTraversal(Component rule)
+        {
+            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
+            Component section = CreatePhaseSection(out Button selectButton);
+            var phases = new List<string>();
+            Type phaseType = Type.GetType("UAPhase, Assembly-CSharp", true);
+            ParameterExpression value = Expression.Parameter(phaseType, "phase");
+            FieldInfo changed = ruleType.GetField("OnPhaseChanged");
+            changed.SetValue(rule, Expression.Lambda(changed.FieldType,
+                Expression.Call(Expression.Constant(phases), typeof(List<string>).GetMethod("Add"),
+                    Expression.Call(value, phaseType.GetMethod("ToString", Type.EmptyTypes))),
+                value).Compile());
+            selectButton.onClick.Invoke();
+            PhaseChoice(section, "MAIN").onClick.Invoke();
+            Assert.That(phases, Is.EqualTo(new[] { "Move", "Main" }));
+            OpenEndPhase(section, selectButton);
+            GetField<Button>(GetField<UAYesNoConfirmationDialog>(section,
+                "phaseConfirmationDialog"), "yesButton").onClick.Invoke();
+            Assert.That(phases, Is.EqualTo(new[] { "Move", "Main", "Battle", "End", "Draw" }));
         }
 
         [TestCase("recovery", false)]
@@ -10062,12 +10085,9 @@ namespace FYP.UA.Networking.Tests
             Component manager = Track(new GameObject("phase-lifecycle-manager"))
                 .AddComponent(managerType);
             SetField(manager, "inputCommandAdapter", adapter);
-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
-            GameObject phaseObject = new GameObject("phase-lifecycle-section");
-            phaseObject.transform.SetParent(canvas.transform, false);
-            Component section = phaseObject.AddComponent(phaseType);
-            phaseType.GetMethod("OnNextPhaseClicked", BindingFlags.Instance |
-                BindingFlags.NonPublic).Invoke(section, null);
+            adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Main));
+            Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
+            OpenEndPhase(section, selectButton);
             UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
                 section, "phaseConfirmationDialog");
             UACollapsiblePanel panel = ConfirmationPanel(dialog);
@@ -10129,6 +10149,7 @@ namespace FYP.UA.Networking.Tests
             yield return SceneManager.LoadSceneAsync("UA Battle Zone",
                 LoadSceneMode.Single);
 #endif
+            yield return null;
             UABattlePresenter presenter =
                 UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
             UAInputCommandAdapter adapter =
@@ -10319,7 +10340,7 @@ namespace FYP.UA.Networking.Tests
             Button nextPhaseButton = GetField<Button>(phaseUi,
                 "nextPhaseButton");
             Assert.That(nextPhaseButton.GetComponentInChildren<TextMeshProUGUI>(
-                true).text, Is.EqualTo("Next phase"));
+                true).text, Is.EqualTo("Select Phase"));
             UnityEngine.Object phaseText = GetField<UnityEngine.Object>(
                 phaseUi, "phaseText");
             string authoritativePhase = ReadText(phaseText);

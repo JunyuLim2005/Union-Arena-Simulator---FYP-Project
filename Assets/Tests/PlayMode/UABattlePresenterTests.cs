@@ -9985,6 +9985,85 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands, Is.Empty);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PhaseMenuDistinguishesPendingAttackEndFromCompletedAttack(bool pendingEnd)
+        {
+            var commands = new List<MatchCommand>();
+            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
+            adapter.ApplySnapshot(Snapshot(2, Player(0), Player(1), UAPhase.Attack,
+                pendingAttack: new PendingAttackSnapshot(new PlayerId(0),
+                    new PlayerId(1), "attacker", null, 1),
+                attackStep: AttackStep.AttackEnd,
+                pendingAttackEnd: pendingEnd ? new AttackEndQueueSnapshot(
+                    new PlayerId(0), new[] { "attacker" }, null) : null));
+            Component section = CreatePhaseSection(out Button selectButton);
+            selectButton.onClick.Invoke();
+
+            foreach (string caption in new[] { "DRAW", "MOVE", "MAIN", "BATTLE" })
+                Assert.That(PhaseChoice(section, caption).interactable, Is.False);
+            Assert.That(PhaseChoice(section, "END").interactable, Is.EqualTo(!pendingEnd));
+            PhaseChoice(section, "END").onClick.Invoke();
+            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                section, "phaseConfirmationDialog");
+            if (pendingEnd)
+                Assert.That(dialog, Is.Null);
+            else
+            {
+                Assert.That(dialog.gameObject.activeSelf, Is.True);
+                GetField<Button>(dialog, "yesButton").onClick.Invoke();
+            }
+            Assert.That(commands.Count, Is.EqualTo(pendingEnd ? 0 : 1));
+            if (!pendingEnd)
+                Assert.That(((SelectPhaseCommand)commands.Single()).TargetPhase,
+                    Is.EqualTo(UAPhase.End));
+        }
+
+        [TestCase("recovery")]
+        [TestCase("new-match")]
+        [TestCase("disable")]
+        public void PresenterLifecycleClosesOpenPhaseMenuAndInvalidatesOldChoices(string lifecycle)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject canvas = Track(new GameObject("open-phase-lifecycle-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            var commands = new List<MatchCommand>();
+            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            fixture.Presenter.ApplySnapshot(adapter.CurrentSnapshot);
+            Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
+            selectButton.onClick.Invoke();
+            GameObject menu = GetField<GameObject>(section, "phaseMenu");
+            Button main = PhaseChoice(section, "MAIN");
+            Button end = PhaseChoice(section, "END");
+            Assert.That(menu.activeSelf, Is.True);
+            Assert.That(main.interactable, Is.True);
+
+            switch (lifecycle)
+            {
+                case "recovery":
+                    fixture.Presenter.BeginRecovery();
+                    break;
+                case "new-match":
+                    fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                        UAPhase.Move, matchId: "replacement-phase-match"));
+                    break;
+                case "disable":
+                    fixture.Presenter.enabled = false;
+                    break;
+            }
+
+            Assert.That(menu.activeSelf, Is.False);
+            // Re-enable input so the old callback is tested independently of recovery's gate.
+            adapter.SetInputEnabled(true);
+            main.onClick.Invoke();
+            end.onClick.Invoke();
+            Assert.That(commands, Is.Empty);
+            Assert.That(GetField<UAYesNoConfirmationDialog>(section,
+                "phaseConfirmationDialog"), Is.Null);
+        }
+
         [UnityTest]
         public IEnumerator PersistentCanvasPhaseMenuAndDialogFollowSectionLifecycle()
         {
@@ -10114,6 +10193,8 @@ namespace FYP.UA.Networking.Tests
             Assert.That(panel.IsOpen, Is.False);
             Assert.That(panel.OperationId, Is.Null);
             Assert.That(GetField<Action>(dialog, "onYes"), Is.Null);
+            Assert.That(GetField<UAPhase?>(section, "pendingTarget"), Is.Null);
+            Assert.That(GetField<string>(section, "pendingOperationId"), Is.Null);
             GetField<Button>(dialog, "yesButton").onClick.Invoke();
             Assert.That(commands, Is.Empty);
         }
@@ -10971,13 +11052,14 @@ namespace FYP.UA.Networking.Tests
             AttackStep attackStep = AttackStep.None,
             string matchId = "presentation-test",
             IEnumerable<string> playableHand = null,
-            IEnumerable<string> activatableMain = null)
+            IEnumerable<string> activatableMain = null,
+            AttackEndQueueSnapshot pendingAttackEnd = null)
         {
             return new PlayerSnapshot(matchId, revision, 2,
                 active ?? new PlayerId(0), phase, attackStep, outcome,
                 winner, new[] { zero, one }, decision, pendingAttack, null,
                 effectSession, Array.Empty<TimedEffectSnapshot>(),
-                revealedIdentities, events, null, playableHand,
+                revealedIdentities, events, pendingAttackEnd, playableHand,
                 activatableMain);
         }
 

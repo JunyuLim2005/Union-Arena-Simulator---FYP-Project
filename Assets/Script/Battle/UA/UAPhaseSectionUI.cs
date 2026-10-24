@@ -7,7 +7,7 @@ using MatchPhase = FYP.UA.MatchCore.UAPhase;
 using MatchOutcome = FYP.UA.MatchCore.MatchOutcome;
 using PlayerSnapshot = FYP.UA.MatchCore.PlayerSnapshot;
 
-public class UAPhaseSectionUI : MonoBehaviour
+public class UAPhaseSectionUI : MonoBehaviour, IUAPhaseSelectionLifecycle
 {
     [SerializeField] private TMP_Text phaseText;
     [SerializeField] private Button nextPhaseButton;
@@ -291,7 +291,7 @@ public class UAPhaseSectionUI : MonoBehaviour
             HidePhaseMenu();
     }
 
-    private void OnDisable()
+    public void ResetForLifecycle()
     {
         HidePhaseMenu();
         ClearPendingTarget();
@@ -299,6 +299,8 @@ public class UAPhaseSectionUI : MonoBehaviour
             phaseConfirmationDialog.CollapsiblePanel?.ResetForLifecycle();
         phaseConfirmationDialog?.Hide();
     }
+
+    private void OnDisable() => ResetForLifecycle();
 
     private void OnDestroy()
     {

@@ -13,6 +13,11 @@ public interface IUACardDefinitionArtResolver
     string Resolve(string definitionId);
 }
 
+public interface IUAPhaseSelectionLifecycle
+{
+    void ResetForLifecycle();
+}
+
 internal sealed class UAReturnToDeckEventBatch
 {
     internal long EventRevision { get; }
@@ -376,13 +381,10 @@ public sealed class UABattlePresenter : MonoBehaviour
     {
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas != null)
-            foreach (UAYesNoConfirmationDialog dialog in canvas
-                         .GetComponentsInChildren<UAYesNoConfirmationDialog>(true))
-                if (dialog.name == "Phase advance confirmation")
-                {
-                    dialog.CollapsiblePanel?.ResetForLifecycle();
-                    dialog.Hide();
-                }
+            foreach (IUAPhaseSelectionLifecycle section in canvas
+                         .GetComponentsInChildren<MonoBehaviour>(true)
+                         .OfType<IUAPhaseSelectionLifecycle>())
+                section.ResetForLifecycle();
         if (extraDrawDialog != null)
         {
             extraDrawDialog.CollapsiblePanel?.ResetForLifecycle();

@@ -502,14 +502,16 @@ namespace FYP.UA.EditorTests
         [Test]
         public void MissingCommandOrDiscriminatorFailsClosed()
         {
-            string[] commands = Enumerable.Range(1, 22)
+            string[] commands = Enumerable.Range(1, 23)
                 .Select(index => "Command" + index).ToArray();
-            string[] missing = commands.Take(21).ToArray();
+            string[] missing = commands.Take(22).ToArray();
 
             AssertFailure("ValidateCommandCoverage",
-                new object[] { commands, missing }, "Command22");
+                new object[] { commands, missing }, "Command23");
             AssertFailure("ValidateCommandCoverage",
-                new object[] { missing, commands }, "Command22");
+                new object[] { missing, commands }, "Command23");
+            AssertFailure("ValidateCommandCoverage",
+                new object[] { missing, missing }, "23 entries");
             AssertPass("ValidateCommandCoverage",
                 new object[] { commands, commands });
         }
@@ -611,9 +613,11 @@ namespace FYP.UA.EditorTests
                 "ValidateExecutedCommandRoundTripEvidence");
 
             AssertFailure("ValidateExecutedCommandRoundTripEvidence",
-                new object[] { 22, 21, 21 }, "executed");
+                new object[] { 23, 22, 22 }, "executed");
+            AssertFailure("ValidateExecutedCommandRoundTripEvidence",
+                new object[] { 22, 22, 22 }, "23 concrete commands");
             Assert.DoesNotThrow(() => method.Invoke(null,
-                new object[] { 22, 22, 22 }));
+                new object[] { 23, 23, 23 }));
         }
 
         [Test]

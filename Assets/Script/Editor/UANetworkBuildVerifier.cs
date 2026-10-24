@@ -376,12 +376,12 @@ namespace FYP.UA.Editor
                 StringComparer.Ordinal).ToArray();
             string[] missingCommands = wire.Except(commands,
                 StringComparer.Ordinal).ToArray();
-            if (commands.Length != 22 || wire.Length != 22 ||
+            if (commands.Length != 23 || wire.Length != 23 ||
                 missingDiscriminators.Length != 0 ||
                 missingCommands.Length != 0)
                 throw new InvalidOperationException(
                     "MatchCommand/DTO discriminator coverage must be exact " +
-                    "and contain 22 entries. Missing discriminator: " +
+                    "and contain 23 entries. Missing discriminator: " +
                     string.Join(", ", missingDiscriminators) +
                     "; missing command: " +
                     string.Join(", ", missingCommands) + ".");
@@ -441,10 +441,10 @@ namespace FYP.UA.Editor
             int concreteCommandCount, int discoveredCases,
             int executedPassedCases)
         {
-            if (concreteCommandCount != 22 || discoveredCases != 22 ||
-                executedPassedCases != 22)
+            if (concreteCommandCount != 23 || discoveredCases != 23 ||
+                executedPassedCases != 23)
                 throw new InvalidOperationException(
-                    "Every one of the 22 concrete commands must have an " +
+                    "Every one of the 23 concrete commands must have an " +
                     "executed, passed full-field mapper round-trip case.");
         }
 

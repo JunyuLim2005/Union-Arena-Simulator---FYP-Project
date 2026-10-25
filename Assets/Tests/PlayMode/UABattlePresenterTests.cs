@@ -10019,15 +10019,24 @@ namespace FYP.UA.Networking.Tests
                     Is.EqualTo(UAPhase.End));
         }
 
-        [TestCase("recovery")]
-        [TestCase("new-match")]
-        [TestCase("disable")]
-        public void PresenterLifecycleClosesOpenPhaseMenuAndInvalidatesOldChoices(string lifecycle)
+        [TestCase("recovery", false)]
+        [TestCase("recovery", true)]
+        [TestCase("new-match", false)]
+        [TestCase("new-match", true)]
+        [TestCase("disable", false)]
+        [TestCase("disable", true)]
+        public void PresenterLifecycleClosesOpenPhaseMenuAndInvalidatesOldChoices(
+            string lifecycle, bool useEventLogCanvas)
         {
             PresenterFixture fixture = CreatePresenterFixture();
             GameObject canvas = Track(new GameObject("open-phase-lifecycle-canvas",
                 typeof(RectTransform), typeof(Canvas)));
-            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            fixture.Status.transform.SetParent(canvas.transform, false);
+            fixture.EventLog.transform.SetParent(canvas.transform, false);
+            if (useEventLogCanvas)
+                SetField(fixture.Presenter, "matchStatusText", null);
+            Assert.That(fixture.Presenter.transform.parent, Is.Null,
+                "Production presenter is a root object, outside the HUD Canvas.");
             var commands = new List<MatchCommand>();
             UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
             SetField(fixture.Presenter, "inputAdapter", adapter);
@@ -10062,6 +10071,38 @@ namespace FYP.UA.Networking.Tests
             Assert.That(commands, Is.Empty);
             Assert.That(GetField<UAYesNoConfirmationDialog>(section,
                 "phaseConfirmationDialog"), Is.Null);
+        }
+
+        [TestCase("recovery")]
+        [TestCase("disable")]
+        public void PresenterLifecycleToleratesDestroyedBoundHud(string lifecycle)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject canvas = Track(new GameObject("destroyed-hud-canvas",
+                typeof(RectTransform), typeof(Canvas)));
+            TextMeshProUGUI status = new GameObject("destroyed-status",
+                typeof(RectTransform), typeof(TextMeshProUGUI))
+                .GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI eventLog = new GameObject("destroyed-events",
+                typeof(RectTransform), typeof(TextMeshProUGUI))
+                .GetComponent<TextMeshProUGUI>();
+            status.transform.SetParent(canvas.transform, false);
+            eventLog.transform.SetParent(canvas.transform, false);
+            SetField(fixture.Presenter, "matchStatusText", status);
+            SetField(fixture.Presenter, "eventLogText", eventLog);
+
+            UnityEngine.Object.DestroyImmediate(canvas);
+            Assert.That(status == null && eventLog == null, Is.True);
+            Assert.That(ReferenceEquals(status, null) || ReferenceEquals(eventLog, null),
+                Is.False, "Destroyed Unity objects retain their managed references.");
+            Assert.DoesNotThrow(() =>
+            {
+                if (lifecycle == "recovery")
+                    fixture.Presenter.BeginRecovery();
+                else
+                    fixture.Presenter.enabled = false;
+            });
+            LogAssert.NoUnexpectedReceived();
         }
 
         [UnityTest]
@@ -10154,7 +10195,10 @@ namespace FYP.UA.Networking.Tests
             PresenterFixture fixture = CreatePresenterFixture();
             GameObject canvas = Track(new GameObject("phase-lifecycle-canvas",
                 typeof(RectTransform), typeof(Canvas)));
-            fixture.Presenter.transform.SetParent(canvas.transform, false);
+            fixture.Status.transform.SetParent(canvas.transform, false);
+            fixture.EventLog.transform.SetParent(canvas.transform, false);
+            Assert.That(fixture.Presenter.transform.parent, Is.Null,
+                "Production presenter is a root object, outside the HUD Canvas.");
             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
                 .AddComponent<UAInputCommandAdapter>();
             var commands = new List<MatchCommand>();

@@ -379,7 +379,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetConfirmationPanelsForLifecycle()
     {
-        Canvas canvas = GetComponentInParent<Canvas>();
+        Canvas canvas = CanvasOf(matchStatusText) ??
+            CanvasOf(eventLogText) ?? GetComponentInParent<Canvas>();
         if (canvas != null)
             foreach (IUAPhaseSelectionLifecycle section in canvas
                          .GetComponentsInChildren<MonoBehaviour>(true)
@@ -2515,6 +2516,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private static Canvas CanvasOf(UnityEngine.Object target)
     {
+        if (target == null)
+            return null;
         if (target is Component component)
             return component.GetComponentInParent<Canvas>();
         if (target is GameObject gameObject)

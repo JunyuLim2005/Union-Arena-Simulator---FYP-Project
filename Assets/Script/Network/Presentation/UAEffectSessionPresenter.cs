@@ -1058,7 +1058,14 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         {
             Canvas canvas = GetComponentInParent<Canvas>() ??
                 FindFirstObjectByType<Canvas>();
-            Transform host = canvas != null ? canvas.transform : transform;
+            GraphicRaycaster raycaster = canvas != null
+                ? canvas.GetComponent<GraphicRaycaster>()
+                : null;
+            if (raycaster == null)
+                raycaster = FindFirstObjectByType<GraphicRaycaster>();
+            Transform host = raycaster != null
+                ? raycaster.transform
+                : canvas != null ? canvas.transform : transform;
             attackEndDialog = UAYesNoConfirmationDialog.Create(host,
                 "Attack End Effect Confirmation");
         }

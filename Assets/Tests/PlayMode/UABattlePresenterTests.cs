@@ -1767,6 +1767,110 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog == null, Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks()
+        {
+            yield return LoadBattleScene();
+            UABattlePresenter presenter =
+                UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter adapter =
+                UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+            Assert.That(presenter, Is.Not.Null);
+            Assert.That(adapter, Is.Not.Null);
+            Assert.That(effect, Is.Not.Null);
+            SetField(presenter, "localPlayerSeat", 1);
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 1);
+
+            EffectSessionSnapshot trigger = CreateCardSession(
+                "opponent-trigger", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "trigger-choice", null, "Activate trigger"));
+            SetAutoProperty(trigger, "RuleId",
+                UATriggerEngine.LifeTriggerActivationRuleId);
+            presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: trigger,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                "attackEndDialog"), Is.Null);
+
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "local-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "Owner", new PlayerId(1));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+            presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Assert.That(UnityEngine.Object.FindObjectsByType<
+                UAYesNoConfirmationDialog>(FindObjectsInactive.Include,
+                FindObjectsSortMode.None).Count(item =>
+                    item.name == "Attack End Effect Confirmation"),
+                Is.EqualTo(1));
+            Button button = GetField<Button>(dialog, "yesButton");
+            Canvas canvas = dialog.GetComponentInParent<Canvas>();
+            Assert.That(canvas, Is.Not.Null);
+            GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+            Assert.That(raycaster, Is.Not.Null);
+            Assert.That(EventSystem.current, Is.Not.Null);
+            PointerClick(raycaster, EventSystem.current,
+                (RectTransform)button.transform);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
+            Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
+                Is.EqualTo("attack-end-choice"));
+
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    ((RectTransform)button.transform).TransformPoint(
+                        ((RectTransform)button.transform).rect.center))
+            };
+            var hiddenHits = new List<RaycastResult>();
+            raycaster.Raycast(pointer, hiddenHits);
+            Assert.That(hiddenHits.Any(item => item.gameObject ==
+                button.gameObject || item.gameObject.transform.IsChildOf(
+                    button.transform)), Is.False,
+                "A submitted Attack End dialog must stop receiving raycasts.");
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            presenter.BeginRecovery();
+            presenter.ApplyRecoverySnapshot(Snapshot(4, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Button noButton = GetField<Button>(dialog, "noButton");
+            PointerClick(raycaster, EventSystem.current,
+                (RectTransform)noButton.transform);
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(commands[1],
+                Is.TypeOf<CancelOptionalChoiceCommand>());
+
+            SetAutoProperty(attackEnd, "Owner", new PlayerId(0));
+            presenter.ApplySnapshot(Snapshot(5, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "An opponent-owned Attack End session must not be actionable.");
+        }
+
         [Test]
         public void RejectedAttackEndChoiceReopensCurrentPanel()
         {
@@ -10971,7 +11075,9 @@ namespace FYP.UA.Networking.Tests
                 .FirstOrDefault(item => item == target.gameObject ||
                     item.transform.IsChildOf(target));
             Assert.That(hit, Is.Not.Null,
-                $"No UI raycast reached {target.gameObject.name}.");
+                $"No UI raycast reached {target.gameObject.name}. Hits: " +
+                string.Join(" > ", hits.Select(item =>
+                    item.gameObject.name)));
             ExecuteEvents.ExecuteHierarchy(hit, pointer,
                 ExecuteEvents.pointerClickHandler);
         }

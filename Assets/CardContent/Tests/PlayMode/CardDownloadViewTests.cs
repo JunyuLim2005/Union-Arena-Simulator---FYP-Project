@@ -37,12 +37,12 @@ namespace FYP.CardContent.Tests.PlayMode
                         "Invalid path in AssetBundleProvider: '<undefined>'."));
 
             Assert.That(presentation.StatusText, Is.EqualTo(
-                "首次安装必须完成卡图下载，请重试。\n" +
-                "详细信息：Invalid path in AssetBundleProvider: '<undefined>'."));
+                "The first installation requires card content. Please retry.\n" +
+                "Details: Invalid path in AssetBundleProvider: '<undefined>'."));
         }
 
         [Test]
-        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndChineseStatus()
+        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus()
         {
             CardDownloadPresentation presentation =
                 CardDownloadPresentation.FromProgress(
@@ -52,9 +52,9 @@ namespace FYP.CardContent.Tests.PlayMode
                     speedBytesPerSecond: 0);
 
             Assert.That(presentation.StatusText,
-                Is.EqualTo("正在下载卡图资源…"));
+                Is.EqualTo("Downloading card image resources..."));
             Assert.That(presentation.BundleText,
-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
+                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
             Assert.That(presentation.BytesText,
                 Is.EqualTo("0 B / 2.00 MiB"));
             Assert.That(presentation.SpeedText, Is.EqualTo("0.00 MiB/s"));
@@ -83,14 +83,14 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [TestCase(CardContentState.AwaitingMobileConsent,
-            "检测到移动网络，确认后开始下载。", true, false, true)]
+            "Mobile data detected. Confirm to start downloading.", true, false, true)]
         [TestCase(CardContentState.InsufficientSpace,
-            "存储空间不足，无法下载卡图内容。", false, true, true)]
+            "Not enough storage space to download card content.", false, true, true)]
         [TestCase(CardContentState.RetryableFailure,
-            "卡图更新失败，请重试。", false, true, true)]
+            "Card content update failed. Please retry.", false, true, true)]
         [TestCase(CardContentState.FatalFirstInstallFailure,
-            "首次安装必须完成卡图下载，请重试。", false, true, true)]
-        public void BlockingProgressMapsChineseStatusAndButtonVisibility(
+            "The first installation requires card content. Please retry.", false, true, true)]
+        public void BlockingProgressMapsEnglishStatusAndButtonVisibility(
             CardContentState state, string status, bool consent, bool retry,
             bool exit)
         {
@@ -114,7 +114,7 @@ namespace FYP.CardContent.Tests.PlayMode
                     errorMessage: "offline"));
 
             Assert.That(presentation.StatusText,
-                Is.EqualTo("更新失败，继续使用已安装的卡图版本。"));
+                Is.EqualTo("Update failed. Using the installed card content."));
             Assert.That(presentation.ShowMobileConsent, Is.False);
             Assert.That(presentation.ShowRetry, Is.False);
             Assert.That(presentation.ShowExit, Is.False);
@@ -137,9 +137,9 @@ namespace FYP.CardContent.Tests.PlayMode
                 currentBundleName: "cards-ua44bt.bundle"));
 
             Assert.That(fixture.Status.text,
-                Is.EqualTo("正在下载卡图资源…"));
+                Is.EqualTo("Downloading card image resources..."));
             Assert.That(fixture.Bundle.text,
-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
+                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
             Assert.That(fixture.Bytes.text,
                 Is.EqualTo("2.00 MiB / 4.00 MiB"));
             Assert.That(fixture.Speed.text, Is.EqualTo("2.00 MiB/s"));
@@ -149,7 +149,7 @@ namespace FYP.CardContent.Tests.PlayMode
             fixture.Bootstrapper.ProgressChanged.Invoke(new CardContentProgress(
                 CardContentState.RetryableFailure));
             Assert.That(fixture.Status.text,
-                Is.EqualTo("正在下载卡图资源…"));
+                Is.EqualTo("Downloading card image resources..."));
 
             fixture.View.gameObject.SetActive(true);
             now = 12;

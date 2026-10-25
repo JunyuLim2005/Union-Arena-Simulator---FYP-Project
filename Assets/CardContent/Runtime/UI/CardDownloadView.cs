@@ -224,7 +224,7 @@ namespace FYP.CardContent
                 progress.State == CardContentState.ReadyWithOldVersion;
             string bundle = downloading &&
                 !string.IsNullOrWhiteSpace(progress.CurrentBundleName)
-                    ? "当前资源包：" + progress.CurrentBundleName
+                    ? "Current bundle: " + progress.CurrentBundleName
                     : string.Empty;
             long downloaded = Math.Max(0, progress.DownloadedBytes);
             long total = Math.Max(0, progress.TotalBytes);
@@ -252,7 +252,7 @@ namespace FYP.CardContent
             }
 
             return new CardDownloadPresentation(
-                presentation.StatusText + "\n详细信息：" +
+                presentation.StatusText + "\nDetails: " +
                 result.ErrorMessage.Trim(),
                 presentation.BundleText,
                 presentation.BytesText,
@@ -275,23 +275,23 @@ namespace FYP.CardContent
             switch (state)
             {
                 case CardContentState.Checking:
-                    return "正在检查卡图内容…";
+                    return "Checking card image resources...";
                 case CardContentState.AwaitingMobileConsent:
-                    return "检测到移动网络，确认后开始下载。";
+                    return "Mobile data detected. Confirm to start downloading.";
                 case CardContentState.InsufficientSpace:
-                    return "存储空间不足，无法下载卡图内容。";
+                    return "Not enough storage space to download card content.";
                 case CardContentState.Downloading:
-                    return "正在下载卡图资源…";
+                    return "Downloading card image resources...";
                 case CardContentState.Validating:
-                    return "正在验证卡图内容…";
+                    return "Validating card image resources...";
                 case CardContentState.Ready:
-                    return "卡图内容已准备完成。";
+                    return "Card content is ready.";
                 case CardContentState.ReadyWithOldVersion:
-                    return "更新失败，继续使用已安装的卡图版本。";
+                    return "Update failed. Using the installed card content.";
                 case CardContentState.RetryableFailure:
-                    return "卡图更新失败，请重试。";
+                    return "Card content update failed. Please retry.";
                 case CardContentState.FatalFirstInstallFailure:
-                    return "首次安装必须完成卡图下载，请重试。";
+                    return "The first installation requires card content. Please retry.";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(state), state,
                         "Unknown card-content state.");

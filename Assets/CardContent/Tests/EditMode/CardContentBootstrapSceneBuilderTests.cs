@@ -3,6 +3,10 @@ using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace FYP.CardContent.Tests.EditMode
 {
@@ -44,20 +48,30 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void CardContentChineseUiTextIsCoveredByTheConfiguredFont()
+        public void BuiltBootstrapSceneUsesEnglishUiCopy()
         {
-            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
-                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
+            FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
+            Scene scene = EditorSceneManager.OpenScene(
+                FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.ScenePath,
+                OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            string[] copy = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<TMP_Text>(true))
+                .Select(text => text.text)
+                .Concat(roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Text>(true))
+                    .Select(text => text.text))
+                .ToArray();
 
-            Assert.That(font, Is.Not.Null);
-            Assert.That(font.atlasPopulationMode,
-                Is.EqualTo(AtlasPopulationMode.Dynamic));
-            Assert.That(font.sourceFontFile, Is.Not.Null);
-            const string text =
-                "卡图内容准备正在检查检测到移动网络确认后开始下载是否继续重试退出当前资源包验证已就绪更新失败使用安装的版本存储空间不足无法首次必须完成";
-            foreach (char character in text.Distinct())
-                Assert.That(font.sourceFontFile.HasCharacter(character),
-                    Is.True, "Missing glyph: " + character);
+            Assert.That(copy, Does.Contain("Checking card image resources..."));
+            Assert.That(copy, Does.Contain("Confirm download"));
+            Assert.That(copy, Does.Contain("Retry"));
+            Assert.That(copy, Does.Contain("Exit"));
+            foreach (string value in copy.Where(value =>
+                         !string.IsNullOrWhiteSpace(value)))
+                Assert.That(value, Does.Not.Match(
+                    "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
+                    value);
         }
 
         [Test]

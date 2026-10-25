@@ -1,241 +1,150 @@
-### Task 2: Add the Focused Audio Controller and Cue-Start Hook
+### Task 2: 在线路协议与输入适配器中携带目标阶段
 
 **Files:**
-- Create: `Assets/Script/Network/Presentation/UABattleAudioController.cs`
-- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
-- Create: `Assets/Tests/PlayMode/UABattleAudioTests.cs`
+- Modify: `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs:68-78,1293-1380`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:2510-2570`
+- Modify: `Assets/Script/Network/Transport/NetworkDtos.cs:6-28,56-105`
+- Modify: `Assets/Script/Network/Transport/NetworkDtoMapper.cs:143-250,272-344,360-419`
+- Modify: `Assets/Script/Network/Presentation/UAInputCommandAdapter.cs:31-45,145-156`
 
 **Interfaces:**
-- Consumes: `UACombatAnimationCue` and `UACombatAnimationCueType` from `UACombatAnimationController.cs`.
-- Produces: `UABattleAudioController.PlayCue(UACombatAnimationCue)`, `PlayCard()`, and `ResetPresentation()`; `UACombatAnimationController.Enqueue(..., Action<UACombatAnimationCue> onCueStarted = null)`.
+- Consumes: Task 1 的 `SelectPhaseCommand` 与 `UAPhase`。
+- Produces: append-only wire value `MatchCommandWireType.SelectPhase = 23`、payload 字段 `TargetPhase`、`UAInputCommandAdapter.CurrentSnapshot`、`RequestSelectPhase(UAPhase)`。
 
-- [ ] **Step 1: Write failing controller lifecycle and cue mapping tests**
+- [ ] **Step 1: 写 wire round-trip 与单命令输入测试**
 
-Create `UABattleAudioTests.cs` with tests that create three in-memory clips and configure the controller:
+在 `NetworkDtoRoundTripTests.BeginBlockSelectionUsesAppendOnlyWireValueAndRoundTrips` 后增加：
 
 ```csharp
-using System.Collections;
-using FYP.UA.MatchCore;
-using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.TestTools;
-
-namespace FYP.UA.Networking.Tests
+[Test]
+public void SelectPhaseUsesAppendOnlyWireValueAndPreservesTarget()
 {
-    public sealed class UABattleAudioTests
-    {
-        [UnityTest]
-        public IEnumerator ControllerUsesSeparateLoopingBgmAndSfxSources()
-        {
-            var root = new GameObject("battle-audio");
-            root.SetActive(false);
-            var controller = root.AddComponent<UABattleAudioController>();
-            AudioClip bgm = AudioClip.Create("bgm", 4410, 1, 44100, false);
-            AudioClip draw = AudioClip.Create("draw", 4410, 1, 44100, false);
-            AudioClip play = AudioClip.Create("play", 4410, 1, 44100, false);
-            controller.ConfigureForTests(bgm, draw, play);
-            root.SetActive(true);
-            yield return null;
+    Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+        Is.EqualTo(22));
+    Assert.That((int)MatchCommandWireType.SelectPhase,
+        Is.EqualTo(23));
 
-            Assert.That(controller.BgmSource, Is.Not.SameAs(controller.SfxSource));
-            Assert.That(controller.BgmSource.clip, Is.SameAs(bgm));
-            Assert.That(controller.BgmSource.loop, Is.True);
-            Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
-            Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
-            Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
-            Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
+    var original = new MatchCommandEnvelope(
+        "match", "select-main", 7,
+        new SelectPhaseCommand(UAPhase.Main));
 
-            Object.Destroy(root);
-            Object.Destroy(bgm);
-            Object.Destroy(draw);
-            Object.Destroy(play);
-        }
-
-        [Test]
-        public void DrawAndEntryCuesMapToTheSelectedSounds()
-        {
-            var root = new GameObject("battle-audio");
-            root.SetActive(false);
-            var controller = root.AddComponent<UABattleAudioController>();
-            AudioClip bgm = AudioClip.Create("bgm", 32, 1, 8000, false);
-            AudioClip draw = AudioClip.Create("draw", 32, 1, 8000, false);
-            AudioClip play = AudioClip.Create("play", 32, 1, 8000, false);
-            controller.ConfigureForTests(bgm, draw, play);
-
-            controller.PlayCue(new UACombatAnimationCue(
-                UACombatAnimationCueType.Draw, new PlayerId(0),
-                new PlayerId(1), new[] { "back:draw" }));
-            controller.PlayCue(new UACombatAnimationCue(
-                UACombatAnimationCueType.Entry, new PlayerId(0),
-                new PlayerId(1), new[] { "instance:entry" }));
-            controller.PlayCue(new UACombatAnimationCue(
-                UACombatAnimationCueType.Attack, new PlayerId(0),
-                new PlayerId(1), new[] { "instance:attack" }));
-
-            Assert.That(controller.DrawPlayCount, Is.EqualTo(1));
-            Assert.That(controller.CardPlayCount, Is.EqualTo(1));
-            Object.DestroyImmediate(root);
-            Object.DestroyImmediate(bgm);
-            Object.DestroyImmediate(draw);
-            Object.DestroyImmediate(play);
-        }
-    }
+    Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+        NetworkDtoMapper.SerializeCommand(original),
+        out MatchCommandEnvelope decoded), Is.True);
+    Assert.That(((SelectPhaseCommand)decoded.Command).TargetPhase,
+        Is.EqualTo(UAPhase.Main));
 }
 ```
 
-- [ ] **Step 2: Add a failing cue-start ordering test**
-
-Add a Unity test using a Draw cue and a missing visual so the fallback still runs. Enqueue it with both callbacks and assert immediately that the first recorded item is `start:Draw`; after the controller finishes, assert the second is `complete:Draw`.
+把 `new SelectPhaseCommand(UAPhase.Attack)` 加入 `SupportedCommands()`，并在 `CommandFields` 加入：
 
 ```csharp
-var calls = new List<string>();
-controller.Enqueue(prepared,
-    onCueCompleted: cue => calls.Add("complete:" + cue.Type),
-    onCueStarted: cue => calls.Add("start:" + cue.Type));
-yield return null;
-Assert.That(calls.First(), Is.EqualTo("start:Draw"));
-while (controller.IsPlaying)
-    yield return null;
-Assert.That(calls, Is.EqualTo(new[] { "start:Draw", "complete:Draw" }));
+case SelectPhaseCommand item:
+    return new[] { "targetPhase:" + item.TargetPhase };
 ```
 
-- [ ] **Step 3: Run the targeted PlayMode tests and verify red**
+在 `UABattlePresenterTests` 现有输入适配器测试旁增加：
+
+```csharp
+[Test]
+public void InputAdapterSendsOneSelectPhaseCommandWithTarget()
+{
+    UAInputCommandAdapter adapter = Track(
+        new GameObject("select-phase-adapter"))
+        .AddComponent<UAInputCommandAdapter>();
+    var commands = new List<MatchCommand>();
+    adapter.Configure(commands.Add, 0);
+
+    adapter.RequestSelectPhase(UAPhase.Attack);
+
+    Assert.That(commands, Has.Count.EqualTo(1));
+    Assert.That(commands[0], Is.TypeOf<SelectPhaseCommand>());
+    Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase,
+        Is.EqualTo(UAPhase.Attack));
+}
+```
+
+- [ ] **Step 2: 运行 Networking PlayMode 测试并确认 RED**
+
+Run:
 
 ```powershell
 & '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
-Expected: compilation fails because `UABattleAudioController`, `ConfigureForTests`, and `onCueStarted` do not exist.
+Expected: exit 非 0；失败指出 wire 枚举、payload 映射与 `RequestSelectPhase` 尚不存在。
 
-- [ ] **Step 4: Implement the minimal audio controller**
+- [ ] **Step 3: 追加 wire 类型、字段与严格校验**
 
-Create `UABattleAudioController.cs` with this complete implementation:
+在 `MatchCommandWireType` 末尾追加：
 
 ```csharp
-using UnityEngine;
-
-[DisallowMultipleComponent]
-public sealed class UABattleAudioController : MonoBehaviour
-{
-    [SerializeField] private AudioClip battleMusic;
-    [SerializeField] private AudioClip drawCardSound;
-    [SerializeField] private AudioClip playCardSound;
-    [SerializeField, Range(0f, 1f)] private float bgmVolume = 0.25f;
-    [SerializeField, Range(0f, 1f)] private float sfxVolume = 0.8f;
-    [SerializeField, HideInInspector] private AudioSource bgmSource;
-    [SerializeField, HideInInspector] private AudioSource sfxSource;
-
-internal AudioSource BgmSource => bgmSource;
-internal AudioSource SfxSource => sfxSource;
-internal int DrawPlayCount { get; private set; }
-internal int CardPlayCount { get; private set; }
-
-    private void Awake() => EnsureSources();
-
-    private void OnEnable()
-    {
-        EnsureSources();
-        StartBattleMusic();
-    }
-
-    private void OnDisable()
-    {
-        bgmSource?.Stop();
-        sfxSource?.Stop();
-    }
-
-internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
-{
-    battleMusic = music;
-    drawCardSound = draw;
-    playCardSound = play;
-    EnsureSources();
-}
-
-internal void PlayCue(UACombatAnimationCue cue)
-{
-    if (cue?.Type == UACombatAnimationCueType.Draw)
-        PlayDraw();
-    else if (cue?.Type == UACombatAnimationCueType.Entry)
-        PlayCard();
-}
-
-internal void PlayDraw()
-{
-    EnsureSources();
-    if (drawCardSound == null)
-        return;
-    DrawPlayCount++;
-    sfxSource.PlayOneShot(drawCardSound);
-}
-
-internal void PlayCard()
-{
-    EnsureSources();
-    if (playCardSound == null)
-        return;
-    CardPlayCount++;
-    sfxSource.PlayOneShot(playCardSound);
-}
-
-internal void ResetPresentation()
-{
-    DrawPlayCount = 0;
-    CardPlayCount = 0;
-}
-
-    private void EnsureSources()
-    {
-        bgmSource ??= gameObject.AddComponent<AudioSource>();
-        sfxSource ??= gameObject.AddComponent<AudioSource>();
-        bgmSource.playOnAwake = false;
-        bgmSource.loop = true;
-        bgmSource.spatialBlend = 0f;
-        bgmSource.volume = bgmVolume;
-        sfxSource.playOnAwake = false;
-        sfxSource.loop = false;
-        sfxSource.spatialBlend = 0f;
-        sfxSource.volume = sfxVolume;
-    }
-
-    private void StartBattleMusic()
-    {
-        if (battleMusic == null || bgmSource.isPlaying &&
-            bgmSource.clip == battleMusic)
-            return;
-        bgmSource.clip = battleMusic;
-        bgmSource.Play();
-    }
-}
+SelectPhase = 23
 ```
 
-- [ ] **Step 5: Implement cue-start notification without changing old callers**
-
-Add `CueStarted` to `UACombatPreparedSequence`, clear it in both `TakeCompletion()` and `TakeCancellation()`, append the optional parameter to `Enqueue`, assign it, and invoke it immediately before the cue type switch:
+在 `MatchCommandPayloadDto` 末尾追加，不改变既有 JSON order：
 
 ```csharp
-internal void Enqueue(UACombatPreparedSequence sequence,
-    Action onCompleted = null, Action onCancelled = null,
-    Action<UACombatAnimationCue> onCueCompleted = null,
-    Action<UACombatAnimationCue> onCueStarted = null)
+[JsonProperty("targetPhase", Order = 16,
+    NullValueHandling = NullValueHandling.Ignore)]
+public int? TargetPhase;
+```
+
+在 `NetworkDtoMapper` 的三个 command switch 中分别加入：
+
+```csharp
+case SelectPhaseCommand command:
+    type = MatchCommandWireType.SelectPhase;
+    payload.TargetPhase = (int)command.TargetPhase;
+    break;
 ```
 
 ```csharp
-current.CueStarted?.Invoke(cue.Cue);
+case MatchCommandWireType.SelectPhase:
+    return new SelectPhaseCommand((UAPhase)payload.TargetPhase.Value);
 ```
 
-Do not change the existing switch cases or animation coroutines; the new invocation is the only addition inside the per-cue loop before the switch.
+```csharp
+case MatchCommandWireType.SelectPhase:
+    return ValidEnum<UAPhase>(payload.TargetPhase) &&
+        payload.TargetPhase.Value != (int)UAPhase.Start &&
+        payload.TargetPhase.Value != (int)UAPhase.Draw;
+```
 
-- [ ] **Step 6: Run PlayMode tests and verify green**
+- [ ] **Step 4: 暴露只读快照并添加目标阶段输入方法**
 
-Run the command from Step 3. Expected: all `FYP.UA.Networking.Tests` pass, including the new controller and cue-order tests.
+在 `UAInputCommandAdapter` 添加：
 
-- [ ] **Step 7: Commit the controller and cue hook**
+```csharp
+public PlayerSnapshot CurrentSnapshot => currentSnapshot;
+
+public void RequestSelectPhase(UAPhase targetPhase) =>
+    Emit(new SelectPhaseCommand(targetPhase));
+```
+
+保留现有 `RequestAdvancePhase()`，不迁移 `UAInMemoryMatchHost` 等旧调用方。
+
+- [ ] **Step 5: 运行 Networking PlayMode 测试并确认 GREEN**
+
+Run:
 
 ```powershell
-git add -- 'Assets/Script/Network/Presentation/UABattleAudioController.cs' 'Assets/Script/Network/Presentation/UACombatAnimationController.cs' 'Assets/Tests/PlayMode/UABattleAudioTests.cs'
-git commit -m "feat: add UA battle audio controller"
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
+
+Expected: exit 0；新命令逐字段 round-trip、append-only wire 值与单命令输入测试通过。
+
+- [ ] **Step 6: 检查并提交线路与输入层**
+
+Run:
+
+```powershell
+git diff --check -- 'Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Script/Network/Transport/NetworkDtos.cs' 'Assets/Script/Network/Transport/NetworkDtoMapper.cs' 'Assets/Script/Network/Presentation/UAInputCommandAdapter.cs'
+git add -- 'Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Script/Network/Transport/NetworkDtos.cs' 'Assets/Script/Network/Transport/NetworkDtoMapper.cs' 'Assets/Script/Network/Presentation/UAInputCommandAdapter.cs'
+git commit -m "feat: transport selected match phase"
+```
+
+Expected: `git diff --check` 无输出；提交只包含上述五个文件。
 
 ---
 

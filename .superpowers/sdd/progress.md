@@ -199,3 +199,12 @@ Task 7: complete (commits 42b49fe1..f2f53e4c, operator docs and committed self-c
 Final review fixes: complete (commit 50f12df5, first-HTTP-200 interruption now resumes from retained prefix; schema2 catalogs selected only from the current build FileRegistry; public-verification docs corrected; EditMode 350/350; PlayMode backend 15/15 with only two unchanged CardDownloadView failures; final re-review Ready to merge with 0 Critical/0 Important/0 Minor)
 Final verification: controller rerun on 50f12df5; Python UAData 111/111 GREEN after creating ignored Unity Temp directory; fake PowerShell publisher GREEN; EditMode 350/350 GREEN; PlayMode backend 15/15 GREEN and full suite 45 passed/2 unchanged CardDownloadView failures/3 opt-in skips; committed range diff-check clean; final task-owned paths and index clean. Real crawl/build/publication intentionally not run.
 
+Plan: docs/superpowers/plans/2026-10-24-selectable-phase-menu.md
+Mode: in-place on codex/public-network, explicitly selected subagent-driven development
+Baseline: ca3ee6fb; preserve all pre-existing unrelated Plastic, VS Code, scene, font, solution, and test-result changes
+Task 1: complete (commit ca3ee6fb..15330506, MatchCore 564/564 GREEN, review clean)
+Task 2: complete (commit 15330506..165fbd4a, Networking PlayMode 898/898 GREEN, review clean)
+Task 3: complete (commit 165fbd4a..a45a93af, Networking PlayMode 907/907 GREEN, BuildTwiceAndValidate exit 0, Battle scene SHA256 preserved, review approved; Minor pending-attack-end UI branch coverage deferred to final review)
+Task 4: complete with documented workspace limitations (commits a45a93af..cbb52cfe, strict command coverage fixed and reviewed; selectable-menu recovery/new-match/disable lifecycle fixed against production hierarchy and Unity fake-null teardown; focused 16/16 + Networking 917/917 GREEN; full EditMode 1032/1034 with only two protected Battle-scene geometry comparison failures; real builder exit 0; Battle scene SHA256 preserved; seven live dual-player acceptance checks unexecuted)
+Final review: approved at cbb52cfe, 0 Critical/0 Important/0 Minor; Ready to merge from code-review perspective. Do not claim fully green release acceptance until protected-scene EditMode discrepancies and live dual-player UI checks are resolved or explicitly accepted.
+

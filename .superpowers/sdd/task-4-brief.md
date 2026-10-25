@@ -1,43 +1,54 @@
-### Task 4: Final Verification and Asset Audit
+### Task 4: 完整回归与交付检查
 
 **Files:**
-- Verify only; modify implementation/test files only when a failing check identifies a concrete defect.
+- Verify only: all files changed in Tasks 1-3
 
 **Interfaces:**
-- Consumes: all deliverables from Tasks 1–3.
-- Produces: evidence that audio assets, scene wiring, presentation behavior, and existing match behavior pass together.
+- Consumes: Tasks 1-3 的完整目标阶段路径。
+- Produces: 可重复的验证证据；本任务不新增生产接口。
 
-- [ ] **Step 1: Run whitespace and repository-scope checks**
+- [ ] **Step 1: 运行完整 EditMode 回归**
 
-```powershell
-git diff --check
-git status --short
-```
-
-Expected: no whitespace errors; only battle-audio work plus the user's pre-existing unrelated changes appear.
-
-- [ ] **Step 2: Run the full relevant automated suites**
+Run:
 
 ```powershell
 & '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: exit 0，0 项失败；既有单步阶段、卡牌效果、回合交接与 invariant 测试全部通过。
+
+- [ ] **Step 2: 运行完整 Networking PlayMode 回归**
+
+Run:
+
+```powershell
 & '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
 ```
 
-Expected: both commands report zero failed tests.
+Expected: exit 0，0 项失败；wire、协调器、展示层与生命周期测试全部通过。
 
-- [ ] **Step 3: Run the build verifier**
+- [ ] **Step 3: 验证提交范围与工作区保护**
+
+Run:
 
 ```powershell
-& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkBuildVerifier.Verify'
+git diff --check HEAD~3..HEAD
+git show --stat --oneline HEAD~3..HEAD
+git status --short
 ```
 
-Expected: the verifier exits successfully and reports no missing scene or runtime references.
+Expected: 三个功能提交只包含计划列出的代码与测试；`Assets/Scenes/UA/UA Battle Zone.unity` 等用户原有修改仍在工作区、未被提交或覆盖；无新增未跟踪运行时资产。
 
-- [ ] **Step 4: Perform a short in-editor smoke check**
+- [ ] **Step 4: 手动验收交互**
 
-Open `Assets/Scenes/UA/UA Battle Zone.unity`, enter Play Mode, and confirm: one quiet looping BGM is audible; a normal draw makes one Draw sound; Character entry and Field/Event play each make one Play Card sound; changing or recovering a snapshot does not emit a burst of historical sounds; leaving Play Mode stops all audio.
+在 Unity 中打开现有 UA Battle Zone 并验证：
 
-- [ ] **Step 5: Commit only concrete verification fixes, if any**
+1. 默认只显示 `Select Phase`，横向栏不常驻。
+2. 点击后显示 `DRAW / MOVE / MAIN / BATTLE / END`。
+3. 完成额外抽牌选择后，从 Move 状态点 `MAIN`，只点击一次即进入 Main。
+4. 从 Main 点 `BATTLE` 直接进入 Attack，不出现确认框。
+5. 点 `END` 时出现确认；No 不提交，Yes 完成本回合或停在必要的手牌上限选择。
+6. 对手回合、待处理决定、效果与攻击结算期间不能选择后续阶段。
+7. 点击菜单外、禁用界面、恢复连接或开始新比赛后，旧菜单与旧确认回调均失效。
 
-If verification required a fix, stage only the affected battle-audio files and commit with a message naming that fix. If every check passed without changes, do not create an empty commit.
-
+Expected: 七项全部符合规格，控制台无异常或缺失引用。

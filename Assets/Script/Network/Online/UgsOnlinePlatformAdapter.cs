@@ -14,7 +14,7 @@ namespace FYP.UA.Networking
     public sealed class UgsOnlinePlatformAdapter : IUAOnlinePlatform
     {
         private const string SessionType = "ua-online-v1";
-        private const string Region = "自动（QoS）";
+        private const string Region = "Automatic (QoS)";
         private const string WaitingStatus = "WaitingForPlayer";
 
         private ISession activeSession;
@@ -225,7 +225,7 @@ namespace FYP.UA.Networking
                     UAOnlineErrorCode.ConnectionFailed);
                 throw translated.Code == UAOnlineErrorCode.RoomClosed
                     ? new UAOnlineException(UAOnlineErrorCode.HostLeft,
-                        "房主已断线，对局已结束", translated)
+                        "The host disconnected. The match has ended.", translated)
                     : translated;
             }
         }
@@ -468,20 +468,20 @@ namespace FYP.UA.Networking
         {
             switch (code)
             {
-                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
-                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
-                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
-                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
-                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
+                case UAOnlineErrorCode.InitializationFailed: return "Unable to initialize online services";
+                case UAOnlineErrorCode.SignInFailed: return "Anonymous sign-in failed";
+                case UAOnlineErrorCode.QueryFailed: return "Unable to retrieve the room list";
+                case UAOnlineErrorCode.RoomClosed: return "The room is closed";
+                case UAOnlineErrorCode.RoomFull: return "The room is full";
                 case UAOnlineErrorCode.IncompatibleVersion:
-                    return "游戏或卡牌资料版本不相容";
-                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
-                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
-                case UAOnlineErrorCode.Timeout: return "连接超时";
-                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
+                    return "Game or card data versions are incompatible";
+                case UAOnlineErrorCode.RelayFailed: return "Unable to create the Relay connection";
+                case UAOnlineErrorCode.ConnectionFailed: return "Unable to connect to the host";
+                case UAOnlineErrorCode.Timeout: return "Connection timed out";
+                case UAOnlineErrorCode.HostLeft: return "The host disconnected. The match has ended.";
                 case UAOnlineErrorCode.ServiceUnavailable:
-                    return "线上服务暂时不可用";
-                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
+                    return "Online services are temporarily unavailable";
+                case UAOnlineErrorCode.InvalidInput: return "The name or deck is invalid";
                 default: throw new ArgumentOutOfRangeException(nameof(code));
             }
         }

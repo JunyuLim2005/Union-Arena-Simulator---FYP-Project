@@ -64,7 +64,7 @@ namespace FYP.UA.EditorTests
                 FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
                 Text rebuilt = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
-                Assert.That(rebuilt.text, Is.EqualTo("线上大厅"));
+                Assert.That(rebuilt.text, Is.EqualTo("Online lobby"));
                 Assert.That(rebuilt.rectTransform.anchoredPosition, Is.EqualTo(new Vector2(0f, 420f)));
             }
             finally
@@ -72,7 +72,7 @@ namespace FYP.UA.EditorTests
                 // Keep the authored scene intact even during the expected RED run.
                 Text restored = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
-                restored.text = "线上大厅";
+                restored.text = "Online lobby";
                 restored.rectTransform.anchoredPosition = new Vector2(0f, 420f);
                 EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), OnlineScenePath);
                 FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();

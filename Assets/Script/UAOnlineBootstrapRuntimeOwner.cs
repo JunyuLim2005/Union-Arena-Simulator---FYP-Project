@@ -96,7 +96,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
                 onlineSession.ErrorRaised += HandleOnlineError;
                 SceneManager.sceneLoaded += HandleSceneLoaded;
             }
-            generatedDisplayName ??= "玩家-" +
+            generatedDisplayName ??= "Player-" +
                 UnityEngine.Random.Range(1000, 10000);
             if (lobbyUI != null)
                 lobbyUI.Bind(Session, AvailableDeckNames, SelectDeck);
@@ -109,9 +109,9 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             {
                 lobbyUI.RenderState(UAOnlineSessionState.Uninitialized);
                 lobbyUI.RenderError(UAOnlineErrorCode.InitializationFailed,
-                    "无法初始化线上服务");
+                    "Unable to initialize online services");
             }
-            StatusChanged?.Invoke("无法初始化线上服务");
+            StatusChanged?.Invoke("Unable to initialize online services");
         }
     }
 
@@ -141,10 +141,10 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
     public DeckSelectionResult SelectDeck(string deckName)
     {
         if (onlineSession?.State != UAOnlineSessionState.Browsing)
-            return DeckSelectionResult.Invalid("请先返回房间列表");
+            return DeckSelectionResult.Invalid("Return to the room list first");
         if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
             out _))
-            return DeckSelectionResult.Invalid("无法读取牌组");
+            return DeckSelectionResult.Invalid("Unable to read the deck");
         try
         {
             if (!EvaRedDeckLoader.TryLoad(data.CardIds, cardDatabase,
@@ -154,13 +154,13 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
                     ValidationStatus(validation));
             selectedDeck = deck;
             return DeckSelectionResult.Valid(
-                $"牌组有效 — {deck.CardIds.Count} 张卡", deckName);
+                $"Deck valid — {deck.CardIds.Count} cards", deckName);
         }
         catch (Exception error)
         {
             LogSafeFailure("Saved deck validation failed", error,
                 LogType.Warning);
-            return DeckSelectionResult.Invalid("无法验证牌组");
+            return DeckSelectionResult.Invalid("Unable to validate the deck");
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         catch (Exception error)
         {
             LogSafeFailure("UA online battle cleanup failed", error, LogType.Warning);
-            StatusChanged?.Invoke("离开房间超时或失败，正在重试");
+            StatusChanged?.Invoke("Leaving the room timed out or failed. Retrying.");
         }
     }
 
@@ -232,10 +232,10 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         if (validation?.RestrictionViolations.Count > 0)
         {
             var violation = validation.RestrictionViolations[0];
-            return $"牌组无效 — {violation.CardNumber} 最多可放 " +
-                $"{violation.MaxCopies} 张";
+            return $"Deck invalid — {violation.CardNumber} allows at most " +
+                $"{violation.MaxCopies} copies";
         }
-        return "牌组不符合规则";
+        return "The deck does not meet the rules";
     }
 
     private void HandleOnlineError(UAOnlineErrorCode _, string message) =>
@@ -271,7 +271,7 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
             .FindFirstObjectByType<UAInMemoryMatchHost>();
         if (presenter == null || adapter == null || effect == null)
         {
-            StatusChanged?.Invoke("战斗场景网络组件不完整，对局已结束");
+            StatusChanged?.Invoke("Battle scene networking is incomplete. The match has ended.");
             return;
         }
         battleBinding = new UANetworkBattleBinding(room.Coordinator,

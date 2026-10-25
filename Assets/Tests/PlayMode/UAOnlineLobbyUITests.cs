@@ -41,13 +41,13 @@ namespace FYP.UA.Networking.Tests
             UAOnlineSession session = CreateSession(platform);
             ui.Bind(session, Array.Empty<string>(), _ =>
                 throw new AssertionException("空牌组不能尝试选择"));
-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
             Task initializing = session.InitializeAsync("Player");
-            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("Connecting to online services"));
             platform.InitializationGate.SetResult(true);
             yield return Wait(initializing);
             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Browsing));
-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
             Assert.That(ui.CreateButton.interactable, Is.False);
             Assert.That(ui.DeckDropdown.interactable, Is.False);
             Assert.That(ui.RefreshButton.interactable, Is.True);
@@ -67,16 +67,16 @@ namespace FYP.UA.Networking.Tests
             platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
             yield return Until(() => initializing.IsCompleted);
             Assert.That(initializing.Exception.GetBaseException(), Is.TypeOf<UAOnlineException>());
-            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to initialize online services"));
             Assert.That(ui.RefreshButton.interactable, Is.True);
             platform.PauseInitialization = false;
             ui.RefreshButton.onClick.Invoke();
             yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
                 ui.RefreshButton.interactable);
-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
             Assert.That(ui.CreateButton.interactable, Is.False);
             Assert.That(ui.DeckDropdown.interactable, Is.False);
-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Refresh"));
         }
 
         [UnityTest]
@@ -89,38 +89,38 @@ namespace FYP.UA.Networking.Tests
             owner.GetType().GetMethod("Start", BindingFlags.Instance |
                 BindingFlags.NonPublic).Invoke(owner, null);
             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Initializing));
-            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("Connecting to online services"));
             Assert.That(ui.RefreshButton.interactable, Is.False);
             LogAssert.Expect(LogType.Error, "UA online bootstrap failed: UAOnlineException");
             platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
             yield return Until(() => session.State == UAOnlineSessionState.Uninitialized);
-            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to initialize online services"));
             Assert.That(ui.RefreshButton.interactable, Is.True);
-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("重试"));
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Retry"));
             platform.PauseInitialization = false;
             ui.RefreshButton.onClick.Invoke();
             yield return Until(() => session.State == UAOnlineSessionState.Browsing);
-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
+            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Refresh"));
             Assert.That(Field<InputField>(ui, "playerNameInput").text, Is.Not.Empty);
             Assert.That(Field<GameObject>(ui, "browsingPanel").activeSelf, Is.True);
         }
 
-        [TestCase("Host connected — waiting for opponent", "等待对手加入")]
-        [TestCase("Connecting to host", "正在连接房主")]
-        [TestCase("Opponent connected — validating deck", "正在验证对手牌组")]
-        [TestCase("Connected — waiting for host to validate deck", "等待房主验证牌组")]
-        [TestCase("Host ready — waiting for opponent", "已准备，等待对手")]
-        [TestCase("Ready — waiting for host", "已准备，等待房主")]
-        [TestCase("Opponent deck accepted", "对手牌组验证通过")]
-        [TestCase("Deck accepted — ready available", "牌组验证通过，可以准备")]
-        [TestCase("Client ready", "对手已准备")]
-        [TestCase("Both players ready — starting match", "双方已准备，正在开始对局")]
-        [TestCase("Host authorized match — waiting for scene synchronization", "等待战斗场景同步")]
-        [TestCase("Host scene failed to start — both players remain in room", "战斗场景加载失败，请重新准备")]
-        [TestCase("Client disconnected", "对手已断线")]
-        [TestCase("Host disconnected", "房主已断线")]
-        [TestCase("untrusted SDK details", "房间状态更新中")]
-        public async Task SharedRoomStatusIsDisplayedAsStableChinese(string source, string expected)
+        [TestCase("Host connected — waiting for opponent", "Waiting for opponent")]
+        [TestCase("Connecting to host", "Connecting to host")]
+        [TestCase("Opponent connected — validating deck", "Validating opponent deck")]
+        [TestCase("Connected — waiting for host to validate deck", "Waiting for host deck validation")]
+        [TestCase("Host ready — waiting for opponent", "Ready — waiting for opponent")]
+        [TestCase("Ready — waiting for host", "Ready — waiting for host")]
+        [TestCase("Opponent deck accepted", "Opponent deck accepted")]
+        [TestCase("Deck accepted — ready available", "Deck accepted — ready is available")]
+        [TestCase("Client ready", "Opponent is ready")]
+        [TestCase("Both players ready — starting match", "Both players are ready — starting match")]
+        [TestCase("Host authorized match — waiting for scene synchronization", "Waiting for battle scene synchronization")]
+        [TestCase("Host scene failed to start — both players remain in room", "Battle scene failed to load. Please ready up again.")]
+        [TestCase("Client disconnected", "Opponent disconnected")]
+        [TestCase("Host disconnected", "Host disconnected")]
+        [TestCase("untrusted SDK details", "Updating room status")]
+        public async Task SharedRoomStatusIsDisplayedAsStableEnglish(string source, string expected)
         {
             UAOnlineLobbyUI ui = CreateUi();
             var room = new FakeRoom();
@@ -141,7 +141,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(Text(row, "Room Name"), Is.EqualTo("Room"));
             Assert.That(Text(row, "Host Name"), Is.EqualTo("Host"));
             Assert.That(Text(row, "Players"), Is.EqualTo("1/2"));
-            Assert.That(Text(row, "Status"), Is.EqualTo("等待玩家"));
+            Assert.That(Text(row, "Status"), Is.EqualTo("Waiting for player"));
             Assert.That(Text(row, "Region"), Is.EqualTo("asia"));
             yield return null;
         }
@@ -155,10 +155,10 @@ namespace FYP.UA.Networking.Tests
             Assert.That(ui.RefreshButton.interactable, Is.False);
             Assert.That(ui.DeckDropdown.interactable, Is.False);
             Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
-            ui.RenderError(UAOnlineErrorCode.RoomFull, "房间已经满员");
+            ui.RenderError(UAOnlineErrorCode.RoomFull, "The room is full");
             ui.RenderState(UAOnlineSessionState.Browsing);
             Assert.That(ui.CreateButton.interactable, Is.True);
-            Assert.That(ui.StatusText.text, Is.EqualTo("房间已经满员"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("The room is full"));
             yield return null;
         }
 
@@ -231,16 +231,16 @@ namespace FYP.UA.Networking.Tests
                 UAOnlineErrorCode.QueryFailed, "SDK details"));
             yield return Until(() => ui.RefreshButton.interactable);
             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
-                Is.EqualTo("重试"));
-            Assert.That(ui.StatusText.text, Is.EqualTo("无法取得房间列表"));
+                Is.EqualTo("Retry"));
+            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to retrieve the room list"));
             platform.PauseQuery = false;
             ui.RefreshButton.onClick.Invoke();
             yield return Until(() => ui.RefreshButton.interactable);
             Assert.That(platform.QueryCalls, Is.EqualTo(2));
             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
-                Is.EqualTo("刷新"));
+                Is.EqualTo("Refresh"));
             Assert.That(ui.CreateButton.interactable, Is.True);
-            Assert.That(ui.StatusText.text, Is.Not.EqualTo("无法取得房间列表"));
+            Assert.That(ui.StatusText.text, Is.Not.EqualTo("Unable to retrieve the room list"));
         }
 
         [UnityTest]
@@ -296,7 +296,7 @@ namespace FYP.UA.Networking.Tests
                 UAOnlineErrorCode.ServiceUnavailable, "SDK details"));
             yield return Until(() => ui.RefreshButton.interactable);
             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
-                Is.EqualTo("重试"));
+                Is.EqualTo("Retry"));
         }
 
         [UnityTest]
@@ -325,7 +325,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(Field<TMP_Text>(ui, "roomNameText").text,
                 Is.EqualTo("New Room"));
             Assert.That(Field<TMP_Text>(ui, "regionText").text,
-                Is.EqualTo("自动（QoS）"));
+                Is.EqualTo("Automatic (QoS)"));
             Field<Button>(ui, "leaveButton").onClick.Invoke();
             yield return Until(() => session.State == UAOnlineSessionState.Browsing);
             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
@@ -360,10 +360,10 @@ namespace FYP.UA.Networking.Tests
             Assert.That(Field<TMP_Text>(ui, "playerNamesText").text,
                 Does.Contain("Host").And.Contain("Player"));
             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
-            room.Raise(UARoomPhase.ValidatingDecks, false, "验证牌组");
+            room.Raise(UARoomPhase.ValidatingDecks, false, "Validating decks");
             Assert.That(Field<TMP_Text>(ui, "readyStatusText").text,
-                Is.EqualTo("验证牌组"));
-            room.Raise(UARoomPhase.WaitingForReady, true, "等待 Ready");
+                Is.EqualTo("Validating decks"));
+            room.Raise(UARoomPhase.WaitingForReady, true, "Waiting for ready");
             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.True);
             Field<Button>(ui, "readyButton").onClick.Invoke();
             Assert.That(room.ReadyCalls, Is.EqualTo(1));
@@ -640,7 +640,7 @@ namespace FYP.UA.Networking.Tests
         {
             public bool IsConnected => true;
             public bool CanReady { get; private set; }
-            public string Status { get; private set; } = "等待玩家";
+            public string Status { get; private set; } = "Waiting for player";
             public UARoomPhase Phase { get; private set; } = UARoomPhase.WaitingForPlayer;
             public event Action<UARoomPhase> PhaseChanged;
             public event Action<string> StatusChanged;

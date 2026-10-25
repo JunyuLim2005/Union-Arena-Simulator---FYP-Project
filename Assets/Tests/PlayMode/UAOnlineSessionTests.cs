@@ -85,7 +85,7 @@ namespace FYP.UA.Networking.Tests
             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
                 () => online.JoinRoomAsync("room", ValidDeck()));
             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
-            Assert.That(error.Message, Is.EqualTo("无法连接房主"));
+            Assert.That(error.Message, Is.EqualTo("Unable to connect to the host"));
             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
             Assert.That(room.Disposed, Is.True);
             Assert.That(online.RoomSession, Is.Null);
@@ -187,7 +187,7 @@ namespace FYP.UA.Networking.Tests
             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
                 () => online.LeaveAsync());
             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
-            Assert.That(error.Message, Is.EqualTo("线上服务暂时不可用"));
+            Assert.That(error.Message, Is.EqualTo("Online services are temporarily unavailable"));
             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
             Assert.That(platform.HasActiveSession, Is.True);
             Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -224,11 +224,11 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(error?.Code,
                     Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
                 Assert.That(error?.Message,
-                    Is.EqualTo("线上服务暂时不可用"));
+                    Is.EqualTo("Online services are temporarily unavailable"));
                 Assert.That(observed, Is.EqualTo(new[]
                 {
                     (UAOnlineErrorCode.ServiceUnavailable,
-                        "线上服务暂时不可用")
+                        "Online services are temporarily unavailable")
                 }));
                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
                 Assert.That(platform.HasActiveSession, Is.True);
@@ -318,7 +318,7 @@ namespace FYP.UA.Networking.Tests
                 catch (UAOnlineException caught) { error = caught; }
                 Assert.That(error?.Code,
                     Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
-                Assert.That(error?.Message, Is.EqualTo("无法连接房主"));
+                Assert.That(error?.Message, Is.EqualTo("Unable to connect to the host"));
                 Assert.That(observed, Is.EqualTo(new[]
                 {
                     UAOnlineErrorCode.ServiceUnavailable,
@@ -586,7 +586,7 @@ namespace FYP.UA.Networking.Tests
             catch (UAOnlineException caught) { error = caught; }
             Assert.That(error, Is.Not.Null);
             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout));
-            Assert.That(error.Message, Is.EqualTo("连接超时"));
+            Assert.That(error.Message, Is.EqualTo("Connection timed out"));
             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
             });
@@ -821,7 +821,7 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(platform.LeaveCalls, Is.EqualTo(1));
                 Assert.That(bridge.Disposed, Is.True);
                 Assert.That(errors, Does.Contain((UAOnlineErrorCode.HostLeft,
-                    "房主已断线，对局已结束")));
+                    "The host disconnected. The match has ended.")));
             });
         }
 
@@ -996,19 +996,19 @@ namespace FYP.UA.Networking.Tests
             });
         }
 
-        [TestCase(UAOnlineErrorCode.InitializationFailed, "无法初始化线上服务")]
-        [TestCase(UAOnlineErrorCode.SignInFailed, "匿名登入失败")]
-        [TestCase(UAOnlineErrorCode.QueryFailed, "无法取得房间列表")]
-        [TestCase(UAOnlineErrorCode.RoomClosed, "房间已经关闭")]
-        [TestCase(UAOnlineErrorCode.RoomFull, "房间已经满员")]
-        [TestCase(UAOnlineErrorCode.IncompatibleVersion, "游戏或卡牌资料版本不相容")]
-        [TestCase(UAOnlineErrorCode.RelayFailed, "无法建立 Relay")]
-        [TestCase(UAOnlineErrorCode.ConnectionFailed, "无法连接房主")]
-        [TestCase(UAOnlineErrorCode.Timeout, "连接超时")]
-        [TestCase(UAOnlineErrorCode.HostLeft, "房主已断线，对局已结束")]
-        [TestCase(UAOnlineErrorCode.ServiceUnavailable, "线上服务暂时不可用")]
-        [TestCase(UAOnlineErrorCode.InvalidInput, "名称或牌组无效")]
-        public async Task PlatformErrorsRaiseStableChineseMessages(
+        [TestCase(UAOnlineErrorCode.InitializationFailed, "Unable to initialize online services")]
+        [TestCase(UAOnlineErrorCode.SignInFailed, "Anonymous sign-in failed")]
+        [TestCase(UAOnlineErrorCode.QueryFailed, "Unable to retrieve the room list")]
+        [TestCase(UAOnlineErrorCode.RoomClosed, "The room is closed")]
+        [TestCase(UAOnlineErrorCode.RoomFull, "The room is full")]
+        [TestCase(UAOnlineErrorCode.IncompatibleVersion, "Game or card data versions are incompatible")]
+        [TestCase(UAOnlineErrorCode.RelayFailed, "Unable to create the Relay connection")]
+        [TestCase(UAOnlineErrorCode.ConnectionFailed, "Unable to connect to the host")]
+        [TestCase(UAOnlineErrorCode.Timeout, "Connection timed out")]
+        [TestCase(UAOnlineErrorCode.HostLeft, "The host disconnected. The match has ended.")]
+        [TestCase(UAOnlineErrorCode.ServiceUnavailable, "Online services are temporarily unavailable")]
+        [TestCase(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid")]
+        public async Task PlatformErrorsRaiseStableEnglishMessages(
             UAOnlineErrorCode code, string expected)
         {
             var platform = new FakeOnlinePlatform();

@@ -56,7 +56,7 @@ namespace FYP.UA.Presentation
         {
             WireControls();
             if (rowTemplate != null) rowTemplate.SetActive(false);
-            SetRefreshLabel("刷新");
+            SetRefreshLabel("Refresh");
             RenderState(state);
         }
 
@@ -93,7 +93,7 @@ namespace FYP.UA.Presentation
             deckDropdown.SetValueWithoutNotify(0);
             deckIsValid = false;
             if (deckNames.Count > 0) OnDeckChanged(0);
-            else SetText(statusText, "没有已储存的牌组");
+            else SetText(statusText, "No saved decks");
             RenderRooms(session.Rooms);
             RenderPlayers(session.PlayerNames);
             RenderState(session.State);
@@ -132,7 +132,7 @@ namespace FYP.UA.Presentation
                 }
             if (emptyListText != null)
             {
-                emptyListText.text = "没有可加入的房间";
+                emptyListText.text = "No joinable rooms";
                 emptyListText.gameObject.SetActive(rows.Count == 0);
             }
             RefreshControls();
@@ -144,7 +144,7 @@ namespace FYP.UA.Presentation
                 state == UAOnlineSessionState.Browsing;
             this.state = state;
             if (state == UAOnlineSessionState.Initializing)
-                SetText(statusText, "正在连接线上服务");
+                SetText(statusText, "Connecting to online services");
             if (initialized && session != null)
             {
                 if (playerNameInput != null)
@@ -152,8 +152,8 @@ namespace FYP.UA.Presentation
                 if (deckDropdown != null && deckDropdown.options.Count > 0)
                     OnDeckChanged(deckDropdown.value);
                 else
-                    SetText(statusText, "没有已储存的牌组");
-                SetRefreshLabel("刷新");
+                    SetText(statusText, "No saved decks");
+                SetRefreshLabel("Refresh");
             }
             bool inRoom = state == UAOnlineSessionState.InRoom ||
                 state == UAOnlineSessionState.Reconnecting ||
@@ -169,7 +169,7 @@ namespace FYP.UA.Presentation
             SetText(statusText, message);
             if (code == UAOnlineErrorCode.QueryFailed ||
                 state == UAOnlineSessionState.Uninitialized)
-                SetRefreshLabel("重试");
+                SetRefreshLabel("Retry");
         }
 
         private void WireControls()
@@ -213,7 +213,7 @@ namespace FYP.UA.Presentation
             {
                 if (!TrySetPlayerName()) return Task.CompletedTask;
                 SetText(roomNameText, roomNameInput.text.Trim());
-                SetText(regionText, "自动（QoS）");
+                SetText(regionText, "Automatic (QoS)");
                 return session.CreateRoomAsync(roomNameInput.text, getSelectedDeck?.Invoke());
             });
         }
@@ -237,7 +237,7 @@ namespace FYP.UA.Presentation
         private bool TrySetPlayerName()
         {
             if (session.TrySetDisplayName(playerNameInput.text)) return true;
-            RenderError(UAOnlineErrorCode.InvalidInput, "名称或牌组无效");
+            RenderError(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid");
             return false;
         }
 
@@ -265,11 +265,11 @@ namespace FYP.UA.Presentation
                     try
                     {
                         await session.RefreshRoomsAsync();
-                        if (this != null) SetRefreshLabel("刷新");
+                        if (this != null) SetRefreshLabel("Refresh");
                     }
                     catch
                     {
-                        if (this != null) SetRefreshLabel("重试");
+                        if (this != null) SetRefreshLabel("Retry");
                         throw;
                     }
                 });
@@ -320,7 +320,7 @@ namespace FYP.UA.Presentation
             catch (Exception)
             {
                 if (this != null)
-                    RenderError(UAOnlineErrorCode.ServiceUnavailable, "线上服务暂时不可用");
+                    RenderError(UAOnlineErrorCode.ServiceUnavailable, "Online services are temporarily unavailable");
             }
             finally
             {
@@ -392,40 +392,40 @@ namespace FYP.UA.Presentation
             SetText(row.transform.Find(column).GetComponent<TMP_Text>(), value);
         private static string RoomStatus(UAOnlineRoomStatus value) => value switch
         {
-            UAOnlineRoomStatus.Creating => "建立中",
-            UAOnlineRoomStatus.WaitingForPlayer => "等待玩家",
-            UAOnlineRoomStatus.ValidatingDecks => "验证牌组",
-            UAOnlineRoomStatus.WaitingForReady => "等待 Ready",
-            UAOnlineRoomStatus.InMatch => "对局中",
-            _ => "关闭中"
+            UAOnlineRoomStatus.Creating => "Creating",
+            UAOnlineRoomStatus.WaitingForPlayer => "Waiting for player",
+            UAOnlineRoomStatus.ValidatingDecks => "Validating decks",
+            UAOnlineRoomStatus.WaitingForReady => "Waiting for ready",
+            UAOnlineRoomStatus.InMatch => "In match",
+            _ => "Closing"
         };
 
         private static string SharedRoomStatus(string value) => value switch
         {
-            "Not connected" => "尚未连接",
-            "Host connected" or "Host connected — waiting for opponent" => "等待对手加入",
-            "Connecting to host" => "正在连接房主",
-            "Opponent connected — validating deck" => "正在验证对手牌组",
-            "Connected — waiting for host to validate deck" => "等待房主验证牌组",
-            "Host ready — waiting for opponent" => "已准备，等待对手",
-            "Ready — waiting for host" => "已准备，等待房主",
-            "Opponent deck accepted" => "对手牌组验证通过",
-            "Deck accepted — ready available" => "牌组验证通过，可以准备",
-            "Client ready" => "对手已准备",
-            "Both players ready — starting match" => "双方已准备，正在开始对局",
-            "Host authorized match — waiting for scene synchronization" => "等待战斗场景同步",
-            "Host scene failed to start — both players remain in room" => "战斗场景加载失败，请重新准备",
-            "Client disconnected" => "对手已断线",
-            "Host disconnected" => "房主已断线",
-            "Client disconnected — waiting for reconnect" => "对手已断线，等待重连",
-            "Connection interrupted — reconnecting" => "连接中断，正在重连",
-            "Restoring match" => "正在恢复对局",
-            "Reconnected" => "已重新连接",
-            "Host disconnected — match ended" => "房主已断线，对局已结束",
-            "Reconnect timed out — match ended safely" => "重连超时，对局已结束",
-            "Host ended the match" => "房主已结束对局",
-            "验证牌组" or "等待 Ready" or "等待玩家" => value,
-            _ => "房间状态更新中"
+            "Not connected" => "Not connected",
+            "Host connected" or "Host connected — waiting for opponent" => "Waiting for opponent",
+            "Connecting to host" => "Connecting to host",
+            "Opponent connected — validating deck" => "Validating opponent deck",
+            "Connected — waiting for host to validate deck" => "Waiting for host deck validation",
+            "Host ready — waiting for opponent" => "Ready — waiting for opponent",
+            "Ready — waiting for host" => "Ready — waiting for host",
+            "Opponent deck accepted" => "Opponent deck accepted",
+            "Deck accepted — ready available" => "Deck accepted — ready is available",
+            "Client ready" => "Opponent is ready",
+            "Both players ready — starting match" => "Both players are ready — starting match",
+            "Host authorized match — waiting for scene synchronization" => "Waiting for battle scene synchronization",
+            "Host scene failed to start — both players remain in room" => "Battle scene failed to load. Please ready up again.",
+            "Client disconnected" => "Opponent disconnected",
+            "Host disconnected" => "Host disconnected",
+            "Client disconnected — waiting for reconnect" => "Opponent disconnected — waiting for reconnection",
+            "Connection interrupted — reconnecting" => "Connection interrupted — reconnecting",
+            "Restoring match" => "Restoring match",
+            "Reconnected" => "Reconnected",
+            "Host disconnected — match ended" => "Host disconnected — match ended",
+            "Reconnect timed out — match ended safely" => "Reconnection timed out — match ended safely",
+            "Host ended the match" => "Host ended the match",
+            "Validating decks" or "Waiting for ready" or "Waiting for player" => value,
+            _ => "Updating room status"
         };
 
         private void Unsubscribe()

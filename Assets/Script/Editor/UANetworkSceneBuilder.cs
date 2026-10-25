@@ -54,7 +54,7 @@ namespace FYP.UA.Editor
                 Vector2.zero, new Vector2(1920f, 1080f));
             Image lobby = CreatePanel(background.transform, "Lobby panel", Panel,
                 Vector2.zero, new Vector2(1480f, 960f));
-            Text title = CreateText(lobby.transform, "Title", "线上大厅", font, 42,
+            Text title = CreateText(lobby.transform, "Title", "Online lobby", font, 42,
                 new Vector2(0f, 420f), new Vector2(1300f, 60f));
             title.alignment = TextAnchor.MiddleCenter;
             Image browse = CreatePanel(lobby.transform, "Browsing panel", Panel,
@@ -67,31 +67,31 @@ namespace FYP.UA.Editor
                 ["browsingPanel"] = browse.gameObject,
                 ["inRoomPanel"] = waiting.gameObject
             };
-            CreateFieldLabel(browse.transform, "Player name label", "玩家名称", font,
+            CreateFieldLabel(browse.transform, "Player name label", "Player name", font,
                 new Vector2(-460f, 270f), new Vector2(380f, 32f));
             references["playerNameInput"] = CreateInput(browse.transform, "Player name", "",
-                "玩家名称", font, new Vector2(-460f, 220f), new Vector2(380f, 54f));
-            CreateFieldLabel(browse.transform, "Deck label", "牌组", font,
+                "Player name", font, new Vector2(-460f, 220f), new Vector2(380f, 54f));
+            CreateFieldLabel(browse.transform, "Deck label", "Deck", font,
                 new Vector2(-460f, 140f), new Vector2(380f, 32f));
             TMP_Dropdown deck = CreateDropdown(browse.transform, tmpFont,
                 new Vector2(-460f, 90f), new Vector2(380f, 54f));
             foreach (TMP_Text text in deck.GetComponentsInChildren<TMP_Text>(true))
-                text.text = "选择牌组";
+                text.text = "Select a deck";
             deck.RefreshShownValue();
             references["deckDropdown"] = deck;
-            CreateFieldLabel(browse.transform, "Room name label", "房间名称", font,
+            CreateFieldLabel(browse.transform, "Room name label", "Room name", font,
                 new Vector2(-460f, 10f), new Vector2(380f, 32f));
             references["roomNameInput"] = CreateInput(browse.transform, "Room name", "",
-                "我的房间", font, new Vector2(-460f, -40f), new Vector2(380f, 54f));
-            references["createButton"] = CreateButton(browse.transform, "Create room", "建立房间",
+                "My room", font, new Vector2(-460f, -40f), new Vector2(380f, 54f));
+            references["createButton"] = CreateButton(browse.transform, "Create room", "Create room",
                 font, new Vector2(-460f, -140f), Accent, new Vector2(380f, 58f));
-            CreateFieldLabel(browse.transform, "Rooms title", "公开房间", font,
+            CreateFieldLabel(browse.transform, "Rooms title", "Public rooms", font,
                 new Vector2(100f, 270f), new Vector2(500f, 40f));
             Image refreshImage = CreatePanel(browse.transform, "Refresh", Control,
                 new Vector2(540f, 270f), new Vector2(200f, 58f));
             Button refresh = GetOrAdd<Button>(refreshImage.gameObject);
             // The runtime UI updates this label through TMP_Text.
-            TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "刷新", tmpFont,
+            TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "Refresh", tmpFont,
                 20f, Vector2.zero, new Vector2(200f, 58f));
             refreshLabel.alignment = TextAlignmentOptions.Center;
             refreshLabel.raycastTarget = false;
@@ -117,7 +117,7 @@ namespace FYP.UA.Editor
             GetOrAdd<ContentSizeFitter>(list.gameObject).verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = list;
             references["roomListRoot"] = list;
-            references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "暂无房间",
+            references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "No rooms available",
                 tmpFont, 24f, Vector2.zero, new Vector2(600f, 50f));
 
             Image row = CreatePanel(lobby.transform, "Room row template", Control,
@@ -125,7 +125,7 @@ namespace FYP.UA.Editor
             GetOrAdd<Button>(row.gameObject);
             GetOrAdd<LayoutElement>(row.gameObject).preferredHeight = 64f;
             string[] columns = { "Room Name", "Host Name", "Players", "Status", "Region" };
-            string[] captions = { "房间名称", "房主", "人数", "状态", "区域" };
+            string[] captions = { "Room name", "Host", "Players", "Status", "Region" };
             float[] positions = { -300f, -110f, 35f, 185f, 340f };
             float[] widths = { 220f, 150f, 80f, 190f, 110f };
             for (int index = 0; index < columns.Length; index++)
@@ -144,27 +144,27 @@ namespace FYP.UA.Editor
             row.gameObject.SetActive(false);
             references["rowTemplate"] = row.gameObject;
 
-            references["roomNameText"] = CreateTmpText(waiting.transform, "Room name", "等待房间",
+            references["roomNameText"] = CreateTmpText(waiting.transform, "Room name", "Waiting room",
                 tmpFont, 36f, new Vector2(0f, 260f), new Vector2(1100f, 70f));
-            CreateFieldLabel(waiting.transform, "Region label", "区域", font,
+            CreateFieldLabel(waiting.transform, "Region label", "Region", font,
                 new Vector2(0f, 180f), new Vector2(1000f, 32f));
-            references["regionText"] = CreateTmpText(waiting.transform, "Region", "自动分配",
+            references["regionText"] = CreateTmpText(waiting.transform, "Region", "Automatic",
                 tmpFont, 22f, new Vector2(0f, 130f), new Vector2(1000f, 50f));
-            CreateFieldLabel(waiting.transform, "Players label", "房间玩家", font,
+            CreateFieldLabel(waiting.transform, "Players label", "Room players", font,
                 new Vector2(0f, 60f), new Vector2(1000f, 32f));
-            references["playerNamesText"] = CreateTmpText(waiting.transform, "Player names", "等待玩家",
+            references["playerNamesText"] = CreateTmpText(waiting.transform, "Player names", "Waiting for player",
                 tmpFont, 24f, new Vector2(0f, -20f), new Vector2(1000f, 110f));
-            references["readyStatusText"] = CreateTmpText(waiting.transform, "Ready status", "等待准备",
+            references["readyStatusText"] = CreateTmpText(waiting.transform, "Ready status", "Waiting for ready",
                 tmpFont, 22f, new Vector2(0f, -140f), new Vector2(1000f, 70f));
-            Button ready = CreateButton(waiting.transform, "Ready", "准备", font,
+            Button ready = CreateButton(waiting.transform, "Ready", "Ready", font,
                 new Vector2(-220f, -250f), Accent, new Vector2(400f, 58f));
             ready.interactable = false;
             references["readyButton"] = ready;
-            references["leaveButton"] = CreateButton(waiting.transform, "Leave room", "离开房间",
+            references["leaveButton"] = CreateButton(waiting.transform, "Leave room", "Leave room",
                 font, new Vector2(220f, -250f), Control, new Vector2(400f, 58f));
-            references["statusText"] = CreateTmpText(lobby.transform, "Status", "正在连接线上服务",
+            references["statusText"] = CreateTmpText(lobby.transform, "Status", "Connecting to online services",
                 tmpFont, 20f, new Vector2(0f, -355f), new Vector2(1300f, 60f));
-            references["backButton"] = CreateButton(lobby.transform, "Back", "返回", font,
+            references["backButton"] = CreateButton(lobby.transform, "Back", "Back", font,
                 new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
             waiting.gameObject.SetActive(false);
             UAOnlineLobbyUI ui = GetOrAdd<UAOnlineLobbyUI>(canvas.gameObject);

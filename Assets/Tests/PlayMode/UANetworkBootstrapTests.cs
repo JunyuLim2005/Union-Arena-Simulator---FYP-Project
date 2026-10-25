@@ -1148,7 +1148,7 @@ namespace FYP.UA.Networking.Tests
             {
                 IsHost = host;
                 room = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
-                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
+                    UAOnlineRoomStatus.WaitingForPlayer, "Automatic (QoS)", compatibility, DateTimeOffset.UtcNow);
             }
             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
             public bool HasActiveSession { get; private set; }

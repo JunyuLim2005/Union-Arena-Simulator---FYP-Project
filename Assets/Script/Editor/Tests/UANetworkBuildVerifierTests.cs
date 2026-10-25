@@ -276,7 +276,7 @@ namespace FYP.UA.EditorTests
                         new Dictionary<string, CardDefinition>(), "hash")));
                 Assert.That(error.Code, Is.EqualTo(expected));
                 Assert.That(error.Message, Is.EqualTo(expected == UAOnlineErrorCode.RoomFull ?
-                    "房间已经满员" : "房间已经关闭"));
+                    "The room is full" : "The room is closed"));
                 Assert.That(proxy.QueryCalls, Is.EqualTo(1));
                 Assert.That(proxy.Options.FilterOptions.Any(filter =>
                     filter.Field == FilterField.AvailableSlots ||
@@ -297,7 +297,7 @@ namespace FYP.UA.EditorTests
             {
                 this.adapter = adapter;
                 listedRoom = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
-                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
+                    UAOnlineRoomStatus.WaitingForPlayer, "Automatic (QoS)", compatibility, DateTimeOffset.UtcNow);
             }
             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
             public bool HasActiveSession => adapter.HasActiveSession;

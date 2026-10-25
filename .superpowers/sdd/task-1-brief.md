@@ -1,301 +1,166 @@
-### Task 1: 添加原子的目标阶段领域命令
+### Task 1: Download Bootstrap 运行时 UI 全英文
 
 **Files:**
-- Modify: `Assets/Tests/EditMode/PhaseProgressionTests.cs:57-175`
-- Modify: `Assets/Tests/EditMode/MatchCommandProcessorTests.cs`
-- Modify: `Assets/Script/Network/Domain/Commands/MatchCommand.cs:8-57`
-- Modify: `Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs:43-118`
-- Modify: `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs:181-192,501-523`
+- Modify: `Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs`
+- Modify: `Assets/CardContent/Runtime/UI/CardDownloadView.cs`
+- Modify: `Assets/CardContent/Editor/CardContentBootstrapSceneBuilder.cs`
+- Modify: `Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity`
 
 **Interfaces:**
-- Consumes: `UAPhaseEngine.Advance(MatchState, PlayerId)`、`MatchCommandProcessor` 的深拷贝后提交事务。
-- Produces: `SelectPhaseCommand(UAPhase targetPhase)`、`SelectPhaseCommand.TargetPhase`、`UAPhaseEngine.AdvanceTo(MatchState, PlayerId, UAPhase)`。
+- Consumes: `CardDownloadPresentation.FromProgress(CardContentProgress, double)` 与 `FromResult(CardContentResult)`。
+- Produces: Download Bootstrap 的稳定英文状态文字；不改变 Progress、按钮显示或场景跳转行为。
 
-- [ ] **Step 1: 写阶段跳转失败测试**
+- [ ] **Step 1: 把 PlayMode 预期改为英文，形成 RED**
 
-在 `PhaseProgressionTests` 增加以下测试；用测试内已有 `MoveToLine` 帮助函数建立用于 End 结算的牌：
-
-```csharp
-[TestCase(UAPhase.Main)]
-[TestCase(UAPhase.Attack)]
-public void SelectPhaseAdvancesFromMoveToRequestedLaterPhase(
-    UAPhase target)
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    Assert.That(UAPhaseEngine.DecideExtraDraw(
-        state, state.ActivePlayer, false).Accepted, Is.True);
-
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, state.ActivePlayer, target);
-
-    Assert.That(result.Accepted, Is.True);
-    Assert.That(state.Phase, Is.EqualTo(target));
-}
-
-[Test]
-public void SelectAttackStillRunsMainExitCleanup()
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
-    UAPhaseEngine.Advance(state, state.ActivePlayer);
-    CardState card = MoveToLine(state.Player(0), CardType.Character,
-        state.Player(0).FrontLine);
-    card.Modifiers.Add(new CardModifierState(
-        "test:end-main", 100, EnergyRequirement.None,
-        Array.Empty<Keyword>(), EffectExpiry.EndOfMain));
-
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, state.ActivePlayer, UAPhase.Attack);
-
-    Assert.That(result.Accepted, Is.True);
-    Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
-    Assert.That(card.Modifiers.Any(item =>
-        item.Expiry == EffectExpiry.EndOfMain), Is.False);
-}
-
-[Test]
-public void SelectEndCompletesTurnAndBeginsOpponentDraw()
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
-
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, new PlayerId(0), UAPhase.End);
-
-    Assert.That(result.Accepted, Is.True);
-    Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
-    Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
-    Assert.That(state.PendingDecision.Kind,
-        Is.EqualTo(DecisionKind.ExtraDraw));
-}
-
-[Test]
-public void SelectEndStopsAtMandatoryHandLimitChoice()
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
-    PlayerMatchState player = state.Player(0);
-    while (player.Hand.Count <= 8)
-    {
-        CardState card = player.Deck[player.Deck.Count - 1];
-        player.Deck.RemoveAt(player.Deck.Count - 1);
-        card.Zone = CardZone.Hand;
-        player.Hand.Add(card);
-    }
-
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, state.ActivePlayer, UAPhase.End);
-
-    Assert.That(result.Accepted, Is.True);
-    Assert.That(state.Phase, Is.EqualTo(UAPhase.End));
-    Assert.That(state.PendingEffectSession.Kind,
-        Is.EqualTo(EffectSessionKind.HandLimit));
-    Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
-}
-
-[TestCase(UAPhase.Move)]
-[TestCase(UAPhase.Draw)]
-[TestCase(UAPhase.Start)]
-[TestCase((UAPhase)999)]
-public void SelectPhaseRejectsCurrentPastAndNonTurnTargets(UAPhase target)
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
-
-    string before = CanonicalStateWriter.Write(state);
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, state.ActivePlayer, target);
-
-    Assert.That(result.Accepted, Is.False);
-    Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
-    Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
-}
-
-[Test]
-public void SelectPhaseRejectsWhileExtraDrawDecisionIsPending()
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, state.ActivePlayer, UAPhase.Main);
-
-    Assert.That(result.Accepted, Is.False);
-    Assert.That(result.Reason, Is.EqualTo(RejectReason.PendingDecision));
-    Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
-}
-```
-
-在 `MatchCommandProcessorTests` 增加一次 revision 与事件测试：
+将现有中文断言与 TestCase 改为以下精确文案，并同步把测试名中的 `ChineseStatus`／`MapsChineseStatus` 改为 `EnglishStatus`／`MapsEnglishStatus`：
 
 ```csharp
-[Test]
-public void SelectPhaseCommandCommitsWholeJumpAsOneRevision()
-{
-    MatchState state = EvaRedFixture.CreateStartedMatch();
-    UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
-    long beforeRevision = state.Revision;
+Assert.That(presentation.StatusText, Is.EqualTo(
+    "The first installation requires card content. Please retry.\n" +
+    "Details: Invalid path in AssetBundleProvider: '<undefined>'."));
 
-    CommandResult result = processor.Process(state, new PlayerId(0),
-        new MatchCommandEnvelope(state.MatchId, "select-attack",
-            state.Revision, new SelectPhaseCommand(UAPhase.Attack)));
+Assert.That(presentation.StatusText,
+    Is.EqualTo("Downloading card image resources..."));
+Assert.That(presentation.BundleText,
+    Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
 
-    Assert.That(result.Accepted, Is.True);
-    Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
-    Assert.That(state.Revision, Is.EqualTo(beforeRevision + 1));
-    Assert.That(result.Events.Single(item =>
-        item.EventType == MatchEventType.PhaseAdvanced).Payload,
-        Is.EqualTo("Move>Attack"));
-}
+[TestCase(CardContentState.AwaitingMobileConsent,
+    "Mobile data detected. Confirm to start downloading.", true, false, true)]
+[TestCase(CardContentState.InsufficientSpace,
+    "Not enough storage space to download card content.", false, true, true)]
+[TestCase(CardContentState.RetryableFailure,
+    "Card content update failed. Please retry.", false, true, true)]
+[TestCase(CardContentState.FatalFirstInstallFailure,
+    "The first installation requires card content. Please retry.", false, true, true)]
 ```
 
-- [ ] **Step 2: 运行 MatchCore EditMode 测试并确认 RED**
+把 Ready fallback 断言改为：
+
+```csharp
+Assert.That(presentation.StatusText,
+    Is.EqualTo("Update failed. Using the installed card content."));
+```
+
+- [ ] **Step 2: 运行 Download PlayMode 测试并确认正确失败**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
 ```
 
-Expected: exit 非 0；编译失败明确指出 `SelectPhaseCommand` 与 `UAPhaseEngine.AdvanceTo` 尚不存在。
+Expected: exit 非 0；失败集中在 `CardDownloadViewTests` 的中文实际值与英文预期不一致，下载数值与按钮可见性测试仍通过。
 
-- [ ] **Step 3: 添加最小领域命令与推进协调器**
+- [ ] **Step 3: 用最小替换实现英文 Download Presentation**
 
-在 `MatchCommandType` 末尾追加 `SelectPhase`，保留所有既有枚举值；在 `AdvancePhaseCommand` 后加入：
+在 `CardDownloadView.cs` 使用以下精确实现：
 
 ```csharp
-public sealed class SelectPhaseCommand : MatchCommand
+string bundle = downloading &&
+    !string.IsNullOrWhiteSpace(progress.CurrentBundleName)
+        ? "Current bundle: " + progress.CurrentBundleName
+        : string.Empty;
+```
+
+```csharp
+return new CardDownloadPresentation(
+    presentation.StatusText + "\nDetails: " +
+    result.ErrorMessage.Trim(),
+    presentation.BundleText,
+    presentation.BytesText,
+    presentation.SpeedText,
+    presentation.Progress01,
+    presentation.ShowMobileConsent,
+    presentation.ShowRetry,
+    presentation.ShowExit);
+```
+
+```csharp
+private static string StatusFor(CardContentState state)
 {
-    public SelectPhaseCommand(UAPhase targetPhase)
-        : base(MatchCommandType.SelectPhase)
+    switch (state)
     {
-        TargetPhase = targetPhase;
+        case CardContentState.Checking:
+            return "Checking card image resources...";
+        case CardContentState.AwaitingMobileConsent:
+            return "Mobile data detected. Confirm to start downloading.";
+        case CardContentState.InsufficientSpace:
+            return "Not enough storage space to download card content.";
+        case CardContentState.Downloading:
+            return "Downloading card image resources...";
+        case CardContentState.Validating:
+            return "Validating card image resources...";
+        case CardContentState.Ready:
+            return "Card content is ready.";
+        case CardContentState.ReadyWithOldVersion:
+            return "Update failed. Using the installed card content.";
+        case CardContentState.RetryableFailure:
+            return "Card content update failed. Please retry.";
+        case CardContentState.FatalFirstInstallFailure:
+            return "The first installation requires card content. Please retry.";
+        default:
+            throw new ArgumentOutOfRangeException(nameof(state), state,
+                "Unknown card-content state.");
     }
-
-    public UAPhase TargetPhase { get; }
 }
 ```
 
-先把 `Advance` 开头从 actor 到 pending attack-end 的共同验证提取为 `ValidateAdvanceRequest`，让单步与目标跳转的错误优先级一致：
+- [ ] **Step 4: 以场景内容审计替换过时的中文字形测试**
+
+在 `CardContentBootstrapSceneBuilderTests.cs` 删除
+`CardContentChineseUiTextIsCoveredByTheConfiguredFont`，加入必要的
+`UnityEditor.SceneManagement`、`UnityEngine.SceneManagement`、`UnityEngine.UI`
+using，并新增：
 
 ```csharp
-private static PhaseAdvanceResult ValidateAdvanceRequest(
-    MatchState state,
-    PlayerId actor)
+[Test]
+public void BuiltBootstrapSceneUsesEnglishUiCopy()
 {
-    if (actor != state.ActivePlayer)
-        return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
-    if (state.Outcome != MatchOutcome.InProgress)
-        return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
-    if (state.PendingDecision != null)
-        return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
-    if (state.PendingEffectSession != null)
-        return PhaseAdvanceResult.Reject(
-            RejectReason.PendingEffectSession);
-    if (state.PendingAttackEndQueue != null)
-        return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
-    return null;
+    FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
+    Scene scene = EditorSceneManager.OpenScene(
+        FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.ScenePath,
+        OpenSceneMode.Single);
+    GameObject[] roots = scene.GetRootGameObjects();
+    string[] copy = roots.SelectMany(root =>
+            root.GetComponentsInChildren<TMP_Text>(true))
+        .Select(text => text.text)
+        .Concat(roots.SelectMany(root =>
+            root.GetComponentsInChildren<Text>(true))
+            .Select(text => text.text))
+        .ToArray();
+
+    Assert.That(copy, Does.Contain("Checking card image resources..."));
+    Assert.That(copy, Does.Contain("Confirm download"));
+    Assert.That(copy, Does.Contain("Retry"));
+    Assert.That(copy, Does.Contain("Exit"));
+    foreach (string value in copy.Where(value =>
+                 !string.IsNullOrWhiteSpace(value)))
+        Assert.That(value, Does.Not.Match(
+            "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
+            value);
 }
 ```
 
-`Advance` 与新方法都在 null 检查之后调用：
+保留 `CardContentBootstrapSceneBuilder.TranslateBootstrapCopy` 对旧场景中文字的迁移映射；这些字符串只用于 Editor 建场迁移，不会出现在 Player UI。
 
-```csharp
-PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
-if (rejection != null)
-    return rejection;
-```
-
-然后在 `UAPhaseEngine` 中加入一个只协调现有 `Advance` 的方法，不复制 switch 内的阶段副作用：
-
-```csharp
-public static PhaseAdvanceResult AdvanceTo(
-    MatchState state,
-    PlayerId actor,
-    UAPhase target)
-{
-    if (state == null)
-        throw new ArgumentNullException(nameof(state));
-
-    PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
-    if (rejection != null)
-        return rejection;
-
-    int currentOrder = ForwardOrder(state.Phase);
-    int targetOrder = ForwardOrder(target);
-    if (currentOrder < 0 || targetOrder <= currentOrder)
-        return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
-
-    while (state.Phase != target)
-    {
-        PhaseAdvanceResult step = Advance(state, actor);
-        if (!step.Accepted)
-            return step;
-        if (HasRequiredInput(state))
-            return PhaseAdvanceResult.Accept();
-    }
-
-    return target == UAPhase.End
-        ? Advance(state, actor)
-        : PhaseAdvanceResult.Accept();
-}
-
-private static int ForwardOrder(UAPhase phase) => phase switch
-{
-    UAPhase.Move => 0,
-    UAPhase.Main => 1,
-    UAPhase.Attack => 2,
-    UAPhase.End => 3,
-    _ => -1
-};
-
-private static bool HasRequiredInput(MatchState state) =>
-    state.PendingDecision != null ||
-    state.PendingEffectSession != null ||
-    state.PendingAttackEndQueue != null;
-```
-
-在 `MatchCommandProcessor.Dispatch` 紧接 `AdvancePhaseCommand` 分支后加入：
-
-```csharp
-if (command is SelectPhaseCommand selectPhase)
-{
-    PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
-        state, actor, selectPhase.TargetPhase);
-    return DispatchResult.From(result.Accepted, result.Reason);
-}
-```
-
-在 `CreateEvents` 的阶段事件分支中让两种阶段命令共用现有事件：
-
-```csharp
-if (command is AdvancePhaseCommand || command is SelectPhaseCommand)
-{
-    eventType = MatchEventType.PhaseAdvanced;
-    payload = $"{before.Phase}>{after.Phase}";
-}
-```
-
-- [ ] **Step 4: 运行 MatchCore EditMode 测试并确认 GREEN**
+- [ ] **Step 5: 运行 Download EditMode 与 PlayMode 测试确认 GREEN**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
 ```
 
-Expected: exit 0；新增目标阶段、End 交接、手牌上限、拒绝与单 revision 测试全部通过，既有单步推进测试保持通过。
+Expected: 两个命令均 exit 0，并输出 `Unity EditMode tests passed:`／`Unity PlayMode tests passed:`；没有中文预期失败。
 
-- [ ] **Step 5: 检查并提交领域层**
-
-Run:
+- [ ] **Step 6: 提交 Download Bootstrap 英文化**
 
 ```powershell
-git diff --check -- 'Assets/Tests/EditMode/PhaseProgressionTests.cs' 'Assets/Tests/EditMode/MatchCommandProcessorTests.cs' 'Assets/Script/Network/Domain/Commands/MatchCommand.cs' 'Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs' 'Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs'
-git add -- 'Assets/Tests/EditMode/PhaseProgressionTests.cs' 'Assets/Tests/EditMode/MatchCommandProcessorTests.cs' 'Assets/Script/Network/Domain/Commands/MatchCommand.cs' 'Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs' 'Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs'
-git commit -m "feat: select a later match phase"
+git add -- 'Assets/CardContent/Runtime/UI/CardDownloadView.cs' 'Assets/CardContent/Editor/CardContentBootstrapSceneBuilder.cs' 'Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs' 'Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs' 'Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity'
+git commit -m "feat: make card download UI English"
 ```
-
-Expected: `git diff --check` 无输出；提交只包含上述五个文件。
 
 ---
 

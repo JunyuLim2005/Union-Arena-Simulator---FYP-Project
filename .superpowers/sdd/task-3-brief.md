@@ -1,494 +1,208 @@
-### Task 3: 用点击展开的横向阶段栏替换单步按钮交互
+### Task 3: 创建房间时显示阻塞 Modal
 
 **Files:**
-- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:1204-1260,9818-10082,10296-10314`
-- Modify: `Assets/Script/Battle/UA/UARuleManager.cs:241-265`
-- Modify: `Assets/Script/Battle/UA/UAPhaseSectionUI.cs:1-122`
+- Modify: `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs`
+- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `Assets/Scenes/UA/UA Online Lobby.unity`
 
 **Interfaces:**
-- Consumes: Task 2 的 `UAInputCommandAdapter.CurrentSnapshot` 与 `RequestSelectPhase(UAPhase)`；现有 `UAYesNoConfirmationDialog`。
-- Produces: `UARuleManager.CanSelectPhase(global::UAPhase)`；`UAPhaseSectionUI` 的运行时横向菜单、普通目标直接提交与 End 确认行为。
+- Consumes: `UAOnlineSessionState.Creating` 与现有 `RenderState`／`RefreshControls`。
+- Produces: serialized `GameObject creatingRoomOverlay`、`TMP_Text creatingProgressText`；Builder 和 Verifier 使用相同字段名。
 
-- [ ] **Step 1: 把旧确认测试改成阶段菜单失败测试**
+- [ ] **Step 1: 改写创建中行为测试，形成 RED**
 
-在 `UABattlePresenterTests` 中移除或改写只验证“每次 Next phase 都确认”的旧断言，保留生命周期安全测试。增加一个测试帮助函数，用现有私有 `SetField` 与 `Snapshot`：
-
-```csharp
-private Component CreatePhaseSection(
-    UAInputCommandAdapter adapter,
-    out Button selectButton)
-{
-    Type phaseType = Type.GetType(
-        "UAPhaseSectionUI, Assembly-CSharp", true);
-    GameObject root = Track(new GameObject(
-        "phase-section", typeof(RectTransform)));
-    selectButton = Track(new GameObject("Select Phase Button",
-        typeof(RectTransform), typeof(CanvasRenderer),
-        typeof(Image), typeof(Button))).GetComponent<Button>();
-    selectButton.transform.SetParent(root.transform, false);
-    Track(new GameObject("Label", typeof(RectTransform),
-        typeof(CanvasRenderer), typeof(TextMeshProUGUI)))
-        .transform.SetParent(selectButton.transform, false);
-    Component section = root.AddComponent(phaseType);
-    SetField(section, "nextPhaseButton", selectButton);
-    phaseType.GetMethod("Start",
-        BindingFlags.Instance | BindingFlags.NonPublic)
-        .Invoke(section, null);
-    return section;
-}
-```
-
-增加核心交互测试：
+把 `BackRemainsAvailableDuringCreateAndLeavesBeforeMenu` 改名为
+`CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes`。在测试内先用反射验证字段存在，
+避免字段尚未实现时出现 NullReference：
 
 ```csharp
-[Test]
-public void PhaseButtonOpensMenuAndMainSendsWithoutConfirmation()
-{
-    UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
-        .AddComponent<UAInputCommandAdapter>();
-    var commands = new List<MatchCommand>();
-    adapter.Configure(commands.Add, 0);
-    adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Move));
-    Component manager = Track(new GameObject("battle-manager"))
-        .AddComponent(Type.GetType("UABattleManager, Assembly-CSharp", true));
-    SetField(manager, "inputCommandAdapter", adapter);
-    Component section = CreatePhaseSection(adapter, out Button selectButton);
-
-    selectButton.onClick.Invoke();
-    GameObject menu = GetField<GameObject>(section, "phaseMenu");
-    Assert.That(menu.activeSelf, Is.True);
-    Assert.That(selectButton.GetComponentInChildren<TMP_Text>().text,
-        Is.EqualTo("Select Phase"));
-
-    Button main = menu.GetComponentsInChildren<Button>(true)
-        .Single(button => button.name == "MAIN Phase Button");
-    main.onClick.Invoke();
-
-    Assert.That(commands, Has.Count.EqualTo(1));
-    Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase,
-        Is.EqualTo(UAPhase.Main));
-    Assert.That(menu.activeSelf, Is.False);
-    Assert.That(GetField<UAYesNoConfirmationDialog>(section,
-        "phaseConfirmationDialog"), Is.Null);
-}
-
-[Test]
-public void EndRequiresConfirmationAndSendsOnlyAfterYes()
-{
-    UAInputCommandAdapter adapter = Track(new GameObject("end-adapter"))
-        .AddComponent<UAInputCommandAdapter>();
-    var commands = new List<MatchCommand>();
-    adapter.Configure(commands.Add, 0);
-    adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Main));
-    Component manager = Track(new GameObject("end-manager"))
-        .AddComponent(Type.GetType("UABattleManager, Assembly-CSharp", true));
-    SetField(manager, "inputCommandAdapter", adapter);
-    Component section = CreatePhaseSection(adapter, out Button selectButton);
-
-    selectButton.onClick.Invoke();
-    GameObject menu = GetField<GameObject>(section, "phaseMenu");
-    menu.GetComponentsInChildren<Button>(true)
-        .Single(button => button.name == "END Phase Button")
-        .onClick.Invoke();
-
-    Assert.That(commands, Is.Empty);
-    UAYesNoConfirmationDialog dialog =
-        GetField<UAYesNoConfirmationDialog>(section,
-            "phaseConfirmationDialog");
-    Assert.That(dialog.gameObject.activeSelf, Is.True);
-    GetField<Button>(dialog, "yesButton").onClick.Invoke();
-    Assert.That(((SelectPhaseCommand)commands.Single()).TargetPhase,
-        Is.EqualTo(UAPhase.End));
-}
-
-[Test]
-public void PendingExtraDrawDisablesEveryLaterPhase()
-{
-    UAInputCommandAdapter adapter = Track(new GameObject("draw-adapter"))
-        .AddComponent<UAInputCommandAdapter>();
-    adapter.Configure(_ => { }, 0);
-    adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Draw,
-        decision: new PendingDecisionSnapshot(
-            DecisionKind.ExtraDraw, new PlayerId(0))));
-    Component manager = Track(new GameObject("draw-manager"))
-        .AddComponent(Type.GetType("UABattleManager, Assembly-CSharp", true));
-    SetField(manager, "inputCommandAdapter", adapter);
-    Component section = CreatePhaseSection(adapter, out Button selectButton);
-
-    selectButton.onClick.Invoke();
-    Button[] later = GetField<GameObject>(section, "phaseMenu")
-        .GetComponentsInChildren<Button>(true)
-        .Where(button => button.name.EndsWith("Phase Button",
-            StringComparison.Ordinal)).ToArray();
-
-    Assert.That(later.All(button => !button.interactable), Is.True);
-}
+FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
+    "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
+Assert.That(overlayField, Is.Not.Null);
+var overlay = new GameObject("Creating room overlay");
+overlay.SetActive(false);
+cleanup.Add(overlay);
+overlayField.SetValue(ui, overlay);
 ```
 
-更新现有生命周期测试：打开阶段菜单后禁用／销毁组件时，断言菜单隐藏且旧按钮不能提交；End 确认框继续验证 `ResetForLifecycle`、恢复和旧 Yes 回调失效。把场景验证中的期望文字从 `Next phase` 改为运行时 `Select Phase`。
+开始暂停的 create 后断言：
 
-- [ ] **Step 2: 运行 Networking PlayMode 测试并确认 RED**
+```csharp
+ui.CreateButton.onClick.Invoke();
+Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
+Assert.That(overlay.activeSelf, Is.True);
+Assert.That(ui.CreateButton.interactable, Is.False);
+Assert.That(ui.RefreshButton.interactable, Is.False);
+Assert.That(ui.DeckDropdown.interactable, Is.False);
+Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.False);
+Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.False);
+Button back = Field<Button>(ui, "backButton");
+Assert.That(back.interactable, Is.False);
+back.onClick.Invoke();
+Assert.That(menu, Is.False);
+```
+
+解除 `CreateGate` 后等到 `InRoom`，断言遮罩关闭；随后点击 `Back`，确认先 Leave 再进入菜单。
+
+新增 `FailedRoomCreationHidesOverlayAndRestoresBrowsingControls`：让
+`CreateGate.SetException(new InvalidOperationException("service detail"))`，等待回到
+`Browsing`，断言 overlay inactive、`CreateButton` 与 `Back` 恢复可用，状态为
+`Unable to create the Relay connection`。
+
+- [ ] **Step 2: 在 Builder 测试加入 Modal 结构预期并确认 RED**
+
+在 `OnlineLobbyContainsNoIpOrPortControls` 取得 serialized UI 后加入：
+
+```csharp
+GameObject overlay = (GameObject)ui.FindProperty(
+    "creatingRoomOverlay")?.objectReferenceValue;
+TMP_Text progress = (TMP_Text)ui.FindProperty(
+    "creatingProgressText")?.objectReferenceValue;
+Assert.That(overlay, Is.Not.Null);
+Assert.That(overlay.activeSelf, Is.False);
+Assert.That(progress, Is.Not.Null);
+Assert.That(overlay.GetComponent<Image>().raycastTarget, Is.True);
+Assert.That(overlay.transform.GetSiblingIndex(),
+    Is.EqualTo(overlay.transform.parent.childCount - 1));
+Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
+Assert.That(overlay.transform.Find("Modal/Title")
+    ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
+Assert.That(overlay.transform.Find("Modal/Message")
+    ?.GetComponent<TMP_Text>()?.text,
+    Is.EqualTo("Setting up the online session and Relay connection.\n" +
+        "Please wait. Do not close the game."));
+```
 
 Run:
 
 ```powershell
 & '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'Assembly-CSharp-Editor'
 ```
 
-Expected: exit 非 0；新增测试因没有 `phaseMenu`、按钮仍直接打开确认框且普通目标无法提交而失败。
+Expected: exit 非 0；PlayMode 因字段／锁定行为缺失失败，EditMode 因 Builder 未生成 Modal 失败。
 
-- [ ] **Step 3: 添加本地阶段向前校验**
+- [ ] **Step 3: 在 Online Lobby Builder 建立 Bootstrap 风格 Modal**
 
-在 `UARuleManager` 添加最小校验入口；全局旧枚举的声明顺序已经是 Draw、Move、Main、Battle、End：
+在 `UANetworkSceneBuilder.BuildOnlineLobby` 创建 `backButton` 后、绑定 UI 前加入顶层 Overlay：
 
 ```csharp
-public bool CanSelectPhase(UAPhase target) =>
-    target > currentPhase && target <= UAPhase.End;
+Image creatingOverlay = CreatePanel(canvas.transform,
+    "Creating room overlay", new Color(0.02f, 0.04f, 0.08f, 0.78f),
+    Vector2.zero, new Vector2(1920f, 1080f));
+creatingOverlay.raycastTarget = true;
+Image modal = CreatePanel(creatingOverlay.transform, "Modal",
+    Hex("#F8FAFC"), Vector2.zero, new Vector2(640f, 330f));
+TMP_Text progress = CreateTmpText(modal.transform, "Progress", "...",
+    tmpFont, 32f, new Vector2(0f, 82f), new Vector2(180f, 48f));
+progress.alignment = TextAlignmentOptions.Center;
+progress.color = Hex("#2563EB");
+TMP_Text creatingTitle = CreateTmpText(modal.transform, "Title",
+    "Creating room", tmpFont, 30f, new Vector2(0f, 25f),
+    new Vector2(540f, 54f));
+creatingTitle.alignment = TextAlignmentOptions.Center;
+creatingTitle.color = Hex("#0F172A");
+TMP_Text creatingMessage = CreateTmpText(modal.transform, "Message",
+    "Setting up the online session and Relay connection.\n" +
+    "Please wait. Do not close the game.", tmpFont, 19f,
+    new Vector2(0f, -65f), new Vector2(550f, 95f));
+creatingMessage.alignment = TextAlignmentOptions.Center;
+creatingMessage.color = Hex("#475569");
+references["creatingRoomOverlay"] = creatingOverlay.gameObject;
+references["creatingProgressText"] = progress;
+creatingOverlay.gameObject.SetActive(false);
+creatingOverlay.transform.SetAsLastSibling();
 ```
 
-本地模式仍通过循环调用现有 `NextPhase()` 进入每个中间阶段；UI 在每一步调用既有 Draw／End 副作用，不在规则管理器复制它们。
+不加入关闭图标、取消按钮或百分比。
 
-- [ ] **Step 4: 在 UAPhaseSectionUI 运行时建立并控制横向菜单**
+- [ ] **Step 4: 以 `Creating` 状态驱动遮罩和输入锁定**
 
-给文件添加权威枚举别名和集合命名空间：
+在 `UAOnlineLobbyUI` 加入：
 
 ```csharp
-using System;
-using System.Collections.Generic;
-using MatchPhase = FYP.UA.MatchCore.UAPhase;
-using MatchOutcome = FYP.UA.MatchCore.MatchOutcome;
-using PlayerSnapshot = FYP.UA.MatchCore.PlayerSnapshot;
+[SerializeField] private GameObject creatingRoomOverlay;
+[SerializeField] private TMP_Text creatingProgressText;
 ```
 
-添加状态字段：
+在 `RenderState` 设定当前状态后立即同步遮罩：
 
 ```csharp
-private static readonly MatchPhase[] DisplayPhases =
-{
-    MatchPhase.Draw, MatchPhase.Move, MatchPhase.Main,
-    MatchPhase.Attack, MatchPhase.End
-};
-
-private readonly Dictionary<MatchPhase, Button> phaseButtons = new();
-private readonly Dictionary<MatchPhase, Color> phaseButtonColors = new();
-private GameObject phaseMenu;
-private MatchPhase? pendingTarget;
+if (creatingRoomOverlay != null)
+    creatingRoomOverlay.SetActive(state == UAOnlineSessionState.Creating);
 ```
 
-把 `Start` 的监听目标从旧确认动作改为菜单切换，并在同处更新按钮文案：
+在现有 `Update` 开头更新不确定进度点，再执行自动刷新守卫：
 
 ```csharp
-TMP_Text label = nextPhaseButton.GetComponentInChildren<TMP_Text>(true);
-if (label != null)
-    label.text = "Select Phase";
-nextPhaseButton.onClick.AddListener(TogglePhaseMenu);
+if (state == UAOnlineSessionState.Creating && creatingProgressText != null)
+{
+    int dots = 1 + Mathf.FloorToInt(Time.unscaledTime * 2f) % 3;
+    creatingProgressText.text = new string('.', dots);
+}
 ```
 
-`CreatePhaseMenu` 必须建立在 Canvas（无 Canvas 时使用当前 transform）下，配置 `HorizontalLayoutGroup`，再逐个克隆现有按钮以继承项目样式。克隆后清空监听器，避免复制 `TogglePhaseMenu`：
+把 `RefreshControls` 的 Back 规则改为：
 
 ```csharp
-private void CreatePhaseMenu()
-{
-    if (phaseMenu != null || nextPhaseButton == null)
-        return;
-
-    Canvas canvas = GetComponentInParent<Canvas>() ??
-        FindFirstObjectByType<Canvas>();
-    Transform host = canvas != null ? canvas.transform : transform;
-    phaseMenu = new GameObject("Phase Selection Menu",
-        typeof(RectTransform), typeof(HorizontalLayoutGroup));
-    RectTransform menuRect = (RectTransform)phaseMenu.transform;
-    menuRect.SetParent(host, false);
-    var layout = phaseMenu.GetComponent<HorizontalLayoutGroup>();
-    layout.spacing = 4f;
-    layout.childControlWidth = false;
-    layout.childControlHeight = false;
-
-    foreach (MatchPhase phase in DisplayPhases)
-    {
-        Button button = Instantiate(nextPhaseButton, menuRect);
-        button.name = DisplayName(phase) + " Phase Button";
-        button.onClick = new Button.ButtonClickedEvent();
-        MatchPhase captured = phase;
-        button.onClick.AddListener(() => SelectPhase(captured));
-        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
-        if (text != null)
-            text.text = DisplayName(phase);
-        phaseButtons.Add(phase, button);
-        phaseButtonColors.Add(phase, button.image.color);
-    }
-    phaseMenu.SetActive(false);
-}
-
-private static string DisplayName(MatchPhase phase) => phase switch
-{
-    MatchPhase.Draw => "DRAW",
-    MatchPhase.Move => "MOVE",
-    MatchPhase.Main => "MAIN",
-    MatchPhase.Attack => "BATTLE",
-    MatchPhase.End => "END",
-    _ => phase.ToString().ToUpperInvariant()
-};
+if (backButton != null)
+    backButton.interactable = state != UAOnlineSessionState.Creating &&
+        !returningToMenu;
 ```
 
-显示、定位、可用性和高亮使用以下实现。`CanSelect` 从 `UAInputCommandAdapter.CurrentSnapshot` 检查本地玩家、比赛状态、输入开关与所有 pending 状态；本地旧模式则映射到 `UARuleManager`：
+并在 `OnBackClicked` 第一层守卫状态：
 
 ```csharp
-private void TogglePhaseMenu()
-{
-    if (!isActiveAndEnabled)
-        return;
-    CreatePhaseMenu();
-    if (phaseMenu == null)
-        return;
-    if (phaseMenu.activeSelf)
-    {
-        HidePhaseMenu();
-        return;
-    }
-
-    RefreshMenu();
-    RectTransform source = (RectTransform)nextPhaseButton.transform;
-    RectTransform menu = (RectTransform)phaseMenu.transform;
-    menu.pivot = new Vector2(1f, 0.5f);
-    menu.position = source.TransformPoint(new Vector3(
-        source.rect.xMin - 8f, source.rect.center.y, 0f));
-    phaseMenu.SetActive(true);
-    phaseMenu.transform.SetAsLastSibling();
-}
-
-private void RefreshMenu()
-{
-    MatchPhase? current = CurrentMatchPhase();
-    foreach (KeyValuePair<MatchPhase, Button> item in phaseButtons)
-    {
-        item.Value.interactable = CanSelect(item.Key);
-        if (item.Value.image != null)
-            item.Value.image.color = current == item.Key
-                ? new Color(0.1f, 0.75f, 1f, 1f)
-                : phaseButtonColors[item.Key];
-    }
-}
-
-private MatchPhase? CurrentMatchPhase()
-{
-    UABattleManager manager = FindFirstObjectByType<UABattleManager>();
-    if (manager != null && manager.IsAuthoritativePresentation)
-        return manager.InputCommandAdapter.CurrentSnapshot?.Phase;
-    return UARuleManager.Instance == null
-        ? null
-        : ToMatchPhase(UARuleManager.Instance.CurrentPhase);
-}
-
-private bool CanSelect(MatchPhase target)
-{
-    UABattleManager manager = FindFirstObjectByType<UABattleManager>();
-    if (manager != null && manager.IsAuthoritativePresentation)
-    {
-        UAInputCommandAdapter adapter = manager.InputCommandAdapter;
-        PlayerSnapshot snapshot = adapter.CurrentSnapshot;
-        return adapter.InputEnabled && snapshot != null &&
-            snapshot.Outcome == MatchOutcome.InProgress &&
-            snapshot.ActivePlayer == adapter.LocalPlayer &&
-            snapshot.PendingDecision == null &&
-            snapshot.PendingEffectSession == null &&
-            snapshot.PendingAttackEnd == null &&
-            (snapshot.PendingAttack == null ||
-             snapshot.AttackStep == FYP.UA.MatchCore.AttackStep.AttackEnd) &&
-            ForwardOrder(snapshot.Phase) >= 0 &&
-            ForwardOrder(target) > ForwardOrder(snapshot.Phase);
-    }
-
-    UARuleManager rules = UARuleManager.Instance;
-    return rules != null && rules.CanSelectPhase(ToLegacyPhase(target));
-}
-
-private static int ForwardOrder(MatchPhase phase) => phase switch
-{
-    MatchPhase.Move => 0,
-    MatchPhase.Main => 1,
-    MatchPhase.Attack => 2,
-    MatchPhase.End => 3,
-    _ => -1
-};
-
-private static global::UAPhase ToLegacyPhase(MatchPhase phase) =>
-    phase switch
-    {
-        MatchPhase.Draw => global::UAPhase.Draw,
-        MatchPhase.Move => global::UAPhase.Move,
-        MatchPhase.Main => global::UAPhase.Main,
-        MatchPhase.Attack => global::UAPhase.Battle,
-        MatchPhase.End => global::UAPhase.End,
-        _ => throw new ArgumentOutOfRangeException(nameof(phase))
-    };
-
-private static MatchPhase ToMatchPhase(global::UAPhase phase) =>
-    phase switch
-    {
-        global::UAPhase.Draw => MatchPhase.Draw,
-        global::UAPhase.Move => MatchPhase.Move,
-        global::UAPhase.Main => MatchPhase.Main,
-        global::UAPhase.Battle => MatchPhase.Attack,
-        global::UAPhase.End => MatchPhase.End,
-        _ => throw new ArgumentOutOfRangeException(nameof(phase))
-    };
-
-private void HidePhaseMenu()
-{
-    if (phaseMenu != null)
-        phaseMenu.SetActive(false);
-}
+if (state == UAOnlineSessionState.Creating || returningToMenu ||
+    returnToMenu == null) return;
 ```
 
-核心选择与 End 确认使用以下结构：
+现有 `browsing`、`pendingOperations` 与 row button 规则维持不变。
+
+- [ ] **Step 5: 扩展场景 Verifier 的引用契约**
+
+把 `UANetworkBuildVerifier.ValidateOnlineLobbyRoots` 的 `uiFields` 加入：
 
 ```csharp
-private void SelectPhase(MatchPhase target)
-{
-    if (!isActiveAndEnabled || !CanSelect(target))
-        return;
-    HidePhaseMenu();
-    if (target == MatchPhase.End)
-    {
-        pendingTarget = target;
-        ShowEndConfirmation();
-        return;
-    }
-    SubmitPhase(target);
-}
-
-private void SubmitPhase(MatchPhase target)
-{
-    UABattleManager battleManager =
-        FindFirstObjectByType<UABattleManager>();
-    if (battleManager != null &&
-        battleManager.IsAuthoritativePresentation)
-    {
-        battleManager.InputCommandAdapter.RequestSelectPhase(target);
-        return;
-    }
-    SelectLocalPhase(ToLegacyPhase(target), battleManager);
-}
-
-private void EndConfirmed()
-{
-    MatchPhase? target = pendingTarget;
-    pendingTarget = null;
-    if (target.HasValue && isActiveAndEnabled)
-        SubmitPhase(target.Value);
-}
+"creatingRoomOverlay", "creatingProgressText"
 ```
 
-`ShowEndConfirmation` 复用现有 `UAYesNoConfirmationDialog`，标题使用 `Phase confirmation`，说明使用 `End the current turn?`；No 回调只清除 `pendingTarget`。operation id 使用 match id、revision、local seat 与 target，避免旧确认跨快照复用：
+在引用验证后加入：
 
 ```csharp
-string operationId = snapshot == null
-    ? $"phase:local:{UARuleManager.Instance?.CurrentPhase}:End"
-    : $"phase:{snapshot.MatchId}:{snapshot.Revision}:" +
-      $"{adapter.LocalPlayer.Value}:End";
+GameObject creatingOverlay =
+    (GameObject)ReadObjectReference(ui, "creatingRoomOverlay");
+if (creatingOverlay.activeSelf ||
+    creatingOverlay.transform.parent != ui.transform ||
+    creatingOverlay.transform.GetSiblingIndex() !=
+        ui.transform.childCount - 1 ||
+    creatingOverlay.GetComponent<Image>()?.raycastTarget != true ||
+    creatingOverlay.GetComponentsInChildren<Button>(true).Length != 0)
+    throw new InvalidOperationException(
+        "Creating-room overlay must be inactive, topmost, raycast-blocking and non-cancelable.");
 ```
 
-本地模式按进入顺序调用原入口与原副作用，End 再推进一次到 Draw：
-
-```csharp
-private static void SelectLocalPhase(
-    global::UAPhase target,
-    UABattleManager battleManager)
-{
-    UARuleManager rules = UARuleManager.Instance;
-    if (rules == null || !rules.CanSelectPhase(target))
-        return;
-    do
-    {
-        rules.NextPhase();
-        if (rules.CurrentPhase == global::UAPhase.End)
-            battleManager?.RefreshAllFieldCardsAtEndPhase();
-        if (rules.CurrentPhase == global::UAPhase.Draw)
-            battleManager?.DrawSingleCard();
-    }
-    while (rules.CurrentPhase != target);
-
-    if (target == global::UAPhase.End)
-    {
-        rules.NextPhase();
-        battleManager?.DrawSingleCard();
-    }
-}
-```
-
-用以下代码关闭外部点击并清理生命周期；把既有 `OnDisable`／`OnDestroy` 的确认框逻辑保留在相应方法中：
-
-```csharp
-private void Update()
-{
-    if (phaseMenu == null || !phaseMenu.activeSelf ||
-        !Input.GetMouseButtonDown(0))
-        return;
-    if (!RectTransformUtility.RectangleContainsScreenPoint(
-            (RectTransform)phaseMenu.transform, Input.mousePosition) &&
-        !RectTransformUtility.RectangleContainsScreenPoint(
-            (RectTransform)nextPhaseButton.transform, Input.mousePosition))
-        HidePhaseMenu();
-}
-
-private void OnDisable()
-{
-    HidePhaseMenu();
-    pendingTarget = null;
-    if (phaseConfirmationDialog != null)
-        phaseConfirmationDialog.CollapsiblePanel?.ResetForLifecycle();
-    phaseConfirmationDialog?.Hide();
-}
-
-private void DestroyPhaseMenu()
-{
-    if (phaseMenu == null)
-        return;
-    GameObject ownedMenu = phaseMenu;
-    phaseMenu = null;
-    phaseButtons.Clear();
-    phaseButtonColors.Clear();
-    if (Application.isPlaying)
-        Destroy(ownedMenu);
-    else
-        DestroyImmediate(ownedMenu);
-}
-```
-
-`OnDestroy` 从 `nextPhaseButton` 移除 `TogglePhaseMenu`，然后调用 `DestroyPhaseMenu()` 与既有 `DestroyPhaseConfirmationDialog()`。收到 `Refresh` 或权威快照变化后不缓存合法性；下次展开总是重新读取 adapter 快照。
-
-- [ ] **Step 5: 运行 Networking PlayMode 测试并确认 GREEN**
+- [ ] **Step 6: 运行创建中 UI 测试确认 GREEN**
 
 Run:
 
 ```powershell
 & '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'Assembly-CSharp-Editor'
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobbyTwiceAndValidate'
 ```
 
-Expected: exit 0；横向菜单展开、Main 直接提交、End 确认、Draw pending 禁用、生命周期清理与场景按钮文案测试全部通过。
+Expected: 三个命令均 exit 0；创建成功与失败路径均关闭遮罩，重复建场 byte-identical。
 
-- [ ] **Step 6: 运行场景重复构建验证**
-
-Run:
+- [ ] **Step 7: 提交创建房间阻塞 Modal**
 
 ```powershell
-& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildTwiceAndValidate'
+git add -- 'Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs' 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Scenes/UA/UA Online Lobby.unity'
+git commit -m "feat: block online lobby while creating a room"
 ```
-
-Expected: exit 0；场景可连续构建两次，运行时阶段栏不要求新增序列化引用，也不覆盖用户现有 `UA Battle Zone.unity` 布局改动。
-
-- [ ] **Step 7: 检查并提交 UI**
-
-Run:
-
-```powershell
-git diff --check -- 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Script/Battle/UA/UARuleManager.cs' 'Assets/Script/Battle/UA/UAPhaseSectionUI.cs'
-git add -- 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Script/Battle/UA/UARuleManager.cs' 'Assets/Script/Battle/UA/UAPhaseSectionUI.cs'
-git commit -m "feat: choose battle phase from popup menu"
-```
-
-Expected: `git diff --check` 无输出；提交只包含上述三个文件，场景文件仍保持用户原有未暂存状态。
 
 ---
 

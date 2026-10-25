@@ -599,7 +599,8 @@ namespace FYP.UA.Editor
                 "browsingPanel", "inRoomPanel", "playerNameInput", "roomNameInput",
                 "deckDropdown", "createButton", "refreshButton", "backButton", "readyButton", "leaveButton",
                 "roomListRoot", "rowTemplate", "emptyListText", "statusText", "roomNameText",
-                "regionText", "playerNamesText", "readyStatusText"
+                "regionText", "playerNamesText", "readyStatusText",
+                "creatingRoomOverlay", "creatingProgressText"
             };
             AddSerializedReferences(references, ui, uiFields);
             references["NetworkManager.NetworkTransport"] = manager.NetworkConfig?.NetworkTransport == transport;
@@ -614,6 +615,16 @@ namespace FYP.UA.Editor
                 if (target == null || target.scene != ui.gameObject.scene)
                     throw new InvalidOperationException("Online lobby reference must belong to its scene: " + field);
             }
+            GameObject creatingOverlay =
+                (GameObject)ReadObjectReference(ui, "creatingRoomOverlay");
+            if (creatingOverlay.activeSelf ||
+                creatingOverlay.transform.parent != ui.transform ||
+                creatingOverlay.transform.GetSiblingIndex() !=
+                    ui.transform.childCount - 1 ||
+                creatingOverlay.GetComponent<Image>()?.raycastTarget != true ||
+                creatingOverlay.GetComponentsInChildren<Button>(true).Length != 0)
+                throw new InvalidOperationException(
+                    "Creating-room overlay must be inactive, topmost, raycast-blocking and non-cancelable.");
             GameObject template = (GameObject)ReadObjectReference(ui, "rowTemplate");
             Transform list = (Transform)ReadObjectReference(ui, "roomListRoot");
             if (template.activeSelf || template.transform.IsChildOf(list) || list.childCount != 0 ||

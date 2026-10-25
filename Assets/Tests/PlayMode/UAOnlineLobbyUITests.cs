@@ -371,9 +371,16 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
-        public IEnumerator BackRemainsAvailableDuringCreateAndLeavesBeforeMenu()
+        public IEnumerator CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes()
         {
             UAOnlineLobbyUI ui = CreateUi();
+            FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
+                "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(overlayField, Is.Not.Null);
+            var overlay = new GameObject("Creating room overlay");
+            overlay.SetActive(false);
+            cleanup.Add(overlay);
+            overlayField.SetValue(ui, overlay);
             var platform = new FakePlatform { PauseCreate = true };
             UAOnlineSession session = CreateSession(platform);
             yield return Wait(session.InitializeAsync("Player"));
@@ -384,16 +391,65 @@ namespace FYP.UA.Networking.Tests
                 menu = true;
             });
             Bind(ui, session);
+            ui.RenderRooms(new[] { Room("joinable") });
             ui.CreateButton.onClick.Invoke();
             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
+            Assert.That(overlay.activeSelf, Is.True);
+            Assert.That(ui.CreateButton.interactable, Is.False);
+            Assert.That(ui.RefreshButton.interactable, Is.False);
+            Assert.That(ui.DeckDropdown.interactable, Is.False);
+            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.False);
+            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.False);
+            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>().interactable, Is.False);
+            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+            Assert.That(Field<Button>(ui, "leaveButton").interactable, Is.False);
             Button back = Field<Button>(ui, "backButton");
-            Assert.That(back.interactable, Is.True);
+            Assert.That(back.interactable, Is.False);
             back.onClick.Invoke();
             Assert.That(menu, Is.False);
             platform.CreateGate.SetResult(true);
+            yield return Until(() => session.State == UAOnlineSessionState.InRoom &&
+                back.interactable);
+            Assert.That(overlay.activeSelf, Is.False);
+            Assert.That(menu, Is.False);
+            Assert.That(platform.LeaveCalls, Is.Zero);
+            back.onClick.Invoke();
             yield return Until(() => menu);
             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
             Assert.That(platform.HasActiveSession, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator FailedRoomCreationHidesOverlayAndRestoresBrowsingControls()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
+                "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(overlayField, Is.Not.Null);
+            var overlay = new GameObject("Creating room overlay");
+            overlay.SetActive(false);
+            cleanup.Add(overlay);
+            overlayField.SetValue(ui, overlay);
+            var platform = new FakePlatform { PauseCreate = true };
+            UAOnlineSession session = CreateSession(platform);
+            yield return Wait(session.InitializeAsync("Player"));
+            ui.ConfigureActions(() => Deck("chosen"), () => Task.CompletedTask);
+            Bind(ui, session);
+            ui.RenderRooms(new[] { Room("joinable") });
+            ui.CreateButton.onClick.Invoke();
+            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
+            Assert.That(overlay.activeSelf, Is.True);
+            platform.CreateGate.SetException(new InvalidOperationException("service detail"));
+            yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
+                ui.CreateButton.interactable);
+            Assert.That(overlay.activeSelf, Is.False);
+            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
+            Assert.That(ui.RefreshButton.interactable, Is.True);
+            Assert.That(ui.DeckDropdown.interactable, Is.True);
+            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.True);
+            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.True);
+            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>().interactable, Is.True);
+            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to create the Relay connection"));
         }
 
         [UnityTest]

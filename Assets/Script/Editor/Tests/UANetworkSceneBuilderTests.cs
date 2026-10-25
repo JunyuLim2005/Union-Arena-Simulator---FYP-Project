@@ -129,6 +129,26 @@ namespace FYP.UA.EditorTests
                 .Select(item => item.text).Concat(roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).Select(item => item.text)))
                 Assert.That(text, Does.Not.Match("(?i)\\b(IP|port)\\b|127\\.0\\.0\\.1|7777"));
             var ui = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single());
+            GameObject overlay = (GameObject)ui.FindProperty(
+                "creatingRoomOverlay")?.objectReferenceValue;
+            TMP_Text progress = (TMP_Text)ui.FindProperty(
+                "creatingProgressText")?.objectReferenceValue;
+            Assert.That(overlay, Is.Not.Null);
+            Assert.That(overlay.activeSelf, Is.False);
+            Assert.That(progress, Is.Not.Null);
+            Assert.That(progress.transform.IsChildOf(overlay.transform), Is.True);
+            Assert.That(overlay.transform.parent, Is.EqualTo(ui.targetObject is Component component
+                ? component.transform : null));
+            Assert.That(overlay.GetComponent<Image>().raycastTarget, Is.True);
+            Assert.That(overlay.transform.GetSiblingIndex(),
+                Is.EqualTo(overlay.transform.parent.childCount - 1));
+            Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
+            Assert.That(overlay.transform.Find("Modal/Title")
+                ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
+            Assert.That(overlay.transform.Find("Modal/Message")
+                ?.GetComponent<TMP_Text>()?.text,
+                Is.EqualTo("Setting up the online session and Relay connection.\n" +
+                    "Please wait. Do not close the game."));
             foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
                 .Where(field => field.IsDefined(typeof(SerializeField), false)))
                 Assert.That(ui.FindProperty(field.Name).objectReferenceValue, Is.Not.Null, field.Name);

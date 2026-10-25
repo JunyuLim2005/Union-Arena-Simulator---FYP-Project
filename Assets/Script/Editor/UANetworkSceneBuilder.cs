@@ -166,6 +166,31 @@ namespace FYP.UA.Editor
                 tmpFont, 20f, new Vector2(0f, -355f), new Vector2(1300f, 60f));
             references["backButton"] = CreateButton(lobby.transform, "Back", "Back", font,
                 new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
+            Image creatingOverlay = CreatePanel(canvas.transform,
+                "Creating room overlay", new Color(0.02f, 0.04f, 0.08f, 0.78f),
+                Vector2.zero, new Vector2(1920f, 1080f));
+            creatingOverlay.raycastTarget = true;
+            Image modal = CreatePanel(creatingOverlay.transform, "Modal",
+                Hex("#F8FAFC"), Vector2.zero, new Vector2(640f, 330f));
+            TMP_Text progress = CreateTmpText(modal.transform, "Progress", "...",
+                tmpFont, 32f, new Vector2(0f, 82f), new Vector2(180f, 48f));
+            progress.alignment = TextAlignmentOptions.Center;
+            progress.color = Hex("#2563EB");
+            TMP_Text creatingTitle = CreateTmpText(modal.transform, "Title",
+                "Creating room", tmpFont, 30f, new Vector2(0f, 25f),
+                new Vector2(540f, 54f));
+            creatingTitle.alignment = TextAlignmentOptions.Center;
+            creatingTitle.color = Hex("#0F172A");
+            TMP_Text creatingMessage = CreateTmpText(modal.transform, "Message",
+                "Setting up the online session and Relay connection.\n" +
+                "Please wait. Do not close the game.", tmpFont, 19f,
+                new Vector2(0f, -65f), new Vector2(550f, 95f));
+            creatingMessage.alignment = TextAlignmentOptions.Center;
+            creatingMessage.color = Hex("#475569");
+            references["creatingRoomOverlay"] = creatingOverlay.gameObject;
+            references["creatingProgressText"] = progress;
+            creatingOverlay.gameObject.SetActive(false);
+            creatingOverlay.transform.SetAsLastSibling();
             waiting.gameObject.SetActive(false);
             UAOnlineLobbyUI ui = GetOrAdd<UAOnlineLobbyUI>(canvas.gameObject);
             foreach (var reference in references)

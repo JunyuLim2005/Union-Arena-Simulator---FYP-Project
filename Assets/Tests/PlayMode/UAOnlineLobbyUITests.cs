@@ -453,6 +453,37 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator FailedMenuReturnRestoresBackAndAllowsRetry()
+        {
+            UAOnlineLobbyUI ui = CreateUi();
+            ui.enabled = false; // Automatic room refresh must not mask Back recovery.
+            UAOnlineSession session = CreateSession(new FakePlatform());
+            yield return Wait(session.InitializeAsync("Player"));
+            var returnGate = new TaskCompletionSource<bool>();
+            int returnCalls = 0;
+            ui.ConfigureActions(() => Deck("chosen"), () =>
+            {
+                returnCalls++;
+                return returnCalls == 1 ? returnGate.Task : Task.CompletedTask;
+            });
+            Bind(ui, session);
+            Button back = Field<Button>(ui, "backButton");
+            back.onClick.Invoke();
+            Assert.That(back.interactable, Is.False);
+            back.onClick.Invoke();
+            Assert.That(returnCalls, Is.EqualTo(1));
+            returnGate.SetException(new InvalidOperationException("menu load failed"));
+            yield return null;
+            Assert.That(ui.gameObject.activeInHierarchy, Is.True);
+            Assert.That(back.interactable, Is.True);
+            Assert.That(ui.StatusText.text,
+                Is.EqualTo("Online services are temporarily unavailable"));
+            back.onClick.Invoke();
+            Assert.That(returnCalls, Is.EqualTo(2));
+            Assert.That(back.interactable, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator OwnerBackWhileInitializationPendingCleansBeforeMenu()
         {
             UAOnlineLobbyUI ui = CreateUi();

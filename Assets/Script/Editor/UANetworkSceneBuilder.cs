@@ -168,7 +168,8 @@ namespace FYP.UA.Editor
                 new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
             Image creatingOverlay = CreatePanel(canvas.transform,
                 "Creating room overlay", new Color(0.02f, 0.04f, 0.08f, 0.78f),
-                Vector2.zero, new Vector2(1920f, 1080f));
+                Vector2.zero, Vector2.zero);
+            StretchToParent(creatingOverlay.rectTransform);
             creatingOverlay.raycastTarget = true;
             Image modal = CreatePanel(creatingOverlay.transform, "Modal",
                 Hex("#F8FAFC"), Vector2.zero, new Vector2(640f, 330f));

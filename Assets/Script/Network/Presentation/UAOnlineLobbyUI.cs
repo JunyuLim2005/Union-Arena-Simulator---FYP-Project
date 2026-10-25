@@ -314,7 +314,11 @@ namespace FYP.UA.Presentation
         {
             returningToMenu = true;
             try { await RunAsync(returnToMenu); }
-            finally { returningToMenu = false; }
+            finally
+            {
+                returningToMenu = false;
+                if (this != null) RefreshControls();
+            }
         }
 
         private async Task RunAsync(Func<Task> action)

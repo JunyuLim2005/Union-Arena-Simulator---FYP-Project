@@ -135,6 +135,11 @@ namespace FYP.UA.EditorTests
                 "creatingProgressText")?.objectReferenceValue;
             Assert.That(overlay, Is.Not.Null);
             Assert.That(overlay.activeSelf, Is.False);
+            RectTransform overlayRect = overlay.GetComponent<RectTransform>();
+            Assert.That(overlayRect.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(overlayRect.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(overlayRect.offsetMin, Is.EqualTo(Vector2.zero));
+            Assert.That(overlayRect.offsetMax, Is.EqualTo(Vector2.zero));
             Assert.That(progress, Is.Not.Null);
             Assert.That(progress.transform.IsChildOf(overlay.transform), Is.True);
             Assert.That(overlay.transform.parent, Is.EqualTo(ui.targetObject is Component component
@@ -163,6 +168,42 @@ namespace FYP.UA.EditorTests
             var owner = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineBootstrapRuntimeOwner>(true)).Single());
             foreach (string reference in new[] { "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI" })
                 Assert.That(owner.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
+        }
+
+        [TestCase("anchorMin")]
+        [TestCase("anchorMax")]
+        [TestCase("offsetMin")]
+        [TestCase("offsetMax")]
+        public void CreatingOverlayVerifierRejectsIncompleteCanvasStretch(string fault)
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+            GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+            UAOnlineLobbyUI ui = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single();
+            var state = new SerializedObject(ui);
+            RectTransform overlay = ((GameObject)state.FindProperty(
+                "creatingRoomOverlay").objectReferenceValue).GetComponent<RectTransform>();
+            try
+            {
+                overlay.anchorMin = Vector2.zero;
+                overlay.anchorMax = Vector2.one;
+                overlay.offsetMin = Vector2.zero;
+                overlay.offsetMax = Vector2.zero;
+                switch (fault)
+                {
+                    case "anchorMin": overlay.anchorMin = new Vector2(0.1f, 0f); break;
+                    case "anchorMax": overlay.anchorMax = new Vector2(0.9f, 1f); break;
+                    case "offsetMin": overlay.offsetMin = Vector2.one; break;
+                    case "offsetMax": overlay.offsetMax = -Vector2.one; break;
+                }
+                InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+                    FYP.UA.Editor.UANetworkBuildVerifier.ValidateOnlineLobbyRoots(roots));
+                Assert.That(error.Message, Does.Contain("stretch"));
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(OnlineScenePath, OpenSceneMode.Single);
+            }
         }
 
         [UnityTest]

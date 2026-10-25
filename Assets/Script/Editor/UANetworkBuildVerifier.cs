@@ -625,6 +625,13 @@ namespace FYP.UA.Editor
                 creatingOverlay.GetComponentsInChildren<Button>(true).Length != 0)
                 throw new InvalidOperationException(
                     "Creating-room overlay must be inactive, topmost, raycast-blocking and non-cancelable.");
+            RectTransform creatingOverlayRect = (RectTransform)creatingOverlay.transform;
+            if (creatingOverlayRect.anchorMin != Vector2.zero ||
+                creatingOverlayRect.anchorMax != Vector2.one ||
+                creatingOverlayRect.offsetMin != Vector2.zero ||
+                creatingOverlayRect.offsetMax != Vector2.zero)
+                throw new InvalidOperationException(
+                    "Creating-room overlay must stretch to fill its Canvas with zero offsets.");
             GameObject template = (GameObject)ReadObjectReference(ui, "rowTemplate");
             Transform list = (Transform)ReadObjectReference(ui, "roomListRoot");
             if (template.activeSelf || template.transform.IsChildOf(list) || list.childCount != 0 ||

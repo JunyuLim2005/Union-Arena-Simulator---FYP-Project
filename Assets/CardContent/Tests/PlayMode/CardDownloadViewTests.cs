@@ -105,6 +105,21 @@ namespace FYP.CardContent.Tests.PlayMode
             Assert.That(presentation.ShowExit, Is.EqualTo(exit));
         }
 
+        [TestCase(CardContentState.Checking,
+            "Checking card image resources...")]
+        [TestCase(CardContentState.Validating,
+            "Validating card image resources...")]
+        [TestCase(CardContentState.Ready, "Card content is ready.")]
+        public void ProgressMapsEnglishStatus(CardContentState state,
+            string status)
+        {
+            CardDownloadPresentation presentation =
+                CardDownloadPresentation.FromProgress(
+                    new CardContentProgress(state), speedBytesPerSecond: 0);
+
+            Assert.That(presentation.StatusText, Is.EqualTo(status));
+        }
+
         [Test]
         public void ReadyWithOldVersionExplainsFallbackAndHidesActions()
         {

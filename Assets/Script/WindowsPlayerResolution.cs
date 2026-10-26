@@ -1,17 +1,23 @@
+using System;
+using FYP.UA.Presentation;
 using UnityEngine;
 
 internal static class WindowsPlayerResolution
 {
-    internal const int Width = 1920;
-    internal const int Height = 1080;
-    internal static readonly FullScreenMode Mode =
-        FullScreenMode.FullScreenWindow;
+    internal static void ApplyForTests(Action<int, int, FullScreenMode> setter)
+    {
+        if (setter == null) throw new ArgumentNullException(nameof(setter));
+        UADisplaySettings settings = UASettings.ConfirmedDisplay;
+        setter(settings.Width, settings.Height,
+            UASettings.ToFullScreenMode(settings.Mode));
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Apply()
     {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-        Screen.SetResolution(Width, Height, Mode);
+        ApplyForTests((width, height, mode) =>
+            Screen.SetResolution(width, height, mode));
 #endif
     }
 }

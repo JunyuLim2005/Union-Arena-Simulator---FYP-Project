@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -10,6 +11,12 @@ namespace FYP.UA.Networking.Tests
 {
     public sealed class UABattleAudioTests
     {
+        [SetUp]
+        public void SetUp() => UASettings.ResetForTests();
+
+        [TearDown]
+        public void TearDown() => UASettings.ResetForTests();
+
         [UnityTest]
         public IEnumerator ControllerUsesSeparateLoopingBgmAndSfxSources()
         {
@@ -24,6 +31,8 @@ namespace FYP.UA.Networking.Tests
                 controller.ConfigureForTests(bgm, draw, play);
                 Object.DestroyImmediate(controller.BgmSource);
                 Object.DestroyImmediate(controller.SfxSource);
+                UASettings.BgmVolume = 0.4f;
+                UASettings.SfxVolume = 0.6f;
                 root.SetActive(true);
                 yield return null;
 
@@ -32,8 +41,8 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(controller.BgmSource.loop, Is.True);
                 Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
                 Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
-                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
-                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
+                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.4f));
+                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.6f));
                 Object.DestroyImmediate(controller.BgmSource);
                 Object.DestroyImmediate(controller.SfxSource);
                 controller.enabled = false;
@@ -44,6 +53,36 @@ namespace FYP.UA.Networking.Tests
                 Object.Destroy(bgm);
                 Object.Destroy(draw);
                 Object.Destroy(play);
+            }
+        }
+
+        [Test]
+        public void SettingsUpdateEnabledSourcesAndUnsubscribeWhenDisabled()
+        {
+            var root = new GameObject("battle-audio-settings");
+            root.SetActive(false);
+            try
+            {
+                var controller = root.AddComponent<UABattleAudioController>();
+                root.SetActive(true);
+                UASettings.BgmVolume = 0.35f;
+                UASettings.SfxVolume = 0.65f;
+                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.35f));
+                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.65f));
+
+                controller.enabled = false;
+                UASettings.BgmVolume = 0.1f;
+                UASettings.SfxVolume = 0.2f;
+                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.35f));
+                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.65f));
+
+                controller.enabled = true;
+                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.1f));
+                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.2f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
             }
         }
 

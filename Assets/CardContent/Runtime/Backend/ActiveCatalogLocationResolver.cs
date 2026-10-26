@@ -18,6 +18,18 @@ namespace FYP.CardContent
     {
         private readonly object gate = new object();
         private IResourceLocator activeLocator;
+        private long version;
+
+        internal long Version
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return version;
+                }
+            }
+        }
 
         public void Activate(IResourceLocator locator)
         {
@@ -26,7 +38,10 @@ namespace FYP.CardContent
 
             lock (gate)
             {
+                if (ReferenceEquals(activeLocator, locator))
+                    return;
                 activeLocator = locator;
+                version++;
             }
         }
 
@@ -38,7 +53,10 @@ namespace FYP.CardContent
             lock (gate)
             {
                 if (ReferenceEquals(activeLocator, locator))
+                {
                     activeLocator = null;
+                    version++;
+                }
             }
         }
 

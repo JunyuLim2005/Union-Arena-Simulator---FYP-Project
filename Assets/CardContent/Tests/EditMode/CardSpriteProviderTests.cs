@@ -131,6 +131,116 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(loader.ReleaseCount, Is.EqualTo(1));
         }
 
+        [Test]
+        public async Task AcquireAsync_reuses_a_recently_released_idle_entry()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader, idleCapacity: 2);
+
+            Task<CardSpriteLease> firstAcquire = provider.AcquireAsync(
+                "cards/alpha", CancellationToken.None);
+            loader.Succeed("cards/alpha");
+            CardSpriteLease first = await firstAcquire;
+            first.Dispose();
+
+            CardSpriteLease second = await provider.AcquireAsync(
+                "cards/alpha", CancellationToken.None);
+            second.Dispose();
+
+            Assert.That(loader.LoadCount("cards/alpha"), Is.EqualTo(1));
+            Assert.That(loader.ReleaseCount, Is.Zero);
+        }
+
+        [Test]
+        public async Task Idle_cache_evicts_the_least_recently_used_entry()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader, idleCapacity: 2);
+
+            await LoadAndReleaseAsync(provider, loader, "cards/alpha");
+            await LoadAndReleaseAsync(provider, loader, "cards/beta");
+            CardSpriteLease reusedAlpha = await provider.AcquireAsync(
+                "cards/alpha", CancellationToken.None);
+            reusedAlpha.Dispose();
+            await LoadAndReleaseAsync(provider, loader, "cards/gamma");
+
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            Task<CardSpriteLease> betaReload = provider.AcquireAsync(
+                "cards/beta", CancellationToken.None);
+            Assert.That(loader.LoadCount("cards/beta"), Is.EqualTo(2));
+            loader.Succeed("cards/beta");
+            (await betaReload).Dispose();
+        }
+
+        [Test]
+        public async Task Catalog_generation_change_releases_idle_entries_before_loading_again()
+        {
+            var loader = new DeferredSpriteLoader();
+            long generation = 0;
+            var provider = new CardSpriteProvider(
+                loader,
+                idleCapacity: 2,
+                cacheVersion: () => generation);
+            await LoadAndReleaseAsync(provider, loader, "cards/alpha");
+
+            generation++;
+            Task<CardSpriteLease> replacement = provider.AcquireAsync(
+                "cards/alpha", CancellationToken.None);
+
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            Assert.That(loader.LoadCount("cards/alpha"), Is.EqualTo(2));
+            loader.Succeed("cards/alpha");
+            (await replacement).Dispose();
+        }
+
+        [Test]
+        public async Task Dispose_releases_idle_entries_and_rejects_new_acquires()
+        {
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader, idleCapacity: 2);
+            await LoadAndReleaseAsync(provider, loader, "cards/alpha");
+
+            provider.Dispose();
+            provider.Dispose();
+
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+            Assert.That(
+                async () => await provider.AcquireAsync(
+                    "cards/beta", CancellationToken.None),
+                Throws.TypeOf<ObjectDisposedException>());
+        }
+
+        [Test]
+        public async Task Generation_invalidation_releases_idle_entries_when_replacement_load_throws()
+        {
+            var loader = new DeferredSpriteLoader();
+            long generation = 0;
+            var provider = new CardSpriteProvider(
+                loader,
+                idleCapacity: 2,
+                cacheVersion: () => generation);
+            await LoadAndReleaseAsync(provider, loader, "cards/alpha");
+            generation++;
+            loader.ThrowOnLoadAddress = "cards/beta";
+
+            Assert.That(
+                async () => await provider.AcquireAsync(
+                    "cards/beta", CancellationToken.None),
+                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+        }
+
+        private static async Task LoadAndReleaseAsync(
+            CardSpriteProvider provider,
+            DeferredSpriteLoader loader,
+            string address)
+        {
+            Task<CardSpriteLease> acquire = provider.AcquireAsync(
+                address, CancellationToken.None);
+            loader.Succeed(address);
+            (await acquire).Dispose();
+        }
+
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
             for (int attempt = 0; attempt < 100 && !condition(); attempt++)
@@ -165,8 +275,15 @@ namespace FYP.CardContent.Tests.EditMode
 
             public int ReleaseCount { get; private set; }
 
+            public string ThrowOnLoadAddress { get; set; }
+
             public Task<SpriteHandle> LoadAsync(string address)
             {
+                if (string.Equals(
+                        address,
+                        ThrowOnLoadAddress,
+                        StringComparison.Ordinal))
+                    throw new InvalidOperationException("load failed");
                 if (!loads.TryGetValue(address, out List<TaskCompletionSource<SpriteHandle>> addressLoads))
                 {
                     addressLoads = new List<TaskCompletionSource<SpriteHandle>>();

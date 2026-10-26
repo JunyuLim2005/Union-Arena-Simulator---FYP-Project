@@ -96,7 +96,8 @@ namespace FYP.CardContent
                     backend,
                     coordinator,
                     new CardSpriteProvider(
-                        new AddressableSpriteLoader(activeLocations)));
+                        new AddressableSpriteLoader(activeLocations),
+                        CardSpriteProvider.DefaultIdleCapacity));
             }
             catch
             {
@@ -113,6 +114,7 @@ namespace FYP.CardContent
             backend?.Dispose();
             backend = null;
             Coordinator = null;
+            SpriteProvider?.Dispose();
             SpriteProvider = null;
         }
     }

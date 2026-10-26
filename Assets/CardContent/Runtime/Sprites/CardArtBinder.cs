@@ -29,6 +29,13 @@ namespace FYP.CardContent
                 throw new ArgumentNullException(nameof(image));
             }
 
+            if (ReferenceEquals(boundImage, image) &&
+                string.Equals(boundAddress, address, StringComparison.Ordinal) &&
+                (currentLease != null || bindCancellation != null))
+            {
+                return;
+            }
+
             boundImage = image;
             boundAddress = address;
             if (!placeholderInitialized)

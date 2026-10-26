@@ -20,6 +20,9 @@ namespace FYP.CardContent
         private readonly Func<IResourceLocation, SpriteLoadOperation>
             loadOperationFactory;
 
+        internal long CacheVersion =>
+            (resolver as ActiveCatalogLocationResolver)?.Version ?? 0;
+
 #if UNITY_EDITOR
         private readonly Func<bool> editorRuntimeDataExists;
 #endif

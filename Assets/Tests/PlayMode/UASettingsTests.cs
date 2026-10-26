@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using FYP.UA.Presentation;
 using NUnit.Framework;
@@ -121,6 +122,8 @@ namespace FYP.UA.Networking.Tests
         public void DisplaySelectionControlsApplyDirtyState()
         {
             var ui = CreateFixture();
+            Assert.That(ui.Resolution.options.Select(option => option.text), Is.EqualTo(
+                new[] { "1280 × 720", "1600 × 900", "1920 × 1080" }));
             Assert.That(ui.Mode.value, Is.EqualTo(1));
             Assert.That(ui.Resolution.value, Is.EqualTo(2));
             Assert.That(ui.Apply.interactable, Is.False);
@@ -225,6 +228,84 @@ namespace FYP.UA.Networking.Tests
             AssertRolledBack(ui);
             ui.Root.SetActive(true);
             Assert.That(ui.Apply.interactable, Is.False);
+        }
+
+        [Test]
+        public void DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet()
+        {
+            var ui = CreateFixture();
+            int bgmChanges = 0;
+            int sfxChanges = 0;
+            UASettings.BgmVolumeChanged += _ => bgmChanges++;
+            UASettings.SfxVolumeChanged += _ => sfxChanges++;
+            ui.View.enabled = false;
+            Assert.That(ui.Root.activeInHierarchy, Is.True);
+            Assert.That(ui.BgmSlider.gameObject.activeInHierarchy, Is.True);
+
+            ui.BgmSlider.value = 0.35f;
+            ui.SfxSlider.value = 0.65f;
+            ui.SelectWindowed1600();
+            ui.Apply.onClick.Invoke();
+            ui.Keep.onClick.Invoke();
+            ui.Revert.onClick.Invoke();
+            ui.Back.onClick.Invoke();
+            ui.TestButton.onClick.Invoke();
+
+            Assert.That(ui.ScreenCalls, Is.Empty);
+            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.False);
+            Assert.That(ui.View.ConfirmationOverlay.activeSelf, Is.False);
+            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(UASettings.DefaultDisplay));
+            Assert.That(UASettings.BgmVolume, Is.EqualTo(UASettings.DefaultBgmVolume));
+            Assert.That(UASettings.SfxVolume, Is.EqualTo(UASettings.DefaultSfxVolume));
+            Assert.That(PlayerPrefs.HasKey(UASettings.BgmVolumeKey), Is.False);
+            Assert.That(PlayerPrefs.HasKey(UASettings.SfxVolumeKey), Is.False);
+            Assert.That(PlayerPrefs.HasKey(UASettings.DisplayModeKey), Is.False);
+            Assert.That(bgmChanges, Is.Zero);
+            Assert.That(sfxChanges, Is.Zero);
+            Assert.That(ui.BgmText.text, Is.EqualTo("25%"));
+            Assert.That(ui.SfxText.text, Is.EqualTo("80%"));
+            Assert.That(ui.BgmSource.volume, Is.EqualTo(UASettings.DefaultBgmVolume));
+            Assert.That(ui.SfxSource.volume, Is.EqualTo(UASettings.DefaultSfxVolume));
+            Assert.That(ui.BgmSource.isPlaying, Is.False);
+            Assert.That(ui.SfxSource.isPlaying, Is.False);
+            Assert.That(ui.LoadedScenes, Is.Empty);
+            Assert.That(ui.View.TestSfxPlayCount, Is.Zero);
+            foreach (Selectable control in new Selectable[] { ui.BgmSlider, ui.SfxSlider,
+                         ui.Mode, ui.Resolution, ui.Apply, ui.Back, ui.TestButton, ui.Keep, ui.Revert })
+                Assert.That(control.interactable, Is.False, control.name);
+
+            ui.View.enabled = true;
+            ui.View.enabled = false;
+            ui.View.enabled = true;
+            Assert.That(ui.BgmSlider.value, Is.EqualTo(UASettings.DefaultBgmVolume));
+            Assert.That(ui.SfxSlider.value, Is.EqualTo(UASettings.DefaultSfxVolume));
+            Assert.That(ui.Mode.value, Is.EqualTo(1));
+            Assert.That(ui.Resolution.value, Is.EqualTo(2));
+            Assert.That(ui.Apply.interactable, Is.False);
+            Assert.That(ui.Back.interactable, Is.True);
+            Assert.That(ui.Keep.interactable, Is.False);
+            Assert.That(ui.Revert.interactable, Is.False);
+
+            ui.BgmSlider.value = 0.35f;
+            ui.SfxSlider.value = 0.65f;
+            ui.TestButton.onClick.Invoke();
+            ui.Back.onClick.Invoke();
+            Assert.That(bgmChanges, Is.EqualTo(1));
+            Assert.That(sfxChanges, Is.EqualTo(1));
+            Assert.That(ui.View.TestSfxPlayCount, Is.EqualTo(1));
+            Assert.That(ui.LoadedScenes, Is.EqualTo(new[] { UASettingsUI.MainMenuSceneName }));
+
+            ui.SelectWindowed1600();
+            Assert.That(ui.Apply.interactable, Is.True);
+            ui.Apply.onClick.Invoke();
+            Assert.That(ui.ScreenCalls, Is.EqualTo(new[] { (1600, 900, FullScreenMode.Windowed) }));
+            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.True);
+            Assert.That(ui.Keep.interactable, Is.True);
+            Assert.That(ui.Revert.interactable, Is.True);
+            ui.Keep.onClick.Invoke();
+            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(
+                new UADisplaySettings(UADisplayMode.Windowed, 1600, 900)));
+            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.False);
         }
 
         [Test]

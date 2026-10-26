@@ -58,20 +58,38 @@ namespace FYP.UA.Presentation
             displayModeDropdown.ClearOptions();
             displayModeDropdown.AddOptions(new List<string> { "Windowed", "Borderless" });
             resolutionDropdown.ClearOptions();
-            resolutionDropdown.AddOptions(new List<string> { "1280 x 720", "1600 x 900", "1920 x 1080" });
+            resolutionDropdown.AddOptions(new List<string> { "1280 × 720", "1600 × 900", "1920 × 1080" });
+        }
+
+        private void SubscribeControls()
+        {
             bgmSlider.onValueChanged.AddListener(SetBgmVolume);
             sfxSlider.onValueChanged.AddListener(SetSfxVolume);
             testSfxButton.onClick.AddListener(PlayTestSfx);
-            displayModeDropdown.onValueChanged.AddListener(_ => RefreshInteractableState());
-            resolutionDropdown.onValueChanged.AddListener(_ => RefreshInteractableState());
+            displayModeDropdown.onValueChanged.AddListener(HandleDisplaySelectionChanged);
+            resolutionDropdown.onValueChanged.AddListener(HandleDisplaySelectionChanged);
             backButton.onClick.AddListener(HandleBack);
             applyButton.onClick.AddListener(ApplyDisplaySelection);
             keepButton.onClick.AddListener(KeepDisplayChanges);
             revertButton.onClick.AddListener(RevertDisplayChanges);
         }
 
+        private void UnsubscribeControls()
+        {
+            bgmSlider.onValueChanged.RemoveListener(SetBgmVolume);
+            sfxSlider.onValueChanged.RemoveListener(SetSfxVolume);
+            testSfxButton.onClick.RemoveListener(PlayTestSfx);
+            displayModeDropdown.onValueChanged.RemoveListener(HandleDisplaySelectionChanged);
+            resolutionDropdown.onValueChanged.RemoveListener(HandleDisplaySelectionChanged);
+            backButton.onClick.RemoveListener(HandleBack);
+            applyButton.onClick.RemoveListener(ApplyDisplaySelection);
+            keepButton.onClick.RemoveListener(KeepDisplayChanges);
+            revertButton.onClick.RemoveListener(RevertDisplayChanges);
+        }
+
         private void OnEnable()
         {
+            SubscribeControls();
             bgmSlider.SetValueWithoutNotify(UASettings.BgmVolume);
             sfxSlider.SetValueWithoutNotify(UASettings.SfxVolume);
             bgmValueText.text = $"{Mathf.RoundToInt(bgmSlider.value * 100f)}%";
@@ -96,7 +114,9 @@ namespace FYP.UA.Presentation
 
         private void OnDisable()
         {
+            UnsubscribeControls();
             RevertDisplayChanges();
+            RefreshInteractableState();
             bgmSource.Stop();
             sfxSource.Stop();
         }
@@ -202,14 +222,19 @@ namespace FYP.UA.Presentation
 
         private void RefreshInteractableState()
         {
-            bgmSlider.interactable = !awaitingConfirmation;
-            sfxSlider.interactable = !awaitingConfirmation;
-            testSfxButton.interactable = !awaitingConfirmation;
-            displayModeDropdown.interactable = !awaitingConfirmation;
-            resolutionDropdown.interactable = !awaitingConfirmation;
-            backButton.interactable = !awaitingConfirmation;
-            applyButton.interactable = !awaitingConfirmation && SelectedDisplay != UASettings.ConfirmedDisplay;
+            bool canEdit = isActiveAndEnabled && !awaitingConfirmation;
+            bgmSlider.interactable = canEdit;
+            sfxSlider.interactable = canEdit;
+            testSfxButton.interactable = canEdit;
+            displayModeDropdown.interactable = canEdit;
+            resolutionDropdown.interactable = canEdit;
+            backButton.interactable = canEdit;
+            applyButton.interactable = canEdit && SelectedDisplay != UASettings.ConfirmedDisplay;
+            keepButton.interactable = isActiveAndEnabled && awaitingConfirmation;
+            revertButton.interactable = isActiveAndEnabled && awaitingConfirmation;
         }
+
+        private void HandleDisplaySelectionChanged(int value) => RefreshInteractableState();
 
         private void UpdateCountdownCopy() => countdownText.text =
             $"Reverting in {Mathf.Clamp(Mathf.CeilToInt(remainingSeconds), 1, 10)} seconds.";

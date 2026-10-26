@@ -1058,11 +1058,16 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         {
             Canvas canvas = GetComponentInParent<Canvas>() ??
                 FindFirstObjectByType<Canvas>();
-            GraphicRaycaster raycaster = canvas != null
-                ? canvas.GetComponent<GraphicRaycaster>()
-                : null;
+            GraphicRaycaster raycaster = GetComponentsInParent<
+                    GraphicRaycaster>(true)
+                .FirstOrDefault(IsUsableRaycaster);
             if (raycaster == null)
-                raycaster = FindFirstObjectByType<GraphicRaycaster>();
+            {
+                raycaster = FindObjectsByType<GraphicRaycaster>(
+                        FindObjectsInactive.Exclude,
+                        FindObjectsSortMode.None)
+                    .FirstOrDefault(IsUsableRaycaster);
+            }
             Transform host = raycaster != null
                 ? raycaster.transform
                 : canvas != null ? canvas.transform : transform;
@@ -1079,6 +1084,15 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 presentationVersion, true),
             () => ResolveAttackEndDialog(sessionId, token,
                 presentationVersion, false));
+    }
+
+    private static bool IsUsableRaycaster(GraphicRaycaster raycaster)
+    {
+        Canvas canvas = raycaster != null
+            ? raycaster.GetComponent<Canvas>()
+            : null;
+        return raycaster != null && raycaster.isActiveAndEnabled &&
+            canvas != null && canvas.isActiveAndEnabled;
     }
 
     private void CloseSelectionViewsForAttackEnd()

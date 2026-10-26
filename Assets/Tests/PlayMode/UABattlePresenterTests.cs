@@ -1767,6 +1767,110 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog == null, Is.True);
         }
 
+        [Test]
+        public void AttackEndDialogSkipsDisabledLocalRaycaster()
+        {
+            GameObject activeHost = Track(new GameObject(
+                "Active Attack End Canvas", typeof(RectTransform),
+                typeof(Canvas), typeof(GraphicRaycaster)));
+            activeHost.GetComponent<Canvas>().renderMode =
+                RenderMode.ScreenSpaceOverlay;
+            GameObject disabledHost = Track(new GameObject(
+                "Disabled Attack End Canvas", typeof(RectTransform),
+                typeof(Canvas), typeof(GraphicRaycaster)));
+            disabledHost.transform.SetParent(activeHost.transform, false);
+            disabledHost.GetComponent<GraphicRaycaster>().enabled = false;
+            GameObject owner = Track(new GameObject(
+                "Attack End Presenter With Disabled Raycaster"));
+            owner.transform.SetParent(disabledHost.transform, false);
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            SetField(effect, "inputAdapter", adapter);
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "disabled-raycaster-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+
+            effect.ApplySnapshot(attackEnd, new PlayerId(0));
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Assert.That(dialog.GetComponentInParent<Canvas>(),
+                Is.SameAs(activeHost.GetComponent<Canvas>()));
+        }
+
+        [UnityTest]
+        public IEnumerator PointerClickRejectsButtonBehindHigherCanvas()
+        {
+            yield return LoadBattleScene();
+            UABattlePresenter presenter =
+                UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter adapter =
+                UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "blocked-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+            presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Canvas buttonCanvas = dialog.GetComponentInParent<Canvas>();
+            Assert.That(buttonCanvas.GetComponent<GraphicRaycaster>(),
+                Is.Not.Null);
+            EventSystem eventSystem = EventSystem.current;
+            Button yesButton = GetField<Button>(dialog, "yesButton");
+            PointerClick(eventSystem, (RectTransform)yesButton.transform);
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            presenter.BeginRecovery();
+            presenter.ApplyRecoverySnapshot(Snapshot(2,
+                Player(0), Player(1), UAPhase.Attack, new PlayerId(0),
+                effectSession: attackEnd, attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Button noButton = GetField<Button>(dialog, "noButton");
+
+            GameObject blocker = Track(new GameObject(
+                "Higher Canvas Blocker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image)));
+            blocker.transform.SetParent(noButton.transform.parent, false);
+            RectTransform blockerRect = (RectTransform)blocker.transform;
+            RectTransform noButtonRect = (RectTransform)noButton.transform;
+            blockerRect.anchorMin = noButtonRect.anchorMin;
+            blockerRect.anchorMax = noButtonRect.anchorMax;
+            blockerRect.pivot = noButtonRect.pivot;
+            blockerRect.anchoredPosition = noButtonRect.anchoredPosition;
+            blockerRect.sizeDelta = noButtonRect.sizeDelta;
+            blocker.transform.SetAsLastSibling();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.Throws<AssertionException>(() => PointerClick(
+                eventSystem, (RectTransform)noButton.transform));
+            Assert.That(commands, Has.Count.EqualTo(1));
+            effect.ApplySnapshot(null, new PlayerId(0));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+        }
+
         [UnityTest]
         public IEnumerator OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks()
         {
@@ -1828,7 +1932,7 @@ namespace FYP.UA.Networking.Tests
             GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
             Assert.That(raycaster, Is.Not.Null);
             Assert.That(EventSystem.current, Is.Not.Null);
-            PointerClick(raycaster, EventSystem.current,
+            PointerClick(EventSystem.current,
                 (RectTransform)button.transform);
 
             Assert.That(commands, Has.Count.EqualTo(1));
@@ -1857,7 +1961,7 @@ namespace FYP.UA.Networking.Tests
             yield return null;
             Canvas.ForceUpdateCanvases();
             Button noButton = GetField<Button>(dialog, "noButton");
-            PointerClick(raycaster, EventSystem.current,
+            PointerClick(EventSystem.current,
                 (RectTransform)noButton.transform);
             Assert.That(commands, Has.Count.EqualTo(2));
             Assert.That(commands[1],
@@ -11061,24 +11165,30 @@ namespace FYP.UA.Networking.Tests
                 item.name != "Count");
         }
 
-        private static void PointerClick(GraphicRaycaster raycaster,
-            EventSystem eventSystem, RectTransform target)
+        private static void PointerClick(EventSystem eventSystem,
+            RectTransform target)
         {
             var pointer = new PointerEventData(eventSystem)
             {
                 position = RectTransformUtility.WorldToScreenPoint(null,
-                    target.TransformPoint(target.rect.center))
+                    target.TransformPoint(target.rect.center)),
+                button = PointerEventData.InputButton.Left
             };
             var hits = new List<RaycastResult>();
-            raycaster.Raycast(pointer, hits);
-            GameObject hit = hits.Select(item => item.gameObject)
-                .FirstOrDefault(item => item == target.gameObject ||
-                    item.transform.IsChildOf(target));
-            Assert.That(hit, Is.Not.Null,
-                $"No UI raycast reached {target.gameObject.name}. Hits: " +
+            eventSystem.RaycastAll(pointer, hits);
+            GameObject first = hits.FirstOrDefault().gameObject;
+            GameObject handler = first != null
+                ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(first)
+                : null;
+            bool reachedTarget = handler != null &&
+                (handler == target.gameObject ||
+                 handler.transform.IsChildOf(target));
+            Assert.That(reachedTarget, Is.True,
+                $"The first UI raycast did not reach " +
+                $"{target.gameObject.name}. Hits: " +
                 string.Join(" > ", hits.Select(item =>
                     item.gameObject.name)));
-            ExecuteEvents.ExecuteHierarchy(hit, pointer,
+            ExecuteEvents.Execute(handler, pointer,
                 ExecuteEvents.pointerClickHandler);
         }
 

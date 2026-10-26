@@ -2,9 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.ResourceLocations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace FYP.CardContent.Editor
 {
@@ -70,11 +76,19 @@ namespace FYP.CardContent.Editor
                 internalIds[index] = releaseBaseUrl + PlatformBundleName(platform, Path.GetFileName(bundle.SourcePath));
             }
 
-            File.WriteAllText(catalogPath, catalog.ToString(Formatting.None), new UTF8Encoding(false));
-            return bundles.Select(bundle => new CardContentManifestBundleInput(
+            CardContentManifestBundleInput[] rewritten = bundles.Select(bundle => new CardContentManifestBundleInput(
                 bundle.SourcePath,
                 bundle.Hash128,
                 PlatformBundleName(platform, Path.GetFileName(bundle.SourcePath)))).ToArray();
+            File.WriteAllText(catalogPath, catalog.ToString(Formatting.None), new UTF8Encoding(false));
+            RewriteBundleCacheNames(
+                catalogPath,
+                rewritten.Select(bundle => new CardBundleRecord
+                {
+                    Name = bundle.PublishedName,
+                    Url = releaseBaseUrl + bundle.PublishedName
+                }));
+            return rewritten;
         }
 
         public static CardContentCatalogRewriteResult RewriteRemoteBundleInternalIds(
@@ -224,6 +238,9 @@ namespace FYP.CardContent.Editor
                 catalogPath,
                 catalog.ToString(Formatting.None),
                 new UTF8Encoding(false));
+            RewriteBundleCacheNames(
+                catalogPath,
+                plansByName.Values.Select(plan => plan.Record));
             return new CardContentCatalogRewriteResult(
                 plansByName.Values.OrderBy(
                     plan => plan.Record.Name,
@@ -325,6 +342,153 @@ namespace FYP.CardContent.Editor
         private static bool EndsWithExactFileName(string internalId, string fileName)
         {
             return internalId != null && (internalId.EndsWith("/" + fileName, StringComparison.Ordinal) || internalId.EndsWith("\\" + fileName, StringComparison.Ordinal));
+        }
+
+        private static void RewriteBundleCacheNames(
+            string catalogPath,
+            IEnumerable<CardBundleRecord> records)
+        {
+            string json = File.ReadAllText(catalogPath, Encoding.UTF8);
+            JObject root = JObject.Parse(json);
+            if (root["m_ExtraDataString"] == null)
+                return;
+
+            var byUrl = records.ToDictionary(
+                record => record.Url,
+                StringComparer.Ordinal);
+            ContentCatalogData catalog =
+                JsonUtility.FromJson<ContentCatalogData>(json);
+            ResourceLocationMap locator = catalog.CreateLocator();
+            Dictionary<string, string> unresolvedIds =
+                BuildUnresolvedInternalIdMap(root);
+            var keysByLocation =
+                new Dictionary<IResourceLocation, List<object>>(
+                    LocationReferenceComparer.Instance);
+            foreach (object key in locator.Keys)
+            {
+                if (!locator.Locate(
+                        key,
+                        null,
+                        out IList<IResourceLocation> locations) ||
+                    locations == null)
+                    continue;
+                foreach (IResourceLocation location in locations)
+                {
+                    if (!keysByLocation.TryGetValue(
+                            location,
+                            out List<object> keys))
+                    {
+                        keys = new List<object>();
+                        keysByLocation.Add(location, keys);
+                    }
+                    keys.Add(key);
+                }
+            }
+
+            var matched = new HashSet<string>(StringComparer.Ordinal);
+            var entries = new List<ContentCatalogDataEntry>(
+                keysByLocation.Count);
+            foreach (KeyValuePair<IResourceLocation, List<object>> pair in
+                     keysByLocation)
+            {
+                IResourceLocation location = pair.Key;
+                string internalId = unresolvedIds.TryGetValue(
+                    location.InternalId,
+                    out string unresolved)
+                    ? unresolved
+                    : location.InternalId;
+                if (location.Data is AssetBundleRequestOptions options &&
+                    byUrl.TryGetValue(internalId, out CardBundleRecord record))
+                {
+                    if (!matched.Add(record.Url))
+                        throw new InvalidOperationException(
+                            "remote catalog has duplicate bundle cache metadata: " +
+                            record.Url);
+                    options.BundleName = record.Name;
+                }
+
+                entries.Add(new ContentCatalogDataEntry(
+                    location.ResourceType,
+                    internalId,
+                    location.ProviderId,
+                    pair.Value,
+                    location.Dependencies == null
+                        ? null
+                        : location.Dependencies
+                            .Select(dependency => (object)dependency.PrimaryKey),
+                    location.Data));
+            }
+
+            string missing = byUrl.Keys.FirstOrDefault(url =>
+                !matched.Contains(url));
+            if (missing != null)
+                throw new InvalidOperationException(
+                    "remote catalog is missing bundle cache metadata: " +
+                    missing);
+
+            catalog.SetData(entries);
+            File.WriteAllText(
+                catalogPath,
+                JsonUtility.ToJson(catalog),
+                new UTF8Encoding(false));
+        }
+
+        private static Dictionary<string, string>
+            BuildUnresolvedInternalIdMap(JObject root)
+        {
+            JArray prefixTokens = root["m_InternalIdPrefixes"] as JArray;
+            string[] prefixes = prefixTokens == null
+                ? Array.Empty<string>()
+                : prefixTokens.Values<string>().ToArray();
+            JArray internalIdTokens = root["m_InternalIds"] as JArray;
+            string[] internalIds = internalIdTokens == null
+                ? Array.Empty<string>()
+                : internalIdTokens.Values<string>().ToArray();
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string raw in internalIds)
+            {
+                string unresolved = ExpandInternalId(prefixes, raw);
+                string resolved = Addressables.ResolveInternalId(unresolved);
+                if (result.TryGetValue(resolved, out string existing) &&
+                    !string.Equals(existing, unresolved, StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        "catalog internal IDs resolve ambiguously: " + resolved);
+                result[resolved] = unresolved;
+            }
+            return result;
+        }
+
+        private static string ExpandInternalId(
+            IReadOnlyList<string> prefixes,
+            string value)
+        {
+            if (prefixes.Count == 0 || value == null)
+                return value;
+            int separator = value.LastIndexOf('#');
+            if (separator < 0 ||
+                !int.TryParse(value.Substring(0, separator), out int index) ||
+                index < 0 || index >= prefixes.Count)
+                return value;
+            return prefixes[index] + value.Substring(separator + 1);
+        }
+
+        private sealed class LocationReferenceComparer :
+            IEqualityComparer<IResourceLocation>
+        {
+            internal static readonly LocationReferenceComparer Instance =
+                new LocationReferenceComparer();
+
+            public bool Equals(
+                IResourceLocation left,
+                IResourceLocation right)
+            {
+                return ReferenceEquals(left, right);
+            }
+
+            public int GetHashCode(IResourceLocation location)
+            {
+                return RuntimeHelpers.GetHashCode(location);
+            }
         }
     }
 }

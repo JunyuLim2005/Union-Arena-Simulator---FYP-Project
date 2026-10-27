@@ -34,6 +34,7 @@ namespace FYP.UA.Editor
             Scene scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(CardContentBuildSceneOrder.SettingsScenePath) == null
                 ? EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single)
                 : EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath, OpenSceneMode.Single);
+            Reconcile(scene.GetRootGameObjects().Select(root => root.transform), "Canvas", "EventSystem");
             GameObject canvasObject = scene.GetRootGameObjects().SingleOrDefault(root => root.name == "Canvas") ??
                 new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
@@ -112,6 +113,16 @@ namespace FYP.UA.Editor
             state.ApplyModifiedPropertiesWithoutUndo();
             if (!scene.GetRootGameObjects().Any(root => root.name == "EventSystem"))
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            ReconcileChildren(canvasObject.transform, "Background", "Display confirmation overlay");
+            ReconcileChildren(background.transform, "Settings card");
+            ReconcileChildren(card,
+                "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
+                "SFX volume label", "SFX slider", "SFX value", "Test SFX", "Display title",
+                "Display mode label", "Display mode dropdown", "Resolution label", "Resolution dropdown",
+                "Error", "Back", "Apply");
+            ReconcileChildren(overlay.transform, "Modal");
+            ReconcileChildren(modal, "Title", "Countdown", "Keep changes", "Revert");
+            ReconcileChildren(scene.GetRootGameObjects().Single(root => root.name == "EventSystem").transform);
             if (!EditorSceneManager.SaveScene(scene, CardContentBuildSceneOrder.SettingsScenePath))
                 throw new InvalidOperationException("Failed to save UA Settings scene.");
             EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths.Select(path =>
@@ -137,6 +148,22 @@ namespace FYP.UA.Editor
 
         private static T Required<T>(string path) where T : UnityEngine.Object =>
             AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new InvalidOperationException("Settings requires asset: " + path);
+
+        private static void ReconcileChildren(Transform parent, params string[] names) =>
+            Reconcile(parent.Cast<Transform>(), names);
+
+        private static void Reconcile(IEnumerable<Transform> objects, params string[] names)
+        {
+            var retained = new HashSet<string>();
+            foreach (Transform item in objects.ToArray())
+            {
+                int index = Array.IndexOf(names, item.name);
+                if (index < 0 || !retained.Add(item.name))
+                    UnityEngine.Object.DestroyImmediate(item.gameObject);
+                else
+                    item.SetSiblingIndex(index);
+            }
+        }
 
         private static Color Hex(string value)
         {
@@ -180,6 +207,7 @@ namespace FYP.UA.Editor
             text.color = PrimaryText;
             text.alignment = TextAnchor.MiddleLeft;
             text.raycastTarget = false;
+            ReconcileChildren(go.transform);
             return text;
         }
 
@@ -195,6 +223,7 @@ namespace FYP.UA.Editor
             text.color = SecondaryText;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
+            ReconcileChildren(go.transform);
             return text;
         }
 
@@ -205,6 +234,7 @@ namespace FYP.UA.Editor
             button.targetGraphic = image;
             Text label = CreateText(image.transform, "Label", name, font, 24, Vector2.zero, size);
             label.alignment = TextAnchor.MiddleCenter;
+            ReconcileChildren(image.transform, "Label");
             return button;
         }
 
@@ -218,6 +248,12 @@ namespace FYP.UA.Editor
             slider.maxValue = 1;
             slider.wholeNumbers = false;
             slider.value = value;
+            ReconcileChildren(go.transform, "Background", "Fill Area", "Handle Slide Area");
+            ReconcileChildren(go.transform.Find("Background"));
+            ReconcileChildren(go.transform.Find("Fill Area"), "Fill");
+            ReconcileChildren(go.transform.Find("Fill Area/Fill"));
+            ReconcileChildren(go.transform.Find("Handle Slide Area"), "Handle");
+            ReconcileChildren(go.transform.Find("Handle Slide Area/Handle"));
             go.transform.Find("Background").GetComponent<Image>().color = Control;
             go.transform.Find("Fill Area/Fill").GetComponent<Image>().color = Accent;
             go.transform.Find("Handle Slide Area/Handle").GetComponent<Image>().color = PrimaryText;
@@ -237,6 +273,31 @@ namespace FYP.UA.Editor
             }
             go.GetComponent<Image>().color = Control;
             go.transform.Find("Template").GetComponent<Image>().color = Control;
+            ReconcileChildren(go.transform, "Label", "Arrow", "Template");
+            ReconcileChildren(go.transform.Find("Label"));
+            ReconcileChildren(go.transform.Find("Arrow"));
+            Transform template = go.transform.Find("Template");
+            ReconcileChildren(template, "Viewport", "Scrollbar");
+            ReconcileChildren(template.Find("Viewport"), "Content");
+            ReconcileChildren(template.Find("Viewport/Content"), "Item");
+            Transform item = template.Find("Viewport/Content/Item");
+            ReconcileChildren(item, "Item Background", "Item Checkmark", "Item Label");
+            foreach (Transform child in item)
+                ReconcileChildren(child);
+            ReconcileChildren(template.Find("Scrollbar"), "Sliding Area");
+            ReconcileChildren(template.Find("Scrollbar/Sliding Area"), "Handle");
+            ReconcileChildren(template.Find("Scrollbar/Sliding Area/Handle"));
+            Toggle toggle = item.GetComponent<Toggle>();
+            toggle.targetGraphic.color = Control;
+            toggle.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = toggle.colors;
+            colors.normalColor = Control;
+            colors.highlightedColor = Panel;
+            colors.selectedColor = Panel;
+            colors.pressedColor = Background;
+            colors.disabledColor = Background;
+            colors.colorMultiplier = 1;
+            toggle.colors = colors;
             TMP_Dropdown dropdown = go.GetComponent<TMP_Dropdown>();
             dropdown.ClearOptions();
             dropdown.AddOptions(options.ToList());

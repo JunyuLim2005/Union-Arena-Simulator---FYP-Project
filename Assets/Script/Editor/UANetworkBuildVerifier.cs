@@ -587,6 +587,11 @@ namespace FYP.UA.Editor
                 Count<AudioSource>(roots) != 2)
                 throw new InvalidOperationException(
                     "Settings scene requires exactly two sliders, dropdowns and audio sources.");
+            string[] buttonNames = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true))
+                .Select(button => button.name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            if (!buttonNames.SequenceEqual(new[] { "Apply", "Back", "Keep changes", "Revert", "Test SFX" }))
+                throw new InvalidOperationException(
+                    "Settings scene requires exactly the five canonical buttons: Test SFX, Back, Apply, Keep changes and Revert.");
             UASettingsUI ui = FindSingle<UASettingsUI>(roots);
             var references = new Dictionary<string, bool>();
             AddSerializedReferences(references, ui,

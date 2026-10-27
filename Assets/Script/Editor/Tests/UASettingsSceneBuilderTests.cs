@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using FYP.CardContent.Editor;
@@ -22,6 +23,84 @@ namespace FYP.UA.EditorTests
             "backButton", "applyButton", "errorText", "confirmationOverlay",
             "countdownText", "keepButton", "revertButton", "bgmSource", "sfxSource"
         };
+
+        [Test]
+        public void DropdownOptionsUseReadableDarkPaletteInEveryState()
+        {
+            FYP.UA.Editor.UASettingsSceneBuilder.Build();
+            var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            foreach (TMP_Dropdown dropdown in All<TMP_Dropdown>(roots))
+            {
+                Toggle item = dropdown.template.GetComponentInChildren<Toggle>(true);
+                Assert.That(item.targetGraphic.color, Is.EqualTo(Hex("#172033")), dropdown.name);
+                Assert.That(item.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+                ColorBlock colors = item.colors;
+                Assert.That(colors.normalColor, Is.EqualTo(Hex("#172033")));
+                Assert.That(colors.highlightedColor, Is.EqualTo(Hex("#101827")));
+                Assert.That(colors.selectedColor, Is.EqualTo(Hex("#101827")));
+                Assert.That(colors.pressedColor, Is.EqualTo(Hex("#090D16")));
+                Assert.That(colors.disabledColor, Is.EqualTo(Hex("#090D16")));
+                Assert.That(colors.colorMultiplier, Is.EqualTo(1));
+                foreach (TMP_Text text in dropdown.GetComponentsInChildren<TMP_Text>(true))
+                    Assert.That(text.color, Is.EqualTo(Hex("#F8FAFC")), text.name);
+            }
+        }
+
+        [TestCase("renamed-back")]
+        [TestCase("duplicates-and-stale")]
+        public void RebuildReconcilesSavedOwnedHierarchy(string mutation)
+        {
+            FYP.UA.Editor.UASettingsSceneBuilder.Build();
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            byte[] original = File.ReadAllBytes(CardContentBuildSceneOrder.SettingsScenePath);
+            GameObject[] roots = scene.GetRootGameObjects();
+            Transform canvas = roots.Single(root => root.name == "Canvas").transform;
+            Transform card = canvas.Find("Background/Settings card");
+            string[] canonicalPaths = All<Transform>(roots).Select(Path).OrderBy(path => path).ToArray();
+            GlobalObjectId titleId = GlobalObjectId.GetGlobalObjectIdSlow(card.Find("Title"));
+            try
+            {
+                if (mutation == "renamed-back")
+                    card.Find("Back").name = "Obsolete Back";
+                else
+                {
+                    UnityEngine.Object.Instantiate(card.Find("Apply").gameObject, card).name = "Apply";
+                    UnityEngine.Object.Instantiate(canvas.gameObject).name = "Canvas";
+                    new GameObject("Unexpected root");
+                    new GameObject("Unexpected child").transform.SetParent(card, false);
+                    new GameObject("Unexpected nested child").transform.SetParent(card.Find("Title"), false);
+                }
+                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+                FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate();
+                roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+                CollectionAssert.AreEqual(new[] { "Canvas", "EventSystem" }, roots.Select(root => root.name));
+                canvas = roots.Single(root => root.name == "Canvas").transform;
+                CollectionAssert.AreEqual(new[] { "Background", "Display confirmation overlay" }, Children(canvas));
+                CollectionAssert.AreEqual(new[] { "Settings card" }, Children(canvas.Find("Background")));
+                CollectionAssert.AreEqual(new[]
+                {
+                    "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
+                    "SFX volume label", "SFX slider", "SFX value", "Test SFX", "Display title",
+                    "Display mode label", "Display mode dropdown", "Resolution label", "Resolution dropdown",
+                    "Error", "Back", "Apply"
+                }, Children(canvas.Find("Background/Settings card")));
+                CollectionAssert.AreEqual(new[] { "Modal" }, Children(canvas.Find("Display confirmation overlay")));
+                CollectionAssert.AreEqual(new[] { "Title", "Countdown", "Keep changes", "Revert" },
+                    Children(canvas.Find("Display confirmation overlay/Modal")));
+                CollectionAssert.AreEqual(canonicalPaths, All<Transform>(roots).Select(Path).OrderBy(path => path));
+                CollectionAssert.AreEquivalent(new[] { "Test SFX", "Back", "Apply", "Keep changes", "Revert" },
+                    All<Button>(roots).Select(button => button.name));
+                Transform rebuiltTitle = roots.Single(root => root.name == "Canvas").transform.Find("Background/Settings card/Title");
+                Assert.That(GlobalObjectId.GetGlobalObjectIdSlow(rebuiltTitle), Is.EqualTo(titleId),
+                    "Unchanged canonical objects must preserve their saved IDs.");
+            }
+            finally
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+                File.WriteAllBytes(CardContentBuildSceneOrder.SettingsScenePath, original);
+                AssetDatabase.ImportAsset(CardContentBuildSceneOrder.SettingsScenePath);
+            }
+        }
 
         [Test]
         public void RepeatedBuildProducesCompleteSettingsScene()
@@ -93,6 +172,8 @@ namespace FYP.UA.EditorTests
         [TestCase("slider")]
         [TestCase("dropdown")]
         [TestCase("audio")]
+        [TestCase("extra-button")]
+        [TestCase("renamed-button")]
         public void ProductionVerifierRejectsBrokenSettingsContract(string defect)
         {
             FYP.UA.Editor.UASettingsSceneBuilder.Build();
@@ -109,6 +190,8 @@ namespace FYP.UA.EditorTests
                 case "slider": UnityEngine.Object.DestroyImmediate(All<Slider>(roots)[0]); break;
                 case "dropdown": UnityEngine.Object.DestroyImmediate(All<TMP_Dropdown>(roots)[0]); break;
                 case "audio": UnityEngine.Object.DestroyImmediate(All<AudioSource>(roots)[0]); break;
+                case "extra-button": new GameObject("Unexpected button", typeof(RectTransform), typeof(Button)).transform.SetParent(ui.transform.Find("Background/Settings card"), false); break;
+                case "renamed-button": All<Button>(roots).Single(button => button.name == "Back").name = "Obsolete Back"; break;
             }
             var verifier = Type.GetType("FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor", true);
             var validate = verifier.GetMethod("ValidateSettingsRoots", BindingFlags.Static | BindingFlags.NonPublic);
@@ -120,5 +203,16 @@ namespace FYP.UA.EditorTests
 
         private static T[] All<T>(GameObject[] roots) where T : Component =>
             roots.SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
+
+        private static string Path(Transform item) =>
+            item.parent == null ? item.name : Path(item.parent) + "/" + item.name;
+
+        private static string[] Children(Transform parent) => parent.Cast<Transform>().Select(child => child.name).ToArray();
+
+        private static Color Hex(string value)
+        {
+            ColorUtility.TryParseHtmlString(value, out Color color);
+            return color;
+        }
     }
 }

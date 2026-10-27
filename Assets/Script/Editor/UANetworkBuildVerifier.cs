@@ -478,7 +478,7 @@ namespace FYP.UA.Editor
             EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
             if (settings.Any(scene => !scene.enabled))
                 throw new InvalidOperationException(
-                    "Build Settings contain a disabled scene; only the six " +
+                    "Build Settings contain a disabled scene; only the seven " +
                     "required enabled scenes are allowed.");
             ValidateBuildScenePaths(settings.Select(scene => scene.path));
             foreach (string path in CardContentBuildSceneOrder.Paths)
@@ -494,6 +494,7 @@ namespace FYP.UA.Editor
             {
                 ValidateCardContentScene();
                 ValidateMainMenuScene();
+                ValidateSettingsScene();
                 ValidateBootstrapScene();
                 ValidateOnlineLobbyScene();
                 ValidateBattleScene();
@@ -565,6 +566,41 @@ namespace FYP.UA.Editor
                     button.name == "Online Battle Button") != 1 ||
                 new SerializedObject(menu).FindProperty("onlineLobbySceneName")?.stringValue != "UA Online Lobby")
                 throw new InvalidOperationException("Main menu requires exactly one Online Battle Button and the Online lobby destination.");
+        }
+
+        private static void ValidateSettingsScene()
+        {
+            Scene scene = OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+            ValidateMissingScripts(scene, CardContentBuildSceneOrder.SettingsScenePath);
+            ValidateSettingsRoots(scene.GetRootGameObjects());
+        }
+
+        internal static void ValidateSettingsRoots(GameObject[] roots)
+        {
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(UASettingsUI)] = Count<UASettingsUI>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots)
+            }, "Settings scene");
+            if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 2 ||
+                Count<AudioSource>(roots) != 2)
+                throw new InvalidOperationException(
+                    "Settings scene requires exactly two sliders, dropdowns and audio sources.");
+            UASettingsUI ui = FindSingle<UASettingsUI>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, ui,
+                "bgmSlider", "bgmValueText", "sfxSlider", "sfxValueText",
+                "testSfxButton", "displayModeDropdown", "resolutionDropdown",
+                "backButton", "applyButton", "errorText", "confirmationOverlay",
+                "countdownText", "keepButton", "revertButton", "battleMusic",
+                "testSfx", "bgmSource", "sfxSource");
+            ValidateSerializedReferences(references, "Settings scene");
+            GameObject overlay = (GameObject)ReadObjectReference(ui, "confirmationOverlay");
+            if (overlay.activeSelf || overlay.GetComponent<Image>()?.raycastTarget != true ||
+                overlay.transform.GetSiblingIndex() != overlay.transform.parent.childCount - 1)
+                throw new InvalidOperationException(
+                    "Settings confirmation overlay must be inactive, topmost and raycast-blocking.");
         }
 
         private static void ValidateOnlineLobbyScene()

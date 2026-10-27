@@ -196,6 +196,9 @@ namespace FYP.UA.Tests.EditMode
         [TestCase("Opponent AP")]
         [TestCase("Opponent BP")]
         [TestCase("UA room code")]
+        [TestCase("BGM volume")]
+        [TestCase("SFX volume")]
+        [TestCase("Test SFX")]
         [TestCase("Setting up the online session and Relay connection.")]
         public void SentenceCaseAuditPreservesProperNounsAndAcronyms(string label)
         {
@@ -282,7 +285,7 @@ namespace FYP.UA.Tests.EditMode
         }
 
         private static bool IsAllowedAcronym(string word) =>
-            word is "IP" or "LAN" or "AP" or "BP" or "UA" or "TCG";
+            word is "IP" or "LAN" or "AP" or "BP" or "UA" or "TCG" or "BGM" or "SFX";
 
         private static bool IsOrdinaryAllCaps(string word) =>
             word.Length > 1 && word.All(character =>

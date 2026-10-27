@@ -1,0 +1,124 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using FYP.CardContent.Editor;
+using FYP.UA.Presentation;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace FYP.UA.EditorTests
+{
+    public sealed class UASettingsSceneBuilderTests
+    {
+        private static readonly string[] SceneReferences =
+        {
+            "bgmSlider", "bgmValueText", "sfxSlider", "sfxValueText",
+            "testSfxButton", "displayModeDropdown", "resolutionDropdown",
+            "backButton", "applyButton", "errorText", "confirmationOverlay",
+            "countdownText", "keepButton", "revertButton", "bgmSource", "sfxSource"
+        };
+
+        [Test]
+        public void RepeatedBuildProducesCompleteSettingsScene()
+        {
+            FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate();
+            var scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+            GameObject[] roots = scene.GetRootGameObjects();
+            Assert.That(All<Canvas>(roots), Has.Length.EqualTo(1));
+            Assert.That(All<EventSystem>(roots), Has.Length.EqualTo(1));
+            Assert.That(All<UASettingsUI>(roots), Has.Length.EqualTo(1));
+            Assert.That(All<Slider>(roots), Has.Length.EqualTo(2));
+            Assert.That(All<TMP_Dropdown>(roots), Has.Length.EqualTo(2));
+            Assert.That(All<AudioSource>(roots), Has.Length.EqualTo(2));
+            CollectionAssert.AreEquivalent(new[] { "Test SFX", "Back", "Apply", "Keep changes", "Revert" },
+                All<Button>(roots).Select(button => button.name));
+            var state = new SerializedObject(All<UASettingsUI>(roots).Single());
+            foreach (string field in SceneReferences)
+            {
+                UnityEngine.Object reference = state.FindProperty(field).objectReferenceValue;
+                Assert.That(reference, Is.Not.Null, field);
+                GameObject target = reference is GameObject go ? go : ((Component)reference).gameObject;
+                Assert.That(target.scene, Is.EqualTo(scene), field);
+            }
+            var overlay = (GameObject)state.FindProperty("confirmationOverlay").objectReferenceValue;
+            Assert.That(overlay.activeSelf, Is.False);
+            Assert.That(overlay.GetComponent<Image>().raycastTarget, Is.True);
+            Assert.That(overlay.transform.GetSiblingIndex(), Is.EqualTo(overlay.transform.parent.childCount - 1));
+            Assert.That(All<CanvasScaler>(roots).Single().referenceResolution, Is.EqualTo(new Vector2(1920, 1080)));
+            Assert.That(((Button)state.FindProperty("applyButton").objectReferenceValue).interactable, Is.False);
+            CollectionAssert.IsSubsetOf(new[]
+            {
+                "Settings", "Audio", "BGM volume", "25%", "SFX volume", "80%", "Test SFX", "Display",
+                "Display mode", "Resolution", "Back", "Apply", "Keep display changes?",
+                "Reverting in 10 seconds.", "Keep changes", "Revert"
+            }, All<Text>(roots).Select(text => text.text).Concat(All<TMP_Text>(roots).Select(text => text.text)).ToArray());
+            var mode = (TMP_Dropdown)state.FindProperty("displayModeDropdown").objectReferenceValue;
+            var resolution = (TMP_Dropdown)state.FindProperty("resolutionDropdown").objectReferenceValue;
+            CollectionAssert.AreEqual(new[] { "Windowed", "Borderless" }, mode.options.Select(option => option.text));
+            CollectionAssert.AreEqual(new[] { "1280 × 720", "1600 × 900", "1920 × 1080" }, resolution.options.Select(option => option.text));
+            Assert.That(mode.value, Is.EqualTo(1));
+            Assert.That(resolution.value, Is.EqualTo(2));
+            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty("battleMusic").objectReferenceValue),
+                Is.EqualTo("Assets/Audio/UA/Battle/Slow Stride Loop.ogg"));
+            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty("testSfx").objectReferenceValue),
+                Is.EqualTo("Assets/Audio/UA/SFX/draw.wav"));
+            foreach (string field in new[] { "bgmSlider", "sfxSlider" })
+            {
+                var slider = (Slider)state.FindProperty(field).objectReferenceValue;
+                Assert.That(slider.minValue, Is.Zero);
+                Assert.That(slider.maxValue, Is.EqualTo(1));
+                Assert.That(slider.wholeNumbers, Is.False);
+                Assert.That(slider.value, Is.EqualTo(field == "bgmSlider" ? 0.25f : 0.8f));
+            }
+            var bgm = (AudioSource)state.FindProperty("bgmSource").objectReferenceValue;
+            var sfx = (AudioSource)state.FindProperty("sfxSource").objectReferenceValue;
+            Assert.That(bgm.loop, Is.True);
+            Assert.That(sfx.loop, Is.False);
+            foreach (AudioSource source in new[] { bgm, sfx })
+            {
+                Assert.That(source.playOnAwake, Is.False);
+                Assert.That(source.spatialBlend, Is.Zero);
+            }
+        }
+
+        [TestCase("active")]
+        [TestCase("raycast")]
+        [TestCase("order")]
+        [TestCase("reference")]
+        [TestCase("slider")]
+        [TestCase("dropdown")]
+        [TestCase("audio")]
+        public void ProductionVerifierRejectsBrokenSettingsContract(string defect)
+        {
+            FYP.UA.Editor.UASettingsSceneBuilder.Build();
+            var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            var ui = All<UASettingsUI>(roots).Single();
+            var state = new SerializedObject(ui);
+            var overlay = (GameObject)state.FindProperty("confirmationOverlay").objectReferenceValue;
+            switch (defect)
+            {
+                case "active": overlay.SetActive(true); break;
+                case "raycast": overlay.GetComponent<Image>().raycastTarget = false; break;
+                case "order": overlay.transform.SetAsFirstSibling(); break;
+                case "reference": state.FindProperty("backButton").objectReferenceValue = null; state.ApplyModifiedPropertiesWithoutUndo(); break;
+                case "slider": UnityEngine.Object.DestroyImmediate(All<Slider>(roots)[0]); break;
+                case "dropdown": UnityEngine.Object.DestroyImmediate(All<TMP_Dropdown>(roots)[0]); break;
+                case "audio": UnityEngine.Object.DestroyImmediate(All<AudioSource>(roots)[0]); break;
+            }
+            var verifier = Type.GetType("FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor", true);
+            var validate = verifier.GetMethod("ValidateSettingsRoots", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(validate, Is.Not.Null);
+            var exception = Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { roots }));
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        }
+
+        private static T[] All<T>(GameObject[] roots) where T : Component =>
+            roots.SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
+    }
+}

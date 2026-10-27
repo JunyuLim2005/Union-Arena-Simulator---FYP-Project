@@ -609,6 +609,50 @@ namespace FYP.UA.Networking.Tests
             Assert.That(manager.IsListening, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator MatchResultReturnTearsDownLanBeforeNetworkLobbyRequest()
+        {
+            GameObject managerObject = Track(new GameObject(
+                "result-network-manager"));
+            UnityTransport transport =
+                managerObject.AddComponent<UnityTransport>();
+            NetworkManager manager =
+                managerObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = transport
+            };
+            manager.SetSingleton();
+            transport.SetConnectionData("127.0.0.1", 17896, "127.0.0.1");
+            Assert.That(manager.StartHost(), Is.True);
+
+            Component owner = CreateOwner("result-return-owner");
+            SetField(owner, "networkManager", manager);
+            var roomTransport = new FakeRoomTransport();
+            var room = new UANetworkRoomSession(roomTransport,
+                CreateRoomDeck(), ids => null,
+                (host, client) => MatchSetupEngine.Create(
+                    "result-return-test", host, client, 18),
+                () => new UAReconnectService());
+            SetField(owner, "roomSession", room);
+            string requestedScene = null;
+            SetField(owner, "loadScene", new Action<string>(sceneName =>
+            {
+                requestedScene = sceneName;
+                Assert.That(roomTransport.Disposed, Is.True);
+                Assert.That(manager.ShutdownInProgress, Is.True);
+            }));
+
+            Task leaving = InvokeOwner<Task>(owner,
+                "ReturnToNetworkLobbyAsync");
+            while (!leaving.IsCompleted)
+                yield return null;
+            leaving.GetAwaiter().GetResult();
+
+            Assert.That(requestedScene,
+                Is.EqualTo("UA Network Bootstrap"));
+        }
+
         [Test]
         public void BootstrapUiCallsTypedHostJoinAndReadySeam()
         {
@@ -1047,16 +1091,23 @@ namespace FYP.UA.Networking.Tests
         [UnityTest]
         public IEnumerator OnlineBattleHostEndReturnsOnlyAfterCleanupAndRecreatesOneLobbyOwner()
         {
-            return OnlineBattleTerminationReturnsToLobby(false);
+            return OnlineBattleTerminationReturnsToLobby(false, false);
         }
 
         [UnityTest]
         public IEnumerator OnlineBattleUnrecoverableHostLossReturnsOnlyAfterCleanupAndRecreatesOneLobbyOwner()
         {
-            return OnlineBattleTerminationReturnsToLobby(true);
+            return OnlineBattleTerminationReturnsToLobby(true, false);
         }
 
-        private IEnumerator OnlineBattleTerminationReturnsToLobby(bool hostLoss)
+        [UnityTest]
+        public IEnumerator MatchResultReturnWaitsForOnlineLeaveBeforeLobbyRequest()
+        {
+            return OnlineBattleTerminationReturnsToLobby(false, true);
+        }
+
+        private IEnumerator OnlineBattleTerminationReturnsToLobby(bool hostLoss,
+            bool viaMatchResult)
         {
             var compatibility = new UAOnlineCompatibility("test", 1, "rules", "cards");
             var platform = new BattleReturnPlatform(compatibility, !hostLoss);
@@ -1113,11 +1164,28 @@ namespace FYP.UA.Networking.Tests
                     .Invoke(owner, new object[] { SceneManager.GetActiveScene(), LoadSceneMode.Single });
                 binding = GetField<object>(owner, "battleBinding");
                 Assert.That(binding, Is.Not.Null, "必须建立真实 Battle 场景绑定");
-                if (hostLoss) transport.Disconnect(0);
-                else room.Coordinator.EndMatch("Host ended the match");
-                Assert.That(room.Coordinator.IsMatchEndedSafely, Is.True);
-                ownerType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .Invoke(owner, null);
+                if (viaMatchResult)
+                {
+                    UABattlePresenter presenter = UnityEngine.Object
+                        .FindFirstObjectByType<UABattlePresenter>();
+                    Assert.That(presenter, Is.Not.Null);
+                    UAMatchResultDialog dialog =
+                        UAMatchResultDialogFixtureFactory.Create();
+                    Track(dialog.gameObject);
+                    dialog.Show("online-result", UAMatchResultKind.Victory,
+                        GetField<Func<Task>>(presenter, "returnToLobby"));
+                    GetField<Button>(dialog, "returnToLobbyButton")
+                        .onClick.Invoke();
+                }
+                else
+                {
+                    if (hostLoss) transport.Disconnect(0);
+                    else room.Coordinator.EndMatch("Host ended the match");
+                    Assert.That(room.Coordinator.IsMatchEndedSafely, Is.True);
+                    ownerType.GetMethod("Update", BindingFlags.Instance |
+                            BindingFlags.NonPublic)
+                        .Invoke(owner, null);
+                }
                 yield return null;
                 Assert.That(platform.LeaveCalls, Is.EqualTo(1), "持久 owner 必须编排终止清理");
                 Assert.That(requestedScene, Is.Null, "平台离开完成前不能加载大厅");

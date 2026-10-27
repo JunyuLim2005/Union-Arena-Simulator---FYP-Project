@@ -276,7 +276,8 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
         }
         battleBinding = new UANetworkBattleBinding(room.Coordinator,
             room.LocalPlayer.Value, presenter, adapter, effect, inMemory,
-            message => StatusChanged?.Invoke(message));
+            message => StatusChanged?.Invoke(message),
+            ReturnToOnlineLobbyAsync);
         room.Coordinator.PublishCurrentSnapshots();
     }
 

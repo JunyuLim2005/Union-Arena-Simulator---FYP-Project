@@ -33,7 +33,7 @@ namespace FYP.UA.EditorTests
         }
 
         [UnityTest]
-        public IEnumerator SettingsStaysOnMenuAndShowsComingSoon()
+        public IEnumerator SettingsLoadsSettingsScene()
         {
             FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate();
             UAMainMenuUI menu = SceneManager.GetActiveScene()
@@ -42,15 +42,12 @@ namespace FYP.UA.EditorTests
             SerializedObject state = new SerializedObject(menu);
             Button settingsButton = state.FindProperty("settingsButton")
                 .objectReferenceValue as Button;
-            TMP_Text statusText = state.FindProperty("statusText")
-                .objectReferenceValue as TMP_Text;
-
-            menu.ConfigureForTests(_ => { }, () => { });
+            string loaded = null;
+            menu.ConfigureForTests(scene => loaded = scene, () => { });
             settingsButton.onClick.Invoke();
 
-            Assert.That(statusText.text, Is.EqualTo("Settings are coming soon"));
-            Assert.That(SceneManager.GetActiveScene().name,
-                Is.EqualTo(UAMainMenuUI.SceneName));
+            Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
+            Assert.That(UAMainMenuUI.SettingsSceneName, Is.EqualTo("UA Settings"));
             yield break;
         }
 
@@ -83,6 +80,8 @@ namespace FYP.UA.EditorTests
                 deckBuilder.onClick.Invoke();
                 Assert.That(loaded,
                     Is.EqualTo(UAMainMenuUI.DeckBuilderSceneName));
+                settings.onClick.Invoke();
+                Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
                 exit.onClick.Invoke();
                 Assert.That(quits, Is.EqualTo(1));
             }

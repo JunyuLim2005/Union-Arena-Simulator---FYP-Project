@@ -11,6 +11,7 @@ namespace FYP.UA.Presentation
         public const string SceneName = "UA Main Menu";
         public const string NetworkSceneName = "UA Network Bootstrap";
         public const string DeckBuilderSceneName = "UA Deck Builder Scene";
+        public const string SettingsSceneName = "UA Settings";
 
         [SerializeField] private Button playButton;
         [SerializeField] private Button onlineBattleButton;
@@ -38,15 +39,9 @@ namespace FYP.UA.Presentation
             onlineBattleButton.onClick.AddListener(() => loadScene(onlineLobbySceneName));
             deckBuilderButton.onClick.AddListener(
                 () => loadScene(DeckBuilderSceneName));
-            settingsButton.onClick.AddListener(ShowSettingsStatus);
+            settingsButton.onClick.AddListener(() => loadScene(SettingsSceneName));
             exitButton.onClick.AddListener(() => quit());
             wired = true;
-        }
-
-        private void ShowSettingsStatus()
-        {
-            if (statusText != null)
-                statusText.text = "Settings are coming soon";
         }
 
         private static void QuitApplication()

@@ -154,15 +154,17 @@ namespace FYP.UA.Editor
 
         private static void Reconcile(IEnumerable<Transform> objects, params string[] names)
         {
-            var retained = new HashSet<string>();
+            var retained = new Dictionary<string, Transform>();
             foreach (Transform item in objects.ToArray())
             {
-                int index = Array.IndexOf(names, item.name);
-                if (index < 0 || !retained.Add(item.name))
+                if (!names.Contains(item.name) || retained.ContainsKey(item.name))
                     UnityEngine.Object.DestroyImmediate(item.gameObject);
                 else
-                    item.SetSiblingIndex(index);
+                    retained.Add(item.name, item);
             }
+            for (int index = 0; index < names.Length; index++)
+                if (retained.TryGetValue(names[index], out Transform item))
+                    item.SetSiblingIndex(index);
         }
 
         private static Color Hex(string value)

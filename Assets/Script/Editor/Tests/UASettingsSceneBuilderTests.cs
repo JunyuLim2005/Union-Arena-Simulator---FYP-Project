@@ -48,6 +48,7 @@ namespace FYP.UA.EditorTests
 
         [TestCase("renamed-back")]
         [TestCase("duplicates-and-stale")]
+        [TestCase("reordered-canonical")]
         public void RebuildReconcilesSavedOwnedHierarchy(string mutation)
         {
             FYP.UA.Editor.UASettingsSceneBuilder.Build();
@@ -62,6 +63,13 @@ namespace FYP.UA.EditorTests
             {
                 if (mutation == "renamed-back")
                     card.Find("Back").name = "Obsolete Back";
+                else if (mutation == "reordered-canonical")
+                {
+                    string[] reordered = { "BGM volume label", "BGM slider", "Audio title", "Title" };
+                    for (int index = 0; index < reordered.Length; index++)
+                        card.Find(reordered[index]).SetSiblingIndex(index);
+                    CollectionAssert.AreEqual(reordered, Children(card).Take(4));
+                }
                 else
                 {
                     UnityEngine.Object.Instantiate(card.Find("Apply").gameObject, card).name = "Apply";
@@ -93,6 +101,9 @@ namespace FYP.UA.EditorTests
                 Transform rebuiltTitle = roots.Single(root => root.name == "Canvas").transform.Find("Background/Settings card/Title");
                 Assert.That(GlobalObjectId.GetGlobalObjectIdSlow(rebuiltTitle), Is.EqualTo(titleId),
                     "Unchanged canonical objects must preserve their saved IDs.");
+                if (mutation == "reordered-canonical")
+                    CollectionAssert.AreEqual(original, File.ReadAllBytes(CardContentBuildSceneOrder.SettingsScenePath),
+                        "Restoring canonical sibling order must preserve all saved IDs and original scene bytes.");
             }
             finally
             {

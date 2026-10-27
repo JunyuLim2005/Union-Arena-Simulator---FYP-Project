@@ -49,6 +49,9 @@ namespace FYP.UA.EditorTests
         [TestCase("renamed-back")]
         [TestCase("duplicates-and-stale")]
         [TestCase("reordered-canonical")]
+        [TestCase("inactive-authored-objects")]
+        [TestCase("removed-listener")]
+        [TestCase("disabled-listener")]
         public void RebuildReconcilesSavedOwnedHierarchy(string mutation)
         {
             FYP.UA.Editor.UASettingsSceneBuilder.Build();
@@ -69,6 +72,27 @@ namespace FYP.UA.EditorTests
                     for (int index = 0; index < reordered.Length; index++)
                         card.Find(reordered[index]).SetSiblingIndex(index);
                     CollectionAssert.AreEqual(reordered, Children(card).Take(4));
+                }
+                else if (mutation == "inactive-authored-objects")
+                {
+                    canvas.gameObject.SetActive(false);
+                    roots.Single(root => root.name == "EventSystem").SetActive(false);
+                    card.gameObject.SetActive(false);
+                    card.Find("Title").gameObject.SetActive(false);
+                    card.Find("Back").gameObject.SetActive(false);
+                    canvas.Find("Display confirmation overlay").gameObject.SetActive(true);
+                    canvas.Find("Display confirmation overlay/Modal").gameObject.SetActive(false);
+                    foreach (TMP_Dropdown dropdown in All<TMP_Dropdown>(roots))
+                        dropdown.template.gameObject.SetActive(true);
+                }
+                else if (mutation == "removed-listener")
+                    UnityEngine.Object.DestroyImmediate(canvas.GetComponent<AudioListener>());
+                else if (mutation == "disabled-listener")
+                {
+                    AudioListener listener = canvas.GetComponent<AudioListener>();
+                    if (listener == null)
+                        listener = canvas.gameObject.AddComponent<AudioListener>();
+                    listener.enabled = false;
                 }
                 else
                 {
@@ -101,9 +125,16 @@ namespace FYP.UA.EditorTests
                 Transform rebuiltTitle = roots.Single(root => root.name == "Canvas").transform.Find("Background/Settings card/Title");
                 Assert.That(GlobalObjectId.GetGlobalObjectIdSlow(rebuiltTitle), Is.EqualTo(titleId),
                     "Unchanged canonical objects must preserve their saved IDs.");
-                if (mutation == "reordered-canonical")
+                AssertCanonicalActiveStates(roots);
+                if (mutation is "removed-listener" or "disabled-listener")
+                {
+                    Assert.That(All<AudioListener>(roots), Has.Length.EqualTo(1));
+                    Assert.That(All<AudioListener>(roots).Single().enabled, Is.True);
+                    Assert.That(All<AudioListener>(roots).Single().gameObject.activeInHierarchy, Is.True);
+                }
+                if (mutation is "reordered-canonical" or "inactive-authored-objects" or "disabled-listener")
                     CollectionAssert.AreEqual(original, File.ReadAllBytes(CardContentBuildSceneOrder.SettingsScenePath),
-                        "Restoring canonical sibling order must preserve all saved IDs and original scene bytes.");
+                        "Restoring canonical state must preserve all saved IDs and original scene bytes.");
             }
             finally
             {
@@ -125,6 +156,14 @@ namespace FYP.UA.EditorTests
             Assert.That(All<Slider>(roots), Has.Length.EqualTo(2));
             Assert.That(All<TMP_Dropdown>(roots), Has.Length.EqualTo(2));
             Assert.That(All<AudioSource>(roots), Has.Length.EqualTo(2));
+            Assert.That(All<AudioListener>(roots), Has.Length.EqualTo(1));
+            AudioListener listener = All<AudioListener>(roots).Single();
+            Assert.That(listener.enabled, Is.True);
+            Assert.That(listener.gameObject.activeInHierarchy, Is.True);
+            Assert.That(listener.gameObject.name, Is.EqualTo("Canvas"));
+            Assert.That(listener.gameObject.scene, Is.EqualTo(scene));
+            Assert.That(All<Camera>(roots), Is.Empty);
+            AssertCanonicalActiveStates(roots);
             CollectionAssert.AreEquivalent(new[] { "Test SFX", "Back", "Apply", "Keep changes", "Revert" },
                 All<Button>(roots).Select(button => button.name));
             var state = new SerializedObject(All<UASettingsUI>(roots).Single());
@@ -185,6 +224,10 @@ namespace FYP.UA.EditorTests
         [TestCase("audio")]
         [TestCase("extra-button")]
         [TestCase("renamed-button")]
+        [TestCase("listener-missing")]
+        [TestCase("listener-disabled")]
+        [TestCase("listener-inactive")]
+        [TestCase("listener-extra")]
         public void ProductionVerifierRejectsBrokenSettingsContract(string defect)
         {
             FYP.UA.Editor.UASettingsSceneBuilder.Build();
@@ -192,6 +235,13 @@ namespace FYP.UA.EditorTests
             var ui = All<UASettingsUI>(roots).Single();
             var state = new SerializedObject(ui);
             var overlay = (GameObject)state.FindProperty("confirmationOverlay").objectReferenceValue;
+            AudioListener listener = null;
+            if (defect.StartsWith("listener", StringComparison.Ordinal))
+            {
+                listener = ui.GetComponent<AudioListener>();
+                if (listener == null)
+                    listener = ui.gameObject.AddComponent<AudioListener>();
+            }
             switch (defect)
             {
                 case "active": overlay.SetActive(true); break;
@@ -203,6 +253,10 @@ namespace FYP.UA.EditorTests
                 case "audio": UnityEngine.Object.DestroyImmediate(All<AudioSource>(roots)[0]); break;
                 case "extra-button": new GameObject("Unexpected button", typeof(RectTransform), typeof(Button)).transform.SetParent(ui.transform.Find("Background/Settings card"), false); break;
                 case "renamed-button": All<Button>(roots).Single(button => button.name == "Back").name = "Obsolete Back"; break;
+                case "listener-missing": UnityEngine.Object.DestroyImmediate(listener); break;
+                case "listener-disabled": listener.enabled = false; break;
+                case "listener-inactive": listener.gameObject.SetActive(false); break;
+                case "listener-extra": new GameObject("Extra listener", typeof(AudioListener)).transform.SetParent(ui.transform.Find("Background/Settings card"), false); break;
             }
             var verifier = Type.GetType("FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor", true);
             var validate = verifier.GetMethod("ValidateSettingsRoots", BindingFlags.Static | BindingFlags.NonPublic);
@@ -219,6 +273,15 @@ namespace FYP.UA.EditorTests
             item.parent == null ? item.name : Path(item.parent) + "/" + item.name;
 
         private static string[] Children(Transform parent) => parent.Cast<Transform>().Select(child => child.name).ToArray();
+
+        private static void AssertCanonicalActiveStates(GameObject[] roots)
+        {
+            GameObject overlay = roots.Single(root => root.name == "Canvas").transform.Find("Display confirmation overlay").gameObject;
+            GameObject[] hidden = All<TMP_Dropdown>(roots).Select(dropdown => dropdown.template.gameObject)
+                .Append(overlay).ToArray();
+            foreach (Transform item in All<Transform>(roots))
+                Assert.That(item.gameObject.activeSelf, Is.EqualTo(!hidden.Contains(item.gameObject)), Path(item));
+        }
 
         private static Color Hex(string value)
         {

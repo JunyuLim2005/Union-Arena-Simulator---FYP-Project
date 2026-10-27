@@ -94,6 +94,10 @@ namespace FYP.UA.Editor
             bgmSource.clip = music;
             sfxSource.loop = false;
             sfxSource.clip = testClip;
+            AudioListener listener = canvasObject.GetComponent<AudioListener>();
+            if (listener == null)
+                listener = canvasObject.AddComponent<AudioListener>();
+            listener.enabled = true;
             UASettingsUI ui = canvasObject.GetComponent<UASettingsUI>() ?? canvasObject.AddComponent<UASettingsUI>();
             var state = new SerializedObject(ui);
             var references = new Dictionary<string, UnityEngine.Object>
@@ -123,6 +127,12 @@ namespace FYP.UA.Editor
             ReconcileChildren(overlay.transform, "Modal");
             ReconcileChildren(modal, "Title", "Countdown", "Keep changes", "Revert");
             ReconcileChildren(scene.GetRootGameObjects().Single(root => root.name == "EventSystem").transform);
+            var hidden = new HashSet<GameObject>
+            {
+                overlay.gameObject, mode.template.gameObject, resolution.template.gameObject
+            };
+            foreach (Transform item in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
+                item.gameObject.SetActive(!hidden.Contains(item.gameObject));
             if (!EditorSceneManager.SaveScene(scene, CardContentBuildSceneOrder.SettingsScenePath))
                 throw new InvalidOperationException("Failed to save UA Settings scene.");
             EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths.Select(path =>

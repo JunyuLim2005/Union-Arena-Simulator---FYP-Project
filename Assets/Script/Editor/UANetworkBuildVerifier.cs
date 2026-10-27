@@ -581,8 +581,12 @@ namespace FYP.UA.Editor
             {
                 [nameof(UASettingsUI)] = Count<UASettingsUI>(roots),
                 [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(AudioListener)] = Count<AudioListener>(roots),
                 [nameof(EventSystem)] = Count<EventSystem>(roots)
             }, "Settings scene");
+            AudioListener listener = FindSingle<AudioListener>(roots);
+            if (!listener.enabled || !listener.gameObject.activeInHierarchy)
+                throw new InvalidOperationException("Settings scene requires an active and enabled audio listener.");
             if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 2 ||
                 Count<AudioSource>(roots) != 2)
                 throw new InvalidOperationException(

@@ -11259,6 +11259,117 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new Vector2(5f, 5f)));
         }
 
+        [TestCase(0, "VICTORY")]
+        [TestCase(1, "DEFEAT")]
+        public void TerminalSnapshotUsesLocalSeatPerspective(int winner,
+            string expectedTitle)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(0));
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: winner == 0
+                    ? MatchOutcome.PlayerZeroWon
+                    : MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(winner)));
+
+            Assert.That(dialog.IsShowing, Is.True);
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo(expectedTitle));
+            Assert.That(fixture.Presenter.AllowsInteraction, Is.False);
+        }
+
+        [Test]
+        public void TerminalSnapshotWithoutWinnerLocksAndDoesNotGuess()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            adapter.SetInputEnabled(true);
+            effect.SetInteractionEnabled(true);
+            LogAssert.Expect(LogType.Error,
+                "[UABattlePresenter] Terminal snapshot has no winner.");
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: null));
+
+            Assert.That(adapter.InputEnabled, Is.False);
+            Assert.That(effect.InteractionEnabled, Is.False);
+            Assert.That(dialog.IsShowing, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TerminalResultWaitsForFinalAnimationAndShowsOnce()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("final-entry", CardZone.Hand))),
+                Player(1)));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("final-entry",
+                    CardZone.FrontLine))), Player(1),
+                outcome: MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(1)));
+
+            UACombatAnimationController animation = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(animation.IsPlaying, Is.True);
+            Assert.That(dialog.IsShowing, Is.False);
+            yield return FinishEntryQueue(animation);
+            Assert.That(dialog.IsShowing, Is.True);
+            dialog.CollapsiblePanel.Collapse();
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("final-entry",
+                    CardZone.FrontLine))), Player(1),
+                outcome: MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(1)));
+
+            Assert.That(dialog.CollapsiblePanel.IsCollapsed, Is.True);
+        }
+
+        [Test]
+        public void MatchResultHidesForNewMatchAndPresenterLifecycle()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), matchId: "finished"));
+            Assert.That(dialog.IsShowing, Is.True);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), matchId: "next"));
+            Assert.That(dialog.IsShowing, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), matchId: "next"));
+            fixture.Presenter.enabled = false;
+            Assert.That(dialog.IsShowing, Is.False);
+        }
+
         private static void AssertNoEnabledOutline(Transform root, string key)
         {
             Transform visual = FindPresented(root, key);
@@ -11556,6 +11667,46 @@ namespace FYP.UA.Networking.Tests
                 "again when no replacement snapshot follows.");
             Assert.That(optionView.OpenCount,
                 Is.EqualTo(replacementOpenCount + 1));
+        }
+
+        [Test]
+        public void BindingTerminalSnapshotLocksInputAndEffectSession()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject owner = fixture.Presenter.gameObject;
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var optionView = new RecordingEffectOptionView();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "optionSelectionView", optionView);
+            var transport = new RejectionBindingTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), fixture.Presenter, adapter, effect, null,
+                _ => { });
+            EffectSessionSnapshot pending = CreateCardSession(
+                "terminal-option", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("ordinary", null,
+                    "Ordinary"));
+
+            transport.ReceiveSnapshot(Snapshot(1, Player(0), Player(1),
+                outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), effectSession: pending));
+
+            Assert.That(adapter.InputEnabled, Is.False);
+            Assert.That(effect.InteractionEnabled, Is.False);
+            Assert.That(optionView.OpenCount, Is.Zero);
+            Assert.That(dialog.IsShowing, Is.True);
         }
 
         [Test]

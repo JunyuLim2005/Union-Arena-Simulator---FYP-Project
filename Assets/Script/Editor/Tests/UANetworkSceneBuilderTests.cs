@@ -560,9 +560,9 @@ namespace FYP.UA.EditorTests
             Assert.That(allTransforms.Count(item =>
                 item.name == "Read Only Card Inspector"), Is.EqualTo(1));
             Assert.That(allTransforms.Count(item =>
-                item.name == "Collapsed Status Bar"), Is.EqualTo(3));
+                item.name == "Collapsed Status Bar"), Is.EqualTo(4));
             Assert.That(allTransforms.Count(item =>
-                item.name == "Collapse Button"), Is.EqualTo(3));
+                item.name == "Collapse Button"), Is.EqualTo(4));
             UAReadOnlyCardInspector inspector = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
             Assert.That(inspector.GetComponentsInChildren<UACollapsiblePanel>(true),
@@ -598,7 +598,7 @@ namespace FYP.UA.EditorTests
                 Is.EqualTo(1));
             Assert.That(roots.SelectMany(root =>
                 root.GetComponentsInChildren<UACollapsiblePanel>(true)).Count(),
-                Is.EqualTo(3));
+                Is.EqualTo(4));
             foreach (GameObject target in new[]
                 { selectionModal.gameObject, optionModal.gameObject, effectRoot })
             {
@@ -620,6 +620,29 @@ namespace FYP.UA.EditorTests
                 .objectReferenceValue, Is.EqualTo(optionModal.GetComponent<UACollapsiblePanel>()));
             Assert.That(effectState.FindProperty("inlineCollapsiblePanel")
                 .objectReferenceValue, Is.EqualTo(effectRoot.GetComponent<UACollapsiblePanel>()));
+            UAMatchResultDialog[] results = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAMatchResultDialog>(true))
+                .ToArray();
+            Assert.That(results, Has.Length.EqualTo(1));
+            UAMatchResultDialog result = results[0];
+            Assert.That(result.name, Is.EqualTo("Match Result Modal"));
+            Assert.That(result.gameObject.activeSelf, Is.False);
+            Assert.That(result.transform.GetSiblingIndex(),
+                Is.EqualTo(result.transform.parent.childCount - 1));
+            Assert.That(result.GetComponents<UACollapsiblePanel>(),
+                Has.Length.EqualTo(1));
+            Assert.That(result.transform.Find("BackgroundBlocker"),
+                Is.Not.Null);
+            Assert.That(result.transform.Find("MainFrame/Accent"),
+                Is.Not.Null);
+            Assert.That(result.transform.Find("MainFrame/Collapse Button")
+                .GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("View Battlefield"));
+            Assert.That(result.transform.Find("MainFrame/Return to Lobby")
+                .GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Return to Lobby"));
+            Assert.That(serialized.FindProperty("matchResultDialog")
+                .objectReferenceValue, Is.SameAs(result));
             var panelsByKey = zonePanels.ToDictionary(panel =>
                 new SerializedObject(panel).FindProperty("panelKey")
                     .stringValue);

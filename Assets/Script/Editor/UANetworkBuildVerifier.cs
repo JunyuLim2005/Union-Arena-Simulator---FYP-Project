@@ -763,6 +763,8 @@ namespace FYP.UA.Editor
                     Count<UAInputCommandAdapter>(roots),
                 [nameof(UAEffectSessionPresenter)] =
                     Count<UAEffectSessionPresenter>(roots),
+                [nameof(UAMatchResultDialog)] =
+                    Count<UAMatchResultDialog>(roots),
                 [nameof(UAAuthoritativeSelectionViewAdapter)] =
                     Count<UAAuthoritativeSelectionViewAdapter>(roots),
                 [nameof(UAInMemoryMatchHost)] =
@@ -802,7 +804,8 @@ namespace FYP.UA.Editor
                 "opponentEnergyLine", "opponentDeck", "opponentOutside",
                 "opponentRemoved",
                 "localActionPointsText", "opponentActionPointsText",
-                "matchStatusText", "eventLogText", "passBlockButton");
+                "matchStatusText", "eventLogText", "passBlockButton",
+                "matchResultDialog");
             AddSerializedReferences(references, input,
                 "localCardTypeResolverProvider");
             AddSerializedReferences(references, effect,
@@ -852,6 +855,9 @@ namespace FYP.UA.Editor
             UAOptionSelectionModalUI[] options = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
                 .ToArray();
+            UAMatchResultDialog[] results = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAMatchResultDialog>(true))
+                .ToArray();
             UAEffectSessionPresenter effect = FindSingle<UAEffectSessionPresenter>(roots);
             GameObject session = ReadObjectReference(effect, "sessionRoot") as GameObject;
             if (selections.Length != 1 || options.Length != 1 ||
@@ -860,9 +866,16 @@ namespace FYP.UA.Editor
                 session == options[0].gameObject)
                 throw new InvalidOperationException(
                     "Battle collapsible panel targets are invalid.");
+            if (results.Length != 1 ||
+                results[0].name != "Match Result Modal")
+                throw new InvalidOperationException(
+                    "Battle match result dialog is invalid.");
             GameObject[] targets =
-                { selections[0].gameObject, options[0].gameObject, session };
-            UACollapsiblePanel[] panels = new UACollapsiblePanel[3];
+            {
+                selections[0].gameObject, options[0].gameObject, session,
+                results[0].gameObject
+            };
+            UACollapsiblePanel[] panels = new UACollapsiblePanel[4];
             for (int index = 0; index < targets.Length; index++)
             {
                 GameObject target = targets[index];
@@ -899,6 +912,7 @@ namespace FYP.UA.Editor
                 !summary.transform.IsChildOf(session.transform))
                 throw new InvalidOperationException(
                     "Battle collapsible content references are invalid.");
+            UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
             foreach (string buttonField in new[] { "submitButton", "cancelButton" })
             {
                 if (ReadObjectReference(effect, buttonField) is not Button button ||
@@ -929,10 +943,9 @@ namespace FYP.UA.Editor
                 throw new InvalidOperationException(
                     "Battle read-only inspector is not independent.");
             if (roots.SelectMany(root => root.GetComponentsInChildren<
-                    UACollapsiblePanel>(true)).Count() != 3)
+                    UACollapsiblePanel>(true)).Count() != 4)
                 throw new InvalidOperationException(
-                    "Battle scene requires exactly three collapsible panels.");
-            UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
+                    "Battle scene requires exactly four collapsible panels.");
             if (ReadObjectReference(inspector, "detailPresenterProvider") !=
                     ReadObjectReference(presenter, "cardDetailPresenterProvider") ||
                 ReadObjectReference(presenter, "readOnlyInspectorProvider") != inspector)
@@ -945,6 +958,7 @@ namespace FYP.UA.Editor
                     ReadObjectReference(zone, "readOnlyInspectorProvider") != inspector))
                 throw new InvalidOperationException(
                     "Battle zone inspector provider is invalid.");
+            ValidateMatchResultDialog(results[0], presenter, panels[3]);
 
             UABattleInfoUI info = FindSingle<UABattleInfoUI>(roots);
             var hud = new List<Component> { info.apText, info.energyText };
@@ -965,6 +979,60 @@ namespace FYP.UA.Editor
                     item.GetComponentsInChildren<UACollapsiblePanel>(true).Length != 0))
                 throw new InvalidOperationException(
                     "Permanent battle HUD contains a collapsible panel.");
+        }
+
+        private static void ValidateMatchResultDialog(
+            UAMatchResultDialog dialog, UABattlePresenter presenter,
+            UACollapsiblePanel panel)
+        {
+            Transform root = dialog.transform;
+            Transform frame = root.Find("MainFrame");
+            Image backdrop = root.Find("BackgroundBlocker")
+                ?.GetComponent<Image>();
+            Image accent = root.Find("MainFrame/Accent")
+                ?.GetComponent<Image>();
+            TMP_Text title = root.Find("MainFrame/Title")
+                ?.GetComponent<TMP_Text>();
+            TMP_Text description = root.Find("MainFrame/Description")
+                ?.GetComponent<TMP_Text>();
+            TMP_Text feedback = root.Find("MainFrame/Feedback")
+                ?.GetComponent<TMP_Text>();
+            Button returnButton = root.Find("MainFrame/Return to Lobby")
+                ?.GetComponent<Button>();
+            Button collapseButton = root.Find("MainFrame/Collapse Button")
+                ?.GetComponent<Button>();
+            bool canonical = root.parent != null &&
+                root.parent.GetComponent<Canvas>() != null &&
+                root.name == "Match Result Modal" &&
+                !dialog.gameObject.activeSelf &&
+                root.GetSiblingIndex() == root.parent.childCount - 1 &&
+                dialog.GetComponents<UAMatchResultDialog>().Length == 1 &&
+                panel != null &&
+                ReadObjectReference(presenter, "matchResultDialog") == dialog &&
+                ReadObjectReference(dialog, "fullContent") ==
+                    frame?.gameObject &&
+                ReadObjectReference(dialog, "backdrop") == backdrop &&
+                ReadObjectReference(dialog, "accent") == accent &&
+                ReadObjectReference(dialog, "titleText") == title &&
+                ReadObjectReference(dialog, "descriptionText") == description &&
+                ReadObjectReference(dialog, "feedbackText") == feedback &&
+                ReadObjectReference(dialog, "returnToLobbyButton") ==
+                    returnButton &&
+                ReadObjectReference(dialog, "viewBattlefieldButton") ==
+                    collapseButton &&
+                ReadObjectReference(dialog, "collapsiblePanel") == panel &&
+                ReadObjectReference(panel, "fullContent") ==
+                    frame?.gameObject &&
+                ReadObjectReference(panel, "backdrop") == backdrop &&
+                backdrop != null && backdrop.raycastTarget &&
+                returnButton != null && collapseButton != null &&
+                returnButton.GetComponentInChildren<TMP_Text>(true)?.text ==
+                    "Return to Lobby" &&
+                collapseButton.GetComponentInChildren<TMP_Text>(true)?.text ==
+                    "View Battlefield";
+            if (!canonical)
+                throw new InvalidOperationException(
+                    "Battle match result dialog wiring is invalid.");
         }
 
         private static EvaRedDeckDefinition LoadProductionDeck()

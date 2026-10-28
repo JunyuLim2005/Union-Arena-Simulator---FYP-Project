@@ -8,6 +8,7 @@ using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 using FYP.UA.Network.Adapters;
 using NUnit.Framework;
+using TMPro;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEditor;
@@ -769,6 +770,67 @@ namespace FYP.UA.EditorTests
             finally
             {
                 EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath,
+                    OpenSceneMode.Single);
+            }
+        }
+
+        [TestCase("missing presenter reference")]
+        [TestCase("duplicate dialog")]
+        [TestCase("wrong backdrop")]
+        [TestCase("wrong collapse caption")]
+        [TestCase("active at rest")]
+        [TestCase("not last sibling")]
+        public void InvalidMatchResultWiringFailsClosed(string fault)
+        {
+            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+            var scene = EditorSceneManager.OpenScene(
+                CardContentBuildSceneOrder.BattleScenePath,
+                OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            MethodInfo validate = VerifierMethod(
+                "ValidateCollapsibleBattlePanels");
+            Assert.DoesNotThrow(() => validate.Invoke(null,
+                new object[] { roots }));
+            try
+            {
+                UAMatchResultDialog result = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UAMatchResultDialog>(true))
+                    .Single();
+                UABattlePresenter presenter = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<UABattlePresenter>(true))
+                    .Single();
+                switch (fault)
+                {
+                    case "missing presenter reference":
+                        SetReference(presenter, "matchResultDialog", null);
+                        break;
+                    case "duplicate dialog":
+                        UnityEngine.Object.Instantiate(result.gameObject,
+                            result.transform.parent);
+                        break;
+                    case "wrong backdrop":
+                        SetReference(result, "backdrop", result.transform
+                            .Find("MainFrame").GetComponent<Image>());
+                        break;
+                    case "wrong collapse caption":
+                        result.transform.Find("MainFrame/Collapse Button")
+                            .GetComponentInChildren<TMP_Text>(true).text =
+                            "Minimize";
+                        break;
+                    case "active at rest":
+                        result.gameObject.SetActive(true);
+                        break;
+                    case "not last sibling":
+                        result.transform.SetSiblingIndex(0);
+                        break;
+                }
+                AssertFailure("ValidateCollapsibleBattlePanels",
+                    new object[] { roots }, "match result");
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(
+                    CardContentBuildSceneOrder.BattleScenePath,
                     OpenSceneMode.Single);
             }
         }

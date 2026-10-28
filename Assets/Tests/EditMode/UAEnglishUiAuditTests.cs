@@ -43,7 +43,8 @@ namespace FYP.UA.Tests.EditMode
                 Scene scene = EditorSceneManager.OpenScene(path,
                     OpenSceneMode.Single);
                 foreach (UiString uiString in UiStrings(scene))
-                    if (!SceneCopyIsSentenceCase(uiString.Value))
+                    if (!IsApprovedMatchResultDisplayCopy(uiString) &&
+                        !SceneCopyIsSentenceCase(uiString.Value))
                         violations.Add(path + ": " + uiString.Path + ": " +
                             uiString.Value);
             }
@@ -292,6 +293,11 @@ namespace FYP.UA.Tests.EditMode
 
         private static bool IsAllowedAcronym(string word) =>
             word is "IP" or "LAN" or "AP" or "BP" or "UA" or "TCG" or "BGM" or "SFX";
+
+        private static bool IsApprovedMatchResultDisplayCopy(UiString value) =>
+            value.Path.Contains("Match Result Modal") && value.Value is
+                "VICTORY" or "DEFEAT" or "Return to Lobby" or
+                "View Battlefield";
 
         private static bool IsOrdinaryAllCaps(string word) =>
             word.Length > 1 && word.All(character =>

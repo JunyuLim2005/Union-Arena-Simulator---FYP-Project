@@ -423,7 +423,9 @@ namespace FYP.UA.Editor
                 roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
                     .Count(item => item.name == "Effect Session Root") != 1 ||
                 roots.SelectMany(root => root.GetComponentsInChildren<
-                    UACollapsiblePanel>(true)).Count() != 3 ||
+                    UACollapsiblePanel>(true)).Count() != 4 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<
+                    UAMatchResultDialog>(true)).Count() != 1 ||
                 roots.SelectMany(root => root.GetComponentsInChildren<
                     UAReadOnlyCardInspector>(true)).Count() != 1)
             {
@@ -599,6 +601,7 @@ namespace FYP.UA.Editor
             BindExistingZonePanelInputs(roots);
             EnsureCollapsibleBattlePanels(roots, presenter, selectionModal,
                 optionModal);
+            EnsureMatchResultDialog(roots, presenter);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.BattleScenePath))
                 throw new InvalidOperationException(
@@ -719,6 +722,158 @@ namespace FYP.UA.Editor
             SetSerializedReference(effect, "submitButton", submit);
             SetSerializedReference(effect, "cancelButton", cancel);
             session.gameObject.SetActive(false);
+        }
+
+        private static void EnsureMatchResultDialog(GameObject[] roots,
+            UABattlePresenter presenter)
+        {
+            Canvas canvas = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<Canvas>(true))
+                .Single();
+            Transform parent = canvas.transform;
+            Transform[] existing = parent.Cast<Transform>()
+                .Where(item => item.name == "Match Result Modal").ToArray();
+            RectTransform root = existing.FirstOrDefault() as RectTransform;
+            if (root == null)
+            {
+                foreach (Transform stale in existing)
+                    UnityEngine.Object.DestroyImmediate(stale.gameObject);
+                root = FindOrCreateRect(parent, "Match Result Modal");
+            }
+            else
+            {
+                foreach (Transform duplicate in existing.Skip(1))
+                    UnityEngine.Object.DestroyImmediate(duplicate.gameObject);
+            }
+
+            root.gameObject.layer = 5;
+            StretchToParent(root);
+            RectTransform shade = FindOrCreateRect(root,
+                "BackgroundBlocker");
+            StretchToParent(shade);
+            Image backdrop = GetOrAdd<Image>(shade.gameObject);
+            backdrop.color = new Color(0f, 0f, 0f, 0.62f);
+            backdrop.raycastTarget = true;
+            GetOrAdd<CanvasGroup>(shade.gameObject);
+            shade.SetAsFirstSibling();
+
+            RectTransform frame = FindOrCreateRect(root, "MainFrame");
+            frame.anchorMin = frame.anchorMax = frame.pivot =
+                new Vector2(0.5f, 0.5f);
+            frame.anchoredPosition = Vector2.zero;
+            frame.sizeDelta = new Vector2(620f, 390f);
+            GetOrAdd<Image>(frame.gameObject).color = Hex("#F8FAFC");
+            GetOrAdd<CanvasGroup>(frame.gameObject);
+
+            TMP_FontAsset font = new SerializedObject(presenter)
+                .FindProperty("matchStatusText").objectReferenceValue is
+                TMP_Text status ? status.font : null;
+            if (font == null)
+                throw new InvalidOperationException(
+                    "Battle match result font is missing.");
+
+            RectTransform accentRect = FindOrCreateRect(frame, "Accent");
+            accentRect.anchorMin = new Vector2(0f, 1f);
+            accentRect.anchorMax = new Vector2(1f, 1f);
+            accentRect.pivot = new Vector2(0.5f, 1f);
+            accentRect.anchoredPosition = Vector2.zero;
+            accentRect.sizeDelta = new Vector2(0f, 8f);
+            Image accent = GetOrAdd<Image>(accentRect.gameObject);
+            accent.color = Hex("#198754");
+            accent.raycastTarget = false;
+
+            TMP_Text title = FindOrCreateTmpText(frame, "Title", font);
+            ConfigureMatchResultText(title, "VICTORY", 52f,
+                Hex("#111827"), new Vector2(0f, 106f),
+                new Vector2(560f, 72f));
+            TMP_Text description = FindOrCreateTmpText(frame,
+                "Description", font);
+            ConfigureMatchResultText(description, "You won the match.", 28f,
+                Hex("#475569"), new Vector2(0f, 42f),
+                new Vector2(560f, 48f));
+            TMP_Text feedback = FindOrCreateTmpText(frame, "Feedback", font);
+            ConfigureMatchResultText(feedback, string.Empty, 20f,
+                Hex("#B42318"), new Vector2(0f, -10f),
+                new Vector2(560f, 40f));
+
+            Button returnButton = EnsureMatchResultButton(frame,
+                "Return to Lobby", "Return to Lobby", font,
+                new Vector2(-140f, -112f), Hex("#0D6EFD"), Color.white,
+                false);
+            Button viewButton = EnsureMatchResultButton(frame,
+                "Collapse Button", "View Battlefield", font,
+                new Vector2(140f, -112f), Hex("#F8FAFC"),
+                Hex("#0D6EFD"), true);
+
+            foreach (UAMatchResultDialog extra in root.GetComponents<
+                         UAMatchResultDialog>().Skip(1).ToArray())
+                UnityEngine.Object.DestroyImmediate(extra);
+            UAMatchResultDialog dialog = GetOrAdd<UAMatchResultDialog>(
+                root.gameObject);
+            UACollapsiblePanel collapsible = UACollapsiblePanel.Attach(
+                root.gameObject, frame.gameObject, backdrop);
+            SetSerializedReference(dialog, "fullContent", frame.gameObject);
+            SetSerializedReference(dialog, "backdrop", backdrop);
+            SetSerializedReference(dialog, "accent", accent);
+            SetSerializedReference(dialog, "titleText", title);
+            SetSerializedReference(dialog, "descriptionText", description);
+            SetSerializedReference(dialog, "feedbackText", feedback);
+            SetSerializedReference(dialog, "returnToLobbyButton",
+                returnButton);
+            SetSerializedReference(dialog, "viewBattlefieldButton",
+                viewButton);
+            SetSerializedReference(dialog, "collapsiblePanel", collapsible);
+            SetSerializedReference(presenter, "matchResultDialog", dialog);
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(false);
+        }
+
+        private static void ConfigureMatchResultText(TMP_Text text,
+            string value, float size, Color color, Vector2 position,
+            Vector2 dimensions)
+        {
+            text.text = value;
+            text.fontSize = size;
+            text.color = color;
+            text.alignment = TextAlignmentOptions.Center;
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax =
+                text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            text.rectTransform.anchoredPosition = position;
+            text.rectTransform.sizeDelta = dimensions;
+        }
+
+        private static Button EnsureMatchResultButton(Transform parent,
+            string name, string caption, TMP_FontAsset font,
+            Vector2 position, Color background, Color foreground,
+            bool outlined)
+        {
+            RectTransform rect = FindOrCreateRect(parent, name);
+            rect.anchorMin = rect.anchorMax = rect.pivot =
+                new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(250f, 58f);
+            Image image = GetOrAdd<Image>(rect.gameObject);
+            image.color = background;
+            Button button = GetOrAdd<Button>(rect.gameObject);
+            TMP_Text label = FindOrCreateTmpText(rect, "Label", font);
+            label.text = caption;
+            label.fontSize = 22f;
+            label.color = foreground;
+            label.alignment = TextAlignmentOptions.Center;
+            StretchToParent(label.rectTransform);
+            Outline outline = rect.GetComponent<Outline>();
+            if (outlined)
+            {
+                outline ??= rect.gameObject.AddComponent<Outline>();
+                outline.effectColor = Hex("#0D6EFD");
+                outline.effectDistance = new Vector2(2f, -2f);
+                outline.useGraphicAlpha = true;
+            }
+            else if (outline != null)
+            {
+                UnityEngine.Object.DestroyImmediate(outline);
+            }
+            return button;
         }
 
         private static UACollapsiblePanel AttachAuthoredPanel(Component modal)

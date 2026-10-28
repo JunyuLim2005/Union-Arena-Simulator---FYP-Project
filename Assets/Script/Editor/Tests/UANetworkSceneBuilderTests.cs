@@ -133,6 +133,10 @@ namespace FYP.UA.EditorTests
                 "creatingRoomOverlay")?.objectReferenceValue;
             TMP_Text progress = (TMP_Text)ui.FindProperty(
                 "creatingProgressText")?.objectReferenceValue;
+            TMP_Text title = (TMP_Text)ui.FindProperty(
+                "creatingRoomTitleText")?.objectReferenceValue;
+            TMP_Text message = (TMP_Text)ui.FindProperty(
+                "creatingRoomMessageText")?.objectReferenceValue;
             Assert.That(overlay, Is.Not.Null);
             Assert.That(overlay.activeSelf, Is.False);
             RectTransform overlayRect = overlay.GetComponent<RectTransform>();
@@ -148,10 +152,18 @@ namespace FYP.UA.EditorTests
             Assert.That(overlay.transform.GetSiblingIndex(),
                 Is.EqualTo(overlay.transform.parent.childCount - 1));
             Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
-            Assert.That(overlay.transform.Find("Modal/Title")
-                ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
-            Assert.That(overlay.transform.Find("Modal/Message")
-                ?.GetComponent<TMP_Text>()?.text,
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Count(item =>
+                    item.name == "Creating room overlay"), Is.EqualTo(1));
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Count(item =>
+                    item.name == "Joining room overlay"), Is.Zero);
+            Assert.That(title, Is.Not.Null);
+            Assert.That(message, Is.Not.Null);
+            Assert.That(title.transform, Is.EqualTo(overlay.transform.Find("Modal/Title")));
+            Assert.That(message.transform, Is.EqualTo(overlay.transform.Find("Modal/Message")));
+            Assert.That(title.text, Is.EqualTo("Creating room"));
+            Assert.That(message.text,
                 Is.EqualTo("Setting up the online session and Relay connection.\n" +
                     "Please wait. Do not close the game."));
             foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)

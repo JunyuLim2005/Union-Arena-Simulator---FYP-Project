@@ -189,6 +189,8 @@ namespace FYP.UA.Editor
             creatingMessage.alignment = TextAlignmentOptions.Center;
             creatingMessage.color = Hex("#475569");
             references["creatingRoomOverlay"] = creatingOverlay.gameObject;
+            references["creatingRoomTitleText"] = creatingTitle;
+            references["creatingRoomMessageText"] = creatingMessage;
             references["creatingProgressText"] = progress;
             creatingOverlay.gameObject.SetActive(false);
             creatingOverlay.transform.SetAsLastSibling();

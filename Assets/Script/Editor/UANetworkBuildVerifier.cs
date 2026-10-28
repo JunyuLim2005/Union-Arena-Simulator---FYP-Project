@@ -645,7 +645,8 @@ namespace FYP.UA.Editor
                 "deckDropdown", "createButton", "refreshButton", "backButton", "readyButton", "leaveButton",
                 "roomListRoot", "rowTemplate", "emptyListText", "statusText", "roomNameText",
                 "regionText", "playerNamesText", "readyStatusText",
-                "creatingRoomOverlay", "creatingProgressText"
+                "creatingRoomOverlay", "creatingRoomTitleText",
+                "creatingRoomMessageText", "creatingProgressText"
             };
             AddSerializedReferences(references, ui, uiFields);
             references["NetworkManager.NetworkTransport"] = manager.NetworkConfig?.NetworkTransport == transport;
@@ -662,6 +663,26 @@ namespace FYP.UA.Editor
             }
             GameObject creatingOverlay =
                 (GameObject)ReadObjectReference(ui, "creatingRoomOverlay");
+            Transform[] transforms = roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).ToArray();
+            if (transforms.Count(item => item.name == "Creating room overlay") != 1 ||
+                transforms.Any(item => item.name == "Joining room overlay"))
+                throw new InvalidOperationException(
+                    "Online lobby requires one shared room-entry overlay and no Joining room overlay.");
+            TMP_Text creatingTitle =
+                (TMP_Text)ReadObjectReference(ui, "creatingRoomTitleText");
+            TMP_Text creatingMessage =
+                (TMP_Text)ReadObjectReference(ui, "creatingRoomMessageText");
+            if (creatingTitle.transform != creatingOverlay.transform.Find("Modal/Title") ||
+                creatingMessage.transform != creatingOverlay.transform.Find("Modal/Message"))
+                throw new InvalidOperationException(
+                    "Room-entry overlay title and message references must target the shared overlay.");
+            if (creatingTitle.text != "Creating room" ||
+                creatingMessage.text !=
+                    "Setting up the online session and Relay connection.\n" +
+                    "Please wait. Do not close the game.")
+                throw new InvalidOperationException(
+                    "Room-entry overlay requires the exact default English copy.");
             if (creatingOverlay.activeSelf ||
                 creatingOverlay.transform.parent != ui.transform ||
                 creatingOverlay.transform.GetSiblingIndex() !=

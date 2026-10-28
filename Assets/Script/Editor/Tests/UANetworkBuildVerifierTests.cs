@@ -1012,6 +1012,9 @@ namespace FYP.UA.EditorTests
         [TestCase("template in list", "template")]
         [TestCase("missing column", "Region")]
         [TestCase("address input", "IP")]
+        [TestCase("missing overlay title", "creatingRoomTitleText")]
+        [TestCase("wrong overlay copy", "default English copy")]
+        [TestCase("duplicate joining overlay", "one shared room-entry overlay")]
         public void InvalidOnlineLobbyWiringFailsClosed(string fault, string reason)
         {
             MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
@@ -1034,6 +1037,17 @@ namespace FYP.UA.EditorTests
                     case "template in list": template.transform.SetParent((Transform)state.FindProperty("roomListRoot").objectReferenceValue); break;
                     case "missing column": UnityEngine.Object.DestroyImmediate(template.transform.Find("Region").gameObject); break;
                     case "address input": ((InputField)state.FindProperty("playerNameInput").objectReferenceValue).name = "IP address"; break;
+                    case "missing overlay title":
+                        SetReference(ui, "creatingRoomTitleText", null);
+                        break;
+                    case "wrong overlay copy":
+                        ((TMP_Text)state.FindProperty("creatingRoomMessageText")
+                            .objectReferenceValue).text = "Connecting";
+                        break;
+                    case "duplicate joining overlay":
+                        new GameObject("Joining room overlay", typeof(RectTransform))
+                            .transform.SetParent(ui.transform, false);
+                        break;
                 }
                 AssertFailure("ValidateOnlineLobbyRoots", new object[] { roots }, reason);
             }

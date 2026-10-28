@@ -30,6 +30,8 @@ namespace FYP.UA.Presentation
         [SerializeField] private TMP_Text playerNamesText;
         [SerializeField] private TMP_Text readyStatusText;
         [SerializeField] private GameObject creatingRoomOverlay;
+        [SerializeField] private TMP_Text creatingRoomTitleText;
+        [SerializeField] private TMP_Text creatingRoomMessageText;
         [SerializeField] private TMP_Text creatingProgressText;
 
         private UAOnlineSession session;
@@ -47,6 +49,7 @@ namespace FYP.UA.Presentation
         private bool returningToMenu;
         private int pendingOperations;
         private float lastRefreshTime;
+        private string joiningRoomName = string.Empty;
 
         public Transform RoomListRoot => roomListRoot;
         public Button CreateButton => createButton;
@@ -145,8 +148,26 @@ namespace FYP.UA.Presentation
             bool initialized = this.state == UAOnlineSessionState.Initializing &&
                 state == UAOnlineSessionState.Browsing;
             this.state = state;
+            bool enteringRoom = IsRoomEntryState(state);
+            if (state == UAOnlineSessionState.Joining)
+            {
+                SetText(creatingRoomTitleText, "Joining room");
+                SetText(creatingRoomMessageText,
+                    $"Connecting to “{joiningRoomName}”…");
+            }
+            else
+            {
+                joiningRoomName = string.Empty;
+                if (state == UAOnlineSessionState.Creating)
+                {
+                    SetText(creatingRoomTitleText, "Creating room");
+                    SetText(creatingRoomMessageText,
+                        "Setting up the online session and Relay connection.\n" +
+                        "Please wait. Do not close the game.");
+                }
+            }
             if (creatingRoomOverlay != null)
-                creatingRoomOverlay.SetActive(state == UAOnlineSessionState.Creating);
+                creatingRoomOverlay.SetActive(enteringRoom);
             if (state == UAOnlineSessionState.Initializing)
                 SetText(statusText, "Connecting to online services");
             if (initialized && session != null)
@@ -192,7 +213,7 @@ namespace FYP.UA.Presentation
 
         private void Update()
         {
-            if (state == UAOnlineSessionState.Creating && creatingProgressText != null)
+            if (IsRoomEntryState(state) && creatingProgressText != null)
             {
                 int dots = 1 + Mathf.FloorToInt(Time.unscaledTime * 2f) % 3;
                 creatingProgressText.text = new string('.', dots);
@@ -234,11 +255,16 @@ namespace FYP.UA.Presentation
             _ = RunAsync(() =>
             {
                 if (!TrySetPlayerName()) return Task.CompletedTask;
+                joiningRoomName = room.Name ?? string.Empty;
                 SetText(roomNameText, room.Name);
                 SetText(regionText, room.Region);
                 return session.JoinRoomAsync(room.Id, getSelectedDeck?.Invoke());
             });
         }
+
+        private static bool IsRoomEntryState(UAOnlineSessionState value) =>
+            value == UAOnlineSessionState.Creating ||
+            value == UAOnlineSessionState.Joining;
 
         private bool CanEnter() => session != null &&
             state == UAOnlineSessionState.Browsing && pendingOperations == 0 && deckIsValid;
@@ -305,7 +331,7 @@ namespace FYP.UA.Presentation
 
         private void OnBackClicked()
         {
-            if (state == UAOnlineSessionState.Creating || returningToMenu ||
+            if (IsRoomEntryState(state) || returningToMenu ||
                 returnToMenu == null) return;
             _ = ReturnAsync();
         }
@@ -355,7 +381,7 @@ namespace FYP.UA.Presentation
             if (playerNameInput != null) playerNameInput.interactable = browsing;
             if (roomNameInput != null) roomNameInput.interactable = browsing;
             if (backButton != null)
-                backButton.interactable = state != UAOnlineSessionState.Creating &&
+                backButton.interactable = !IsRoomEntryState(state) &&
                     !returningToMenu;
             if (readyButton != null) readyButton.interactable =
                 state == UAOnlineSessionState.InRoom && pendingOperations == 0 &&

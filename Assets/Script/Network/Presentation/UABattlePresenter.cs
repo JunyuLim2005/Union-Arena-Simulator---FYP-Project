@@ -179,7 +179,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
-        matchResultDialog?.HideForLifecycle();
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
         returnToLobby = null;
         UnsubscribePanelEvents();
         ClearReadOnlyInspection();
@@ -216,7 +217,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
-        matchResultDialog?.HideForLifecycle();
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
         bool restoreInputOnEnable = inputWasEnabledBeforeCollapse ||
             restoreInputAfterInspection;
         UnsubscribePanelEvents();
@@ -1398,7 +1400,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
-        matchResultDialog?.HideForLifecycle();
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
         ClearReadOnlyInspection();
         pendingPlayCardSounds.Clear();
         battleAudio?.ResetPresentation();

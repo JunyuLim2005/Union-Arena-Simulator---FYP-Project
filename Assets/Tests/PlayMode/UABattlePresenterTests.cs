@@ -11370,6 +11370,65 @@ namespace FYP.UA.Networking.Tests
             Assert.That(dialog.IsShowing, Is.False);
         }
 
+        [Test]
+        public void DestroyedResultDialogDoesNotLeakPresenterPanelHandlers()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+            UnityEngine.Object.DestroyImmediate(fixture.Presenter.gameObject);
+
+            UAMatchResultDialog probe =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(probe.gameObject);
+            Assert.DoesNotThrow(() => probe.CollapsiblePanel.BeginOperation(
+                "probe", "Probe"));
+        }
+
+        [Test]
+        public void ResetAndReconcileTolerateDestroyedAttackEndDialog()
+        {
+            UAEffectSessionPresenter presenter = Track(new GameObject(
+                "effect-presenter")).AddComponent<UAEffectSessionPresenter>();
+            UAYesNoConfirmationDialog dialog =
+                UAYesNoConfirmationDialog.Create(Track(new GameObject(
+                    "attack-end-host", typeof(RectTransform))).transform,
+                    "Attack End");
+            SetField(presenter, "attackEndDialog", dialog);
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+
+            Assert.DoesNotThrow(presenter.ResetForNewMatch);
+            Assert.DoesNotThrow(() => presenter.ApplySnapshot(null,
+                new PlayerId(0)));
+        }
+
+        [Test]
+        public void SelectionAdapterCloseToleratesDestroyedModal()
+        {
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp", true);
+            Component adapter = Track(new GameObject("selection-adapter"))
+                .AddComponent(adapterType);
+            Component modal = Track(new GameObject(
+                    "selection-modal", typeof(RectTransform)))
+                .AddComponent(modalType);
+            SetField(adapter, "modalUI", modal);
+            modalType.GetProperty("CurrentViewerKey")
+                .SetValue(modal, "viewer");
+
+            UnityEngine.Object.DestroyImmediate(modal.gameObject);
+
+            Assert.DoesNotThrow(
+                () => ((IUAEffectCardSelectionView)adapter).Close());
+        }
+
         private static void AssertNoEnabledOutline(Transform root, string key)
         {
             Transform visual = FindPresented(root, key);

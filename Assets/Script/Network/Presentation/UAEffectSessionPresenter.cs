@@ -172,8 +172,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         cardSelectionView?.Close();
         optionSelectionView?.Close();
         if (attackEndDialog != null)
+        {
             attackEndDialog.CollapsiblePanel?.ResetForLifecycle();
-        attackEndDialog?.Hide();
+            attackEndDialog.Hide();
+        }
     }
 
     public void SetInteractionEnabled(bool enabled)
@@ -1027,13 +1029,15 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             presentedAttackEndFingerprint = null;
             attackEndPresentationVersion++;
             awaitingAttackEndSnapshot = false;
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 
         if (!interactionEnabled || awaitingAttackEndSnapshot)
         {
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 
@@ -1042,7 +1046,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             .ToArray();
         if (candidates.Length != 1 || !currentSession.IsOptional)
         {
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 

@@ -8,13 +8,23 @@ public sealed class UAAuthoritativeSelectionViewAdapter : MonoBehaviour,
     [SerializeField] private UACardSelectionModalUI modalUI;
 
     public void Open(UAEffectCardSelectionRequest request,
-        Action<IReadOnlyList<string>> confirm, Action cancel) =>
-        modalUI?.OpenAuthoritative(request, confirm, cancel);
+        Action<IReadOnlyList<string>> confirm, Action cancel)
+    {
+        if (modalUI != null)
+            modalUI.OpenAuthoritative(request, confirm, cancel);
+    }
 
-    public void SetInteractionEnabled(bool enabled) =>
-        modalUI?.SetAuthoritativeInteractionEnabled(enabled);
+    public void SetInteractionEnabled(bool enabled)
+    {
+        if (modalUI != null)
+            modalUI.SetAuthoritativeInteractionEnabled(enabled);
+    }
 
-    public void Close() => modalUI?.CloseAuthoritative();
+    public void Close()
+    {
+        if (modalUI != null)
+            modalUI.CloseAuthoritative();
+    }
 
     public bool TryGetCandidateVisual(string token, out GameObject visual)
     {
@@ -23,5 +33,6 @@ public sealed class UAAuthoritativeSelectionViewAdapter : MonoBehaviour,
             modalUI.TryGetCandidateVisual(token, out visual);
     }
 
-    public Transform AnimationRoot => modalUI?.AnimationRoot;
+    public Transform AnimationRoot =>
+        modalUI != null ? modalUI.AnimationRoot : null;
 }

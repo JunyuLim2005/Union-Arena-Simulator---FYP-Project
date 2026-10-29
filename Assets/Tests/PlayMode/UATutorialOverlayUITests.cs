@@ -235,11 +235,13 @@ namespace FYP.UA.Networking.Tests
         {
             overlay.Render(View(), target);
             overlay.SetPresentationReady(false);
+            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
             now = 7;
             overlay.Tick();
             Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
             overlay.SetPresentationReady(true);
+            Assert.That(Label("Body").text, Is.EqualTo("Play this card to your Energy Line."));
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.True);
         }
 

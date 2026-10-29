@@ -124,7 +124,8 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     {
         progress.text = $"Tutorial {current.LessonNumber} / 8";
         title.text = current.ShowSummary ? "Tutorial Complete" : current.Title;
-        bool system = current.InputBlocked && !current.ShowContinue && !IsBlockingModalVisible;
+        bool system = (current.InputBlocked || !presentationReady) &&
+            !current.ShowContinue && !IsBlockingModalVisible;
         body.text = paused ? "Tutorial paused." : system ? "Opponent is taking a turn…" : current.Body;
         continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue);
         resume.gameObject.SetActive(paused);

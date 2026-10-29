@@ -100,6 +100,68 @@ namespace FYP.UA.EditorTests
                 Is.TypeOf<InvalidOperationException>());
         }
 
+        [TestCase("phaseBar", "Phase Section", true)]
+        [TestCase("nextPhaseButton", "Switch Phase Button", true)]
+        [TestCase("phaseBar", "Phase Section", false)]
+        [TestCase("nextPhaseButton", "Switch Phase Button", false)]
+        public void TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(string field, string name, bool replaceReference)
+        {
+            UATutorialSceneBuilderTests.Build();
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
+            var resolver = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialTargetResolver>(true)).Single();
+            var fake = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            fake.transform.SetParent(resolver.transform.parent, false);
+            fake.transform.SetAsFirstSibling();
+            if (replaceReference) SetReference(resolver, field, fake.transform);
+            Assert.That(Assert.Throws<TargetInvocationException>(() =>
+                VerifierMethod("ValidateTutorialBattleRoots").Invoke(null, new object[] { roots })).InnerException,
+                Is.TypeOf<InvalidOperationException>());
+        }
+
+        [TestCase("disabled blocker")]
+        [TestCase("coach decoration")]
+        [TestCase("overlay decoration")]
+        public void TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(string fault)
+        {
+            UATutorialSceneBuilderTests.Build();
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
+            var overlay = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialOverlayUI>(true)).Single();
+            if (fault == "disabled blocker")
+            {
+                var state = new SerializedObject(overlay.GetComponent<UATutorialSpotlight>());
+                ((RectTransform)state.FindProperty("blockers").GetArrayElementAtIndex(0).objectReferenceValue).GetComponent<Image>().enabled = false;
+            }
+            else if (fault == "coach decoration")
+            {
+                var decoration = new GameObject("Extra decoration", typeof(RectTransform), typeof(Image));
+                decoration.transform.SetParent((RectTransform)new SerializedObject(overlay).FindProperty("coach").objectReferenceValue, false);
+                decoration.GetComponent<Image>().raycastTarget = true;
+            }
+            else overlay.gameObject.AddComponent<Image>().raycastTarget = true;
+            Assert.That(Assert.Throws<TargetInvocationException>(() =>
+                VerifierMethod("ValidateTutorialBattleRoots").Invoke(null, new object[] { roots })).InnerException,
+                Is.TypeOf<InvalidOperationException>());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild(bool childGraphic)
+        {
+            UATutorialSceneBuilderTests.Build();
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
+            var overlay = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialOverlayUI>(true)).Single();
+            Button button = overlay.ContinueButtonRect.GetComponent<Button>();
+            if (childGraphic)
+            {
+                button.GetComponent<Image>().raycastTarget = false;
+                var visual = new GameObject("Button visual", typeof(RectTransform), typeof(Image));
+                visual.transform.SetParent(button.transform, false);
+                button.targetGraphic = visual.GetComponent<Image>();
+                button.targetGraphic.raycastTarget = true;
+            }
+            Assert.DoesNotThrow(() => VerifierMethod("ValidateTutorialBattleRoots").Invoke(null, new object[] { roots }));
+        }
+
         [TearDown]
         public void TearDown()
         {

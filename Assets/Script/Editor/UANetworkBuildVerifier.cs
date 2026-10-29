@@ -933,14 +933,16 @@ namespace FYP.UA.Editor
             if (blockers == null || blockers.arraySize != 4)
                 throw new InvalidOperationException("Tutorial requires four blocker Images.");
             var distinct = new HashSet<RectTransform>();
+            var raycastGraphics = new HashSet<Graphic>();
             string[] sides = { "Left", "Right", "Top", "Bottom" };
             for (int i = 0; i < 4; i++)
             {
                 RectTransform blocker = blockers.GetArrayElementAtIndex(i).objectReferenceValue as RectTransform;
                 if (blocker == null || !distinct.Add(blocker) || blocker.parent != ui.transform ||
                     blocker.name != sides[i] + " blocker" || blocker.GetComponent<Image>() == null ||
-                    !blocker.GetComponent<Image>().raycastTarget || blocker.GetComponent<Button>() == null)
+                    !blocker.GetComponent<Image>().enabled || !blocker.GetComponent<Image>().raycastTarget || blocker.GetComponent<Button>() == null)
                     throw new InvalidOperationException("Tutorial requires four distinct raycast blocker Images with Buttons.");
+                raycastGraphics.Add(blocker.GetComponent<Image>());
             }
             if (ui.transform.childCount != 6 || ReadObjectReference(ui, "spotlight") != spotlight || coach.parent != ui.transform || coach.name != "Coach card" ||
                 border.parent != ui.transform || border.name != "Focus border" ||
@@ -964,11 +966,16 @@ namespace FYP.UA.Editor
             {
                 Button button = ReadObjectReference(ui, fields[i]) as Button;
                 TMP_Text[] labels = button.GetComponentsInChildren<TMP_Text>(true);
+                Graphic interaction = button.targetGraphic;
                 if (!buttons.Add(button) || button.transform.parent.name != parents[i] || !button.transform.IsChildOf(coach) ||
                     labels.Length != 1 || labels[0].text != captions[i] || labels[0].raycastTarget ||
-                    button.gameObject.activeSelf != (i == 0) || button.GetComponent<Image>() == null || !button.GetComponent<Image>().raycastTarget)
+                    button.gameObject.activeSelf != (i == 0) || interaction == null || !interaction.enabled ||
+                    !interaction.raycastTarget || interaction.GetComponentInParent<Button>(true) != button)
                     throw new InvalidOperationException("Tutorial control requires exact English copy, hierarchy and initial visibility: " + fields[i]);
+                raycastGraphics.Add(interaction);
             }
+            if (ui.GetComponentsInChildren<Graphic>(true).Any(graphic => graphic.raycastTarget && !raycastGraphics.Contains(graphic)))
+                throw new InvalidOperationException("Only Tutorial blockers and control targetGraphics may intercept raycasts.");
             if (ui.GetComponentsInChildren<Button>(true).Length != 10)
                 throw new InvalidOperationException("Tutorial requires exactly four blocker and six control Buttons.");
             foreach (string field in new[] { "progress", "title", "body", "hint", "feedback" })
@@ -987,8 +994,19 @@ namespace FYP.UA.Editor
             foreach (var pair in new[] { ("energyLine", "playerEnergyLine"), ("frontLine", "playerFrontLine"), ("opponentLife", "opponentLife") })
                 references["resolver." + pair.Item1 + " exact"] = ReadObjectReference(resolver, pair.Item1) == ReadObjectReference(presenter, pair.Item2);
             references["resolver.passBlockButton exact"] = ReadObjectReference(resolver, "passBlockButton") == ((Button)ReadObjectReference(presenter, "passBlockButton")).transform;
-            foreach (var pair in new[] { ("phaseBar", "Phase Section"), ("nextPhaseButton", "Switch Phase Button") })
-                references["resolver." + pair.Item1 + " exact"] = ReadObjectReference(resolver, pair.Item1) is Transform target && target.name == pair.Item2 && !target.IsChildOf(ui.transform);
+            foreach (var pair in new[]
+            {
+                ("phaseBar", "Root_Horizontal_Layout/Right_Battle_Field/Phase Section"),
+                ("nextPhaseButton", "Root_Horizontal_Layout/Right_Battle_Field/Phase Section/Switch Phase Button")
+            })
+            {
+                RectTransform canonical = canvas.transform.Find(pair.Item2) as RectTransform;
+                Transform[] matches = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                    .Where(target => target.name == pair.Item2.Split('/').Last()).ToArray();
+                references["resolver." + pair.Item1 + " exact"] = canonical != null &&
+                    canonical.gameObject.scene.IsValid() && canonical.gameObject.scene == canvas.gameObject.scene &&
+                    matches.Length == 1 && matches[0] == canonical && ReadObjectReference(resolver, pair.Item1) == canonical;
+            }
             ValidateSerializedReferences(references, context);
         }
 

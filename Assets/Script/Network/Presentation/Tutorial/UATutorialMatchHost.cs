@@ -68,6 +68,7 @@ public sealed class UATutorialMatchHost : IDisposable
         UATutorialCommandDecision gate = director.EvaluatePlayerCommand(command, LastSnapshot);
         if (!gate.Allowed)
         {
+            Publish(Array.Empty<MatchEvent>(), recovery: true);
             FeedbackRequested?.Invoke(gate.Feedback);
             return;
         }

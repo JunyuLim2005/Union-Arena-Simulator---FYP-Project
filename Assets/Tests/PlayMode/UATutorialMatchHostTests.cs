@@ -268,6 +268,86 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.View.InteractionEnabled, Is.False);
         }
 
+        [Test]
+        public void DeniedBlockSelectionClearsAdapterIntentSoNoBlockRemainsUsable()
+        {
+            var root = new GameObject("tutorial-no-block-adapter");
+            try
+            {
+                var input = root.AddComponent<UAInputCommandAdapter>();
+                var fixture = new Fixture(input);
+                fixture.ReachOpponentDirectAttack();
+                Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.OpponentDirectAttack));
+                fixture.Director.NotifyRejected();
+                fixture.Director.NotifyRejected();
+                var feedback = new List<string>();
+                var adapterFeedback = new List<string>();
+                int processorRejections = 0;
+                fixture.Host.FeedbackRequested += feedback.Add;
+                fixture.Host.CommandRejected += _ => processorRejections++;
+                input.IntentRejected += adapterFeedback.Add;
+                long revision = fixture.State.Revision;
+
+                input.RequestBeginBlockSelection();
+
+                Assert.That(feedback, Is.EqualTo(new[] { "Follow the highlighted step." }));
+                Assert.That(adapterFeedback, Is.Empty, "Gate feedback must not also raise a generic rejection message.");
+                Assert.That(processorRejections, Is.Zero);
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+                Assert.That(fixture.Director.View.ShowRecovery, Is.False, "Gate denial must not increment the rejection streak.");
+                Assert.That(input.AttackIntentPending, Is.False);
+                input.RequestPassBlock();
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+                Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.ObserveDrawTrigger));
+                Assert.That(input.AttackIntentPending, Is.False);
+                fixture.Host.Dispose();
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void DeniedNoBlockClearsAdapterIntentSoRequiredBlockRemainsUsable()
+        {
+            var root = new GameObject("tutorial-required-block-adapter");
+            try
+            {
+                var input = root.AddComponent<UAInputCommandAdapter>();
+                var fixture = new Fixture(input);
+                fixture.ReachOpponentDirectAttack();
+                input.RequestPassBlock();
+                fixture.RunUntil(() => fixture.Director.CurrentStep == UATutorialStep.OpponentBlockAttack &&
+                    fixture.State.AttackStep == AttackStep.AwaitingBlockDecision);
+                fixture.Director.NotifyRejected();
+                fixture.Director.NotifyRejected();
+                var feedback = new List<string>();
+                var adapterFeedback = new List<string>();
+                int processorRejections = 0;
+                fixture.Host.FeedbackRequested += feedback.Add;
+                fixture.Host.CommandRejected += _ => processorRejections++;
+                input.IntentRejected += adapterFeedback.Add;
+                long revision = fixture.State.Revision;
+
+                input.RequestPassBlock();
+
+                Assert.That(feedback, Is.EqualTo(new[] { "Follow the highlighted step." }));
+                Assert.That(adapterFeedback, Is.Empty);
+                Assert.That(processorRejections, Is.Zero);
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+                Assert.That(fixture.Director.View.ShowRecovery, Is.False);
+                Assert.That(input.AttackIntentPending, Is.False);
+                input.RequestBeginBlockSelection();
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+                Assert.That(fixture.State.AttackStep, Is.EqualTo(AttackStep.SelectingBlocker));
+                Assert.That(input.AttackIntentPending, Is.False);
+                input.RequestBlock(fixture.State.Player(0).FrontLine.Single().TopInstanceId);
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision + 2));
+                Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.Complete));
+                Assert.That(input.AttackIntentPending, Is.False);
+                fixture.Host.Dispose();
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
         private sealed class Fixture
         {
             internal readonly MatchState State = CreateStartedState();
@@ -277,9 +357,14 @@ namespace FYP.UA.Networking.Tests
             internal Action<MatchCommand> Sink;
             internal UATutorialViewState LastView;
 
-            internal Fixture()
+            internal Fixture(UAInputCommandAdapter input = null)
             {
-                Host = new UATutorialMatchHost(State, Director, new UATutorialOpponent(), View, sink => Sink = sink);
+                View.Input = input;
+                Host = new UATutorialMatchHost(State, Director, new UATutorialOpponent(), View, sink =>
+                {
+                    Sink = sink;
+                    input?.Configure(sink, 0);
+                });
                 Host.ViewChanged += view => LastView = view;
             }
 
@@ -290,6 +375,22 @@ namespace FYP.UA.Networking.Tests
             {
                 Host.SubmitPlayer(new PlayCharacterCommand(Hand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
                 Host.SubmitPlayer(new SelectPhaseCommand(UAPhase.End));
+            }
+            internal void ReachOpponentDirectAttack()
+            {
+                EndFirstTurn();
+                RunUntil(() => Director.CurrentStep == UATutorialStep.MoveToFront && State.PendingDecision == null);
+                string first = State.Player(0).EnergyLine.Single().TopInstanceId;
+                Host.SubmitPlayer(new MoveCardsCommand(new[] { new MoveSelection(first, CardZone.FrontLine) }));
+                Host.SubmitPlayer(new AdvancePhaseCommand());
+                Host.SubmitPlayer(new PlayCharacterCommand(Hand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+                Host.SubmitPlayer(new AdvancePhaseCommand());
+                Host.SubmitPlayer(new DeclareAttackCommand(first));
+                EffectSessionSnapshot session = Host.LastSnapshot.PendingEffectSession;
+                Host.SubmitPlayer(new SelectLifeCardsCommand(session.Id, new[] { session.Candidates[0].Token }));
+                RunUntil(() => State.Player(1).Life.Count == 6 && State.PendingTriggerCheck == null && State.PendingEffectSession == null);
+                Host.SubmitPlayer(new SelectPhaseCommand(UAPhase.End));
+                RunUntil(() => State.AttackStep == AttackStep.AwaitingBlockDecision);
             }
             internal void RunUntil(Func<bool> done)
             {
@@ -312,10 +413,19 @@ namespace FYP.UA.Networking.Tests
             internal PlayerSnapshot Snapshot;
             internal IReadOnlyList<MatchEvent> Events;
             internal readonly List<string> Calls = new();
+            internal UAInputCommandAdapter Input;
             public void ConfigureLocalPlayer(PlayerId player) => LocalPlayer = player;
             public void ApplyEvents(IReadOnlyList<MatchEvent> events) { Calls.Add("events"); Events = events; }
-            public void ApplySnapshot(PlayerSnapshot snapshot, bool recovery) { Calls.Add("snapshot"); Snapshot = snapshot; Recovery = recovery; }
-            public void SetInteractionEnabled(bool enabled) => InteractionEnabled = enabled;
+            public void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+            {
+                Calls.Add("snapshot"); Snapshot = snapshot; Recovery = recovery;
+                Input?.ApplySnapshot(snapshot, recovery);
+            }
+            public void SetInteractionEnabled(bool enabled)
+            {
+                InteractionEnabled = enabled;
+                Input?.SetInputEnabled(enabled);
+            }
         }
 
         private static MatchState CreateStartedState()

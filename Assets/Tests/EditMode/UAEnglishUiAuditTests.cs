@@ -20,6 +20,24 @@ namespace FYP.UA.Tests.EditMode
         private const string DeckEffectBodyPath =
             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
 
+        [TestCase(CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Title", "Preparing Tutorial")]
+        [TestCase(CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Message", "Loading the fixed EVA lesson…")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Win the Battle")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label", "Retry Step")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label", "Restart Tutorial")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label", "Exit to Main Menu")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label", "Play Again")]
+        public void TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(string scenePath, string hierarchyPath, string copy)
+        {
+            MethodInfo approved = typeof(UAEnglishUiAuditTests).GetMethod("IsApprovedTutorialDisplayCopy", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(approved, Is.Not.Null);
+            Assert.That(approved.Invoke(null, new object[] { scenePath, new UiString(hierarchyPath, copy) }), Is.True);
+            Assert.That(approved.Invoke(null, new object[] { scenePath, new UiString(hierarchyPath, copy + " Now") }), Is.False);
+            Assert.That(approved.Invoke(null, new object[] { scenePath, new UiString(hierarchyPath + "/Injected", copy) }), Is.False);
+            Assert.That(approved.Invoke(null, new object[] { CardContentBuildSceneOrder.MainMenuScenePath, new UiString(hierarchyPath, copy) }), Is.False);
+        }
+
         [Test]
         public void AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies()
         {
@@ -44,6 +62,7 @@ namespace FYP.UA.Tests.EditMode
                     OpenSceneMode.Single);
                 foreach (UiString uiString in UiStrings(scene))
                     if (!IsApprovedMatchResultDisplayCopy(uiString) &&
+                        !IsApprovedTutorialDisplayCopy(path, uiString) &&
                         !SceneCopyIsSentenceCase(uiString.Value))
                         violations.Add(path + ": " + uiString.Path + ": " +
                             uiString.Value);
@@ -298,6 +317,21 @@ namespace FYP.UA.Tests.EditMode
             value.Path.Contains("Match Result Modal") && value.Value is
                 "VICTORY" or "DEFEAT" or "Return to Lobby" or
                 "View Battlefield";
+
+        // Tutorial specifications require these exact captions; location and copy are both exact.
+        private static bool IsApprovedTutorialDisplayCopy(string scenePath, UiString value) =>
+            (scenePath, value.Path, value.Value) switch
+            {
+                (CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Title", "Preparing Tutorial") => true,
+                (CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Message", "Loading the fixed EVA lesson…") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Win the Battle") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label", "Retry Step") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label", "Restart Tutorial") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label", "Exit to Main Menu") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label", "Play Again") => true,
+                _ => false
+            };
 
         private static bool IsOrdinaryAllCaps(string word) =>
             word.Length > 1 && word.All(character =>

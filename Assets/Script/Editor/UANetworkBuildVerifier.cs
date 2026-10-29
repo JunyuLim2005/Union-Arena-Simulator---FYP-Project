@@ -478,7 +478,7 @@ namespace FYP.UA.Editor
             EditorBuildSettingsScene[] settings = EditorBuildSettings.scenes;
             if (settings.Any(scene => !scene.enabled))
                 throw new InvalidOperationException(
-                    "Build Settings contain a disabled scene; only the seven " +
+                    "Build Settings contain a disabled scene; only the eight " +
                     "required enabled scenes are allowed.");
             ValidateBuildScenePaths(settings.Select(scene => scene.path));
             foreach (string path in CardContentBuildSceneOrder.Paths)
@@ -497,6 +497,9 @@ namespace FYP.UA.Editor
                 ValidateSettingsScene();
                 ValidateBootstrapScene();
                 ValidateOnlineLobbyScene();
+                Scene tutorial = OpenScene(CardContentBuildSceneOrder.TutorialBootstrapScenePath);
+                ValidateMissingScripts(tutorial, CardContentBuildSceneOrder.TutorialBootstrapScenePath);
+                ValidateTutorialBootstrapRoots(tutorial.GetRootGameObjects());
                 ValidateBattleScene();
                 ValidateMissingScripts(
                     CardContentBuildSceneOrder.DeckBuilderScenePath);
@@ -557,15 +560,16 @@ namespace FYP.UA.Editor
             UAMainMenuUI menu = FindSingle<UAMainMenuUI>(roots);
             var references = new Dictionary<string, bool>();
             AddSerializedReferences(references, menu, "playButton",
-                "onlineBattleButton",
+                "onlineBattleButton", "tutorialButton",
                 "deckBuilderButton", "settingsButton", "exitButton",
                 "statusText");
             ValidateSerializedReferences(references, "Main menu scene");
-            if (Count<Button>(roots) != 5 || roots.SelectMany(root =>
+            if (Count<Button>(roots) != 6 || roots.SelectMany(root =>
                     root.GetComponentsInChildren<Button>(true)).Count(button =>
                     button.name == "Online Battle Button") != 1 ||
+                roots.SelectMany(root => root.GetComponentsInChildren<Button>(true)).Count(button => button.name == "Tutorial") != 1 ||
                 new SerializedObject(menu).FindProperty("onlineLobbySceneName")?.stringValue != "UA Online Lobby")
-                throw new InvalidOperationException("Main menu requires exactly one Online Battle Button and the Online lobby destination.");
+                throw new InvalidOperationException("Main menu requires six buttons, one Tutorial entry and one Online Battle Button with the Online lobby destination.");
         }
 
         private static void ValidateSettingsScene()
@@ -866,6 +870,132 @@ namespace FYP.UA.Editor
                 ReadObjectReference(effect, "inputAdapter") == input;
             ValidateSerializedReferences(references, "Battle Zone scene");
             ValidateCollapsibleBattlePanels(roots);
+            ValidateTutorialBattleRoots(roots);
+        }
+
+        internal static void ValidateTutorialBootstrapRoots(GameObject[] roots)
+        {
+            const string context = "Tutorial Bootstrap scene";
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(UATutorialBootstrapRuntimeOwner)] = Count<UATutorialBootstrapRuntimeOwner>(roots),
+                [nameof(UATutorialBootstrapUI)] = Count<UATutorialBootstrapUI>(roots),
+                [nameof(UACardDatabase)] = Count<UACardDatabase>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(EventSystem)] = Count<EventSystem>(roots)
+            }, context);
+            var owner = FindSingle<UATutorialBootstrapRuntimeOwner>(roots);
+            var ui = FindSingle<UATutorialBootstrapUI>(roots);
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, owner, "evaRedDeckJson", "restrictionSnapshot", "cardDatabase", "bootstrapUI");
+            AddSerializedReferences(references, ui, "titleText", "messageText", "backButton", "backLabel");
+            references["owner.bootstrapUI exact"] = ReadObjectReference(owner, "bootstrapUI") == ui;
+            references["owner.cardDatabase exact"] = ReadObjectReference(owner, "cardDatabase") == FindSingle<UACardDatabase>(roots);
+            references["owner.evaRedDeckJson exact"] = ReadObjectReference(owner, "evaRedDeckJson") == AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Decks/UA/Eva Red.json");
+            references["owner.restrictionSnapshot exact"] = ReadObjectReference(owner, "restrictionSnapshot") == AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/UA-Rules/card_usage_restrictions_jp.json");
+            ValidateSerializedReferences(references, context);
+            RequireTutorialText(ui, "titleText", UATutorialBootstrapUI.PreparingTitle);
+            RequireTutorialText(ui, "messageText", UATutorialBootstrapUI.PreparingMessage);
+            RequireTutorialText(ui, "backLabel", UATutorialBootstrapUI.BackLabel);
+            if (!ui.gameObject.activeInHierarchy || !owner.gameObject.activeInHierarchy ||
+                !((Button)ReadObjectReference(ui, "backButton")).gameObject.activeInHierarchy)
+                throw new InvalidOperationException("Tutorial Bootstrap must initially be preparing with Back available.");
+        }
+
+        internal static void ValidateTutorialBattleRoots(GameObject[] roots)
+        {
+            const string context = "Battle Tutorial overlay";
+            ValidateRequiredComponentCounts(new Dictionary<string, int>
+            {
+                [nameof(UATutorialOverlayUI)] = Count<UATutorialOverlayUI>(roots),
+                [nameof(UATutorialSpotlight)] = Count<UATutorialSpotlight>(roots),
+                [nameof(UATutorialTargetResolver)] = Count<UATutorialTargetResolver>(roots),
+                [nameof(Canvas)] = Count<Canvas>(roots),
+                [nameof(UABattlePresenter)] = Count<UABattlePresenter>(roots)
+            }, context);
+            var ui = FindSingle<UATutorialOverlayUI>(roots);
+            var spotlight = FindSingle<UATutorialSpotlight>(roots);
+            var resolver = FindSingle<UATutorialTargetResolver>(roots);
+            Canvas canvas = FindSingle<Canvas>(roots);
+            if (ui.gameObject.activeSelf || ui.name != "Tutorial Overlay" ||
+                ui.transform.parent != canvas.transform || ui.transform.GetSiblingIndex() != canvas.transform.childCount - 1 ||
+                spotlight.gameObject != ui.gameObject || resolver.gameObject != ui.gameObject)
+                throw new InvalidOperationException("Battle requires one inactive Tutorial Overlay last on its Canvas.");
+            var references = new Dictionary<string, bool>();
+            AddSerializedReferences(references, ui, "spotlight", "coach", "progress", "title", "body", "hint", "feedback",
+                "continueButton", "resume", "retry", "restart", "exit", "playAgain");
+            AddSerializedReferences(references, spotlight, "border");
+            AddSerializedReferences(references, resolver, "continueButton", "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton");
+            ValidateSerializedReferences(references, context);
+            RectTransform coach = (RectTransform)ReadObjectReference(ui, "coach");
+            RectTransform border = (RectTransform)ReadObjectReference(spotlight, "border");
+            SerializedProperty blockers = new SerializedObject(spotlight).FindProperty("blockers");
+            if (blockers == null || blockers.arraySize != 4)
+                throw new InvalidOperationException("Tutorial requires four blocker Images.");
+            var distinct = new HashSet<RectTransform>();
+            string[] sides = { "Left", "Right", "Top", "Bottom" };
+            for (int i = 0; i < 4; i++)
+            {
+                RectTransform blocker = blockers.GetArrayElementAtIndex(i).objectReferenceValue as RectTransform;
+                if (blocker == null || !distinct.Add(blocker) || blocker.parent != ui.transform ||
+                    blocker.name != sides[i] + " blocker" || blocker.GetComponent<Image>() == null ||
+                    !blocker.GetComponent<Image>().raycastTarget || blocker.GetComponent<Button>() == null)
+                    throw new InvalidOperationException("Tutorial requires four distinct raycast blocker Images with Buttons.");
+            }
+            if (ui.transform.childCount != 6 || ReadObjectReference(ui, "spotlight") != spotlight || coach.parent != ui.transform || coach.name != "Coach card" ||
+                border.parent != ui.transform || border.name != "Focus border" ||
+                border.GetComponent<Image>() == null || border.gameObject.activeSelf ||
+                border.GetComponentsInChildren<Graphic>(true).Any(graphic => graphic.raycastTarget) ||
+                coach.GetComponents<Graphic>().Any(graphic => graphic.raycastTarget))
+                throw new InvalidOperationException("Tutorial coach and decorative focus border must be direct children without raycast interception.");
+            string[] modalNames = { "Pause modal", "Recovery controls", "Summary modal", "Modal actions" };
+            foreach (string name in modalNames)
+            {
+                Transform[] matches = ui.GetComponentsInChildren<Transform>(true).Where(item => item.name == name).ToArray();
+                if (matches.Length != 1 || matches[0].parent != coach || !matches[0].gameObject.activeSelf ||
+                    matches[0].GetComponents<Graphic>().Any())
+                    throw new InvalidOperationException("Tutorial requires one non-blocking semantic container: " + name);
+            }
+            string[] fields = { "continueButton", "resume", "retry", "restart", "exit", "playAgain" };
+            string[] captions = { "Continue", "Resume", "Retry Step", "Restart Tutorial", "Exit to Main Menu", "Play Again" };
+            string[] parents = { "Coach card", "Pause modal", "Recovery controls", "Modal actions", "Modal actions", "Summary modal" };
+            var buttons = new HashSet<Button>();
+            for (int i = 0; i < fields.Length; i++)
+            {
+                Button button = ReadObjectReference(ui, fields[i]) as Button;
+                TMP_Text[] labels = button.GetComponentsInChildren<TMP_Text>(true);
+                if (!buttons.Add(button) || button.transform.parent.name != parents[i] || !button.transform.IsChildOf(coach) ||
+                    labels.Length != 1 || labels[0].text != captions[i] || labels[0].raycastTarget ||
+                    button.gameObject.activeSelf != (i == 0) || button.GetComponent<Image>() == null || !button.GetComponent<Image>().raycastTarget)
+                    throw new InvalidOperationException("Tutorial control requires exact English copy, hierarchy and initial visibility: " + fields[i]);
+            }
+            if (ui.GetComponentsInChildren<Button>(true).Length != 10)
+                throw new InvalidOperationException("Tutorial requires exactly four blocker and six control Buttons.");
+            foreach (string field in new[] { "progress", "title", "body", "hint", "feedback" })
+                if (!((TMP_Text)ReadObjectReference(ui, field)).transform.IsChildOf(coach) ||
+                    ((TMP_Text)ReadObjectReference(ui, field)).raycastTarget)
+                    throw new InvalidOperationException("Tutorial text must belong to coach without intercepting input: " + field);
+            var initial = new UATutorialDirector().View;
+            RequireTutorialText(ui, "progress", "Tutorial 1 / 8");
+            RequireTutorialText(ui, "title", initial.Title);
+            RequireTutorialText(ui, "body", initial.Body);
+            RequireTutorialText(ui, "hint", initial.Hint);
+            RequireTutorialText(ui, "feedback", "");
+            var presenter = FindSingle<UABattlePresenter>(roots);
+            references.Clear();
+            references["resolver.continueButton exact"] = ReadObjectReference(resolver, "continueButton") == ui.ContinueButtonRect;
+            foreach (var pair in new[] { ("energyLine", "playerEnergyLine"), ("frontLine", "playerFrontLine"), ("opponentLife", "opponentLife") })
+                references["resolver." + pair.Item1 + " exact"] = ReadObjectReference(resolver, pair.Item1) == ReadObjectReference(presenter, pair.Item2);
+            references["resolver.passBlockButton exact"] = ReadObjectReference(resolver, "passBlockButton") == ((Button)ReadObjectReference(presenter, "passBlockButton")).transform;
+            foreach (var pair in new[] { ("phaseBar", "Phase Section"), ("nextPhaseButton", "Switch Phase Button") })
+                references["resolver." + pair.Item1 + " exact"] = ReadObjectReference(resolver, pair.Item1) is Transform target && target.name == pair.Item2 && !target.IsChildOf(ui.transform);
+            ValidateSerializedReferences(references, context);
+        }
+
+        private static void RequireTutorialText(UnityEngine.Object owner, string field, string expected)
+        {
+            if (!(ReadObjectReference(owner, field) is TMP_Text text) || text.text != expected)
+                throw new InvalidOperationException("Tutorial default English copy is incorrect: " + field);
         }
 
         internal static void ValidateCollapsibleBattlePanels(GameObject[] roots)
@@ -1022,11 +1152,21 @@ namespace FYP.UA.Editor
                 ?.GetComponent<Button>();
             Button collapseButton = root.Find("MainFrame/Collapse Button")
                 ?.GetComponent<Button>();
+            bool last = root.parent != null && root.GetSiblingIndex() == root.parent.childCount - 1;
+            if (!last && root.parent != null && root.GetSiblingIndex() == root.parent.childCount - 2)
+            {
+                Transform trailing = root.parent.GetChild(root.parent.childCount - 1);
+                if (trailing.GetComponent<UATutorialOverlayUI>() != null && !trailing.gameObject.activeSelf)
+                {
+                    ValidateTutorialBattleRoots(root.gameObject.scene.GetRootGameObjects());
+                    last = true;
+                }
+            }
             bool canonical = root.parent != null &&
                 root.parent.GetComponent<Canvas>() != null &&
                 root.name == "Match Result Modal" &&
                 !dialog.gameObject.activeSelf &&
-                root.GetSiblingIndex() == root.parent.childCount - 1 &&
+                last &&
                 dialog.GetComponents<UAMatchResultDialog>().Length == 1 &&
                 panel != null &&
                 ReadObjectReference(presenter, "matchResultDialog") == dialog &&

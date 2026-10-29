@@ -1,3 +1,4 @@
+using FYP.UA.Editor;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +25,80 @@ namespace FYP.UA.EditorTests
         private const string VerifierTypeName =
             "FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor";
         private GameObject restrictionDatabaseObject;
+
+        [TestCase("ValidateTutorialBootstrapRoots")]
+        [TestCase("ValidateTutorialBattleRoots")]
+        public void TutorialVerifierRejectsMissingHierarchy(string method)
+        {
+            MethodInfo validate = typeof(UANetworkBuildVerifier).GetMethod(method,
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(validate, Is.Not.Null, method);
+            var failure = Assert.Throws<TargetInvocationException>(() =>
+                validate.Invoke(null, new object[] { Array.Empty<GameObject>() }));
+            Assert.That(failure.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+
+        [TestCase("bootstrap reference")]
+        [TestCase("preparing copy")]
+        [TestCase("overlay active")]
+        [TestCase("blocker reference")]
+        [TestCase("border raycast")]
+        [TestCase("target reference")]
+        [TestCase("button caption")]
+        [TestCase("duplicate coach")]
+        public void TutorialVerifierRejectsBrokenAuthoredContracts(string fault)
+        {
+            UATutorialSceneBuilderTests.Build();
+            bool bootstrap = fault == "bootstrap reference" || fault == "preparing copy";
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(bootstrap ?
+                CardContentBuildSceneOrder.TutorialBootstrapScenePath : CardContentBuildSceneOrder.BattleScenePath);
+            if (bootstrap)
+            {
+                var ui = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialBootstrapUI>(true)).Single();
+                if (fault == "bootstrap reference") SetReference(ui, "backButton", null);
+                else ((TMP_Text)new SerializedObject(ui).FindProperty("messageText").objectReferenceValue).text = "Loading";
+            }
+            else
+            {
+                var ui = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialOverlayUI>(true)).Single();
+                var spotlight = ui.GetComponent<UATutorialSpotlight>();
+                if (fault == "overlay active") ui.gameObject.SetActive(true);
+                if (fault == "blocker reference")
+                {
+                    var state = new SerializedObject(spotlight);
+                    state.FindProperty("blockers").GetArrayElementAtIndex(0).objectReferenceValue = null;
+                    state.ApplyModifiedPropertiesWithoutUndo();
+                }
+                if (fault == "border raycast") ((RectTransform)new SerializedObject(spotlight).FindProperty("border").objectReferenceValue).GetComponent<Image>().raycastTarget = true;
+                if (fault == "target reference") SetReference(ui.GetComponent<UATutorialTargetResolver>(), "phaseBar", null);
+                if (fault == "button caption") ui.ContinueButtonRect.GetComponentInChildren<TMP_Text>(true).text = "Next";
+                if (fault == "duplicate coach") new GameObject("Coach card", typeof(RectTransform), typeof(Image)).transform.SetParent(ui.transform, false);
+            }
+            MethodInfo validate = typeof(UANetworkBuildVerifier).GetMethod(bootstrap ? "ValidateTutorialBootstrapRoots" : "ValidateTutorialBattleRoots", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(validate, Is.Not.Null);
+            Assert.That(Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { roots })).InnerException,
+                Is.TypeOf<InvalidOperationException>());
+        }
+
+        [TestCase("valid tutorial", true)]
+        [TestCase("ordinary trailing sibling", false)]
+        [TestCase("active tutorial", false)]
+        [TestCase("incomplete tutorial", false)]
+        [TestCase("duplicate tutorial", false)]
+        public void MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(string fault, bool accepted)
+        {
+            UATutorialSceneBuilderTests.Build();
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
+            var overlay = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialOverlayUI>(true)).Single();
+            if (fault == "ordinary trailing sibling") new GameObject("Unexpected modal", typeof(RectTransform)).transform.SetParent(overlay.transform.parent, false);
+            if (fault == "active tutorial") overlay.gameObject.SetActive(true);
+            if (fault == "incomplete tutorial") SetReference(overlay, "coach", null);
+            if (fault == "duplicate tutorial") overlay.gameObject.AddComponent<UATutorialOverlayUI>();
+            MethodInfo validate = VerifierMethod("ValidateCollapsibleBattlePanels");
+            if (accepted) Assert.DoesNotThrow(() => validate.Invoke(null, new object[] { roots }));
+            else Assert.That(Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { roots })).InnerException,
+                Is.TypeOf<InvalidOperationException>());
+        }
 
         [TearDown]
         public void TearDown()

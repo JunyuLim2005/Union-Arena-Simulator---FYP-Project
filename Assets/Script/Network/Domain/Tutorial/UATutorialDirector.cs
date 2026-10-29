@@ -191,6 +191,11 @@ namespace FYP.UA.MatchCore
             feedback = WrongAction;
         }
 
+        public void Fail()
+        {
+            SetStep(UATutorialStep.Failed);
+        }
+
         public void RetryStep()
         {
             rejects = 0;

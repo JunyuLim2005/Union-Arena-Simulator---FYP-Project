@@ -7,6 +7,29 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class UATutorialDirectorTests
     {
         [Test]
+        public void FailEntersBlockedFatalViewAndClearsRejectionRecovery()
+        {
+            TutorialFixture fixture = TutorialFixture.AtFirstMain();
+            UATutorialDirector director = fixture.DirectorAt(UATutorialStep.PlayFirstEnergy);
+            director.NotifyRejected();
+            director.NotifyRejected();
+            director.NotifyRejected();
+            UATutorialViewState before = director.View;
+            director.Fail();
+            Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.Failed));
+            Assert.That(director.View.InputBlocked, Is.True);
+            Assert.That(director.View.Title, Is.EqualTo("Tutorial cannot continue."));
+            Assert.That(director.View.Feedback, Is.Empty);
+            Assert.That(director.View.ShowRecovery, Is.False);
+            Assert.That(before.ShowRecovery, Is.True);
+            Assert.That(director.TryContinue(fixture.Snapshot), Is.False);
+            Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(), fixture.Snapshot).Allowed, Is.False);
+            director.RetryStep();
+            director.ObserveAcceptedSnapshot(fixture.Snapshot);
+            Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.Failed));
+        }
+
+        [Test]
         public void FirstEnergyAllowsOnlyFirst069IntoEnergyLine()
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();

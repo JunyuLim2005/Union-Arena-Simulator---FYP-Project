@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FYP.UA.MatchCore;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UATutorialMatchHostTests
+    {
+        [Test]
+        public void ConstructionConfiguresSeatZeroAndTheCommandSink()
+        {
+            var fixture = new Fixture();
+            Assert.That(fixture.View.LocalPlayer, Is.EqualTo(new PlayerId(0)));
+            Assert.That(fixture.Sink, Is.Not.Null);
+            Assert.That(fixture.Host.LastSnapshot.Players.Single(player => player.Id == new PlayerId(0)).Hand.Cards[0].DefinitionId, Is.Not.Empty);
+            Assert.That(fixture.View.InteractionEnabled, Is.False);
+        }
+
+        [Test]
+        public void ConstructionExposesTheOpeningLessonWithoutACommand()
+        {
+            var fixture = new Fixture();
+            long revision = fixture.State.Revision;
+            var property = typeof(UATutorialMatchHost).GetProperty("CurrentView");
+            Assert.That(property, Is.Not.Null, "The owner must be able to render the initial view after subscribing.");
+            Assert.That(property.CanWrite, Is.False);
+            var view = (UATutorialViewState)property.GetValue(fixture.Host);
+            Assert.That(view.Title, Is.EqualTo("Win the Battle"));
+            Assert.That(view.LessonNumber, Is.EqualTo(1));
+            Assert.That(view.ShowContinue, Is.True);
+            Assert.That(view.InputBlocked, Is.True);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+        }
+
+        [Test]
+        public void ProductionConstructionDisablesSceneAuthorityAndBindsAdapters()
+        {
+            var root = new GameObject("tutorial-host-adapters");
+            try
+            {
+                var input = root.AddComponent<UAInputCommandAdapter>();
+                var effects = root.AddComponent<UAEffectSessionPresenter>();
+                var presenter = root.AddComponent<UABattlePresenter>();
+                var sceneHost = root.AddComponent<UAInMemoryMatchHost>();
+                using var host = new UATutorialMatchHost(CreateStartedState(), presenter,
+                    input, effects, sceneHost);
+                Assert.That(sceneHost.enabled, Is.False);
+                Assert.That(input.LocalPlayer, Is.EqualTo(new PlayerId(0)));
+                Assert.That(input.CurrentSnapshot, Is.SameAs(host.LastSnapshot));
+                host.SetPaused(true);
+                Assert.That(input.InputEnabled, Is.False);
+                Assert.That(effects.InteractionEnabled, Is.False);
+                host.SetPaused(false);
+                host.ContinueLesson();
+                host.ContinueLesson();
+                Assert.That(input.InputEnabled, Is.True);
+                Assert.That(effects.InteractionEnabled, Is.True);
+                input.RequestAdvancePhase();
+                Assert.That(host.LastSnapshot.Phase, Is.EqualTo(UAPhase.Main));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void DeniedCommandRaisesFeedbackWithoutChangingRevision()
+        {
+            var fixture = new Fixture();
+            long revision = fixture.State.Revision;
+            string feedback = null;
+            fixture.Host.FeedbackRequested += value => feedback = value;
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            Assert.That(feedback, Is.Not.Empty);
+        }
+
+        [Test]
+        public void AcceptedCommandPublishesEventsBeforeItsNewSnapshot()
+        {
+            var fixture = new Fixture();
+            fixture.Begin();
+            fixture.View.Calls.Clear();
+            long revision = fixture.State.Revision;
+            fixture.Sink(new AdvancePhaseCommand());
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            Assert.That(fixture.View.Calls.Take(2), Is.EqualTo(new[] { "events", "snapshot" }));
+            Assert.That(fixture.View.Events, Is.Not.Empty);
+            Assert.That(fixture.View.Snapshot, Is.SameAs(fixture.Host.LastSnapshot));
+            Assert.That(fixture.Host.LastSnapshot.Revision, Is.EqualTo(fixture.State.Revision));
+        }
+
+        [Test]
+        public void OpponentWaitsForPresentationAndSubmitsOnlyOneCommandPerTick()
+        {
+            var fixture = new Fixture();
+            fixture.EndFirstTurn();
+            long revision = fixture.State.Revision;
+            fixture.Host.Tick(false);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.View.AllowsInteraction = false;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.View.AllowsInteraction = true;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+        }
+
+        [Test]
+        public void ThirdProcessorRejectionRequestsRecoveryAndRetryNeverRewinds()
+        {
+            var fixture = new Fixture();
+            fixture.Begin();
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            fixture.State.Player(0).AvailableActionPoints = 0;
+            long revision = fixture.State.Revision;
+            int rejections = 0;
+            fixture.Host.CommandRejected += _ => rejections++;
+            var command = new PlayCharacterCommand(fixture.Hand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine);
+            fixture.Host.SubmitPlayer(command);
+            fixture.Host.SubmitPlayer(command);
+            fixture.Host.SubmitPlayer(command);
+            Assert.That(rejections, Is.EqualTo(3));
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.PlayFirstEnergy));
+            Assert.That(fixture.LastView.ShowRecovery, Is.True);
+            Assert.That(fixture.View.Recovery, Is.True);
+            Assert.That(fixture.View.InteractionEnabled, Is.False);
+            fixture.Host.RetryCurrentStep();
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            Assert.That(fixture.LastView.ShowRecovery, Is.False);
+            Assert.That(fixture.View.Recovery, Is.True);
+            Assert.That(fixture.View.InteractionEnabled, Is.True);
+        }
+
+        [Test]
+        public void SystemRejectionFailsTheLessonAndStopsAutomation()
+        {
+            var fixture = new Fixture();
+            fixture.EndFirstTurn();
+            fixture.RunUntil(() => fixture.State.Phase == UAPhase.Main);
+            fixture.State.Player(1).AvailableActionPoints = 0;
+            int rejections = 0;
+            fixture.Host.CommandRejected += _ => rejections++;
+            long revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(rejections, Is.EqualTo(1));
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.Failed));
+            Assert.That(fixture.LastView.InputBlocked, Is.True);
+            Assert.That(fixture.View.Recovery, Is.True);
+            fixture.Host.Tick(true);
+            fixture.Host.RetryCurrentStep();
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+        }
+
+        [Test]
+        public void PausingBlocksPlayerOpponentAndContinueUntilResumed()
+        {
+            var fixture = new Fixture();
+            fixture.Host.SetPaused(true);
+            fixture.Host.ContinueLesson();
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.BoardOverview));
+            fixture.Host.SetPaused(false);
+            fixture.Begin();
+            long revision = fixture.State.Revision;
+            fixture.Host.SetPaused(true);
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.Host.SetPaused(false);
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            fixture.PlayFirstEnergyAndEnd();
+            fixture.Host.SetPaused(true);
+            revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.Host.SetPaused(false);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+        }
+
+        [Test]
+        public void TickRestoresPlayerInteractionAfterPresentationBecomesReady()
+        {
+            var fixture = new Fixture();
+            fixture.View.AllowsInteraction = false;
+            fixture.Begin();
+            Assert.That(fixture.View.InteractionEnabled, Is.False);
+            fixture.View.AllowsInteraction = true;
+            long revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.View.InteractionEnabled, Is.True);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+        }
+
+        [Test]
+        public void TickReassertsPauseWhenPresentationRestoresInteraction()
+        {
+            var fixture = new Fixture();
+            fixture.Begin();
+            fixture.Host.SetPaused(true);
+            fixture.View.SetInteractionEnabled(true);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.View.InteractionEnabled, Is.False);
+        }
+
+        [Test]
+        public void LocalAutomationAndOpponentCompleteTheRealSessionFlowOneCommandPerTick()
+        {
+            var fixture = new Fixture();
+            fixture.EndFirstTurn();
+            fixture.RunUntil(() => fixture.Director.CurrentStep == UATutorialStep.MoveToFront);
+            Assert.That(fixture.State.PendingDecision.Kind, Is.EqualTo(DecisionKind.ExtraDraw));
+            long revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            Assert.That(fixture.State.PendingDecision, Is.Null);
+            string first = fixture.State.Player(0).EnergyLine.Single().TopInstanceId;
+            fixture.Host.SubmitPlayer(new MoveCardsCommand(new[] { new MoveSelection(first, CardZone.FrontLine) }));
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            fixture.Host.SubmitPlayer(new PlayCharacterCommand(fixture.Hand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+            fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
+            fixture.Host.SubmitPlayer(new DeclareAttackCommand(first));
+            Assert.That(fixture.State.AttackStep, Is.EqualTo(AttackStep.SelectingInitialLife));
+            EffectSessionSnapshot session = fixture.Host.LastSnapshot.PendingEffectSession;
+            fixture.Host.SubmitPlayer(new SelectLifeCardsCommand(session.Id, new[] { session.Candidates[0].Token }));
+            fixture.RunUntil(() => fixture.State.Player(1).Life.Count == 6 &&
+                fixture.State.PendingTriggerCheck == null && fixture.State.PendingEffectSession == null);
+            fixture.Host.SubmitPlayer(new SelectPhaseCommand(UAPhase.End));
+            fixture.RunUntil(() => fixture.State.AttackStep == AttackStep.AwaitingBlockDecision);
+            fixture.Host.SubmitPlayer(new PassBlockCommand());
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.ObserveDrawTrigger));
+            Assert.That(fixture.Host.LastSnapshot.PendingEffectSession.Owner, Is.EqualTo(new PlayerId(0)));
+            fixture.Host.SetPaused(true);
+            revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.Host.SetPaused(false);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            Assert.That(fixture.State.PendingEffectSession.RuleId, Is.EqualTo("system.life-trigger.confirm-activation"));
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 2));
+            Assert.That(fixture.State.Player(0).Hand.Count(card => card.Definition.CardId == UATutorialDeckOrder.Eva074), Is.EqualTo(2));
+            fixture.RunUntil(() => fixture.State.AttackStep == AttackStep.AwaitingBlockDecision);
+            fixture.Host.SubmitPlayer(new BeginBlockSelectionCommand());
+            fixture.Host.SubmitPlayer(new DeclareBlockCommand(first));
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.Complete));
+            Assert.That(fixture.LastView.ShowSummary, Is.True);
+            revision = fixture.State.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+        }
+
+        [Test]
+        public void DisposedHostStopsPlayerAndSystemActions()
+        {
+            var fixture = new Fixture();
+            fixture.Begin();
+            long revision = fixture.State.Revision;
+            fixture.Host.Dispose();
+            fixture.Sink(new AdvancePhaseCommand());
+            fixture.Host.Tick(true);
+            fixture.Host.ContinueLesson();
+            fixture.Host.RetryCurrentStep();
+            fixture.Host.SetPaused(false);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            Assert.That(fixture.View.InteractionEnabled, Is.False);
+        }
+
+        private sealed class Fixture
+        {
+            internal readonly MatchState State = CreateStartedState();
+            internal readonly UATutorialDirector Director = new();
+            internal readonly RecordingView View = new();
+            internal readonly UATutorialMatchHost Host;
+            internal Action<MatchCommand> Sink;
+            internal UATutorialViewState LastView;
+
+            internal Fixture()
+            {
+                Host = new UATutorialMatchHost(State, Director, new UATutorialOpponent(), View, sink => Sink = sink);
+                Host.ViewChanged += view => LastView = view;
+            }
+
+            internal void Begin() { Host.ContinueLesson(); Host.ContinueLesson(); }
+            internal string Hand(string cardId) => State.Player(0).Hand.First(card => card.Definition.CardId == cardId).TopInstanceId;
+            internal void EndFirstTurn() { Begin(); Host.SubmitPlayer(new AdvancePhaseCommand()); PlayFirstEnergyAndEnd(); }
+            internal void PlayFirstEnergyAndEnd()
+            {
+                Host.SubmitPlayer(new PlayCharacterCommand(Hand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+                Host.SubmitPlayer(new SelectPhaseCommand(UAPhase.End));
+            }
+            internal void RunUntil(Func<bool> done)
+            {
+                for (int i = 0; i < 30 && !done(); i++)
+                {
+                    long revision = State.Revision;
+                    Host.Tick(true);
+                    Assert.That(State.Revision, Is.EqualTo(revision + 1), $"Tick stalled at {Director.CurrentStep}, {State.Phase}, {State.AttackStep}");
+                }
+                Assert.That(done(), Is.True);
+            }
+        }
+
+        private sealed class RecordingView : IUATutorialBattleView
+        {
+            public bool AllowsInteraction { get; set; } = true;
+            internal PlayerId LocalPlayer;
+            internal bool InteractionEnabled;
+            internal bool Recovery;
+            internal PlayerSnapshot Snapshot;
+            internal IReadOnlyList<MatchEvent> Events;
+            internal readonly List<string> Calls = new();
+            public void ConfigureLocalPlayer(PlayerId player) => LocalPlayer = player;
+            public void ApplyEvents(IReadOnlyList<MatchEvent> events) { Calls.Add("events"); Events = events; }
+            public void ApplySnapshot(PlayerSnapshot snapshot, bool recovery) { Calls.Add("snapshot"); Snapshot = snapshot; Recovery = recovery; }
+            public void SetInteractionEnabled(bool enabled) => InteractionEnabled = enabled;
+        }
+
+        private static MatchState CreateStartedState()
+        {
+            string[] ids = { UATutorialDeckOrder.Eva069, UATutorialDeckOrder.Eva071, UATutorialDeckOrder.Eva074,
+                UATutorialDeckOrder.Eva075, UATutorialDeckOrder.Eva080, UATutorialDeckOrder.Eva084,
+                UATutorialDeckOrder.Eva085, UATutorialDeckOrder.Eva094, UATutorialDeckOrder.Eva100,
+                UATutorialDeckOrder.Eva105, UATutorialDeckOrder.Eva070Promo, "UA44BT/EVA-1-093C",
+                "UAPR/EVA-1-079UR", "UA44ST/EVA-1-102R" };
+            var catalog = ids.ToDictionary(id => id, id => new CardDefinition(id, CardType.Character,
+                id == UATutorialDeckOrder.Eva074 ? 2000 : 1000, 1,
+                id == UATutorialDeckOrder.Eva074 ? UACardDataParser.ParseRequiredEnergy("2赤1") : EnergyRequirement.None,
+                UACardDataParser.ParseGeneratedEnergy("赤1"), "-", "-",
+                id == UATutorialDeckOrder.Eva084 ? TriggerKind.Draw : TriggerKind.None, string.Empty));
+            var deck = new EvaRedDeckDefinition(ids.SelectMany(id => Enumerable.Repeat(id, 4)).Take(50), catalog, "tutorial-host-test");
+            MatchState state = MatchSetupEngine.CreateOrdered("tutorial-host", UATutorialDeckOrder.CreatePlayerZero(deck),
+                UATutorialDeckOrder.CreatePlayerOne(deck), 12012);
+            var processor = new MatchCommandProcessor();
+            int action = 0;
+            void Submit(int seat, MatchCommand command)
+            {
+                CommandResult result = processor.Process(state, new PlayerId(seat),
+                    new MatchCommandEnvelope(state.MatchId, $"setup-{++action}", state.Revision, command));
+                Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+            }
+            Submit(0, new DecideMulliganCommand(false));
+            Submit(1, new DecideMulliganCommand(false));
+            Submit(0, new DecideExtraDrawCommand(false));
+            return state;
+        }
+    }
+}

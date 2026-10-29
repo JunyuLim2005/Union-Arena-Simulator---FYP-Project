@@ -211,6 +211,7 @@ namespace FYP.UA.Networking.Tests
             Configure(owner, Deck, Restrictions, loads.Add, _ => { });
             Invoke(owner, "Start");
             var root = Track(new GameObject("Tutorial battle binding"));
+            AddTutorialOverlay(root);
             var input = root.AddComponent<UAInputCommandAdapter>();
             var effects = root.AddComponent<UAEffectSessionPresenter>();
             root.AddComponent<UABattlePresenter>();
@@ -253,6 +254,7 @@ namespace FYP.UA.Networking.Tests
             Configure(owner, Deck, Restrictions, _ => { }, _ => { });
             Invoke(owner, "Start");
             var root = Track(new GameObject("Incomplete tutorial battle"));
+            AddTutorialOverlay(root);
             var input = root.AddComponent<UAInputCommandAdapter>();
             var effects = root.AddComponent<UAEffectSessionPresenter>();
             var presenter = root.AddComponent<UABattlePresenter>();
@@ -273,6 +275,17 @@ namespace FYP.UA.Networking.Tests
             }
             finally { unload = SceneManager.UnloadSceneAsync(battle); }
             yield return unload;
+        }
+
+        private static void AddTutorialOverlay(GameObject root)
+        {
+            var overlay = UATutorialOverlayUITests.CreateOverlay(root);
+            GameObject ui = overlay.gameObject;
+            var resolver = ui.AddComponent<UATutorialTargetResolver>();
+            foreach (string field in new[] { "phaseBar", "energyLine", "frontLine",
+                "nextPhaseButton", "opponentLife", "passBlockButton" })
+                SetField(resolver, field, (RectTransform)ui.transform);
+            ui.SetActive(false);
         }
 
         [Test]

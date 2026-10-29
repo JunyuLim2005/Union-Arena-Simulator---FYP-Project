@@ -144,11 +144,22 @@ public sealed class UABattlePresenter : MonoBehaviour
     public bool IsReadOnlyInspectionMode => collapsedPanel != null &&
         collapsedPanel.IsOpen && collapsedPanel.IsCollapsed;
 
-    internal bool AllowsInteraction => isActiveAndEnabled &&
+    public bool AllowsInteraction => isActiveAndEnabled &&
         !recoveryInProgress && !animationInteractionDeferred &&
         !IsReadOnlyInspectionMode &&
         (latestAcceptedSnapshot == null ||
          latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
+
+    public bool TryGetCardRect(string presentationKey, out RectTransform rect)
+    {
+        rect = null;
+        if (string.IsNullOrWhiteSpace(presentationKey) ||
+            !visuals.TryGetValue(presentationKey, out GameObject visual) ||
+            visual == null)
+            return false;
+        rect = visual.transform as RectTransform;
+        return rect != null;
+    }
 
     private void Awake()
     {

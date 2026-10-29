@@ -26,6 +26,9 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     private MatchState state;
     private UATutorialMatchHost host;
     private UABattlePresenter presenter;
+    private UATutorialOverlayUI overlay;
+    private UATutorialTargetResolver targetResolver;
+    private bool overlayPaused;
     private bool subscribed;
     private bool exiting;
 
@@ -47,6 +50,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     public void RestartTutorial()
     {
         if (exiting) return;
+        UnbindOverlay();
         host?.Dispose();
         host = null;
         PrepareAndLoad();
@@ -57,6 +61,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         if (exiting) return;
         exiting = true;
         Unsubscribe();
+        UnbindOverlay();
         host?.Dispose();
         host = null;
         Destroy(gameObject);
@@ -65,8 +70,15 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
 
     private void Update()
     {
-        host?.Tick(presenter != null && presenter.isActiveAndEnabled &&
-            presenter.gameObject.activeInHierarchy);
+        if (host == null || presenter == null || overlay == null) return;
+        if (overlayPaused != overlay.IsPaused)
+        {
+            overlayPaused = overlay.IsPaused;
+            host.SetPaused(overlayPaused);
+        }
+        overlay.SetPresentationReady(presenter.AllowsInteraction);
+        RenderView(host.CurrentView);
+        host.Tick(presenter.AllowsInteraction && !overlay.IsBlockingModalVisible);
     }
 
     private void PrepareAndLoad()
@@ -123,19 +135,66 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (scene.name != BattleSceneName || state == null || exiting) return;
+        UnbindOverlay();
         host?.Dispose();
         host = null;
         presenter = FindFirstObjectByType<UABattlePresenter>();
         UAInputCommandAdapter input = FindFirstObjectByType<UAInputCommandAdapter>();
         UAEffectSessionPresenter effects = FindFirstObjectByType<UAEffectSessionPresenter>();
         UAInMemoryMatchHost inMemory = FindFirstObjectByType<UAInMemoryMatchHost>();
+        UATutorialOverlayUI[] overlays = FindObjectsByType<UATutorialOverlayUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        UATutorialTargetResolver[] resolvers = FindObjectsByType<UATutorialTargetResolver>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         if (inMemory != null) inMemory.enabled = false;
-        if (presenter == null || input == null || effects == null)
+        if (presenter == null || input == null || effects == null ||
+            overlays.Length != 1 || resolvers.Length != 1)
         {
             bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
             return;
         }
+        overlay = overlays[0];
+        targetResolver = resolvers[0];
+        overlay.gameObject.SetActive(true);
+        targetResolver.BindContinueButton(overlay.ContinueButtonRect);
         host = new UATutorialMatchHost(state, presenter, input, effects, inMemory);
+        host.ViewChanged += RenderView;
+        host.FeedbackRequested += overlay.ShowFeedback;
+        overlay.ContinueRequested += host.ContinueLesson;
+        overlay.ResumeRequested += ResumeTutorial;
+        overlay.RetryRequested += host.RetryCurrentStep;
+        overlay.RestartRequested += RestartTutorial;
+        overlay.ExitRequested += ExitToMainMenu;
+        overlay.PlayAgainRequested += RestartTutorial;
+        RenderView(host.CurrentView);
+    }
+
+    private void RenderView(UATutorialViewState view) =>
+        overlay.Render(view, targetResolver.Resolve(view, presenter));
+
+    private void ResumeTutorial()
+    {
+        overlayPaused = false;
+        host?.SetPaused(false);
+    }
+
+    private void UnbindOverlay()
+    {
+        if (overlay != null)
+        {
+            if (host != null)
+            {
+                host.ViewChanged -= RenderView;
+                host.FeedbackRequested -= overlay.ShowFeedback;
+                overlay.ContinueRequested -= host.ContinueLesson;
+                overlay.RetryRequested -= host.RetryCurrentStep;
+            }
+            overlay.ResumeRequested -= ResumeTutorial;
+            overlay.RestartRequested -= RestartTutorial;
+            overlay.ExitRequested -= ExitToMainMenu;
+            overlay.PlayAgainRequested -= RestartTutorial;
+        }
+        overlay = null;
+        targetResolver = null;
+        overlayPaused = false;
     }
 
     private void Subscribe()
@@ -155,6 +214,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     private void OnDestroy()
     {
         Unsubscribe();
+        UnbindOverlay();
         host?.Dispose();
         host = null;
     }

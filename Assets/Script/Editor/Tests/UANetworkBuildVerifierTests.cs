@@ -890,6 +890,7 @@ namespace FYP.UA.EditorTests
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",

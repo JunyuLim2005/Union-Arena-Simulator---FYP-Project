@@ -14,6 +14,8 @@ namespace FYP.CardContent.Editor
             "Assets/Scenes/UA/UA Main Menu.unity";
         public const string SettingsScenePath =
             "Assets/Scenes/UA/UA Settings.unity";
+        public const string TutorialBootstrapScenePath =
+            "Assets/Scenes/UA/UA Tutorial Bootstrap.unity";
         public const string NetworkBootstrapScenePath =
             "Assets/Scenes/UA/UA Network Bootstrap.unity";
         public const string OnlineLobbyScenePath =
@@ -29,6 +31,7 @@ namespace FYP.CardContent.Editor
                 CardContentBootstrapScenePath,
                 MainMenuScenePath,
                 SettingsScenePath,
+                TutorialBootstrapScenePath,
                 NetworkBootstrapScenePath,
                 OnlineLobbyScenePath,
                 BattleScenePath,

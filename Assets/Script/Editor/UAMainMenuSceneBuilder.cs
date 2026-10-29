@@ -62,23 +62,25 @@ namespace FYP.UA.Editor
                 new Vector2(520f, 55f));
             actionTitle.alignment = TextAnchor.MiddleCenter;
             Button play = CreateButton(actions.transform, "Play", "Play",
-                font, new Vector2(0f, 185f));
+                font, new Vector2(0f, 230f));
+            Button tutorial = CreateButton(actions.transform, "Tutorial", "Tutorial",
+                font, new Vector2(0f, 150f));
             Button online = CreateButton(actions.transform, "Online Battle Button",
-                "Online battle", font, new Vector2(0f, 95f));
+                "Online battle", font, new Vector2(0f, 70f));
             Button deckBuilder = CreateButton(actions.transform,
                 "Deck builder", "Deck builder", font,
-                new Vector2(0f, 5f));
+                new Vector2(0f, -10f));
             Button settings = CreateButton(actions.transform, "Settings",
-                "Settings", font, new Vector2(0f, -85f));
+                "Settings", font, new Vector2(0f, -90f));
             Button exit = CreateButton(actions.transform, "Exit", "Exit",
-                font, new Vector2(0f, -175f));
+                font, new Vector2(0f, -170f));
             TMP_Text status = CreateTmpText(actions.transform, "Status", "",
                 tmpFont, 20f, new Vector2(0f, -245f), new Vector2(540f, 48f));
             status.alignment = TextAlignmentOptions.Center;
             status.color = new Color(0.58f, 0.68f, 0.8f, 1f);
 
             UAMainMenuUI menu = canvas.gameObject.AddComponent<UAMainMenuUI>();
-            BindMenu(menu, play, online, deckBuilder, settings, exit, status);
+            BindMenu(menu, play, tutorial, online, deckBuilder, settings, exit, status);
             new GameObject("EventSystem", typeof(EventSystem),
                 typeof(StandaloneInputModule));
             Save(scene, ScenePath, "Failed to save UA Main Menu scene.");
@@ -101,11 +103,11 @@ namespace FYP.UA.Editor
             RequireSingle<EventSystem>(menuRoots, "Main menu EventSystem");
             RequireSingle<UAMainMenuUI>(menuRoots, "Main menu controller");
             if (menuRoots.SelectMany(root => root.GetComponentsInChildren<
-                    Button>(true)).Count() != 5 ||
+                    Button>(true)).Count() != 6 ||
                 menuRoots.SelectMany(root => root.GetComponentsInChildren<Button>(true))
                     .Count(button => button.name == "Online Battle Button") != 1)
                 throw new InvalidOperationException(
-                    "Main menu requires five buttons and exactly one Online Battle Button.");
+                    "Main menu requires six buttons and exactly one Online Battle Button.");
 
             Scene deckScene = EditorSceneManager.OpenScene(
                 CardContentBuildSceneOrder.DeckBuilderScenePath,
@@ -262,13 +264,15 @@ namespace FYP.UA.Editor
             return text;
         }
 
-        private static void BindMenu(UAMainMenuUI menu, Button play, Button online,
+        private static void BindMenu(UAMainMenuUI menu, Button play,
+            Button tutorial, Button online,
             Button deckBuilder, Button settings, Button exit, TMP_Text status)
         {
             SerializedObject serialized = new SerializedObject(menu);
             serialized.FindProperty("playButton").objectReferenceValue = play;
             serialized.FindProperty("onlineBattleButton").objectReferenceValue = online;
             serialized.FindProperty("onlineLobbySceneName").stringValue = "UA Online Lobby";
+            serialized.FindProperty("tutorialButton").objectReferenceValue = tutorial;
             serialized.FindProperty("deckBuilderButton").objectReferenceValue =
                 deckBuilder;
             serialized.FindProperty("settingsButton").objectReferenceValue =

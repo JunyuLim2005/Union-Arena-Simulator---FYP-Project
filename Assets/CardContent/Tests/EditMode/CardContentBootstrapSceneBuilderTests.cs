@@ -23,6 +23,7 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
@@ -31,17 +32,19 @@ namespace FYP.CardContent.Tests.EditMode
         }
 
         [Test]
-        public void CurrentBuildSettingsContainOnlySevenEnabledScenes()
+        public void BuiltBootstrapUsesOnlyEightEnabledScenes()
         {
+            FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
-            Assert.That(scenes, Has.Length.EqualTo(7));
+            Assert.That(scenes, Has.Length.EqualTo(8));
             Assert.That(scenes.All(scene => scene.enabled), Is.True);
             CollectionAssert.AreEqual(new[]
             {
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
@@ -108,6 +111,7 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",

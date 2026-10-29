@@ -25,6 +25,7 @@ namespace FYP.UA.EditorTests
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
                 "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
@@ -60,6 +61,7 @@ namespace FYP.UA.EditorTests
                 UAMainMenuUI menu = root.AddComponent<UAMainMenuUI>();
                 Button play = CreateButton(root.transform, "Play");
                 Button online = CreateButton(root.transform, "Online Battle Button");
+                Button tutorial = CreateButton(root.transform, "Tutorial");
                 Button deckBuilder = CreateButton(root.transform, "Deck builder");
                 Button settings = CreateButton(root.transform, "Settings");
                 Button exit = CreateButton(root.transform, "Exit");
@@ -68,6 +70,7 @@ namespace FYP.UA.EditorTests
                 var state = new SerializedObject(menu);
                 Assert.That(state.FindProperty("onlineBattleButton"), Is.Not.Null);
                 state.FindProperty("onlineBattleButton").objectReferenceValue = online;
+                state.FindProperty("tutorialButton").objectReferenceValue = tutorial;
                 state.ApplyModifiedPropertiesWithoutUndo();
                 string loaded = null;
                 int quits = 0;
@@ -77,6 +80,8 @@ namespace FYP.UA.EditorTests
                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.NetworkSceneName));
                 online.onClick.Invoke();
                 Assert.That(loaded, Is.EqualTo("UA Online Lobby"));
+                tutorial.onClick.Invoke();
+                Assert.That(loaded, Is.EqualTo(UAMainMenuUI.TutorialSceneName));
                 deckBuilder.onClick.Invoke();
                 Assert.That(loaded,
                     Is.EqualTo(UAMainMenuUI.DeckBuilderSceneName));
@@ -98,12 +103,44 @@ namespace FYP.UA.EditorTests
             GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
             Button[] buttons = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true)).ToArray();
             Assert.That(buttons.Select(button => button.name), Is.EquivalentTo(new[]
-            { "Play", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
+            { "Play", "Tutorial", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
             UAMainMenuUI menu = roots.SelectMany(root => root.GetComponentsInChildren<UAMainMenuUI>(true)).Single();
             var state = new SerializedObject(menu);
             Assert.That(state.FindProperty("onlineBattleButton")?.objectReferenceValue,
                 Is.SameAs(buttons.Single(button => button.name == "Online Battle Button")));
             Assert.That(state.FindProperty("onlineLobbySceneName")?.stringValue, Is.EqualTo("UA Online Lobby"));
+        }
+
+        [Test]
+        public void TutorialButtonLoadsTutorialBootstrap()
+        {
+            var root = new GameObject("Main menu tutorial test", typeof(RectTransform));
+            try
+            {
+                UAMainMenuUI menu = root.AddComponent<UAMainMenuUI>();
+                Button play = CreateButton(root.transform, "Play");
+                Button online = CreateButton(root.transform, "Online Battle Button");
+                Button tutorial = CreateButton(root.transform, "Tutorial");
+                Button deckBuilder = CreateButton(root.transform, "Deck builder");
+                Button settings = CreateButton(root.transform, "Settings");
+                Button exit = CreateButton(root.transform, "Exit");
+                TMP_Text status = CreateText(root.transform, "Status");
+                Bind(menu, play, deckBuilder, settings, exit, status);
+                var state = new SerializedObject(menu);
+                state.FindProperty("onlineBattleButton").objectReferenceValue = online;
+                state.FindProperty("tutorialButton").objectReferenceValue = tutorial;
+                state.ApplyModifiedPropertiesWithoutUndo();
+                string loaded = null;
+                menu.ConfigureForTests(scene => loaded = scene, () => { });
+
+                tutorial.onClick.Invoke();
+
+                Assert.That(loaded, Is.EqualTo("UA Tutorial Bootstrap"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         [Test]

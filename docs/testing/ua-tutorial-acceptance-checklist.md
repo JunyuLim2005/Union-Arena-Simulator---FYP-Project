@@ -29,7 +29,7 @@
 - [ ] 第 3 课：点击高亮的阶段切换按钮，选择 `MAIN` 阶段；将高亮手牌 069 拖到 Energy Line。AP 消耗到 0，能量仍按 Energy Line 提供。等待入场动画完成，再通过阶段选择进入 `END`，在确认框点击 `Yes`。
 - [ ] 第 4 课：等待脚本对手完成回合；对方把 074 放到 Front Line、069 放到 Energy Line。玩家不能操作。进入本地第二回合后自动拒绝额外 AP 抽牌；自然抽到 085，不应卡在额外抽牌确认框。
 - [ ] 第 5 课：把第 3 课的同一张 069 从 Energy Line 拖到 Front Line。其 BP 为 1000，原 Energy Line 位置不再提供能量；进入第 6 课。
-- [ ] 第 6 课：切到 `MAIN`，把高亮的另一张 069 放到 Energy Line，AP 剩余 1；切到 `BATTLE`。点击本地 Front Line 的 069，在卡牌操作菜单点击 `Attack`。Life 选择窗只选高亮的第一张候选，然后确认；对方 Life 从 7 减到 6。动画及对方自动处理结束后切到 `END` 并确认 `Yes`。
+- [ ] 第 6 课：切到 `MAIN`，把高亮的另一张 069 放到 Energy Line，AP 剩余 1；切到 `BATTLE`。点击本地 Front Line 的 069，在卡牌操作菜单点击 `Attack`。在 `Choose life cards` 窗口选择显示顺序第一张并点击 `Confirm`；Tutorial 只高亮整个 opponent Life 区域，通用 modal 仅显示选中状态。对方 Life 从 7 减到 6。动画及对方自动处理结束后切到 `END` 并确认 `Yes`。
 - [ ] 第 7 课：等对手第一击，在 `Block` / `Block this attack?` 对话框点击 `No`，即本课正文所称的 `No Block`。翻出的本地 Life 为 084；Draw Trigger 自动激活，不要求玩家手动处理其选项。随后本地 Life 为 6，手牌中 074 共两张。
 - [ ] 第 8 课：对手第二击的攻击者是 074、BP 为 2000。在 `Block this attack?` 点击 `Yes`，再点击高亮的本地 Front Line 069 执行阻挡。1000 BP 的 069 被击败并移到 Outside；退场动画完成后出现 Summary。
 
@@ -46,7 +46,7 @@
 | 第 4 课、自动处理、动画期间 | 连点手牌、拖牌、切阶段、攻击 | 系统锁生效，无额外提交、重复动画或场面变化；不得跳过演出 |
 | 第 5 课移动 | 尝试提前结束回合或移动别的卡 | 目标 069 留在原位，显示新的 `Follow the highlighted step.` |
 | 第 6 课攻击前 | 提前结束回合 | 不跳过攻击；显示新的 `Follow the highlighted step.` |
-| 第 6 课 Life 选择 | 未确认前切阶段，或选非指定候选 | 不结算伤害；正确候选仍可选并确认，显示新的 `Follow the highlighted step.` |
+| 第 6 课 Life 选择 | 在 `Choose life cards` 窗口选择其他候选并点击 `Confirm` | 确认提交后不结算伤害，才应看到新的 `Follow the highlighted step.`；随后改选显示顺序第一张并点击 `Confirm` 完成。仅选择但未点击 `Confirm` 不会提交，也不应期待 feedback。 |
 | 第 7 课第一击 | 点击 `Yes` 尝试阻挡 | 不误入第 8 课；显示新的 `Follow the highlighted step.`，随后 `No` 正常执行 |
 | 第 8 课第二击 | 点击 `No`；进入选阻挡者后点 `Cancel blocking` 或别的卡 | 不跳过指定阻挡者；显示新的 `Follow the highlighted step.`，目标 069 仍可完成阻挡 |
 

@@ -150,6 +150,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         (latestAcceptedSnapshot == null ||
          latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
 
+    public bool AllowsTutorialInteraction => AllowsInteraction &&
+        !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
+
     public bool TryGetCardRect(string presentationKey, out RectTransform rect)
     {
         rect = null;
@@ -205,7 +208,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredBlockSequence = null;
         RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
         if (wiredInputAdapter != null)
@@ -248,7 +251,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredBlockSequence = null;
         RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
         ResetConfirmationPanelsForLifecycle();
         restoreInputAfterInspection = restoreInputOnEnable;
@@ -346,7 +349,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ClearReadOnlyInspection()
     {
         readOnlyInspector?.Close();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         UACollapsiblePanel oldPanel = collapsedPanel;
         collapsedPanel = null;
         inputWasEnabledBeforeCollapse = false;

@@ -1,0 +1,419 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FYP.UA.MatchCore;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FYP.UA.Networking.Tests
+{
+    public sealed class UATutorialFullFlowTests
+    {
+        private Component owner;
+        private UATutorialMatchHost host;
+        private UATutorialOverlayUI overlay;
+        private UABattlePresenter presenter;
+        private UAInputCommandAdapter input;
+        private readonly HashSet<int> seenLessons = new();
+        private bool sawAnimationLock;
+        private bool sawSystemLock;
+        private static readonly string[] Titles = { "Win the Battle", "Turn Phases", "AP and Energy",
+            "Opponent Turn", "Movement", "Main and Attack", "Trigger", "Block and BP" };
+        private static readonly string[] Bodies = {
+            "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.",
+            "A turn follows Start, Movement, Main, Attack, then End. This game displays the automatic Start processing as Draw.",
+            "Play the highlighted character to your Energy Line. AP is spent; energy remains as a requirement.",
+            "Opponent is taking a turn…",
+            "Move the highlighted character to your Front Line. It will stop providing Energy Line energy.",
+            "Play one Energy Line character, then attack with the highlighted Active Front Line character.",
+            "Choose No Block to see a Trigger. This tutorial will activate the Draw Trigger for you.",
+            "Block with the highlighted character. An attacker wins when its BP is greater than or equal to the blocker's BP." };
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            foreach (Component previous in UnityEngine.Object.FindObjectsByType(
+                Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true),
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+                UnityEngine.Object.DestroyImmediate(previous.gameObject);
+            seenLessons.Clear();
+            sawAnimationLock = sawSystemLock = false;
+            yield return SceneManager.LoadSceneAsync("UA Tutorial Bootstrap", LoadSceneMode.Single);
+            yield return Await(() => SceneManager.GetActiveScene().name == "UA Battle Zone" &&
+                UnityEngine.Object.FindFirstObjectByType<UATutorialOverlayUI>() != null, "real Bootstrap to Battle");
+            BindBattle();
+            yield return Await(() => presenter.AllowsTutorialInteraction, "opening presentation");
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(3));
+            Assert.That(UnityEngine.Object.FindFirstObjectByType<UAInMemoryMatchHost>().enabled, Is.False);
+            AssertCoach();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (owner != null) UnityEngine.Object.DestroyImmediate(owner.gameObject);
+            yield return SceneManager.LoadSceneAsync("UA Main Menu", LoadSceneMode.Single);
+        }
+
+        [UnityTest]
+        public IEnumerator BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi()
+        {
+            string openingMatch = host.LastSnapshot.MatchId;
+            MatchState opening = (MatchState)Field(owner, "state");
+            string[] hand = opening.Player(0).Hand.Select(card => card.DefinitionId).ToArray();
+            string[] life = opening.Player(0).Life.Select(card => card.DefinitionId).ToArray();
+            string[] deck = opening.Player(0).Deck.Select(card => card.DefinitionId).ToArray();
+            Assert.That(hand, Is.EqualTo(new[] { UATutorialDeckOrder.Eva069, UATutorialDeckOrder.Eva069,
+                UATutorialDeckOrder.Eva071, UATutorialDeckOrder.Eva074, UATutorialDeckOrder.Eva080,
+                UATutorialDeckOrder.Eva094, UATutorialDeckOrder.Eva100 }));
+            Assert.That(life[0], Is.EqualTo(UATutorialDeckOrder.Eva084));
+            Assert.That(deck.Take(2), Is.EqualTo(new[] { UATutorialDeckOrder.Eva085, UATutorialDeckOrder.Eva074 }));
+            yield return BeginAndPlayFirstEnergy();
+            yield return SelectPhase(UAPhase.End);
+            Assert.That(input.InputEnabled, Is.False, "opponent turn must lock player input");
+            AssertCoach();
+            yield return Await(() => host.CurrentView.LessonNumber == 5 && input.InputEnabled && host.LastSnapshot.PendingDecision == null, "opponent turn and automatic extra draw");
+            Assert.That(Local.Hand.Cards.Count(card => card.DefinitionId == UATutorialDeckOrder.Eva085), Is.EqualTo(1));
+            Assert.That(host.LastSnapshot.PendingDecision, Is.Null);
+            string first = Local.EnergyLine.Cards.Single().InstanceId;
+            Assert.That(Local.EnergyLine.Cards.Single().CurrentBP, Is.EqualTo(1000));
+            yield return Legal(() => input.ReportDropIntent("instance:" + first, CardZone.FrontLine),
+                () => input.RequestSelectPhase(UAPhase.End), Card(first));
+            Assert.That(Local.FrontLine.Cards.Single().InstanceId, Is.EqualTo(first));
+            Assert.That(Local.EnergyLine.Cards, Is.Empty);
+            yield return SelectPhase(UAPhase.Main);
+            yield return PlayEnergy();
+            yield return SelectPhase(UAPhase.Attack);
+            Wrong(() => input.RequestSelectPhase(UAPhase.End));
+            ClickCard(first);
+            yield return null;
+            long attackRevision = host.LastSnapshot.Revision;
+            Click(ActiveButton("Attack", "Field Card Action Menu"));
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(attackRevision + 1));
+            Observe();
+            yield return Await(() => input.InputEnabled && host.LastSnapshot.AttackStep == AttackStep.SelectingInitialLife,
+                "player Life selection");
+            var session = host.LastSnapshot.PendingEffectSession;
+            Assert.That(session.Candidates.Count, Is.GreaterThan(0));
+            Wrong(() => input.RequestAdvancePhase());
+            yield return null;
+            Component modal = UnityEngine.Object.FindFirstObjectByType(Type.GetType("UACardSelectionModalUI, Assembly-CSharp", true)) as Component;
+            Component option = UnityEngine.Object.FindObjectsByType(Type.GetType("UACardSelectionOptionUI, Assembly-CSharp", true), FindObjectsSortMode.None)
+                .Cast<Component>().Single(item => (string)item.GetType().GetProperty("AuthoritativeToken").GetValue(item) == session.Candidates[0].Token);
+            long lifeRevision = host.LastSnapshot.Revision;
+            Click(option.GetComponent<Button>());
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(lifeRevision));
+            yield return null;
+            Click((Button)Field(modal, "confirmButton"));
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(lifeRevision + 1));
+            Observe();
+            yield return Await(() => input.InputEnabled && host.LastSnapshot.Players[1].Life.Count == 6,
+                "opponent Life trigger resolution");
+            yield return SelectPhase(UAPhase.End);
+            yield return Await(() => input.InputEnabled && host.LastSnapshot.AttackStep == AttackStep.AwaitingBlockDecision,
+                "first opponent attack");
+            Assert.That(host.CurrentView.LessonNumber, Is.EqualTo(7));
+            yield return Legal(() => Click(ActiveButton("No", "Block Confirmation")),
+                () => input.RequestBeginBlockSelection());
+            Assert.That(Local.RevealedLife.Cards.Single().DefinitionId, Is.EqualTo(UATutorialDeckOrder.Eva084));
+            Assert.That(input.InputEnabled, Is.False);
+            yield return Await(() => input.InputEnabled && host.CurrentView.LessonNumber == 8 &&
+                host.LastSnapshot.AttackStep == AttackStep.AwaitingBlockDecision, "Draw Trigger and second opponent attack");
+            Assert.That(Local.Hand.Cards.Count(card => card.DefinitionId == UATutorialDeckOrder.Eva074), Is.EqualTo(2));
+            Assert.That(Local.Life.Count, Is.EqualTo(6));
+            Assert.That(host.LastSnapshot.PendingAttack, Is.Not.Null);
+            string attacker = host.LastSnapshot.PendingAttack.AttackerInstanceId;
+            Assert.That(host.LastSnapshot.Players[1].FrontLine.Cards.Single(card =>
+                card.InstanceId == attacker).CurrentBP, Is.EqualTo(2000));
+            yield return Legal(() => Click(ActiveButton("Yes", "Block Confirmation")),
+                () => input.RequestPassBlock());
+            yield return Legal(() => ClickCard(first), () => input.RequestPassBlock(), Card(first));
+            Assert.That(Local.Outside.Cards.Any(card => card.InstanceId == first), Is.True);
+            yield return Await(() => host.CurrentView.ShowSummary && presenter.AllowsTutorialInteraction, "Summary and retirement animation");
+            AssertCoach();
+            Assert.That(Label("title").text, Is.EqualTo("Tutorial Complete"));
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu" }));
+            Assert.That(seenLessons, Is.EquivalentTo(Enumerable.Range(1, 8)));
+            Assert.That(sawAnimationLock, Is.True, "real presentation must lock input during animation");
+            Assert.That(sawSystemLock, Is.True);
+            AssertNoMatchResult();
+            Click((Button)Field(overlay, "playAgain"));
+            yield return Await(() => ((UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner))?.LastSnapshot.MatchId != openingMatch &&
+                UnityEngine.Object.FindFirstObjectByType<UATutorialOverlayUI>() != overlay, "Restart rebuild");
+            BindBattle();
+            yield return Await(() => presenter.AllowsTutorialInteraction, "restart presentation");
+            MatchState restarted = (MatchState)Field(owner, "state");
+            Assert.That(restarted.Revision, Is.EqualTo(3));
+            Assert.That(restarted.Player(0).Hand.Select(card => card.DefinitionId), Is.EqualTo(hand));
+            Assert.That(restarted.Player(0).Life.Select(card => card.DefinitionId), Is.EqualTo(life));
+            Assert.That(restarted.Player(0).Deck.Select(card => card.DefinitionId), Is.EqualTo(deck));
+            AssertCoach();
+            overlay.HandleEscape();
+            yield return null;
+            Assert.That(input.InputEnabled, Is.False);
+            Click((Button)Field(overlay, "exit"));
+            yield return Await(() => SceneManager.GetActiveScene().name == "UA Main Menu" && owner == null, "Exit destroys persistent owner");
+        }
+
+        [UnityTest]
+        public IEnumerator RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit()
+        {
+            yield return BeginAndPlayFirstEnergy();
+            long revision = host.LastSnapshot.Revision;
+            int rejections = 0;
+            host.CommandRejected += _ => rejections++;
+            // Fault injection crosses the host's real processor boundary; it never edits MatchState.
+            for (int i = 0; i < 3; i++) InjectRejectedCommand(new PlayerId(0), false);
+            Assert.That(rejections, Is.EqualTo(3));
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+            Assert.That(host.CurrentView.ShowRecovery, Is.True);
+            Assert.That(input.InputEnabled, Is.False);
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Retry Step", "Restart Tutorial", "Exit to Main Menu" }));
+            yield return null;
+            Click((Button)Field(overlay, "retry"));
+            yield return Await(() => input.InputEnabled && !host.CurrentView.ShowRecovery, "Recovery Retry Step restores current snapshot");
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+            yield return SelectPhase(UAPhase.End);
+            Assert.That(host.CurrentView.InputBlocked, Is.True);
+            InjectRejectedCommand(new PlayerId(1), true);
+            revision = host.LastSnapshot.Revision;
+            Assert.That(host.CurrentView.Title, Is.EqualTo("Tutorial cannot continue."));
+            Assert.That(Label("title").text, Is.EqualTo("Tutorial cannot continue."));
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Restart Tutorial", "Exit to Main Menu" }));
+            Assert.That(input.InputEnabled, Is.False);
+            yield return null;
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+            AssertNoMatchResult();
+            string match = host.LastSnapshot.MatchId;
+            Click((Button)Field(overlay, "restart"));
+            yield return Await(() => owner.GetType().GetProperty("Host").GetValue(owner) is UATutorialMatchHost next && next.LastSnapshot.MatchId != match,
+                "fatal Restart");
+            BindBattle();
+            Assert.That(host.CurrentView.Title, Is.EqualTo("Win the Battle"));
+            overlay.HandleEscape();
+            yield return null;
+            Click((Button)Field(overlay, "exit"));
+            yield return Await(() => SceneManager.GetActiveScene().name == "UA Main Menu" && owner == null, "fatal recovery Exit");
+        }
+
+        [UnityTest]
+        public IEnumerator EntryAnimationLocksPlayerUntilPresentationCompletes()
+        {
+            yield return BeginAndPlayFirstEnergy();
+            Assert.That(((UACombatAnimationController)Field(presenter, "combatAnimation")).IsPlaying, Is.True);
+            Assert.That(presenter.AllowsTutorialInteraction, Is.False, "Entry animation readiness must reach tutorial host");
+            Assert.That(input.InputEnabled, Is.False);
+            long revision = host.LastSnapshot.Revision;
+            yield return Await(() => presenter.AllowsTutorialInteraction && input.InputEnabled, "Entry completes and returns player control");
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+        }
+        private IEnumerator BeginAndPlayFirstEnergy()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                long revision = host.LastSnapshot.Revision;
+                Click((Button)Field(overlay, "continueButton"));
+                Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+                AssertCoach();
+                yield return null;
+            }
+            yield return Await(() => input.InputEnabled, "lesson 3 input");
+            yield return SelectPhase(UAPhase.Main);
+            yield return PlayEnergy();
+        }
+
+        private IEnumerator PlayEnergy()
+        {
+            string id = Local.Hand.Cards.First(card => card.DefinitionId == UATutorialDeckOrder.Eva069).InstanceId;
+            yield return Legal(() => input.ReportDropIntent("instance:" + id, CardZone.EnergyLine),
+                () => input.RequestPlayCharacter(id, CardZone.FrontLine), Card(id));
+        }
+
+        private IEnumerator SelectPhase(UAPhase phase)
+        {
+            yield return Await(() => input.InputEnabled && presenter.AllowsTutorialInteraction, "phase input " + phase);
+            Wrong(() => input.RequestExtraDraw(true));
+            var resolver = UnityEngine.Object.FindFirstObjectByType<UATutorialTargetResolver>();
+            Click(((RectTransform)Field(resolver, "nextPhaseButton")).GetComponent<Button>());
+            yield return null;
+            string name = phase == UAPhase.Attack ? "BATTLE" : phase.ToString().ToUpperInvariant();
+            long revision = host.LastSnapshot.Revision;
+            Click(ActiveButton(name + " Phase Button"));
+            if (phase == UAPhase.End)
+            {
+                Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
+                yield return null;
+                Click(ActiveButton("Yes", "Phase advance confirmation"));
+            }
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision + 1), "phase command " + phase);
+            Observe();
+            yield return null;
+        }
+
+        private IEnumerator Legal(Action action, Action wrong, RectTransform target = null)
+        {
+            yield return Await(() => input.InputEnabled && presenter.AllowsTutorialInteraction, "legal action presentation");
+            AssertCoach();
+            Wrong(wrong);
+            if (target != null) AssertReachable(target);
+            long revision = host.LastSnapshot.Revision;
+            action();
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision + 1), "exactly one legal processor command");
+            Observe();
+            yield return null;
+        }
+
+        private void Wrong(Action action)
+        {
+            long revision = host.LastSnapshot.Revision;
+            action();
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision), "wrong input must not mutate revision");
+            Assert.That(Label("feedback").text, Is.EqualTo("Follow the highlighted step."));
+            Assert.That(host.CurrentView.ShowRecovery, Is.False, "gate denial is not a processor rejection");
+        }
+
+        private IEnumerator Await(Func<bool> ready, string description)
+        {
+            float deadline = Time.realtimeSinceStartup + 25f;
+            while (!ready() && Time.realtimeSinceStartup < deadline) { Observe(); yield return null; }
+            Assert.That(ready(), Is.True, description);
+            Observe();
+        }
+
+        private void Observe()
+        {
+            if (host == null || overlay == null || presenter == null || input == null) return;
+            AssertCoach();
+            if (host.CurrentView.InputBlocked && !host.CurrentView.ShowContinue)
+            {
+                sawSystemLock = true;
+                Assert.That(input.InputEnabled, Is.False, "system/terminal player input lock");
+            }
+            if (((UACombatAnimationController)Field(presenter, "combatAnimation"))?.IsPlaying == true)
+            {
+                sawAnimationLock = true;
+                Assert.That(presenter.AllowsTutorialInteraction, Is.False, "running animation must block tutorial commands");
+                Assert.That(input.InputEnabled, Is.False, "animation player input lock");
+            }
+            AssertNoMatchResult();
+        }
+
+        private void AssertCoach()
+        {
+            var view = host.CurrentView;
+            seenLessons.Add(view.LessonNumber);
+            Assert.That(Label("progress").text, Is.EqualTo($"Tutorial {view.LessonNumber} / 8"));
+            Assert.That(Label("title").text, Is.EqualTo(view.ShowSummary ? "Tutorial Complete" : view.Title));
+            if (view.Title == "Tutorial cannot continue." || overlay.IsPaused) return;
+            if (!view.ShowSummary) Assert.That(view.Title, Is.EqualTo(Titles[view.LessonNumber - 1]));
+            string body = (view.InputBlocked || !(bool)Field(overlay, "presentationReady")) && !view.ShowContinue && !overlay.IsBlockingModalVisible
+                ? "Opponent is taking a turn…" : Bodies[view.LessonNumber - 1];
+            Assert.That(Label("body").text, Is.EqualTo(body));
+        }
+
+        private void BindBattle()
+        {
+            owner = UnityEngine.Object.FindFirstObjectByType(Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true)) as Component;
+            Assert.That(owner, Is.Not.Null);
+            host = (UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner);
+            Assert.That(host, Is.Not.Null);
+            overlay = UnityEngine.Object.FindFirstObjectByType<UATutorialOverlayUI>();
+            presenter = UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            input = UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            Assert.That(input.CurrentSnapshot, Is.SameAs(host.LastSnapshot));
+        }
+
+        private PlayerStateSnapshot Local => host.LastSnapshot.Players.Single(player => player.Id == new PlayerId(0));
+        private TMP_Text Label(string name) => (TMP_Text)Field(overlay, name);
+        private RectTransform Card(string id)
+        {
+            Assert.That(presenter.TryGetCardRect("instance:" + id, out RectTransform rect), Is.True);
+            return rect;
+        }
+        private void ClickCard(string id)
+        {
+            RectTransform rect = Card(id);
+            AssertReachable(rect);
+            ExecuteEvents.Execute(rect.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+        }
+        private void Click(Button button)
+        {
+            Assert.That(button.gameObject.activeInHierarchy && button.IsInteractable(), Is.True, button.name);
+            AssertReachable((RectTransform)button.transform);
+            ExecuteEvents.Execute(button.gameObject, new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                ExecuteEvents.pointerClickHandler);
+        }
+        private static Button ActiveButton(string name, string ancestor = null) => UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .Single(button => (button.name == name || button.GetComponentInChildren<TMP_Text>()?.text == name) &&
+                (ancestor == null || HasAncestor(button.transform, ancestor)));
+        private static bool HasAncestor(Transform item, string name)
+        {
+            for (; item != null; item = item.parent) if (item.name == name) return true;
+            return false;
+        }
+        private void AssertReachable(RectTransform rect)
+        {
+            Canvas.ForceUpdateCanvases();
+            var pointer = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.That(hits.Count, Is.GreaterThan(0), "raycast " + rect.name);
+            Assert.That(hits[0].gameObject.transform == rect || hits[0].gameObject.transform.IsChildOf(rect), Is.True,
+                $"{rect.name} is obstructed by {hits[0].gameObject.name}; real player cannot reach intended target");
+            AssertNonTargetBlocked(rect);
+        }
+        private void AssertNonTargetBlocked(RectTransform intended)
+        {
+            RectTransform focus = (RectTransform)Field(overlay, "target");
+            long revision = host.LastSnapshot.Revision;
+            bool sampled = false;
+            foreach (CardSnapshot card in Local.Hand.Cards.Reverse())
+            {
+                if (card.InstanceId == host.CurrentView.TargetInstanceId ||
+                    !presenter.TryGetCardRect("instance:" + card.InstanceId, out RectTransform rect) ||
+                    !rect.gameObject.activeInHierarchy) continue;
+                Vector2 position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+                if (RectTransformUtility.RectangleContainsScreenPoint(intended, position) ||
+                    (focus != null && RectTransformUtility.RectangleContainsScreenPoint(focus, position))) continue;
+                sampled = true;
+                var pointer = new PointerEventData(EventSystem.current) { position = position, button = PointerEventData.InputButton.Left };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Assert.That(hits.Count, Is.GreaterThan(0), "non-target hand card raycast");
+                GameObject top = hits[0].gameObject;
+                Assert.That(top.transform == rect || top.transform.IsChildOf(rect), Is.False,
+                    "non-target Battle card must be covered by the tutorial or modal");
+                Assert.That(top.GetComponentInParent<UAPresentedCardIntentRelay>(), Is.Null,
+                    "a non-target Battle card must not receive the UI pointer");
+                if (top.GetComponentInParent<UATutorialSpotlight>() != null)
+                {
+                    ExecuteEvents.ExecuteHierarchy(top, pointer, ExecuteEvents.pointerClickHandler);
+                    Assert.That(Label("feedback").text, Is.EqualTo("Follow the highlighted step."));
+                }
+                break;
+            }
+            Assert.That(sampled, Is.True, "a visible non-target hand card outside the entire highlight is required");
+            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision), "blocked non-target UI must not issue a legal command");
+        }
+        private string[] OverlayButtons() => overlay.GetComponentsInChildren<Button>()
+            .Where(button => button.GetComponentInChildren<TMP_Text>() != null && button.IsInteractable())
+            .Select(button => button.GetComponentInChildren<TMP_Text>().text).ToArray();
+        private static object Field(object target, string name) => target.GetType()
+            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
+        private void InjectRejectedCommand(PlayerId actor, bool system) => typeof(UATutorialMatchHost)
+            .GetMethod("Submit", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(host,
+                new object[] { actor, new PlayCharacterCommand("missing-instance", CardZone.EnergyLine), system });
+        private static void AssertNoMatchResult()
+        {
+            Assert.That(UnityEngine.Object.FindObjectsByType<UAMatchResultDialog>(FindObjectsSortMode.None)
+                .Any(dialog => dialog.IsShowing), Is.False, "tutorial must not show Match Result popup");
+        }
+    }
+}

@@ -228,7 +228,7 @@ public sealed class UATutorialMatchHost : IDisposable
                 sceneHost.enabled = false;
         }
 
-        public bool AllowsInteraction => presenter.AllowsInteraction;
+        public bool AllowsInteraction => presenter.AllowsTutorialInteraction;
         public void ConfigureLocalPlayer(PlayerId player) => presenter.ConfigureLocalPlayer(player);
         public void ApplyEvents(IReadOnlyList<MatchEvent> events) => presenter.ApplyEvents(events);
         public void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)

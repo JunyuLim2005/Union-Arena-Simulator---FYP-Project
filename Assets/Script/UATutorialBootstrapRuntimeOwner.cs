@@ -76,9 +76,9 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             overlayPaused = overlay.IsPaused;
             host.SetPaused(overlayPaused);
         }
-        overlay.SetPresentationReady(presenter.AllowsInteraction);
+        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction);
         RenderView(host.CurrentView);
-        host.Tick(presenter.AllowsInteraction && !overlay.IsBlockingModalVisible);
+        host.Tick(presenter.AllowsTutorialInteraction && !overlay.IsBlockingModalVisible);
     }
 
     private void PrepareAndLoad()

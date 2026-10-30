@@ -91,7 +91,7 @@ namespace FYP.UA.Networking.Tests
             yield return SelectPhase(UAPhase.Main);
             yield return PlayEnergy();
             yield return SelectPhase(UAPhase.Attack);
-            Wrong(() => input.RequestSelectPhase(UAPhase.End));
+            yield return Wrong(() => input.RequestSelectPhase(UAPhase.End));
             ClickCard(first);
             yield return null;
             long attackRevision = host.LastSnapshot.Revision;
@@ -102,8 +102,7 @@ namespace FYP.UA.Networking.Tests
                 "player Life selection");
             var session = host.LastSnapshot.PendingEffectSession;
             Assert.That(session.Candidates.Count, Is.GreaterThan(0));
-            Wrong(() => input.RequestAdvancePhase());
-            yield return null;
+            yield return Wrong(() => input.RequestAdvancePhase());
             Component modal = UnityEngine.Object.FindFirstObjectByType(Type.GetType("UACardSelectionModalUI, Assembly-CSharp", true)) as Component;
             Component option = UnityEngine.Object.FindObjectsByType(Type.GetType("UACardSelectionOptionUI, Assembly-CSharp", true), FindObjectsSortMode.None)
                 .Cast<Component>().Single(item => (string)item.GetType().GetProperty("AuthoritativeToken").GetValue(item) == session.Candidates[0].Token);
@@ -239,7 +238,7 @@ namespace FYP.UA.Networking.Tests
         private IEnumerator SelectPhase(UAPhase phase)
         {
             yield return Await(() => input.InputEnabled && presenter.AllowsTutorialInteraction, "phase input " + phase);
-            Wrong(() => input.RequestExtraDraw(true));
+            yield return Wrong(() => input.RequestExtraDraw(true));
             var resolver = UnityEngine.Object.FindFirstObjectByType<UATutorialTargetResolver>();
             Click(((RectTransform)Field(resolver, "nextPhaseButton")).GetComponent<Button>());
             yield return null;
@@ -261,7 +260,7 @@ namespace FYP.UA.Networking.Tests
         {
             yield return Await(() => input.InputEnabled && presenter.AllowsTutorialInteraction, "legal action presentation");
             AssertCoach();
-            Wrong(wrong);
+            yield return Wrong(wrong);
             if (target != null) AssertReachable(target);
             long revision = host.LastSnapshot.Revision;
             action();
@@ -270,13 +269,27 @@ namespace FYP.UA.Networking.Tests
             yield return null;
         }
 
-        private void Wrong(Action action)
+        private IEnumerator Wrong(Action action)
         {
             long revision = host.LastSnapshot.Revision;
-            action();
-            Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision), "wrong input must not mutate revision");
-            Assert.That(Label("feedback").text, Is.EqualTo("Follow the highlighted step."));
-            Assert.That(host.CurrentView.ShowRecovery, Is.False, "gate denial is not a processor rejection");
+            int feedbackCount = 0;
+            string feedback = null;
+            void CaptureFeedback(string message) { feedbackCount++; feedback = message; }
+            host.FeedbackRequested += CaptureFeedback;
+            try
+            {
+                action();
+                yield return null;
+                Assert.That(feedbackCount, Is.EqualTo(1), "wrong input must publish fresh feedback exactly once");
+                Assert.That(feedback, Is.EqualTo("Follow the highlighted step."));
+                Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision), "wrong input must not mutate revision");
+                Assert.That(Label("feedback").text, Is.EqualTo("Follow the highlighted step."));
+                Assert.That(host.CurrentView.ShowRecovery, Is.False, "gate denial is not a processor rejection");
+            }
+            finally
+            {
+                host.FeedbackRequested -= CaptureFeedback;
+            }
         }
 
         private IEnumerator Await(Func<bool> ready, string description)

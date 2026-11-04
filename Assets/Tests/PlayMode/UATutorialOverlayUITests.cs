@@ -214,6 +214,8 @@ namespace FYP.UA.Networking.Tests
                 (UATutorialTargetKind.ContinueButton, "continueButton"), (UATutorialTargetKind.PhaseBar, "phaseBar"),
                 (UATutorialTargetKind.EnergyLine, "energyLine"), (UATutorialTargetKind.FrontLine, "frontLine"),
                 (UATutorialTargetKind.NextPhaseButton, "nextPhaseButton"), (UATutorialTargetKind.OpponentLife, "opponentLife"),
+                (UATutorialTargetKind.LocalLife, "localLife"), (UATutorialTargetKind.HandArea, "handArea"),
+                (UATutorialTargetKind.ActionPoints, "actionPoints"),
                 (UATutorialTargetKind.PassBlockButton, "passBlockButton") })
             {
                 typeof(UATutorialTargetResolver).GetField(pair.Item2, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(resolver, target);
@@ -228,6 +230,43 @@ namespace FYP.UA.Networking.Tests
             Assert.That(resolver.Resolve(View(kind: UATutorialTargetKind.None), presenter), Is.Null);
             visuals.Clear();
             Assert.That(resolver.Resolve(View(), presenter), Is.Null);
+        }
+
+        [Test]
+        public void CompleteWaitsForPresentationBeforeShowingSummaryOrExit()
+        {
+            overlay.SetPresentationReady(false);
+            overlay.Render(View(title: "Tutorial Complete", summary: true, blocked: true), null);
+            Assert.That(Label("Title").text, Is.Not.EqualTo("Tutorial Complete"));
+            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
+            Assert.That(Buttons(), Is.Empty);
+            Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
+            Assert.That(LocalRect((RectTransform)root.transform.Find("Blocker Left")), Is.EqualTo(((RectTransform)root.transform).rect));
+            overlay.SetPresentationReady(true);
+            Assert.That(Label("Title").text, Is.EqualTo("Tutorial Complete"));
+            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu" }));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ResumeAndPresentationReadyRestartTheSixSecondHintClock(bool pause)
+        {
+            overlay.Render(View(), target);
+            now = 6;
+            overlay.Tick();
+            Assert.That(Label("Hint").gameObject.activeSelf, Is.True);
+            if (pause) overlay.HandleEscape(); else overlay.SetPresentationReady(false);
+            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
+            now = 100;
+            if (pause) Button("Resume").onClick.Invoke(); else overlay.SetPresentationReady(true);
+            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
+            now = 105.9f;
+            overlay.Render(View(), target);
+            overlay.Tick();
+            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
+            now = 106;
+            overlay.Tick();
+            Assert.That(Label("Hint").gameObject.activeSelf, Is.True);
         }
 
         [Test]
@@ -249,7 +288,7 @@ namespace FYP.UA.Networking.Tests
         public IEnumerator OwnerRoutesContinuePauseFeedbackPlayAgainAndExitThroughHost()
         {
             var resolver = root.AddComponent<UATutorialTargetResolver>();
-            foreach (string name in new[] { "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton" })
+            foreach (string name in new[] { "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton", "localLife", "handArea", "actionPoints" })
                 Set(resolver, name, target);
             root.AddComponent<UAInputCommandAdapter>();
             root.AddComponent<UAEffectSessionPresenter>();
@@ -273,8 +312,7 @@ namespace FYP.UA.Networking.Tests
                 var host = (UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner);
                 Assert.That(host, Is.Not.Null);
                 Assert.That(Label("Title").text, Is.EqualTo("Win the Battle"));
-                Button("Continue").onClick.Invoke();
-                Button("Continue").onClick.Invoke();
+                for (int i = 0; i < 6; i++) Button("Continue").onClick.Invoke();
                 long revision = host.LastSnapshot.Revision;
                 root.transform.Find("Blocker Left").GetComponent<Button>().onClick.Invoke();
                 Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));

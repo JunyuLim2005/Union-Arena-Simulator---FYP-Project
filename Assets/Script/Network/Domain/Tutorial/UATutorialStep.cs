@@ -28,7 +28,10 @@ namespace FYP.UA.MatchCore
         NextPhaseButton,
         OpponentLife,
         PassBlockButton,
-        LocalFrontCard
+        LocalFrontCard,
+        LocalLife,
+        HandArea,
+        ActionPoints
     }
 
     public sealed class UATutorialViewState

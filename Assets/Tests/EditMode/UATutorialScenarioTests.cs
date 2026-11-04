@@ -29,8 +29,12 @@ namespace FYP.UA.MatchCore.Tests
             Submit(0, new DecideMulliganCommand(false));
             Submit(1, new DecideMulliganCommand(false));
             Submit(0, new DecideExtraDrawCommand(false));
-            Assert.That(director.TryContinue(Snapshot), Is.True);
-            Assert.That(director.TryContinue(Snapshot), Is.True);
+            long introductionRevision = state.Revision;
+            for (int i = 0; i < 6; i++)
+            {
+                Assert.That(director.TryContinue(Snapshot), Is.True);
+                Assert.That(state.Revision, Is.EqualTo(introductionRevision));
+            }
             Player(new AdvancePhaseCommand());
             Player(new PlayCharacterCommand(PlayerHand(UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
             Player(new SelectPhaseCommand(UAPhase.End));

@@ -26,7 +26,7 @@ public sealed class UATutorialSpotlight : MonoBehaviour
         Rect bounds = ((RectTransform)transform).rect;
         if (coach != null)
         {
-            Vector2 size = Vector2.Min(new Vector2(500, 430), bounds.size - Vector2.one * 48);
+            Vector2 size = Vector2.Min(new Vector2(500, 620), bounds.size - Vector2.one * 48);
             float x = bounds.xMin + 24;
             if (target != null && !target.IsChildOf(coach) &&
                 transform.InverseTransformPoint(target.position).x < bounds.center.x)

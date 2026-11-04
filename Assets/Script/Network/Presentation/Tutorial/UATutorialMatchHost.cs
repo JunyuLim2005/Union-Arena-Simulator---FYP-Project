@@ -20,6 +20,7 @@ public sealed class UATutorialMatchHost : IDisposable
     private readonly UATutorialDirector director;
     private readonly UATutorialOpponent opponent;
     private readonly IUATutorialBattleView view;
+    private readonly Action<string> logError;
     private readonly MatchCommandProcessor processor = new();
     private readonly string actionPrefix = "tutorial-" + Guid.NewGuid().ToString("N");
     private long actionSequence;
@@ -40,12 +41,13 @@ public sealed class UATutorialMatchHost : IDisposable
 
     internal UATutorialMatchHost(MatchState state, UATutorialDirector director,
         UATutorialOpponent opponent, IUATutorialBattleView view,
-        Action<Action<MatchCommand>> configureCommandSink)
+        Action<Action<MatchCommand>> configureCommandSink, Action<string> logError = null)
     {
         this.state = state ?? throw new ArgumentNullException(nameof(state));
         this.director = director ?? throw new ArgumentNullException(nameof(director));
         this.opponent = opponent ?? throw new ArgumentNullException(nameof(opponent));
         this.view = view ?? throw new ArgumentNullException(nameof(view));
+        this.logError = logError ?? (message => UnityEngine.Debug.LogError(message));
         if (configureCommandSink == null)
             throw new ArgumentNullException(nameof(configureCommandSink));
         view.ConfigureLocalPlayer(LocalPlayer);
@@ -120,9 +122,9 @@ public sealed class UATutorialMatchHost : IDisposable
             {
                 command = opponent.NextCommand(state, director.CurrentStep);
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException error)
             {
-                director.Fail();
+                FailSystem(null, error.ToString());
                 Publish(Array.Empty<MatchEvent>(), recovery: true);
                 return;
             }
@@ -179,7 +181,7 @@ public sealed class UATutorialMatchHost : IDisposable
             if (!result.Accepted)
             {
                 if (system)
-                    director.Fail();
+                    FailSystem(command, result.Reason.ToString());
                 else
                     director.NotifyRejected();
                 CommandRejected?.Invoke(result.Reason);
@@ -189,6 +191,14 @@ public sealed class UATutorialMatchHost : IDisposable
             Publish(result.Events);
         }
         finally { submitting = false; }
+    }
+
+    private void FailSystem(MatchCommand command, string reason)
+    {
+        if (director.CurrentStep == UATutorialStep.Failed) return;
+        logError($"TutorialFatal step={director.CurrentStep} revision={LastSnapshot.Revision} " +
+            $"commandType={command?.CommandType.ToString() ?? "None"} reason={reason}");
+        director.Fail();
     }
 
     private void Publish(IReadOnlyList<MatchEvent> events, bool recovery = false)

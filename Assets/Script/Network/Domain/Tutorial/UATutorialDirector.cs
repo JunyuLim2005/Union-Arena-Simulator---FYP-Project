@@ -7,21 +7,31 @@ namespace FYP.UA.MatchCore
     {
         private const string WrongAction = "Follow the highlighted step.";
         private static readonly PlayerId LocalPlayer = new PlayerId(0);
-        private static readonly string[] Titles =
+        private static readonly (string Title, string Body, string Recap)[] Lessons =
         {
-            "Win the Battle", "Turn Phases", "AP and Energy", "Opponent Turn",
-            "Movement", "Main and Attack", "Trigger", "Block and BP"
+            ("Win the Battle", "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.",
+                "Reduce your opponent's Life to zero."),
+            ("Turn Phases", "A turn follows Start, Movement, Main, Attack, then End. This game displays the automatic Start processing as Draw.",
+                "Start → Movement → Main → Attack → End (Start displays as Draw)."),
+            ("AP and Energy", "Play the highlighted character to your Energy Line. AP is spent; energy remains as a requirement.",
+                "Spend AP; Energy Line energy remains a requirement."),
+            ("Opponent Turn", "Opponent is taking a turn…", "Wait while your opponent acts."),
+            ("Movement", "Move the highlighted character to your Front Line. It will stop providing Energy Line energy.",
+                "Moving to the Front Line stops providing energy."),
+            ("Main and Attack", "Play one Energy Line character, then attack with the highlighted Active Front Line character.",
+                "Play cards, then attack with an Active Front Line character."),
+            ("Trigger", "Choose No Block to see a Trigger. This tutorial will activate the Draw Trigger for you.",
+                "Revealed Life can grant an effect; this Draw Trigger was activated for you."),
+            ("Block and BP", "Block with the highlighted character. An attacker wins when its BP is greater than or equal to the blocker's BP.",
+                "An attacker wins with greater or equal BP; the blocker retires.")
         };
-        private static readonly string[] Bodies =
+        private static readonly (UATutorialTargetKind Kind, string Body)[] BoardTour =
         {
-            "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.",
-            "A turn follows Start, Movement, Main, Attack, then End. This game displays the automatic Start processing as Draw.",
-            "Play the highlighted character to your Energy Line. AP is spent; energy remains as a requirement.",
-            "Opponent is taking a turn…",
-            "Move the highlighted character to your Front Line. It will stop providing Energy Line energy.",
-            "Play one Energy Line character, then attack with the highlighted Active Front Line character.",
-            "Choose No Block to see a Trigger. This tutorial will activate the Draw Trigger for you.",
-            "Block with the highlighted character. An attacker wins when its BP is greater than or equal to the blocker's BP."
+            (UATutorialTargetKind.FrontLine, Lessons[0].Body),
+            (UATutorialTargetKind.EnergyLine, "Your Energy Line provides energy. Energy is a requirement; it is not spent when you play a card."),
+            (UATutorialTargetKind.LocalLife, "Your Life protects you. Reduce your opponent's Life to zero to win the battle."),
+            (UATutorialTargetKind.HandArea, "Your Hand holds the cards you can play during your Main Phase."),
+            (UATutorialTargetKind.ActionPoints, "AP pays for playing cards. Your first turn begins with 1 AP.")
         };
 
         private PlayerSnapshot snapshot;
@@ -37,6 +47,8 @@ namespace FYP.UA.MatchCore
         }
 
         public UATutorialStep CurrentStep { get; private set; }
+        public int BoardOverviewIndex { get; private set; }
+        public static string CompletionPendingTitle => Lessons[7].Title;
 
         public UATutorialViewState View
         {
@@ -63,8 +75,11 @@ namespace FYP.UA.MatchCore
                     CurrentStep == UATutorialStep.Failed || WaitingForSystem();
                 return new UATutorialViewState(lesson, 8,
                     CurrentStep == UATutorialStep.Complete ? "Tutorial Complete" :
-                    CurrentStep == UATutorialStep.Failed ? "Tutorial cannot continue." : Titles[lesson - 1],
-                    Bodies[lesson - 1], "Need a hint? Look for the highlighted card.",
+                    CurrentStep == UATutorialStep.Failed ? "Tutorial cannot continue." : Lessons[lesson - 1].Title,
+                    CurrentStep == UATutorialStep.Complete ? string.Join("\n", Lessons.Select((item, index) =>
+                        $"{index + 1}. {item.Title}: {item.Recap}")) :
+                    CurrentStep == UATutorialStep.BoardOverview ? BoardTour[BoardOverviewIndex].Body : Lessons[lesson - 1].Body,
+                    "Need a hint? Look for the highlighted card.",
                     target, targetId ?? string.Empty, blocked, introduction,
                     rejects >= 3, false, CurrentStep == UATutorialStep.Complete, feedback);
             }
@@ -74,7 +89,14 @@ namespace FYP.UA.MatchCore
         {
             Remember(acceptedSnapshot);
             if (CurrentStep == UATutorialStep.BoardOverview)
-                SetStep(UATutorialStep.PhaseOrder);
+            {
+                if (BoardOverviewIndex < BoardTour.Length - 1)
+                {
+                    BoardOverviewIndex++;
+                    RetryStep();
+                }
+                else SetStep(UATutorialStep.PhaseOrder);
+            }
             else if (CurrentStep == UATutorialStep.PhaseOrder)
                 SetStep(UATutorialStep.PlayFirstEnergy);
             else
@@ -300,7 +322,7 @@ namespace FYP.UA.MatchCore
         {
             switch (CurrentStep)
             {
-                case UATutorialStep.BoardOverview: return UATutorialTargetKind.ContinueButton;
+                case UATutorialStep.BoardOverview: return BoardTour[BoardOverviewIndex].Kind;
                 case UATutorialStep.PhaseOrder: return UATutorialTargetKind.PhaseBar;
                 case UATutorialStep.PlayFirstEnergy:
                 case UATutorialStep.PlaySecondEnergy:

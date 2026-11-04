@@ -26,9 +26,10 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     public event Action PlayAgainRequested;
     public bool IsPaused => paused;
     public bool IsBlockingModalVisible => current != null &&
-        (paused || current.ShowRecovery || current.ShowSummary || Fatal);
+        (paused || current.ShowRecovery || SummaryVisible || Fatal);
     public RectTransform ContinueButtonRect => (RectTransform)continueButton.transform;
     private bool Fatal => current.Title == "Tutorial cannot continue.";
+    private bool SummaryVisible => current.ShowSummary && presentationReady;
 
     private void Awake()
     {
@@ -88,6 +89,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     {
         if (presentationReady == ready) return;
         presentationReady = ready;
+        NotifyValidAction();
         if (current != null) Draw();
     }
 
@@ -110,12 +112,13 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     {
         if (current == null || Fatal || current.ShowSummary) return;
         if (paused) Resume();
-        else { paused = true; Draw(); }
+        else { paused = true; NotifyValidAction(); Draw(); }
     }
 
     private void Resume()
     {
         paused = false;
+        NotifyValidAction();
         Draw();
         ResumeRequested?.Invoke();
     }
@@ -123,7 +126,8 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     private void Draw()
     {
         progress.text = $"Tutorial {current.LessonNumber} / 8";
-        title.text = current.ShowSummary ? "Tutorial Complete" : current.Title;
+        title.text = SummaryVisible ? "Tutorial Complete" : current.ShowSummary ?
+            UATutorialDirector.CompletionPendingTitle : current.Title;
         bool system = (current.InputBlocked || !presentationReady) &&
             !current.ShowContinue && !IsBlockingModalVisible;
         body.text = paused ? "Tutorial paused." : system ? "Opponent is taking a turn…" : current.Body;
@@ -132,8 +136,8 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
         retry.gameObject.SetActive(!paused && current.ShowRecovery && !Fatal && !current.ShowSummary);
         restart.gameObject.SetActive(!current.ShowSummary && IsBlockingModalVisible);
         exit.gameObject.SetActive(IsBlockingModalVisible);
-        SetCaption(exit, current.ShowSummary ? "Return to Main Menu" : "Exit to Main Menu");
-        playAgain.gameObject.SetActive(current.ShowSummary);
+        SetCaption(exit, SummaryVisible ? "Return to Main Menu" : "Exit to Main Menu");
+        playAgain.gameObject.SetActive(SummaryVisible);
         Tick();
         Layout();
     }

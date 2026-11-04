@@ -54,8 +54,7 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(input.InputEnabled, Is.False);
                 Assert.That(effects.InteractionEnabled, Is.False);
                 host.SetPaused(false);
-                host.ContinueLesson();
-                host.ContinueLesson();
+                for (int i = 0; i < 6; i++) host.ContinueLesson();
                 Assert.That(input.InputEnabled, Is.True);
                 Assert.That(effects.InteractionEnabled, Is.True);
                 input.RequestAdvancePhase();
@@ -74,6 +73,7 @@ namespace FYP.UA.Networking.Tests
             fixture.Host.SubmitPlayer(new AdvancePhaseCommand());
             Assert.That(fixture.State.Revision, Is.EqualTo(revision));
             Assert.That(feedback, Is.Not.Empty);
+            Assert.That(fixture.Diagnostics, Is.Empty);
         }
 
         [Test]
@@ -122,6 +122,7 @@ namespace FYP.UA.Networking.Tests
             fixture.Host.SubmitPlayer(command);
             fixture.Host.SubmitPlayer(command);
             Assert.That(rejections, Is.EqualTo(3));
+            Assert.That(fixture.Diagnostics, Is.Empty, "ordinary player rejections recover without fatal diagnostics");
             Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.PlayFirstEnergy));
             Assert.That(fixture.LastView.ShowRecovery, Is.True);
             Assert.That(fixture.View.Recovery, Is.True);
@@ -131,6 +132,51 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.LastView.ShowRecovery, Is.False);
             Assert.That(fixture.View.Recovery, Is.True);
             Assert.That(fixture.View.InteractionEnabled, Is.True);
+        }
+
+        [Test]
+        public void SystemFailureLogsStepRevisionCommandAndReasonExactlyOnce()
+        {
+            var fixture = new Fixture();
+            fixture.EndFirstTurn();
+            fixture.RunUntil(() => fixture.State.Phase == UAPhase.Main);
+            fixture.State.Player(1).AvailableActionPoints = 0;
+            long revision = fixture.Host.LastSnapshot.Revision;
+            fixture.Host.Tick(true);
+            Assert.That(fixture.Diagnostics, Has.Count.EqualTo(1));
+            Assert.That(fixture.Diagnostics[0], Does.Contain("step=OpponentFirstTurn")
+                .And.Contain("revision=" + revision).And.Contain("commandType=PlayCharacter")
+                .And.Contain("reason="));
+            fixture.Host.Tick(true);
+            fixture.Host.RetryCurrentStep();
+            fixture.Host.Tick(true);
+            Assert.That(fixture.Diagnostics, Has.Count.EqualTo(1));
+            Assert.That(fixture.Host.CurrentView.Title, Is.EqualTo("Tutorial cannot continue."));
+        }
+
+        [Test]
+        public void OpponentPlanningExceptionLogsBeforeFatalWithoutPlayerDetails()
+        {
+            var fixture = new Fixture();
+            fixture.EndFirstTurn();
+            fixture.RunUntil(() => fixture.State.Phase == UAPhase.Main);
+            // An accepted off-script play removes 074 from Hand without editing MatchState.
+            string character = fixture.State.Player(1).Hand.First(card => card.DefinitionId == UATutorialDeckOrder.Eva074).TopInstanceId;
+            CommandResult result = new MatchCommandProcessor().Process(fixture.State, new PlayerId(1),
+                new MatchCommandEnvelope(fixture.State.MatchId, "diagnostic-off-script", fixture.State.Revision,
+                    new PlayCharacterCommand(character, CardZone.EnergyLine)));
+            Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+            fixture.Host.RetryCurrentStep();
+            fixture.RunUntil(() => fixture.State.PendingEffectSession == null);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.Diagnostics, Has.Count.EqualTo(1));
+            Assert.That(fixture.Diagnostics[0], Does.Contain("step=OpponentFirstTurn")
+                .And.Contain("revision=").And.Contain("commandType=None")
+                .And.Contain("InvalidOperationException"));
+            Assert.That(fixture.Host.CurrentView.Title, Is.EqualTo("Tutorial cannot continue."));
+            Assert.That(fixture.Host.CurrentView.Feedback, Is.Empty);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.Diagnostics, Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -356,6 +402,7 @@ namespace FYP.UA.Networking.Tests
             internal readonly UATutorialMatchHost Host;
             internal Action<MatchCommand> Sink;
             internal UATutorialViewState LastView;
+            internal readonly List<string> Diagnostics = new();
 
             internal Fixture(UAInputCommandAdapter input = null)
             {
@@ -364,11 +411,11 @@ namespace FYP.UA.Networking.Tests
                 {
                     Sink = sink;
                     input?.Configure(sink, 0);
-                });
+                }, Diagnostics.Add);
                 Host.ViewChanged += view => LastView = view;
             }
 
-            internal void Begin() { Host.ContinueLesson(); Host.ContinueLesson(); }
+            internal void Begin() { for (int i = 0; i < 6; i++) Host.ContinueLesson(); }
             internal string Hand(string cardId) => State.Player(0).Hand.First(card => card.Definition.CardId == cardId).TopInstanceId;
             internal void EndFirstTurn() { Begin(); Host.SubmitPlayer(new AdvancePhaseCommand()); PlayFirstEnergyAndEnd(); }
             internal void PlayFirstEnergyAndEnd()

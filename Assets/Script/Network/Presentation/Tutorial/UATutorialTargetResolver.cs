@@ -11,6 +11,9 @@ public sealed class UATutorialTargetResolver : MonoBehaviour
     [SerializeField] private RectTransform nextPhaseButton;
     [SerializeField] private RectTransform opponentLife;
     [SerializeField] private RectTransform passBlockButton;
+    [SerializeField] private RectTransform localLife;
+    [SerializeField] private RectTransform handArea;
+    [SerializeField] private RectTransform actionPoints;
 
     public void BindContinueButton(RectTransform button) => continueButton = button;
 
@@ -30,6 +33,9 @@ public sealed class UATutorialTargetResolver : MonoBehaviour
             case UATutorialTargetKind.NextPhaseButton: return Required(nextPhaseButton);
             case UATutorialTargetKind.OpponentLife: return Required(opponentLife);
             case UATutorialTargetKind.PassBlockButton: return Required(passBlockButton);
+            case UATutorialTargetKind.LocalLife: return Required(localLife);
+            case UATutorialTargetKind.HandArea: return Required(handArea);
+            case UATutorialTargetKind.ActionPoints: return Required(actionPoints);
             default: throw new ArgumentOutOfRangeException(nameof(view.TargetKind));
         }
     }

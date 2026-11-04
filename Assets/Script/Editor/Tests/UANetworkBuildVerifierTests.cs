@@ -101,6 +101,9 @@ namespace FYP.UA.EditorTests
         }
 
         [TestCase("phaseBar", "Phase Section", true)]
+        [TestCase("localLife", "playerLife", true)]
+        [TestCase("handArea", "playerHand", true)]
+        [TestCase("actionPoints", "localActionPointsText", true)]
         [TestCase("nextPhaseButton", "Switch Phase Button", true)]
         [TestCase("phaseBar", "Phase Section", false)]
         [TestCase("nextPhaseButton", "Switch Phase Button", false)]
@@ -109,10 +112,26 @@ namespace FYP.UA.EditorTests
             UATutorialSceneBuilderTests.Build();
             GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
             var resolver = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialTargetResolver>(true)).Single();
+            Assert.That(new SerializedObject(resolver).FindProperty(field), Is.Not.Null, field);
             var fake = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             fake.transform.SetParent(resolver.transform.parent, false);
             fake.transform.SetAsFirstSibling();
             if (replaceReference) SetReference(resolver, field, fake.transform);
+            Assert.That(Assert.Throws<TargetInvocationException>(() =>
+                VerifierMethod("ValidateTutorialBattleRoots").Invoke(null, new object[] { roots })).InnerException,
+                Is.TypeOf<InvalidOperationException>());
+        }
+
+        [TestCase("localLife")]
+        [TestCase("handArea")]
+        [TestCase("actionPoints")]
+        public void TutorialVerifierRejectsMissingBoardTourTarget(string field)
+        {
+            UATutorialSceneBuilderTests.Build();
+            GameObject[] roots = UATutorialSceneBuilderTests.Open(CardContentBuildSceneOrder.BattleScenePath);
+            var resolver = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialTargetResolver>(true)).Single();
+            Assert.That(new SerializedObject(resolver).FindProperty(field), Is.Not.Null, field);
+            SetReference(resolver, field, null);
             Assert.That(Assert.Throws<TargetInvocationException>(() =>
                 VerifierMethod("ValidateTutorialBattleRoots").Invoke(null, new object[] { roots })).InnerException,
                 Is.TypeOf<InvalidOperationException>());

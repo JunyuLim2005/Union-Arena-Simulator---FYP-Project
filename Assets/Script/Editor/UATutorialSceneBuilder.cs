@@ -126,24 +126,24 @@ namespace FYP.UA.Editor
                 edge.sizeDelta = i < 2 ? new Vector2(3, 0) : new Vector2(0, 3);
             }
             border.gameObject.SetActive(false);
-            RectTransform coach = Panel(root, "Coach card", PanelColor, new Vector2(-680, 280), new Vector2(500, 430));
+            RectTransform coach = Panel(root, "Coach card", PanelColor, new Vector2(-680, 180), new Vector2(500, 620));
             var initial = new UATutorialDirector().View;
-            TMP_Text progress = Label(coach, "Progress", "Tutorial 1 / 8", 20, new Vector2(0, 180), new Vector2(440, 35));
-            TMP_Text title = Label(coach, "Title", initial.Title, 30, new Vector2(0, 130), new Vector2(440, 60));
-            TMP_Text body = Label(coach, "Body", initial.Body, 22, new Vector2(0, 45), new Vector2(440, 110));
-            TMP_Text hint = Label(coach, "Hint", initial.Hint, 19, new Vector2(0, -40), new Vector2(440, 60));
-            TMP_Text feedback = Label(coach, "Feedback", "", 19, new Vector2(0, -87), new Vector2(440, 35));
+            TMP_Text progress = Label(coach, "Progress", "Tutorial 1 / 8", 20, new Vector2(0, 270), new Vector2(440, 35));
+            TMP_Text title = Label(coach, "Title", initial.Title, 30, new Vector2(0, 220), new Vector2(440, 60));
+            TMP_Text body = Label(coach, "Body", initial.Body, 18, Vector2.zero, new Vector2(440, 360));
+            TMP_Text hint = Label(coach, "Hint", initial.Hint, 19, new Vector2(0, -185), new Vector2(440, 40));
+            TMP_Text feedback = Label(coach, "Feedback", "", 19, new Vector2(0, -220), new Vector2(440, 30));
             hint.gameObject.SetActive(false);
-            Button next = Button(coach, "Continue", "Continue", new Vector2(0, -165), new Vector2(440, 48));
+            Button next = Button(coach, "Continue", "Continue", new Vector2(0, -275), new Vector2(440, 48));
             RectTransform pause = Rect(coach, "Pause modal", Vector2.zero, coach.sizeDelta);
             RectTransform recovery = Rect(coach, "Recovery controls", Vector2.zero, coach.sizeDelta);
             RectTransform summary = Rect(coach, "Summary modal", Vector2.zero, coach.sizeDelta);
             RectTransform actions = Rect(coach, "Modal actions", Vector2.zero, coach.sizeDelta);
-            Button resume = Button(pause, "Resume", "Resume", new Vector2(-112, -120), new Vector2(216, 44));
-            Button retry = Button(recovery, "Retry Step", "Retry Step", new Vector2(-112, -120), new Vector2(216, 44));
-            Button playAgain = Button(summary, "Play Again", "Play Again", new Vector2(0, -120), new Vector2(440, 44));
-            Button restart = Button(actions, "Restart Tutorial", "Restart Tutorial", new Vector2(112, -120), new Vector2(216, 44));
-            Button exit = Button(actions, "Exit to Main Menu", "Exit to Main Menu", new Vector2(0, -172), new Vector2(440, 44));
+            Button resume = Button(pause, "Resume", "Resume", new Vector2(-112, -232), new Vector2(216, 44));
+            Button retry = Button(recovery, "Retry Step", "Retry Step", new Vector2(-112, -232), new Vector2(216, 44));
+            Button playAgain = Button(summary, "Play Again", "Play Again", new Vector2(0, -232), new Vector2(440, 44));
+            Button restart = Button(actions, "Restart Tutorial", "Restart Tutorial", new Vector2(112, -232), new Vector2(216, 44));
+            Button exit = Button(actions, "Exit to Main Menu", "Exit to Main Menu", new Vector2(0, -282), new Vector2(440, 44));
             foreach (Button button in new[] { resume, retry, playAgain, restart, exit }) button.gameObject.SetActive(false);
             Bind(overlay, "spotlight", spotlight, "coach", coach, "progress", progress,
                 "title", title, "body", body, "hint", hint, "feedback", feedback,
@@ -161,6 +161,9 @@ namespace FYP.UA.Editor
                 "frontLine", presenterState.FindProperty("playerFrontLine").objectReferenceValue,
                 "nextPhaseButton", transforms.Single(item => item.name == "Switch Phase Button"),
                 "opponentLife", presenterState.FindProperty("opponentLife").objectReferenceValue,
+                "localLife", presenterState.FindProperty("playerLife").objectReferenceValue,
+                "handArea", presenterState.FindProperty("playerHand").objectReferenceValue,
+                "actionPoints", ((Component)presenterState.FindProperty("localActionPointsText").objectReferenceValue).transform,
                 "passBlockButton", ((Button)presenterState.FindProperty("passBlockButton").objectReferenceValue).transform);
             Save(scene, CardContentBuildSceneOrder.BattleScenePath);
         }

@@ -167,8 +167,11 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         RenderView(host.CurrentView);
     }
 
-    private void RenderView(UATutorialViewState view) =>
+    private void RenderView(UATutorialViewState view)
+    {
+        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction);
         overlay.Render(view, targetResolver.Resolve(view, presenter));
+    }
 
     private void ResumeTutorial()
     {

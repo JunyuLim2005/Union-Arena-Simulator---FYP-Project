@@ -8,6 +8,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using TMPro;
 
 namespace FYP.UA.EditorTests
 {
@@ -60,6 +61,38 @@ namespace FYP.UA.EditorTests
                 Assert.That(scene.guid.ToString(), Is.EqualTo(guid), scene.path);
                 Assert.That(settings, Does.Contain("guid: " + guid), scene.path);
             }
+        }
+
+        [Test]
+        public void AuthoredBoardTourTargetsBindToLocalBattleAreas()
+        {
+            Build();
+            GameObject[] roots = Open(CardContentBuildSceneOrder.BattleScenePath);
+            var resolver = roots.SelectMany(root => root.GetComponentsInChildren<UATutorialTargetResolver>(true)).Single();
+            var presenter = roots.SelectMany(root => root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+            var state = new SerializedObject(resolver);
+            var battle = new SerializedObject(presenter);
+            foreach (var pair in new[] { ("localLife", "playerLife"), ("handArea", "playerHand"), ("actionPoints", "localActionPointsText") })
+            {
+                SerializedProperty reference = state.FindProperty(pair.Item1);
+                Assert.That(reference, Is.Not.Null, pair.Item1);
+                UnityEngine.Object expected = battle.FindProperty(pair.Item2).objectReferenceValue;
+                if (expected is Component component) expected = component.transform;
+                Assert.That(reference.objectReferenceValue, Is.SameAs(expected), pair.Item1);
+            }
+        }
+
+        [Test]
+        public void AuthoredCoachHasReadableSpaceForEightSummaryItems()
+        {
+            Build();
+            var ui = Open(CardContentBuildSceneOrder.BattleScenePath)
+                .SelectMany(root => root.GetComponentsInChildren<UATutorialOverlayUI>(true)).Single();
+            var state = new SerializedObject(ui);
+            var body = (TMP_Text)state.FindProperty("body").objectReferenceValue;
+            Assert.That(body.rectTransform.rect.height, Is.GreaterThanOrEqualTo(300));
+            Assert.That(body.fontSize, Is.InRange(18, 20));
+            Assert.That(((RectTransform)state.FindProperty("coach").objectReferenceValue).rect.height, Is.GreaterThanOrEqualTo(620));
         }
 
         [Test]

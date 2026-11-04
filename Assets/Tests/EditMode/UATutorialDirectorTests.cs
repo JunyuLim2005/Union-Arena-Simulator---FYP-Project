@@ -87,7 +87,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void ContinueAdvancesOnlyTheTwoIntroductoryLessons()
+        public void ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision()
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();
             var director = new UATutorialDirector();
@@ -95,13 +95,45 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(director.View.ShowContinue, Is.True);
             Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(),
                 fixture.Snapshot).Allowed, Is.False);
-            Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
+            long revision = fixture.State.Revision;
+            string[] targets = { "FrontLine", "EnergyLine", "LocalLife", "HandArea", "ActionPoints" };
+            string[] copy = {
+                "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.",
+                "Your Energy Line provides energy. Energy is a requirement; it is not spent when you play a card.",
+                "Your Life protects you. Reduce your opponent's Life to zero to win the battle.",
+                "Your Hand holds the cards you can play during your Main Phase.",
+                "AP pays for playing cards. Your first turn begins with 1 AP." };
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.BoardOverview));
+                Assert.That(director.View.LessonNumber, Is.EqualTo(1));
+                Assert.That(director.View.TargetKind.ToString(), Is.EqualTo(targets[i]));
+                Assert.That(director.View.Body, Is.EqualTo(copy[i]));
+                Assert.That(director.View.InputBlocked, Is.True);
+                Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            }
             Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.PhaseOrder));
             Assert.That(director.View.TargetKind, Is.EqualTo(UATutorialTargetKind.PhaseBar));
             Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
             Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.PlayFirstEnergy));
             Assert.That(director.View.TargetInstanceId, Is.EqualTo(fixture.Hand(0, UATutorialDeckOrder.Eva069)));
             Assert.That(director.TryContinue(fixture.Snapshot), Is.False);
+        }
+
+        [Test]
+        public void CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction()
+        {
+            var director = new UATutorialDirector(UATutorialStep.Complete);
+            Assert.That(director.View.Body.Split('\n'), Is.EqualTo(new[] {
+                "1. Win the Battle: Reduce your opponent's Life to zero.",
+                "2. Turn Phases: Start → Movement → Main → Attack → End (Start displays as Draw).",
+                "3. AP and Energy: Spend AP; Energy Line energy remains a requirement.",
+                "4. Opponent Turn: Wait while your opponent acts.",
+                "5. Movement: Moving to the Front Line stops providing energy.",
+                "6. Main and Attack: Play cards, then attack with an Active Front Line character.",
+                "7. Trigger: Revealed Life can grant an effect; this Draw Trigger was activated for you.",
+                "8. Block and BP: An attacker wins with greater or equal BP; the blocker retires." }));
         }
 
         [Test]
@@ -146,8 +178,7 @@ namespace FYP.UA.MatchCore.Tests
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();
             var director = new UATutorialDirector();
-            director.TryContinue(fixture.Snapshot);
-            director.TryContinue(fixture.Snapshot);
+            for (int i = 0; i < 6; i++) Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
             fixture.Player(director, new PlayCharacterCommand(fixture.Hand(0, UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
             AssertStep(director, UATutorialStep.EndFirstTurn);
             Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(), fixture.Snapshot).Allowed, Is.False);

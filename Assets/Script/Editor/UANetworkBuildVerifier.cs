@@ -925,7 +925,8 @@ namespace FYP.UA.Editor
             AddSerializedReferences(references, ui, "spotlight", "coach", "progress", "title", "body", "hint", "feedback",
                 "continueButton", "resume", "retry", "restart", "exit", "playAgain");
             AddSerializedReferences(references, spotlight, "border");
-            AddSerializedReferences(references, resolver, "continueButton", "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton");
+            AddSerializedReferences(references, resolver, "continueButton", "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton",
+                "localLife", "handArea", "actionPoints");
             ValidateSerializedReferences(references, context);
             RectTransform coach = (RectTransform)ReadObjectReference(ui, "coach");
             RectTransform border = (RectTransform)ReadObjectReference(spotlight, "border");
@@ -991,8 +992,11 @@ namespace FYP.UA.Editor
             var presenter = FindSingle<UABattlePresenter>(roots);
             references.Clear();
             references["resolver.continueButton exact"] = ReadObjectReference(resolver, "continueButton") == ui.ContinueButtonRect;
-            foreach (var pair in new[] { ("energyLine", "playerEnergyLine"), ("frontLine", "playerFrontLine"), ("opponentLife", "opponentLife") })
+            foreach (var pair in new[] { ("energyLine", "playerEnergyLine"), ("frontLine", "playerFrontLine"), ("opponentLife", "opponentLife"),
+                ("localLife", "playerLife"), ("handArea", "playerHand") })
                 references["resolver." + pair.Item1 + " exact"] = ReadObjectReference(resolver, pair.Item1) == ReadObjectReference(presenter, pair.Item2);
+            references["resolver.actionPoints exact"] = ReadObjectReference(resolver, "actionPoints") ==
+                ((Component)ReadObjectReference(presenter, "localActionPointsText")).transform;
             references["resolver.passBlockButton exact"] = ReadObjectReference(resolver, "passBlockButton") == ((Button)ReadObjectReference(presenter, "passBlockButton")).transform;
             foreach (var pair in new[]
             {

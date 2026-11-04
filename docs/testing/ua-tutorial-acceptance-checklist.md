@@ -24,7 +24,7 @@
 | 7 | `Trigger` | `Choose No Block to see a Trigger. This tutorial will activate the Draw Trigger for you.` |
 | 8 | `Block and BP` | `Block with the highlighted character. An attacker wins when its BP is greater than or equal to the blocker's BP.` |
 
-- [ ] 第 1 课：阅读胜利条件与 Front/Energy Line 说明，点击 `Continue`；仅切换教学说明，不改变场面。
+- [ ] 第 1 课依序高亮 `Front Line`、`Energy Line`、`Life`、`Hand`、`AP`。每次 `Continue` 只推进一个目标，全程保持 `Tutorial 1 / 8`，场面、AP、Life、手牌和 Match revision 不变。第 5 次 `Continue` 才进入第 2 课。
 - [ ] 第 2 课：核对阶段栏及 Start/Draw 解释，点击 `Continue` 进入第 3 课；阶段栏高亮不遮住说明和继续按钮。
 - [ ] 第 3 课：点击高亮的阶段切换按钮，选择 `MAIN` 阶段；将高亮手牌 069 拖到 Energy Line。AP 消耗到 0，能量仍按 Energy Line 提供。等待入场动画完成，再通过阶段选择进入 `END`，在确认框点击 `Yes`。
 - [ ] 第 4 课：等待脚本对手完成回合；对方把 074 放到 Front Line、069 放到 Energy Line。玩家不能操作。进入本地第二回合后自动拒绝额外 AP 抽牌；自然抽到 085，不应卡在额外抽牌确认框。
@@ -32,6 +32,16 @@
 - [ ] 第 6 课：切到 `MAIN`，把高亮的另一张 069 放到 Energy Line，AP 剩余 1；切到 `BATTLE`。点击本地 Front Line 的 069，在卡牌操作菜单点击 `Attack`。在 `Choose life cards` 窗口选择显示顺序第一张并点击 `Confirm`；Tutorial 只高亮整个 opponent Life 区域，通用 modal 仅显示选中状态。对方 Life 从 7 减到 6。动画及对方自动处理结束后切到 `END` 并确认 `Yes`。
 - [ ] 第 7 课：等对手第一击，在 `Block` / `Block this attack?` 对话框点击 `No`，即本课正文所称的 `No Block`。翻出的本地 Life 为 084；Draw Trigger 自动激活，不要求玩家手动处理其选项。随后本地 Life 为 6，手牌中 074 共两张。
 - [ ] 第 8 课：对手第二击的攻击者是 074、BP 为 2000。在 `Block this attack?` 点击 `Yes`，再点击高亮的本地 Front Line 069 执行阻挡。1000 BP 的 069 被击败并移到 Outside；退场动画完成后出现 Summary。
+
+第 1 课的五个目标共用 `Win the Battle` 标题，逐字核对下列正文。
+
+| 高亮目标 | 正文（exact English） |
+| --- | --- |
+| `Front Line` | `Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.` |
+| `Energy Line` | `Your Energy Line provides energy. Energy is a requirement; it is not spent when you play a card.` |
+| `Life` | `Your Life protects you. Reduce your opponent's Life to zero to win the battle.` |
+| `Hand` | `Your Hand holds the cards you can play during your Main Phase.` |
+| `AP` | `AP pays for playing cards. Your first turn begins with 1 AP.` |
 
 ## 每步错误输入、反馈和 Hint
 
@@ -53,6 +63,7 @@
 - [ ] 重复普通遮罩点击和教学 gate 拒绝不会累计成 Recovery；场面、Life、AP、阶段不变。不可把三次普通错误点击当作三次真实处理器拒绝。
 - [ ] 在可操作步骤停止有效操作：不足 6 秒没有 Hint，达到 6 秒显示 `Need a hint? Look for the highlighted card.`；错误点击不能重置此计时。
 - [ ] 有效动作或教学目标变化后 Hint 隐藏并重新计时；Pause、Recovery、Fatal、Summary、系统步骤、动画未就绪期间均不显示 Hint。
+- [ ] Hint 出现后暂停或等待动画，保持超过 6 秒再恢复操作。恢复后的 5.9 秒仍隐藏，达到新的 6.0 秒才显示。重复刷新同一步说明不会重新计时。
 - [ ] 反馈、Hint、教练框与高亮边框均可读；高亮目标可点击/拖动，遮罩外区域阻挡输入，教练框不遮住需要操作的目标。
 
 ## Esc、恢复与终态
@@ -62,8 +73,21 @@
 - [ ] 在已有手牌选择、阶段菜单或 Life 窗口时暂停/恢复，确认没有穿透点击、重复提交或旧窗口抢输入。
 - [ ] Recovery 通过受控 QA 故障注入触发三次真实玩家命令处理器拒绝；不要修改发布场景、卡牌规则或手动点击来假造此条件。出现 `Retry Step`、`Restart Tutorial`、`Exit to Main Menu`，Battle 输入锁定；`Retry Step` 保留当前权威场面并恢复当前步骤。
 - [ ] Fatal 通过受控 QA 故障注入触发真实系统命令拒绝或不可继续的脚本状态；标题为 `Tutorial cannot continue.`，仅有 `Restart Tutorial`、`Exit to Main Menu`；Esc 不解除 Fatal，无 `Retry Step`，不进入普通 MatchResult。
+- [ ] Fatal 日志恰好记录一次 `TutorialFatal`，包含 `step`、`revision`、`commandType`、`reason` 或异常。后续帧、Retry 不重复输出。普通错误点击及三次玩家处理器拒绝恢复流程均没有 Fatal 日志，玩家 UI 只显示规定的英文错误文案。
 - [ ] 上述故障注入若没有可用 Player QA 工具，应记录为“手动未执行”；可引用自动测试 `RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit` 的结果，不能据此勾选 Player 视觉通过。
-- [ ] Summary 为 `Tutorial Complete`、`Tutorial 8 / 8`，只显示 `Play Again`、`Return to Main Menu`；不显示普通胜负 MatchResult。底层输入锁定，Esc 不退出 Summary。正文保留第 8 课 BP 说明。
+- [ ] 最后 Block 权威结算完成、退场动画尚未就绪时，标题保持 `Block and BP`，正文为 `Opponent is taking a turn…`，全屏遮罩锁定，没有 Summary、`Play Again` 或退出按钮。动画全部完成后才显示完成页。
+- [ ] Summary 为 `Tutorial Complete`、`Tutorial 8 / 8`，只显示 `Play Again`、`Return to Main Menu`。底层输入锁定，Esc 不退出 Summary。正文完整显示下列八项回顾，逐项清晰可读且不与按钮重叠。
+
+```text
+1. Win the Battle: Reduce your opponent's Life to zero.
+2. Turn Phases: Start → Movement → Main → Attack → End (Start displays as Draw).
+3. AP and Energy: Spend AP; Energy Line energy remains a requirement.
+4. Opponent Turn: Wait while your opponent acts.
+5. Movement: Moving to the Front Line stops providing energy.
+6. Main and Attack: Play cards, then attack with an Active Front Line character.
+7. Trigger: Revealed Life can grant an effect; this Draw Trigger was activated for you.
+8. Block and BP: An attacker wins with greater or equal BP; the blocker retires.
+```
 
 ## 重启复现与退出
 
@@ -103,4 +127,4 @@ git status --short
 rg -n "[\p{Han}]" Assets/Script/Network/Presentation/Tutorial Assets/Script/Network/Domain/Tutorial Assets/Script/UATutorialBootstrapRuntimeOwner.cs Assets/Script/Editor/UATutorialSceneBuilder.cs
 ```
 
-记录命令退出码、XML total/passed/failed/skipped、具体失败名与消息、builder marker、保护/恢复哈希。完整 EditMode 的任何既有 Battle 几何断言失败须与起点 XML 逐项比较，不能写“全部通过”。全局 whitespace 的既有 workflow 问题和本清单 scoped 检查分开报告。CJK 命中要区分源码注释、测试报告、卡图与真正玩家可见 UI 字符串，并检查实际 Tutorial scene-owned 文本。最终仅提交本清单；不提交生成 XML、日志、备份、report、progress、scene 或 settings。
+记录命令退出码、XML total/passed/failed/skipped、具体失败名与消息、builder marker、保护/恢复哈希。完整 EditMode 的任何既有 Battle 几何断言失败须与起点 XML 逐项比较，不能写“全部通过”。全局 whitespace 的既有 workflow 问题和本清单 scoped 检查分开报告。CJK 命中要区分源码注释、测试报告、卡图与真正玩家可见 UI 字符串，并检查实际 Tutorial scene-owned 文本。本轮仅提交 review findings 涉及的代码、测试、生成场景及本清单，按实际生成差异核对 settings。生成 XML、日志、备份、report、progress 均留作工作区证据。

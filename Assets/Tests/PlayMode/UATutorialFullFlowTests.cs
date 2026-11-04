@@ -135,10 +135,22 @@ namespace FYP.UA.Networking.Tests
                 () => input.RequestPassBlock());
             yield return Legal(() => ClickCard(first), () => input.RequestPassBlock(), Card(first));
             Assert.That(Local.Outside.Cards.Any(card => card.InstanceId == first), Is.True);
-            yield return Await(() => host.CurrentView.ShowSummary && presenter.AllowsTutorialInteraction, "Summary and retirement animation");
+            Assert.That(presenter.AllowsTutorialInteraction, Is.False, "final Block/retirement presentation must still be running");
+            Assert.That(host.CurrentView.ShowSummary, Is.True, "authority may complete before presentation");
+            Assert.That(Label("title").text, Is.EqualTo("Block and BP"));
+            Assert.That(Label("body").text, Is.EqualTo("Opponent is taking a turn…"));
+            Assert.That(OverlayButtons(), Is.Empty, "Summary must wait for the final presentation");
+            yield return Await(() => host.CurrentView.ShowSummary && presenter.AllowsTutorialInteraction &&
+                overlay.IsBlockingModalVisible, "Summary after retirement presentation reaches the overlay");
+            yield return Await(() => ((Button)Field(overlay, "playAgain")).targetGraphic.depth >= 0,
+                "Summary control registers with the Canvas raycaster");
             AssertCoach();
             Assert.That(Label("title").text, Is.EqualTo("Tutorial Complete"));
             Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu" }));
+            Assert.That(Label("body").text.Split('\n'), Has.Length.EqualTo(8));
+            Assert.That(Label("body").GetPreferredValues(Label("body").text,
+                Label("body").rectTransform.rect.width, float.PositiveInfinity).y,
+                Is.LessThanOrEqualTo(Label("body").rectTransform.rect.height), "all eight recap items must fit");
             Assert.That(seenLessons, Is.EquivalentTo(Enumerable.Range(1, 8)));
             Assert.That(sawAnimationLock, Is.True, "real presentation must lock input during animation");
             Assert.That(sawSystemLock, Is.True);
@@ -181,6 +193,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
             yield return SelectPhase(UAPhase.End);
             Assert.That(host.CurrentView.InputBlocked, Is.True);
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("TutorialFatal step=OpponentFirstTurn revision=\\d+ commandType=PlayCharacter reason=.+"));
             InjectRejectedCommand(new PlayerId(1), true);
             revision = host.LastSnapshot.Revision;
             Assert.That(host.CurrentView.Title, Is.EqualTo("Tutorial cannot continue."));
@@ -215,8 +228,13 @@ namespace FYP.UA.Networking.Tests
         }
         private IEnumerator BeginAndPlayFirstEnergy()
         {
-            for (int i = 0; i < 2; i++)
+            string[] targets = { "FrontLine", "EnergyLine", "LocalLife", "HandArea", "ActionPoints", "PhaseBar" };
+            for (int i = 0; i < targets.Length; i++)
             {
+                Assert.That(host.CurrentView.TargetKind.ToString(), Is.EqualTo(targets[i]));
+                Assert.That(host.CurrentView.LessonNumber, Is.EqualTo(i < 5 ? 1 : 2));
+                var resolver = UnityEngine.Object.FindFirstObjectByType<UATutorialTargetResolver>();
+                Assert.That(Field(overlay, "target"), Is.SameAs(resolver.Resolve(host.CurrentView, presenter)));
                 long revision = host.LastSnapshot.Revision;
                 Click((Button)Field(overlay, "continueButton"));
                 Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
@@ -323,11 +341,13 @@ namespace FYP.UA.Networking.Tests
             var view = host.CurrentView;
             seenLessons.Add(view.LessonNumber);
             Assert.That(Label("progress").text, Is.EqualTo($"Tutorial {view.LessonNumber} / 8"));
-            Assert.That(Label("title").text, Is.EqualTo(view.ShowSummary ? "Tutorial Complete" : view.Title));
+            bool waitingForCompletion = view.ShowSummary && !(bool)Field(overlay, "presentationReady");
+            Assert.That(Label("title").text, Is.EqualTo(waitingForCompletion ? "Block and BP" : view.Title));
             if (view.Title == "Tutorial cannot continue." || overlay.IsPaused) return;
             if (!view.ShowSummary) Assert.That(view.Title, Is.EqualTo(Titles[view.LessonNumber - 1]));
+            if (view.LessonNumber > 1 && !view.ShowSummary) Assert.That(view.Body, Is.EqualTo(Bodies[view.LessonNumber - 1]));
             string body = (view.InputBlocked || !(bool)Field(overlay, "presentationReady")) && !view.ShowContinue && !overlay.IsBlockingModalVisible
-                ? "Opponent is taking a turn…" : Bodies[view.LessonNumber - 1];
+                ? "Opponent is taking a turn…" : view.Body;
             Assert.That(Label("body").text, Is.EqualTo(body));
         }
 
@@ -379,7 +399,7 @@ namespace FYP.UA.Networking.Tests
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.That(hits.Count, Is.GreaterThan(0), "raycast " + rect.name);
             Assert.That(hits[0].gameObject.transform == rect || hits[0].gameObject.transform.IsChildOf(rect), Is.True,
-                $"{rect.name} is obstructed by {hits[0].gameObject.name}; real player cannot reach intended target");
+                $"{rect.name} is obstructed by {hits[0].gameObject.name}; graphic depth={rect.GetComponent<Graphic>()?.depth}; real player cannot reach intended target");
             AssertNonTargetBlocked(rect);
         }
         private void AssertNonTargetBlocked(RectTransform intended)
@@ -387,11 +407,19 @@ namespace FYP.UA.Networking.Tests
             RectTransform focus = (RectTransform)Field(overlay, "target");
             long revision = host.LastSnapshot.Revision;
             bool sampled = false;
+            var candidates = new List<RectTransform>();
             foreach (CardSnapshot card in Local.Hand.Cards.Reverse())
             {
                 if (card.InstanceId == host.CurrentView.TargetInstanceId ||
-                    !presenter.TryGetCardRect("instance:" + card.InstanceId, out RectTransform rect) ||
-                    !rect.gameObject.activeInHierarchy) continue;
+                    !presenter.TryGetCardRect("instance:" + card.InstanceId, out RectTransform rect)) continue;
+                candidates.Add(rect);
+            }
+            // The Hand tour highlights every hand card, so sample another Battle control too.
+            var resolver = UnityEngine.Object.FindFirstObjectByType<UATutorialTargetResolver>();
+            candidates.Add((RectTransform)Field(resolver, "nextPhaseButton"));
+            foreach (RectTransform rect in candidates)
+            {
+                if (!rect.gameObject.activeInHierarchy) continue;
                 Vector2 position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
                 if (RectTransformUtility.RectangleContainsScreenPoint(intended, position) ||
                     (focus != null && RectTransformUtility.RectangleContainsScreenPoint(focus, position))) continue;
@@ -399,7 +427,7 @@ namespace FYP.UA.Networking.Tests
                 var pointer = new PointerEventData(EventSystem.current) { position = position, button = PointerEventData.InputButton.Left };
                 var hits = new List<RaycastResult>();
                 EventSystem.current.RaycastAll(pointer, hits);
-                Assert.That(hits.Count, Is.GreaterThan(0), "non-target hand card raycast");
+                Assert.That(hits.Count, Is.GreaterThan(0), "non-target Battle raycast");
                 GameObject top = hits[0].gameObject;
                 Assert.That(top.transform == rect || top.transform.IsChildOf(rect), Is.False,
                     "non-target Battle card must be covered by the tutorial or modal");
@@ -412,7 +440,7 @@ namespace FYP.UA.Networking.Tests
                 }
                 break;
             }
-            Assert.That(sampled, Is.True, "a visible non-target hand card outside the entire highlight is required");
+            Assert.That(sampled, Is.True, "a visible non-target Battle control outside the entire highlight is required");
             Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision), "blocked non-target UI must not issue a legal command");
         }
         private string[] OverlayButtons() => overlay.GetComponentsInChildren<Button>()

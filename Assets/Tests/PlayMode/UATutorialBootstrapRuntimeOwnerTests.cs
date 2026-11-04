@@ -226,8 +226,7 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(inMemory.enabled, Is.False);
                 Assert.That(input.LocalPlayer, Is.EqualTo(new PlayerId(0)));
                 Assert.That(input.CurrentSnapshot, Is.SameAs(host.LastSnapshot));
-                host.ContinueLesson();
-                host.ContinueLesson();
+                for (int i = 0; i < 6; i++) host.ContinueLesson();
                 Assert.That(input.InputEnabled, Is.True);
                 Invoke(owner, "RestartTutorial");
                 Assert.That(GetField(owner, "host"), Is.Null);
@@ -283,7 +282,7 @@ namespace FYP.UA.Networking.Tests
             GameObject ui = overlay.gameObject;
             var resolver = ui.AddComponent<UATutorialTargetResolver>();
             foreach (string field in new[] { "phaseBar", "energyLine", "frontLine",
-                "nextPhaseButton", "opponentLife", "passBlockButton" })
+                "nextPhaseButton", "opponentLife", "passBlockButton", "localLife", "handArea", "actionPoints" })
                 SetField(resolver, field, (RectTransform)ui.transform);
             ui.SetActive(false);
         }

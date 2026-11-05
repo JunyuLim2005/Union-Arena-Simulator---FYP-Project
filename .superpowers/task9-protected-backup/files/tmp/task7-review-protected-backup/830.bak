@@ -1,0 +1,165 @@
+### Task 2: 中性 NGO 传输、附着与房间阶段
+
+**Files:**
+- Modify: `Assets/Script/Network/Transport/UALanConnectionService.cs`
+- Modify: `Assets/Script/Network/Transport/UANetworkCoordinator.cs`
+- Modify: `Assets/Script/Network/Transport/UANetworkRoomSession.cs`
+- Modify: `Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs`
+- Modify: `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
+
+**Interfaces:**
+- Consumes: 现有 named messages 与 `NetworkManager` 状态。
+- Produces: `IUANetworkTransport`、`AttachHost/AttachClient`、外部重连 handler、`UARoomPhase`、`PhaseChanged`、`RefreshReconnectGrant`。
+
+**Controller resolution（实施前发现的引用闭包）：**
+- 计划要求“全域将 `IUALanTransport` 改名 `IUANetworkTransport`”，但原 Files 清单漏列四个既有测试替身引用。授权仅为编译闭包机械修改 `Assets/Tests/PlayMode/UAReconnectTests.cs`、`Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs`、`Assets/Tests/PlayMode/UABattlePresenterTests.cs`、`Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`；只更新接口名及补齐新接口方法，不改变这些测试的既有行为或断言。产品文件范围不扩大。
+- 独立审查发现 brief 的精确 `Issue(...)`→`SendReconnect(...)` 顺序会在刷新 grant 丢失时先作废客户端仍持有的旧 token。用户于 2026-10-21 明确要求继续推荐方案：授权额外修改 `Assets/Script/Network/Transport/UAReconnectService.cs` 与既有 `Assets/Tests/PlayMode/UAReconnectTests.cs`，为每席位保留当前与上一枚 token 验证哈希，沿用原 30 秒期限与一次性消费语义；不得加入 ACK 协议、扩大 token 数量或改变席位绑定。
+
+- [ ] **Step 1: 写附着和时序失败测试**
+
+```csharp
+[Test]
+public void AttachedHostUsesExistingNgoWithoutStartingLanAgain()
+{
+    var transport = new FakeRoomTransport { IsHost = true };
+    using var room = CreateRoomSession(transport);
+    Assert.That(room.AttachHost(), Is.True);
+    Assert.That(transport.AttachHostCalls, Is.EqualTo(1));
+    Assert.That(transport.StartHostCalls, Is.Zero);
+    Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForPlayer));
+}
+
+[Test]
+public void AttachedClientSubmitsDeckWhenNgoWasAlreadyConnected()
+{
+    var transport = new FakeRoomTransport { IsClient = true };
+    using var room = CreateRoomSession(transport);
+    Assert.That(room.AttachClient(), Is.True);
+    transport.RaiseConnected(transport.ServerClientId);
+    Assert.That(transport.RoomMessagesToServer.Single().Kind,
+        Is.EqualTo(UARoomMessageKind.Deck));
+}
+
+[Test]
+public void AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach()
+{
+    var transport = new FakeRoomTransport { IsHost = true };
+    using var room = CreateRoomSession(transport);
+    room.AttachHost();
+    transport.RaiseConnected(9);
+    transport.RaiseRoomMessage(9, ValidClientDeckMessage());
+    Assert.That(transport.ReconnectMessages.Count(item =>
+        item.Message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2));
+}
+
+[Test]
+public void ExternalReconnectHandlerOwnsOnlineRestart()
+{
+    var transport = new FakeNetworkTransport { IsClient = true };
+    bool requested = false;
+    transport.ExternalReconnectHandler = () => requested = true;
+    using var coordinator = CreateClientCoordinator(transport);
+    transport.RaiseDisconnected(transport.ServerClientId);
+    Assert.That(requested, Is.True);
+    Assert.That(coordinator.IsMatchEndedSafely, Is.False);
+}
+```
+
+- [ ] **Step 2: 运行 RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 编译失败，包含 `AttachHost`、`UARoomPhase` 或 `IUANetworkTransport` 未定义。
+
+- [ ] **Step 3: 中性化传输并实现幂等附着**
+
+全域将 `IUALanTransport` 改名 `IUANetworkTransport`，保留原发送方法并增加：
+
+```csharp
+bool AttachHost();
+bool AttachClient();
+void SetExternalReconnectHandler(Func<bool> handler);
+```
+
+`UALanConnectionService.AttachHost/AttachClient` 不调用 NGO start：
+
+```csharp
+public bool AttachHost()
+{
+    if (disposed || networkManager == null || !networkManager.IsHost)
+        return false;
+    role = ConnectionRole.Host;
+    ownsNetworkLifecycle = false;
+    if (!Hook()) return false;
+    foreach (ulong id in networkManager.ConnectedClientsIds)
+        OnClientConnected(id);
+    return true;
+}
+
+public bool AttachClient()
+{
+    if (disposed || networkManager == null || !networkManager.IsClient)
+        return false;
+    role = ConnectionRole.Client;
+    ownsNetworkLifecycle = false;
+    if (!Hook()) return false;
+    if (networkManager.IsConnectedClient)
+        OnClientConnected(NetworkManager.ServerClientId);
+    return true;
+}
+```
+
+LAN `StartHost/StartClient` 设 `ownsNetworkLifecycle=true`。`Dispose()` 仅在该值为 true 时 shutdown；附着模式只 Unhook。`RestartClient()` 优先调用已登记外部 handler，未登记才执行现有 LAN 地址重启。
+
+- [ ] **Step 4: 加入 Coordinator 附着、阶段及重连 grant 补发**
+
+`UANetworkCoordinator.AttachHost()` 成功时 `AssignHostSeat()`；`AttachClient()` 设置“正在连接房主”。增加：
+
+```csharp
+internal bool RefreshReconnectGrant(ulong connectionId)
+{
+    if (disposed || !transport.IsHost ||
+        !seatsByConnection.TryGetValue(connectionId, out PlayerId player) ||
+        player.Value != 1)
+        return false;
+    ReconnectGrant grant = reconnectService.Issue(
+        player, TimeSpan.FromSeconds(30));
+    return transport.SendReconnect(connectionId,
+        UAReconnectMessage.Grant(grant.Token));
+}
+```
+
+`UANetworkRoomSession` 和 `IUANetworkBootstrapSession` 增加：
+
+```csharp
+public enum UARoomPhase
+{
+    NotConnected, WaitingForPlayer, ValidatingDecks,
+    WaitingForReady, InMatch, Closed
+}
+
+UARoomPhase Phase { get; }
+event Action<UARoomPhase> PhaseChanged;
+bool AttachHost();
+bool AttachClient();
+```
+
+同时在 `UANetworkRoomSession` 暴露 `public const int RoomProtocolVersion = 1`，并让 `UARoomMessage.Version` 的默认值引用该常量。转换固定为：Host attach→`WaitingForPlayer`；远端连接→`ValidatingDecks`；双方牌组通过→`WaitingForReady`；建立 state 前→`InMatch`；Dispose→`Closed`。Host 验证合法 Deck 后调用 `coordinator.RefreshReconnectGrant(sender)`，确保 UGS 先连线、Client 后注册 handler 时仍取得有效 token。
+
+- [ ] **Step 5: 运行 GREEN 与 LAN 回归**
+
+Run: 同 Step 2。
+
+Expected: 新测试、`UANetworkCoordinatorTests`、`UANetworkBootstrapTests`、`UALanFullMatchAcceptanceTests`、`UAReconnectTests` 全部 PASS。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'Assets/Script/Network/Transport/UALanConnectionService.cs' 'Assets/Script/Network/Transport/UANetworkCoordinator.cs' 'Assets/Script/Network/Transport/UANetworkRoomSession.cs' 'Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs' 'Assets/Tests/PlayMode/UANetworkBootstrapTests.cs'
+git commit -m "refactor: attach room protocol to existing ngo sessions"
+```
+

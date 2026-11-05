@@ -1,0 +1,102 @@
+# Raid top-card animation Task 2 report
+
+Status: DONE for fresh clean build, protective deployment, Player launch, and Git protection. Manual gameplay acceptance is pending.
+
+Branch: animation-branch
+HEAD: db8a6d0c8f5b74f77a7bfbae473e11b664d7ebe4
+Prepared UTC: 2026-10-06T05:39:24.5457446Z
+Final verification UTC: 2026-10-06T05:41:37.2401770Z
+
+## Commands and exits
+
+All scripts used Windows PowerShell with no profile and ExecutionPolicy Bypass, from C:\Users\Inori\Unity\FYP:
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.superpowers/sdd/raid-top-card-task-2-build.ps1' -Phase Prepare
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.superpowers/sdd/raid-top-card-task-2-build.ps1' -Phase Build
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.superpowers/sdd/raid-top-card-task-2-deploy.ps1'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.superpowers/sdd/raid-top-card-task-2-finalize.ps1'
+```
+
+The final Prepare, Build, Deploy, and Finalize invocations all exited 0. An initial Prepare exited 1 because Windows PowerShell treated stderr from an intentionally absent `git cat-file -e` path as an exception; replaced that existence check with `git ls-tree --name-only`, then reran Prepare successfully before any build cleanup or deployment. No incomplete baseline was used.
+
+Unity and deployment used authorized sandbox escalation. No automatic approval rejection occurred. The fresh build executed:
+
+```powershell
+$arguments = @('-batchmode','-nographics','-projectPath','C:\Users\Inori\Unity\FYP','-executeMethod','FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows','-quit','-logFile','C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-RaidTop-20261006T053924542Z.log')
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+```
+
+No tests or MatchCore build were rerun; Task 1's independently reviewed fresh evidence was consumed as instructed. No source or test implementation changes were made.
+
+## Fresh clean build and audit
+
+The existing staging directory was resolved to exactly C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows. Reparse points were rejected. Every child was resolved and verified strictly under that directory before Remove-Item -LiteralPath -Force -Recurse, and an empty-directory check passed. The staging root was retained. PowerShell handled all path validation and deletion end to end.
+
+- Build start UTC: 2026-10-06T05:39:37.1477979Z.
+- Build completion UTC: 2026-10-06T05:40:18.5825465Z.
+- Unity exit: 0.
+- Log: C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-RaidTop-20261006T053924542Z.log.
+- Audit: C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Reports\windows-build-audit.json.
+- EXE last-write UTC: 2026-10-06T05:40:05.7390237Z.
+- Audit last-write UTC: 2026-10-06T05:40:13.5535669Z.
+- Audit SHA-256: 986CC96AB70CA275D3A182E4247EE78A5BC7A2EA986CE1CEDB54569217ED7DE2.
+- BuildResult: Succeeded; TotalErrors: 0; TotalWarnings: 2; ForbiddenEntries: [].
+- TotalSizeBytes: 227711168; SourceAssetPaths: 2974; PackedContentPaths: 12; BuildFilePaths: 365; physical staging files: 365.
+
+The EXE and audit timestamps are later than this round's start. The log confirms `Card content player verification passed for Windows` at line 8988. The two compiler warnings are existing CS0618 uses of obsolete TMP_Text.enableWordWrapping in Assets/Script/Battle/UA/UACardSelectionOptionUI.cs:216 and UACardSelectionModalUI.cs:585. The log also contains a licensing access-token update message and a shutdown Curl error 42; neither prevented the successful build and verifier. Git printed LF-to-CRLF normalization notices during checks; no additional tracked content diff resulted.
+
+Build evidence: C:\Users\Inori\Unity\FYP\.superpowers\sdd\raid-top-card-task-2-build-evidence.clixml.
+
+## Protective deployment and file hashes
+
+Backup directory: D:\FYP-PlayerBackup-20261006T054056850Z.
+
+Only these eight existing Player roots were moved into the new backup and replaced: FYP.exe, FYP_Data, D3D12, FYP_BurstDebugInformation_DoNotShip, MonoBleedingEdge, UnityCrashHandler64.exe, UnityPlayer.dll, and WinPixEventRuntime.dll. Original and staging roots and nested contents were checked for reparse points before mutation. Staging CardContentVerification.exe and CardContentVerification_Data were mapped to FYP.exe and FYP_Data. Cards and FYP.zip were not mutation targets.
+
+Previously running verified FYP Players: 0; no process was stopped.
+
+Original-to-backup: original 365 files; backup 365 files; 365 individual SHA-256 comparisons; 0 mismatches. Staging-to-deployed: staging 365 files; deployed 365 files; 365 individual SHA-256 comparisons; 0 mismatches. Post-launch: all 365 deployed files were hashed again against the staging manifest captured before deployment; 0 mismatches.
+
+Evidence files under C:\Users\Inori\Unity\FYP\.superpowers\sdd\:
+
+- raid-top-card-task-2-deploy-20261006T054056850Z-staging-manifest.csv
+- raid-top-card-task-2-deploy-20261006T054056850Z-backup-hashes.csv
+- raid-top-card-task-2-deploy-20261006T054056850Z-deployed-hashes.csv
+- raid-top-card-task-2-deploy-20261006T054056850Z-post-launch-hashes.csv
+- raid-top-card-task-2-deploy-20261006T054056850Z.log
+- raid-top-card-task-2-deploy-evidence.clixml
+
+## Cards and zip protection
+
+Dynamic fingerprints were recorded immediately before deployment, immediately after deployment, and after Player launch. All three observations matched exactly:
+
+| Observation | Cards files | Cards bytes | active-version.json SHA-256 | FYP.zip |
+| --- | ---: | ---: | --- | --- |
+| Before | 244 | 3678520170 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | Absent |
+| After | 244 | 3678520170 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | Absent |
+| After launch | 244 | 3678520170 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | Absent |
+
+No FYP.zip was created. Its hash and metadata are inapplicable because it was absent in every observation.
+
+## Player launch and final Git verification
+
+```powershell
+$player = Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru
+Start-Sleep -Seconds 3
+$live = Get-Process -Id $player.Id -ErrorAction Stop
+```
+
+Player PID: 30640. Actual process Path: D:\FYP\FYP.exe. HasExited: false. Start UTC: 2026-10-06T05:41:03.2245027Z. The process was rechecked in Finalize at 2026-10-06T05:41:37.2401770Z and remained at the same path with HasExited=false. It remains available for human gameplay acceptance.
+
+Final HEAD and animation-branch equal the baseline. `git diff --cached --quiet` exited 0: index clean. The final tracked diff consists of exactly the 12 pre-existing .superpowers/sdd report/brief/progress paths. Each existing dirty file's SHA-256 matches its baseline (0 mismatches). All 90 root TestResults*.xml files retain their original SHA-256 and count (0 mismatches). No files were staged or committed.
+
+Removed only this round's generated Assets/AddressableAssetsData/link.xml and link.xml.meta: both were absent at baseline, absent from HEAD, and created after build start. Removal is recoverable by rerunning Unity's build; no hand-authored content was removed. After cleanup there were 0 unexpected untracked files outside .superpowers/sdd and no tracked diffs outside the pre-existing .superpowers/sdd set.
+
+Final evidence: C:\Users\Inori\Unity\FYP\.superpowers\sdd\raid-top-card-task-2-final-evidence.clixml. Baseline: raid-top-card-task-2-baseline.clixml. All new scripts and evidence are left unstaged in .superpowers/sdd.
+
+## Concerns and manual acceptance
+
+No build, deployment, hash, Cards/zip, Player launch, or Git protection concern remains. The two obsolete-property compiler warnings are recorded above and were outside this repair's scope.
+
+Step 4 manual gameplay acceptance has not been performed. The launched Player must still be used to run one unblocked and one blocked attack with a Raid character that has Body, confirming the moving proxy uses the top Raid card while Body remains in the field stack, and confirming attack/block/damage/Panel ordering. Automated Task 1 coverage does not constitute this rendered manual acceptance.

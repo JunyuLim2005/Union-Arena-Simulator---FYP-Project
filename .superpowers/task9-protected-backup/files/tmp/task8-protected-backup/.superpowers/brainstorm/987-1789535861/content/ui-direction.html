@@ -1,0 +1,55 @@
+<style>
+  .concepts{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:18px;margin-top:22px}
+  .concept{border:1px solid #334155;border-radius:14px;background:#0b1120;overflow:hidden;cursor:pointer;transition:.18s}
+  .concept:hover,.concept.selected{border-color:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.22)}
+  .concept-head{padding:14px 16px;border-bottom:1px solid #253047}
+  .concept-head h3{margin:0 0 5px}.concept-head p{margin:0;color:#94a3b8;font-size:13px}
+  .screen{aspect-ratio:16/9;background:linear-gradient(145deg,#090d16,#171d29);padding:18px;display:flex;flex-direction:column;gap:12px;color:#e5e7eb}
+  .brand{font-weight:800;letter-spacing:.08em;color:#f8fafc;font-size:18px}.red{color:#f04444}.muted{color:#7d8ba4;font-size:10px}
+  .menu{display:flex;flex:1;align-items:center}.menu-stack{width:48%;display:flex;flex-direction:column;gap:8px}.hero{flex:1;border-left:1px solid #2f394b;padding-left:16px;display:flex;align-items:flex-end;color:#62708b;font-size:10px}
+  .btn{padding:8px 12px;border:1px solid #465166;background:#172033;border-radius:5px;color:#eef2f7;font-size:11px}.btn.primary{background:#c93636;border-color:#ef5a5a}.btn.ghost{background:transparent}.btn.disabled{opacity:.45}
+  .lobby{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1}.panel{border:1px solid #303b50;background:#101827;border-radius:7px;padding:12px;display:flex;flex-direction:column;gap:8px}.field{height:24px;border:1px solid #42506a;background:#0a101c;border-radius:4px;padding:5px 7px;font-size:9px}.status{flex:1;border-left:3px solid #e54b4b;background:#171e2c;padding:8px;font-size:9px;color:#aab4c5}
+  .literal .screen{background:#000}.literal .btn,.literal .panel,.literal .field{background:#fff;color:#ef1717;border:0;border-radius:0}.literal .hero{border-color:#fff}.literal .status{background:#ef1717;color:#fff;border:0}
+  .minimal .screen{background:#111827}.minimal .hero{display:none}.minimal .menu-stack{width:100%;max-width:170px;margin:auto}.minimal .lobby{grid-template-columns:1fr}.minimal .panel:last-child{display:none}
+  @media(max-width:1000px){.concepts{grid-template-columns:1fr}}
+</style>
+
+<h2>Choose the visual direction</h2>
+<p class="subtitle">All three preserve the report's Main Menu and Host / Join structure. Click one; B is my recommendation.</p>
+
+<div class="concepts">
+  <div class="concept literal" data-choice="a" onclick="toggleSelect(this)">
+    <div class="concept-head"><h3>A. Literal sample</h3><p>Very close to the report's black, white, and red block sketch.</p></div>
+    <div class="screen">
+      <div class="brand red">UNION ARENA SIMULATOR</div>
+      <div class="menu"><div class="menu-stack"><div class="btn">PLAY</div><div class="btn">DECK BUILDER</div><div class="btn">SETTINGS</div><div class="btn">EXIT</div></div><div class="hero">Sample structure preserved</div></div>
+    </div>
+    <div class="screen">
+      <div class="brand red">NETWORK LOBBY</div><div class="lobby"><div class="panel"><div class="field">DECK SELECTION ▾</div><div class="field">IP ADDRESS</div><div class="field">PORT NUMBER</div><div class="btn">HOST</div><div class="btn">JOIN</div></div><div class="panel"><div class="status">STATUS / VALIDATION</div><div class="btn">READY</div></div></div>
+    </div>
+  </div>
+
+  <div class="concept selected" data-choice="b" onclick="toggleSelect(this)">
+    <div class="concept-head"><h3>B. Refined tactical UI</h3><p>Same hierarchy, polished into a readable dark PC interface with red accents.</p></div>
+    <div class="screen">
+      <div><div class="brand">UNION <span class="red">ARENA</span></div><div class="muted">LAN TCG SIMULATOR</div></div>
+      <div class="menu"><div class="menu-stack"><div class="btn primary">PLAY</div><div class="btn">DECK BUILDER</div><div class="btn disabled">SETTINGS · COMING SOON</div><div class="btn ghost">EXIT</div></div><div class="hero">Subtle geometric background area<br>keeps actions visually dominant</div></div>
+    </div>
+    <div class="screen">
+      <div><div class="brand">NETWORK <span class="red">LOBBY</span></div><div class="muted">CHOOSE DECK · CONNECT · READY</div></div>
+      <div class="lobby"><div class="panel"><div class="muted">LOCAL LOADOUT</div><div class="field">Eva Red ▾</div><div class="muted">CONNECTION</div><div class="field">127.0.0.1</div><div class="field">7777</div><div style="display:flex;gap:6px"><div class="btn primary" style="flex:1">HOST</div><div class="btn" style="flex:1">JOIN</div></div></div><div class="panel"><div class="muted">ROOM STATUS</div><div class="status">Deck valid<br>Waiting for connection...</div><div class="btn primary">READY</div></div></div>
+    </div>
+  </div>
+
+  <div class="concept minimal" data-choice="c" onclick="toggleSelect(this)">
+    <div class="concept-head"><h3>C. Minimal utility</h3><p>Fastest implementation: centered controls, nearly no decorative structure.</p></div>
+    <div class="screen">
+      <div class="brand">UNION ARENA</div><div class="menu"><div class="menu-stack"><div class="btn primary">PLAY</div><div class="btn">DECK BUILDER</div><div class="btn disabled">SETTINGS</div><div class="btn ghost">EXIT</div></div><div class="hero"></div></div>
+    </div>
+    <div class="screen">
+      <div class="brand">NETWORK LOBBY</div><div class="lobby"><div class="panel"><div class="field">Select deck ▾</div><div class="field">127.0.0.1</div><div class="field">7777</div><div class="btn primary">HOST</div><div class="btn">JOIN</div><div class="status">Status</div><div class="btn primary">READY</div></div><div class="panel"></div></div>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:20px"><strong>Recommendation: B.</strong> It respects your rough sample while meeting the report's clean, competitive, readable direction without adding art assets or extra dependencies.</p>

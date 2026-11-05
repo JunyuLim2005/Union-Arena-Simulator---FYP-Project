@@ -1,0 +1,252 @@
+# Review package: 794e206a..045abc57
+
+## Commits
+045abc57 build: wire shared room entry overlay
+
+## Files changed
+ Assets/Scenes/UA/UA Online Lobby.unity             |  2 ++
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    | 14 +++++++++++++
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     | 20 +++++++++++++++----
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     | 23 +++++++++++++++++++++-
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      |  2 ++
+ 5 files changed, 56 insertions(+), 5 deletions(-)
+
+## Diff
+diff --git a/Assets/Scenes/UA/UA Online Lobby.unity b/Assets/Scenes/UA/UA Online Lobby.unity
+index 790d83fb..d02d206e 100644
+--- a/Assets/Scenes/UA/UA Online Lobby.unity	
++++ b/Assets/Scenes/UA/UA Online Lobby.unity	
+@@ -542,20 +542,22 @@ MonoBehaviour:
+   leaveButton: {fileID: 1766596146}
+   roomListRoot: {fileID: 585105459}
+   rowTemplate: {fileID: 758774105}
+   emptyListText: {fileID: 2075443473}
+   statusText: {fileID: 396967059}
+   roomNameText: {fileID: 679357404}
+   regionText: {fileID: 654641785}
+   playerNamesText: {fileID: 2052721044}
+   readyStatusText: {fileID: 1393817076}
+   creatingRoomOverlay: {fileID: 1101092014}
++  creatingRoomTitleText: {fileID: 447995172}
++  creatingRoomMessageText: {fileID: 439631162}
+   creatingProgressText: {fileID: 1905482835}
+ --- !u!114 &208495410
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 208495408}
+   m_Enabled: 1
+   m_EditorHideFlags: 0
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index cd0409cd..ed2dec2c 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -1005,20 +1005,23 @@ namespace FYP.UA.EditorTests
+         }
+ 
+         [TestCase("duplicate manager", "NetworkManager")]
+         [TestCase("duplicate transport", "UnityTransport")]
+         [TestCase("missing owner reference", "lobbyUI")]
+         [TestCase("missing UI reference", "regionText")]
+         [TestCase("active template", "template")]
+         [TestCase("template in list", "template")]
+         [TestCase("missing column", "Region")]
+         [TestCase("address input", "IP")]
++        [TestCase("missing overlay title", "creatingRoomTitleText")]
++        [TestCase("wrong overlay copy", "default English copy")]
++        [TestCase("duplicate joining overlay", "one shared room-entry overlay")]
+         public void InvalidOnlineLobbyWiringFailsClosed(string fault, string reason)
+         {
+             MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
+             Assert.That(build, Is.Not.Null);
+             build.Invoke(null, null);
+             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+             GameObject[] roots = scene.GetRootGameObjects();
+             UAOnlineLobbyUI ui = roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single();
+             var state = new SerializedObject(ui);
+             GameObject template = (GameObject)state.FindProperty("rowTemplate").objectReferenceValue;
+@@ -1027,20 +1030,31 @@ namespace FYP.UA.EditorTests
+                 switch (fault)
+                 {
+                     case "duplicate manager": ui.gameObject.AddComponent<Unity.Netcode.NetworkManager>(); break;
+                     case "duplicate transport": ui.gameObject.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>(); break;
+                     case "missing owner reference": SetReference(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineBootstrapRuntimeOwner>(true)).Single(), "lobbyUI", null); break;
+                     case "missing UI reference": SetReference(ui, "regionText", null); break;
+                     case "active template": template.SetActive(true); break;
+                     case "template in list": template.transform.SetParent((Transform)state.FindProperty("roomListRoot").objectReferenceValue); break;
+                     case "missing column": UnityEngine.Object.DestroyImmediate(template.transform.Find("Region").gameObject); break;
+                     case "address input": ((InputField)state.FindProperty("playerNameInput").objectReferenceValue).name = "IP address"; break;
++                    case "missing overlay title":
++                        SetReference(ui, "creatingRoomTitleText", null);
++                        break;
++                    case "wrong overlay copy":
++                        ((TMP_Text)state.FindProperty("creatingRoomMessageText")
++                            .objectReferenceValue).text = "Connecting";
++                        break;
++                    case "duplicate joining overlay":
++                        new GameObject("Joining room overlay", typeof(RectTransform))
++                            .transform.SetParent(ui.transform, false);
++                        break;
+                 }
+                 AssertFailure("ValidateOnlineLobbyRoots", new object[] { roots }, reason);
+             }
+             finally
+             {
+                 EditorSceneManager.OpenScene(scene.path, OpenSceneMode.Single);
+             }
+         }
+ 
+         [Test]
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index aaf4338c..b9b3ae47 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -126,39 +126,51 @@ namespace FYP.UA.EditorTests
+             InputField[] inputs = roots.SelectMany(root => root.GetComponentsInChildren<InputField>(true)).ToArray();
+             Assert.That(inputs.Select(input => input.name), Is.EquivalentTo(new[] { "Player name", "Room name" }));
+             foreach (string text in roots.SelectMany(root => root.GetComponentsInChildren<Text>(true))
+                 .Select(item => item.text).Concat(roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).Select(item => item.text)))
+                 Assert.That(text, Does.Not.Match("(?i)\\b(IP|port)\\b|127\\.0\\.0\\.1|7777"));
+             var ui = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single());
+             GameObject overlay = (GameObject)ui.FindProperty(
+                 "creatingRoomOverlay")?.objectReferenceValue;
+             TMP_Text progress = (TMP_Text)ui.FindProperty(
+                 "creatingProgressText")?.objectReferenceValue;
++            TMP_Text title = (TMP_Text)ui.FindProperty(
++                "creatingRoomTitleText")?.objectReferenceValue;
++            TMP_Text message = (TMP_Text)ui.FindProperty(
++                "creatingRoomMessageText")?.objectReferenceValue;
+             Assert.That(overlay, Is.Not.Null);
+             Assert.That(overlay.activeSelf, Is.False);
+             RectTransform overlayRect = overlay.GetComponent<RectTransform>();
+             Assert.That(overlayRect.anchorMin, Is.EqualTo(Vector2.zero));
+             Assert.That(overlayRect.anchorMax, Is.EqualTo(Vector2.one));
+             Assert.That(overlayRect.offsetMin, Is.EqualTo(Vector2.zero));
+             Assert.That(overlayRect.offsetMax, Is.EqualTo(Vector2.zero));
+             Assert.That(progress, Is.Not.Null);
+             Assert.That(progress.transform.IsChildOf(overlay.transform), Is.True);
+             Assert.That(overlay.transform.parent, Is.EqualTo(ui.targetObject is Component component
+                 ? component.transform : null));
+             Assert.That(overlay.GetComponent<Image>().raycastTarget, Is.True);
+             Assert.That(overlay.transform.GetSiblingIndex(),
+                 Is.EqualTo(overlay.transform.parent.childCount - 1));
+             Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
+-            Assert.That(overlay.transform.Find("Modal/Title")
+-                ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
+-            Assert.That(overlay.transform.Find("Modal/Message")
+-                ?.GetComponent<TMP_Text>()?.text,
++            Assert.That(roots.SelectMany(root =>
++                root.GetComponentsInChildren<Transform>(true)).Count(item =>
++                    item.name == "Creating room overlay"), Is.EqualTo(1));
++            Assert.That(roots.SelectMany(root =>
++                root.GetComponentsInChildren<Transform>(true)).Count(item =>
++                    item.name == "Joining room overlay"), Is.Zero);
++            Assert.That(title, Is.Not.Null);
++            Assert.That(message, Is.Not.Null);
++            Assert.That(title.transform, Is.EqualTo(overlay.transform.Find("Modal/Title")));
++            Assert.That(message.transform, Is.EqualTo(overlay.transform.Find("Modal/Message")));
++            Assert.That(title.text, Is.EqualTo("Creating room"));
++            Assert.That(message.text,
+                 Is.EqualTo("Setting up the online session and Relay connection.\n" +
+                     "Please wait. Do not close the game."));
+             foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                 .Where(field => field.IsDefined(typeof(SerializeField), false)))
+                 Assert.That(ui.FindProperty(field.Name).objectReferenceValue, Is.Not.Null, field.Name);
+             Transform list = ((Transform)ui.FindProperty("roomListRoot").objectReferenceValue);
+             GameObject template = (GameObject)ui.FindProperty("rowTemplate").objectReferenceValue;
+             Assert.That(template.activeSelf, Is.False);
+             Assert.That(template.transform.IsChildOf(list), Is.False);
+             Assert.That(list.childCount, Is.Zero);
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 61612440..16721f65 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -638,37 +638,58 @@ namespace FYP.UA.Editor
+             NetworkManager manager = FindSingle<NetworkManager>(roots);
+             UnityTransport transport = FindSingle<UnityTransport>(roots);
+             var references = new Dictionary<string, bool>();
+             AddSerializedReferences(references, owner, "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI");
+             string[] uiFields =
+             {
+                 "browsingPanel", "inRoomPanel", "playerNameInput", "roomNameInput",
+                 "deckDropdown", "createButton", "refreshButton", "backButton", "readyButton", "leaveButton",
+                 "roomListRoot", "rowTemplate", "emptyListText", "statusText", "roomNameText",
+                 "regionText", "playerNamesText", "readyStatusText",
+-                "creatingRoomOverlay", "creatingProgressText"
++                "creatingRoomOverlay", "creatingRoomTitleText",
++                "creatingRoomMessageText", "creatingProgressText"
+             };
+             AddSerializedReferences(references, ui, uiFields);
+             references["NetworkManager.NetworkTransport"] = manager.NetworkConfig?.NetworkTransport == transport;
+             references["owner.networkManager"] = ReadObjectReference(owner, "networkManager") == manager;
+             references["owner.cardDatabase"] = ReadObjectReference(owner, "cardDatabase") == FindSingle<UACardDatabase>(roots);
+             references["owner.lobbyUI"] = ReadObjectReference(owner, "lobbyUI") == ui;
+             ValidateSerializedReferences(references, "Online lobby");
+             foreach (string field in uiFields)
+             {
+                 UnityEngine.Object value = ReadObjectReference(ui, field);
+                 GameObject target = value is Component component ? component.gameObject : value as GameObject;
+                 if (target == null || target.scene != ui.gameObject.scene)
+                     throw new InvalidOperationException("Online lobby reference must belong to its scene: " + field);
+             }
+             GameObject creatingOverlay =
+                 (GameObject)ReadObjectReference(ui, "creatingRoomOverlay");
++            Transform[] transforms = roots.SelectMany(root =>
++                root.GetComponentsInChildren<Transform>(true)).ToArray();
++            if (transforms.Count(item => item.name == "Creating room overlay") != 1 ||
++                transforms.Any(item => item.name == "Joining room overlay"))
++                throw new InvalidOperationException(
++                    "Online lobby requires one shared room-entry overlay and no Joining room overlay.");
++            TMP_Text creatingTitle =
++                (TMP_Text)ReadObjectReference(ui, "creatingRoomTitleText");
++            TMP_Text creatingMessage =
++                (TMP_Text)ReadObjectReference(ui, "creatingRoomMessageText");
++            if (creatingTitle.transform != creatingOverlay.transform.Find("Modal/Title") ||
++                creatingMessage.transform != creatingOverlay.transform.Find("Modal/Message"))
++                throw new InvalidOperationException(
++                    "Room-entry overlay title and message references must target the shared overlay.");
++            if (creatingTitle.text != "Creating room" ||
++                creatingMessage.text !=
++                    "Setting up the online session and Relay connection.\n" +
++                    "Please wait. Do not close the game.")
++                throw new InvalidOperationException(
++                    "Room-entry overlay requires the exact default English copy.");
+             if (creatingOverlay.activeSelf ||
+                 creatingOverlay.transform.parent != ui.transform ||
+                 creatingOverlay.transform.GetSiblingIndex() !=
+                     ui.transform.childCount - 1 ||
+                 creatingOverlay.GetComponent<Image>()?.raycastTarget != true ||
+                 creatingOverlay.GetComponentsInChildren<Button>(true).Length != 0)
+                 throw new InvalidOperationException(
+                     "Creating-room overlay must be inactive, topmost, raycast-blocking and non-cancelable.");
+             RectTransform creatingOverlayRect = (RectTransform)creatingOverlay.transform;
+             if (creatingOverlayRect.anchorMin != Vector2.zero ||
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index 56d4849d..292d0d84 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -182,20 +182,22 @@ namespace FYP.UA.Editor
+                 new Vector2(540f, 54f));
+             creatingTitle.alignment = TextAlignmentOptions.Center;
+             creatingTitle.color = Hex("#0F172A");
+             TMP_Text creatingMessage = CreateTmpText(modal.transform, "Message",
+                 "Setting up the online session and Relay connection.\n" +
+                 "Please wait. Do not close the game.", tmpFont, 19f,
+                 new Vector2(0f, -65f), new Vector2(550f, 95f));
+             creatingMessage.alignment = TextAlignmentOptions.Center;
+             creatingMessage.color = Hex("#475569");
+             references["creatingRoomOverlay"] = creatingOverlay.gameObject;
++            references["creatingRoomTitleText"] = creatingTitle;
++            references["creatingRoomMessageText"] = creatingMessage;
+             references["creatingProgressText"] = progress;
+             creatingOverlay.gameObject.SetActive(false);
+             creatingOverlay.transform.SetAsLastSibling();
+             waiting.gameObject.SetActive(false);
+             UAOnlineLobbyUI ui = GetOrAdd<UAOnlineLobbyUI>(canvas.gameObject);
+             foreach (var reference in references)
+                 SetSerializedReference(ui, reference.Key, reference.Value);
+             SetSerializedReference(owner, "networkManager", manager);
+             SetSerializedReference(owner, "restrictionSnapshot", restrictions);
+             SetSerializedReference(owner, "cardDatabase", database);

@@ -1,0 +1,53 @@
+# Task 1 report: EVA-1-093C field-play snapshot
+
+## Implementation
+
+- Added an actual-card PlayMode regression that plays `UA44BT/EVA-1-093C` to EnergyLine with one eligible `零号機` and four ineligible top-deck cards. It checks the field move, private five-card display, one selectable token, owner wire round-trip, choice and ordering commands, and phase advance.
+- Added malformed snapshot checks for a duplicate nonempty candidate token and an empty option-choice token.
+- Changed `ValidateEffectSession` to allow empty card-choice display tokens, reject null or oversized tokens, require nonempty option tokens, and reject duplicate nonempty tokens using ordinal comparison. Definition and display text validation remains in place.
+- The brief's `add.TokenFor("eligible")` helper is available only to EditMode tests through `EffectSessionTokenFixture`; this PlayMode test uses `add.CandidateTokens.Single()` after asserting exactly one selectable candidate.
+
+## Files
+
+- `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`
+- `Assets/Script/Network/Transport/NetworkDtoMapper.cs`
+
+## TDD and verification
+
+The regression test was written before changing production code. The filtered RED attempt ran:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.Eva093FieldPlaySnapshotRoundTripsAndResumes -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Red.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Red.log'
+```
+
+Unity never reached test execution. `Logs/Eva093-Red.log` reports `Timed-out after 60.02s, waiting for Licensing to initialize`, `Timed-out after 60.00s, waiting for channel: "LicenseClient-Inori"`, `Licensing initialization failed after 74.81s`, then a lost Licensing Client connection, unsuccessful reconnect, and `'com.unity.editor.headless' was not found.` The batch editor was stopped after the same reconnect loop seen in the baseline. `TestResults-Eva093-Red.xml` was not created. This is an environment blocker, not a witnessed test RED. No GREEN or assembly test pass is claimed.
+
+`dotnet build FYP.UA.Networking.Tests.csproj --no-restore --nologo -v:q` exited 1 before compilation: `MSB4184` while evaluating `GetPlatformSDKLocation(Windows, 7.0)` because access to `C:\Users\Inori\AppData\Local\Microsoft SDKs` was denied.
+
+`git diff --check` exited 0 with only Git's line-ending conversion warnings. Static review confirmed the JSON property names, card eligibility rule, session token API, and validator branches. No Unity editor remains running from this task.
+
+## Self-review and concerns
+
+The diff changes only the mapper and its PlayMode test. It keeps `Required` validation for option tokens, optional definition/display validation, and maximum token length. Empty tokens are omitted from uniqueness tracking so multiple display-only cards can coexist. The tests have not executed because Unity licensing prevented the RED run; fixture or compile issues may remain until the Unity environment is available. The pre-existing `TestResults-PlayMode.xml` deletion and untracked `Assets/AddressableAssetsData/link.xml` files were not staged.
+
+## Review fix and subsequent verification
+
+Review identified two weak assertions in the field-play regression. The test now checks that `TEST/ELIGIBLE` is the sole candidate with a nonempty token, checks the four exact `TEST/OTHER-*` definition IDs have empty tokens, and submits the eligible candidate's token. It also compares token, definition ID, and display text for every candidate after deserialization.
+
+The first escalated Unity rerun (`Logs/Eva093-Green.log`) reached compilation but failed with `CS0246: The type or namespace name 'Newtonsoft' could not be found` at `NetworkDtoRoundTripTests.cs(9,7)`. A plain `"Newtonsoft.Json"` entry in the asmdef's `references` list did not add the DLL to the compiler response file; `Logs/Eva093-Fix.log` reproduced that failure. The installed package contains `Library/PackageCache/com.unity.nuget.newtonsoft-json@4dfd81071c64/Runtime/Newtonsoft.Json.dll`, so the test asmdef now uses `"overrideReferences": true` and `"precompiledReferences": ["Newtonsoft.Json.dll"]`. The next Unity run compiled `FYP.UA.Networking.Tests.dll` successfully.
+
+Focused test command:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.Eva093FieldPlaySnapshotRoundTripsAndResumes -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Fix2.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Fix2.log'
+```
+
+`TestResults-Eva093-Fix2.xml`: total 1, passed 1, failed 0, skipped 0, result Passed. Log: `Test run completed. Exiting with code 0 (Ok).`
+
+Networking assembly command:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Networking.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Networking.log'
+```
+
+`TestResults-Eva093-Networking.xml`: total 405, passed 405, failed 0, skipped 0, inconclusive 0, result Passed. `git diff --check` exited 0; only line-ending warnings appeared. The generated XML files were not staged. The original RED test was blocked by licensing, so this report does not claim a witnessed TDD RED.

@@ -1,0 +1,394 @@
+# Review package: 508c0ded..3e5c6ae0
+
+## Commits
+3e5c6ae0 feat: present per-card life resolution controls
+
+## Files changed
+ .../Presentation/UAEffectSessionPresenter.cs       |  17 +++
+ Assets/Tests/EditMode/EffectSessionTests.cs        |  49 +++++++++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 116 +++++++++++++++++++++
+ 3 files changed, 182 insertions(+)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+index 3d8d8a41..e20281e3 100644
+--- a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
++++ b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+@@ -818,20 +818,24 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             candidate => string.Join("\u001f", candidate.Token ?? string.Empty,
+                 candidate.DefinitionId ?? string.Empty,
+                 candidate.DisplayText ?? string.Empty)));
+         return string.Join("\u001d", session.Id ?? string.Empty,
+             session.RuleId ?? string.Empty, session.Step.ToString(),
+             session.StepId ?? string.Empty, session.IsOptional.ToString(),
+             candidates);
+     }
+ 
+     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
++        session.RuleId == UATriggerEngine.LifeCardSidelineRuleId
++            ? "Resolve life card" :
++        session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId
++            ? "Trigger effect" :
+         session.RuleId == Eva085OptionRule
+             ? "Choose EVA-1-085 effect"
+             : "Choose an effect";
+ 
+     private static bool IsLegacy(EffectSessionSnapshot session) =>
+         string.Equals(session?.StepId, "legacy",
+             StringComparison.OrdinalIgnoreCase);
+ 
+     private static string BuildLegacyTitle(string ruleId) => ruleId switch
+     {
+@@ -842,34 +846,38 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             "Choose an active trigger target",
+         nameof(EffectSessionKind.ColorTriggerTarget) =>
+             "Choose a color trigger target",
+         nameof(EffectSessionKind.SpecialTriggerTarget) =>
+             "Choose a special trigger target",
+         _ => "Choose cards"
+     };
+ 
+     private static string BuildCardTitle(EffectSessionSnapshot session) =>
+         IsLegacy(session) ? BuildLegacyTitle(session.RuleId) :
++        session.RuleId == UATriggerEngine.LifeCardChoiceRuleId
++            ? "Choose a life card" :
+         session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
+             ? "Trigger Effect" :
+         session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
+         session.StepId == "target" ? "Choose a target" :
+         session.StepId == "discard" ? "Discard cards" :
+         session.StepId == "outside" ? "Choose cards from the top of the deck" :
+         session.StepId == "top" ? "Order cards on top of the deck" :
+         session.StepId == "add" ? "Choose a character to add to your hand" :
+         session.StepId == "bottom" ? "Order cards on the bottom of the deck" :
+         session.StepId == "Order" ? "Order" :
+         session.StepId == "Choose" ? "Choose" :
+         "Choose cards";
+ 
+     private static string BuildCardDescription(EffectSessionSnapshot session) =>
++        session.RuleId == UATriggerEngine.LifeCardChoiceRuleId
++            ? "Choose 1 card to resolve" :
+         IsLegacy(session) &&
+         session.RuleId == nameof(EffectSessionKind.HandLimit)
+             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
+         session.StepId == "discard"
+             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
+         session.StepId == "outside"
+             ? $"Choose up to {session.MaximumSelections} card(s) for the sideline" :
+         session.StepId == "top" ? "Select cards in top-to-bottom order" :
+         session.StepId == "add"
+             ? $"Choose up to {session.MaximumSelections} card(s) from the top of the deck" :
+@@ -884,20 +892,25 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         session.StepId == "top" ? "Confirm order" :
+         session.StepId == "bottom" ? "Confirm bottom order" :
+         "Confirm";
+ 
+     internal static string BuildPendingEffectStatus(
+         EffectSessionSnapshot session)
+     {
+         if (session == null || session.RuleId ==
+             nameof(EffectSessionKind.LifeDamageSelection))
+             return string.Empty;
++        if (session.RuleId == UATriggerEngine.LifeCardChoiceRuleId)
++            return "Choose a life card";
++        if (session.RuleId == UATriggerEngine.LifeCardSidelineRuleId ||
++            session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)
++            return "Resolve life card";
+         if (session.RuleId == nameof(EffectSessionKind.LifeTriggerOrder))
+             return "Choose trigger order";
+         if (session.RuleId == nameof(EffectSessionKind.RaidTriggerChoice))
+             return "Choose a raid trigger effect";
+         if (IsLegacy(session))
+             return BuildLegacyTitle(session.RuleId);
+         return session.StepId switch
+         {
+             "target" => "Target",
+             "discard" => "Discard",
+@@ -991,20 +1004,24 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         if (activate)
+             ChooseOption(token);
+         else
+             CancelOptional();
+     }
+ 
+     private static string BuildOptionDisplayText(
+         EffectSessionSnapshot session,
+         EffectSessionCandidateSnapshot candidate, int index)
+     {
++        if (session.RuleId == UATriggerEngine.LifeCardSidelineRuleId)
++            return "Confirm";
++        if (session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)
++            return "Activate trigger";
+         if (session.RuleId == Eva085OptionRule)
+         {
+             if (candidate.DefinitionId == "buff" ||
+                 candidate.DisplayText == "buff")
+             {
+                 return "Effect 1: Give another character +1000 BP until " +
+                     "end of turn.";
+             }
+             if (candidate.DefinitionId == "move" ||
+                 candidate.DisplayText == "move")
+diff --git a/Assets/Tests/EditMode/EffectSessionTests.cs b/Assets/Tests/EditMode/EffectSessionTests.cs
+index 25bf5fd2..92150ef1 100644
+--- a/Assets/Tests/EditMode/EffectSessionTests.cs
++++ b/Assets/Tests/EditMode/EffectSessionTests.cs
+@@ -357,20 +357,69 @@ namespace FYP.UA.MatchCore.Tests
+             Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                 .SceneCopyIsSentenceCase(title), Is.True, title);
+             Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                 .SceneCopyIsSentenceCase(description), Is.True, description);
+             Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                 .SceneCopyIsSentenceCase(confirm), Is.True, confirm);
+             Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
+                 .SceneCopyIsSentenceCase("Cancel"), Is.True);
+         }
+ 
++        [TestCase(UATriggerEngine.LifeCardChoiceRuleId,
++            EffectChoiceKind.Cards, false, "Choose a life card",
++            "Choose 1 card to resolve", "Choose a life card")]
++        [TestCase(UATriggerEngine.LifeCardSidelineRuleId,
++            EffectChoiceKind.Option, false, "Resolve life card", "Confirm",
++            "Resolve life card")]
++        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId,
++            EffectChoiceKind.Option, true, "Trigger effect", "Activate trigger",
++            "Resolve life card")]
++        public void PerCardLifeRulesUsePlayerFacingCopy(string ruleId,
++            EffectChoiceKind kind, bool optional, string expectedTitle,
++            string expectedAction, string expectedStatus)
++        {
++            EffectSessionSnapshot session = CreatePresentationSnapshot(
++                "life-copy", ruleId,
++                kind == EffectChoiceKind.Cards ? "card" : "confirm",
++                kind, kind == EffectChoiceKind.Cards ? 1 : 0, 1, optional,
++                new[] { kind == EffectChoiceKind.Cards ? "Life card" : "confirm" });
++            Type presenter = Type.GetType(
++                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
++
++            string title = kind == EffectChoiceKind.Cards
++                ? InvokeCopy(presenter, "BuildCardTitle", session)
++                : InvokeCopy(presenter, "BuildOptionTitle", session);
++            string action = kind == EffectChoiceKind.Cards
++                ? InvokeCopy(presenter, "BuildCardDescription", session)
++                : InvokeOptionCopy(presenter, session);
++
++            Assert.That(title, Is.EqualTo(expectedTitle));
++            Assert.That(action, Is.EqualTo(expectedAction));
++            Assert.That(InvokeCopy(presenter, "BuildPendingEffectStatus", session),
++                Is.EqualTo(expectedStatus));
++            Assert.That(session.IsOptional, Is.EqualTo(optional));
++            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
++                .SceneCopyIsSentenceCase(title), Is.True, title);
++            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
++                .SceneCopyIsSentenceCase(action), Is.True, action);
++            Assert.That(FYP.UA.Tests.EditMode.UAEnglishUiAuditTests
++                .SceneCopyIsSentenceCase(expectedStatus), Is.True, expectedStatus);
++        }
++
++        private static string InvokeOptionCopy(Type presenter,
++            EffectSessionSnapshot session)
++        {
++            return (string)presenter.GetMethod("BuildOptionDisplayText",
++                    BindingFlags.Static | BindingFlags.NonPublic)
++                .Invoke(null, new object[] { session, session.Candidates[0], 0 });
++        }
++
+         [Test]
+         public void LifeTriggerSelectionUsesTriggerEffectTitle()
+         {
+             EffectSessionSnapshot session = CreatePresentationSnapshot(
+                 "life-trigger-title",
+                 EffectSessionKind.LifeTriggerOrder.ToString(),
+                 "legacy", EffectChoiceKind.Cards, 1, 1, false,
+                 new[] { "Draw trigger" });
+             Type presenter = Type.GetType(
+                 "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 53b24f8c..91dc0485 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -3247,20 +3247,133 @@ namespace FYP.UA.Networking.Tests
+             cardView.Confirm(new[] { flexibleCandidates[0].Token });
+             presenter.CancelOptional();
+             Assert.That(commands.Select(item => item.CommandType),
+                 Is.EqualTo(new[]
+                 {
+                     MatchCommandType.ChooseCards,
+                     MatchCommandType.CancelOptionalChoice
+                 }));
+         }
+ 
++        [Test]
++        public void PerCardLifeSelectionUsesMandatoryCardPanelAndChooseCards()
++        {
++            GameObject owner = Track(new GameObject("life-card-presenter"));
++            UAInputCommandAdapter adapter =
++                owner.AddComponent<UAInputCommandAdapter>();
++            UAEffectSessionPresenter presenter =
++                owner.AddComponent<UAEffectSessionPresenter>();
++            var commands = new List<MatchCommand>();
++            var cardView = new RecordingEffectCardView();
++            var optionView = new RecordingEffectOptionView();
++            adapter.Configure(commands.Add, 0);
++            SetField(presenter, "inputAdapter", adapter);
++            SetField(presenter, "cardSelectionView", cardView);
++            SetField(presenter, "optionSelectionView", optionView);
++            EffectSessionSnapshot session = CreateCardSession(
++                "life-card-choice", EffectSessionKind.Generic, "card",
++                EffectChoiceKind.Cards, false,
++                new EffectSessionCandidateSnapshot("life-a", "DEF/A", "Life card"),
++                new EffectSessionCandidateSnapshot("life-b", "DEF/B", "Life card"));
++            SetAutoProperty(session, "RuleId", UATriggerEngine.LifeCardChoiceRuleId);
++
++            presenter.ApplySnapshot(session, new PlayerId(0));
++
++            Assert.That(cardView.IsOpen, Is.True);
++            Assert.That(optionView.IsOpen, Is.False);
++            Assert.That(cardView.Request.Title, Is.EqualTo("Choose a life card"));
++            Assert.That(cardView.Request.Description,
++                Is.EqualTo("Choose 1 card to resolve"));
++            Assert.That(cardView.Request.MinimumSelections, Is.EqualTo(1));
++            Assert.That(cardView.Request.MaximumSelections, Is.EqualTo(1));
++            Assert.That(cardView.Request.AllowCancel, Is.False);
++            Assert.That(cardView.Request.ShowSelectionOrder, Is.False);
++            cardView.Cancel();
++            Assert.That(commands, Is.Empty);
++            cardView.Confirm(new[] { "life-b" });
++
++            Assert.That(commands, Has.Count.EqualTo(1));
++            Assert.That(commands[0], Is.TypeOf<ChooseCardsCommand>());
++            Assert.That(((ChooseCardsCommand)commands[0]).EffectSessionId,
++                Is.EqualTo(session.Id));
++            Assert.That(((ChooseCardsCommand)commands[0]).CandidateTokens,
++                Is.EqualTo(new[] { "life-b" }));
++            Assert.That(commands.OfType<OrderLifeTriggersCommand>(), Is.Empty);
++        }
++
++        [TestCase(UATriggerEngine.LifeCardSidelineRuleId, false, false,
++            "Resolve life card", "Confirm")]
++        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, false,
++            "Trigger effect", "Activate trigger")]
++        [TestCase(UATriggerEngine.LifeTriggerActivationRuleId, true, true,
++            "Trigger effect", "Activate trigger")]
++        public void PerCardLifeConfirmationUsesOptionPanelAndExpectedCommand(
++            string ruleId, bool optional, bool cancel, string title, string action)
++        {
++            GameObject owner = Track(new GameObject("life-confirm-presenter"));
++            UAInputCommandAdapter adapter =
++                owner.AddComponent<UAInputCommandAdapter>();
++            UAEffectSessionPresenter presenter =
++                owner.AddComponent<UAEffectSessionPresenter>();
++            var commands = new List<MatchCommand>();
++            var cardView = new RecordingEffectCardView();
++            var optionView = new RecordingEffectOptionView();
++            adapter.Configure(commands.Add, 0);
++            SetField(presenter, "inputAdapter", adapter);
++            SetField(presenter, "cardSelectionView", cardView);
++            SetField(presenter, "optionSelectionView", optionView);
++            string token = optional ? "opaque-activate" : "opaque-confirm";
++            EffectSessionSnapshot session = CreateCardSession(
++                "life-confirm", EffectSessionKind.Generic, "confirm",
++                EffectChoiceKind.Option, optional,
++                new EffectSessionCandidateSnapshot(token, string.Empty,
++                    optional ? "activate" : "confirm"));
++            SetAutoProperty(session, "RuleId", ruleId);
++            SetAutoProperty(session, "MinimumSelections", 0);
++
++            presenter.ApplySnapshot(session, new PlayerId(0));
++
++            Assert.That(optionView.IsOpen, Is.True);
++            Assert.That(cardView.IsOpen, Is.False);
++            Assert.That(optionView.Request.Title, Is.EqualTo(title));
++            Assert.That(optionView.Request.Options, Has.Count.EqualTo(1));
++            Assert.That(optionView.Request.Options[0].Text, Is.EqualTo(action));
++            Assert.That(optionView.Request.AllowCancel, Is.EqualTo(optional));
++            if (!optional)
++            {
++                optionView.Cancel();
++                Assert.That(commands, Is.Empty);
++            }
++            if (cancel)
++                optionView.Cancel();
++            else
++                optionView.Choose(token);
++
++            Assert.That(commands, Has.Count.EqualTo(1));
++            if (cancel)
++            {
++                Assert.That(commands[0], Is.TypeOf<CancelOptionalChoiceCommand>());
++                Assert.That(((CancelOptionalChoiceCommand)commands[0]).EffectSessionId,
++                    Is.EqualTo(session.Id));
++            }
++            else
++            {
++                Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
++                Assert.That(((ChooseOptionCommand)commands[0]).EffectSessionId,
++                    Is.EqualTo(session.Id));
++                Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
++                    Is.EqualTo(token));
++            }
++            Assert.That(commands.OfType<OrderLifeTriggersCommand>(), Is.Empty);
++            Assert.That(optionView.InteractionEnabled, Is.False);
++        }
++
+         [Test]
+         public void LifeTriggerOrderAllowsSelectingARevealedTrigger()
+         {
+             GameObject owner = Track(new GameObject("trigger-presenter"));
+             UAInputCommandAdapter adapter =
+                 owner.AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter presenter =
+                 owner.AddComponent<UAEffectSessionPresenter>();
+             var commands = new List<MatchCommand>();
+             var cardView = new RecordingEffectCardView();
+@@ -6620,47 +6733,50 @@ namespace FYP.UA.Networking.Tests
+             {
+                 CloseCount++;
+                 IsOpen = false;
+             }
+         }
+ 
+         private sealed class RecordingEffectOptionView :
+             IUAEffectOptionSelectionView
+         {
+             private Action<string> choose;
++            private Action cancel;
+ 
+             public UAEffectOptionSelectionRequest Request { get; private set; }
+             public bool InteractionEnabled { get; private set; } = true;
+             public int CloseCount { get; private set; }
+             public int OpenCount { get; private set; }
+             public Action<string> ChooseCallback => choose;
+             public bool IsOpen { get; private set; }
+ 
+             public void Open(UAEffectOptionSelectionRequest request,
+                 Action<string> onSelected, Action onCancel)
+             {
+                 OpenCount++;
+                 IsOpen = true;
+                 Request = request;
+                 choose = onSelected;
++                cancel = onCancel;
+             }
+ 
+             public void SetInteractionEnabled(bool enabled) =>
+                 InteractionEnabled = enabled;
+ 
+             public void Close()
+             {
+                 CloseCount++;
+                 IsOpen = false;
+             }
+ 
+             public void Choose(string token) => choose?.Invoke(token);
++            public void Cancel() => cancel?.Invoke();
+         }
+ 
+         private sealed class RejectionBindingTransport : IUALanTransport
+         {
+             public ulong ServerClientId => 0;
+             public bool IsHost => false;
+             public bool IsClient { get; private set; }
+             public List<byte[]> Commands { get; } = new();
+             public event Action<ulong> ClientConnected;
+             public event Action<ulong> ClientDisconnected;

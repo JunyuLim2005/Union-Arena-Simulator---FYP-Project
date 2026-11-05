@@ -1,0 +1,160 @@
+### Task 1：让战斗代理优先使用 Raid 顶层卡面
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Test: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: `UACombatAnimationController.Prepare(IEnumerable<UACombatAnimationCue>, Func<string, GameObject>)` 与 Presenter 生成的直接子级 `Front/Image/Back/CardBack`。
+- Produces: `ResolveSourceGraphic(GameObject visual) : Graphic`，供 `CreateProxy` 选择顶层卡面并保留旧 fallback。
+
+- [ ] **Step 1：添加 Raid Attack/Block 的失败测试**
+
+在 `UACombatAnimationTests` 添加参数化测试。测试视觉必须先创建 `RaidLayers/body`，再创建根卡直接子级 `Front`，并给两者不同 Sprite，以重现旧深度遍历先取 Body 的问题：
+
+```csharp
+[TestCase(UACombatAnimationCueType.Attack)]
+[TestCase(UACombatAnimationCueType.Block)]
+public void RaidCombatProxyUsesTopCardFace(
+    UACombatAnimationCueType cueType)
+{
+    GameObject canvas = new GameObject("raid-proxy-canvas",
+        typeof(RectTransform), typeof(Canvas));
+    GameObject owner = new GameObject("raid-proxy-controller",
+        typeof(RectTransform));
+    GameObject attacker = new GameObject("raid-attacker",
+        typeof(RectTransform));
+    GameObject blocker = new GameObject("blocker",
+        typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+    Texture2D texture = new Texture2D(4, 2);
+    Sprite bodySprite = Sprite.Create(texture,
+        new Rect(0, 0, 2, 2), Vector2.zero);
+    Sprite raidSprite = Sprite.Create(texture,
+        new Rect(2, 0, 2, 2), Vector2.zero);
+    try
+    {
+        owner.transform.SetParent(canvas.transform, false);
+        attacker.transform.SetParent(canvas.transform, false);
+        blocker.transform.SetParent(canvas.transform, false);
+        Transform layers = new GameObject("RaidLayers",
+            typeof(RectTransform)).transform;
+        layers.SetParent(attacker.transform, false);
+        Image body = new GameObject("body", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+        body.transform.SetParent(layers, false);
+        body.sprite = bodySprite;
+        Image front = new GameObject("Front", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+        front.transform.SetParent(attacker.transform, false);
+        front.sprite = raidSprite;
+        blocker.GetComponent<Image>().sprite = bodySprite;
+
+        var controller = owner.AddComponent<UACombatAnimationController>();
+        string[] keys = cueType == UACombatAnimationCueType.Block
+            ? new[] { "instance:raid", "instance:blocker" }
+            : new[] { "instance:raid" };
+        var cue = new UACombatAnimationCue(cueType,
+            new PlayerId(0), new PlayerId(1), keys);
+        UACombatPreparedSequence prepared = controller.Prepare(
+            new[] { cue }, key => key == "instance:raid"
+                ? attacker : blocker);
+
+        Image proxy = prepared.Cues.Single().Proxies
+            .Single(item => item.Key == "instance:raid").Image;
+        Assert.That(proxy.sprite, Is.SameAs(raidSprite));
+        Assert.That(proxy.sprite, Is.Not.SameAs(bodySprite));
+    }
+    finally
+    {
+        Object.DestroyImmediate(owner);
+        Object.DestroyImmediate(canvas);
+        Object.DestroyImmediate(bodySprite);
+        Object.DestroyImmediate(raidSprite);
+        Object.DestroyImmediate(texture);
+    }
+}
+```
+
+- [ ] **Step 2：运行聚焦测试并确认有效 RED**
+
+以 Unity 6000.3.9f1 batchmode 运行：
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+  -batchmode -nographics -projectPath (Resolve-Path '.').Path `
+  -runTests -testPlatform PlayMode `
+  -assemblyNames FYP.UA.Networking.Tests `
+  -testFilter 'FYP.UA.Networking.Tests.UACombatAnimationTests.RaidCombatProxyUsesTopCardFace' `
+  -testResults 'Logs\RaidTopCard-Red.xml' `
+  -logFile 'Logs\RaidTopCard-Red.log'
+```
+
+Expected: 两个 case 都失败；实际 Sprite 为 `bodySprite` 而不是 `raidSprite`。若因 Unity Licensing Client 无法读取用户配置而失败，使用 Windows PowerShell `-NoProfile -ExecutionPolicy Bypass` 在沙箱外重跑；许可证错误不算 RED。
+
+- [ ] **Step 3：实现最小根卡面优先选择**
+
+在 `UACombatAnimationController` 新增：
+
+```csharp
+private static Graphic ResolveSourceGraphic(GameObject visual)
+{
+    foreach (string name in new[] { "Front", "Image", "Back", "CardBack" })
+    {
+        Transform face = visual.transform.Find(name);
+        Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
+        if (graphic != null && graphic.gameObject.activeInHierarchy)
+            return graphic;
+    }
+
+    return visual.GetComponentsInChildren<Graphic>(true)
+        .Where(graphic => graphic != null &&
+            graphic.gameObject.activeInHierarchy)
+        .OrderByDescending(graphic =>
+            graphic is Image image && image.sprite != null)
+        .FirstOrDefault();
+}
+```
+
+将 `CreateProxy` 当前的后代 Graphic 查询替换为：
+
+```csharp
+Graphic sourceGraphic = ResolveSourceGraphic(visual);
+```
+
+不得修改 cue、Raid Snapshot、动画时长或 PlayAttack/PlayBlock coroutine。
+
+- [ ] **Step 4：运行聚焦 GREEN 与现有代理 fallback 测试**
+
+运行新增两个 case，以及 `PreparedAttackCreatesThenRemovesVisualProxy`、`MissingAttackVisualStillShowsFallbackAnimation`、Draw 卡背相关测试。
+
+Expected: 新增 Raid Attack/Block 测试均通过；普通根 Image 和缺失视觉 fallback 仍通过。
+
+- [ ] **Step 5：运行完整 Networking PlayMode 回归**
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' `
+  -NoProfile -ExecutionPolicy Bypass `
+  -File '.\Tools\RunUnityTests.ps1' `
+  -Platform PlayMode `
+  -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 当前 505 项加两个参数化 case，共 507/507 passed，0 failed。复制本轮 XML 到 ignored 证据目录后，将根 `TestResults-PlayMode.xml` 恢复到 HEAD。
+
+- [ ] **Step 6：验证 MatchCore 并提交**
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+git diff --check -- `
+  'Assets/Script/Network/Presentation/UACombatAnimationController.cs' `
+  'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
+git add -- `
+  'Assets/Script/Network/Presentation/UACombatAnimationController.cs' `
+  'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
+git commit -m "fix: animate raid attacks with top card"
+```
+
+Expected: MatchCore 0 warnings/0 errors；提交只包含上述两个文件。
+

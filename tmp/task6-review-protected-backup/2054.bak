@@ -1,0 +1,48 @@
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-5'
+function Require([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
+$expected = @('Card Content Download Bootstrap UI Link','UA Main Menu','UA Settings','UA Network Bootstrap','UA Online Lobby','UA Battle Zone','UA Deck Builder Scene') | ForEach-Object { 'Assets/Scenes/UA/' + $_ + '.unity' }
+$settings = [IO.File]::ReadAllText((Join-Path $projectPath 'ProjectSettings/EditorBuildSettings.asset'))
+$scenes = @([regex]::Matches($settings, '(?m)^  - enabled: (\d+)\r?\n    path: (.+)\r?$') | ForEach-Object { [pscustomobject]@{Enabled=$_.Groups[1].Value; Path=$_.Groups[2].Value.Trim()} })
+Require ($scenes.Count -eq 7) 'Expected exactly seven build scenes'
+for ($i=0; $i -lt 7; $i++) { Require ($scenes[$i].Enabled -eq '1' -and $scenes[$i].Path -ceq $expected[$i]) ('Build scene mismatch at index ' + $i) }
+$raw = [IO.File]::ReadAllText((Join-Path $projectPath 'Assets/Scenes/UA/UA Settings.unity')).Replace("`r`n","`n")
+$docs = @{}
+foreach ($match in [regex]::Matches($raw, '(?ms)^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- !u!|\z)')) { $docs[$match.Groups[2].Value] = [pscustomobject]@{Type=$match.Groups[1].Value; Body=$match.Groups[3].Value} }
+$controller = @($docs.Values | Where-Object { $_.Body -match 'm_EditorClassIdentifier: FYP.UA.Presentation::FYP.UA.Presentation.UASettingsUI' })
+Require ($controller.Count -eq 1) 'Expected one Settings controller'
+$fields = @('bgmSlider','bgmValueText','sfxSlider','sfxValueText','testSfxButton','displayModeDropdown','resolutionDropdown','backButton','applyButton','errorText','confirmationOverlay','countdownText','keepButton','revertButton','battleMusic','testSfx','bgmSource','sfxSource')
+$references = @()
+foreach ($field in $fields) {
+ $match = [regex]::Match($controller[0].Body, '(?m)^  ' + $field + ': \{fileID: (-?\d+)([^}]*)\}')
+ Require ($match.Success -and $match.Groups[1].Value -ne '0') ('Missing reference: ' + $field)
+ $id = $match.Groups[1].Value
+ $external = $match.Groups[2].Value
+ if ($field -notin @('battleMusic','testSfx')) { Require ($docs.ContainsKey($id)) ('Dangling local reference: ' + $field) }
+ $references += [pscustomobject]@{Field=$field; FileId=$id; External=$external}
+}
+function Ref([string]$Field) { return ($references | Where-Object Field -eq $Field).FileId }
+$overlayId = Ref 'confirmationOverlay'
+Require ($docs[$overlayId].Type -eq '1' -and $docs[$overlayId].Body -match '(?m)^  m_Name: Display confirmation overlay$' -and $docs[$overlayId].Body -match '(?m)^  m_IsActive: 0$') 'Confirmation overlay must be present and inactive'
+$overlayComponents = @($docs.GetEnumerator() | Where-Object { $_.Value.Body -match ('m_GameObject: \{fileID: ' + $overlayId + '\}') })
+$transform = @($overlayComponents | Where-Object {$_.Value.Type -eq '224'})
+Require ($transform.Count -eq 1) 'Overlay requires one RectTransform'
+$parentId = [regex]::Match($transform[0].Value.Body, 'm_Father: \{fileID: (-?\d+)\}').Groups[1].Value
+$children = [regex]::Match($docs[$parentId].Body, '(?ms)^  m_Children:\n(.*?)^  m_Father:').Groups[1].Value
+$childIds = @([regex]::Matches($children, 'fileID: (-?\d+)') | ForEach-Object {$_.Groups[1].Value})
+Require ($childIds[-1] -eq $transform[0].Key) 'Overlay must be topmost Canvas child'
+Require (@($overlayComponents | Where-Object {$_.Value.Body -match '(?m)^  m_RaycastTarget: 1$'}).Count -eq 1) 'Overlay must block raycasts'
+$musicGuid = '0bf84b32e1e76aa459c624701436eb39'
+$sfxGuid = 'ccccd8d818cbddc438bce53bbb3c7dfb'
+foreach ($audio in @(@('battleMusic','bgmSource',$musicGuid,'Assets/Audio/UA/Battle/Slow Stride Loop.ogg','1'),@('testSfx','sfxSource',$sfxGuid,'Assets/Audio/UA/SFX/draw.wav','0'))) {
+ Require (([IO.File]::ReadAllText((Join-Path $projectPath ($audio[3] + '.meta')))) -match ('guid: ' + $audio[2])) 'Audio GUID must resolve to intended clip'
+ Require (Test-Path -LiteralPath (Join-Path $projectPath $audio[3]) -PathType Leaf) 'Audio clip missing'
+ Require (($references | Where-Object Field -eq $audio[0]).External -match $audio[2]) 'Controller clip reference mismatch'
+ $source = $docs[(Ref $audio[1])]
+ Require ($source.Type -eq '82' -and $source.Body -match ('m_Resource: \{fileID: 8300000, guid: ' + $audio[2]) -and $source.Body -match ('(?m)^  Loop: ' + $audio[4] + '$')) 'AudioSource clip/loop mismatch'
+ Require ($source.Body -match '(?ms)panLevelCustomCurve:.*?value: 0\n') 'AudioSource must be 2D'
+}
+Require ($docs[(Ref 'applyButton')].Body -match '(?m)^  m_Interactable: 0$') 'Apply should start disabled'
+[pscustomobject]@{EnabledSceneCount=$scenes.Count; Scenes=$scenes; SettingsBuildIndex=2; SerializedReferences=$references; OverlayInactive=$true; OverlayTopmost=$true; OverlayBlocksRaycasts=$true; AudioClipAndSourceReferencesValid=$true; ApplyInitiallyDisabled=$true; SceneDocuments=$docs.Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $taskRoot 'generated-asset-inspection.json')
+'Seven enabled scenes in exact order; Settings index 2; all 18 references resolve; confirmation inactive/topmost/raycast-blocking; intended audio clips and 2D sources present; Apply disabled.'

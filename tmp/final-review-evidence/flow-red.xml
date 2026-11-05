@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.605128">
+  <test-suite type="TestSuite" id="2171" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1061" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.605128" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2163" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.581313" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20264" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2164" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.566055" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2165" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.551982" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2166" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.536874" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2167" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.523833" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2120" name="UATutorialFullFlowTests" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.512859" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2121" name="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" methodname="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="385906184" result="Failed" start-time="2026-11-04 07:35:51Z" end-time="2026-11-04 07:35:54Z" duration="2.494829" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 9 but was 14. Strings differ at index 0.
+  Expected: "FrontLine"
+  But was:  "ContinueButton"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialFullFlowTests+<BeginAndPlayFirstEnergy>d__15.MoveNext () [0x00079] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:228
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

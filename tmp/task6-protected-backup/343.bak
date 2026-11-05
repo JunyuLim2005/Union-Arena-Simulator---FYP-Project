@@ -1,0 +1,139 @@
+# Review package: a45a93af..7bf213c1
+
+## Commits
+7bf213c1 fix: validate selected phase command coverage
+
+## Files changed
+ .../Script/Editor/Tests/UANetworkBuildVerifierTests.cs   | 16 ++++++++++------
+ Assets/Script/Editor/UANetworkBuildVerifier.cs           | 10 +++++-----
+ 2 files changed, 15 insertions(+), 11 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index 41035fa2..6f8ec971 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -495,28 +495,30 @@ namespace FYP.UA.EditorTests
+             AssertFailure("ValidateReconnectPersistence",
+                 new object[] { typeof(ForbiddenPersistedReconnectToken) },
+                 "reconnectToken");
+             AssertPass("ValidateReconnectPersistence",
+                 new object[] { typeof(SafeReconnectPersistence) });
+         }
+ 
+         [Test]
+         public void MissingCommandOrDiscriminatorFailsClosed()
+         {
+-            string[] commands = Enumerable.Range(1, 22)
++            string[] commands = Enumerable.Range(1, 23)
+                 .Select(index => "Command" + index).ToArray();
+-            string[] missing = commands.Take(21).ToArray();
++            string[] missing = commands.Take(22).ToArray();
+ 
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { commands, missing }, "Command22");
++                new object[] { commands, missing }, "Command23");
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { missing, commands }, "Command22");
++                new object[] { missing, commands }, "Command23");
++            AssertFailure("ValidateCommandCoverage",
++                new object[] { missing, missing }, "23 entries");
+             AssertPass("ValidateCommandCoverage",
+                 new object[] { commands, commands });
+         }
+ 
+         [Test]
+         public void WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed()
+         {
+             string[] requiredTests =
+             {
+                 "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+@@ -604,23 +606,25 @@ namespace FYP.UA.EditorTests
+                 FYP.UA.MatchCore.CardSnapshot)));
+         }
+ 
+         [Test]
+         public void ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand()
+         {
+             MethodInfo method = VerifierMethod(
+                 "ValidateExecutedCommandRoundTripEvidence");
+ 
+             AssertFailure("ValidateExecutedCommandRoundTripEvidence",
+-                new object[] { 22, 21, 21 }, "executed");
++                new object[] { 23, 22, 22 }, "executed");
++            AssertFailure("ValidateExecutedCommandRoundTripEvidence",
++                new object[] { 22, 22, 22 }, "23 concrete commands");
+             Assert.DoesNotThrow(() => method.Invoke(null,
+-                new object[] { 22, 22, 22 }));
++                new object[] { 23, 23, 23 }));
+         }
+ 
+         [Test]
+         public void BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout()
+         {
+             Assert.DoesNotThrow(() =>
+                 VerifierMethod("ValidateBattleScene").Invoke(null, null));
+         }
+ 
+         [TestCase("missing panel", "collapsible")]
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 4215e10d..3a5528e2 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -369,26 +369,26 @@ namespace FYP.UA.Editor
+         internal static void ValidateCommandCoverage(
+             IEnumerable<string> commandTypes,
+             IEnumerable<string> discriminators)
+         {
+             string[] commands = NormalizeNames(commandTypes);
+             string[] wire = NormalizeNames(discriminators);
+             string[] missingDiscriminators = commands.Except(wire,
+                 StringComparer.Ordinal).ToArray();
+             string[] missingCommands = wire.Except(commands,
+                 StringComparer.Ordinal).ToArray();
+-            if (commands.Length != 22 || wire.Length != 22 ||
++            if (commands.Length != 23 || wire.Length != 23 ||
+                 missingDiscriminators.Length != 0 ||
+                 missingCommands.Length != 0)
+                 throw new InvalidOperationException(
+                     "MatchCommand/DTO discriminator coverage must be exact " +
+-                    "and contain 22 entries. Missing discriminator: " +
++                    "and contain 23 entries. Missing discriminator: " +
+                     string.Join(", ", missingDiscriminators) +
+                     "; missing command: " +
+                     string.Join(", ", missingCommands) + ".");
+         }
+ 
+         internal static void ValidateProtocolContract(int roomVersion,
+             int reconnectVersion, int maximumPayloadBytes,
+             IEnumerable<string> discoveredTestNames)
+         {
+             if (roomVersion != 1)
+@@ -434,24 +434,24 @@ namespace FYP.UA.Editor
+                         StringComparison.Ordinal) ||
+                         type == typeof(PlayerSnapshotEvent) ||
+                         type == typeof(MatchEvent)))
+                 .Distinct().ToArray();
+         }
+ 
+         internal static void ValidateExecutedCommandRoundTripEvidence(
+             int concreteCommandCount, int discoveredCases,
+             int executedPassedCases)
+         {
+-            if (concreteCommandCount != 22 || discoveredCases != 22 ||
+-                executedPassedCases != 22)
++            if (concreteCommandCount != 23 || discoveredCases != 23 ||
++                executedPassedCases != 23)
+                 throw new InvalidOperationException(
+-                    "Every one of the 22 concrete commands must have an " +
++                    "Every one of the 23 concrete commands must have an " +
+                     "executed, passed full-field mapper round-trip case.");
+         }
+ 
+         private static void ValidateProjectPackages(string projectRoot)
+         {
+             JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "manifest.json")));
+             JObject packageLock = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "packages-lock.json")));
+             ValidatePackageVersions(

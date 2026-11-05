@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.073501">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="539" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.073501" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1041" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.035941" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="21684" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1042" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.034265" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1043" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.033082" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1044" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.031939" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1017" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.029655" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1021" name="WrongBuildSceneOrderFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongBuildSceneOrderFailsClosed" methodname="WrongBuildSceneOrderFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1992215732" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.014893" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1348" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.022045" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="21684" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1349" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.019283" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1350" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.017031" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1351" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.014905" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1352" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.012591" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1092" name="CardContentBootstrapSceneBuilderTests" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.004913" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1093" name="SharedBuildSceneOrderMatchesIndependentExpectedContract" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests.SharedBuildSceneOrderMatchesIndependentExpectedContract" methodname="SharedBuildSceneOrderMatchesIndependentExpectedContract" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" seed="1864196" result="Passed" start-time="2026-08-26 02:24:38Z" end-time="2026-08-26 02:24:38Z" duration="0.003575" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -945,7 +945,7 @@ namespace FYP.UA.Editor
                     throw new InvalidOperationException("Tutorial requires four distinct raycast blocker Images with Buttons.");
                 raycastGraphics.Add(blocker.GetComponent<Image>());
             }
-            if (ui.transform.childCount != 6 || ReadObjectReference(ui, "spotlight") != spotlight || coach.parent != ui.transform || coach.name != "Coach card" ||
+            if (ui.transform.childCount != 7 || ReadObjectReference(ui, "spotlight") != spotlight || coach.parent != ui.transform || coach.name != "Coach card" ||
                 border.parent != ui.transform || border.name != "Focus border" ||
                 border.GetComponent<Image>() == null || border.gameObject.activeSelf ||
                 border.GetComponentsInChildren<Graphic>(true).Any(graphic => graphic.raycastTarget) ||
@@ -984,7 +984,7 @@ namespace FYP.UA.Editor
                     ((TMP_Text)ReadObjectReference(ui, field)).raycastTarget)
                     throw new InvalidOperationException("Tutorial text must belong to coach without intercepting input: " + field);
             var initial = new UATutorialDirector().View;
-            RequireTutorialText(ui, "progress", "Tutorial 1 / 8");
+            RequireTutorialText(ui, "progress", "Card basics 1 / 5");
             RequireTutorialText(ui, "title", initial.Title);
             RequireTutorialText(ui, "body", initial.Body);
             RequireTutorialText(ui, "hint", initial.Hint);

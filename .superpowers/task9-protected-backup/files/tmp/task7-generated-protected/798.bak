@@ -1,0 +1,324 @@
+# Review package: 36d6dcc8..8d366ef3
+
+## Commits
+8d366ef3 test: cover refreshed viewer dismissal lifecycle
+21b0c34f fix: keep shared viewers dismissible
+d624f70d fix: draw mulligan replacements before shuffle
+
+## Files changed
+ Assets/Script/Battle/UA/UACardSelectionModalUI.cs  |  4 +-
+ .../Network/Domain/Engine/MatchSetupEngine.cs      | 10 +++-
+ Assets/Tests/EditMode/MatchSetupTests.cs           | 21 +++++++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 68 +++++++++++++++++++++-
+ 4 files changed, 97 insertions(+), 6 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+index 7d8386ca..fffbbfa8 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+@@ -420,22 +420,22 @@ public class UACardSelectionModalUI : MonoBehaviour
+         if (authoritativeRequest == null)
+             return;
+         if (confirmButton != null)
+         {
+             confirmButton.interactable = enabled &&
+                 selectedOptions.Count >=
+                     authoritativeRequest.MinimumSelections;
+         }
+         if (cancelButton != null)
+         {
+-            cancelButton.interactable = enabled &&
+-                authoritativeRequest.AllowCancel;
++            cancelButton.interactable = CurrentViewerKey != null ||
++                enabled && authoritativeRequest.AllowCancel;
+         }
+         foreach (UACardSelectionOptionUI option in optionUIs)
+         {
+             Button optionButton = option == null
+                 ? null
+                 : option.GetComponent<Button>();
+             if (optionButton != null)
+                 optionButton.interactable = enabled &&
+                     !string.IsNullOrWhiteSpace(option.AuthoritativeToken);
+         }
+diff --git a/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs b/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
+index a707eaed..06dc8031 100644
+--- a/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
+@@ -147,29 +147,33 @@ namespace FYP.UA.MatchCore
+                     definition,
+                     player.Id,
+                     CardZone.Deck));
+             }
+         }
+ 
+         private static void ReturnHandAndRedraw(
+             MatchState state,
+             PlayerMatchState player)
+         {
+-            foreach (CardState card in player.Hand)
++            var rejected = new List<CardState>(player.Hand);
++            player.Hand.Clear();
++
++            DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
++
++            foreach (CardState card in rejected)
+             {
+                 card.Zone = CardZone.Deck;
++                card.Slot = -1;
+                 player.Deck.Add(card);
+             }
+ 
+-            player.Hand.Clear();
+             Shuffle(state, player.Deck);
+-            DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
+         }
+ 
+         private static void Shuffle(MatchState state, IList<CardState> cards)
+         {
+             for (int index = cards.Count - 1; index > 0; index--)
+             {
+                 int swapIndex = state.NextRandom(index + 1);
+                 CardState temporary = cards[index];
+                 cards[index] = cards[swapIndex];
+                 cards[swapIndex] = temporary;
+diff --git a/Assets/Tests/EditMode/MatchSetupTests.cs b/Assets/Tests/EditMode/MatchSetupTests.cs
+index 5dde223a..1d2b35e9 100644
+--- a/Assets/Tests/EditMode/MatchSetupTests.cs
++++ b/Assets/Tests/EditMode/MatchSetupTests.cs
+@@ -120,20 +120,41 @@ namespace FYP.UA.MatchCore.Tests
+                 Is.Not.EqualTo(originalHand));
+             Assert.That(
+                 state.Player(0).Deck
+                     .Concat(state.Player(0).Hand)
+                     .Select(card => card.InstanceId)
+                     .Distinct()
+                     .Count(),
+                 Is.EqualTo(50));
+         }
+ 
++        [Test]
++        public void RedrawDrawsReplacementBeforeReturningRejectedHand()
++        {
++            MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
++            string[] rejected = state.Player(0).Hand
++                .Select(card => card.InstanceId)
++                .ToArray();
++
++            Assert.That(MatchSetupEngine.DecideMulligan(
++                state, new PlayerId(0), true).Accepted, Is.True);
++
++            string[] replacement = state.Player(0).Hand
++                .Select(card => card.InstanceId)
++                .ToArray();
++            Assert.That(replacement.Intersect(rejected), Is.Empty,
++                "Rejected cards cannot be drawn back into the replacement hand.");
++            Assert.That(state.Player(0).Deck.Select(card => card.InstanceId),
++                Is.SupersetOf(rejected),
++                "Every rejected card returns to the deck after replacements are drawn.");
++        }
++
+         [Test]
+         public void RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand()
+         {
+             MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
+             string[] clientHand = state.Player(1).Hand
+                 .Select(card => card.InstanceId)
+                 .ToArray();
+             int clientDeckCount = state.Player(1).Deck.Count;
+ 
+             Assert.That(
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 13d063d7..6b79a6f1 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -4092,20 +4092,22 @@ namespace FYP.UA.Networking.Tests
+             SetField(modal, "selectedCountText", TmpChild(root, "Count"));
+             SetField(modal, "cardGridContent", Child(root, "Cards"));
+             Button cancel = ButtonChild(root, "Cancel");
+             Button confirm = ButtonChild(root, "Confirm");
+             SetField(modal, "cancelButton", cancel);
+             SetField(modal, "confirmButton", confirm);
+             SetField(modal, "confirmButtonText", TmpChild(confirm.gameObject,
+                 "ConfirmText"));
+             SetField(modal, "cancelButtonText", TmpChild(cancel.gameObject,
+                 "CancelText"));
++            modalType.GetMethod("Awake", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
+             GameObject optionObject = Track(new GameObject("OptionPrefab",
+                 typeof(RectTransform), typeof(Image), typeof(Button)));
+             Component optionPrefab = optionObject.AddComponent(optionType);
+             SetField(optionPrefab, "cardImage",
+                 optionObject.GetComponent<Image>());
+             SetField(optionPrefab, "button",
+                 optionObject.GetComponent<Button>());
+             Sprite sleeve = AssetDatabase.LoadAssetAtPath<Sprite>(
+                 "Assets/Resources/UA-Cards/sleeve/" +
+                 "Screenshot 2026-06-08 155226.png");
+@@ -4113,37 +4115,45 @@ namespace FYP.UA.Networking.Tests
+             SetField(optionPrefab, "unresolvedCardBack", sleeve);
+             SetField(modal, "optionPrefab", optionPrefab);
+             Component adapter = root.AddComponent(adapterType);
+             SetField(adapter, "modalUI", modal);
+             var view = (IUAEffectCardSelectionView)adapter;
+ 
+             modalType.GetMethod("OpenDefinitionViewer").Invoke(modal,
+                 new object[] { "Player:graveyard", "Player Graveyard",
+                     Array.Empty<string>() });
+             IReadOnlyList<string> confirmedTokens = null;
++            bool cancelled = false;
+             var request = new UAEffectCardSelectionRequest("session",
+                 "Discard cards",
+                 1, 1, false, false, new[]
+                 {
+                     new UAEffectCardCandidate(
+                         "token", "DEF/MISSING", "Missing"),
+                     new UAEffectCardCandidate(
+                         "hidden-token", null, "Hidden")
+                 },
+                 description: "Choose 1 card(s) to move to the sideline",
+                 confirmText: "Discard",
+                 cancelText: "Cancel");
+-            view.Open(request, tokens => confirmedTokens = tokens, () => { });
++            view.Open(request, tokens => confirmedTokens = tokens,
++                () => cancelled = true);
+ 
+             Assert.That(modalType.GetProperty("CurrentViewerKey")
+                 .GetValue(modal), Is.Null,
+                 "Forced selection must replace the ordinary viewer.");
++            cancel.onClick.Invoke();
++            Assert.That(root.activeSelf, Is.True,
++                "Mandatory selection cannot be dismissed through Cancel.");
++            Assert.That(cancelled, Is.False,
++                "Cancel must not submit the mandatory request's callback.");
++            Assert.That(confirmedTokens, Is.Null);
+             Assert.That(GetField<TMP_Text>(modal, "titleText").text,
+                 Is.EqualTo("Discard cards"));
+             Assert.That(GetField<TMP_Text>(modal, "descriptionText").text,
+                 Is.EqualTo("Choose 1 card(s) to move to the sideline"));
+             Assert.That(GetField<TMP_Text>(modal, "confirmButtonText").text,
+                 Is.EqualTo("Discard"));
+             Assert.That(GetField<TMP_Text>(modal, "cancelButtonText").text,
+                 Is.EqualTo("Cancel"));
+             Component[] options = modal.GetComponentsInChildren(optionType, true);
+             Assert.That(options, Has.Length.EqualTo(2));
+@@ -4161,20 +4171,56 @@ namespace FYP.UA.Networking.Tests
+                 BindingFlags.NonPublic).Invoke(modal, null);
+             Assert.That(confirmedTokens, Is.EqualTo(new[] { "hidden-token" }));
+             view.SetInteractionEnabled(false);
+             Assert.That(confirm.interactable, Is.False);
+             Assert.That(root.activeSelf, Is.True,
+                 "The modal waits for a server snapshot instead of closing locally.");
+             view.Close();
+             Assert.That(root.activeSelf, Is.False);
+         }
+ 
++        [TestCase("Player:graveyard")]
++        [TestCase("Player:removed")]
++        [TestCase("field:under-cards")]
++        public void SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked(
++            string viewerKey)
++        {
++            Component modal = CreateDefinitionViewer(Track(new GameObject(
++                "shared-viewer-canvas", typeof(RectTransform))).transform);
++            Type modalType = modal.GetType();
++            modalType.GetMethod("Awake", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
++            var cards = new[]
++            {
++                new UAPublicZoneCardView("instance", "DEF/CARD", true)
++            };
++
++            modalType.GetMethod("OpenDefinitionSelectionViewer").Invoke(modal,
++                new object[]
++                {
++                    viewerKey,
++                    "Viewer",
++                    cards,
++                    new Action<string>(_ => { })
++                });
++            modalType.GetMethod("SetAuthoritativeInteractionEnabled").Invoke(
++                modal, new object[] { false });
++
++            Button close = GetField<Button>(modal, "cancelButton");
++            Assert.That(close.interactable, Is.True,
++                "Viewer dismissal is local and must not be command-gated.");
++            close.onClick.Invoke();
++            Assert.That(modal.gameObject.activeSelf, Is.False);
++            Assert.That(modalType.GetProperty("CurrentViewerKey").GetValue(modal),
++                Is.Null);
++        }
++
+         [Test]
+         public void SelectionModalButtonsStaySingleLineAndSizeToTheirLabels()
+         {
+             Type modalType = Type.GetType(
+                 "UACardSelectionModalUI, Assembly-CSharp", true);
+             GameObject root = Track(new GameObject("selection-modal",
+                 typeof(RectTransform), typeof(CanvasGroup)));
+             Component modal = root.AddComponent(modalType);
+             SetField(modal, "canvasGroup", root.GetComponent<CanvasGroup>());
+             SetField(modal, "cardGridContent", Child(root, "Cards"));
+@@ -4401,20 +4447,22 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(GetField<Button>(modal, "confirmButton")
+                 .gameObject.activeSelf, Is.False);
+         }
+ 
+         [UnityTest]
+         public IEnumerator OpenGraveyardRefreshesActionabilityBeforeConfirmation()
+         {
+             GameObject canvas = Track(new GameObject("live-sideline-canvas",
+                 typeof(RectTransform)));
+             Component modal = CreateDefinitionViewer(canvas.transform);
++            modal.GetType().GetMethod("Awake", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
+             GameObject panelObject = Track(new GameObject("live-sideline-panel"));
+             Type panelType = Type.GetType(
+                 "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
+             Component panel = panelObject.AddComponent(panelType);
+             UAInputCommandAdapter adapter = panelObject
+                 .AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+             adapter.Configure(commands.Add, 0);
+             Button graveyard = ButtonChild(panelObject, "Graveyard");
+             SetField(panel, "panelKey", "Player");
+@@ -4499,20 +4547,38 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(options[0].GetComponent<Button>().interactable,
+                 Is.True);
+             options[0].GetComponent<Button>().onClick.Invoke();
+             Assert.That(GetField<Button>(modal, "confirmButton").interactable,
+                 Is.True);
+             modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+                 BindingFlags.NonPublic).Invoke(modal, null);
+             Assert.That(commands.OfType<ActivateMainCommand>()
+                 .Select(command => command.SourceInstanceId),
+                 Is.EqualTo(new[] { "c" }));
++
++            GetField<Button>(modal, "cancelButton").onClick.Invoke();
++            Assert.That(modal.gameObject.activeSelf, Is.False);
++            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
++                .GetValue(modal), Is.Null);
++
++            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("a", "DEF/A", true),
++                new UAPublicZoneCardView("b", "DEF/B", false),
++                new UAPublicZoneCardView("c", "DEF/C", false)
++            }, Array.Empty<string>()));
++            yield return null;
++
++            Assert.That(modal.gameObject.activeSelf, Is.False,
++                "A later snapshot must not reopen a dismissed viewer.");
++            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
++                .GetValue(modal), Is.Null);
+         }
+ 
+         [Test]
+         public void Eva084PostDrawHandSelectsOneImageCandidateThenUpdatesGraveyard()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                 .AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                 .AddComponent<UAEffectSessionPresenter>();

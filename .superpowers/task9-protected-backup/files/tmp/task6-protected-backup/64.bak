@@ -1,0 +1,277 @@
+﻿diff --git a/Assets/Resources/UA-Cards/download_images.py b/Assets/Resources/UA-Cards/download_images.py
+index 75b32b4b..01aafcf4 100644
+--- a/Assets/Resources/UA-Cards/download_images.py
++++ b/Assets/Resources/UA-Cards/download_images.py
+@@ -1,14 +1,15 @@
+ import json
+ import os
+ import re
+ import time
++from urllib.parse import urlparse
+ 
+ import requests
+ 
+ 
+ SCRIPT_DIRECTORY = os.path.dirname(
+     os.path.abspath(__file__)
+ )
+ 
+ INPUT_FILE = os.path.join(
+     SCRIPT_DIRECTORY,
+@@ -24,20 +25,63 @@ IMAGE_DIRECTORY_NAME = "images"
+ 
+ IMAGE_DIRECTORY = os.path.join(
+     SCRIPT_DIRECTORY,
+     IMAGE_DIRECTORY_NAME
+ )
+ 
+ REQUEST_TIMEOUT = 20
+ REQUEST_DELAY = 0.5
+ 
+ 
++def is_parallel_art_url(image_url):
++    path = urlparse(str(image_url or "")).path
++    filename = os.path.basename(path)
++    stem, _ = os.path.splitext(filename)
++    return stem.lower().endswith("_p1")
++
++
++def select_preferred_cards(cards):
++    selected = []
++    selected_index_by_id = {}
++
++    for card in cards:
++        raw_card_id = card.get("CardId")
++        card_id = (
++            ""
++            if raw_card_id is None
++            else str(raw_card_id).strip()
++        )
++
++        if not card_id:
++            selected.append(card)
++            continue
++
++        if card_id not in selected_index_by_id:
++            selected_index_by_id[card_id] = len(selected)
++            selected.append(card)
++            continue
++
++        selected_index = selected_index_by_id[card_id]
++        current = selected[selected_index]
++        current_is_parallel = is_parallel_art_url(
++            current.get("ImageUrl", "")
++        )
++        candidate_is_parallel = is_parallel_art_url(
++            card.get("ImageUrl", "")
++        )
++
++        if current_is_parallel and not candidate_is_parallel:
++            selected[selected_index] = card
++
++    return selected
++
++
+ def load_cloud_cards():
+     if not os.path.exists(INPUT_FILE):
+         raise FileNotFoundError(
+             f"Cannot find input JSON:\n{INPUT_FILE}"
+         )
+ 
+     with open(
+         INPUT_FILE,
+         "r",
+         encoding="utf-8-sig"
+@@ -357,11 +401,11 @@ if __name__ == "__main__":
+         print()
+         print("Invalid JSON:")
+         print(error)
+ 
+     except KeyboardInterrupt:
+         print()
+         print("Operation cancelled by user.")
+ 
+     except Exception as error:
+         print()
+-        print(f"Unexpected error: {error}")
+\ No newline at end of file
++        print(f"Unexpected error: {error}")
+diff --git a/Tests/UAData/test_download_images.py b/Tests/UAData/test_download_images.py
+new file mode 100644
+index 00000000..ed9b9daa
+--- /dev/null
++++ b/Tests/UAData/test_download_images.py
+@@ -0,0 +1,173 @@
++import copy
++import importlib.util
++import sys
++import types
++import unittest
++from pathlib import Path
++from unittest import mock
++
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++DOWNLOADER_PATH = (
++    REPO_ROOT
++    / "Assets"
++    / "Resources"
++    / "UA-Cards"
++    / "download_images.py"
++)
++
++
++class FakeRequestException(Exception):
++    pass
++
++
++def load_downloader():
++    fake_requests = types.ModuleType("requests")
++    fake_requests.RequestException = FakeRequestException
++    fake_requests.Session = None
++
++    spec = importlib.util.spec_from_file_location(
++        "download_images_under_test",
++        DOWNLOADER_PATH,
++    )
++    module = importlib.util.module_from_spec(spec)
++
++    with mock.patch.dict(
++        sys.modules,
++        {"requests": fake_requests},
++    ):
++        spec.loader.exec_module(module)
++
++    return module
++
++
++class PreferredCardSelectionTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.downloader = load_downloader()
++
++    def test_normal_art_wins_regardless_of_input_order(self):
++        normal = {
++            "CardId": "UA44BT/EVA-1-AP01",
++            "ImageUrl": (
++                "https://example.test/"
++                "UA44BT_EVA-1-AP01.png?v8"
++            ),
++        }
++        parallel = {
++            "CardId": "UA44BT/EVA-1-AP01",
++            "ImageUrl": (
++                "https://example.test/"
++                "UA44BT_EVA-1-AP01_p1.png?v8"
++            ),
++        }
++
++        for cards in ([parallel, normal], [normal, parallel]):
++            with self.subTest(cards=cards):
++                selected = (
++                    self.downloader.select_preferred_cards(cards)
++                )
++                self.assertEqual(selected, [normal])
++
++    def test_parallel_art_is_kept_when_it_is_the_only_version(self):
++        parallel = {
++            "CardId": "ONLY-P1",
++            "ImageUrl": "https://example.test/ONLY-P1_p1.png",
++        }
++
++        selected = self.downloader.select_preferred_cards(
++            [parallel]
++        )
++
++        self.assertEqual(selected, [parallel])
++
++    def test_unique_and_missing_ids_keep_order(self):
++        cards = [
++            {
++                "CardId": "A",
++                "ImageUrl": "https://example.test/A.png",
++            },
++            {
++                "CardId": "",
++                "ImageUrl": "https://example.test/missing-1.png",
++            },
++            {
++                "ImageUrl": "https://example.test/missing-2.png",
++            },
++            {
++                "CardId": "B",
++                "ImageUrl": "https://example.test/B.png",
++            },
++        ]
++
++        selected = self.downloader.select_preferred_cards(cards)
++
++        self.assertEqual(selected, cards)
++
++    def test_invalid_ids_are_kept_as_separate_records(self):
++        cards = [
++            {
++                "CardId": None,
++                "ImageUrl": "https://example.test/none-1.png",
++            },
++            {
++                "ImageUrl": "https://example.test/missing.png",
++            },
++            {
++                "CardId": "",
++                "ImageUrl": "https://example.test/empty.png",
++            },
++            {
++                "CardId": "   ",
++                "ImageUrl": "https://example.test/blank.png",
++            },
++            {
++                "CardId": None,
++                "ImageUrl": "https://example.test/none-2.png",
++            },
++        ]
++
++        selected = self.downloader.select_preferred_cards(cards)
++
++        self.assertEqual(selected, cards)
++
++    def test_duplicate_replacement_keeps_first_card_position(self):
++        parallel = {
++            "CardId": "A",
++            "ImageUrl": "https://example.test/A_p1.png",
++        }
++        other = {
++            "CardId": "B",
++            "ImageUrl": "https://example.test/B.png",
++        }
++        normal = {
++            "CardId": "A",
++            "ImageUrl": "https://example.test/A_normal.png",
++        }
++
++        selected = self.downloader.select_preferred_cards(
++            [parallel, other, normal]
++        )
++
++        self.assertEqual(selected, [normal, other])
++
++    def test_selection_does_not_mutate_source_data(self):
++        cards = [
++            {
++                "CardId": "A",
++                "ImageUrl": "https://example.test/A_p1.png",
++            },
++            {
++                "CardId": "A",
++                "ImageUrl": "https://example.test/A.png",
++            },
++        ]
++        original = copy.deepcopy(cards)
++
++        self.downloader.select_preferred_cards(cards)
++
++        self.assertEqual(cards, original)
++
++
++if __name__ == "__main__":
++    unittest.main()

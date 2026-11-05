@@ -1,0 +1,249 @@
+# Settings Task 3 implementation report
+
+Status: Task 3 recovered and validated; scoped commit recorded below. Full EditMode GREEN; Networking retains exactly one confirmed pre-existing baseline failure. Base: `5df2a31a636614e6c65c02d104f9ecaeea8e8c3d`; branch/worktree unchanged (`codex/public-network`, `C:\Users\Inori\Unity\FYP`).
+
+## Scope and implementation
+
+Created the authoritative Settings scene builder, scene and Editor contract tests. Added Settings immediately after Main Menu to the shared exact seven-scene order and all independent order assertions. Extended the production build verifier to validate Settings component counts, all 18 serialized references, missing scripts, and the inactive/topmost/raycast-blocking confirmation overlay. Added mutation coverage for broken overlay state/order/blocking, missing reference, and wrong slider/dropdown/audio counts.
+
+The builder uses the exact specified palette, 1920x1080 Canvas reference, 1180x860 Settings card, 680x340 confirmation modal, static SimHei text/buttons, SimHei TMP labels/dropdowns, exact options/default selections/copy, 0.25/0.80 slider values and two 2D AudioSources. Existing music and draw clips are bound to both the controller and source components. Apply begins disabled; confirmation begins hidden.
+
+### Authorized implementation adjustment
+
+The initial literal fresh-empty-scene implementation failed repeat-build validation because Unity assigned different random local file IDs and document ordering on each rebuild. Evidence: `settings-task-3/builder.log`, `builder-diagnostic.log`, `scene-second.unity` and the generated-scene diff captured during diagnosis. The coordinating agent explicitly directed use of the repository's existing patch-in-place approach instead of YAML/internal-API ID rewriting. The final builder creates an empty scene when absent, then opens and reuses its stable named objects/components on later builds. Repeated serialized scene bytes are compared with `SequenceEqual`; the production verifier and exact enabled scene-order guard are still mandatory. No Unsupported/internal API or YAML rewriting was introduced.
+
+### Authorized integration addition
+
+The first full EditMode run confirmed one integration failure: the shared English sentence-case audit rejected only the exact required Settings labels `BGM volume`, `SFX volume` and `Test SFX`. The coordinating agent authorized a minimal additional file change to `Assets/Tests/EditMode/UAEnglishUiAuditTests.cs`. Three sentence-case test cases were added first, their RED results were recorded, then only `BGM` and `SFX` were added to the existing acronym allowlist. No required player copy was changed.
+
+## RED/GREEN commands and results
+
+The repository wrappers hard-code root `TestResults-*.xml` (the test wrapper also deletes existing results). To preserve the pre-existing user artifacts, equivalent Unity CLI arguments were launched with `Start-Process -WindowStyle Hidden` and explicit task-local output paths. The initial sandbox Unity launch could not initialize licensing; it was stopped by its exact PID after confirming its Unity path. All subsequent Unity commands used the previously authorized elevated execution path.
+
+Common executable: `D:\Unity\6000.3.9f1\Editor\Unity.exe`.
+Common arguments: `-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP"`.
+All output paths below are under `C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3`.
+
+1. Initial contract RED: `-runTests -testPlatform EditMode -testResults "...\red-editmode.xml" -logFile "...\red-editmode-elevated.log"`. Unity exited 1 with the intended CS0234 missing `UASettingsSceneBuilder` and CS0117 missing `SettingsScenePath`. No XML is expected for compilation failure. Initial sandbox licensing log: `red-editmode.log`.
+2. Initial builder diagnostic: `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\builder.log"`. Unity exited 1, correctly exposing nonidentical fresh-scene serialization. A second `Build` command in `builder-diagnostic.log` confirmed random scene IDs/document ordering.
+3. Stable-object builder GREEN: `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\builder-persistent.log"`. Exit 0; `UA Settings repeat-build validation passed.`
+4. Full EditMode integration RED: `-runTests -testPlatform EditMode -testResults "...\green-editmode.xml" -logFile "...\green-editmode.log"`. Exit 2; 1056 total, 1055 passed, 1 failed, 0 skipped. The sole failure was the Settings BGM/SFX copy audit; all Settings builder/verifier contract tests passed.
+5. Acronym-focused RED after adding tests: `-runTests -testPlatform EditMode -testFilter FYP.UA.Tests.EditMode.UAEnglishUiAuditTests -testResults "...\red-acronyms.xml" -logFile "...\red-acronyms.log"`. Exit 2; 43 total, 39 passed, 4 failed, 0 skipped: the existing scene integration test plus all three new acronym test cases.
+6. Final full EditMode: exit 0; 1059 total, 1059 passed, 0 failed, 0 skipped (`final-editmode.xml` / `final-editmode.log`).
+7. Original final Networking PlayMode was interrupted without XML; recovery completed with 937 total, 936 passed, 1 failed, 0 skipped. Log records exit 2. The sole failure exactly matches the protected pre-task PlayMode XML by name, message and stack. See recovery evidence below.
+
+## Exact generated/modified files
+
+Created:
+- `Assets/Script/Editor/UASettingsSceneBuilder.cs`
+- `Assets/Script/Editor/UASettingsSceneBuilder.cs.meta`
+- `Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs`
+- `Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs.meta`
+- `Assets/Scenes/UA/UA Settings.unity`
+- `Assets/Scenes/UA/UA Settings.unity.meta`
+
+Modified:
+- `Assets/CardContent/Editor/CardContentBuildSceneOrder.cs`
+- `Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs`
+- `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
+- `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- `ProjectSettings/EditorBuildSettings.asset` (written by builders only)
+- `Assets/Tests/EditMode/UAEnglishUiAuditTests.cs` (separately authorized minimal acronym integration fix)
+
+The explicit 15-file staging allowlist is `settings-task-3/task-files.txt`. Reports/logs/state manifests remain outside the commit.
+
+## Scene/build-order verification
+
+`BuildTwiceAndValidate` compares saved scene bytes across two builds, checks every build entry is enabled and the paths exactly match shared `Paths`, then invokes the production Settings root verifier. The new Editor tests independently check exact counts (1 Canvas, 1 EventSystem, 1 controller, 2 sliders, 2 TMP dropdowns, 5 named buttons, 2 AudioSources), all scene-owned bindings, both exact clip asset paths, complete required copy/options, slider limits/defaults, source configuration, reference resolution, Apply disabled and overlay hidden/topmost/blocking.
+
+The `ProjectSettings/EditorBuildSettings.asset` diff adds only the three-line enabled Settings entry after Main Menu. Verified order and GUIDs:
+
+| Index | Scene path | GUID |
+|---|---|---|
+| 0 | Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity | 10fa200ccec044443854e5aea275504c |
+| 1 | Assets/Scenes/UA/UA Main Menu.unity | d7c7fa95d881c8f45bee8165b28f7196 |
+| 2 | Assets/Scenes/UA/UA Settings.unity | 1a8221944a1040749bb3b31f6fda971c |
+| 3 | Assets/Scenes/UA/UA Network Bootstrap.unity | 31f39c21312bde74caca859915fc3778 |
+| 4 | Assets/Scenes/UA/UA Online Lobby.unity | 26a19c2fe1d933b469c930c0443f8294 |
+| 5 | Assets/Scenes/UA/UA Battle Zone.unity | 40dca1ec9b8d124479ba583c50c2ddc4 |
+| 6 | Assets/Scenes/UA/UA Deck Builder Scene.unity | d1d0540bc15276144baecf83c079ecbe |
+
+## Preservation evidence
+
+Before edits or Unity execution, captured `settings-task-3/pre-status.txt`, SHA256 for every tracked file in `pre-hashes.json`, and all pre-existing dirty/untracked artifact SHA256 values in `pre-dirty-hashes.json`. No pre-existing staged changes existed. The protected artifacts include AddressableAssetSettings, ProjectSettings, both root TestResults, both CardArt merged results, all five brainstorm files and `.superpowers/sdd/progress.md`.
+
+Interim comparison after the authoritative builder showed all 12 protected file hashes unchanged. Final preservation and incidental cleanup evidence is recorded below; 11 protected hashes match, with one explicitly documented pre-recovery Addressables hash incident preserved unstaged.
+
+## Self-review
+
+Reviewed the full source/test/build-settings diff against every brief item, all serialized field names against `UASettingsUI`, and every independent hard-coded exact order array. No unrelated runtime/API/navigation code was changed. Production component-count validation keeps two-count controls in a separate guard because `ValidateRequiredComponentCounts` enforces one per dictionary entry. Mutation tests prove malformed overlay/control/reference contracts are rejected. The documented stable-object builder adjustment follows the coordinator's explicit direction and existing repository convention. The acronym audit extension was separately authorized after its integration RED was confirmed.
+
+Final global/staged whitespace checks passed; staged scope matched the exact 15-file allowlist. Commit is recorded in the recovery section below.
+
+## Concerns
+
+No unresolved implementation concern identified during source review. Validation is headless; Networking has one confirmed pre-existing teardown failure, and the original pre-dirty Addressables bytes were not preserved exactly (see recovery incident). Navigation changes remain in the separately scoped Task 4. The builder strategy adjustment and small audit scope extension are explicitly documented above.
+
+## Task 3 recovery (2026-10-27)
+
+The recovery began on the same `codex/public-network` worktree at base `5df2a31a636614e6c65c02d104f9ecaeea8e8c3d`. No implementation was redone. The completed `final-editmode.xml` was parsed directly: Passed, 1059 total, 1059 passed, 0 failed, 0 skipped (2026-10-26 17:16:05Z to 17:19:35Z).
+
+### Interrupted-run diagnosis
+
+The original `final-networking-playmode.log` was created at local 01:19:39 and last written at 01:20:27. It ends while `UABattlePresenterTests.CheckBlockedFrontLineReflow` is executing combat animation setup, then records `IPCStream (Upm-21064): IPC stream failed to read (Not connected)`. There is no results XML, test completion marker, fatal exception, crash stack, normal test-run shutdown, or recorded exit code. The coordinating agent confirmed the original Unity process was gone. This is evidence of an interrupted/incomplete run, not a passed or failed suite; the exact termination cause cannot be established from the available evidence. No source fix was inferred from that truncated output.
+
+A fresh direct CLI run was launched using the authorized elevated execution path (PID 29844), with `Start-Process -WindowStyle Hidden -PassThru`, executable `D:\Unity\6000.3.9f1\Editor\Unity.exe`, and arguments:
+
+```text
+-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP" -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults "C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\recovery-networking-playmode.xml" -logFile "C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\recovery-networking-playmode.log"
+```
+
+`recovery-networking-command.json` records the command and start time. A separate elevated observer retains the exact process object, waits for its exit and records `recovery-networking-exit.json`. Sandbox process listings cannot reliably observe elevated Unity; elevated process observation and results XML are authoritative. Root TestResults and the TEMP environment variable were not used.
+
+### Preservation incident identified during recovery
+
+The first recovery hash comparison found 11 of 12 protected artifacts unchanged. The exception is the already-dirty `Assets/AddressableAssetsData/AddressableAssetSettings.asset`: expected pre-task SHA256 `BC7A0214D8A2541FA22737A749D6413EF4010217FE53A5C90D8209CEC0D49A01`, observed `8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759`. Its local file timestamp is 01:18:40, preceding recovery and falling within the original final EditMode run. Its diff shows a large group-reference reorder. The exact pre-task bytes were not backed up; a hash alone cannot restore them.
+
+The coordinating agent was informed immediately and explicitly directed: preserve the current AddressableAssetSettings file unstaged, do not restore HEAD or any guessed snapshot, document the preservation incident, and continue Task 3 cleanup/commit. This file is not part of the Task 3 commit. `recovery-protected-before.json` captures all expected and observed values. All other protected artifacts must continue to match their pre-task hashes.
+
+
+### Final recovery validation and cleanup
+
+- Networking XML: `recovery-networking-playmode.xml`, result `Failed(Child)`, total 937, passed 936, failed 1, skipped 0, duration 326.007563 seconds, 2026-10-27 01:12:32Z to 01:17:58Z. The log explicitly records `Test run completed. Exiting with code 2 (Failed).` The separately attached PowerShell process observer returned a null ExitCode; no exit success is inferred from that observer. The explicit Unity log exit and complete XML establish the exact failed run result.
+- Sole failure: `FYP.UA.Networking.Tests.UABattlePresenterTests.PointerClickRejectsButtonBehindHigherCanvas`, an unhandled `MissingReferenceException` when destroyed `UAYesNoConfirmationDialog` is accessed by `Hide()` at line 101 through `UAEffectSessionPresenter.ResetForNewMatch()` at line 176 and `OnDisable()` at line 81. `recovery-baseline-failure-comparison.json` proves failure count, fully qualified test name, message and stack all exactly equal the protected pre-task root PlayMode XML (926 total, 925 passed, 1 failed). The coordinator explicitly confirmed treating it as baseline and excluding unrelated runtime edits.
+- Final authoritative builder: direct elevated CLI with the same common arguments, `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\recovery-builder.log"`. PID 3052, exit 0, exact `UA Settings repeat-build validation passed.` marker. This final run passed after Networking and before cleanup/staging.
+- `recovery-build-order.json` independently verifies exactly seven enabled entries in the required order and each GUID against its scene meta. The final staged EditorBuildSettings diff adds only the three-line enabled Settings entry after Main Menu.
+- Cleanup initially encountered an empty stale `.git/index.lock`, created 01:03:26 and last written 01:13:50. The coordinator confirmed no active Git write/concurrent implementation. Elevated process enumeration confirmed no Git or Unity process; exclusive read/write access to that exact lock succeeded. Its metadata was recorded in `recovery-stale-index-lock.json`, then only that stale file was removed before retrying the scoped restore. No active lock was removed.
+- `recovery-cleanup-proof.json` establishes the four UA scenes and both fonts were absent from pre-task dirty status and their pre-task hashes exactly match HEAD bytes (with the recorded line endings). Scoped `git restore --source=HEAD --worktree --` restored only `UA Battle Zone.unity`, `UA Main Menu.unity`, `UA Network Bootstrap.unity`, and `UA Online Lobby.unity`. `recovery-restored-hashes.json` proves all six candidate hashes exactly match the pre-task manifest after cleanup. Both fonts were already unchanged and required no restoration.
+- Deleted only the original interrupted-run `Assets/InitTestScenefcb54920-2eee-4931-9b85-ec318d99933e.unity` and `.meta`. Before removal, resolved each absolute path and verified it remains within `C:\Users\Inori\Unity\FYP\Assets\`; pre-status and pre-tracked manifests exclude the pair, and Git confirms both were untracked. `recovery-deletion-proof.json` records this proof and both file hashes. No recursive deletion was used. The successful recovery runner removed its own temporary scene pair; no InitTestScene files remain.
+- `recovery-protected-final.json` confirms all 11 other protected hashes exactly match pre-task values. The Addressables file remains at the same `8EC9683E...` recovery-entry hash, untouched by recovery and excluded from staging. Root TestResults, ProjectSettings, Addressables, brainstorm artifacts, progress and CardArt results were not staged.
+- Global `git diff --check` and `git diff --cached --check` both passed. `recovery-staged-files.txt` matches all 15 entries in `task-files.txt` exactly, including the separately authorized minimal BGM/SFX acronym audit fix. Staged diff: 15 files, 6638 insertions, 4 deletions.
+
+### Recovery self-review
+
+Re-read the implementation brief and report; reviewed all Task 3 source/tests/order diffs and the complete new builder/tests, including all 18 controller bindings, exact assets/copy/options/control counts/defaults, modal ordering/blocking, font assignment, audio setup, byte comparison and verifier entry point. Confirmed the prior explicitly authorized stable-object builder adjustment; no new implementation deviation was introduced. Reviewed the only Networking failure against preserved pre-task XML and verified exact equality rather than claiming the suite passed. The final scene was generated by the authoritative builder, and its build-settings diff is limited to the required enabled Settings entry. Cleanup used only paths proved clean/generated by pre-task manifests. The sole preservation incident is explicit and remains visible unstaged. No branch/worktree switch or unrelated runtime change was made.
+
+### Commit
+
+Committed `a8aef47c197fed464d3096a08248bef8de2ece7c` (`feat: build settings scene`). Post-commit verification confirmed exactly the 15 allowlisted paths, empty index, committed whitespace check passed, final seven-entry build order/GUIDs unchanged, and every protected file unchanged from its documented final recovery hash. Only the pre-existing dirty/untracked paths remain in working status; the Addressables preservation incident remains explicitly recorded above. No task sources/scenes remain uncommitted.
+
+
+## Task 3 review fixes
+
+The coordinating review requested two Important fixes on top of `a8aef47c197fed464d3096a08248bef8de2ece7c`: dropdown option contrast and reconciliation of the fully owned Settings hierarchy. Both were verified against source before implementation using the receiving-code-review and TDD workflow. TMP's default item Image is near-white (`245,245,245`), while the builder made its labels `#F8FAFC`; name-only reuse also retained renamed controls and duplicate objects.
+
+### Fix details
+
+Dropdown template item Images now use `#172033`. Toggle transitions explicitly use ColorTint with multiplier 1; normal is `#172033`, highlighted/selected `#101827`, pressed/disabled `#090D16`, and all dropdown TMP text remains exactly `#F8FAFC`. These use only the existing palette and add no assets/dependencies. The Editor contract test checks each dropdown's exact item Image, transition, ColorBlock values, multiplier and light child text.
+
+The builder now reconciles its owned root/direct-child sets, keeping the first canonical object, removing unexpected or duplicate siblings, and restoring canonical sibling order. Root pruning occurs before Canvas lookup, so duplicate roots cannot make `SingleOrDefault` fail. Reconciliation covers scene roots, Canvas/background/card/modal, all static text/button children, slider parts and TMP dropdown template parts. Unchanged objects retain their Unity IDs; renamed top-level controls are replaced and obsolete objects removed. The production Settings verifier now compares the sorted Button names to exactly `Apply`, `Back`, `Keep changes`, `Revert`, `Test SFX`, enforcing count as well as names.
+
+Saved-scene mutation tests cover renamed Back and duplicate Canvas/Apply plus unexpected root/direct/nested children. They save the malformed scene, call `BuildTwiceAndValidate`, assert canonical roots and direct-child sets plus the complete original hierarchy path set, exactly five canonical buttons, and an unchanged Title GlobalObjectId. Their `finally` blocks restore a complete saved-scene byte snapshot after closing the mutated scene; no YAML parsing/rewriting or internal Unity APIs are used. Production mutation tests separately cover extra and renamed buttons.
+
+### Review-fix RED/GREEN evidence
+
+All Unity launches use `D:\Unity\6000.3.9f1\Editor\Unity.exe`, the authorized elevated path, `Start-Process -WindowStyle Hidden -Wait -PassThru`, and common arguments `-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP"`. Every output named here is under `C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3`; no root test XML or TEMP environment variable is used. Matching `*-exit.json` files capture exact arguments and process exit codes.
+
+1. Initial RED (`review-fix-red.xml` / `.log`): `-runTests -testPlatform EditMode -testFilter FYP.UA.EditorTests.UASettingsSceneBuilderTests -testResults "...\review-fix-red.xml" -logFile "...\review-fix-red.log"`; exit 2, total 13, passed 9, failed 4, skipped 0. This exposed dropdown colours, renamed-button verifier acceptance, stale renamed Back, and duplicate Canvas lookup. Self-review caught that the extra-button mutation appended to Canvas also broke the existing overlay-order contract, masking the missing button-count guard.
+2. Isolated RED (`review-fix-red-isolated.xml` / `.log`): same focused command with those output filenames, after moving the extra Button inside the Settings card so overlay order stays valid. Exit 2; total 13, passed 8, failed 5, skipped 0. Both button defects now fail because the verifier accepts them; dropdown fails near-white versus dark; renamed Back fails 18 versus 17 canonical card children; duplicate roots fail `SingleOrDefault`. Production code was changed only after these expected failures were inspected.
+3. Focused GREEN (`review-fix-green.xml` / `.log`): same focused command with those output filenames; exit 0, total 13, passed 13, failed 0, skipped 0. Both saved-scene mutation tests pass their repeat-build byte comparison and stable-ID assertions.
+
+### Review-fix preservation baseline
+
+`review-fix-pre-status.txt` records the same existing dirty/untracked scope as after Task 3. `review-fix-pre-dirty-hashes.json` captures all 12 protected current hashes, including the previously documented Addressables incident state. Unlike the original implementation run, exact current bytes were also backed up under `review-fix-protected-backups`, indexed by `review-fix-backup-manifest.json`. The Addressables file has not been edited/restored/staged. All 12 hashes still matched after focused RED/GREEN. The four-file fix allowlist is `review-fix-files.txt`: builder, builder tests, production verifier, regenerated Settings scene.
+
+### Review-fix final results and preservation
+
+4. Full EditMode GREEN (`review-fix-full-editmode.xml` / `.log`): common command with `-runTests -testPlatform EditMode -testResults "...\review-fix-full-editmode.xml" -logFile "...\review-fix-full-editmode.log"`; exit 0, total/passed 1064, failed/skipped 0, duration 408.6341907 seconds. This includes the 13 focused Settings cases plus all existing Editor tests and the English-copy audit.
+5. Final authoritative generation (`review-fix-builder.log`): common command with `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\review-fix-builder.log"`; exit 0 and exact `UA Settings repeat-build validation passed.` marker. It ran after full EditMode. The regenerated Settings scene diff changes only 12 lines in each direction: the two item Image colours and the five Toggle state colours per dropdown. Existing object IDs and hierarchy serialization remain unchanged. The exact seven enabled scene paths/order/GUIDs remain verified, with no EditorBuildSettings diff.
+
+During the full run Unity serialized AddressableAssetSettings again at local 09:42:42, changing its hash from this fix pass's entry `8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759` to `060EF10FC4478FF0BFBB8F2C2BFE94148C1CF83C2015304D22189F2E42079B2D`. The coordinating agent was informed immediately. Its explicit updated ruling authorized restoring the exact verified fix-entry bytes from `review-fix-protected-backups/1.bin`; no HEAD/guessed snapshot was used. The serialized intermediate bytes were retained in `review-fix-addressables-after-unity.bin`, and `review-fix-addressables-drift.json` records before/after hashes and the ruling. The final `review-fix-final-protected-hashes.json` proves 12/12 fix-entry protected hashes match. Addressables remains unstaged. This prevents additional drift in this fix pass; it does not undo or hide the original Task 3 BC7A0214-to-8EC9683E preservation incident documented above.
+
+Scoped `git restore --source=HEAD --worktree --` restored only the four incidental legacy UA scene rewrites already proved clean against original pre-task manifests and absent from this fix pass's entry status. `review-fix-incidental-restored-hashes.json` proves all four scenes and both unchanged font candidates match their original baseline hashes. No generated InitTestScene pair remains. Root test XML, other project settings, progress, brainstorm and CardArt artifacts match their fix-entry hashes. Global `git diff --check` passed after cleanup.
+
+### Review-fix self-review
+
+Reviewed both findings against the final builder, verifier, regression tests and generated scene diff. All five expected RED failures are covered by the 13/13 focused GREEN and 1064/1064 full EditMode GREEN. Production verification enforces button names and count independently of overlay order. Scene mutation tests restore their saved-scene snapshot even on failure and prove canonical objects survive without ID churn. Hierarchy reconciliation only changes this fully builder-owned Settings scene; the generated committed scene changes only dropdown colour fields. No dependencies, assets, runtime/navigation changes, build-order changes or internal Unity/YAML rewriting were introduced. The separately documented Networking baseline teardown failure was outside this Editor-only review fix request. Final staging/commit evidence follows.
+
+### Review-fix commit
+
+Committed `be4bb4d49bf9b12ab1cd37a10db6a7f9b0fe7ed5` (`fix: reconcile settings scene and dropdown contrast`). Exact scope: 4 allowlisted files, 172 insertions, 12 deletions. Post-commit checks confirmed the exact committed file set, committed whitespace check passed, empty index, all 12 protected fix-entry hashes unchanged, and remaining working status exactly equal to fix-entry status. Both review findings are addressed. The original Task 3 preservation incident and known Networking baseline failure remain documented concerns; this fix pass introduced no additional protected-byte drift.
+
+
+## Task 3 canonical-order re-review fix
+
+The next review identified that `Reconcile` moved objects while iterating their original sibling sequence. A later `SetSiblingIndex` could displace an earlier placement, so the first rebuild could remain noncanonical and the second rebuild could change bytes again. The previous renamed/duplicate/stale-object mutations did not cover permutations of existing canonical objects. Verified the finding and used receiving-code-review/TDD before changing production code.
+
+### Regression and implementation
+
+Added `RebuildReconcilesSavedOwnedHierarchy("reordered-canonical")`. It builds the scene, saves original scene bytes and a stable Title ID, then saves the first four canonical card children in exactly this order: `BGM volume label`, `BGM slider`, `Audio title`, `Title`. It calls `BuildTwiceAndValidate`, checks canonical hierarchy/button order and Title ID, and additionally compares the rebuilt full scene bytes to the original scene snapshot. Thus the regression verifies both consecutive-build stability and preservation of every original serialized object/ID when only sibling order was mutated.
+
+The shared helper now retains canonical first instances in a Dictionary and removes stale/duplicate objects in its first pass. Only after pruning does a second pass iterate the canonical name array and set each retained Transform's sibling index. This applies to both roots and every owned direct-child set that already uses the shared helper. No dropdown/verifier/scene contract from the previous fixes was changed.
+
+### Commands and results
+
+Executable: `D:\Unity\6000.3.9f1\Editor\Unity.exe`, authorized elevated execution. Common arguments: `-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP"`. All output paths below are inside `C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3`; root XML and TEMP were not used. Each completed run's `*-exit.json` captures its exact full command and exit code.
+
+- Focused RED: `-runTests -testPlatform EditMode -testFilter FYP.UA.EditorTests.UASettingsSceneBuilderTests -testResults "...\ordering-fix-red.xml" -logFile "...\ordering-fix-red.log"`. Exit 2, total 14, passed 13, failed 1, skipped 0. The only failure is the new saved canonical-reorder case, with `Settings repeat builds must serialize byte-identical scene YAML.` Production code was changed only after this expected complete XML was inspected.
+- The RED editor lingered after its completion marker before eventually exiting naturally with code 2. A guarded stop check found it had already exited, so no Unity process was killed. The first GREEN launch was issued before RED shutdown was confirmed; it exited at startup with log return code 1 and no XML, and is excluded from passing evidence. Its log does not establish a detailed startup cause. The associated `Start-Process -Wait` observer waited on the licensing child after Unity had gone; only that exact verified observer shell (PID 35388) was terminated, leaving the shared licensing client intact. The retry used `Start-Process -PassThru` followed by that root process object's `WaitForExit()`, after confirming no Unity process remained.
+- Focused GREEN retry: same focused arguments with `ordering-fix-green-retry.xml` / `.log`. Exit 0, total/passed 14, failed/skipped 0, duration 21.5636239 seconds. The concrete reorder regression, existing stale/duplicate mutations, dropdown contrast and button verifier tests all pass.
+- Authoritative builder: `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\ordering-fix-builder.log"`. Exit 0, exact `UA Settings repeat-build validation passed.` marker. The regenerated Settings scene has no diff, so it is excluded from this fix commit. EditorBuildSettings likewise has no diff.
+
+The complete Settings fixture and authoritative builder cover this isolated shared ordering-helper change, including every existing Settings contract and saved-scene mutation. No full EditMode rerun was warranted for this two-file correction; the prior 1064/1064 full EditMode result remains recorded under the preceding fix, without being represented as a new run for this commit.
+
+### Preservation and self-review
+
+Before Unity, backed up all 12 current protected files byte-for-byte under `ordering-fix-protected-backups`, with expected hashes/paths in `ordering-fix-protected-manifest.json`, and recorded `ordering-fix-pre-status.txt`. Final `ordering-fix-final-protected-hashes.json` confirms 12/12 entry hashes match; no exact-backup restoration was necessary in this pass, including for AddressableAssetSettings. No incidental legacy scene/font rewrite or generated test scene remains. Global `git diff --check` passed. Existing dirty/untracked work remains preserved and excluded from staging.
+
+Reviewed the minimal helper and test diff: ordering now depends solely on canonical-name order after pruning, preserving first-instance identity. The regression proves the exact reviewer permutation fails before the fix and returns to original complete scene bytes after it. All previous 13 Settings tests remain GREEN. No source outside the builder/tests, no new asset/dependency, no runtime change, and no scene/build-settings modification is included. This does not alter the earlier documented Task 3 Addressables preservation incident or Networking baseline teardown failure.
+
+### Canonical-order fix commit
+
+Committed `f1a1a571f05df5e9a90f511cfe962b0d69f0bbf7` (`fix: order settings siblings in canonical pass`). Exact scope: builder/tests only, 2 files, 17 insertions, 4 deletions. Post-commit checks confirm exact scope, empty index, committed whitespace check passed, all 12 protected hashes match entry, and remaining working status equals entry status. The authoritative generated scene is unchanged and is not included in this commit.
+
+
+## Final whole-feature review fix
+
+The final review identified two remaining scene-builder gaps on base `7becf0512280da07bd82272b4b56c09130a4c8d1`: Settings had preview AudioSources but no scene-owned AudioListener, and reused canonical GameObjects retained manually saved inactive states. Verified both against the builder/generated scene and applied receiving-code-review/TDD before implementation.
+
+### Implementation and contract coverage
+
+The builder creates/reuses one AudioListener on Canvas and explicitly enables it. It does not create a Camera or persistent object. The production Settings root verifier now requires exactly one AudioListener and rejects it if disabled or inactive in the hierarchy. The generated scene adds only the enabled listener component and its Canvas component reference.
+
+After hierarchy reconciliation, the builder restores every authored GameObject's canonical activeSelf state. Canvas, EventSystem, Background, Settings card, Modal, all authored controls/text and template children are activeSelf; only the display confirmation overlay and the two TMP dropdown template roots remain inactive. This keeps hidden modal/dropdown containers hidden while repairing disabled authored objects.
+
+Editor coverage now asserts one enabled, activeInHierarchy, scene-owned Canvas listener and zero Cameras. Four production mutations cover missing, disabled, inactive and duplicate listeners. Saved-scene mutations cover removed/disabled listeners and inactive Canvas/EventSystem/card/title/Back/Modal with incorrectly active overlay/templates. The tests rebuild twice, assert all canonical active states and hierarchy/button contracts, preserve unchanged object IDs, and restore exact original scene bytes after inactive-object/disabled-listener repairs. Listener removal can legitimately allocate a new component ID, so it checks the rebuilt listener contract rather than requiring the deleted component's old ID.
+
+### Entry protection
+
+Before any Unity run, captured `whole-feature-fix-pre-status.txt`, base SHA and `whole-feature-fix-entry-manifest.json`, with exact-byte verified backups of 71 files under `whole-feature-fix-entry-backups`. This includes all 12 current protected dirty files and all tracked UA scenes/metas, fonts and ProjectSettings. Current entry bytes are authoritative for restoration, preserving later Task 4 changes and the earlier documented Addressables incident state. The intended generated Settings scene is marked separately so its authorized listener addition is retained.
+
+### RED/GREEN commands and results
+
+Executable: `D:\Unity\6000.3.9f1\Editor\Unity.exe`; authorized elevated execution, hidden window. Common arguments: `-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP"`. Every output below is inside `C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3`. The full exact arguments/PID/exit code are captured in each matching `*-exit.json`. Runs wait on the exact Unity process object's `WaitForExit()` after `Start-Process -PassThru`; root TestResults and TEMP are not used.
+
+1. Initial focused RED (`whole-feature-fix-red.xml` / `.log`): `-runTests -testPlatform EditMode -testFilter FYP.UA.EditorTests.UASettingsSceneBuilderTests -testResults "...\whole-feature-fix-red.xml" -logFile "...\whole-feature-fix-red.log"`; exit 2, total 21, passed 13, failed 8, skipped 0. Three listener setups used `??` and encountered Unity's destroyed-object fake-null state; these were corrected to Unity-aware `== null` checks before changing production code.
+2. Isolated focused RED (`whole-feature-fix-red-isolated.xml` / `.log`): same focused command with these output filenames; exit 2, total 21, passed 13, failed 8, skipped 0. All failures now reflect the intended contracts: missing/disabled/inactive/extra listeners accepted by the old verifier, saved inactive Canvas retained, removed listener not recreated, disabled listener not re-enabled, and generated scene listener count zero. Production changes followed inspection of this clean RED.
+3. Focused GREEN (`whole-feature-fix-green.xml` / `.log`): same focused command with these output filenames; exit 0, total/passed 21, failed/skipped 0, duration 32.2858139 seconds. Existing hierarchy/order/dropdown/button contracts remain GREEN alongside all listener/active-state cases.
+
+4. Full EditMode GREEN (`whole-feature-fix-full-editmode.xml` / `.log`): common command with `-runTests -testPlatform EditMode -testResults "...\whole-feature-fix-full-editmode.xml" -logFile "...\whole-feature-fix-full-editmode.log"`; PID 33408, exit 0, total/passed 1078, failed/skipped 0, duration 257.7129888 seconds.
+5. Final authoritative builder (`whole-feature-fix-builder.log`): common command with `-executeMethod FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\whole-feature-fix-builder.log"`; exit 0 and exact `UA Settings repeat-build validation passed.` marker. Ran after the full suite, before final preservation restoration/staging.
+
+### Final protection and self-review
+
+Compared all 71 entry backups after Unity. Five non-fix-scene files drifted: AddressableAssetSettings and four legacy UA scenes (Battle Zone, Main Menu, Network Bootstrap, Online Lobby). Verified each entry backup's SHA256 before restoring exact bytes. Preserved the Unity-written intermediate bytes under `whole-feature-fix-drift-backups`; `whole-feature-fix-restoration.json` records entry/after-Unity hashes, backup locations and dirty/clean classification. No HEAD or guessed snapshot was used, and the captured Main Menu entry preserves the current Task 4 implementation. `whole-feature-fix-final-hashes.json` confirms 70/70 non-fix-scene entry hashes match, including 12/12 protected dirty files, and all other clean scenes/settings/fonts remain exact. Only the intended Settings scene differs. No generated test scene remains, and no unrelated file is staged. The original Task 3 preservation incident remains documented above; this pass introduced no additional lost protected bytes.
+
+Reviewed final source, tests and generated scene diff against both findings. The listener is a single enabled Canvas component with scene ownership and active hierarchy checked independently, without a Camera or persistent object. Builder and tests use Unity-aware null handling for deleted listeners. Active-state restoration has exactly three inactive exceptions: confirmation overlay and two template roots. Saved mutation tests cover hierarchy visibility, listener recovery, canonical ordering, exact original bytes/IDs where identity can be retained, and repeat-build stability. The full 1078-test Editor run and 21-test focused run are GREEN. No runtime/navigation changes, dependencies, assets or build-order changes were introduced. Generated Settings diff adds only nine lines for the listener and its component reference; all existing object serialization remains unchanged. Global `git diff --check` passed after exact restoration. The final allowlist is the builder, verifier, builder tests and generated Settings scene; staged scope/commit evidence follows.
+
+Addressables exact entry restoration: `8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759` -> Unity drift `E7E324A31B9B63DF4A4C4743988BA667E30A243A67CB2334184A7AFC4816DB18` -> restored entry `8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759`. Addressables remains unstaged.
+
+
+### Final whole-feature fix commit
+
+Scoped staging initially encountered an empty stale `.git/index.lock` (created local 09:35:08, last written 10:32:44; inspected at 16:07). The coordinator confirmed no active writer. Elevated process enumeration found no Git/Unity process; exclusive file access succeeded, and only that stale lock was removed. Metadata is in `whole-feature-fix-stale-index-lock.json`. No active lock was removed.
+
+Committed `dbdba9e2722d70859106a0683ee9995ff44e7104` (`fix: restore settings audio listener and active states`). Exact scope: 4 allowlisted files, 88 insertions, 2 deletions; `whole-feature-fix-staged-files.txt` records the scope. Post-commit verification confirms exact committed paths, empty index, committed whitespace check passed, 70/70 non-fix-scene entry hashes and 12/12 protected dirty hashes unchanged, and remaining working status exactly equals entry status. Both final whole-feature findings are addressed.
+

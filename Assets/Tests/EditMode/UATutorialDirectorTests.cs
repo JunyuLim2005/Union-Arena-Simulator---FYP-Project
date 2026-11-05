@@ -7,6 +7,38 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class UATutorialDirectorTests
     {
         [Test]
+        public void CardIntroductionExplainsFivePartsBeforeTheBoardWithoutPlayingCards()
+        {
+            TutorialFixture fixture = TutorialFixture.AtFirstMain();
+            var director = new UATutorialDirector();
+            long revision = fixture.State.Revision;
+            string[] parts = { "Required energy", "AP cost", "Card name", "Card effect", "Trigger" };
+            foreach (string part in parts)
+            {
+                Assert.That(director.View.Title, Is.EqualTo("Read a Card"));
+                Assert.That(director.View.Body, Does.StartWith(part));
+                Assert.That(director.View.InputBlocked, Is.True);
+                Assert.That(director.View.ShowContinue, Is.True);
+                Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(), fixture.Snapshot).Allowed, Is.False);
+                Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
+                Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            }
+            Assert.That(director.View.Title, Is.EqualTo("Win the Battle"));
+            Assert.That(director.View.TargetKind.ToString(), Is.EqualTo("FrontAndEnergyLines"));
+        }
+
+        [Test]
+        public void EnergyInstructionChangesToEndAfterTheCardIsPlayed()
+        {
+            TutorialFixture fixture = TutorialFixture.AtFirstMain();
+            UATutorialDirector director = fixture.DirectorAt(UATutorialStep.PlayFirstEnergy);
+            fixture.Player(director, new PlayCharacterCommand(
+                fixture.Hand(0, UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+            Assert.That(director.View.Body, Does.Contain("END"));
+            Assert.That(director.View.Hint, Does.Contain("END"));
+        }
+
+        [Test]
         public void FailEntersBlockedFatalViewAndClearsRejectionRecovery()
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();
@@ -90,13 +122,13 @@ namespace FYP.UA.MatchCore.Tests
         public void ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision()
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();
-            var director = new UATutorialDirector();
+            var director = new UATutorialDirector(UATutorialStep.BoardOverview);
             Assert.That(director.View.Title, Is.EqualTo("Win the Battle"));
             Assert.That(director.View.ShowContinue, Is.True);
             Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(),
                 fixture.Snapshot).Allowed, Is.False);
             long revision = fixture.State.Revision;
-            string[] targets = { "FrontLine", "EnergyLine", "LocalLife", "HandArea", "ActionPoints" };
+            string[] targets = { "FrontAndEnergyLines", "EnergyLine", "LocalLife", "HandArea", "ActionPoints" };
             string[] copy = {
                 "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.",
                 "Your Energy Line provides energy. Energy is a requirement; it is not spent when you play a card.",
@@ -132,7 +164,7 @@ namespace FYP.UA.MatchCore.Tests
                 "4. Opponent Turn: Wait while your opponent acts.",
                 "5. Movement: Moving to the Front Line stops providing energy.",
                 "6. Main and Attack: Play cards, then attack with an Active Front Line character.",
-                "7. Trigger: Revealed Life can grant an effect; this Draw Trigger was activated for you.",
+                "7. Trigger: Identify your revealed Life card and activate its Trigger.",
                 "8. Block and BP: An attacker wins with greater or equal BP; the blocker retires." }));
         }
 
@@ -178,7 +210,7 @@ namespace FYP.UA.MatchCore.Tests
         {
             TutorialFixture fixture = TutorialFixture.AtFirstMain();
             var director = new UATutorialDirector();
-            for (int i = 0; i < 6; i++) Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
+            for (int i = 0; i < 11; i++) Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
             fixture.Player(director, new PlayCharacterCommand(fixture.Hand(0, UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
             AssertStep(director, UATutorialStep.EndFirstTurn);
             Assert.That(director.EvaluatePlayerCommand(new AdvancePhaseCommand(), fixture.Snapshot).Allowed, Is.False);
@@ -235,8 +267,10 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(director.EvaluatePlayerCommand(new BeginBlockSelectionCommand(), fixture.Snapshot).Allowed, Is.False);
             fixture.Player(director, new PassBlockCommand());
             AssertStep(director, UATutorialStep.ObserveDrawTrigger);
-            Assert.That(director.View.InputBlocked, Is.True);
+            Assert.That(director.View.InputBlocked, Is.False, "The revealed Life panel belongs to the player.");
             fixture.ResolveLife(director);
+            AssertStep(director, UATutorialStep.DrawTriggerResult);
+            Assert.That(director.TryContinue(fixture.Snapshot), Is.True);
             AssertStep(director, UATutorialStep.OpponentBlockAttack);
             Assert.That(fixture.Local.Hand.Cards.Count(card => card.DefinitionId == UATutorialDeckOrder.Eva074), Is.EqualTo(2));
             string opponentFront = fixture.State.Player(1).FrontLine.First(card => card.TopDefinition.CardId == UATutorialDeckOrder.Eva074).TopInstanceId;
@@ -265,6 +299,7 @@ namespace FYP.UA.MatchCore.Tests
         [TestCase(UATutorialStep.PlayerAttack, 6, "Main and Attack")]
         [TestCase(UATutorialStep.OpponentDirectAttack, 7, "Trigger")]
         [TestCase(UATutorialStep.ObserveDrawTrigger, 7, "Trigger")]
+        [TestCase(UATutorialStep.DrawTriggerResult, 7, "Trigger")]
         [TestCase(UATutorialStep.OpponentBlockAttack, 8, "Block and BP")]
         [TestCase(UATutorialStep.Complete, 8, "Tutorial Complete")]
         public void ViewMapsInternalStepsToEightLessons(UATutorialStep step, int lesson, string title)
@@ -273,11 +308,12 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(director.View.LessonNumber, Is.EqualTo(lesson));
             Assert.That(director.View.LessonCount, Is.EqualTo(8));
             Assert.That(director.View.Title, Is.EqualTo(title));
-            Assert.That(director.View.Hint, Is.EqualTo("Need a hint? Look for the highlighted card."));
+            Assert.That(director.View.Hint, Is.Not.Empty);
         }
 
         [TestCase(UATutorialStep.OpponentFirstTurn)]
         [TestCase(UATutorialStep.ObserveDrawTrigger)]
+        [TestCase(UATutorialStep.DrawTriggerResult)]
         [TestCase(UATutorialStep.Complete)]
         [TestCase(UATutorialStep.Failed)]
         public void SystemAndTerminalStepsDenyPlayerCommands(UATutorialStep step)

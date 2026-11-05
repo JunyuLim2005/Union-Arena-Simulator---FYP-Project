@@ -1,0 +1,99 @@
+# 最终运行验证修复报告
+
+状态：DONE_WITH_CONCERNS（任务相关测试全部通过；完整 EditMode 仍有简报明确允许的两项既有场景文案审计失败）。
+
+分支：`animation-branch`。基线：`80dceb9c10489d8fe14f253adf9f3d3d52ae1406`。
+提交 SHA：`5594e3e7d9f102eb31944cccd43b646d2c233bb6`（`Fix combat life reveal runtime regressions`，仅六项任务源码/测试；69 insertions / 14 deletions）。
+
+## 根因与最小修复
+
+1. `MixedLifeChoiceIncludesTriggerAndNoTriggerCards` 的空会话不是引擎缺失会话。测试将非场上 `CardZone.Life` 卡设为 `Slot = 1`，违反 `MatchStateInvariantValidator` 对非 FrontLine/EnergyLine 卡的 `Slot == -1` 约束。`DeclareAttackCommand` 完成 working-state 分派后被 invariant 检查以 `InvalidState` 拒绝，所以原状态没有 `PendingEffectSession`。先增加两次命令的 `Accepted`/`Reason` 断言，运行确认失败为 `InvalidState`，随后仅移除非法 Slot fixture。候选生命卡及 Draw/None 混合断言保留。
+2. `CharacterWithoutEva071RuleDoesNotNullifyImpact` 使用逐张规则之前的结束状态。Impact equality 正确复用 reservation，进入 TriggerCheck；生命卡全部公开后，由防守方 ChooseCards，再 ChooseOption 确认送往 Outside，最后结束攻击/判胜。迁移测试，明确检查确认前仍 InProgress、PendingAttack 存在，确认后公开区为空、会话和攻击结束、PlayerZeroWon。
+3. `Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish` 同样使用旧即时 Sidelined 会话期望。迁移测试，先断言 `system.life-card.choose`、公开区一张及 Eva105 尚未抽牌；复用已有 `ConfirmDamagedLife` 流程，随后检查排队的 `eva.105.when-sidelined.discard`、两张抽牌及剩余生命。无需修改规则引擎。
+4. `HideRevealedLifeUntilAnimation` 中 `GetComponent<CanvasGroup>() ?? AddComponent<CanvasGroup>()` 使用 C# 引用空语义。Unity Editor 对未挂载的原生组件返回 fake-null wrapper；它在 Unity `== null` 中为 true，而 `ReferenceEquals(..., null)` 为 false。临时运行诊断明确记录 `Unity-null=True, managed-null=False`，说明没有证据支持组件刚添加后又被销毁：添加分支根本未执行。改为现有代码库采用的 Unity `if (group == null)` 后添加组件。已有动画公开/取消/恢复测试从无 CanvasGroup prefab 开始，继续验证组件添加、alpha 和交互恢复；不捕获异常、不加超时。
+5. 根级 Controller 的 Overlay 仅凭全场 Canvas 的 renderMode/sortingOrder 选择宿主，会选择与战斗卡无关的 Canvas，也可能被其他动画的嵌套 Canvas 影响。这是生产宿主选择缺陷。更新已有测试，显式创建 sortingOrder=short.MaxValue 的无关 Canvas，仍要求 Overlay 位于实际攻击卡所在的 scene Canvas。Prepare 在解析 source visual 后确保 Overlay；宿主依次取 Controller 祖先、source visual 所属 Canvas、已配置的公开生命区 Canvas；全场 fallback 只考虑 root Canvas。无 cue 时仍保留原本创建 Overlay 的行为。
+6. 较新且无 combat cue 的 snapshot 会经 `ReconcileCard` 无条件将 alpha=0 的公开生命卡设为可交互。复用现有 alpha 延迟状态，仅在公开生命卡可见时恢复 blocksRaycasts/interactable；没有新增状态机。扩展已有公开时机、CancelAll、禁用 Controller 三项回归断言：较新 snapshot 后持续 alpha=0/不可交互，动画结束或取消后 alpha=1/可交互。
+
+## 文件
+
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Tests/EditMode/AttackResolutionTests.cs`
+- `Assets/Tests/EditMode/EvaRules069To085Tests.cs`
+- `Assets/Tests/EditMode/EvaRulesStarterAndPromoTests.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+## RED/GREEN 证据
+
+测试命令均使用简报规定的沙箱外 Windows PowerShell 入口，没有使用沙箱内 Unity。
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+| 阶段 | Passed | Failed | 总数 | 日志 |
+| --- | ---: | ---: | ---: | --- |
+| EditMode RED，新增 Accepted/Reason 断言 | 480 | 5 | 485 | `Logs/UnityTests-EditMode-20261003T084447284Z.log` |
+| PlayMode RED，新增 Overlay/交互回归断言 | 451 | 15 | 466 | `Logs/UnityTests-PlayMode-20261003T084546304Z.log` |
+| PlayMode 仅修复 Unity 空语义，fake-null 临时诊断 | 462 | 4 | 466 | `Logs/UnityTests-PlayMode-20261003T084744304Z.log` |
+| 最终 PlayMode GREEN | 466 | 0 | 466 | `Logs/UnityTests-PlayMode-20261003T084937421Z.log` |
+| 最终 EditMode | 483 | 2 | 485 | `Logs/UnityTests-EditMode-20261003T085121351Z.log` |
+
+PlayMode 首轮实际为 14 项 MissingComponentException + 1 项 Overlay（简报概述为 13 项）；第二轮这 14 项异常全部消失，仅余 Overlay 和三项新增不可交互断言。第三轮全部通过。临时诊断日志已从源码移除。
+
+最终 XML 明确确认三项目标 EditMode 测试及全部 36 项 UACombatAnimationTests Passed。EditMode 退出码 1 来自仅剩的两项允许失败；PlayMode 退出码 0。
+
+构建先遇到沙箱无法读取 Windows SDK 目录，沙箱外重试则发现 Unity batch 运行清空了 `Temp/obj/FYP.UA.MatchCore/project.assets.json`。Unity 全部运行完后执行：
+
+```powershell
+dotnet restore .\FYP.UA.MatchCore.csproj --ignore-failed-sources
+dotnet build .\FYP.UA.MatchCore.csproj --no-restore
+```
+
+两项沙箱外命令退出码均为 0；最终指定 no-restore build 为 **0 warnings / 0 errors**。没有修改项目文件或添加依赖。
+
+限定六项任务源码/测试的 `git diff --check` 退出码 0（只有 LF/CRLF 提示）。
+
+## 遗留限制与保护
+
+仅余简报列出的既有 English UI audit 失败：
+
+- `UAEnglishUiAuditTests.EveryActualSceneOwnedUiStringUsesSentenceCase`：场景包含 `Your Energy: `。
+- `UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase("Assets/Scenes/UA/UA Battle Zone.unity","Opponent AP 0/0")`：缺少指定场景文案。
+
+没有改场景、Prefab、协议、战斗顺序或引擎状态机。所有既有 `.superpowers/sdd/*` scratch/报告改动保留；Unity 生成的 TestResults、临时场景、font/link.xml 或设置改动均不暂存、不提交。提交使用六项精确路径，不使用 `git add -A`。本报告本身不提交。提交后的 `git status --short` 仅余原有十二项 scratch/报告改动和两项 TestResults；没有残留任务源码改动或暂存内容。
+
+## 复审 P2 补充修复：fallback Overlay 缓存
+
+复审文件 `final-runtime-fix-review.md` 的唯一 Important finding 已核对并复现：`EnsureOverlay` 对任何已有 Overlay 都立即返回。空 cues Prepare 尾部创建全场 fallback，或同批 source keys 先 missing 后 valid 时先创建 fallback；之后真实 source Canvas 不能纠正缓存宿主。
+
+遵循 receiving-code-review、systematic-debugging、TDD、ponytail 和 verification-before-completion。只先改测试，原 `ControllerOutsideCanvasUsesSceneCanvasForOverlay` 增加空 cues Prepare，确认返回 null、不播放、不创建代理，但缓存 Overlay 存在且不属于战斗 Canvas；之后给真实 cue，要求原 Overlay 移到攻击卡 Canvas，并要求无关 Canvas 无残留。新增 `MissingSourceBeforeValidSourceUsesBattleCanvasForOverlay` 使用同一小 helper 覆盖同批 missing→valid。现场其他 root Canvas 可能与无关 Canvas 同为最高 sortingOrder，因此 fixture 将战斗 Canvas 设为 short.MinValue 并读取实际缓存 Overlay，避免排序并列把 fixture 断言变成失败来源。
+
+最小生产修复仅在 Controller 增加 `overlayUsesFallback` 宿主来源标记：可信 Controller/source/已配置生命区 Canvas 出现时，仅在 `!IsPlaying && liveProxies.Count == 0 && transients.Count == 0` 的静止状态重挂同一 Overlay，随后清除 fallback 标记。已确定宿主的 Overlay 继续早退；已有运行、准备代理或临时视觉时保持原坐标系，不无条件重挂。无 cues 仍创建 Overlay；同批 missing 不产生代理，因此后续 valid 可在创建其代理之前纠正宿主。未新增战斗状态机或引擎修改。
+
+### 补充验证
+
+沙箱外完整命令（RED/GREEN 相同）：
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+| 阶段 | Passed | Failed | 总数 | 退出码 | 日志 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 确定性 RED，生产代码未改 | 465 | 2 | 467 | 1 | `Logs/UnityTests-PlayMode-20261003T090525192Z.log` |
+| 最终 GREEN | 467 | 0 | 467 | 0 | `Logs/UnityTests-PlayMode-20261003T090703649Z.log` |
+
+RED 的两项失败均是战斗 Canvas 下 Overlay 仍为 null，而非编译/fixture 错误。GREEN 命令输出精确为 `Unity PlayMode tests passed: 467`；XML 为 total=467、passed=467、failed=0，全部 37 项 UACombatAnimationTests Passed。
+
+Unity 运行结束后，沙箱外执行以下命令恢复临时 build assets，并再次完成指定构建：
+
+```powershell
+dotnet restore .\FYP.UA.MatchCore.csproj --ignore-failed-sources
+dotnet build .\FYP.UA.MatchCore.csproj --no-restore
+```
+
+restore/build 退出码均 0；build 输出 `已成功生成。0 个警告 / 0 个错误`。限定 Controller/PlayMode 测试的 `git diff --check` 退出码 0。引擎与 EditMode 测试未再修改；上一轮 483 passed / 2 个允许的 English UI audit 失败仍是其验证记录，本轮不冒充重跑。
+
+补充提交 SHA：`80295e33e287463a6b306aa64b79f739a0613ac6`（`Correct idle fallback combat overlay ownership`，2 files、56 insertions / 3 deletions）。只暂存 Controller 与 PlayMode test 两项精确路径；scratch、报告、TestResults、build artifacts 和 Unity 生成资产不提交。提交后无残留任务源码/暂存改动。原两项 English UI audit 仍为唯一已知遗留限制。

@@ -20,14 +20,33 @@ namespace FYP.UA.Tests.EditMode
         private const string DeckEffectBodyPath =
             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
 
+        [TestCase("Canvas/Background/Actions/LAN Battle/Label", "LAN Battle")]
+        [TestCase("Canvas/Background/Actions/Online Battle Button/Label", "Online Battle")]
+        public void RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt(string hierarchyPath, string copy)
+        {
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.MainMenuScenePath,
+                OpenSceneMode.Single);
+            Assert.That(UiStrings(scene).Single(value => value.Path == hierarchyPath).Value, Is.EqualTo(copy));
+            Assert.That(IsApprovedMainMenuDisplayCopy(CardContentBuildSceneOrder.MainMenuScenePath,
+                new UiString(hierarchyPath, copy)), Is.True);
+            Assert.That(IsApprovedMainMenuDisplayCopy(CardContentBuildSceneOrder.MainMenuScenePath,
+                new UiString(hierarchyPath, copy + " Now")), Is.False);
+            Assert.That(IsApprovedMainMenuDisplayCopy(CardContentBuildSceneOrder.MainMenuScenePath,
+                new UiString(hierarchyPath + "/Injected", copy)), Is.False);
+            Assert.That(IsApprovedMainMenuDisplayCopy(CardContentBuildSceneOrder.BattleScenePath,
+                new UiString(hierarchyPath, copy)), Is.False);
+        }
+
         [TestCase(CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Title", "Preparing Tutorial")]
         [TestCase(CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Message", "Loading the fixed EVA lesson…")]
-        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Win the Battle")]
-        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Read a Card")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Required energy\nLook at the number and color at the top left. Misato Katsuragi requires 0 energy, so you can play her without any Energy Line cards. Energy is a requirement and is not spent when playing a card.")]
         [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label", "Retry Step")]
         [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label", "Restart Tutorial")]
         [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label", "Exit to Main Menu")]
         [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label", "Play Again")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Trigger cards/Trigger source/Caption", "Source · Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw] Draw 1 card.")]
+        [TestCase(CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Trigger cards/Drawn card/Caption", "Drawn card\nUA44BT/EVA-1-074U")]
         public void TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(string scenePath, string hierarchyPath, string copy)
         {
             MethodInfo approved = typeof(UAEnglishUiAuditTests).GetMethod("IsApprovedTutorialDisplayCopy", BindingFlags.Static | BindingFlags.NonPublic);
@@ -62,6 +81,7 @@ namespace FYP.UA.Tests.EditMode
                     OpenSceneMode.Single);
                 foreach (UiString uiString in UiStrings(scene))
                     if (!IsApprovedMatchResultDisplayCopy(uiString) &&
+                        !IsApprovedMainMenuDisplayCopy(path, uiString) &&
                         !IsApprovedTutorialDisplayCopy(path, uiString) &&
                         !SceneCopyIsSentenceCase(uiString.Value))
                         violations.Add(path + ": " + uiString.Path + ": " +
@@ -318,18 +338,26 @@ namespace FYP.UA.Tests.EditMode
                 "VICTORY" or "DEFEAT" or "Return to Lobby" or
                 "View Battlefield";
 
+        // Preserve the user's exact button names at their existing scene locations.
+        private static bool IsApprovedMainMenuDisplayCopy(string scenePath, UiString value) =>
+            scenePath == CardContentBuildSceneOrder.MainMenuScenePath &&
+            ((value.Path == "Canvas/Background/Actions/LAN Battle/Label" && value.Value == "LAN Battle") ||
+             (value.Path == "Canvas/Background/Actions/Online Battle Button/Label" && value.Value == "Online Battle"));
+
         // Tutorial specifications require these exact captions; location and copy are both exact.
         private static bool IsApprovedTutorialDisplayCopy(string scenePath, UiString value) =>
             (scenePath, value.Path, value.Value) switch
             {
                 (CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Title", "Preparing Tutorial") => true,
                 (CardContentBuildSceneOrder.TutorialBootstrapScenePath, "Canvas/Background/Tutorial panel/Message", "Loading the fixed EVA lesson…") => true,
-                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Win the Battle") => true,
-                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Title", "Read a Card") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Body", "Required energy\nLook at the number and color at the top left. Misato Katsuragi requires 0 energy, so you can play her without any Energy Line cards. Energy is a requirement and is not spent when playing a card.") => true,
                 (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label", "Retry Step") => true,
                 (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label", "Restart Tutorial") => true,
                 (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label", "Exit to Main Menu") => true,
                 (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label", "Play Again") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Trigger cards/Trigger source/Caption", "Source · Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw] Draw 1 card.") => true,
+                (CardContentBuildSceneOrder.BattleScenePath, "Canvas/Tutorial Overlay/Coach card/Trigger cards/Drawn card/Caption", "Drawn card\nUA44BT/EVA-1-074U") => true,
                 _ => false
             };
 

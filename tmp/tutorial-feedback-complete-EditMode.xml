@@ -1,0 +1,713 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="103" result="Passed" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:43Z" duration="27.3574106">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1172" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:43Z" duration="27.357411" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1225" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="196" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:31Z" duration="14.760688" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25552" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1226" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="196" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:31Z" duration="14.753632" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1227" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="196" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:31Z" duration="14.750612" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1230" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="193" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:31Z" duration="14.747658" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1215" name="UATutorialSceneBuilderTests" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:31Z" duration="14.742685" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1217" name="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBattleHasOneInactiveCompleteTutorialOverlay" methodname="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="33343762" result="Passed" start-time="2026-11-04 23:49:16Z" end-time="2026-11-04 23:49:18Z" duration="2.277243" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1219" name="AuthoredBoardTourTargetsBindToLocalBattleAreas" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBoardTourTargetsBindToLocalBattleAreas" methodname="AuthoredBoardTourTargetsBindToLocalBattleAreas" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="710519479" result="Passed" start-time="2026-11-04 23:49:18Z" end-time="2026-11-04 23:49:20Z" duration="1.413195" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1216" name="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBootstrapHasPreparingCopyAndCompleteReferences" methodname="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1367546315" result="Passed" start-time="2026-11-04 23:49:20Z" end-time="2026-11-04 23:49:21Z" duration="1.292762" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1221" name="AuthoredCoachBodyUsesReadableProportionalWrappedText" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachBodyUsesReadableProportionalWrappedText" methodname="AuthoredCoachBodyUsesReadableProportionalWrappedText" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="706250640" result="Passed" start-time="2026-11-04 23:49:21Z" end-time="2026-11-04 23:49:22Z" duration="1.377647" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1220" name="AuthoredCoachHasReadableSpaceForEightSummaryItems" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachHasReadableSpaceForEightSummaryItems" methodname="AuthoredCoachHasReadableSpaceForEightSummaryItems" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1090174685" result="Passed" start-time="2026-11-04 23:49:22Z" end-time="2026-11-04 23:49:24Z" duration="1.556348" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1218" name="BuildSettingsPersistRealSceneGuids" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.BuildSettingsPersistRealSceneGuids" methodname="BuildSettingsPersistRealSceneGuids" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="167525556" result="Passed" start-time="2026-11-04 23:49:24Z" end-time="2026-11-04 23:49:25Z" duration="1.308854" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1224" name="CardIntroductionBindsFiveRegionsToTheRealCardArt" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.CardIntroductionBindsFiveRegionsToTheRealCardArt" methodname="CardIntroductionBindsFiveRegionsToTheRealCardArt" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1542616963" result="Passed" start-time="2026-11-04 23:49:25Z" end-time="2026-11-04 23:49:27Z" duration="1.343253" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1222" name="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.RepeatedBuildPreservesExactYamlAndEightEnabledScenes" methodname="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1375571292" result="Passed" start-time="2026-11-04 23:49:27Z" end-time="2026-11-04 23:49:29Z" duration="2.546008" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1223" name="TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" methodname="TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1351517548" result="Passed" start-time="2026-11-04 23:49:29Z" end-time="2026-11-04 23:49:31Z" duration="1.612489" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2368" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="618" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.567011" total="94" passed="94" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25552" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2369" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="618" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.433829" total="94" passed="94" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2370" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="618" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.426517" total="94" passed="94" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2373" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="557" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.307425" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2374" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="557" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.300571" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2330" name="UATutorialDeckOrderTests" fullname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests" classname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.023064" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2331" name="OrderedSetupDealsExactTutorialZones" fullname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests.OrderedSetupDealsExactTutorialZones" methodname="OrderedSetupDealsExactTutorialZones" classname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests" runstate="Runnable" seed="1134014351" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.017285" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2332" name="TutorialOrderPreservesExactSourceMultiset" fullname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests.TutorialOrderPreservesExactSourceMultiset" methodname="TutorialOrderPreservesExactSourceMultiset" classname="FYP.UA.MatchCore.Tests.UATutorialDeckOrderTests" runstate="Runnable" seed="562738973" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.004423" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2333" name="UATutorialDirectorTests" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.225261" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2339" name="AcceptedActionWithinStepBreaksTheRejectionStreak" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.AcceptedActionWithinStepBreaksTheRejectionStreak" methodname="AcceptedActionWithinStepBreaksTheRejectionStreak" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1392555711" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.040401" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2334" name="CardIntroductionExplainsFivePartsBeforeTheBoardWithoutPlayingCards" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.CardIntroductionExplainsFivePartsBeforeTheBoardWithoutPlayingCards" methodname="CardIntroductionExplainsFivePartsBeforeTheBoardWithoutPlayingCards" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1071061871" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.011697" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2341" name="CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" methodname="CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="910011397" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.001523" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2340" name="ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" methodname="ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1021955701" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.009810" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2335" name="EnergyInstructionChangesToEndAfterTheCardIsPlayed" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.EnergyInstructionChangesToEndAfterTheCardIsPlayed" methodname="EnergyInstructionChangesToEndAfterTheCardIsPlayed" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="85147789" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.009395" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2336" name="FailEntersBlockedFatalViewAndClearsRejectionRecovery" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FailEntersBlockedFatalViewAndClearsRejectionRecovery" methodname="FailEntersBlockedFatalViewAndClearsRejectionRecovery" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1707861765" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.007511" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2344" name="FirstEnergyAllowsMovementToMainButNotSkippingIt" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyAllowsMovementToMainButNotSkippingIt" methodname="FirstEnergyAllowsMovementToMainButNotSkippingIt" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1459033852" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.004027" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2337" name="FirstEnergyAllowsOnlyFirst069IntoEnergyLine" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyAllowsOnlyFirst069IntoEnergyLine" methodname="FirstEnergyAllowsOnlyFirst069IntoEnergyLine" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="2098155690" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.010731" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2343" name="FirstEnergyCompletionRequiresMainAndZeroAp" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyCompletionRequiresMainAndZeroAp" methodname="FirstEnergyCompletionRequiresMainAndZeroAp" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="731712367" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.008457" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2342" name="GateAndObservationDoNotAdvanceAnUnchangedSnapshot" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.GateAndObservationDoNotAdvanceAnUnchangedSnapshot" methodname="GateAndObservationDoNotAdvanceAnUnchangedSnapshot" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1889952847" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.005687" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2345" name="RealCommandsDriveEveryLessonThroughStableBlockResolution" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.RealCommandsDriveEveryLessonThroughStableBlockResolution" methodname="RealCommandsDriveEveryLessonThroughStableBlockResolution" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1590407599" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.087258" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2338" name="RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" methodname="RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="360956515" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.002538" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2365" name="SystemAndTerminalStepsDenyPlayerCommands" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.017437" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2360" name="SystemAndTerminalStepsDenyPlayerCommands(OpponentFirstTurn)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(OpponentFirstTurn)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1754880823" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.003143" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2361" name="SystemAndTerminalStepsDenyPlayerCommands(ObserveDrawTrigger)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(ObserveDrawTrigger)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="524514183" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.003254" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2362" name="SystemAndTerminalStepsDenyPlayerCommands(DrawTriggerResult)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(DrawTriggerResult)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="487736844" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.003107" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2363" name="SystemAndTerminalStepsDenyPlayerCommands(Complete)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(Complete)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1257157808" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.003257" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2364" name="SystemAndTerminalStepsDenyPlayerCommands(Failed)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(Failed)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="649170228" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.002935" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2359" name="ViewMapsInternalStepsToEightLessons" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.003941" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2346" name="ViewMapsInternalStepsToEightLessons(BoardOverview,1,&quot;Win the Battle&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(BoardOverview,1,&quot;Win the Battle&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1199640376" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000542" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2347" name="ViewMapsInternalStepsToEightLessons(PhaseOrder,2,&quot;Turn Phases&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PhaseOrder,2,&quot;Turn Phases&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="192567550" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000138" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2348" name="ViewMapsInternalStepsToEightLessons(PlayFirstEnergy,3,&quot;AP and Energy&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlayFirstEnergy,3,&quot;AP and Energy&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="779422563" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000211" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2349" name="ViewMapsInternalStepsToEightLessons(EndFirstTurn,3,&quot;AP and Energy&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(EndFirstTurn,3,&quot;AP and Energy&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="151069694" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000110" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2350" name="ViewMapsInternalStepsToEightLessons(OpponentFirstTurn,4,&quot;Opponent Turn&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentFirstTurn,4,&quot;Opponent Turn&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="26336662" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000092" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2351" name="ViewMapsInternalStepsToEightLessons(MoveToFront,5,&quot;Movement&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(MoveToFront,5,&quot;Movement&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="838396257" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000080" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2352" name="ViewMapsInternalStepsToEightLessons(PlaySecondEnergy,6,&quot;Main and Attack&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlaySecondEnergy,6,&quot;Main and Attack&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1648934352" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000075" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2353" name="ViewMapsInternalStepsToEightLessons(PlayerAttack,6,&quot;Main and Attack&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlayerAttack,6,&quot;Main and Attack&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="268132031" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000163" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2354" name="ViewMapsInternalStepsToEightLessons(OpponentDirectAttack,7,&quot;Trigger&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentDirectAttack,7,&quot;Trigger&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1235446470" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000097" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2355" name="ViewMapsInternalStepsToEightLessons(ObserveDrawTrigger,7,&quot;Trigger&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(ObserveDrawTrigger,7,&quot;Trigger&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1398686145" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000076" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2356" name="ViewMapsInternalStepsToEightLessons(DrawTriggerResult,7,&quot;Trigger&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(DrawTriggerResult,7,&quot;Trigger&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="127755393" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000074" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2357" name="ViewMapsInternalStepsToEightLessons(OpponentBlockAttack,8,&quot;Block and BP&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentBlockAttack,8,&quot;Block and BP&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="721715740" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000073" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2358" name="ViewMapsInternalStepsToEightLessons(Complete,8,&quot;Tutorial Complete&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(Complete,8,&quot;Tutorial Complete&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="214118183" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.000106" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="2366" name="UATutorialScenarioTests" fullname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" classname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.043548" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2367" name="FixedOpponentCompletesTheProcessorDrivenTutorial" fullname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests.FixedOpponentCompletesTheProcessorDrivenTutorial" methodname="FixedOpponentCompletesTheProcessorDrivenTutorial" classname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" runstate="Runnable" seed="27547765" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:31Z" duration="0.042352" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestSuite" id="2371" name="Tests" fullname="FYP.UA.Tests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.111916" total="61" passed="61" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2372" name="EditMode" fullname="FYP.UA.Tests.EditMode" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.109053" total="61" passed="61" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1665" name="UAEnglishUiAuditTests" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:43Z" duration="12.107207" total="61" passed="61" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1680" name="AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies" methodname="AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1935371706" result="Passed" start-time="2026-11-04 23:49:31Z" end-time="2026-11-04 23:49:34Z" duration="2.367611" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1681" name="EveryActualSceneOwnedUiStringUsesSentenceCase" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.EveryActualSceneOwnedUiStringUsesSentenceCase" methodname="EveryActualSceneOwnedUiStringUsesSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="64476424" result="Passed" start-time="2026-11-04 23:49:34Z" end-time="2026-11-04 23:49:36Z" duration="2.479309" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1714" name="FixedSceneOwnedCopyExistsInSentenceCase" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-11-04 23:49:36Z" end-time="2026-11-04 23:49:42Z" duration="5.635425" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1693" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity&quot;,&quot;Confirm download&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity&quot;,&quot;Confirm download&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="983503238" result="Passed" start-time="2026-11-04 23:49:36Z" end-time="2026-11-04 23:49:36Z" duration="0.259361" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1694" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity&quot;,&quot;Checking card image resources...&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity&quot;,&quot;Checking card image resources...&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1150927203" result="Passed" start-time="2026-11-04 23:49:36Z" end-time="2026-11-04 23:49:37Z" duration="0.228478" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1695" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Main Menu.unity&quot;,&quot;Deck builder&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Main Menu.unity&quot;,&quot;Deck builder&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="967489577" result="Passed" start-time="2026-11-04 23:49:37Z" end-time="2026-11-04 23:49:37Z" duration="0.247348" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1696" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Main Menu.unity&quot;,&quot;LAN TCG simulator&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Main Menu.unity&quot;,&quot;LAN TCG simulator&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1356357678" result="Passed" start-time="2026-11-04 23:49:37Z" end-time="2026-11-04 23:49:37Z" duration="0.253175" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1697" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Settings&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Settings&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="532131162" result="Passed" start-time="2026-11-04 23:49:37Z" end-time="2026-11-04 23:49:37Z" duration="0.240112" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1698" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;BGM volume&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;BGM volume&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1858148008" result="Passed" start-time="2026-11-04 23:49:37Z" end-time="2026-11-04 23:49:38Z" duration="0.240312" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1699" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;SFX volume&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;SFX volume&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1979411621" result="Passed" start-time="2026-11-04 23:49:38Z" end-time="2026-11-04 23:49:38Z" duration="0.248800" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1700" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Display mode&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Display mode&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="736068279" result="Passed" start-time="2026-11-04 23:49:38Z" end-time="2026-11-04 23:49:38Z" duration="0.261464" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1701" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Keep display changes?&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Keep display changes?&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1338333669" result="Passed" start-time="2026-11-04 23:49:38Z" end-time="2026-11-04 23:49:38Z" duration="0.249750" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1702" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Keep changes&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Settings.unity&quot;,&quot;Keep changes&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1165170937" result="Passed" start-time="2026-11-04 23:49:38Z" end-time="2026-11-04 23:49:39Z" duration="0.278017" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1703" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Network Bootstrap.unity&quot;,&quot;Network lobby&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Network Bootstrap.unity&quot;,&quot;Network lobby&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1959281464" result="Passed" start-time="2026-11-04 23:49:39Z" end-time="2026-11-04 23:49:39Z" duration="0.277416" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1704" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Network Bootstrap.unity&quot;,&quot;Choose deck · connect · ready&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Network Bootstrap.unity&quot;,&quot;Choose deck · connect · ready&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1883602206" result="Passed" start-time="2026-11-04 23:49:39Z" end-time="2026-11-04 23:49:39Z" duration="0.272079" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1705" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;AP draw&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;AP draw&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1884946410" result="Passed" start-time="2026-11-04 23:49:39Z" end-time="2026-11-04 23:49:39Z" duration="0.281316" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1706" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Skip block&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Skip block&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="809836496" result="Passed" start-time="2026-11-04 23:49:39Z" end-time="2026-11-04 23:49:40Z" duration="0.288773" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1707" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Opponent AP 0/0&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Opponent AP 0/0&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1959103973" result="Passed" start-time="2026-11-04 23:49:40Z" end-time="2026-11-04 23:49:40Z" duration="0.297744" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1708" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Next phase&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Next phase&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1651965262" result="Passed" start-time="2026-11-04 23:49:40Z" end-time="2026-11-04 23:49:40Z" duration="0.283976" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1709" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Choose an effect&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Choose an effect&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="632464848" result="Passed" start-time="2026-11-04 23:49:40Z" end-time="2026-11-04 23:49:41Z" duration="0.278657" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1710" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Deck count:&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Deck count:&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1444824851" result="Passed" start-time="2026-11-04 23:49:41Z" end-time="2026-11-04 23:49:41Z" duration="0.297728" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1711" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Deck name&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Deck name&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="180321617" result="Passed" start-time="2026-11-04 23:49:41Z" end-time="2026-11-04 23:49:41Z" duration="0.284296" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1712" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Card type&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Card type&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="753889777" result="Passed" start-time="2026-11-04 23:49:41Z" end-time="2026-11-04 23:49:41Z" duration="0.273570" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1713" name="FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Search...&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Search...&quot;)" methodname="FixedSceneOwnedCopyExistsInSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="768022098" result="Passed" start-time="2026-11-04 23:49:41Z" end-time="2026-11-04 23:49:42Z" duration="0.267196" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1689" name="InjectedTitleCaseUiStringFailsSentenceCaseAudit" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.InjectedTitleCaseUiStringFailsSentenceCaseAudit" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.008392" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1685" name="InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;Network Lobby&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;Network Lobby&quot;)" methodname="InjectedTitleCaseUiStringFailsSentenceCaseAudit" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1809454133" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.002051" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1686" name="InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;Deck Builder&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;Deck Builder&quot;)" methodname="InjectedTitleCaseUiStringFailsSentenceCaseAudit" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1374195852" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.000144" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1687" name="InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;DRAW PHASE&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;DRAW PHASE&quot;)" methodname="InjectedTitleCaseUiStringFailsSentenceCaseAudit" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1010326043" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.000076" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1688" name="InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;deck builder&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.InjectedTitleCaseUiStringFailsSentenceCaseAudit(&quot;deck builder&quot;)" methodname="InjectedTitleCaseUiStringFailsSentenceCaseAudit" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1957179905" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.000060" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1692" name="JapaneseEffectCopyIsBoundToExactDetailBodyOnly" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.JapaneseEffectCopyIsBoundToExactDetailBodyOnly" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.540353" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1690" name="JapaneseEffectCopyIsBoundToExactDetailBodyOnly(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText&quot;,&quot;UABattleDetailPanel&quot;,&quot;effectText&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.JapaneseEffectCopyIsBoundToExactDetailBodyOnly(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText&quot;,&quot;UABattleDetailPanel&quot;,&quot;effectText&quot;)" methodname="JapaneseEffectCopyIsBoundToExactDetailBodyOnly" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1149828313" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.285288" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1691" name="JapaneseEffectCopyIsBoundToExactDetailBodyOnly(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText&quot;,&quot;UADeckBuilderUI&quot;,&quot;cardEffectText&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.JapaneseEffectCopyIsBoundToExactDetailBodyOnly(&quot;Assets/Scenes/UA/UA Deck Builder Scene.unity&quot;,&quot;Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText&quot;,&quot;UADeckBuilderUI&quot;,&quot;cardEffectText&quot;)" methodname="JapaneseEffectCopyIsBoundToExactDetailBodyOnly" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1677941073" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:42Z" duration="0.253972" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1682" name="OnlineLobbyUsesRequiredEnglishCopy" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.OnlineLobbyUsesRequiredEnglishCopy" methodname="OnlineLobbyUsesRequiredEnglishCopy" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1141797001" result="Passed" start-time="2026-11-04 23:49:42Z" end-time="2026-11-04 23:49:43Z" duration="0.251043" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1684" name="ProductionSelectionCopyNeverHumanizesLegacyStepIds" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.ProductionSelectionCopyNeverHumanizesLegacyStepIds" methodname="ProductionSelectionCopyNeverHumanizesLegacyStepIds" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="22372276" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.002583" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1683" name="ProductionSelectionCopyNeverUsesConfirmSelection" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.ProductionSelectionCopyNeverUsesConfirmSelection" methodname="ProductionSelectionCopyNeverUsesConfirmSelection" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1068843673" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.002550" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1668" name="RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.803527" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1666" name="RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt(&quot;Canvas/Background/Actions/LAN Battle/Label&quot;,&quot;LAN Battle&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt(&quot;Canvas/Background/Actions/LAN Battle/Label&quot;,&quot;LAN Battle&quot;)" methodname="RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="2030809764" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.227500" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1667" name="RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt(&quot;Canvas/Background/Actions/Online Battle Button/Label&quot;,&quot;Online Battle&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt(&quot;Canvas/Background/Actions/Online Battle Button/Label&quot;,&quot;Online Battle&quot;)" methodname="RequestedMainMenuNamesStayExactAndOnlyTheirOwnLabelsAreExempt" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1541305428" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.246738" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1722" name="SceneOwnedLabelsUseEnglishSentenceCase" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.004705" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1715" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;Network Lobby&quot;,True)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;Network Lobby&quot;,True)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="2031154024" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000714" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1716" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;Deck Builder&quot;,True)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;Deck Builder&quot;,True)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1475669794" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000140" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1717" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;Card Type&quot;,True)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;Card Type&quot;,True)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="287653282" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000073" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1718" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;Current Bundle&quot;,True)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;Current Bundle&quot;,True)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1487982595" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000057" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1719" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;UA room code&quot;,False)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;UA room code&quot;,False)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1359669782" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000052" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1720" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;LAN TCG simulator&quot;,False)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;LAN TCG simulator&quot;,False)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="2120771400" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000055" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1721" name="SceneOwnedLabelsUseEnglishSentenceCase(&quot;Opponent AP&quot;,False)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SceneOwnedLabelsUseEnglishSentenceCase(&quot;Opponent AP&quot;,False)" methodname="SceneOwnedLabelsUseEnglishSentenceCase" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="698755591" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000051" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1733" name="SentenceCaseAuditPreservesProperNounsAndAcronyms" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.002462" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1723" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Union Arena&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Union Arena&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="2012825716" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000195" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1724" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;IP draw&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;IP draw&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="474243657" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000063" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1725" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;LAN TCG simulator&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;LAN TCG simulator&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="658013200" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000050" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1726" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Opponent AP&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Opponent AP&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1607323531" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000044" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1727" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Opponent BP&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Opponent BP&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1209177475" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000042" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1728" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;UA room code&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;UA room code&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1550465344" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000045" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1729" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;BGM volume&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;BGM volume&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="365671030" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000043" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1730" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;SFX volume&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;SFX volume&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="702430311" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000042" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1731" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Test SFX&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Test SFX&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1229839248" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000049" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1732" name="SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Setting up the online session and Relay connection.&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.SentenceCaseAuditPreservesProperNounsAndAcronyms(&quot;Setting up the online session and Relay connection.&quot;)" methodname="SentenceCaseAuditPreservesProperNounsAndAcronyms" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="770291211" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000052" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1679" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.003952" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1669" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Tutorial Bootstrap.unity&quot;,&quot;Canvas/Background/Tutorial panel/Title&quot;,&quot;Preparing Tutorial&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Tutorial Bootstrap.unity&quot;,&quot;Canvas/Background/Tutorial panel/Title&quot;,&quot;Preparing Tutorial&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1719545392" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.001300" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1670" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Tutorial Bootstrap.unity&quot;,&quot;Canvas/Background/Tutorial panel/Message&quot;,&quot;Loading the fixed EVA lesson…&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Tutorial Bootstrap.unity&quot;,&quot;Canvas/Background/Tutorial panel/Message&quot;,&quot;Loading the fixed EVA lesson…&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="87604169" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000097" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1671" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Title&quot;,&quot;Read a Card&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Title&quot;,&quot;Read a Card&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1837053391" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000119" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1672" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Body&quot;,&quot;Required energy\nLook at the number and color at the top left. Misato Katsuragi requires 0 energy, so you can play her without any Energy Line cards. Energy is a requirement and is not spent when playing a card.&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Body&quot;,&quot;Required energy\nLook at the number and color at the top left. Misato Katsuragi requires 0 energy, so you can play her without any Energy Line cards. Energy is a requirement and is not spent when playing a card.&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="753308684" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000074" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1673" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label&quot;,&quot;Retry Step&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Recovery controls/Retry Step/Label&quot;,&quot;Retry Step&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1656434064" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000066" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1674" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label&quot;,&quot;Restart Tutorial&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Modal actions/Restart Tutorial/Label&quot;,&quot;Restart Tutorial&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="451364398" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000089" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1675" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label&quot;,&quot;Exit to Main Menu&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Modal actions/Exit to Main Menu/Label&quot;,&quot;Exit to Main Menu&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="493930754" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000070" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1676" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label&quot;,&quot;Play Again&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Summary modal/Play Again/Label&quot;,&quot;Play Again&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="646658892" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000061" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1677" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Trigger cards/Trigger source/Caption&quot;,&quot;Source · Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw] Draw 1 card.&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Trigger cards/Trigger source/Caption&quot;,&quot;Source · Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw] Draw 1 card.&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="435347138" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000056" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1678" name="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Trigger cards/Drawn card/Caption&quot;,&quot;Drawn card\nUA44BT/EVA-1-074U&quot;)" fullname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations(&quot;Assets/Scenes/UA/UA Battle Zone.unity&quot;,&quot;Canvas/Tutorial Overlay/Coach card/Trigger cards/Drawn card/Caption&quot;,&quot;Drawn card\nUA44BT/EVA-1-074U&quot;)" methodname="TutorialExactCopyExceptionRejectsNearbyCopyAndOtherLocations" classname="FYP.UA.Tests.EditMode.UAEnglishUiAuditTests" runstate="Runnable" seed="1522113600" result="Passed" start-time="2026-11-04 23:49:43Z" end-time="2026-11-04 23:49:43Z" duration="0.000053" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

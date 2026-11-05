@@ -1,0 +1,117 @@
+# Actionable outline Task 2 verification report
+
+## Unity verification
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Process exit code: `0`
+
+Exact command output:
+
+```text
+Unity PlayMode tests passed: 414
+```
+
+`TestResults-PlayMode.xml` summary: `result=Passed`, `testcasecount=414`, `total=414`, `passed=414`, `failed=0`, `skipped=0`, `inconclusive=0`, `asserts=0`, `duration=9.9016202` seconds. The generated result file was restored from HEAD after the run; it is clean in final status.
+
+## Git boundary checks
+
+`git diff --check HEAD`: completed with no whitespace errors. Git printed LF-to-CRLF working-copy warnings for the already modified `.superpowers/sdd/progress.md`, `Assets/Scenes/UA/UA Network Bootstrap.unity`, and `Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset`.
+
+`git show --stat --oneline HEAD`:
+
+```text
+8161064c style: unify actionable card outlines
+ .../Presentation/UAActionableCardOutline.cs        | 49 ++++++----------------
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 38 ++++++++++-------
+ 2 files changed, 35 insertions(+), 52 deletions(-)
+```
+
+HEAD contains only the two intended Task 1 files. No commit was created during verification.
+
+Final `git status --short`:
+
+```text
+ M .superpowers/sdd/progress.md
+ M "Assets/Scenes/UA/UA Network Bootstrap.unity"
+ M "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset"
+```
+
+The scene and font asset were present as modified before verification. They remain unstaged and uncommitted. `TestResults-PlayMode.xml` is no longer modified. No files are staged.
+
+## Status and concerns
+
+Status: `DONE_WITH_CONCERNS`
+
+Verification passed. The pre-existing progress file, protected scene, and protected font asset remain as unstaged local modifications; they were not restored, staged, or committed. Git emitted only line-ending normalization warnings for those files during the diff check.
+
+## Final-review fix attempt (2026-09-25)
+
+Status: BLOCKED before RED by Unity licensing startup. No production change or commit was made.
+
+Files changed: `Assets/Tests/PlayMode/UABattlePresenterTests.cs` only (unstaged). The Raid wizard test now expects `Front line` or `Energy line` from the public body zone and `Front line` for all four replacement candidates, while checking replacement tokens remain instance IDs. The actionable outline test now submits revision 2, retains the first visible hand-face `Outline`, and checks that reconciliation reuses that same sole component. The protected progress, scene, and font files were not edited by this attempt.
+
+Focused RED command (run three times, with the third after restarting Unity Hub and licensing processes):
+
+```powershell
+$unity = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'; $project = (Get-Location).Path; $result = Join-Path $project 'TestResults-PlayMode-ActionableOutline-RED.xml'; $log = Join-Path $project 'Logs\UnityTests-PlayMode-ActionableOutline-RED.log'; $filter = 'FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps,FYP.UA.Networking.Tests.UABattlePresenterTests.MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally'; $args = @('-batchmode','-nographics','-projectPath',$project,'-runTests','-testPlatform','PlayMode','-assemblyNames','FYP.UA.Networking.Tests','-testFilter',$filter,'-testResults',$result,'-logFile',$log); $process = Start-Process -FilePath $unity -ArgumentList $args -Wait -PassThru -WindowStyle Hidden; Write-Output "ExitCode=$($process.ExitCode)"; Write-Output "Result=$result"; Write-Output "Log=$log"; if (Test-Path -LiteralPath $result) { [xml]$xml = Get-Content -Raw -LiteralPath $result; Write-Output "Total=$($xml.'test-run'.total) Passed=$($xml.'test-run'.passed) Failed=$($xml.'test-run'.failed)"; $xml.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { Write-Output "FAIL $($_.fullname): $($_.failure.message.InnerText)" } }
+```
+
+Exact final process output after stopping only the final stuck Unity Editor PID 36584:
+
+```text
+ExitCode=-1
+Result=C:\Users\Inori\Unity\FYP\TestResults-PlayMode-ActionableOutline-RED.xml
+Log=C:\Users\Inori\Unity\FYP\Logs\UnityTests-PlayMode-ActionableOutline-RED.log
+```
+
+The XML was never created. The log reports `Channel LicenseClient-Inori doesn't exist`, `Timed-out after 60.00s`, `The re-connection attempt was UN-successful`, and `Error: 'com.unity.editor.headless' was not found.` Thus this is an environment failure before test execution, not the expected assertion RED. The first two stuck test Editor PIDs (5904 and 25820) were also stopped after checking their paths and start times. No other Editor process was stopped.
+
+Focused GREEN and full `FYP.UA.Networking.Tests` PlayMode command/output: not run because the mandatory test assertion RED was not obtained. The planned full command remains `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`.
+
+Self-review: The test diff is scoped to the requested two behaviors and passes `git diff --check` (Git only warns about working-copy LF-to-CRLF conversion). The Raid token assertions preserve instance IDs and the outline assertion checks component identity and count after a genuine newer revision. Production behavior and compilation remain unverified. No files were staged; the report itself remains uncommitted.
+
+## Final-review fix completion (2026-09-25)
+
+Unity licensing was reachable when the runner was executed outside the restricted sandbox. The prior blocked section records the earlier environment failure; this section supersedes that status.
+
+Files changed for the fix: `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs` and `Assets/Tests/PlayMode/UABattlePresenterTests.cs`. `OpenRaidCards` now uses the matched public `CardSnapshot.Zone` for exact `Front line` / `Energy line` display text, keeps the instance ID as token, and uses empty display text for an unmatched ID. The test changes described above were retained, with the body assertion moved after the replacement assertion so RED exposed both paths.
+
+RED command (run twice after the test-only changes, with `sandbox_permissions: require_escalated`):
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Both RED runner invocations exited `1` with no stdout because Unity returned a failing-test exit code. The first `TestResults-PlayMode.xml` reported `Result=Failed(Child) Total=414 Passed=410 Failed=4`: the four Raid wizard parameter cases expected `Front line` or `Energy line` but received `body`. After moving the body assertion later, the second RED XML again reported `Result=Failed(Child) Total=414 Passed=410 Failed=4`; three cases failed on `body`, while the `(True,True,4)` replacement case had this exact failure:
+
+```text
+Expected: "Front line"
+But was:  "replacement-0"
+```
+
+The outline test passed in both RED runs. RED logs: `Logs/UnityTests-PlayMode-20260925T045037876Z.log` and `Logs/UnityTests-PlayMode-20260925T045312284Z.log`. These are expected assertion failures from the missing Raid display-label behavior, with no compile errors.
+
+Focused GREEN: a Unity invocation using `-testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally`, `-assemblyNames FYP.UA.Networking.Tests`, and `-testPlatform PlayMode` exited `0` and reported `Total=1 Passed=1 Failed=0` in `TestResults-PlayMode-ActionableOutline-GREEN.xml` (log `Logs/UnityTests-PlayMode-ActionableOutline-GREEN.log`). An earlier comma-separated filter matched zero tests and was discarded as invalid evidence. The Raid cases were verified by the full suite below.
+
+Full Networking PlayMode GREEN command (outside the restricted sandbox):
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Exact command output:
+
+```text
+Unity PlayMode tests passed: 414
+```
+
+Exit code `0`. `TestResults-PlayMode.xml` reported `Result=Passed Total=414 Passed=414 Failed=0 Skipped=0`. It explicitly marked the outline case and all four Raid wizard parameter cases `Passed`. Full log: `Logs/UnityTests-PlayMode-20260925T045733003Z.log`.
+
+Self-review: The production diff is confined to candidate construction in `OpenRaidCards`; it uses only public board cards and emits no ID as display text. `git diff --check` for the two fix files returned no whitespace errors (Git emitted only LF-to-CRLF warnings). The changed test verifies revision-2 outline component reuse and a single component on the visible hand face, while preserving the existing blue/gold/local-only assertions. The Raid assertions cover front and energy bodies, all four front-line replacements, and unchanged replacement tokens. The report and protected dirty files are excluded from the commit. Generated test results are excluded as well.
+
+Commit: `81ffc2f5 fix: show public zone labels for Raid card choices` (only the two production/test paths above).

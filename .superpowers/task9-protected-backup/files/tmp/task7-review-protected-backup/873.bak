@@ -1,0 +1,545 @@
+# Review package: 01bfc647..7f536972
+
+## Commits
+7f536972 fix: preserve block animation staging
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      | 57 +++++++++++--
+ .../Presentation/UACombatAnimationController.cs    | 17 +++-
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 98 ++++++++++++++++++++++
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 64 ++++++++++++++
+ 4 files changed, 226 insertions(+), 10 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 66bc6941..0f15778d 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -133,20 +133,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+                 HandleAttackIntentStateChanged;
+         }
+         DestroyBlockDecisionDialog();
+         DestroyExtraDrawDialog();
+     }
+ 
+     private void OnDisable()
+     {
+         restoreAnimationPanelsOnEnable |= deferredDrawSequence != null ||
+             deferredBlockSequence != null;
++        if (deferredBlockSequence != null)
++            ReconcileDeferredFrontLines();
+         deferredDrawSequence = null;
+         deferredTriggerSequence = null;
+         deferredBlockSequence = null;
+         combatAnimation?.CancelAll();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
+         if (extraDrawDialog != null)
+             extraDrawDialog.Hide();
+         HideBlockDecisionDialog();
+     }
+@@ -510,38 +512,60 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+         return hidden;
+     }
+ 
+     private void CompleteDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool presentTriggerPanel)
+     {
+         RevealDrawGroups(revealedLife);
++        if (deferredBlockSequence == sequence)
++            ReconcileDeferredFrontLines();
+         if (presentTriggerPanel)
+             PresentDeferredTriggerPanel(sequence);
+         PresentDeferredBlockPanel(sequence);
+     }
+ 
+     private void CancelDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool cancelTriggerPanel)
+     {
+         if (deferredBlockSequence == sequence && !isActiveAndEnabled)
+             restoreAnimationPanelsOnEnable = true;
+         RevealDrawGroups(revealedLife);
++        if (deferredBlockSequence == sequence)
++            ReconcileDeferredFrontLines();
+         if (cancelTriggerPanel)
+             CancelDeferredTriggerPanel(sequence);
+         PresentDeferredBlockPanel(sequence);
+     }
+ 
++    private void ReconcileDeferredFrontLines()
++    {
++        if (latestAcceptedSnapshot == null)
++            return;
++        foreach (Transform root in new[] { playerFrontLine, opponentFrontLine })
++        {
++            if (root == null)
++                continue;
++            for (int slot = 0; slot < Mathf.Min(4, root.childCount); slot++)
++                UABoardBpBadge.Ensure(root.GetChild(slot)).Apply(null, null);
++        }
++        var desired = new HashSet<string>(StringComparer.Ordinal);
++        foreach (PlayerStateSnapshot player in latestAcceptedSnapshot.Players)
++            ReconcileZone(player.FrontLine,
++                player.Id.Value == localPlayerSeat
++                    ? playerFrontLine : opponentFrontLine, desired, false);
++    }
++
+     private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
+     {
+         foreach (CanvasGroup group in groups)
+             RevealDrawGroup(group);
+     }
+ 
+     private static void RevealDrawGroup(CanvasGroup group)
+     {
+         if (group == null)
+             return;
+@@ -662,45 +686,56 @@ public sealed class UABattlePresenter : MonoBehaviour
+         ISet<string> desired)
+     {
+         bool local = player.Id.Value == localPlayerSeat;
+         ReconcileZone(player.Hand, local ? playerHand : opponentHand, desired,
+             local);
+         ReconcileZone(player.Life, local ? playerLife : opponentLife, desired,
+             false);
+         ReconcileZone(player.RevealedLife,
+             local ? playerRevealedLife : opponentRevealedLife, desired, false);
+         ReconcileZone(player.FrontLine,
+-            local ? playerFrontLine : opponentFrontLine, desired, false);
++            local ? playerFrontLine : opponentFrontLine, desired, false,
++            deferredBlockSequence != null);
+         ReconcileZone(player.EnergyLine,
+             local ? playerEnergyLine : opponentEnergyLine, desired, false);
+         string side = player.Id.Value.ToString();
+         ReconcileTopPreview(player.Deck,
+             local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
+         ReconcileTopPreview(player.Outside,
+             local ? playerOutside : opponentOutside, desired, null);
+         ReconcileTopPreview(player.Removed,
+             local ? playerRemoved : opponentRemoved, desired, null);
+     }
+ 
+     private void ReconcileZone(ZoneSnapshot zone, Transform root,
+-        ISet<string> desired, bool liftOnHover)
++        ISet<string> desired, bool liftOnHover,
++        bool preserveExistingFrontLineSlot = false)
+     {
+         if (zone == null || root == null)
+             return;
+         foreach (CardSnapshot card in zone.Cards)
+         {
+-            ReconcileCard(card, root, desired, liftOnHover, false);
++            ReconcileCard(card, root, desired, liftOnHover, false,
++                preserveExistingFrontLineSlot);
+             if ((card.Zone == CardZone.FrontLine ||
+                  card.Zone == CardZone.EnergyLine) &&
+                 card.Slot >= 0 && card.Slot < root.childCount)
+             {
+-                UABoardBpBadge.Ensure(root.GetChild(card.Slot))
++                Transform badgeSlot = root.GetChild(card.Slot);
++                if (preserveExistingFrontLineSlot &&
++                    card.Zone == CardZone.FrontLine &&
++                    visuals.TryGetValue(SafeKey(card.InstanceId, card.BackToken) ??
++                        string.Empty, out GameObject visual) && visual != null &&
++                    visual.transform.IsChildOf(root) &&
++                    visual.transform.parent != root)
++                    badgeSlot = visual.transform.parent;
++                UABoardBpBadge.Ensure(badgeSlot)
+                     .Apply(card.PrintedBP, card.CurrentBP);
+             }
+         }
+     }
+ 
+     private void ResetBoardBpBadges()
+     {
+         foreach (Transform root in new[]
+         {
+             playerFrontLine, playerEnergyLine,
+@@ -728,40 +763,46 @@ public sealed class UABattlePresenter : MonoBehaviour
+             PlaceZonePreview(back, root);
+             ApplyIdentity(back, null);
+             return;
+         }
+         CardSnapshot top = zone.Cards.LastOrDefault();
+         if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
+             ReconcileCard(top, root, desired, false, true);
+     }
+ 
+     private void ReconcileCard(CardSnapshot card, Transform root,
+-        ISet<string> desired, bool liftOnHover, bool preview)
++        ISet<string> desired, bool liftOnHover, bool preview,
++        bool preserveExistingFrontLineSlot = false)
+     {
+         string safeKey = SafeKey(card.InstanceId, card.BackToken);
+         if (safeKey == null || !desired.Add(safeKey))
+             return;
+         GameObject visual = GetOrCreateVisual(safeKey);
+         UAPresentedCardIntentRelay relay =
+             visual.GetComponent<UAPresentedCardIntentRelay>();
+         relay?.ResetHover();
+         if (preview)
+         {
+             PlaceZonePreview(visual, root);
+         }
+         else
+         {
+             if (previewVisuals.Remove(visual))
+                 RestoreNormalRectTransformGeometry(visual);
+-            Transform parent = ResolveParent(root, card.Slot,
+-                card.Zone == CardZone.FrontLine ||
+-                card.Zone == CardZone.EnergyLine);
++            Transform parent = preserveExistingFrontLineSlot &&
++                card.Zone == CardZone.FrontLine &&
++                visual.transform.IsChildOf(root) &&
++                visual.transform.parent != root
++                    ? visual.transform.parent
++                    : ResolveParent(root, card.Slot,
++                        card.Zone == CardZone.FrontLine ||
++                        card.Zone == CardZone.EnergyLine);
+             visual.transform.SetParent(parent, false);
+             bool layoutControlled = parent.GetComponent<LayoutGroup>() != null;
+             if (!layoutControlled)
+                 visual.transform.localPosition = Vector3.zero;
+             visual.transform.localScale = Vector3.one;
+             visual.transform.localRotation =
+                 card.Zone == CardZone.Life ||
+                 card.Zone == CardZone.RevealedLife
+                     ? Quaternion.Euler(0f, 0f, -90f)
+                     : card.Orientation == CardOrientation.Rested
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index 655d2624..81cd648b 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -643,20 +643,23 @@ public sealed class UACombatAnimationController : MonoBehaviour
+         }
+ 
+         UACombatVisualProxy attacker = prepared.Proxies[0];
+         UACombatVisualProxy blocker = prepared.Proxies[1];
+         attacker.Rect.gameObject.SetActive(true);
+         blocker.Rect.gameObject.SetActive(true);
+         Vector2 attackerStart = attacker.Rect.anchoredPosition;
+         Vector2 blockerStart = blocker.Rect.anchoredPosition;
+         Vector3 attackerScale = attacker.Rect.localScale;
+         Vector3 blockerScale = blocker.Rect.localScale;
++        Quaternion blockerStartRotation = blocker.Rect.rotation;
++        Quaternion blockerRestedRotation = blockerStartRotation *
++            Quaternion.Euler(0f, 0f, 90f);
+         Color attackerColor = attacker.Image.color;
+         Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
+         Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
+         Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
+         Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
+ 
+         yield return Animate(BlockChargeDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+@@ -667,79 +670,89 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 Mathf.Sin(t * Mathf.PI) * 0.35f);
+         });
+ 
+         yield return Animate(BlockInterceptDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 attackerReady, attackerHit, eased);
+             blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 blockerStart, blockerHit, eased);
++            blocker.Rect.rotation = Quaternion.SlerpUnclamped(
++                blockerStartRotation, blockerRestedRotation, eased);
+             blocker.Rect.localScale = blockerScale *
+                 (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
+         });
+ 
+         StartCoroutine(Flash(midpoint, shieldColor));
+         StartCoroutine(Popup("BLOCK!", midpoint, shieldColor,
+             BlockImpactDuration + BlockResultDuration));
+         yield return Animate(BlockImpactDuration, t =>
+         {
+             float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
+             attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
+             blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
++            blocker.Rect.rotation = blockerRestedRotation;
+             float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
+             attacker.Rect.localScale = attackerScale * punch;
+             blocker.Rect.localScale = blockerScale * punch;
+         });
+ 
+         UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
+             proxy => string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
+                 StringComparison.Ordinal));
+         if (defeated != null)
+         {
+             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
+             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
+             Vector2 exit = defeatedStart + new Vector2(
+                 horizontal * 220f, 70f);
+             yield return Animate(BlockResultDuration, t =>
+             {
+                 float eased = EaseOut(t);
+                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     defeatedStart, exit, eased);
+-                defeated.Rect.localRotation = Quaternion.Euler(
+-                    0f, 0f, horizontal * -28f * eased);
++                blocker.Rect.rotation = blockerRestedRotation;
++                if (defeated != blocker)
++                    defeated.Rect.localRotation = Quaternion.Euler(
++                        0f, 0f, horizontal * -28f * eased);
+                 defeated.Group.alpha = 1f - t;
+             });
+         }
+         else
+         {
+             yield return Animate(BlockResultDuration, t =>
+             {
+                 float recoil = Mathf.Sin(t * Mathf.PI) * 24f;
+                 attacker.Rect.anchoredPosition = Vector2.MoveTowards(
+                     attackerHit, attackerStart, recoil);
+                 blocker.Rect.anchoredPosition = Vector2.MoveTowards(
+                     blockerHit, blockerStart, recoil);
++                blocker.Rect.rotation = blockerRestedRotation;
+             });
+         }
+ 
+         Vector2 attackerReturn = attacker.Rect.anchoredPosition;
+         Vector2 blockerReturn = blocker.Rect.anchoredPosition;
++        Quaternion blockerFinalRotation = blocker.SourceRect != null
++            ? blocker.SourceRect.rotation : blockerRestedRotation;
+         yield return Animate(BlockReturnDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 attackerReturn, attackerStart, eased);
+             if (defeated != blocker)
+             {
+                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     blockerReturn, blockerStart, eased);
++                blocker.Rect.rotation = Quaternion.SlerpUnclamped(
++                    blockerRestedRotation, blockerFinalRotation, eased);
+             }
+             attacker.Rect.localScale = Vector3.LerpUnclamped(
+                 attacker.Rect.localScale, attackerScale, t);
+             blocker.Rect.localScale = Vector3.LerpUnclamped(
+                 blocker.Rect.localScale, blockerScale, t);
+         });
+         attacker.Rect.gameObject.SetActive(false);
+         blocker.Rect.gameObject.SetActive(false);
+     }
+ 
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 177dba83..87f299f0 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -1128,20 +1128,118 @@ namespace FYP.UA.Networking.Tests
+                     yield return null;
+                 }
+             }
+ 
+             Assert.That(controller.IsPlaying, Is.False);
+             Assert.That(PanelOpen(), Is.True);
+             Assert.That(GetField<EffectSessionSnapshot>(effect, "currentSession"),
+                 Is.SameAs(latest), "Completion/cancellation must use the latest snapshot.");
+         }
+ 
++        [UnityTest]
++        public IEnumerator BlockedFrontLineReflowsOnlyAfterAnimation() =>
++            CheckBlockedFrontLineReflow(false);
++
++        [UnityTest]
++        public IEnumerator CancelledBlockImmediatelyReconcilesFrontLine() =>
++            CheckBlockedFrontLineReflow(true);
++
++        [UnityTest]
++        public IEnumerator DisabledPresenterReconcilesBlockedFrontLineOnReenable() =>
++            CheckBlockedFrontLineReflow(false, disablePresenter: true);
++
++        [UnityTest]
++        public IEnumerator BlockedFrontLineBadgesReflowWithTheirCards() =>
++            CheckBlockedFrontLineReflow(false, checkBadges: true);
++
++        private IEnumerator CheckBlockedFrontLineReflow(bool cancel,
++            bool disablePresenter = false, bool checkBadges = false)
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UseGraphicCardPrefab(fixture.Presenter);
++            CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot a = Card("A", "DEF/A", null, 1,
++                CardZone.FrontLine, 0);
++            CardSnapshot bOld = Card("B", "DEF/B", null, 1,
++                CardZone.FrontLine, 1, printedBP: 2000, currentBP: 2000);
++            CardSnapshot cOld = Card("C", "DEF/C", null, 1,
++                CardZone.FrontLine, 2, printedBP: 3000, currentBP: 3000);
++            CardSnapshot aOutside = Card("A", "DEF/A", null, 1,
++                CardZone.Outside, 0, CardOrientation.Rested);
++            CardSnapshot bNew = Card("B", "DEF/B", null, 1,
++                CardZone.FrontLine, 0, printedBP: 2000, currentBP: 2000);
++            CardSnapshot cNew = Card("C", "DEF/C", null, 1,
++                CardZone.FrontLine, 1, printedBP: 3000, currentBP: 3000);
++            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++                "attacker", null, 1);
++            fixture.Presenter.ApplySnapshot(Snapshot(1,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(a, bOld, cOld)), UAPhase.Attack,
++                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 1, MatchEventType.BlockDeclared, "A")
++            });
++            fixture.Presenter.ApplySnapshot(Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(bNew, cNew), outside: Zone(aOutside)),
++                UAPhase.Attack));
++
++            Transform b = FindPresented(fixture.OpponentFront, "B");
++            Transform c = FindPresented(fixture.OpponentFront, "C");
++            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(2)));
++            if (checkBadges)
++            {
++                AssertBadge(fixture.OpponentFront, 0, "-",
++                    UABoardBpBadge.NeutralColor);
++                AssertBadge(fixture.OpponentFront, 1, "2000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 2, "3000",
++                    UABoardBpBadge.EqualColor);
++            }
++            UACombatAnimationController controller = fixture.Presenter
++                .GetComponent<UACombatAnimationController>();
++            if (disablePresenter)
++            {
++                fixture.Presenter.enabled = false;
++                fixture.Presenter.enabled = true;
++                yield return null;
++                Assert.That(controller.IsPlaying, Is.False);
++            }
++            else if (cancel)
++            {
++                controller.CancelAll();
++                yield return null;
++            }
++            else
++            {
++                float deadline = Time.realtimeSinceStartup + 5f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
++                    yield return null;
++                Assert.That(controller.IsPlaying, Is.False);
++            }
++
++            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(0)));
++            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++            if (checkBadges)
++            {
++                AssertBadge(fixture.OpponentFront, 0, "2000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 1, "3000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 2, "-",
++                    UABoardBpBadge.NeutralColor);
++            }
++        }
++
+         [Test]
+         public void AttackEndDialogClosesExistingSelectionViewsAndInvalidatesViewerCallback()
+         {
+             GameObject owner = Track(new GameObject("attack-end-panel-owner"));
+             UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter presenter =
+                 owner.AddComponent<UAEffectSessionPresenter>();
+             var commands = new List<MatchCommand>();
+             var cardView = new RecordingEffectCardView();
+             var optionView = new RecordingEffectOptionView();
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 4ad8e46e..7731d530 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -876,20 +876,84 @@ namespace FYP.UA.Networking.Tests
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(life);
+                 UnityEngine.Object.DestroyImmediate(attacker);
+                 UnityEngine.Object.DestroyImmediate(owner);
+                 UnityEngine.Object.DestroyImmediate(canvas);
+             }
+         }
+ 
++        [UnityTest]
++        public IEnumerator BlockerIsRestedDuringInterceptAndImpact() =>
++            CheckBlockerRotation(0f, 1.55f, 90f);
++
++        [UnityTest]
++        public IEnumerator ReactivatedDoubleBlockerReturnsUprightBeforeCompletion() =>
++            CheckBlockerRotation(0f, 2.95f, 0f);
++
++        [UnityTest]
++        public IEnumerator OrdinarySurvivingBlockerRemainsRestedBeforeCompletion() =>
++            CheckBlockerRotation(90f, 2.95f, 90f);
++
++        private static IEnumerator CheckBlockerRotation(float finalSourceAngle,
++            float sampleTime, float expectedAngle)
++        {
++            GameObject canvas = new GameObject("rotation-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("rotation-controller",
++                typeof(RectTransform));
++            GameObject attacker = new GameObject("attacker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            GameObject blocker = new GameObject("blocker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                attacker.transform.SetParent(canvas.transform, false);
++                blocker.transform.SetParent(canvas.transform, false);
++                ((RectTransform)attacker.transform).anchoredPosition =
++                    new Vector2(-180f, -120f);
++                ((RectTransform)blocker.transform).anchoredPosition =
++                    new Vector2(180f, 120f);
++                var controller = owner.AddComponent<UACombatAnimationController>();
++                controller.Configure(0, null, null);
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker", "instance:blocker" });
++                UACombatPreparedSequence prepared = controller.Prepare(new[] { cue },
++                    key => key == "instance:attacker" ? attacker : blocker);
++                UACombatVisualProxy blockerProxy = prepared.Cues.Single().Proxies
++                    .Single(proxy => proxy.Key == "instance:blocker");
++                blocker.transform.rotation = Quaternion.Euler(0f, 0f,
++                    finalSourceAngle);
++
++                float startedAt = Time.realtimeSinceStartup;
++                controller.Enqueue(prepared);
++                while (Time.realtimeSinceStartup - startedAt < sampleTime)
++                    yield return null;
++
++                Assert.That(Quaternion.Angle(blockerProxy.Rect.rotation,
++                    Quaternion.Euler(0f, 0f, expectedAngle)), Is.LessThan(8f));
++                controller.CancelAll();
++                yield return null;
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(blocker);
++                UnityEngine.Object.DestroyImmediate(attacker);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
+         {
+             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                 typeof(Canvas));
+             GameObject owner = new GameObject("controller", typeof(RectTransform));
+             GameObject attacker = new GameObject("attacker", typeof(RectTransform),
+                 typeof(CanvasRenderer), typeof(Image));
+             GameObject blocker = new GameObject("blocker", typeof(RectTransform),
+                 typeof(CanvasRenderer), typeof(Image));

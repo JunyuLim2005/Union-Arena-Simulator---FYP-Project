@@ -1,0 +1,124 @@
+# Incremental card content delivery: final review fixes
+
+Date: 2026-10-19 (Asia/Kuala_Lumpur)
+
+## Scope and disposition
+
+Reviewed the seven existing modified files on `animation-branch`, starting at `f2f53e4c1bbade373d89321142a25b1b6f067ba1`. The recovery pass found no additional defect requiring a production or test change. Existing fixes were preserved, verified, and committed as `50f12df5a9daff78b7a6c957825bf9fabc7d0403` (`fix: close incremental delivery review gaps`), containing exactly these seven files:
+
+1. `Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs`
+2. `Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs`
+3. `Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs`
+4. `Assets/CardContent/Editor/CardContentPublisher.cs`
+5. `Assets/CardContent/Tests/EditMode/CardContentPublisherTests.cs`
+6. `docs/card-content-publishing.md`
+7. `docs/superpowers/plans/2026-10-18-incremental-card-content-delivery.md`
+
+This report is a local handoff artifact and is intentionally excluded from that commit. No unrelated dirty file was staged. No crawler, production Addressables build, release publication, or operation on `D:\FYP\Cards` was run. Test XML and logs were written only to the existing temporary evidence directory, not repository TestResults/Logs or other scratch artifacts.
+
+## Evidence directory
+
+All test files referenced below are under:
+
+`C:\Users\Inori\AppData\Local\Packages\sandbox.{2e64e298-3f29-4e46-9f38-1ac8c1f19a9c}\AC\Temp\CardContentFinalReview-e281a4ec05b14a80812309d700d50fe1`
+
+The recovery pass parsed the pre-existing XML directly and inspected its failure messages. It did not repeat the already completed RED/GREEN cycles or the complete EditMode run.
+
+| Evidence | Total | Passed | Failed | Skipped | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `P1-EditMode-RED.xml` | 31 | 29 | 2 | 0 | Expected RED |
+| `P1-PlayMode-RED.xml` | 1 | 0 | 1 | 0 | Expected RED |
+| `P1-EditMode-GREEN.xml` | 31 | 31 | 0 | 0 | Passed |
+| `P2-EditMode-RED.xml` | 32 | 24 | 8 | 0 | Expected RED |
+| `P2-EditMode-GREEN.xml` | 32 | 32 | 0 | 0 | Passed |
+| `Full-EditMode-GREEN.xml` | 350 | 350 | 0 | 0 | Passed; prior runner exit 0 |
+| `Full-PlayMode-Recovery.xml` | 50 | 45 | 2 | 3 | Known exceptions only; runner exit 2 |
+
+Corresponding `.log` files are alongside each XML. The complete EditMode exit 0 was reported by the preceding controller; its XML was independently confirmed as 350 passed, zero failures/skips in this pass.
+
+## P1: preserve interrupted initial HTTP 200 prefix
+
+The prior RED proves both cancellation and connection failure lost the prefix: the EditMode cases expected three received bytes but observed an empty part. The real loopback PlayMode RED also observed an empty part after cancelling the initial HTTP 200; its fixture sends an initial 32-byte chunk. The 31-case focused GREEN covers cancellation, connection failure, resume, validation, and existing safety boundaries.
+
+Self-review confirmed the change is confined to interrupted-response retention:
+
+- A request beginning at offset zero retains received bytes only after an observed HTTP 200, or after a valid HTTP 206 range.
+- Unknown status (0), HTTP 503, and other responses without a valid range truncate to the original length. Transport exceptions also truncate because no trustworthy response status is available.
+- A nonzero offset retains newly appended bytes only for HTTP 206 with a matching validated Content-Range. Interrupted Range requests answered with HTTP 200 truncate appended contamination back to the original prefix.
+- A completed nonzero Range request answered with HTTP 200 still deletes the contaminated file and retries at offset zero. Existing unit and backend tests cover this behavior.
+- Final exact size and SHA-256 validation remain required before cache import. Invalid range, oversized part, and wrong final size/hash handling remain covered by existing tests.
+
+The fresh full PlayMode run passed all 15 `AddressablesCardContentBackendTests`, including `StageBundleAsync_CancelledInitial200RetainsPrefixAndNextCallResumes`. That test starts with no part, observes/cancels the initial 200, checks the exact 32-byte prefix, checks the next request is `Range: bytes=32-`, and verifies successful cache import and part removal.
+
+The plan now documents the initial-200 interruption exception and the unknown/non-200 truncation rule.
+
+## P2: select the remote catalog produced by this build
+
+The prior RED demonstrates the old selection chose `catalog_current-player.json` instead of the baseline version emitted by an update. Seven additional RED cases show it accepted stale output despite a missing registry, unregistered output, binary-only output, missing file, output outside the remote root, a local catalog, or ambiguous catalog candidates. All 32 publisher tests pass after the existing fix.
+
+Self-review confirmed `BuildPlatform` passes the returned `AddressablesPlayerBuildResult` into catalog selection and no longer snapshots the current settings' `PlayerBuildVersion`. Selection reads only `result.FileRegistry.GetFilePaths()`, normalizes paths, restricts candidates to `catalog_*.json` directly within the evaluated RemoteCatalogBuildPath, deduplicates path aliases, requires exactly one candidate, and requires that candidate to exist. No directory scan or current-version fallback can select an unregistered leftover. Missing/invalid/binary/local/outside/ambiguous output fails closed. Multiple matching registry entries remain an error even if one is missing, rather than falling back to another candidate.
+
+### Addressables implementation basis
+
+Inspected installed Addressables **2.7.6**, package cache `Library/PackageCache/com.unity.addressables@45e9abf44299`:
+
+- `Editor/Build/ContentUpdateScript.cs:620-627`: loads the predecessor state and constructs `AddressablesDataBuilderInput(settings, cacheData.playerVersion)`. Thus updates use the saved baseline version rather than the current settings version.
+- `Editor/Build/AddressablesDataBuilderInput.cs:108`: initializes a new `FileRegistry` for the build input.
+- `Editor/Build/DataBuilders/BuildScriptPackedMode.cs:888-907`: JSON remote catalog naming uses `builderInput.PlayerVersion`, under `RemoteCatalogBuildPath`; both catalog JSON and hash are written with `builderInput.Registry`.
+- `Editor/Build/DataBuilders/BuildScriptBase.cs:118`: assigns `builderInput.Registry` to `result.FileRegistry`.
+- `Editor/Build/DataBuilders/BuildScriptBase.cs:318-336`: string `WriteFile` registers the output, writes it, and removes its registry entry if writing fails. This supports using the returned registry plus file existence as evidence of the current build's artifact.
+- `Editor/Build/FileRegistry.cs:28-31`: `GetFilePaths()` returns the registry's recorded paths, not a filesystem scan.
+
+The regression test serializes/loads a baseline content state with `baseline-player`, keeps stale `current-player` and other-version catalogs on disk, and checks that the current update's registered baseline catalog is selected. The update build delegate is controlled; no real production content build was needed.
+
+## Documentation consistency
+
+The publishing guide's public-verification description now matches the existing schema-v2 script in `Tools/publish-card-content.ps1:286-308`: verify all current-tag bundles, at most one inherited bundle per platform at its original owner URL, and both content-state files against local bytes, along with manifests and catalogs. This pass only inspected that script; it did not change or execute it.
+
+## Fresh complete PlayMode verification
+
+Unity: `D:\Unity\6000.3.9f1\Editor\Unity.exe` (project version 6000.3.9f1).
+
+Arguments:
+
+```text
+-batchmode -nographics
+-projectPath C:\Users\Inori\Unity\FYP
+-runTests -testPlatform PlayMode
+-assemblyNames FYP.CardContent.PlayModeTests
+-testResults <evidence-directory>\Full-PlayMode-Recovery.xml
+-logFile <evidence-directory>\Full-PlayMode-Recovery.log
+```
+
+The sandboxed Unity process exited 127 before producing a log. The same authorized test command was then run outside the sandbox through approval review, using `Start-Process -WindowStyle Hidden -PassThru -Wait`. It completed with **exit 2**, and the XML reports **50 total / 45 passed / 2 failed / 3 skipped**, duration 7.8958945 seconds.
+
+| Fixture | Total | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| AddressablesCardContentBackendTests | 15 | 15 | 0 | 0 |
+| CardArtBinderTests | 7 | 7 | 0 | 0 |
+| CardContentRuntimeOwnerTests | 5 | 5 | 0 | 0 |
+| CardDownloadViewTests | 12 | 10 | 2 | 0 |
+| LegacyCardUiMigrationTests | 7 | 7 | 0 | 0 |
+| PortableCardContentCacheTests | 1 | 1 | 0 | 0 |
+| PublicCardContentCatalogIntegrationTests | 3 | 0 | 0 | 3 |
+
+Only the two known CardDownloadView failures occurred:
+
+- `ReadyResultLoadsNetworkBootstrapOnlyOnce(Ready)`
+- `ReadyResultLoadsNetworkBootstrapOnlyOnce(ReadyWithOldVersion)`
+
+Both expect `UA Network Bootstrap`, while the current behavior loads `UA Main Menu`. Those files/behavior are outside the seven-file scope and were not changed.
+
+Only the three permitted opt-in public-catalog skips occurred:
+
+- `Active_catalog_data_location_loads_without_undefined_dependency`
+- `Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location`
+- `Real_backend_downloads_activates_and_reloads_the_content_addressed_catalog_without_network`
+
+All three state that `FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG` is not set. No public release verification claim is made.
+
+## Final verification and concerns
+
+`git diff --check -- <the exact seven allowed files>` and the staged whitespace check passed with exit 0. Git emitted only the existing LF-to-CRLF conversion notices; no whitespace errors were reported. The index was empty before staging. After creating commit `50f12df5a9daff78b7a6c957825bf9fabc7d0403`, an exact set comparison of `git diff-tree --no-commit-id --name-only -r HEAD` confirmed only the seven allowed paths, with parent `f2f53e4c1bbade373d89321142a25b1b6f067ba1`. `git diff HEAD^ HEAD --check -- <the exact seven allowed files>` passed. The seven files have no remaining diff against HEAD, and the index is empty. The local report and unrelated dirty files are excluded from the commit.
+
+No additional review defect was found. Remaining concerns are the two known UI expectation failures and the three unexercised public catalog integrations above. Real crawling, production content builds, and release publication remain intentionally outside this verification scope.

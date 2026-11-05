@@ -1,0 +1,137 @@
+# Review package: d34c7a22..157615c5
+
+## Commits
+157615c5 fix: suppress historical and recovery card audio
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      |  8 +++--
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 41 ++++++++++++++++++++++
+ 2 files changed, 46 insertions(+), 3 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 4653ffd8..00e28742 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -541,22 +541,24 @@ public sealed class UABattlePresenter : MonoBehaviour
+                 effectSessionPresenter?.SetInteractionEnabled(false);
+             }
+             extraDrawDialog?.Hide();
+         }
+         else
+             UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+             deferAnyPanel || !isActiveAndEnabled
+                 ? null : snapshot.PendingEffectSession,
+             new PlayerId(localPlayerSeat), snapshot);
++        bool canPlayCardSounds = latestAcceptedSnapshot != null &&
++            !recovery && !recoveryInProgress;
+         latestAcceptedSnapshot = snapshot;
+-        PlayPendingCardSounds(snapshot.Revision, recovery);
++        PlayPendingCardSounds(snapshot.Revision, canPlayCardSounds);
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+                 isActiveAndEnabled ? snapshot.PendingEffectSession : null,
+                 new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(isActiveAndEnabled);
+         }
+         if (deferredReturnToDeckSequence == null)
+             UpdateZonePanels(snapshot);
+@@ -1318,27 +1320,27 @@ public sealed class UABattlePresenter : MonoBehaviour
+                         new UAReturnToDeckEventBatch(item.Revision, merged);
+                 }
+             }
+             acceptedEventLines.Add(
+                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
+                 item.Payload);
+         }
+         HideEventLog();
+     }
+ 
+-    private void PlayPendingCardSounds(long revision, bool recovery)
++    private void PlayPendingCardSounds(long revision, bool canPlay)
+     {
+         pendingPlayCardSounds.TryGetValue(revision, out int count);
+         foreach (long old in pendingPlayCardSounds.Keys
+                      .Where(value => value <= revision).ToArray())
+             pendingPlayCardSounds.Remove(old);
+-        if (recovery)
++        if (!canPlay)
+             return;
+         for (int index = 0; index < count; index++)
+             battleAudio?.PlayCard();
+     }
+ 
+     private void HideEventLog()
+     {
+         SetText(eventLogText, string.Empty);
+         if (eventLogText is Component component)
+             component.gameObject.SetActive(false);
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 12da026a..d59a692e 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -29,20 +29,61 @@ namespace FYP.UA.Networking.Tests
+         private void OnTransformParentChanged()
+         {
+             ChangeCount++;
+         }
+     }
+ 
+     public sealed class UABattlePresenterTests
+     {
+         private readonly List<UnityEngine.Object> cleanup = new();
+ 
++        [Test]
++        public void InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(1, 0, MatchEventType.CardPlayed, "field"),
++                new MatchEvent(1, 1, MatchEventType.CardPlayed, "event")
++            });
++
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero);
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero);
++        }
++
++        [Test]
++        public void PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            fixture.Presenter.BeginRecovery();
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),
++                new MatchEvent(2, 1, MatchEventType.CardPlayed, "event")
++            });
++
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            Assert.That(GetField<bool>(fixture.Presenter, "recoveryInProgress"),
++                Is.True);
++            Assert.That(audio.CardPlayCount, Is.Zero);
++            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(3, Player(0), Player(1)));
++            fixture.Presenter.ApplySnapshot(Snapshot(4, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero);
++        }
++
+         [UnityTest]
+         public IEnumerator FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             UABattleAudioController audio = ConfigureAudio(
+                 fixture.Presenter.GetComponent<UABattleAudioController>());
+             fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),

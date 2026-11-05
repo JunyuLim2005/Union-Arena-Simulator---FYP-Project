@@ -1,0 +1,1325 @@
+# Final review package: 1222003f515fa53826abec49c19d2cc3684c30cc..bcb17dbd801fb4fd284bc95e301870804b1c7043
+
+## Commits
+bcb17dbd fix: show EVA-093 search without selectable decoys
+75c80fbd test: verify EVA-093 candidate identities and wire display
+f4459f41 fix: transmit display-only EVA-093 candidates
+24bbc0a3 docs: plan EVA-093 field snapshot fix
+2838679e merge: carry EVA-093 design into sequential trigger branch
+6e098db5 docs: design EVA-093 field play snapshot fix
+e0d5c372 test: cover sequential trigger continuation and panel
+56b2c085 fix: resolve life triggers one at a time
+
+## Files changed
+ Assets/Script/Battle/UA/UACardSelectionModalUI.cs  |   7 +-
+ Assets/Script/Battle/UA/UACardSelectionOptionUI.cs |   2 +-
+ .../Network/Domain/Effects/EffectSessionState.cs   |   8 +-
+ .../Network/Domain/Engine/UATriggerEngine.cs       |  23 +--
+ .../Presentation/UAEffectSessionPresenter.cs       |   8 +-
+ .../Script/Network/Transport/NetworkDtoMapper.cs   |   9 +-
+ Assets/Tests/EditMode/AttackResolutionTests.cs     |   2 +-
+ Assets/Tests/EditMode/EvaRules093To100Tests.cs     |  14 +-
+ Assets/Tests/EditMode/TriggerAndVictoryTests.cs    | 174 +++++++++++++++-
+ .../Tests/PlayMode/FYP.UA.Networking.Tests.asmdef  |   2 +
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  | 102 ++++++++++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 101 +++++++--
+ .../plans/2026-09-24-eva093-field-play-snapshot.md | 225 +++++++++++++++++++++
+ ...2026-09-24-eva093-field-play-snapshot-design.md |  43 ++++
+ 14 files changed, 669 insertions(+), 51 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+index 3762fdd1..b1585d6a 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+@@ -157,20 +157,24 @@ public class UACardSelectionModalUI : MonoBehaviour
+         }
+ 
+         RefreshState();
+     }
+ 
+     public void ToggleSelection(UACardSelectionOptionUI option)
+     {
+         if (option == null)
+             return;
+ 
++        if (authoritativeRequest != null &&
++            string.IsNullOrWhiteSpace(option.AuthoritativeToken))
++            return;
++
+         if (option.TopDeckItem != null &&
+             !option.TopDeckItem.IsSelectable)
+         {
+             return;
+         }
+ 
+         selectedOptions.Toggle(option, CurrentMaxSelectCount);
+ 
+         RefreshState();
+     }
+@@ -425,21 +429,22 @@ public class UACardSelectionModalUI : MonoBehaviour
+         {
+             cancelButton.interactable = enabled &&
+                 authoritativeRequest.AllowCancel;
+         }
+         foreach (UACardSelectionOptionUI option in optionUIs)
+         {
+             Button optionButton = option == null
+                 ? null
+                 : option.GetComponent<Button>();
+             if (optionButton != null)
+-                optionButton.interactable = enabled;
++                optionButton.interactable = enabled &&
++                    !string.IsNullOrWhiteSpace(option.AuthoritativeToken);
+         }
+     }
+ 
+     public void CloseAuthoritative()
+     {
+         if (authoritativeRequest != null || CurrentViewerKey != null)
+             Close();
+     }
+ 
+     public void OpenDefinitionViewer(string viewerKey, string title,
+diff --git a/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs b/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
+index d6b1b2eb..6dfafe25 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
+@@ -157,21 +157,21 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
+                 BindCardArt(cardData);
+         }
+         SetFallback(string.Empty);
+         SetSelected(false);
+         if (button == null)
+             button = GetComponent<Button>();
+         if (button != null)
+         {
+             button.onClick.RemoveAllListeners();
+             button.onClick.AddListener(() => owner.ToggleSelection(this));
+-            button.interactable = true;
++            button.interactable = !string.IsNullOrWhiteSpace(token);
+         }
+     }
+ 
+     private void SetFallback(string value)
+     {
+         if (fallbackText == null)
+         {
+             Transform existing = transform.Find("MissingArtLabel");
+             fallbackText = existing == null
+                 ? new GameObject("MissingArtLabel", typeof(RectTransform),
+diff --git a/Assets/Script/Network/Domain/Effects/EffectSessionState.cs b/Assets/Script/Network/Domain/Effects/EffectSessionState.cs
+index b40c1dad..c30df060 100644
+--- a/Assets/Script/Network/Domain/Effects/EffectSessionState.cs
++++ b/Assets/Script/Network/Domain/Effects/EffectSessionState.cs
+@@ -598,25 +598,27 @@ namespace FYP.UA.MatchCore
+                 throw new ArgumentException(
+                     "The required selection exceeds the candidates.",
+                     nameof(requiredSelectionCount));
+             }
+ 
+             Id = id;
+             Owner = owner;
+             Kind = kind;
+             RuleId = kind.ToString();
+             SourceInstanceId = string.Empty;
+-            MinimumSelections = requiredSelectionCount;
++            MinimumSelections = kind == EffectSessionKind.LifeTriggerOrder
++                ? 1
++                : requiredSelectionCount;
+             MaximumSelections = kind == EffectSessionKind.LifeTriggerOrder
+-                ? candidates.Length
++                ? 1
+                 : requiredSelectionCount;
+-            RequiredSelectionCount = requiredSelectionCount;
++            RequiredSelectionCount = MinimumSelections;
+             IsOptional = kind == EffectSessionKind.LifeTriggerOrder;
+             StepId = "legacy";
+             ChoiceKind = EffectChoiceKind.Cards;
+             steps = new List<EffectChoiceStepDefinition>();
+             tokenValues = new Dictionary<string, string>(StringComparer.Ordinal);
+             tokenDefinitions = new Dictionary<string, string>(StringComparer.Ordinal);
+             tokenDisplayTexts = new Dictionary<string, string>(StringComparer.Ordinal);
+             stepCandidates = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+             stepSelections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+             SetCandidates(candidates, candidates.Select(item => string.Empty));
+diff --git a/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs b/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
+index e9610443..ff9a0f6c 100644
+--- a/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
+@@ -67,42 +67,39 @@ namespace FYP.UA.MatchCore
+ 
+             if (orderedTriggerIds == null)
+             {
+                 return RuleResult.Reject(RejectReason.InvalidSelection);
+             }
+ 
+             string[] ordered = orderedTriggerIds.ToArray();
+             var candidates = new HashSet<string>(
+                 session.CandidateInstanceIds,
+                 StringComparer.Ordinal);
+-            if (ordered.Distinct(StringComparer.Ordinal).Count() !=
++            if (ordered.Length > 1 ||
++                ordered.Distinct(StringComparer.Ordinal).Count() !=
+                     ordered.Length ||
+                 ordered.Any(id => !candidates.Contains(id)))
+             {
+                 return RuleResult.Reject(RejectReason.InvalidSelection);
+             }
+ 
+-            check.SetOrder(ordered);
+             state.PendingEffectSession = null;
+-
+-            // Cards omitted by the defender are explicit trigger declines.
+-            PlayerMatchState defender = state.Player(check.DamagedPlayer);
+-            foreach (CardState card in defender.RevealedLife.ToArray())
++            if (ordered.Length == 0)
+             {
+-                if (!ordered.Contains(card.TopInstanceId,
+-                        StringComparer.Ordinal))
+-                {
+-                    MoveRevealedOutside(defender, card);
+-                }
++                CompleteTriggerCheck(state);
++            }
++            else
++            {
++                check.SetOrder(ordered);
++                ResolveUntilInput(state);
+             }
+ 
+-            ResolveUntilInput(state);
+             return RuleResult.Accept();
+         }
+ 
+         internal static RuleResult ResolveTriggerTarget(
+             MatchState state,
+             PlayerId actor,
+             string sessionId,
+             string targetInstanceId)
+         {
+             if (state == null)
+@@ -742,21 +739,21 @@ namespace FYP.UA.MatchCore
+                     default:
+                         FinishCurrentTriggerCard(state);
+                         break;
+                 }
+ 
+                 check = state.PendingTriggerCheck;
+             }
+ 
+             if (check != null)
+             {
+-                CompleteTriggerCheck(state);
++                BeginTriggerCheck(state);
+             }
+         }
+ 
+         private static bool OpenTargetSession(
+             MatchState state,
+             EffectSessionKind kind,
+             IEnumerable<CardState> candidates)
+         {
+             TriggerCheckState check = state.PendingTriggerCheck;
+             CardState[] cards = candidates.Where(card =>
+diff --git a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+index 61e8f750..0f2fb5e8 100644
+--- a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
++++ b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+@@ -728,28 +728,28 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         }
+         string fingerprint = BuildCardPresentationFingerprint(currentSession);
+         if (presentedCardFingerprint == fingerprint)
+             return;
+ 
+         presentedCardFingerprint = fingerprint;
+         long presentationVersion = ++cardPresentationVersion;
+         awaitingCardSelectionSnapshot = false;
+         EffectSessionCandidateSnapshot[] candidates =
+             currentSession.Candidates.ToArray();
+-        bool invalidTokens = candidates.Any(candidate =>
+-                string.IsNullOrWhiteSpace(candidate.Token)) ||
+-            candidates.GroupBy(candidate => candidate.Token,
++        bool invalidTokens = candidates
++            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
++            .GroupBy(candidate => candidate.Token,
+                 StringComparer.Ordinal).Any(group => group.Count() != 1);
+         if (invalidTokens)
+         {
+             Debug.LogError(
+-                "Effect session contains an empty or duplicate token.");
++                "Effect session contains a duplicate token.");
+             awaitingCardSelectionSnapshot = true;
+             cardSelectionView?.Close();
+             return;
+         }
+ 
+         var request = new UAEffectCardSelectionRequest(
+             currentSession.Id, BuildCardTitle(currentSession),
+             currentSession.MinimumSelections, currentSession.MaximumSelections,
+             currentSession.IsOptional,
+             currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
+diff --git a/Assets/Script/Network/Transport/NetworkDtoMapper.cs b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+index 37907478..15af7693 100644
+--- a/Assets/Script/Network/Transport/NetworkDtoMapper.cs
++++ b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+@@ -1048,23 +1048,30 @@ namespace FYP.UA.Networking
+         {
+             if (dto == null)
+                 return;
+             if (!Required(dto.Id) || !Required(dto.RuleId) ||
+                 !Optional(dto.SourceInstanceId) || dto.OwnerSeat < 0 ||
+                 dto.OwnerSeat > 1 || dto.Step < 0 || !Required(dto.StepId) ||
+                 !Enum.IsDefined(typeof(EffectChoiceKind), dto.ChoiceKind) ||
+                 dto.MinimumSelections < 0 || dto.MaximumSelections <
+                     dto.MinimumSelections || !ValidCollection(dto.Candidates))
+                 throw new FormatException("Invalid effect session.");
++            var selectableTokens = new HashSet<string>(StringComparer.Ordinal);
+             foreach (EffectSessionCandidateDto candidate in dto.Candidates)
+             {
+-                if (candidate == null || !Required(candidate.Token) ||
++                if (candidate == null || candidate.Token == null ||
++                    candidate.Token.Length > MaximumStringLength ||
++                    candidate.Token.Length > 0 && !Required(candidate.Token) ||
++                    dto.ChoiceKind == (int)EffectChoiceKind.Option &&
++                        candidate.Token.Length == 0 ||
++                    !string.IsNullOrEmpty(candidate.Token) &&
++                        !selectableTokens.Add(candidate.Token) ||
+                     !Optional(candidate.DefinitionId) ||
+                     !Optional(candidate.DisplayText))
+                     throw new FormatException("Invalid effect candidate.");
+             }
+         }
+ 
+         private static void ValidateOrderedEvents<T>(IReadOnlyList<T> events,
+             Func<T, long> revision, Func<T, int> index)
+         {
+             long previousRevision = -1;
+diff --git a/Assets/Tests/EditMode/AttackResolutionTests.cs b/Assets/Tests/EditMode/AttackResolutionTests.cs
+index f5930613..c22c227e 100644
+--- a/Assets/Tests/EditMode/AttackResolutionTests.cs
++++ b/Assets/Tests/EditMode/AttackResolutionTests.cs
+@@ -1517,21 +1517,21 @@ namespace FYP.UA.MatchCore.Tests
+                 Is.EqualTo(0));
+             Assert.That(state.Player(1).Life.Any(card =>
+                 card.TopInstanceId == reserved), Is.True);
+             Assert.That(state.Player(1).RevealedLife, Is.Empty);
+             Assert.That(attack.ReservedLifeInstanceIds, Is.Empty);
+             Assert.That(state.PendingAttack, Is.Null);
+             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+         }
+ 
+         [TestCase(3, 1, AttackStep.AdjustingImpactLife, 2)]
+-        [TestCase(1, 1, AttackStep.TriggerCheck, 0)]
++        [TestCase(1, 1, AttackStep.TriggerCheck, 1)]
+         [TestCase(1, 2, AttackStep.AdjustingImpactLife, 1)]
+         public void WonBattleReconcilesImpactAgainstInitialReservation(
+             int impact,
+             int reservedCount,
+             AttackStep expectedStep,
+             int expectedSelectionCount)
+         {
+             MatchState state = BlockedWinningState(impact, reservedCount);
+             string[] reserved = state.PendingAttack.ReservedLifeInstanceIds
+                 .ToArray();
+diff --git a/Assets/Tests/EditMode/EvaRules093To100Tests.cs b/Assets/Tests/EditMode/EvaRules093To100Tests.cs
+index 5e1a8c66..194439cd 100644
+--- a/Assets/Tests/EditMode/EvaRules093To100Tests.cs
++++ b/Assets/Tests/EditMode/EvaRules093To100Tests.cs
+@@ -587,25 +587,29 @@ namespace FYP.UA.MatchCore.Tests
+                 new PlayerId(0), new PlayerId(1),
+                 defender.RevealedLife.Select(card => card.TopInstanceId));
+             UATriggerEngine.BeginTriggerCheck(state);
+             return state;
+         }
+ 
+         private static void ResolveOrderedTriggers(
+             MatchState state,
+             params CardState[] cards)
+         {
+-            EffectSessionState order = state.PendingEffectSession;
+-            CommandResult result = Process(state, 1, "trigger-order-task9",
+-                new OrderLifeTriggersCommand(order.Id,
+-                    cards.Select(card => order.TokenFor(card.TopInstanceId))));
+-            Assert.That(result.Accepted, Is.True);
++            for (int index = 0; index < cards.Length; index++)
++            {
++                EffectSessionState order = state.PendingEffectSession;
++                CommandResult result = Process(state, 1,
++                    "trigger-order-task9-" + index,
++                    new OrderLifeTriggersCommand(order.Id,
++                        new[] { order.TokenFor(cards[index].TopInstanceId) }));
++                Assert.That(result.Accepted, Is.True);
++            }
+         }
+ 
+         private static CommandResult Process(
+             MatchState state,
+             int player,
+             string actionId,
+             MatchCommand command)
+         {
+             return new MatchCommandProcessor().Process(
+                 state,
+diff --git a/Assets/Tests/EditMode/TriggerAndVictoryTests.cs b/Assets/Tests/EditMode/TriggerAndVictoryTests.cs
+index 8f61a6d3..0726ade2 100644
+--- a/Assets/Tests/EditMode/TriggerAndVictoryTests.cs
++++ b/Assets/Tests/EditMode/TriggerAndVictoryTests.cs
+@@ -53,28 +53,150 @@ namespace FYP.UA.MatchCore.Tests
+                     selection.CandidateTokens));
+ 
+             Assert.That(reveal.Accepted, Is.True);
+             Assert.That(state.Player(1).Life, Is.Empty);
+             Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
+             Assert.That(state.PendingEffectSession.Kind,
+                 Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
+             Assert.That(state.PendingEffectSession.Owner,
+                 Is.EqualTo(new PlayerId(1)));
+             Assert.That(state.PendingEffectSession.MinimumSelections,
+-                Is.Zero);
++                Is.EqualTo(1));
+             Assert.That(state.PendingEffectSession.MaximumSelections,
+-                Is.EqualTo(2));
++                Is.EqualTo(1));
++            Assert.That(state.PendingEffectSession.RequiredSelectionCount,
++                Is.EqualTo(1));
+             Assert.That(state.PendingEffectSession.IsOptional, Is.True);
+             Assert.That(state.PendingEffectSession.CandidateInstanceIds.All(
+                 id => !state.PendingEffectSession.Id.Contains(id)), Is.True);
+         }
+ 
++        [Test]
++        public void SelectingOneImmediateTriggerReopensSelectionForTheOther()
++        {
++            MatchState state = CreateDirectDamageMatch(2);
++            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
++            AddRemainingLife(state, 1);
++            OpenLifeSelection(state);
++            RevealSelectedLife(state, "reveal-two-triggers",
++                state.PendingEffectSession.CandidateTokens.Take(2));
++            EffectSessionState first = state.PendingEffectSession;
++            string drawId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
++            string finalId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Final).TopInstanceId;
++            int deckBefore = state.Player(1).Deck.Count;
++
++            CommandResult chosen = Process(state, new PlayerId(1),
++                "choose-draw-first", new OrderLifeTriggersCommand(first.Id,
++                    new[] { first.TokenFor(drawId) }));
++
++            Assert.That(chosen.Accepted, Is.True);
++            Assert.That(state.Player(1).Deck, Has.Count.EqualTo(deckBefore - 1));
++            Assert.That(state.Player(1).Outside.Select(card =>
++                card.TopInstanceId), Does.Contain(drawId));
++            Assert.That(state.Player(1).RevealedLife.Select(card =>
++                card.TopInstanceId), Is.EqualTo(new[] { finalId }));
++            Assert.That(state.PendingEffectSession.Kind,
++                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
++            Assert.That(state.PendingEffectSession.Id, Is.Not.EqualTo(first.Id));
++            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
++                Is.EqualTo(new[] { finalId }));
++        }
++
++        [Test]
++        public void MultipleTriggerTokensAreRejectedWithoutMutation()
++        {
++            MatchState state = CreateDirectDamageMatch(2);
++            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
++            OpenLifeSelection(state);
++            RevealSelectedLife(state, "reveal-invalid-trigger-order",
++                state.PendingEffectSession.CandidateTokens);
++            EffectSessionState order = state.PendingEffectSession;
++            string before = CanonicalStateWriter.Write(state);
++
++            CommandResult result = Process(state, new PlayerId(1),
++                "invalid-multi-trigger", new OrderLifeTriggersCommand(order.Id,
++                    order.CandidateTokens));
++
++            Assert.That(result.Accepted, Is.False);
++            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidSelection));
++            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
++        }
++
++        [Test]
++        public void CancelAfterOneTriggerDeclinesOnlyTheRemainingTrigger()
++        {
++            MatchState state = CreateDirectDamageMatch(2);
++            ReplaceLifeWithTriggers(state, TriggerKind.Draw, TriggerKind.Final);
++            AddRemainingLife(state, 1);
++            OpenLifeSelection(state);
++            RevealSelectedLife(state, "reveal-before-cancel",
++                state.PendingEffectSession.CandidateTokens.Take(2));
++            EffectSessionState first = state.PendingEffectSession;
++            string drawId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
++            string finalId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Final).TopInstanceId;
++            int deckBefore = state.Player(1).Deck.Count;
++            Assert.That(Process(state, new PlayerId(1), "draw-before-cancel",
++                new OrderLifeTriggersCommand(first.Id,
++                    new[] { first.TokenFor(drawId) })).Accepted, Is.True);
++            EffectSessionState second = state.PendingEffectSession;
++
++            CommandResult cancelled = Process(state, new PlayerId(1),
++                "cancel-remaining-trigger",
++                new OrderLifeTriggersCommand(second.Id, new string[0]));
++
++            Assert.That(cancelled.Accepted, Is.True);
++            Assert.That(state.Player(1).Deck, Has.Count.EqualTo(deckBefore - 1));
++            Assert.That(state.Player(1).Life, Has.Count.EqualTo(1));
++            Assert.That(state.Player(1).Outside.Select(card =>
++                card.TopInstanceId), Is.SupersetOf(new[] { drawId, finalId }));
++            Assert.That(state.PendingTriggerCheck, Is.Null);
++            Assert.That(state.PendingEffectSession, Is.Null);
++        }
++
++        [Test]
++        public void TargetTriggerFinishesBeforeNextTriggerPanelOpens()
++        {
++            MatchState state = CreateDirectDamageMatch(2);
++            ReplaceLifeWithTriggers(state, TriggerKind.Active, TriggerKind.Draw);
++            AddRemainingLife(state, 1);
++            AddFrontCharacter(state, 1, "friendly-target", 1000);
++            OpenLifeSelection(state);
++            RevealSelectedLife(state, "reveal-target-and-draw",
++                state.PendingEffectSession.CandidateTokens.Take(2));
++            EffectSessionState first = state.PendingEffectSession;
++            string activeId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
++            string drawId = state.Player(1).RevealedLife.Single(card =>
++                card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
++
++            Assert.That(Process(state, new PlayerId(1), "choose-active-first",
++                new OrderLifeTriggersCommand(first.Id,
++                    new[] { first.TokenFor(activeId) })).Accepted, Is.True);
++            EffectSessionState target = state.PendingEffectSession;
++            Assert.That(target.Kind,
++                Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
++            Assert.That(state.Player(1).RevealedLife.Select(card =>
++                card.TopInstanceId), Does.Contain(drawId));
++
++            Assert.That(Process(state, new PlayerId(1), "resolve-active-first",
++                new ResolveTriggerTargetCommand(target.Id,
++                    target.TokenFor("friendly-target"))).Accepted, Is.True);
++            Assert.That(state.PendingEffectSession.Kind,
++                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
++            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
++                Is.EqualTo(new[] { drawId }));
++        }
++
+         [Test]
+         public void FinalTriggerCanRestoreLifeBeforeLossCheck()
+         {
+             MatchState state = CreateDirectDamageMatch(1);
+             ReplaceLifeWithTriggers(state, TriggerKind.Final);
+             OpenLifeSelection(state);
+             EffectSessionState selection = state.PendingEffectSession;
+             Process(state, new PlayerId(0), "reveal",
+                 new SelectLifeCardsCommand(
+                     selection.Id,
+@@ -255,23 +377,30 @@ namespace FYP.UA.MatchCore.Tests
+                 card.TopDefinition.Trigger == TriggerKind.Draw).TopInstanceId;
+             string active = state.Player(1).RevealedLife.Single(card =>
+                 card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
+ 
+             CommandResult result = Process(
+                 state,
+                 new PlayerId(1),
+                 "ordered-sequence",
+                 new OrderLifeTriggersCommand(
+                     order.Id,
+-                    order.TokensFor(new[] { draw, active })));
++                    new[] { order.TokenFor(draw) }));
+ 
+             Assert.That(result.Accepted, Is.True);
++            EffectSessionState next = state.PendingEffectSession;
++            Assert.That(next.Kind,
++                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
++            result = Process(state, new PlayerId(1), "choose-active-next",
++                new OrderLifeTriggersCommand(next.Id,
++                    new[] { next.TokenFor(active) }));
++            Assert.That(result.Accepted, Is.True);
+             Assert.That(state.PendingEffectSession.Kind,
+                 Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
+             Assert.That(state.Player(1).Outside.Select(card => card.TopInstanceId),
+                 Does.Contain(draw));
+             Assert.That(state.Player(1).RevealedLife.Select(card =>
+                     card.TopInstanceId),
+                 Is.EqualTo(new[] { active }));
+         }
+ 
+         [TestCase(false, false)]
+@@ -478,37 +607,52 @@ namespace FYP.UA.MatchCore.Tests
+                     card.TopInstanceId),
+                 Has.None.EqualTo(raidId));
+             Assert.That(state.Player(1).RevealedLife, Is.Empty);
+             Assert.That(state.PendingEffectSession, Is.Null);
+             Assert.That(state.PendingTriggerCheck, Is.Null);
+         }
+ 
+         [Test]
+         public void RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck()
+         {
+-            MatchState state = CreateDirectDamageMatch(1);
++            MatchState state = CreateDirectDamageMatch(2);
+             string raidId = ReplaceLifeWithRaidTrigger(
+                 state,
+                 cardId: "UAPR/EVA-1-079UR");
++            var drawDefinition = new CardDefinition(
++                "TEST/SECOND-DRAW-TRIGGER", CardType.Event, 0, 0,
++                EnergyRequirement.None, EnergyRequirement.None,
++                string.Empty, string.Empty, TriggerKind.Draw, "Draw");
++            const string drawId = "second-draw-trigger";
++            state.Player(1).Life.Add(new CardState(drawId, drawDefinition,
++                new PlayerId(1), CardZone.Life));
+             const string targetId = "raid-when-played-base";
+             AddNamedFrontCharacter(
+                 state, 1, "raid-when-played-base", "綾波 レイ");
+             AddColorCard(
+                 state,
+                 1,
+                 "raid-when-played-rei",
+                 CardZone.Outside,
+                 UAColor.Red,
+                 1,
+                 1,
+                 name: "綾波 レイ");
+-            EffectSessionState raid = OpenRaidTriggerSession(state, raidId);
++            OpenLifeSelection(state);
++            RevealSelectedLife(state, "reveal-raid-and-draw",
++                state.PendingEffectSession.CandidateTokens);
++            EffectSessionState order = state.PendingEffectSession;
++            Assert.That(Process(state, new PlayerId(1),
++                "choose-raid-before-draw",
++                new OrderLifeTriggersCommand(order.Id,
++                    new[] { order.TokenFor(raidId) })).Accepted, Is.True);
++            EffectSessionState raid = state.PendingEffectSession;
+ 
+             CommandResult resolved = Process(
+                 state,
+                 new PlayerId(1),
+                 "raid-when-played",
+                 new ResolveRaidTriggerCommand(
+                     raid.Id,
+                     raid.TokenMatching(value =>
+                         value.StartsWith(RaidChoicePrefix(
+                             RaidTriggerChoice.PerformRaidStay)) &&
+@@ -517,20 +661,22 @@ namespace FYP.UA.MatchCore.Tests
+             Assert.That(resolved.Accepted, Is.True,
+                 resolved.Reason.ToString());
+             Assert.That(state.PendingEffectSession, Is.Not.Null);
+             Assert.That(state.PendingEffectSession.RuleId,
+                 Is.EqualTo("eva.079.on-play.attach"));
+             CardState fieldCard = state.Player(1).FrontLine.Single();
+             Assert.That(fieldCard.RaidStack.Select(layer => layer.InstanceId),
+                 Is.EqualTo(new[] { targetId, raidId }));
+             Assert.That(state.Player(1).RevealedLife.Select(card =>
+                 card.TopInstanceId), Does.Not.Contain(raidId));
++            Assert.That(state.Player(1).RevealedLife.Select(card =>
++                card.TopInstanceId), Does.Contain(drawId));
+             Assert.That(state.PendingTriggerCheck.CurrentTriggerInstanceId,
+                 Is.EqualTo(raidId));
+ 
+             MatchState mismatchedSession = state.DeepClone();
+             mismatchedSession.PendingEffectSession = new EffectSessionState(
+                 mismatchedSession.PendingEffectSession.Id,
+                 new PlayerId(1),
+                 1,
+                 new[] { "raid-when-played-rei" });
+             Assert.Throws<System.InvalidOperationException>(() =>
+@@ -539,22 +685,25 @@ namespace FYP.UA.MatchCore.Tests
+ 
+             EffectSessionState whenPlayed = state.PendingEffectSession;
+             CommandResult completed = Process(
+                 state,
+                 new PlayerId(1),
+                 "raid-when-played-complete",
+                 new CancelOptionalChoiceCommand(whenPlayed.Id));
+ 
+             Assert.That(completed.Accepted, Is.True,
+                 completed.Reason.ToString());
+-            Assert.That(state.PendingEffectSession, Is.Null);
+-            Assert.That(state.PendingTriggerCheck, Is.Null);
++            Assert.That(state.PendingEffectSession.Kind,
++                Is.EqualTo(EffectSessionKind.LifeTriggerOrder));
++            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
++                Is.EqualTo(new[] { drawId }));
++            Assert.That(state.PendingTriggerCheck, Is.Not.Null);
+             fieldCard = state.Player(1).FrontLine.Single();
+             Assert.That(fieldCard.RaidStack.Select(layer => layer.InstanceId),
+                 Is.EqualTo(new[] { targetId, raidId }));
+         }
+ 
+         [Test]
+         public void NestedResumeRejectsMissingTriggerOutsideRaidStack()
+         {
+             MatchState state = CreateDirectDamageMatch(1);
+             string raidId = ReplaceLifeWithRaidTrigger(state);
+@@ -626,27 +775,32 @@ namespace FYP.UA.MatchCore.Tests
+             string active = state.Player(1).Life.Single(card =>
+                 card.TopDefinition.Trigger == TriggerKind.Active).TopInstanceId;
+             RevealSelectedLife(
+                 state,
+                 "sequence-reveal",
+                 lifeSelection.TokensFor(new[] { draw, active }));
+             EffectSessionState order = state.PendingEffectSession;
+             Process(state, new PlayerId(1), "sequence-order",
+                 new OrderLifeTriggersCommand(
+                     order.Id,
+-                    order.TokensFor(new[] { draw, active })));
++                    new[] { order.TokenFor(draw) }));
++            EffectSessionState next = state.PendingEffectSession;
++            Process(state, new PlayerId(1), "sequence-next",
++                new OrderLifeTriggersCommand(next.Id,
++                    new[] { next.TokenFor(active) }));
+             EffectSessionState target = state.PendingEffectSession;
+ 
+             Assert.That(lifeSelection.Id, Does.EndWith(":s1"));
+             Assert.That(order.Id, Does.EndWith(":s2"));
+-            Assert.That(target.Id, Does.EndWith(":s3"));
+-            Assert.That(state.SessionSequence, Is.EqualTo(3));
++            Assert.That(next.Id, Does.EndWith(":s3"));
++            Assert.That(target.Id, Does.EndWith(":s4"));
++            Assert.That(state.SessionSequence, Is.EqualTo(4));
+             string before = CanonicalStateWriter.Write(state);
+ 
+             CommandResult stale = Process(
+                 state,
+                 new PlayerId(1),
+                 "stale-modal",
+                 new ResolveTriggerTargetCommand(
+                     order.Id,
+                     target.TokenFor("sequence-target")));
+diff --git a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+index 1446d6f4..c1d721c7 100644
+--- a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
++++ b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+@@ -4,14 +4,16 @@
+   "references": [
+     "FYP.UA.MatchCore",
+     "FYP.UA.Networking",
+     "FYP.UA.Presentation",
+     "FYP.CardContent.Runtime",
+     "Unity.Netcode.Runtime",
+     "Unity.Networking.Transport",
+     "Unity.TextMeshPro",
+     "Unity.ugui"
+   ],
++  "overrideReferences": true,
++  "precompiledReferences": ["Newtonsoft.Json.dll"],
+   "optionalUnityReferences": ["TestAssemblies"],
+   "includePlatforms": [],
+   "autoReferenced": false
+ }
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index 272c7bae..26c3aa79 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -1,18 +1,19 @@
+ using System;
+ using System.Collections;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
+ using System.Text;
+ using FYP.UA.MatchCore;
+ using FYP.UA.Networking;
++using Newtonsoft.Json.Linq;
+ using NUnit.Framework;
+ using UnityEngine;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class NetworkDtoRoundTripTests
+     {
+         private GameObject databaseObject;
+         private GameObject presenterObject;
+ 
+@@ -474,20 +475,121 @@ namespace FYP.UA.Networking.Tests
+             };
+ 
+             foreach (byte[] payload in invalid)
+             {
+                 Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                     payload, out _), Is.False,
+                     Encoding.UTF8.GetString(payload.Take(160).ToArray()));
+             }
+         }
+ 
++        [Test]
++        public void Eva093FieldPlaySnapshotRoundTripsAndResumes()
++        {
++            static CardDefinition Definition(string id, CardType type,
++                string name) => new CardDefinition(id, type, 0, 1,
++                    EnergyRequirement.None, EnergyRequirement.None, "-", "-",
++                    TriggerKind.None, string.Empty, Array.Empty<Keyword>(),
++                    name);
++
++            var state = new MatchState("wire-093", 93,
++                new PlayerMatchState(new PlayerId(0)),
++                new PlayerMatchState(new PlayerId(1))) { Phase = UAPhase.Main };
++            state.Player(0).MaximumActionPoints = 3;
++            state.Player(0).AvailableActionPoints = 3;
++            state.Player(0).Hand.Add(new CardState("wire-093",
++                Definition("UA44BT/EVA-1-093C", CardType.Field, "作戦室"),
++                new PlayerId(0), CardZone.Hand));
++            state.Player(0).Deck.Add(new CardState("eligible",
++                Definition("TEST/ELIGIBLE", CardType.Character, "零号機"),
++                new PlayerId(0), CardZone.Deck));
++            for (int index = 0; index < 4; index++)
++                state.Player(0).Deck.Add(new CardState("other-" + index,
++                    Definition("TEST/OTHER-" + index, CardType.Event, "Other"),
++                    new PlayerId(0), CardZone.Deck));
++
++            var processor = new MatchCommandProcessor();
++            CommandResult Send(string id, MatchCommand command) => processor.Process(
++                state, new PlayerId(0), new MatchCommandEnvelope(state.MatchId,
++                    id, state.Revision, command));
++            Assert.That(Send("play", new PlayFieldCommand("wire-093",
++                CardZone.EnergyLine)).Accepted, Is.True);
++            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
++                new PlayerId(0));
++            Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
++            Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
++                Is.EqualTo("wire-093"));
++            Assert.That(owner.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(5));
++            Assert.That(owner.PendingEffectSession.Candidates.Select(candidate =>
++                candidate.DefinitionId), Is.EqualTo(new[]
++                {
++                    "TEST/ELIGIBLE", "TEST/OTHER-0", "TEST/OTHER-1",
++                    "TEST/OTHER-2", "TEST/OTHER-3"
++                }));
++            EffectSessionCandidateSnapshot eligible =
++                owner.PendingEffectSession.Candidates.Single(candidate =>
++                    candidate.DefinitionId == "TEST/ELIGIBLE");
++            Assert.That(eligible.Token, Is.Not.Empty);
++            Assert.That(owner.PendingEffectSession.Candidates.Where(candidate =>
++                candidate.DefinitionId != "TEST/ELIGIBLE").All(candidate =>
++                    candidate.Token == string.Empty), Is.True);
++            Assert.That(PlayerSnapshotBuilder.Build(state,
++                new PlayerId(1)).PendingEffectSession, Is.Null);
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
++                    Array.Empty<MatchEvent>()), out PlayerSnapshot delivered,
++                out _), Is.True);
++            Assert.That(delivered.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(5));
++            Assert.That(delivered.PendingEffectSession.Candidates.Select(
++                candidate => (candidate.Token, candidate.DefinitionId,
++                    candidate.DisplayText)), Is.EqualTo(
++                owner.PendingEffectSession.Candidates.Select(candidate =>
++                    (candidate.Token, candidate.DefinitionId,
++                        candidate.DisplayText))));
++
++            EffectSessionState add = state.PendingEffectSession;
++            Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
++                new[] { eligible.Token })).Accepted, Is.True);
++            EffectSessionState order = state.PendingEffectSession;
++            Assert.That(Send("order", new OrderCardsCommand(order.Id,
++                order.CandidateTokens)).Accepted, Is.True);
++            Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted,
++                Is.True);
++        }
++
++        [Test]
++        public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
++        {
++            byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
++                new PlayerId(0), Array.Empty<MatchEvent>());
++            JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
++            JArray duplicateCandidates = (JArray)duplicate["snapshot"]
++                ["pendingEffectSession"]["candidates"];
++            duplicateCandidates[1]["token"] =
++                duplicateCandidates[0]["token"].Value<string>();
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                Encoding.UTF8.GetBytes(duplicate.ToString(
++                    Newtonsoft.Json.Formatting.None)), out _, out _),
++                Is.False);
++
++            JObject emptyOption = JObject.Parse(Encoding.UTF8.GetString(valid));
++            JToken effect = emptyOption["snapshot"]["pendingEffectSession"];
++            effect["choiceKind"] = (int)EffectChoiceKind.Option;
++            effect["candidates"][1]["token"] = "";
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                Encoding.UTF8.GetBytes(emptyOption.ToString(
++                    Newtonsoft.Json.Formatting.None)), out _, out _),
++                Is.False);
++        }
++
+         [Test]
+         public void SnapshotRoundTripPreservesSafePublicAndOpaqueData()
+         {
+             PlayerSnapshot original = RichSnapshot();
+             var events = new[]
+             {
+                 new MatchEvent(12, 0, MatchEventType.CommandApplied,
+                     "ChooseCards"),
+                 new MatchEvent(12, 1, MatchEventType.EffectChoiceResolved,
+                     string.Empty)
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 7c8a5457..5ea49c90 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -3164,63 +3164,67 @@ namespace FYP.UA.Networking.Tests
+             EffectSessionCandidateSnapshot[] candidates = state.CandidateTokens
+                 .Select((token, index) =>
+                     new EffectSessionCandidateSnapshot(token,
+                         "DEF/" + index, "Trigger " + index)).ToArray();
+             var view = new EffectSessionView(state, candidates.Select(item =>
+                 new EffectSessionCandidateView(item.Token, item.DefinitionId,
+                     item.DisplayText)));
+ 
+             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+                 candidates), new PlayerId(1));
++            Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
++            Assert.That(cardView.Request.MinimumSelections, Is.EqualTo(1));
++            Assert.That(cardView.Request.MaximumSelections, Is.EqualTo(1));
++            Assert.That(cardView.Request.AllowCancel, Is.True);
+             cardView.Confirm(new[]
+             {
+                 candidates[1].Token,
+                 candidates[0].Token
+             });
++            Assert.That(commands, Is.Empty);
++            cardView.Confirm(new[] { candidates[1].Token });
+ 
+             Assert.That(commands, Has.Count.EqualTo(1));
+             Assert.That(commands[0], Is.TypeOf<OrderLifeTriggersCommand>());
+             Assert.That(((OrderLifeTriggersCommand)commands[0])
+                 .OrderedCandidateTokens, Is.EqualTo(new[]
+                 {
+-                    candidates[1].Token,
+-                    candidates[0].Token
++                    candidates[1].Token
+                 }));
+         }
+ 
+         [Test]
+         public void CancellingLifeTriggerOrderDeclinesAllTriggers()
+         {
+             GameObject owner = Track(new GameObject("trigger-presenter"));
+             UAInputCommandAdapter adapter =
+                 owner.AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter presenter =
+                 owner.AddComponent<UAEffectSessionPresenter>();
+             var commands = new List<MatchCommand>();
+             var cardView = new RecordingEffectCardView();
+             adapter.Configure(commands.Add, 1);
+             SetField(presenter, "inputAdapter", adapter);
+             SetField(presenter, "cardSelectionView", cardView);
+ 
+             var state = new EffectSessionState("trigger-order",
+-                new PlayerId(1), 0, new[] { "draw-trigger" },
++                new PlayerId(1), 0, new[] { "draw-trigger", "final-trigger" },
+                 EffectSessionKind.LifeTriggerOrder);
+-            var candidate = new EffectSessionCandidateSnapshot(
+-                state.CandidateTokens[0], "DEF/DRAW", "Draw Trigger");
+-            var view = new EffectSessionView(state, new[]
+-            {
+-                new EffectSessionCandidateView(candidate.Token,
+-                    candidate.DefinitionId, candidate.DisplayText)
+-            });
++            EffectSessionCandidateSnapshot[] candidates = state.CandidateTokens
++                .Select((token, index) => new EffectSessionCandidateSnapshot(
++                    token, "DEF/" + index, "Trigger " + index)).ToArray();
++            var view = new EffectSessionView(state, candidates.Select(item =>
++                new EffectSessionCandidateView(item.Token,
++                    item.DefinitionId, item.DisplayText)));
+ 
+             presenter.ApplySnapshot(new EffectSessionSnapshot(view, null,
+-                new[] { candidate }), new PlayerId(1));
++                candidates), new PlayerId(1));
+             cardView.Cancel();
+ 
+             Assert.That(commands, Has.Count.EqualTo(1));
+             Assert.That(commands[0], Is.TypeOf<OrderLifeTriggersCommand>());
+             Assert.That(((OrderLifeTriggersCommand)commands[0])
+                 .OrderedCandidateTokens, Is.Empty);
+         }
+ 
+         [Test]
+         public void RaidTriggerStartsWithThreeWayOptionAndHidesLegacyUi()
+@@ -3810,27 +3814,100 @@ namespace FYP.UA.Networking.Tests
+             UAEffectSessionPresenter presenter =
+                 owner.AddComponent<UAEffectSessionPresenter>();
+             var view = new RecordingEffectCardView();
+             SetField(presenter, "cardSelectionView", view);
+             EffectSessionSnapshot invalid = CreateCardSession("invalid",
+                 EffectSessionKind.Generic,
+                 new EffectSessionCandidateSnapshot("duplicate", "DEF/A", "A"),
+                 new EffectSessionCandidateSnapshot("duplicate", "DEF/B", "B"));
+ 
+             LogAssert.Expect(LogType.Error,
+-                "Effect session contains an empty or duplicate token.");
++                "Effect session contains a duplicate token.");
+             presenter.ApplySnapshot(invalid, new PlayerId(0));
+ 
+             Assert.That(view.Request, Is.Null);
+             Assert.That(view.CloseCount, Is.EqualTo(1));
+         }
+ 
++        [Test]
++        public void Eva093DisplayOnlyCandidatesOpenCardViewAndSubmitEligibleToken()
++        {
++            GameObject owner = Track(new GameObject("eva-093-effect-view"));
++            UAEffectSessionPresenter presenter =
++                owner.AddComponent<UAEffectSessionPresenter>();
++            UAInputCommandAdapter adapter =
++                owner.AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++            var view = new RecordingEffectCardView();
++            SetField(presenter, "cardSelectionView", view);
++            SetField(presenter, "inputAdapter", adapter);
++            EffectSessionSnapshot session = CreateCardSession("093",
++                EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true,
++                new EffectSessionCandidateSnapshot("", "DEF/OTHER", "Other"),
++                new EffectSessionCandidateSnapshot(
++                    "eligible-token", "DEF/UNIT", "Unit"));
++
++            presenter.ApplySnapshot(session, new PlayerId(0));
++
++            Assert.That(view.Request, Is.Not.Null);
++            Assert.That(view.Request.Candidates.Select(candidate =>
++                candidate.Token), Is.EqualTo(new[] { "", "eligible-token" }));
++            view.Confirm(new[] { "" });
++            Assert.That(commands, Is.Empty);
++            view.Confirm(new[] { "eligible-token" });
++            Assert.That(commands.OfType<ChooseCardsCommand>().Count(),
++                Is.EqualTo(1));
++        }
++
++        [Test]
++        public void Eva093DisplayOnlyCandidatesRemainDisabledInRealModal()
++        {
++            Component modal = CreateDefinitionViewer(Track(new GameObject(
++                "canvas", typeof(RectTransform))).transform);
++            var request = new UAEffectCardSelectionRequest("093", "Choose cards",
++                0, 1, true, false, new[]
++                {
++                    new UAEffectCardCandidate("", "DEF/OTHER", "Other"),
++                    new UAEffectCardCandidate(
++                        "eligible-token", "DEF/UNIT", "Unit")
++                });
++            IReadOnlyList<string> submitted = null;
++
++            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
++                new object[] { request,
++                    new Action<IReadOnlyList<string>>(
++                        tokens => submitted = tokens),
++                    new Action(() => { }) });
++
++            Type optionType = Type.GetType(
++                "UACardSelectionOptionUI, Assembly-CSharp", true);
++            Component[] options = modal.GetComponentsInChildren(
++                optionType, true);
++            Assert.That(options, Has.Length.EqualTo(2));
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.False);
++            modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled")
++                .Invoke(modal, new object[] { true });
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.False);
++            modal.GetType().GetMethod("ToggleSelection")
++                .Invoke(modal, new object[] { options[0] });
++            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text,
++                Is.EqualTo("0 / 1"));
++            modal.GetType().GetMethod("ToggleSelection")
++                .Invoke(modal, new object[] { options[1] });
++            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
++            Assert.That(submitted, Is.EqualTo(new[] { "eligible-token" }));
++        }
++
+         [Test]
+         public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
+         {
+             Type databaseType = Type.GetType(
+                 "UACardDatabase, Assembly-CSharp");
+             if (databaseType.GetProperty("Instance",
+                     BindingFlags.Static | BindingFlags.Public)
+                 .GetValue(null) == null)
+             {
+                 Track(new GameObject("card-database"))
+diff --git a/docs/superpowers/plans/2026-09-24-eva093-field-play-snapshot.md b/docs/superpowers/plans/2026-09-24-eva093-field-play-snapshot.md
+new file mode 100644
+index 00000000..c95bda52
+--- /dev/null
++++ b/docs/superpowers/plans/2026-09-24-eva093-field-play-snapshot.md
+@@ -0,0 +1,225 @@
++# EVA-1-093C Field Play Snapshot Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Spec:** `docs/superpowers/specs/2026-09-24-eva093-field-play-snapshot-design.md`
++
++**Goal:** Deliver EVA-1-093C's accepted field play snapshot and keep its top-five choice usable until normal actions resume.
++
++**Architecture:** The domain already creates the right effect session: all looked-at cards are displayed, but only eligible cards receive opaque tokens. Preserve that shape across the network mapper and render tokenless entries as nonselectable in the existing card modal. Do not add a client-owned workaround for a failed snapshot.
++
++**Tech Stack:** Unity 6000.3.9f1, C#, NUnit PlayMode tests, PowerShell test runner.
++
++## Global Constraints
++
++- Keep all looked-at cards visible to the session owner; blank tokens mean display-only.
++- Only nonempty opaque tokens may be submitted as card choices.
++- Option choices still require a nonempty token.
++- Do not add a command, state, fallback unlock, or rule change.
++- Preserve the unrelated untracked `Assets/AddressableAssetsData/link.xml` and `.meta` files.
++- Work on `codex/sequential-life-triggers`; stage only task files.
++
++## File Map
++
++- `Assets/Script/Network/Transport/NetworkDtoMapper.cs`: wire validation for effect-session candidates.
++- `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`: actual 093 play, owner snapshot round-trip, and subsequent action regression.
++- `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`: validates selectable tokens without rejecting display-only candidates.
++- `Assets/Script/Battle/UA/UACardSelectionModalUI.cs`: prevents selection of display-only candidates, including after interaction is re-enabled.
++- `Assets/Script/Battle/UA/UACardSelectionOptionUI.cs`: initializes a display-only candidate's button as noninteractable.
++- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`: presenter and real modal behavior.
++
++## Task 1: Send the Accepted 093 Snapshot
++
++**Files:**
++- Test: `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`
++- Modify: `Assets/Script/Network/Transport/NetworkDtoMapper.cs:1048-1065`
++
++**Interfaces:**
++- Consumes: `MatchCommandProcessor.Process`, `PlayerSnapshotBuilder.Build`, `NetworkDtoMapper.SerializeSnapshot/TryDeserializeSnapshot`.
++- Produces: card-choice candidate DTOs may carry `Token == ""`; option candidates and nonempty card tokens retain validation.
++
++- [ ] **Step 1: Add a failing actual-card regression test.** In `NetworkDtoRoundTripTests`, construct a small `MatchState` in Main with one hand card whose definition id is `UA44BT/EVA-1-093C` and five deck cards: one Character named `零号機` and four ineligible cards. Give the actor three AP and use zero energy requirement on the test definition. Process `PlayFieldCommand("wire-093", CardZone.EnergyLine)`. Assert accepted, the field moved from Hand to EnergyLine, the owner's session displays five candidates with exactly one nonempty token, and the opponent has no private session. Serialize and deserialize the owner snapshot, asserting the same five candidates survive. Then submit `ChooseCardsCommand` with the eligible token, submit `OrderCardsCommand` with all remaining tokens, and assert `AdvancePhaseCommand` succeeds. Use unique action ids and the current `state.Revision` for every command.
++
++```csharp
++static CardDefinition Definition(string id, CardType type, string name) =>
++    new CardDefinition(id, type, 0, 1, EnergyRequirement.None,
++        EnergyRequirement.None, "-", "-", TriggerKind.None, string.Empty,
++        Array.Empty<Keyword>(), name);
++
++var state = new MatchState("wire-093", 93,
++    new PlayerMatchState(new PlayerId(0)),
++    new PlayerMatchState(new PlayerId(1))) { Phase = UAPhase.Main };
++state.Player(0).MaximumActionPoints = 3;
++state.Player(0).AvailableActionPoints = 3;
++state.Player(0).Hand.Add(new CardState("wire-093",
++    Definition("UA44BT/EVA-1-093C", CardType.Field, "作戦室"),
++    new PlayerId(0), CardZone.Hand));
++state.Player(0).Deck.Add(new CardState("eligible",
++    Definition("TEST/ELIGIBLE", CardType.Character, "零号機"),
++    new PlayerId(0), CardZone.Deck));
++for (int index = 0; index < 4; index++)
++    state.Player(0).Deck.Add(new CardState("other-" + index,
++        Definition("TEST/OTHER-" + index, CardType.Event, "Other"),
++        new PlayerId(0), CardZone.Deck));
++var processor = new MatchCommandProcessor();
++CommandResult Send(string id, MatchCommand command) => processor.Process(
++    state, new PlayerId(0), new MatchCommandEnvelope(state.MatchId, id,
++        state.Revision, command));
++Assert.That(Send("play", new PlayFieldCommand("wire-093",
++    CardZone.EnergyLine)).Accepted, Is.True);
++PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state, new PlayerId(0));
++Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
++Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
++    Is.EqualTo("wire-093"));
++Assert.That(owner.PendingEffectSession.Candidates, Has.Count.EqualTo(5));
++Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
++    !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
++Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++    NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
++        Array.Empty<MatchEvent>()), out PlayerSnapshot delivered, out _),
++    Is.True);
++Assert.That(delivered.PendingEffectSession.Candidates,
++    Has.Count.EqualTo(5));
++```
++
++- [ ] **Step 2: Run the filtered PlayMode test and capture the red result.** Run Unity batchmode from `D:\Unity\6000.3.9f1\Editor\Unity.exe` with `-projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.Eva093FieldPlaySnapshotRoundTripsAndResumes -testResults TestResults-Eva093-Red.xml -logFile Logs/Eva093-Red.log`. Expected: `SerializeSnapshot` throws `FormatException: Invalid effect candidate` because four display entries have empty tokens. If Unity reports a setup failure instead, fix only the test fixture and rerun until the wire failure is observed.
++
++- [ ] **Step 3: Make the wire validation minimal.** In `ValidateEffectSessionDto`, accept an empty (not null) token for `Cards` and `OrderCards`; keep `Required(candidate.Token)` for `Option`. Reject duplicate nonempty tokens with a `HashSet<string>(StringComparer.Ordinal)`. Preserve the existing definition/display validation and maximum string length.
++
++```csharp
++var selectableTokens = new HashSet<string>(StringComparer.Ordinal);
++foreach (EffectSessionCandidateDto candidate in dto.Candidates)
++{
++    if (candidate == null || candidate.Token == null ||
++        candidate.Token.Length > MaximumStringLength ||
++        candidate.Token.Length > 0 && !Required(candidate.Token) ||
++        dto.ChoiceKind == (int)EffectChoiceKind.Option &&
++            candidate.Token.Length == 0 ||
++        !string.IsNullOrEmpty(candidate.Token) &&
++            !selectableTokens.Add(candidate.Token) ||
++        !Optional(candidate.DefinitionId) ||
++        !Optional(candidate.DisplayText))
++        throw new FormatException("Invalid effect candidate.");
++}
++```
++
++- [ ] **Step 4: Verify the same test turns green and add strictness checks.** Complete the test with the commands below. Add a separate malformed-snapshot test using `RichSnapshot()` as an otherwise valid payload; parse its JSON with `Newtonsoft.Json.Linq.JObject`, duplicate a nonempty candidate token, and assert deserialization rejects it. Parse another fresh payload, change `choiceKind` to `Option`, set one token to `""`, and assert rejection. Rerun the filtered test, then `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` with zero failures expected.
++
++```csharp
++EffectSessionState add = state.PendingEffectSession;
++Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
++    new[] { add.TokenFor("eligible") })).Accepted, Is.True);
++EffectSessionState order = state.PendingEffectSession;
++Assert.That(Send("order", new OrderCardsCommand(order.Id,
++    order.CandidateTokens)).Accepted, Is.True);
++Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted, Is.True);
++
++byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
++    new PlayerId(0), Array.Empty<MatchEvent>());
++JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
++JArray duplicateCandidates = (JArray)duplicate["snapshot"]
++    ["pendingEffectSession"]["candidates"];
++duplicateCandidates[1]["token"] =
++    duplicateCandidates[0]["token"].Value<string>();
++Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++    Encoding.UTF8.GetBytes(duplicate.ToString(Newtonsoft.Json.Formatting.None)),
++    out _, out _), Is.False);
++JObject emptyOption = JObject.Parse(Encoding.UTF8.GetString(valid));
++JToken effect = emptyOption["snapshot"]["pendingEffectSession"];
++effect["choiceKind"] = (int)EffectChoiceKind.Option;
++effect["candidates"][1]["token"] = "";
++Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++    Encoding.UTF8.GetBytes(emptyOption.ToString(Newtonsoft.Json.Formatting.None)),
++    out _, out _), Is.False);
++```
++
++Add `using Newtonsoft.Json.Linq;` for `JObject` and `JArray`.
++
++- [ ] **Step 5: Commit Task 1.** Stage only the mapper and its test, then commit `fix: transmit display-only EVA-093 candidates`.
++
++## Task 2: Show the Choice Without Enabling Invalid Cards
++
++**Files:**
++- Test: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
++- Modify: `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:687-711`
++- Modify: `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:145-165,452-470`
++- Modify: `Assets/Script/Battle/UA/UACardSelectionOptionUI.cs:142-169`
++
++**Interfaces:**
++- Consumes: `EffectSessionSnapshot.Candidates`, `UAEffectCardSelectionRequest`, `UACardSelectionModalUI.OpenAuthoritative`.
++- Produces: the card view opens with all candidates; tokenless options stay disabled on open and after `SetAuthoritativeInteractionEnabled(true)`.
++
++- [ ] **Step 1: Add two failing PlayMode tests.** In `UABattlePresenterTests`, use `CreateCardSession("093", EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true, ...)` with one empty and one nonempty token. Inject `RecordingEffectCardView` into `UAEffectSessionPresenter`; `ApplySnapshot` must open it with both candidates and permit only the nonempty token to be submitted. In a separate test use `CreateDefinitionViewer` to open a real `UACardSelectionModalUI` with the same two candidates. Assert both are visible, the empty-token option's `Button.interactable` is false before and after `SetAuthoritativeInteractionEnabled(true)`, invoking its selection handler does not add it, and selecting the valid option confirms only its token. Keep the existing duplicate-token test red/green behavior.
++
++```csharp
++EffectSessionSnapshot session = CreateCardSession("093",
++    EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true,
++    new EffectSessionCandidateSnapshot("", "DEF/OTHER", "Other"),
++    new EffectSessionCandidateSnapshot("eligible-token", "DEF/UNIT", "Unit"));
++presenter.ApplySnapshot(session, new PlayerId(0));
++Assert.That(view.Request.Candidates.Select(candidate => candidate.Token),
++    Is.EqualTo(new[] { "", "eligible-token" }));
++
++Component modal = CreateDefinitionViewer(Track(new GameObject("canvas",
++    typeof(RectTransform))).transform);
++var request = new UAEffectCardSelectionRequest("093", "Choose cards",
++    0, 1, true, false, new[]
++    {
++        new UAEffectCardCandidate("", "DEF/OTHER", "Other"),
++        new UAEffectCardCandidate("eligible-token", "DEF/UNIT", "Unit")
++    });
++IReadOnlyList<string> submitted = null;
++modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
++    new object[] { request,
++        new Action<IReadOnlyList<string>>(tokens => submitted = tokens),
++        new Action(() => { }) });
++Type optionType = Type.GetType(
++    "UACardSelectionOptionUI, Assembly-CSharp", true);
++Component[] options = modal.GetComponentsInChildren(optionType, true);
++Assert.That(options, Has.Length.EqualTo(2));
++Assert.That(options[0].GetComponent<Button>().interactable, Is.False);
++modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled")
++    .Invoke(modal, new object[] { true });
++Assert.That(options[0].GetComponent<Button>().interactable, Is.False);
++modal.GetType().GetMethod("ToggleSelection")
++    .Invoke(modal, new object[] { options[0] });
++Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text,
++    Is.EqualTo("0 / 1"));
++modal.GetType().GetMethod("ToggleSelection")
++    .Invoke(modal, new object[] { options[1] });
++modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
++    BindingFlags.NonPublic).Invoke(modal, null);
++Assert.That(submitted, Is.EqualTo(new[] { "eligible-token" }));
++```
++
++- [ ] **Step 2: Run filtered presenter tests and capture red.** Use the same Unity batchmode flags as Task 1 with `-testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.Eva093DisplayOnlyCandidates`, a new result path and log path. Expected: presenter closes the card view on the empty token and the real modal leaves that option interactable.
++
++- [ ] **Step 3: Fix both presentation boundaries.** In `UAEffectSessionPresenter.ReconcileCardSelectionView`, compute duplicate tokens only from candidates with a nonempty token; do not close the view for tokenless display entries. In `UACardSelectionOptionUI.InitAuthoritative`, set the button interactable only for nonempty tokens. In `UACardSelectionModalUI.SetAuthoritativeInteractionEnabled`, preserve the same condition instead of enabling every option. In `ToggleSelection`, return immediately for a tokenless authoritative option. Keep the duplicate-token error path and adjust its message/test only if needed.
++
++```csharp
++bool invalidTokens = candidates
++    .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
++    .GroupBy(candidate => candidate.Token, StringComparer.Ordinal)
++    .Any(group => group.Count() != 1);
++
++// UACardSelectionOptionUI.InitAuthoritative:
++button.interactable = !string.IsNullOrWhiteSpace(token);
++
++// UACardSelectionModalUI.SetAuthoritativeInteractionEnabled:
++optionButton.interactable = enabled &&
++    !string.IsNullOrWhiteSpace(option.AuthoritativeToken);
++
++// UACardSelectionModalUI.ToggleSelection:
++if (authoritativeRequest != null &&
++    string.IsNullOrWhiteSpace(option.AuthoritativeToken))
++    return;
++```
++
++- [ ] **Step 4: Run green and broader checks.** Run the filtered tests, the Networking PlayMode assembly, the MatchCore EditMode assembly, and `git diff --check`. Expected: all new tests pass, previous duplicate-token fail-closed coverage still passes, and no unrelated failures are introduced. Check `rg -n '\[DEBUG-' Assets/Script Assets/Tests` returns no new instrumentation.
++
++- [ ] **Step 5: Commit Task 2.** Stage only the three presentation files and `UABattlePresenterTests.cs`, then commit `fix: show EVA-093 search without selectable decoys`.
++
++## Final Verification
++
++- [ ] Re-run the original actual-093 snapshot test after both tasks. Confirm the field leaves Hand, appears in EnergyLine, the five-card choice round-trips, and `AdvancePhaseCommand` succeeds after ordering.
++- [ ] Inspect `git status --short`, `git log -3 --oneline`, and `git diff --check`. Leave the two pre-existing untracked Addressables files untouched.
+diff --git a/docs/superpowers/specs/2026-09-24-eva093-field-play-snapshot-design.md b/docs/superpowers/specs/2026-09-24-eva093-field-play-snapshot-design.md
+new file mode 100644
+index 00000000..17b94236
+--- /dev/null
++++ b/docs/superpowers/specs/2026-09-24-eva093-field-play-snapshot-design.md
+@@ -0,0 +1,43 @@
++# EVA-1-093C Field Play Snapshot Design
++
++**Date:** 2026-09-24
++
++## Goal
++
++Playing EVA-1-093C to the energy line must update both players' boards and
++show its top-five search choice to the owner. After the owner resolves the
++choice and orders the remaining cards, normal actions must resume.
++
++## Failure Boundary
++
++EVA-1-093C shows all five looked-at cards, but only eligible characters have
++opaque selection tokens. The domain deliberately represents the other cards
++with empty tokens. Snapshot wire validation currently requires every candidate
++token to be nonempty, so the host cannot deliver the accepted play snapshot.
++The client keeps showing the card in hand and sends subsequent commands from
++an obsolete revision. The effect presenter separately treats empty display
++tokens as an invalid session and closes the selection view.
++
++## Design
++
++Preserve all five display candidates and the domain's existing eligibility
++rules. For card-choice snapshots, the wire format accepts an empty token only
++as a nonselectable display entry. Nonempty tokens remain required for option
++choices, remain bounded, and must not be duplicated. The effect presenter
++ignores empty tokens when checking selectable-token uniqueness and opens the
++existing card selection modal. The modal shows tokenless cards but disables
++their selection controls; only eligible opaque tokens can be submitted.
++
++No new command, state, fallback unlock, or rule change is needed. A rejected
++command must not be used to advance the effect or fabricate a client state.
++
++## Verification
++
++Add regression tests before production changes. A match-state test plays
++EVA-1-093C with mixed eligible and ineligible top-five cards, then proves the
++owner snapshot round-trips through the network mapper and the field has left
++the hand. A PlayMode test feeds that snapshot to the real selection components
++and proves all five cards are visible, tokenless cards cannot be chosen, and
++the legal choice can be submitted. Resolve the subsequent ordering step and
++verify a phase advance is accepted. Also check that malformed nonempty tokens
++and option-choice candidates remain rejected by wire validation.

@@ -1,0 +1,251 @@
+### Task 2: Extend the identity-safe catalog framework with retained records and transactional RemoteContent synchronization
+
+**Files:**
+- Modify: `Assets/Resources/UA-Cards/download_images.py:18-49,199-369`
+- Modify: `Assets/Resources/UA-Cards/card_identity.py:514-588`
+- Modify: `Tests/UAData/test_download_images.py:221-410`
+- Modify: `.gitignore:78-81`
+
+**Interfaces:**
+- Consumes: current `select_preferred_cards(cards)`, `synchronize_cards(cards, resolutions)`, `validate_catalog_pair(cloud, unity, resolutions)`, and `replace_catalog_pair_atomically(...)`.
+- Produces: `merge_retained_cards(crawled_cards, previous_cards) -> tuple[list[dict], list[str]]`; `plan_image_updates(previous_cards, current_cards, image_root, full_verify=False) -> list[ImageUpdate]`; `stage_image_updates(updates, staging_root, session) -> list[StagedImage]`; `commit_source_transaction(cloud_cards, unity_cards, staged_images, ...) -> SourceUpdateReport`.
+
+- [ ] **Step 1: Add failing tests for retained records and identity synchronization**
+
+Add tests that use realistic full CardIds accepted by `card_identity`:
+
+```python
+def test_merge_updates_crawled_records_and_retains_omitted_old_cards(self):
+    old = [
+        sample_card("UA01BT/TST-1-001C", Name="Old"),
+        sample_card("UA01BT/TST-1-002C", Name="Retained"),
+    ]
+    crawled = [
+        sample_card("UA01BT/TST-1-001C", Name="New"),
+        sample_card("UA01BT/TST-1-003C", Name="Added"),
+    ]
+
+    merged, retained = self.downloader.merge_retained_cards(crawled, old)
+
+    self.assertEqual(
+        [card["CardId"] for card in merged],
+        [
+            "UA01BT/TST-1-001C",
+            "UA01BT/TST-1-002C",
+            "UA01BT/TST-1-003C",
+        ],
+    )
+    self.assertEqual(merged[0]["Name"], "New")
+    self.assertEqual(retained, ["UA01BT/TST-1-002C"])
+```
+
+Also assert that duplicate full CardIds fail before merging and that the merged list is passed through the existing resolution/synchronization path rather than bypassing it.
+
+- [ ] **Step 2: Add failing tests for incremental and full image plans**
+
+Use a temporary RemoteContent directory and assert exact reasons:
+
+```python
+updates = self.downloader.plan_image_updates(
+    previous_cards=old_cards,
+    current_cards=new_cards,
+    image_root=image_root,
+    full_verify=False,
+)
+self.assertEqual(
+    [(item.card_id, item.reason) for item in updates],
+    [
+        ("UA01BT/TST-1-002C", "new-card"),
+        ("UA01BT/TST-1-003C", "url-changed"),
+        ("UA01BT/TST-1-004C", "missing-or-invalid"),
+    ],
+)
+
+full = self.downloader.plan_image_updates(
+    old_cards,
+    new_cards,
+    image_root,
+    full_verify=True,
+)
+self.assertEqual(
+    [item.card_id for item in full],
+    [card["CardId"] for card in new_cards],
+)
+```
+
+The test must also prove that an omitted-but-retained card remains in the merged catalog without scheduling deletion.
+
+- [ ] **Step 3: Add a failing rollback test for the complete source transaction**
+
+Prepare old cloud/unity/mirror/image bytes, force the final image replacement to raise `OSError`, and assert every target is byte-identical to its original state and a newly introduced target does not exist:
+
+```python
+with mock.patch.object(
+    self.downloader.os,
+    "replace",
+    side_effect=replace_then_fail_on_last_target,
+):
+    with self.assertRaises(OSError):
+        self.downloader.commit_source_transaction(
+            cloud_cards,
+            unity_cards,
+            staged_images,
+            cloud_path=cloud_path,
+            unity_path=unity_path,
+            mirror_path=mirror_path,
+        )
+
+self.assertEqual(cloud_path.read_bytes(), old_cloud)
+self.assertEqual(unity_path.read_bytes(), old_unity)
+self.assertEqual(mirror_path.read_bytes(), old_mirror)
+self.assertEqual(existing_image.read_bytes(), old_image)
+self.assertFalse(new_image.exists())
+```
+
+- [ ] **Step 4: Run the new downloader tests and verify RED**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_download_images.DownloaderFlowTests -v
+```
+
+Expected: FAIL because the merge, image plan, staging records, and source transaction do not exist.
+
+- [ ] **Step 5: Implement retained-record merge without bypassing current identity rules**
+
+Add immutable copies and deterministic sort order:
+
+```python
+def merge_retained_cards(crawled_cards, previous_cards):
+    current = {
+        card["CardId"]: copy.deepcopy(card)
+        for card in select_preferred_cards(crawled_cards)
+    }
+    previous = {
+        card["CardId"]: copy.deepcopy(card)
+        for card in select_preferred_cards(previous_cards)
+    }
+    retained = sorted(set(previous) - set(current))
+    merged = {**previous, **current}
+    return [merged[card_id] for card_id in sorted(merged)], retained
+```
+
+Change `build_catalog_pair` to merge first and then call the existing identity-resolution system:
+
+```python
+def build_catalog_pair(
+    crawled_cards,
+    resolutions_path=RESOLUTIONS_FILE,
+    previous_cards=None,
+):
+    merged, retained = merge_retained_cards(
+        crawled_cards,
+        previous_cards or [],
+    )
+    resolutions = load_resolutions(resolutions_path)
+    cloud_cards = synchronize_cards(merged, resolutions)
+    unity_cards = _unity_catalog(cloud_cards)
+    validate_catalog_pair(cloud_cards, unity_cards, resolutions)
+    return cloud_cards, unity_cards, retained
+```
+
+Update callers/tests that currently unpack two values.
+
+- [ ] **Step 6: Implement image update planning and temporary staging**
+
+Add fixed project paths using `pathlib.Path` and small immutable records:
+
+```python
+from dataclasses import dataclass
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+REMOTE_IMAGE_DIRECTORY = (
+    PROJECT_ROOT / "Assets" / "RemoteContent" / "UA-Cards" / "images"
+)
+REMOTE_DATA_FILE = (
+    PROJECT_ROOT / "Assets" / "RemoteContent" / "UA-Cards" /
+    "data" / "ua_cards_unity.json"
+)
+
+@dataclass(frozen=True)
+class ImageUpdate:
+    card_id: str
+    image_url: str
+    target_path: Path
+    reason: str
+
+@dataclass(frozen=True)
+class StagedImage:
+    update: ImageUpdate
+    staged_path: Path
+    sha256: str
+```
+
+`plan_image_updates` must compare the previous URL by CardId, require valid HTTP(S), use `make_safe_filename`, schedule every card in full mode, and otherwise schedule only new, URL-changed, or invalid/missing targets. `stage_image_updates` must download only into its supplied staging root, validate headers, compute SHA-256, and leave canonical targets untouched. In full mode, equal staged/target hashes are reported unchanged and excluded from replacement.
+
+- [ ] **Step 7: Deepen atomic replacement and commit the full source transaction**
+
+Extract the current backup/replace/rollback loop in `card_identity.py` into a compatible helper:
+
+```python
+def replace_files_atomically(replacements):
+    """Replace {target_path: prepared_path}; restore every target on failure."""
+    backups = {}
+    replaced = []
+    try:
+        for target, prepared in replacements.items():
+            target = Path(target)
+            prepared = Path(prepared)
+            if target.exists():
+                backup = _temporary_path(target, ".backup")
+                shutil.copyfile(target, backup)
+                backups[target] = backup
+            os.replace(prepared, target)
+            replaced.append(target)
+    except Exception:
+        for target in reversed(replaced):
+            backup = backups.get(target)
+            if backup is None:
+                target.unlink(missing_ok=True)
+            else:
+                os.replace(backup, target)
+        raise
+    finally:
+        for backup in backups.values():
+            backup.unlink(missing_ok=True)
+```
+
+Keep `replace_catalog_pair_atomically(...)` as the public compatibility wrapper used by existing callers/tests. `commit_source_transaction` must prepare strict JSON files, verify the RemoteContent mirror bytes exactly equal the unity JSON bytes, combine changed image targets into the same ordered replacement map, invoke `replace_files_atomically`, and return counts for new/changed/unchanged/retained records. It must never include `.meta` in the replacement map.
+
+- [ ] **Step 8: Ignore only generated RemoteContent data and run receipts**
+
+Append:
+
+```gitignore
+/Assets/RemoteContent/UA-Cards/data/
+/CardContentPublish/.runs/
+```
+
+Do not change the existing image/ServerData/publish-output ignore rules.
+
+- [ ] **Step 9: Run all Python data tests**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_card_identity Tests.UAData.test_ua_crawler Tests.UAData.test_download_images -v
+```
+
+Expected: all tests PASS with no network calls and no production JSON/image changes.
+
+- [ ] **Step 10: Commit the source transaction**
+
+```powershell
+git add -- '.gitignore' 'Assets/Resources/UA-Cards/card_identity.py' 'Assets/Resources/UA-Cards/download_images.py' 'Tests/UAData/test_download_images.py'
+git commit -m "feat: stage card catalogs and images transactionally"
+```
+
+---
+

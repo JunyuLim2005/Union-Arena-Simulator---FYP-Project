@@ -1,0 +1,109 @@
+# Review package: 4b2d5385..d34c7a22
+
+## Commits
+d34c7a22 fix: handle Unity fake-null audio sources
+
+## Files changed
+ .../Script/Network/Presentation/UABattleAudioController.cs   | 12 ++++++++----
+ Assets/Tests/PlayMode/UABattleAudioTests.cs                  |  5 +++++
+ 2 files changed, 13 insertions(+), 4 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattleAudioController.cs b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+index 0a24c7c5..283a5b1a 100644
+--- a/Assets/Script/Network/Presentation/UABattleAudioController.cs
++++ b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+@@ -19,22 +19,24 @@ public sealed class UABattleAudioController : MonoBehaviour
+     private void Awake() => EnsureSources();
+ 
+     private void OnEnable()
+     {
+         EnsureSources();
+         StartBattleMusic();
+     }
+ 
+     private void OnDisable()
+     {
+-        bgmSource?.Stop();
+-        sfxSource?.Stop();
++        if (bgmSource != null)
++            bgmSource.Stop();
++        if (sfxSource != null)
++            sfxSource.Stop();
+     }
+ 
+     internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
+     {
+         battleMusic = music;
+         drawCardSound = draw;
+         playCardSound = play;
+         EnsureSources();
+     }
+ 
+@@ -65,22 +67,24 @@ public sealed class UABattleAudioController : MonoBehaviour
+     }
+ 
+     internal void ResetPresentation()
+     {
+         DrawPlayCount = 0;
+         CardPlayCount = 0;
+     }
+ 
+     private void EnsureSources()
+     {
+-        bgmSource ??= gameObject.AddComponent<AudioSource>();
+-        sfxSource ??= gameObject.AddComponent<AudioSource>();
++        if (bgmSource == null)
++            bgmSource = gameObject.AddComponent<AudioSource>();
++        if (sfxSource == null)
++            sfxSource = gameObject.AddComponent<AudioSource>();
+         bgmSource.playOnAwake = false;
+         bgmSource.loop = true;
+         bgmSource.spatialBlend = 0f;
+         bgmSource.volume = bgmVolume;
+         sfxSource.playOnAwake = false;
+         sfxSource.loop = false;
+         sfxSource.spatialBlend = 0f;
+         sfxSource.volume = sfxVolume;
+     }
+ 
+diff --git a/Assets/Tests/PlayMode/UABattleAudioTests.cs b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+index 5821b70a..36ae102b 100644
+--- a/Assets/Tests/PlayMode/UABattleAudioTests.cs
++++ b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+@@ -15,30 +15,35 @@ namespace FYP.UA.Networking.Tests
+         {
+             var root = new GameObject("battle-audio");
+             root.SetActive(false);
+             AudioClip bgm = AudioClip.Create("bgm", 4410, 1, 44100, false);
+             AudioClip draw = AudioClip.Create("draw", 4410, 1, 44100, false);
+             AudioClip play = AudioClip.Create("play", 4410, 1, 44100, false);
+             try
+             {
+                 var controller = root.AddComponent<UABattleAudioController>();
+                 controller.ConfigureForTests(bgm, draw, play);
++                Object.DestroyImmediate(controller.BgmSource);
++                Object.DestroyImmediate(controller.SfxSource);
+                 root.SetActive(true);
+                 yield return null;
+ 
+                 Assert.That(controller.BgmSource, Is.Not.SameAs(controller.SfxSource));
+                 Assert.That(controller.BgmSource.clip, Is.SameAs(bgm));
+                 Assert.That(controller.BgmSource.loop, Is.True);
+                 Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
+                 Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
+                 Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
+                 Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
++                Object.DestroyImmediate(controller.BgmSource);
++                Object.DestroyImmediate(controller.SfxSource);
++                controller.enabled = false;
+             }
+             finally
+             {
+                 Object.Destroy(root);
+                 Object.Destroy(bgm);
+                 Object.Destroy(draw);
+                 Object.Destroy(play);
+             }
+         }
+ 

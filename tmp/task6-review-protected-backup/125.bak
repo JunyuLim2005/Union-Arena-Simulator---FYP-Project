@@ -1,0 +1,148 @@
+# 修复后最终 Windows Player 构建与部署
+
+Status: DONE_WITH_CONCERNS。当前修复后的 HEAD 已重新 clean build、审计、保护性部署并启动。没有修改游戏代码、暂存或提交。
+
+本轮 HEAD：`a3c5a8ba4a4085f4b19c5549da28e912c21be6ac`。分支：`animation-branch`。工作目录：`C:\Users\Inori\Unity\FYP`。日期为 2026-10-06 Asia/Kuala_Lumpur，下面具体日志时间均为 UTC（2026-10-05）。
+
+本轮仅执行最终 Player build/deploy/launch。没有再次运行测试；修复代理的 fresh Networking 505/505 和 MatchCore restore/build 0 warnings / 0 errors 引用 `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-final-fix-report.md`，按照父任务指示无需重跑。本报告中本轮新证据与上述引用分别列明。
+
+## 新构建和审计
+
+Unity：`D:\Unity\6000.3.9f1\Editor\Unity.exe`。通过 Windows PowerShell `-NoProfile -ExecutionPolicy Bypass` 启动隐藏 batch editor，`Start-Process -Wait -PassThru -WindowStyle Hidden` 等待实际退出。参数：
+
+```text
+-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP
+-executeMethod FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows
+-quit -logFile C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-Final-20261005T200100524Z.log
+```
+
+执行开始：`2026-10-05T20:01:00.5247176Z`。本轮先解析并严格核对 `C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows` 绝对路径，验证八个待清理子项均严格位于该目录下，拒绝根或递归内容中的 reparse point，再仅删除旧生成子项。没有删除 Windows 根目录，也未涉及 D 盘内容。执行前后均断言 HEAD 是本轮指定版本。
+
+| 字段 | 实测 |
+|---|---|
+| Unity exit code | 0 |
+| BuildResult | Succeeded |
+| TotalErrors | 0 |
+| TotalWarnings | 2 |
+| ForbiddenEntries | [] |
+| Staging 实际文件数 | 365 |
+| SourceAssetPaths / PackedContentPaths / BuildFilePaths | 2974 / 12 / 365 |
+| TotalSizeBytes | 227710989 |
+| EXE LastWriteTimeUtc | 2026-10-05T20:02:47.0285917Z |
+| Audit LastWriteTimeUtc | 2026-10-05T20:03:07.9926325Z |
+
+Build log：`C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-Final-20261005T200100524Z.log`。
+EXE：`C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows\CardContentVerification.exe`。
+Audit：`C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Reports\windows-build-audit.json`。
+EXE 和 audit 时间均断言晚于本轮开始时间；没有复用旧 01b187a6 产物。
+
+进一步比对实际 gameplay presentation 程序集 `FYP_Data\Managed\FYP.UA.Presentation.dll`，旧部署备份 SHA-256 为 `B57B8787A68422A2D2E3AE7E12B415653D1B36CED6B79EAAE89CB60AA96763E1`，新部署为 `94306954005B511AD576C1955892674A6D23AD812AFBEAB3DFA374FA9E2A117F`。新程序集 LastWriteTimeUtc 为 `2026-10-05T20:02:54.4045161Z`；新旧程序集确实不同。Networking.dll 未改变，不能用该 DLL 的相同哈希推断未更新 Presenter。
+
+## 保护性部署、备份和启动
+
+本轮新的时间戳备份：`D:\FYP-PlayerBackup-20261005T200344850Z`。
+部署完成及启动后哈希检查时间：`2026-10-05T20:04:34.3883507Z`。
+
+部署前重新检查 `Get-Process -Name FYP`，结果为 0 个进程；预检时也没有运行中的 FYP。无需关闭进程。部署脚本仍保留保护：若存在，必须核对实际 `.Path` 等于 `D:\FYP\FYP.exe`，否则停止执行；只关闭通过路径核对的 PID。没有关闭其他 Unity/Hub/许可进程。
+
+仅备份、替换如下八个 Player roots：
+
+```text
+FYP.exe
+FYP_Data
+D3D12
+FYP_BurstDebugInformation_DoNotShip
+MonoBleedingEdge
+UnityCrashHandler64.exe
+UnityPlayer.dll
+WinPixEventRuntime.dll
+```
+
+staging 的 `CardContentVerification.exe` / `CardContentVerification_Data` 映射成部署的 `FYP.exe` / `FYP_Data`，其他根名不变。staging 顶层项必须严格与预期八项匹配，原部署和 staging 均排除了 reparse point。先对当前旧 Player 全部文件采集 SHA-256，移动到新备份后逐文件确认，再复制新 Player；Cards 与 zip 从未进入替换集合。
+
+| 核对 | 原/源文件数 | 目标文件数 | SHA-256 mismatches |
+|---|---|---|---|
+| Original → backup | 365 | 365 | 0 |
+| Staging → deployed | 365 | 365 | 0 |
+| 启动后再对照 staging manifest | 365 | 365 | 0 |
+| 清理完成后的再次验证 | 365 | 365 | 0 |
+
+文件数量由本轮递归枚举取得，保护基线由本轮实测取得，没有硬编码 244/365 等数值作为验收基线。
+
+逐文件证据：
+
+- Original/backup manifest：`C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-final-deploy-20261005T200344850Z-backup-hashes.csv`。
+- Staging/deployed manifest：`C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-final-deploy-20261005T200344850Z-deployed-hashes.csv`，365 行均 `Match=True`。
+- 部署 transcript：`C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-final-deploy-20261005T200344850Z.log`。
+
+旧版可从上述新备份恢复：关闭经路径核对的 Player，将当前八项移到另一个恢复保留目录，再把新备份中的对应八项移回 `D:\FYP`。本轮部署校验通过，未执行回滚；旧 01b187a6 对应 Player 保存在该新备份，上一轮备份也未修改。
+
+启动命令：`Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru`。启动时间 `2026-10-05T20:04:28.4244564Z`。新 PID：`7088`；实际路径：`D:\FYP\FYP.exe`；`HasExited=false`。等待 3 秒后从 `Get-Process -Id 7088` 再取实际进程并断言路径/存活，随后全文件重新比对。`2026-10-05T20:04:53.7118571Z` 清理后验证仍确认该 Player 正在运行。
+
+## Cards/zip 前后指纹
+
+预检采集于 `2026-10-05T20:00:35.1936734Z`。部署脚本先动态采集新基线并与预检比较，部署后与启动后再重复，清理后又核对一次。
+
+| Fingerprint | 预检 | 部署前 | 部署后 | 启动后 | 清理后 |
+|---|---|---|---|---|---|
+| Cards 文件数 | 244 | 244 | 244 | 244 | 244 |
+| Cards 总字节数 | 3678520170 | 3678520170 | 3678520170 | 3678520170 | 3678520170 |
+| active-version.json SHA-256 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | 相同 | 相同 | 相同 | 相同 |
+| FYP.zip Exists | false | false | false | false | false |
+| FYP.zip SHA-256/size/time | N/A，文件不存在 | N/A | N/A | N/A | N/A |
+
+active file 为 `D:\FYP\Cards\active-version.json`。没有创建 FYP.zip。所要求的 Cards 三项指标完全一致；本报告没有声称对 244 个卡图逐个计算过 SHA-256。
+
+## Git、dirty 文件与生成产物
+
+预检和完成后 HEAD 均为 `a3c5a8ba4a4085f4b19c5549da28e912c21be6ac`、branch 均为 `animation-branch`。`git diff --cached --exit-code` exit 0，`git diff --exit-code HEAD -- . ':!.superpowers/sdd/**'` exit 0。没有 `git add`/commit，没有新代码修改。
+
+原有 12 个 dirty `.superpowers/sdd` 文件在 preflight 中逐个保存 SHA-256，在清理后逐个重算并对比，12/12 完全一致：
+
+```text
+ M .superpowers/sdd/final-fix-report.md
+ M .superpowers/sdd/progress.md
+ M .superpowers/sdd/task-1-brief.md
+ M .superpowers/sdd/task-1-report.md
+ M .superpowers/sdd/task-2-brief.md
+ M .superpowers/sdd/task-2-report.md
+ M .superpowers/sdd/task-3-brief.md
+ M .superpowers/sdd/task-3-report.md
+ M .superpowers/sdd/task-4-brief.md
+ M .superpowers/sdd/task-4-report.md
+ M .superpowers/sdd/task-5-brief.md
+ M .superpowers/sdd/task-5-report.md
+```
+
+证据：`.superpowers\sdd\draw-animation-final-dirty-before.csv` 和 `draw-animation-final-dirty-after.csv`。
+本轮没有运行测试；`TestResults-PlayMode.xml` 前后 SHA-256 均为 `12E5E87853B31FAC25456EF9D07A38202B0BAFB0F9FFE04FF85A0C5EE5648B20`，且没有 tracked diff，无需恢复。
+`Assets\AddressableAssetsData\link.xml` 与 `.meta` 预检不存在且没有 HEAD 条目；build 生成后，清理脚本检查创建时间晚于本轮 build start、Git 中无跟踪，再只删除这两个可再生成文件，恢复本轮开始和 HEAD 的缺失状态。最终 `LinkExists=false`、`LinkMetaExists=false`。
+所有临时验证脚本、CSV、CLIXML、报告均仅留在 `.superpowers/sdd`，没有暂存或提交。Build 与 Logs 为正常生成证据。
+
+## 本轮命令和退出码
+
+所有 shell cell 使用 PowerShell，执行脚本使用 Windows PowerShell `-NoProfile -ExecutionPolicy Bypass`。Unity 构建和 D 盘备份/部署/启动使用经批准的 sandbox escalation；没有 automatic approval rejection。下面脚本保留了全部实际保护断言与内部命令，可复现本轮流程。
+
+| # | 命令 | Exit / 结果 |
+|---|---|---|
+| 1 | `Get-Content -Raw '.\.superpowers\sdd\draw-animation-final-fix-report.md'`; `git rev-parse HEAD`; `git rev-parse --abbrev-ref HEAD`; `git status --short`; `git diff --cached --exit-code`; FYP process 和 link pair 存在检查 | shell exit 1：末尾 Get-Item 检查两个不存在的 link artifacts；此前 HEAD/branch/index 均符合。没有构建/部署失败。 |
+| 2 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-final-preflight.ps1'` | 0；动态保护基线、12 个 dirty hashes、HEAD/index/nonrecord diff 检查通过 |
+| 3 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-final-build.ps1'` | 0；clean build、fresh audit、Unity exit 0 |
+| 4 | `Get-Content -LiteralPath '.\Logs\WindowsBuild-Final-20261005T200100524Z.log' -Tail 8` | 0；构建进度 |
+| 5 | 同一 build log `Get-Content -Tail 5` | 0；Player 打包进度 |
+| 6 | 同一 build log `Get-Content -Tail 5` | 0；successful batch exit |
+| 7 | `Get-Process Unity,Unity.Licensing.Client`; `rg -n -i 'warning CS\|player verification passed\|Exiting.*code'` 对 build log；`Get-Item` audit LastWriteTimeUtc | 0；两条 TMP warnings、audit 和成功退出确认 |
+| 8 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-final-deploy.ps1'` | 0；新备份、部署、启动、保护性对照、启动后逐文件 hash 全通过 |
+| 9 | `Get-Content` 本轮 deploy transcript `-Tail 6`; `Get-Process -Name FYP` | 0；transcript 正常结束，PID 7088/正确路径/仍运行 |
+| 10 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-final-cleanup-verify.ps1'` | 0；生成文件清理、12 原 dirty SHA 未变、Git、Player 和保护指纹全部通过 |
+| 11 | `Get-ChildItem 'D:\FYP\FYP_Data\Managed' -Filter 'FYP*.dll'`; old/new `FYP.UA.Networking.dll` SHA-256 | 0；新程序集时间；Networking.dll unchanged，与本次修改的 Presentation 模块不同 |
+| 12 | old/new `FYP.UA.Presentation.dll` 的 `Get-FileHash -Algorithm SHA256` | 0；实际部署 Presenter 模块哈希已更新，如前表 |
+| 13 | 报告 `Get-Item`；HEAD assertion；`git diff --cached --exit-code`；nonrecord `git diff --exit-code`；PID 7088 的路径/存活 assertion | 0；报告已保存，HEAD/index/nonrecord tracked diff 正确，Player 在 2026-10-05T20:07:05.3164328Z 仍为正确路径且 HasExited=false |
+
+以上四个脚本的完整路径均为 `C:\Users\Inori\Unity\FYP\.superpowers\sdd\` 下相应文件。额外结构化证据为 `draw-animation-final-baseline.clixml`、`draw-animation-final-build-evidence.clixml`、`draw-animation-final-deploy-evidence.clixml`、`draw-animation-final-verify-evidence.clixml`。`apply_patch` 只创建这些验证脚本及本报告，未改游戏源码。
+
+## Concerns / 用户验收
+
+两条现有构建 CS0618 warnings：`Assets/Script/Battle/UA/UACardSelectionOptionUI.cs:216` 和 `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:585` 使用 obsolete `TMP_Text.enableWordWrapping`。按照任务约束未改代码。Unity 云配置/telemetry 网络超时没有阻止本轮成功构建和 audit。Git 输出 LF → CRLF informational warnings，但 actual tracked diff 验证通过。
+
+自动化最终交付已完成，Player 保持运行供用户进行视觉/对局验收。本代理未操作比赛，也没有声称视觉验收通过。请在新 Player 验证通常抽卡、末张抽卡（local/opponent 卡背正确）、本地中途翻面、约 1.5 秒飞行、多张逐张播放、最终手牌/Panel 延迟，以及 Block 后 AttackEnd 延迟、生命确认/后续 target 的 disable→enable 恢复、recovery 不补播动画。对应修复自动化 505/505 证据由修复报告提供，不能代替肉眼观察。

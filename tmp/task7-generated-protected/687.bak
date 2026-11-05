@@ -1,0 +1,105 @@
+### Task 3：接入卡牌选择、选项选择与内嵌效果 Panel
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UABattleUiContracts.cs`
+- Modify: `Assets/Script/Battle/UA/UACardSelectionModalUI.cs`
+- Modify: `Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs`
+- Modify: `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: Task 1 的 `UACollapsiblePanel`。
+- Produces:
+  - `UAEffectCardSelectionRequest.OperationId`
+  - `UAEffectOptionSelectionRequest.OperationId`
+  - `internal static string BuildOperationId(EffectSessionSnapshot session)`，格式为 `effect:{Id}:{Step}:{StepId}`。
+
+- [ ] **Step 1：补上操作编号 contract 的失败测试。**
+
+扩展两个请求类型，计划中的目标签名固定为：
+
+```csharp
+public UAEffectCardSelectionRequest(string sessionId, string title,
+    int minimumSelections, int maximumSelections, bool allowCancel,
+    bool showSelectionOrder, IEnumerable<UAEffectCardCandidate> candidates,
+    string description = null, string confirmText = null,
+    string cancelText = null, string operationId = null)
+
+public UAEffectOptionSelectionRequest(string title,
+    IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel,
+    string operationId = null)
+```
+
+测试 `operationId == null` 时向后兼容地回退为 `SessionId` 或选项内容指纹；Presenter 创建请求时必须传入 `effect:{Id}:{Step}:{StepId}`。
+
+- [ ] **Step 2：写选择状态保持测试。**
+
+新增以下场景：
+
+- 卡牌选择 2/3 后收缩，同操作 `Open`/状态更新不清空 token 和选择顺序，展开后仍为 2/3。
+- 选项页签切到第 2 项后收缩，同操作刷新保持第 2 项；展开后确认仍提交同一 token。
+- `SetInteractionEnabled(false)` 后收缩／展开，确认按钮仍不可点击。
+- Inline 候选选择收缩后 `ApplySnapshot` 同一 `Id/Step/StepId` 不清空 `selectedTokens`。
+- 操作编号变为下一 Step 时自动展开并清空旧选择。
+- 返回卡组排列动画的捕获根和候选 Visual 在收缩前后仍为原对象，不改变“先顶后底”的动画次序。
+
+- [ ] **Step 3：运行聚焦程序集，确认新增断言失败。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL，现有 Modal 没有收缩状态且同操作刷新会重置对应本地状态。
+
+- [ ] **Step 4：为两个 Modal 接入组件。**
+
+两个类都增加：
+
+```csharp
+[SerializeField] private UACollapsiblePanel collapsiblePanel;
+```
+
+打开权威请求时调用：
+
+```csharp
+string operationId = string.IsNullOrWhiteSpace(request.OperationId)
+    ? BuildRequestFingerprint(request)
+    : request.OperationId;
+collapsiblePanel?.BeginOperation(operationId, request.Title,
+    BuildSelectionProgress(selectedCount, request.MaximumSelections));
+```
+
+规则：
+
+- 只有 operation ID 改变时才运行现有 `ResetModesAndOptions()`、`ClearTabs()` 与 `selectedIndex = 0`。
+- operation ID 相同则更新标题、候选可见资料、进度和交互状态，但保留 `selectedOptions`、选择顺序、`selectedIndex`、确认／取消委托。
+- 每次 Toggle、SelectTab 后调用 `UpdateStatus`。
+- `Close` 必须先清除旧委托，再 `collapsiblePanel.EndOperation()`。
+- 旧的普通 Viewer 方法不调用收缩组件；专用只读层不出现状态条。
+
+- [ ] **Step 5：在 Effect Presenter 生成稳定 ID，并接入 inline Panel。**
+
+使用同一个 helper：
+
+```csharp
+internal static string BuildOperationId(EffectSessionSnapshot session) =>
+    session == null ? null : string.Join(":", "effect", session.Id,
+        session.Step.ToString(), session.StepId ?? string.Empty);
+```
+
+所有 `UAEffectCardSelectionRequest`、`UAEffectOptionSelectionRequest`、Raid wizard 分步请求都传 `BuildOperationId(currentSession)`；Raid wizard 自己的 body/move 子步在末尾再附 `:raid-body`、`:raid-position`、`:raid-retire`，确保真正换步骤时展开。
+
+为 `sessionRoot` 绑定一个 `UACollapsiblePanel inlineCollapsiblePanel`。`UsesInlineSelectionView()` 时调用 `BeginOperation`，进度为 `$"{selectedTokens.Count}/{currentSession.MaximumSelections}"`；同一操作快照不执行 `selectedTokens.Clear()`，新操作才清空。离开 inline view 或 `ResetForNewMatch()` 时 `EndOperation/ResetForLifecycle`。
+
+- [ ] **Step 6：运行测试、检查动画次序回归并提交。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check -- 'Assets/Script/Network/Presentation/UABattleUiContracts.cs' 'Assets/Script/Battle/UA/UACardSelectionModalUI.cs' 'Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs' 'Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
+git add -- 'Assets/Script/Network/Presentation/UABattleUiContracts.cs' 'Assets/Script/Battle/UA/UACardSelectionModalUI.cs' 'Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs' 'Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs' 'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
+git commit -m 'feat: collapse effect selection panels'
+```
+
+Expected: 所有选择保持测试和既有返回卡组动画测试 PASS。
+

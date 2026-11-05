@@ -1,0 +1,38 @@
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path -LiteralPath 'C:\Users\Inori\Unity\FYP').Path
+$baseline=Import-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-baseline.clixml')
+if ((git rev-parse HEAD).Trim() -cne $baseline.Head) { throw 'HEAD changed.' }
+$allowed = Join-Path $project 'Build\CardContentVerification\Windows'
+$root = (Resolve-Path -LiteralPath $allowed).Path.TrimEnd('\')
+if ($root -cne $allowed) { throw "Unexpected build root: $root" }
+$children = @(Get-ChildItem -LiteralPath $root -Force)
+foreach ($child in $children) {
+    $resolved = (Resolve-Path -LiteralPath $child.FullName).Path
+    if (-not $resolved.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Unsafe cleanup target: $resolved" }
+    if (($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Reparse point: $resolved" }
+    if ($child.PSIsContainer) {
+        $links = @(Get-ChildItem -LiteralPath $resolved -Force -Recurse | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
+        if ($links.Count -ne 0) { throw "Nested reparse point: $resolved" }
+    }
+}
+foreach ($child in $children) {
+    Write-Output "Cleaning validated child: $($child.FullName)"
+    Remove-Item -LiteralPath $child.FullName -Recurse -Force
+}
+$started = [DateTime]::UtcNow
+$log = Join-Path $project ('Logs\WindowsBuild-Final-' + $started.ToString('yyyyMMddTHHmmssfffZ') + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,'-executeMethod','FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows','-quit','-logFile',$log)
+Write-Output "HEAD=$($baseline.Head); BuildStartedUtc=$($started.ToString('o')); UnityLog=$log"
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+Write-Output "UnityExitCode=$($process.ExitCode)"
+if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+$exe = Get-Item -LiteralPath (Join-Path $root 'CardContentVerification.exe')
+$auditFile = Get-Item -LiteralPath (Join-Path $project 'Build\CardContentVerification\Reports\windows-build-audit.json')
+if ($exe.LastWriteTimeUtc -lt $started -or $auditFile.LastWriteTimeUtc -lt $started) { throw 'Build artifacts are stale.' }
+$audit = Get-Content -Raw -LiteralPath $auditFile.FullName | ConvertFrom-Json
+if ($audit.BuildResult -ne 'Succeeded' -or $audit.TotalErrors -ne 0 -or @($audit.ForbiddenEntries).Count -ne 0) { throw 'Audit acceptance failed.' }
+if ((git rev-parse HEAD).Trim() -cne $baseline.Head) { throw 'HEAD changed during build.' }
+$evidence=[ordered]@{Head=$baseline.Head; BuildStartedUtc=$started.ToString('o'); UnityLog=$log; UnityExitCode=$process.ExitCode; BuildResult=$audit.BuildResult; TotalErrors=$audit.TotalErrors; TotalWarnings=$audit.TotalWarnings; ForbiddenEntries=$audit.ForbiddenEntries; Exe=$exe.FullName; ExeLastWriteUtc=$exe.LastWriteTimeUtc.ToString('o'); Audit=$auditFile.FullName; AuditLastWriteUtc=$auditFile.LastWriteTimeUtc.ToString('o'); StagingFileCount=@(Get-ChildItem -LiteralPath $root -File -Recurse -Force).Count; TotalSizeBytes=$audit.TotalSizeBytes}
+$evidence | Export-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-build-evidence.clixml')
+$evidence | ConvertTo-Json -Depth 4
+exit 0

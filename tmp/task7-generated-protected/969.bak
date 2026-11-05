@@ -1,0 +1,203 @@
+### Task 2: Settings Runtime UI, Preview Audio, and Battle Audio Synchronization
+
+**Files:**
+- Create: `Assets/Script/Network/Presentation/UASettingsUI.cs`
+- Modify: `Assets/Tests/PlayMode/UASettingsTests.cs`
+- Modify: `Assets/Script/Network/Presentation/UABattleAudioController.cs`
+- Modify: `Assets/Tests/PlayMode/UABattleAudioTests.cs`
+
+**Interfaces:**
+- Consumes: Task 1 `UASettings` and `UADisplaySettings` APIs.
+- Produces: `UASettingsUI.MainMenuSceneName`, `ConfigureForTests(Action<int,int,FullScreenMode>, Action<string>)`, `AdvanceCountdownForTests(float)`, `IsAwaitingDisplayConfirmation`, `ConfirmationOverlay`, `ErrorText`, and `TestSfxPlayCount` for deterministic PlayMode tests.
+- Produces: live Battle `AudioSource.volume` updates via `UASettings.BgmVolumeChanged` and `UASettings.SfxVolumeChanged`.
+
+- [ ] **Step 1: Add failing PlayMode tests for all runtime flows**
+
+Extend `UASettingsTests.cs` with a fixture helper that creates inactive GameObjects for the controller, two sliders, percentage TMP labels, two TMP dropdowns, Back/Apply/Test/Keep/Revert buttons, an error TMP label, a full-screen overlay, two AudioSources, and two generated AudioClips. Set private serialized fields by reflection before activating the root. Add these tests with direct assertions:
+
+```csharp
+[UnityTest] public IEnumerator SlidersInitializePreviewAndPersistImmediately()
+[Test] public void DisplaySelectionControlsApplyDirtyState()
+[Test] public void ApplyShowsBlockingConfirmationWithoutSaving()
+[Test] public void KeepPersistsAppliedDisplay()
+[Test] public void RevertRestoresPreviousDisplay()
+[Test] public void TenSecondUnscaledCountdownRestoresPreviousDisplay()
+[Test] public void ApplyExceptionRestoresAndShowsStableEnglishError()
+[Test] public void DisableWhilePendingRestoresPreviousDisplay()
+[Test] public void BackDiscardsUnappliedSelectionAndLoadsMainMenu()
+```
+
+The helper injects a delegate that appends `(width,height,mode)` tuples to a list. The tests must assert:
+
+```csharp
+Assert.That(screenCalls, Is.EqualTo(new[]
+{
+    (1600, 900, FullScreenMode.Windowed),
+    (1920, 1080, FullScreenMode.FullScreenWindow)
+}));
+Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(UASettings.DefaultDisplay));
+Assert.That(view.ConfirmationOverlay.activeSelf, Is.False);
+Assert.That(view.ErrorText.text, Is.EqualTo(
+    "Unable to apply display settings. Previous settings were restored."));
+```
+
+For timeout, call `AdvanceCountdownForTests(9f)`, assert still pending and copy `Reverting in 1 seconds.`, then call `AdvanceCountdownForTests(1f)` and assert rollback. This proves the production `Update()` can use unscaled delta without a ten-second test wait.
+
+- [ ] **Step 2: Run the PlayMode assembly and verify the UI tests fail**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: compilation failure because `UASettingsUI` does not exist.
+
+- [ ] **Step 3: Implement `UASettingsUI` with one pending-display state machine**
+
+Create a sealed `UASettingsUI` MonoBehaviour in namespace `FYP.UA.Presentation` with these serialized fields:
+
+```csharp
+public const string MainMenuSceneName = "UA Main Menu";
+
+[SerializeField] private Slider bgmSlider;
+[SerializeField] private TMP_Text bgmValueText;
+[SerializeField] private Slider sfxSlider;
+[SerializeField] private TMP_Text sfxValueText;
+[SerializeField] private Button testSfxButton;
+[SerializeField] private TMP_Dropdown displayModeDropdown;
+[SerializeField] private TMP_Dropdown resolutionDropdown;
+[SerializeField] private Button backButton;
+[SerializeField] private Button applyButton;
+[SerializeField] private TMP_Text errorText;
+[SerializeField] private GameObject confirmationOverlay;
+[SerializeField] private TMP_Text countdownText;
+[SerializeField] private Button keepButton;
+[SerializeField] private Button revertButton;
+[SerializeField] private AudioClip battleMusic;
+[SerializeField] private AudioClip testSfx;
+[SerializeField] private AudioSource bgmSource;
+[SerializeField] private AudioSource sfxSource;
+
+internal bool IsAwaitingDisplayConfirmation => awaitingConfirmation;
+internal GameObject ConfirmationOverlay => confirmationOverlay;
+internal TMP_Text ErrorText => errorText;
+internal int TestSfxPlayCount { get; private set; }
+```
+
+Use one `bool awaitingConfirmation`, one `float remainingSeconds`, one `UADisplaySettings rollbackDisplay`, and one `UADisplaySettings pendingDisplay`. Wire listeners once in `Awake`; initialize sliders/dropdowns, clear the error, configure sources, and start looping BGM in `OnEnable`. `Update()` must call the same internal countdown method as tests with `Time.unscaledDeltaTime`.
+
+Implement selection mapping exactly:
+
+```csharp
+private static readonly (int Width, int Height)[] Resolutions =
+{
+    (1280, 720), (1600, 900), (1920, 1080)
+};
+
+private UADisplaySettings SelectedDisplay => new UADisplaySettings(
+    displayModeDropdown.value == 0 ? UADisplayMode.Windowed : UADisplayMode.Borderless,
+    Resolutions[resolutionDropdown.value].Width,
+    Resolutions[resolutionDropdown.value].Height);
+```
+
+Implement apply/keep/revert without a second state abstraction:
+
+```csharp
+private void ApplyDisplaySelection()
+{
+    if (awaitingConfirmation || SelectedDisplay == UASettings.ConfirmedDisplay) return;
+    rollbackDisplay = UASettings.ConfirmedDisplay;
+    pendingDisplay = SelectedDisplay;
+    try
+    {
+        ApplyToScreen(pendingDisplay);
+        awaitingConfirmation = true;
+        remainingSeconds = 10f;
+        confirmationOverlay.SetActive(true);
+        UpdateCountdownCopy();
+        RefreshInteractableState();
+    }
+    catch (Exception)
+    {
+        TryRestore(rollbackDisplay);
+        EndConfirmation(resetSelection: true);
+        errorText.text = "Unable to apply display settings. Previous settings were restored.";
+    }
+}
+
+private void KeepDisplayChanges()
+{
+    if (!awaitingConfirmation) return;
+    UASettings.SaveDisplay(pendingDisplay);
+    EndConfirmation(resetSelection: false);
+}
+
+private void RevertDisplayChanges()
+{
+    if (!awaitingConfirmation) return;
+    TryRestore(rollbackDisplay);
+    EndConfirmation(resetSelection: true);
+}
+```
+
+`AdvanceCountdownForTests(float seconds)` subtracts from `remainingSeconds`, uses `Mathf.CeilToInt` clamped from 10 to 1 for `Reverting in {seconds} seconds.`, and calls `RevertDisplayChanges()` at zero. `OnDisable` calls revert before stopping audio. `HandleBack` ignores calls while confirmation is pending; otherwise it loads `MainMenuSceneName`. Keep this local constant because the named `FYP.UA.Presentation` assembly cannot reference the predefined `Assembly-CSharp` assembly that currently contains `UAMainMenuUI`. Slider listeners update `%` labels using `Mathf.RoundToInt(value * 100f)`, write `UASettings`, and update local AudioSources. `Test SFX` increments `TestSfxPlayCount` and calls `sfxSource.PlayOneShot(testSfx)`.
+
+The injected defaults are:
+
+```csharp
+private Action<int, int, FullScreenMode> setResolution =
+    (width, height, mode) => Screen.SetResolution(width, height, mode);
+private Action<string> loadScene = SceneManager.LoadScene;
+```
+
+`ConfigureForTests` replaces both delegates and rejects null. `ApplyToScreen` converts the mode only through `UASettings.ToFullScreenMode`.
+
+- [ ] **Step 4: Make Battle audio read and observe the same settings**
+
+In `UABattleAudioController`, retain the existing clips, two AudioSources, and legacy serialized volume fields so existing Scene YAML remains compatible. Change lifecycle logic to subscribe once on enable, unsubscribe on disable, and apply authoritative settings:
+
+```csharp
+private void OnEnable()
+{
+    EnsureSources();
+    UASettings.BgmVolumeChanged += SetBgmVolume;
+    UASettings.SfxVolumeChanged += SetSfxVolume;
+    SetBgmVolume(UASettings.BgmVolume);
+    SetSfxVolume(UASettings.SfxVolume);
+    StartBattleMusic();
+}
+
+private void OnDisable()
+{
+    UASettings.BgmVolumeChanged -= SetBgmVolume;
+    UASettings.SfxVolumeChanged -= SetSfxVolume;
+    if (bgmSource != null) bgmSource.Stop();
+    if (sfxSource != null) sfxSource.Stop();
+}
+
+private void SetBgmVolume(float value) => bgmSource.volume = value;
+private void SetSfxVolume(float value) => sfxSource.volume = value;
+```
+
+Remove volume assignment from `EnsureSources`; only configure playOnAwake, loop, and spatialBlend there. Update `UABattleAudioTests.ControllerUsesSeparateLoopingBgmAndSfxSources` to set `UASettings.BgmVolume = 0.4f` and `UASettings.SfxVolume = 0.6f` before enabling, then assert those values. Add a live-update test that changes both settings while enabled and asserts both source volumes, disables the controller, changes settings again, and asserts the disabled sources do not receive the change. Reset PlayerPrefs and static events around every audio test.
+
+- [ ] **Step 5: Run PlayMode tests and commit**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: zero failures, including all existing Battle audio tests.
+
+Commit only Task 2 files and generated `.meta`:
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UASettingsUI.cs' 'Assets/Script/Network/Presentation/UASettingsUI.cs.meta' 'Assets/Tests/PlayMode/UASettingsTests.cs' 'Assets/Script/Network/Presentation/UABattleAudioController.cs' 'Assets/Tests/PlayMode/UABattleAudioTests.cs'
+git commit -m "feat: add settings runtime controls"
+```
+
+---
+

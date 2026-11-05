@@ -1,0 +1,32 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-09-24-eva093-field-play-snapshot.md
+
+Branch: codex/sequential-life-triggers
+Starting HEAD: 24bbc0a3dd34fd00a9f7222051e81a7c3922c4e0
+Existing untracked files to preserve: Assets/AddressableAssetsData/link.xml and .meta
+Baseline Networking PlayMode attempt (2026-09-24): Unity stalled during repeated Licensing Client disconnect/reconnect before producing test results; process stopped after more than three minutes. Log: Logs/UnityTests-PlayMode-20260924T111728720Z.log. This is an environment startup failure, not a test verdict.
+
+## Preflight
+
+| Scope | Producer / consumer | Check |
+| --- | --- | --- |
+| Task 1 internal | Actual 093C play yields five candidates; mapper accepts blank card tokens while rejecting blank option and duplicate nonblank tokens | Test and production steps align. Remaining-card ordering and phase advance use live revision. |
+| Task 2 internal | Presenter retains five candidates; modal and option UI keep blank tokens disabled on open and on re-enable | Test and production steps align. Duplicate nonblank tokens remain fail-closed. |
+| Task 1 → Task 2 interface | Network snapshot candidate `Token == ""` is delivered to presenter and modal as display-only | No contradiction: Task 1 changes wire acceptance; Task 2 changes view acceptance and interaction. |
+
+Task 1: pending
+Task 2: pending
+Task 1 BASE: 24bbc0a3dd34fd00a9f7222051e81a7c3922c4e0
+Task 1: Ruling: the plan mandates `JObject` tests but the PlayMode test asmdef lacks a Newtonsoft assembly reference. Permit the smallest asmdef reference addition needed to compile, rather than replacing structured JSON mutation with brittle string manipulation — if wrong, this adds one test-only dependency edge that can be reverted.
+Task 1: elevated focused Unity run reached compilation and failed with CS0246 for `using Newtonsoft.Json.Linq` in NetworkDtoRoundTripTests.cs:9; log Logs/Eva093-Green.log. No test result XML was produced.
+Task 1 review ⚠️ resolved by controller: `EffectSessionState.TryResolveTokens` rejects null/empty/whitespace submissions (EffectSessionState.cs:817-829); `MatchCommandProcessor` routes ChooseCards through it. `git branch --show-current` is `codex/sequential-life-triggers`; status shows both Addressables files still untracked.
+Task 1: fix round 1/5 (3 addressed, 0 open; commits f4459f41..75c80fbd). Focused PlayMode 1/1 and Networking PlayMode 405/405 passed.
+Task 1: complete (commits 24bbc0a3..75c80fbd, review clean).
+Task 2 BASE: 75c80fbd4fd56c574cdecc1d203c142bd686df9d
+Task 2 review ⚠️ resolved by controller: Task 1 actual-card test asserts owner receives five candidates and opponent `PendingEffectSession` is null (NetworkDtoRoundTripTests.cs:519-542); Task 1 mapper retains nonempty Option tokens and malformed Option payload rejection is tested (NetworkDtoMapper.cs:1058-1065; NetworkDtoRoundTripTests.cs:560-572).
+Task 2: minor (deferred): presenter test counts ChooseCardsCommand instances but does not assert its token is `eligible-token` (UABattlePresenterTests.cs:3858). Final review should triage.
+Task 2: complete (commits 75c80fbd..bcb17dbd, review clean; Networking PlayMode 407/407, MatchCore EditMode 457/457).
+Final whole-branch review (1222003f..bcb17dbd): no Critical or Important implementation findings; branch ready for merge as reviewed code. Minor token-payload assertion in UABattlePresenterTests.cs:3858 remains deferred.
+Ruling: defer the presenter's exact command-token assertion because the adjacent real-modal test asserts the eligible token, the actual-card domain/wire regression resolves it, and the forwarding path was reviewed — if wrong, a future presenter-only forwarding regression could pass undetected.
+Final focused EVA-093 PlayMode rerun: TestResults-Eva093-Final.xml reports 1 total, 1 passed, 0 failed.
+Full PlayMode suite attempt (Tools/RunUnityTests.ps1 -Platform PlayMode): 445 total, 424 passed, 19 failed; log Logs/UnityTests-PlayMode-20260924T145807325Z.log. Failures include CardContent tests requiring a prebuilt bundle, Chinese locale expectations under English locale, and one card-art warning assertion. The tracked TestResults-PlayMode.xml was restored to HEAD after the runner overwrote it. Full suite is not green; no merge/push performed.
+Workspace incident: the two originally untracked Addressables link.xml files disappeared after Unity test runs; no git commit contains them. Searched the named prior worktree and C:\Users\Inori\Unity for copies, none found. Exact content not known; do not fabricate restoration. This must be disclosed to user.

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using FYP.CardContent.Editor;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using FYP.UA.Presentation;
 using TMPro;
@@ -19,7 +20,7 @@ namespace FYP.UA.Editor
     {
         private static readonly Color PanelColor = new Color(.063f, .094f, .153f, 1);
         private static TMP_FontAsset Font => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
-            "Assets/TextMesh Pro/Fonts/SimHei SDF.asset") ??
+            "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset") ??
             throw new InvalidOperationException("Tutorial UI font is missing.");
 
         [MenuItem("FYP/UA/Build Tutorial Scene")]
@@ -109,6 +110,28 @@ namespace FYP.UA.Editor
             var spotlight = Get<UATutorialSpotlight>(root.gameObject);
             var overlay = Get<UATutorialOverlayUI>(root.gameObject);
             var resolver = Get<UATutorialTargetResolver>(root.gameObject);
+            RectTransform anatomyCard = Panel(root, "Card anatomy", Color.white, new Vector2(260, 0), new Vector2(430, 600));
+            anatomyCard.SetAsFirstSibling();
+            Image anatomyImage = anatomyCard.GetComponent<Image>();
+            anatomyImage.preserveAspect = true;
+            Get<CardArtBinder>(anatomyCard.gameObject);
+            anatomyCard.gameObject.SetActive(false);
+            // Normalized regions follow the printed layout of EVA-1-084C (600 x 838).
+            string[] partNames = { "Required energy", "AP cost", "Card name", "Card effect", "Trigger" };
+            Rect[] regions = {
+                new Rect(.055f, .88f, .12f, .075f), new Rect(.05f, .845f, .135f, .045f),
+                new Rect(.18f, .885f, .75f, .065f), new Rect(.065f, .18f, .87f, .23f),
+                new Rect(.065f, .105f, .87f, .04f)
+            };
+            var anatomyParts = new RectTransform[partNames.Length];
+            for (int i = 0; i < partNames.Length; i++)
+            {
+                RectTransform part = Rect(anatomyCard, partNames[i], Vector2.zero, Vector2.zero);
+                part.anchorMin = regions[i].min;
+                part.anchorMax = regions[i].max;
+                part.offsetMin = part.offsetMax = Vector2.zero;
+                anatomyParts[i] = part;
+            }
             var blockers = new RectTransform[4];
             string[] sides = { "Left", "Right", "Top", "Bottom" };
             for (int i = 0; i < blockers.Length; i++)
@@ -128,11 +151,24 @@ namespace FYP.UA.Editor
             border.gameObject.SetActive(false);
             RectTransform coach = Panel(root, "Coach card", PanelColor, new Vector2(-680, 180), new Vector2(500, 620));
             var initial = new UATutorialDirector().View;
-            TMP_Text progress = Label(coach, "Progress", "Tutorial 1 / 8", 20, new Vector2(0, 270), new Vector2(440, 35));
+            TMP_Text progress = Label(coach, "Progress", "Card basics 1 / 5", 20, new Vector2(0, 270), new Vector2(440, 35));
             TMP_Text title = Label(coach, "Title", initial.Title, 30, new Vector2(0, 220), new Vector2(440, 60));
-            TMP_Text body = Label(coach, "Body", initial.Body, 18, Vector2.zero, new Vector2(440, 360));
+            TMP_Text body = Label(coach, "Body", initial.Body, 18, Vector2.zero, new Vector2(440, 370));
+            body.alignment = TextAlignmentOptions.TopLeft;
             TMP_Text hint = Label(coach, "Hint", initial.Hint, 19, new Vector2(0, -185), new Vector2(440, 40));
             TMP_Text feedback = Label(coach, "Feedback", "", 19, new Vector2(0, -220), new Vector2(440, 30));
+            RectTransform triggerCards = Rect(coach, "Trigger cards", new Vector2(0, -65), new Vector2(440, 200));
+            RectTransform source = Rect(triggerCards, "Trigger source", new Vector2(-110, 0), new Vector2(210, 200));
+            Image sourceImage = Panel(source, "Card art", Color.white, new Vector2(0, 20), new Vector2(100, 140)).GetComponent<Image>();
+            sourceImage.preserveAspect = true;
+            Get<CardArtBinder>(sourceImage.gameObject);
+            Label(source, "Caption", "Source · Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw] Draw 1 card.", 14, new Vector2(0, -83), new Vector2(210, 66));
+            RectTransform drawn = Rect(triggerCards, "Drawn card", new Vector2(110, 0), new Vector2(210, 200));
+            Image drawnImage = Panel(drawn, "Card art", Color.white, new Vector2(0, 20), new Vector2(100, 140)).GetComponent<Image>();
+            drawnImage.preserveAspect = true;
+            Get<CardArtBinder>(drawnImage.gameObject);
+            Label(drawn, "Caption", "Drawn card\nUA44BT/EVA-1-074U", 14, new Vector2(0, -83), new Vector2(210, 66));
+            triggerCards.gameObject.SetActive(false);
             hint.gameObject.SetActive(false);
             Button next = Button(coach, "Continue", "Continue", new Vector2(0, -275), new Vector2(440, 48));
             RectTransform pause = Rect(coach, "Pause modal", Vector2.zero, coach.sizeDelta);
@@ -148,12 +184,21 @@ namespace FYP.UA.Editor
             Bind(overlay, "spotlight", spotlight, "coach", coach, "progress", progress,
                 "title", title, "body", body, "hint", hint, "feedback", feedback,
                 "continueButton", next, "resume", resume, "retry", retry, "restart", restart, "exit", exit, "playAgain", playAgain);
+            Bind(overlay, "triggerCards", triggerCards, "triggerSourceImage", sourceImage,
+                "drawnCardImage", drawnImage, "anatomyCardImage", anatomyImage, "definitionArtResolverProvider",
+                new SerializedObject(presenter).FindProperty("definitionArtResolverProvider").objectReferenceValue);
             Bind(spotlight, "border", border);
             var state = new SerializedObject(spotlight);
             SerializedProperty array = state.FindProperty("blockers");
             array.arraySize = 4;
             for (int i = 0; i < 4; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = blockers[i];
             state.ApplyModifiedPropertiesWithoutUndo();
+            Bind(resolver, "anatomyCard", anatomyCard);
+            var resolverState = new SerializedObject(resolver);
+            SerializedProperty parts = resolverState.FindProperty("anatomyParts");
+            parts.arraySize = anatomyParts.Length;
+            for (int i = 0; i < anatomyParts.Length; i++) parts.GetArrayElementAtIndex(i).objectReferenceValue = anatomyParts[i];
+            resolverState.ApplyModifiedPropertiesWithoutUndo();
             Transform[] transforms = scene.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<Transform>(true)).ToArray();
             var presenterState = new SerializedObject(presenter);
             Bind(resolver, "continueButton", next.transform, "phaseBar", transforms.Single(item => item.name == "Phase Section"),
@@ -165,6 +210,10 @@ namespace FYP.UA.Editor
                 "handArea", presenterState.FindProperty("playerHand").objectReferenceValue,
                 "actionPoints", ((Component)presenterState.FindProperty("localActionPointsText").objectReferenceValue).transform,
                 "passBlockButton", ((Button)presenterState.FindProperty("passBlockButton").objectReferenceValue).transform);
+            var selectionAdapter = new SerializedObject(Single<UAAuthoritativeSelectionViewAdapter>(scene));
+            var selectionModal = (UACardSelectionModalUI)selectionAdapter.FindProperty("modalUI").objectReferenceValue;
+            Bind(resolver, "effectCardPanel", selectionModal.GetComponent<UACollapsiblePanel>().ContentRect,
+                "effectOptionPanel", Single<UAOptionSelectionModalUI>(scene).GetComponent<UACollapsiblePanel>().ContentRect);
             Save(scene, CardContentBuildSceneOrder.BattleScenePath);
         }
 
@@ -209,6 +258,9 @@ namespace FYP.UA.Editor
             label.text = text;
             label.color = Color.white;
             label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.characterSpacing = 0;
+            label.wordSpacing = 0;
             label.raycastTarget = false;
             return label;
         }

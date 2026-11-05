@@ -28,7 +28,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(property, Is.Not.Null, "The owner must be able to render the initial view after subscribing.");
             Assert.That(property.CanWrite, Is.False);
             var view = (UATutorialViewState)property.GetValue(fixture.Host);
-            Assert.That(view.Title, Is.EqualTo("Win the Battle"));
+            Assert.That(view.Title, Is.EqualTo("Read a Card"));
             Assert.That(view.LessonNumber, Is.EqualTo(1));
             Assert.That(view.ShowContinue, Is.True);
             Assert.That(view.InputBlocked, Is.True);
@@ -54,7 +54,7 @@ namespace FYP.UA.Networking.Tests
                 Assert.That(input.InputEnabled, Is.False);
                 Assert.That(effects.InteractionEnabled, Is.False);
                 host.SetPaused(false);
-                for (int i = 0; i < 6; i++) host.ContinueLesson();
+                for (int i = 0; i < 11; i++) host.ContinueLesson();
                 Assert.That(input.InputEnabled, Is.True);
                 Assert.That(effects.InteractionEnabled, Is.True);
                 input.RequestAdvancePhase();
@@ -206,7 +206,7 @@ namespace FYP.UA.Networking.Tests
             var fixture = new Fixture();
             fixture.Host.SetPaused(true);
             fixture.Host.ContinueLesson();
-            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.BoardOverview));
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.CardAnatomy));
             fixture.Host.SetPaused(false);
             fixture.Begin();
             long revision = fixture.State.Revision;
@@ -251,7 +251,7 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void LocalAutomationAndOpponentCompleteTheRealSessionFlowOneCommandPerTick()
+        public void PlayerTriggerAndOpponentCompleteTheRealSessionFlow()
         {
             var fixture = new Fixture();
             fixture.EndFirstTurn();
@@ -283,11 +283,19 @@ namespace FYP.UA.Networking.Tests
             Assert.That(fixture.State.Revision, Is.EqualTo(revision));
             fixture.Host.SetPaused(false);
             fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            session = fixture.Host.LastSnapshot.PendingEffectSession;
+            fixture.Host.SubmitPlayer(new ChooseCardsCommand(session.Id, new[] { session.Candidates.Single().Token }));
             Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
             Assert.That(fixture.State.PendingEffectSession.RuleId, Is.EqualTo("system.life-trigger.confirm-activation"));
             fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            session = fixture.Host.LastSnapshot.PendingEffectSession;
+            fixture.Host.SubmitPlayer(new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
             Assert.That(fixture.State.Revision, Is.EqualTo(revision + 2));
             Assert.That(fixture.State.Player(0).Hand.Count(card => card.Definition.CardId == UATutorialDeckOrder.Eva074), Is.EqualTo(2));
+            Assert.That(fixture.Director.CurrentStep, Is.EqualTo(UATutorialStep.DrawTriggerResult));
+            fixture.Host.ContinueLesson();
             fixture.RunUntil(() => fixture.State.AttackStep == AttackStep.AwaitingBlockDecision);
             fixture.Host.SubmitPlayer(new BeginBlockSelectionCommand());
             fixture.Host.SubmitPlayer(new DeclareBlockCommand(first));
@@ -361,6 +369,7 @@ namespace FYP.UA.Networking.Tests
                 var fixture = new Fixture(input);
                 fixture.ReachOpponentDirectAttack();
                 input.RequestPassBlock();
+                fixture.ResolvePlayerDrawTrigger();
                 fixture.RunUntil(() => fixture.Director.CurrentStep == UATutorialStep.OpponentBlockAttack &&
                     fixture.State.AttackStep == AttackStep.AwaitingBlockDecision);
                 fixture.Director.NotifyRejected();
@@ -394,6 +403,51 @@ namespace FYP.UA.Networking.Tests
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void DrawTriggerWaitsForBothPlayerConfirmationsAndResultContinue()
+        {
+            var fixture = new Fixture();
+            fixture.ReachOpponentDirectAttack();
+            fixture.Host.SubmitPlayer(new PassBlockCommand());
+            long revision = fixture.State.Revision;
+            var session = fixture.Host.LastSnapshot.PendingEffectSession;
+            Assert.That(session.RuleId, Is.EqualTo("system.life-card.choose"));
+            fixture.Host.Tick(true);
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision), "Host must wait for the player to choose the revealed card.");
+            Assert.That(fixture.Host.CurrentView.Body, Does.Contain("EVA-1-084"));
+            Assert.That(fixture.Host.CurrentView.TriggerSourceDefinitionId, Is.EqualTo(UATutorialDeckOrder.Eva084));
+            Assert.That(fixture.View.InteractionEnabled, Is.True);
+            fixture.Host.SubmitPlayer(new ChooseCardsCommand(session.Id, new[] { "wrong-token" }));
+            fixture.Host.SubmitPlayer(new CancelOptionalChoiceCommand(session.Id));
+            fixture.Host.ContinueLesson();
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision));
+            fixture.Host.SubmitPlayer(new ChooseCardsCommand(session.Id, new[] { session.Candidates.Single().Token }));
+            session = fixture.Host.LastSnapshot.PendingEffectSession;
+            Assert.That(session.RuleId, Is.EqualTo("system.life-trigger.confirm-activation"));
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            fixture.Host.SubmitPlayer(new CancelOptionalChoiceCommand(session.Id));
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 1));
+            fixture.Host.SubmitPlayer(new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
+            fixture.Host.SubmitPlayer(new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 2));
+            Assert.That(fixture.Host.CurrentView.ShowContinue, Is.True);
+            Assert.That(fixture.Host.CurrentView.Body, Does.Contain("EVA-1-074"));
+            Assert.That(fixture.Host.CurrentView.DrawnDefinitionId, Is.EqualTo(UATutorialDeckOrder.Eva074));
+            Assert.That(fixture.State.Player(0).Outside.Any(card => card.Definition.CardId == UATutorialDeckOrder.Eva084), Is.True);
+            Assert.That(fixture.State.Player(0).Hand.Count(card => card.Definition.CardId == UATutorialDeckOrder.Eva074), Is.EqualTo(2));
+            fixture.Host.Tick(true);
+            Assert.That(fixture.State.Revision, Is.EqualTo(revision + 2));
+            fixture.View.AllowsInteraction = false;
+            fixture.Host.ContinueLesson();
+            Assert.That(fixture.Host.CurrentView.LessonNumber, Is.EqualTo(7));
+            fixture.View.AllowsInteraction = true;
+            fixture.Host.ContinueLesson();
+            Assert.That(fixture.Host.CurrentView.LessonNumber, Is.EqualTo(8));
+            fixture.Host.Dispose();
+        }
+
         private sealed class Fixture
         {
             internal readonly MatchState State = CreateStartedState();
@@ -415,7 +469,7 @@ namespace FYP.UA.Networking.Tests
                 Host.ViewChanged += view => LastView = view;
             }
 
-            internal void Begin() { for (int i = 0; i < 6; i++) Host.ContinueLesson(); }
+            internal void Begin() { for (int i = 0; i < 11; i++) Host.ContinueLesson(); }
             internal string Hand(string cardId) => State.Player(0).Hand.First(card => card.Definition.CardId == cardId).TopInstanceId;
             internal void EndFirstTurn() { Begin(); Host.SubmitPlayer(new AdvancePhaseCommand()); PlayFirstEnergyAndEnd(); }
             internal void PlayFirstEnergyAndEnd()
@@ -438,6 +492,14 @@ namespace FYP.UA.Networking.Tests
                 RunUntil(() => State.Player(1).Life.Count == 6 && State.PendingTriggerCheck == null && State.PendingEffectSession == null);
                 Host.SubmitPlayer(new SelectPhaseCommand(UAPhase.End));
                 RunUntil(() => State.AttackStep == AttackStep.AwaitingBlockDecision);
+            }
+            internal void ResolvePlayerDrawTrigger()
+            {
+                EffectSessionSnapshot session = Host.LastSnapshot.PendingEffectSession;
+                Host.SubmitPlayer(new ChooseCardsCommand(session.Id, new[] { session.Candidates.Single().Token }));
+                session = Host.LastSnapshot.PendingEffectSession;
+                Host.SubmitPlayer(new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
+                Host.ContinueLesson();
             }
             internal void RunUntil(Func<bool> done)
             {

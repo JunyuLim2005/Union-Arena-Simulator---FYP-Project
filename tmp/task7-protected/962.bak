@@ -1,0 +1,760 @@
+# Review package: e19ae3e9..d2237cbd
+
+d2237cbd feat: add settings runtime controls
+ .../Presentation/UABattleAudioController.cs        |  12 +-
+ Assets/Script/Network/Presentation/UASettingsUI.cs | 224 ++++++++++++++++
+ .../Network/Presentation/UASettingsUI.cs.meta      |   2 +
+ Assets/Tests/PlayMode/UABattleAudioTests.cs        |  43 +++-
+ Assets/Tests/PlayMode/UASettingsTests.cs           | 283 ++++++++++++++++++++-
+ 5 files changed, 559 insertions(+), 5 deletions(-)
+diff --git a/Assets/Script/Network/Presentation/UABattleAudioController.cs b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+index 283a5b1a..d64142e1 100644
+--- a/Assets/Script/Network/Presentation/UABattleAudioController.cs
++++ b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+@@ -1,10 +1,11 @@
++using FYP.UA.Presentation;
+ using UnityEngine;
+ 
+ [DisallowMultipleComponent]
+ public sealed class UABattleAudioController : MonoBehaviour
+ {
+     [SerializeField] private AudioClip battleMusic;
+     [SerializeField] private AudioClip drawCardSound;
+     [SerializeField] private AudioClip playCardSound;
+     [SerializeField, Range(0f, 1f)] private float bgmVolume = 0.25f;
+     [SerializeField, Range(0f, 1f)] private float sfxVolume = 0.8f;
+@@ -14,31 +15,40 @@ public sealed class UABattleAudioController : MonoBehaviour
+     internal AudioSource BgmSource => bgmSource;
+     internal AudioSource SfxSource => sfxSource;
+     internal int DrawPlayCount { get; private set; }
+     internal int CardPlayCount { get; private set; }
+ 
+     private void Awake() => EnsureSources();
+ 
+     private void OnEnable()
+     {
+         EnsureSources();
++        UASettings.BgmVolumeChanged += SetBgmVolume;
++        UASettings.SfxVolumeChanged += SetSfxVolume;
++        SetBgmVolume(UASettings.BgmVolume);
++        SetSfxVolume(UASettings.SfxVolume);
+         StartBattleMusic();
+     }
+ 
+     private void OnDisable()
+     {
++        UASettings.BgmVolumeChanged -= SetBgmVolume;
++        UASettings.SfxVolumeChanged -= SetSfxVolume;
+         if (bgmSource != null)
+             bgmSource.Stop();
+         if (sfxSource != null)
+             sfxSource.Stop();
+     }
+ 
++    private void SetBgmVolume(float value) => bgmSource.volume = value;
++    private void SetSfxVolume(float value) => sfxSource.volume = value;
++
+     internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
+     {
+         battleMusic = music;
+         drawCardSound = draw;
+         playCardSound = play;
+         EnsureSources();
+     }
+ 
+     internal void PlayCue(UACombatAnimationCue cue)
+     {
+@@ -74,25 +84,23 @@ public sealed class UABattleAudioController : MonoBehaviour
+ 
+     private void EnsureSources()
+     {
+         if (bgmSource == null)
+             bgmSource = gameObject.AddComponent<AudioSource>();
+         if (sfxSource == null)
+             sfxSource = gameObject.AddComponent<AudioSource>();
+         bgmSource.playOnAwake = false;
+         bgmSource.loop = true;
+         bgmSource.spatialBlend = 0f;
+-        bgmSource.volume = bgmVolume;
+         sfxSource.playOnAwake = false;
+         sfxSource.loop = false;
+         sfxSource.spatialBlend = 0f;
+-        sfxSource.volume = sfxVolume;
+     }
+ 
+     private void StartBattleMusic()
+     {
+         if (battleMusic == null || bgmSource.isPlaying &&
+             bgmSource.clip == battleMusic)
+             return;
+         bgmSource.clip = battleMusic;
+         bgmSource.Play();
+     }
+diff --git a/Assets/Script/Network/Presentation/UASettingsUI.cs b/Assets/Script/Network/Presentation/UASettingsUI.cs
+new file mode 100644
+index 00000000..93eac87e
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UASettingsUI.cs
+@@ -0,0 +1,224 @@
++using System;
++using System.Collections.Generic;
++using TMPro;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.UI;
++
++namespace FYP.UA.Presentation
++{
++    public sealed class UASettingsUI : MonoBehaviour
++    {
++        public const string MainMenuSceneName = "UA Main Menu";
++
++        [SerializeField] private Slider bgmSlider;
++        [SerializeField] private TMP_Text bgmValueText;
++        [SerializeField] private Slider sfxSlider;
++        [SerializeField] private TMP_Text sfxValueText;
++        [SerializeField] private Button testSfxButton;
++        [SerializeField] private TMP_Dropdown displayModeDropdown;
++        [SerializeField] private TMP_Dropdown resolutionDropdown;
++        [SerializeField] private Button backButton;
++        [SerializeField] private Button applyButton;
++        [SerializeField] private TMP_Text errorText;
++        [SerializeField] private GameObject confirmationOverlay;
++        [SerializeField] private TMP_Text countdownText;
++        [SerializeField] private Button keepButton;
++        [SerializeField] private Button revertButton;
++        [SerializeField] private AudioClip battleMusic;
++        [SerializeField] private AudioClip testSfx;
++        [SerializeField] private AudioSource bgmSource;
++        [SerializeField] private AudioSource sfxSource;
++
++        private static readonly (int Width, int Height)[] Resolutions =
++        {
++            (1280, 720), (1600, 900), (1920, 1080)
++        };
++
++        private bool awaitingConfirmation;
++        private float remainingSeconds;
++        private UADisplaySettings rollbackDisplay;
++        private UADisplaySettings pendingDisplay;
++        private Action<int, int, FullScreenMode> setResolution =
++            (width, height, mode) => Screen.SetResolution(width, height, mode);
++        private Action<string> loadScene = SceneManager.LoadScene;
++
++        internal bool IsAwaitingDisplayConfirmation => awaitingConfirmation;
++        internal GameObject ConfirmationOverlay => confirmationOverlay;
++        internal TMP_Text ErrorText => errorText;
++        internal int TestSfxPlayCount { get; private set; }
++
++        private UADisplaySettings SelectedDisplay => new UADisplaySettings(
++            displayModeDropdown.value == 0 ? UADisplayMode.Windowed : UADisplayMode.Borderless,
++            Resolutions[resolutionDropdown.value].Width,
++            Resolutions[resolutionDropdown.value].Height);
++
++        private void Awake()
++        {
++            displayModeDropdown.ClearOptions();
++            displayModeDropdown.AddOptions(new List<string> { "Windowed", "Borderless" });
++            resolutionDropdown.ClearOptions();
++            resolutionDropdown.AddOptions(new List<string> { "1280 x 720", "1600 x 900", "1920 x 1080" });
++            bgmSlider.onValueChanged.AddListener(SetBgmVolume);
++            sfxSlider.onValueChanged.AddListener(SetSfxVolume);
++            testSfxButton.onClick.AddListener(PlayTestSfx);
++            displayModeDropdown.onValueChanged.AddListener(_ => RefreshInteractableState());
++            resolutionDropdown.onValueChanged.AddListener(_ => RefreshInteractableState());
++            backButton.onClick.AddListener(HandleBack);
++            applyButton.onClick.AddListener(ApplyDisplaySelection);
++            keepButton.onClick.AddListener(KeepDisplayChanges);
++            revertButton.onClick.AddListener(RevertDisplayChanges);
++        }
++
++        private void OnEnable()
++        {
++            bgmSlider.SetValueWithoutNotify(UASettings.BgmVolume);
++            sfxSlider.SetValueWithoutNotify(UASettings.SfxVolume);
++            bgmValueText.text = $"{Mathf.RoundToInt(bgmSlider.value * 100f)}%";
++            sfxValueText.text = $"{Mathf.RoundToInt(sfxSlider.value * 100f)}%";
++            ResetDisplaySelection();
++            errorText.text = string.Empty;
++            confirmationOverlay.SetActive(false);
++            RefreshInteractableState();
++            bgmSource.playOnAwake = false;
++            bgmSource.loop = true;
++            bgmSource.spatialBlend = 0f;
++            bgmSource.volume = UASettings.BgmVolume;
++            bgmSource.clip = battleMusic;
++            sfxSource.playOnAwake = false;
++            sfxSource.loop = false;
++            sfxSource.spatialBlend = 0f;
++            sfxSource.volume = UASettings.SfxVolume;
++            if (battleMusic != null) bgmSource.Play();
++        }
++
++        private void Update() => AdvanceCountdownForTests(Time.unscaledDeltaTime);
++
++        private void OnDisable()
++        {
++            RevertDisplayChanges();
++            bgmSource.Stop();
++            sfxSource.Stop();
++        }
++
++        internal void ConfigureForTests(Action<int, int, FullScreenMode> applyResolution, Action<string> changeScene)
++        {
++            if (applyResolution == null) throw new ArgumentNullException(nameof(applyResolution));
++            if (changeScene == null) throw new ArgumentNullException(nameof(changeScene));
++            setResolution = applyResolution;
++            loadScene = changeScene;
++        }
++
++        internal void AdvanceCountdownForTests(float seconds)
++        {
++            if (!awaitingConfirmation) return;
++            remainingSeconds -= seconds;
++            if (remainingSeconds <= 0f) RevertDisplayChanges();
++            else UpdateCountdownCopy();
++        }
++
++        private void SetBgmVolume(float value)
++        {
++            UASettings.BgmVolume = value;
++            bgmSource.volume = UASettings.BgmVolume;
++            bgmValueText.text = $"{Mathf.RoundToInt(value * 100f)}%";
++        }
++
++        private void SetSfxVolume(float value)
++        {
++            UASettings.SfxVolume = value;
++            sfxSource.volume = UASettings.SfxVolume;
++            sfxValueText.text = $"{Mathf.RoundToInt(value * 100f)}%";
++        }
++
++        private void PlayTestSfx()
++        {
++            TestSfxPlayCount++;
++            sfxSource.PlayOneShot(testSfx);
++        }
++
++        private void ApplyDisplaySelection()
++        {
++            if (awaitingConfirmation || SelectedDisplay == UASettings.ConfirmedDisplay) return;
++            rollbackDisplay = UASettings.ConfirmedDisplay;
++            pendingDisplay = SelectedDisplay;
++            errorText.text = string.Empty;
++            try
++            {
++                ApplyToScreen(pendingDisplay);
++                awaitingConfirmation = true;
++                remainingSeconds = 10f;
++                confirmationOverlay.SetActive(true);
++                UpdateCountdownCopy();
++                RefreshInteractableState();
++            }
++            catch (Exception)
++            {
++                TryRestore(rollbackDisplay);
++                EndConfirmation(resetSelection: true);
++                errorText.text = "Unable to apply display settings. Previous settings were restored.";
++            }
++        }
++
++        private void KeepDisplayChanges()
++        {
++            if (!awaitingConfirmation) return;
++            UASettings.SaveDisplay(pendingDisplay);
++            EndConfirmation(resetSelection: false);
++        }
++
++        private void RevertDisplayChanges()
++        {
++            if (!awaitingConfirmation) return;
++            TryRestore(rollbackDisplay);
++            EndConfirmation(resetSelection: true);
++        }
++
++        private void ApplyToScreen(UADisplaySettings display) =>
++            setResolution(display.Width, display.Height, UASettings.ToFullScreenMode(display.Mode));
++
++        private void TryRestore(UADisplaySettings display)
++        {
++            try { ApplyToScreen(display); }
++            catch (Exception) { }
++        }
++
++        private void EndConfirmation(bool resetSelection)
++        {
++            awaitingConfirmation = false;
++            remainingSeconds = 0f;
++            confirmationOverlay.SetActive(false);
++            if (resetSelection) ResetDisplaySelection();
++            RefreshInteractableState();
++        }
++
++        private void ResetDisplaySelection()
++        {
++            UADisplaySettings display = UASettings.ConfirmedDisplay;
++            displayModeDropdown.SetValueWithoutNotify((int)display.Mode);
++            resolutionDropdown.SetValueWithoutNotify(Array.FindIndex(Resolutions,
++                resolution => resolution.Width == display.Width && resolution.Height == display.Height));
++        }
++
++        private void RefreshInteractableState()
++        {
++            bgmSlider.interactable = !awaitingConfirmation;
++            sfxSlider.interactable = !awaitingConfirmation;
++            testSfxButton.interactable = !awaitingConfirmation;
++            displayModeDropdown.interactable = !awaitingConfirmation;
++            resolutionDropdown.interactable = !awaitingConfirmation;
++            backButton.interactable = !awaitingConfirmation;
++            applyButton.interactable = !awaitingConfirmation && SelectedDisplay != UASettings.ConfirmedDisplay;
++        }
++
++        private void UpdateCountdownCopy() => countdownText.text =
++            $"Reverting in {Mathf.Clamp(Mathf.CeilToInt(remainingSeconds), 1, 10)} seconds.";
++
++        private void HandleBack()
++        {
++            if (awaitingConfirmation) return;
++            ResetDisplaySelection();
++            loadScene(MainMenuSceneName);
++        }
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/UASettingsUI.cs.meta b/Assets/Script/Network/Presentation/UASettingsUI.cs.meta
+new file mode 100644
+index 00000000..c61679d0
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UASettingsUI.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 5c63947ba5ac424428607d60e34ab83c
+\ No newline at end of file
+diff --git a/Assets/Tests/PlayMode/UABattleAudioTests.cs b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+index 36ae102b..4e62e7c2 100644
+--- a/Assets/Tests/PlayMode/UABattleAudioTests.cs
++++ b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+@@ -1,59 +1,98 @@
+ using System.Collections;
+ using System.Collections.Generic;
+ using System.Linq;
+ using FYP.UA.MatchCore;
++using FYP.UA.Presentation;
+ using NUnit.Framework;
+ using UnityEngine;
+ using UnityEngine.TestTools;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UABattleAudioTests
+     {
++        [SetUp]
++        public void SetUp() => UASettings.ResetForTests();
++
++        [TearDown]
++        public void TearDown() => UASettings.ResetForTests();
++
+         [UnityTest]
+         public IEnumerator ControllerUsesSeparateLoopingBgmAndSfxSources()
+         {
+             var root = new GameObject("battle-audio");
+             root.SetActive(false);
+             AudioClip bgm = AudioClip.Create("bgm", 4410, 1, 44100, false);
+             AudioClip draw = AudioClip.Create("draw", 4410, 1, 44100, false);
+             AudioClip play = AudioClip.Create("play", 4410, 1, 44100, false);
+             try
+             {
+                 var controller = root.AddComponent<UABattleAudioController>();
+                 controller.ConfigureForTests(bgm, draw, play);
+                 Object.DestroyImmediate(controller.BgmSource);
+                 Object.DestroyImmediate(controller.SfxSource);
++                UASettings.BgmVolume = 0.4f;
++                UASettings.SfxVolume = 0.6f;
+                 root.SetActive(true);
+                 yield return null;
+ 
+                 Assert.That(controller.BgmSource, Is.Not.SameAs(controller.SfxSource));
+                 Assert.That(controller.BgmSource.clip, Is.SameAs(bgm));
+                 Assert.That(controller.BgmSource.loop, Is.True);
+                 Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
+                 Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
+-                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
+-                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
++                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.4f));
++                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.6f));
+                 Object.DestroyImmediate(controller.BgmSource);
+                 Object.DestroyImmediate(controller.SfxSource);
+                 controller.enabled = false;
+             }
+             finally
+             {
+                 Object.Destroy(root);
+                 Object.Destroy(bgm);
+                 Object.Destroy(draw);
+                 Object.Destroy(play);
+             }
+         }
+ 
++        [Test]
++        public void SettingsUpdateEnabledSourcesAndUnsubscribeWhenDisabled()
++        {
++            var root = new GameObject("battle-audio-settings");
++            root.SetActive(false);
++            try
++            {
++                var controller = root.AddComponent<UABattleAudioController>();
++                root.SetActive(true);
++                UASettings.BgmVolume = 0.35f;
++                UASettings.SfxVolume = 0.65f;
++                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.35f));
++                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.65f));
++
++                controller.enabled = false;
++                UASettings.BgmVolume = 0.1f;
++                UASettings.SfxVolume = 0.2f;
++                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.35f));
++                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.65f));
++
++                controller.enabled = true;
++                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.1f));
++                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.2f));
++            }
++            finally
++            {
++                Object.DestroyImmediate(root);
++            }
++        }
++
+         [Test]
+         public void DrawAndEntryCuesMapToTheSelectedSounds()
+         {
+             var root = new GameObject("battle-audio");
+             root.SetActive(false);
+             AudioClip bgm = AudioClip.Create("bgm", 32, 1, 8000, false);
+             AudioClip draw = AudioClip.Create("draw", 32, 1, 8000, false);
+             AudioClip play = AudioClip.Create("play", 32, 1, 8000, false);
+             try
+             {
+diff --git a/Assets/Tests/PlayMode/UASettingsTests.cs b/Assets/Tests/PlayMode/UASettingsTests.cs
+index 32d80d10..0dc9b844 100644
+--- a/Assets/Tests/PlayMode/UASettingsTests.cs
++++ b/Assets/Tests/PlayMode/UASettingsTests.cs
+@@ -1,24 +1,38 @@
+ using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.Reflection;
+ using FYP.UA.Presentation;
+ using NUnit.Framework;
++using TMPro;
+ using UnityEngine;
++using UnityEngine.TestTools;
++using UnityEngine.UI;
++using Object = UnityEngine.Object;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UASettingsTests
+     {
++        private SettingsFixture fixture;
++
+         [SetUp]
+         public void SetUp() => UASettings.ResetForTests();
+ 
+         [TearDown]
+-        public void TearDown() => UASettings.ResetForTests();
++        public void TearDown()
++        {
++            fixture?.Dispose();
++            fixture = null;
++            UASettings.ResetForTests();
++        }
+ 
+         [Test]
+         public void DefaultsMatchCurrentProductPolicy()
+         {
+             Assert.That(UASettings.BgmVolume, Is.EqualTo(0.25f));
+             Assert.That(UASettings.SfxVolume, Is.EqualTo(0.80f));
+             Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(
+                 new UADisplaySettings(UADisplayMode.Borderless, 1920, 1080)));
+         }
+ 
+@@ -54,12 +68,279 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(
+                 new UADisplaySettings(UADisplayMode.Borderless, 1920, 1080)));
+         }
+ 
+         [Test]
+         public void UnsupportedDisplayCannotBeSaved()
+         {
+             Assert.Throws<ArgumentOutOfRangeException>(() => UASettings.SaveDisplay(
+                 new UADisplaySettings(UADisplayMode.Windowed, 1366, 768)));
+         }
++
++        [UnityTest]
++        public IEnumerator SlidersInitializePreviewAndPersistImmediately()
++        {
++            UASettings.BgmVolume = 0.4f;
++            UASettings.SfxVolume = 0.6f;
++            var ui = CreateFixture();
++            yield return null;
++
++            Assert.That(ui.BgmSlider.value, Is.EqualTo(0.4f));
++            Assert.That(ui.SfxSlider.value, Is.EqualTo(0.6f));
++            Assert.That(ui.BgmText.text, Is.EqualTo("40%"));
++            Assert.That(ui.SfxText.text, Is.EqualTo("60%"));
++            Assert.That(ui.BgmSource.clip, Is.SameAs(ui.Music));
++            Assert.That(ui.BgmSource.loop, Is.True);
++            Assert.That(ui.BgmSource.isPlaying, Is.True);
++            Assert.That(ui.BgmSource.spatialBlend, Is.Zero);
++            Assert.That(ui.SfxSource.loop, Is.False);
++            Assert.That(ui.SfxSource.spatialBlend, Is.Zero);
++            Assert.That(ui.BgmSource.volume, Is.EqualTo(0.4f));
++            Assert.That(ui.SfxSource.volume, Is.EqualTo(0.6f));
++
++            ui.BgmSlider.value = 0.32f;
++            ui.SfxSlider.value = 0.74f;
++            ui.TestButton.onClick.Invoke();
++
++            Assert.That(UASettings.BgmVolume, Is.EqualTo(0.32f));
++            Assert.That(UASettings.SfxVolume, Is.EqualTo(0.74f));
++            Assert.That(PlayerPrefs.GetFloat(UASettings.BgmVolumeKey), Is.EqualTo(0.32f));
++            Assert.That(PlayerPrefs.GetFloat(UASettings.SfxVolumeKey), Is.EqualTo(0.74f));
++            Assert.That(ui.BgmText.text, Is.EqualTo("32%"));
++            Assert.That(ui.SfxText.text, Is.EqualTo("74%"));
++            Assert.That(ui.BgmSource.volume, Is.EqualTo(0.32f));
++            Assert.That(ui.SfxSource.volume, Is.EqualTo(0.74f));
++            Assert.That(ui.View.TestSfxPlayCount, Is.EqualTo(1));
++            Assert.That(ui.SfxSource.isPlaying, Is.True);
++
++            ui.Root.SetActive(false);
++            Assert.That(ui.BgmSource.isPlaying, Is.False);
++            Assert.That(ui.SfxSource.isPlaying, Is.False);
++        }
++
++        [Test]
++        public void DisplaySelectionControlsApplyDirtyState()
++        {
++            var ui = CreateFixture();
++            Assert.That(ui.Mode.value, Is.EqualTo(1));
++            Assert.That(ui.Resolution.value, Is.EqualTo(2));
++            Assert.That(ui.Apply.interactable, Is.False);
++            ui.Mode.value = 0;
++            Assert.That(ui.Apply.interactable, Is.True);
++            ui.Mode.value = 1;
++            Assert.That(ui.Apply.interactable, Is.False);
++            ui.Resolution.value = 0;
++            Assert.That(ui.Apply.interactable, Is.True);
++            ui.Apply.onClick.Invoke();
++            Assert.That(ui.ScreenCalls, Is.EqualTo(new[] { (1280, 720, FullScreenMode.FullScreenWindow) }));
++        }
++
++        [Test]
++        public void ApplyShowsBlockingConfirmationWithoutSaving()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            Assert.That(ui.ScreenCalls, Is.EqualTo(new[] { (1600, 900, FullScreenMode.Windowed) }));
++            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(UASettings.DefaultDisplay));
++            Assert.That(PlayerPrefs.HasKey(UASettings.DisplayModeKey), Is.False);
++            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.True);
++            Assert.That(ui.View.ConfirmationOverlay.activeSelf, Is.True);
++            Assert.That(ui.OverlayImage.raycastTarget, Is.True);
++            Assert.That(ui.Countdown.text, Is.EqualTo("Reverting in 10 seconds."));
++            Assert.That(ui.Mode.interactable, Is.False);
++            Assert.That(ui.Resolution.interactable, Is.False);
++            Assert.That(ui.Apply.interactable, Is.False);
++            Assert.That(ui.Back.interactable, Is.False);
++            ui.Back.onClick.Invoke();
++            ui.Apply.onClick.Invoke();
++            Assert.That(ui.LoadedScenes, Is.Empty);
++            Assert.That(ui.ScreenCalls.Count, Is.EqualTo(1));
++        }
++
++        [Test]
++        public void KeepPersistsAppliedDisplay()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            ui.Keep.onClick.Invoke();
++            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(new UADisplaySettings(UADisplayMode.Windowed, 1600, 900)));
++            Assert.That(PlayerPrefs.GetInt(UASettings.ResolutionWidthKey), Is.EqualTo(1600));
++            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.False);
++            Assert.That(ui.View.ConfirmationOverlay.activeSelf, Is.False);
++            Assert.That(ui.Apply.interactable, Is.False);
++            Assert.That(ui.Back.interactable, Is.True);
++            Assert.That(ui.Mode.interactable, Is.True);
++            Assert.That(ui.Resolution.interactable, Is.True);
++            ui.Root.SetActive(false);
++            Assert.That(ui.ScreenCalls.Count, Is.EqualTo(1));
++        }
++
++        [Test]
++        public void RevertRestoresPreviousDisplay()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            ui.Revert.onClick.Invoke();
++            AssertRolledBack(ui);
++        }
++
++        [Test]
++        public void TenSecondUnscaledCountdownRestoresPreviousDisplay()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            ui.View.AdvanceCountdownForTests(9f);
++            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.True);
++            Assert.That(ui.Countdown.text, Is.EqualTo("Reverting in 1 seconds."));
++            ui.View.AdvanceCountdownForTests(1f);
++            AssertRolledBack(ui);
++        }
++
++        [Test]
++        public void ApplyExceptionRestoresAndShowsStableEnglishError()
++        {
++            var ui = CreateFixture();
++            ui.View.ConfigureForTests((width, height, mode) =>
++            {
++                ui.ScreenCalls.Add((width, height, mode));
++                if (width == 1600) throw new InvalidOperationException("screen unavailable");
++            }, ui.LoadedScenes.Add);
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            AssertRolledBack(ui);
++            Assert.That(ui.View.ErrorText.text, Is.EqualTo(
++                "Unable to apply display settings. Previous settings were restored."));
++        }
++
++        [Test]
++        public void DisableWhilePendingRestoresPreviousDisplay()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Apply.onClick.Invoke();
++            ui.Root.SetActive(false);
++            AssertRolledBack(ui);
++            ui.Root.SetActive(true);
++            Assert.That(ui.Apply.interactable, Is.False);
++        }
++
++        [Test]
++        public void BackDiscardsUnappliedSelectionAndLoadsMainMenu()
++        {
++            var ui = CreateFixture();
++            ui.SelectWindowed1600();
++            ui.Back.onClick.Invoke();
++            Assert.That(ui.LoadedScenes, Is.EqualTo(new[] { UASettingsUI.MainMenuSceneName }));
++            Assert.That(ui.ScreenCalls, Is.Empty);
++            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(UASettings.DefaultDisplay));
++            ui.Root.SetActive(false);
++            ui.Root.SetActive(true);
++            Assert.That(ui.Mode.value, Is.EqualTo(1));
++            Assert.That(ui.Resolution.value, Is.EqualTo(2));
++            Assert.That(ui.Apply.interactable, Is.False);
++        }
++
++        private SettingsFixture CreateFixture() => fixture = new SettingsFixture();
++
++        private static void AssertRolledBack(SettingsFixture ui)
++        {
++            Assert.That(ui.ScreenCalls, Is.EqualTo(new[]
++            {
++                (1600, 900, FullScreenMode.Windowed),
++                (1920, 1080, FullScreenMode.FullScreenWindow)
++            }));
++            Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(UASettings.DefaultDisplay));
++            Assert.That(ui.View.IsAwaitingDisplayConfirmation, Is.False);
++            Assert.That(ui.View.ConfirmationOverlay.activeSelf, Is.False);
++            Assert.That(ui.Mode.value, Is.EqualTo(1));
++            Assert.That(ui.Resolution.value, Is.EqualTo(2));
++            Assert.That(ui.Apply.interactable, Is.False);
++        }
++
++        private sealed class SettingsFixture : IDisposable
++        {
++            internal readonly GameObject Root = new GameObject("settings-ui", typeof(RectTransform));
++            internal readonly List<(int, int, FullScreenMode)> ScreenCalls = new List<(int, int, FullScreenMode)>();
++            internal readonly List<string> LoadedScenes = new List<string>();
++            internal readonly AudioClip Music = AudioClip.Create("preview-music", 44100, 1, 44100, false);
++            private readonly AudioClip testSfx = AudioClip.Create("preview-sfx", 44100, 1, 44100, false);
++            internal readonly UASettingsUI View;
++            internal readonly Slider BgmSlider, SfxSlider;
++            internal readonly TMP_Text BgmText, SfxText, Countdown;
++            internal readonly TMP_Dropdown Mode, Resolution;
++            internal readonly Button Apply, Back, TestButton, Keep, Revert;
++            internal readonly AudioSource BgmSource, SfxSource;
++            internal readonly Image OverlayImage;
++
++            internal SettingsFixture()
++            {
++                Root.SetActive(false);
++                View = Root.AddComponent<UASettingsUI>();
++                BgmSlider = Bind<Slider>("bgmSlider");
++                SfxSlider = Bind<Slider>("sfxSlider");
++                BgmText = Bind<TextMeshProUGUI>("bgmValueText");
++                SfxText = Bind<TextMeshProUGUI>("sfxValueText");
++                Mode = Bind<TMP_Dropdown>("displayModeDropdown");
++                Resolution = Bind<TMP_Dropdown>("resolutionDropdown");
++                Apply = Bind<Button>("applyButton");
++                Back = Bind<Button>("backButton");
++                TestButton = Bind<Button>("testSfxButton");
++                Keep = Bind<Button>("keepButton");
++                Revert = Bind<Button>("revertButton");
++                Bind<TextMeshProUGUI>("errorText");
++                OverlayImage = Child<Image>("confirmationOverlay");
++                OverlayImage.rectTransform.anchorMin = Vector2.zero;
++                OverlayImage.rectTransform.anchorMax = Vector2.one;
++                OverlayImage.rectTransform.offsetMin = Vector2.zero;
++                OverlayImage.rectTransform.offsetMax = Vector2.zero;
++                Set("confirmationOverlay", OverlayImage.gameObject);
++                Countdown = Bind<TextMeshProUGUI>("countdownText");
++                Countdown.transform.SetParent(OverlayImage.transform, false);
++                Keep.transform.SetParent(OverlayImage.transform, false);
++                Revert.transform.SetParent(OverlayImage.transform, false);
++                BgmSource = Bind<AudioSource>("bgmSource");
++                SfxSource = Bind<AudioSource>("sfxSource");
++                Set("battleMusic", Music);
++                Set("testSfx", testSfx);
++                View.ConfigureForTests((width, height, mode) => ScreenCalls.Add((width, height, mode)), LoadedScenes.Add);
++                Root.SetActive(true);
++            }
++
++            internal void SelectWindowed1600()
++            {
++                Mode.value = 0;
++                Resolution.value = 1;
++            }
++
++            public void Dispose()
++            {
++                Object.DestroyImmediate(Root);
++                Object.DestroyImmediate(Music);
++                Object.DestroyImmediate(testSfx);
++            }
++
++            private T Bind<T>(string field) where T : Component
++            {
++                T component = Child<T>(field);
++                Set(field, component);
++                return component;
++            }
++
++            private T Child<T>(string name) where T : Component
++            {
++                var child = new GameObject(name, typeof(RectTransform));
++                child.SetActive(false);
++                child.transform.SetParent(Root.transform, false);
++                T component = child.AddComponent<T>();
++                child.SetActive(true);
++                return component;
++            }
++
++            private void Set(string name, object value) => typeof(UASettingsUI)
++                .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(View, value);
++        }
+     }
+ }

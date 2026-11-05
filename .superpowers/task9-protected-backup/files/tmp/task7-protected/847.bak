@@ -1,0 +1,1170 @@
+# Review package: 98c22872..5145f6e9
+
+## Commits
+5145f6e9 feat: connect online rooms to shared match flow
+
+## Files changed
+ Assets/Script/Network/Online/UAOnlineSession.cs    | 101 +++++++--
+ .../Network/Online/UgsOnlinePlatformAdapter.cs     |  29 ++-
+ .../Network/Transport/UALanConnectionService.cs    |   2 +-
+ Assets/Script/UAOnlineBootstrapRuntimeOwner.cs     | 224 +++++++++++++++++++
+ .../Script/UAOnlineBootstrapRuntimeOwner.cs.meta   |   2 +
+ Assets/Tests/PlayMode/UAOnlineSessionTests.cs      | 244 ++++++++++++++++++---
+ 6 files changed, 540 insertions(+), 62 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Online/UAOnlineSession.cs b/Assets/Script/Network/Online/UAOnlineSession.cs
+index 0d5ffb07..1037e966 100644
+--- a/Assets/Script/Network/Online/UAOnlineSession.cs
++++ b/Assets/Script/Network/Online/UAOnlineSession.cs
+@@ -16,68 +16,84 @@ namespace FYP.UA.Networking
+         public const string EnvironmentName = "development";
+         public static readonly TimeSpan MembershipTimeout =
+             TimeSpan.FromSeconds(15);
+         public static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(10);
+         public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+ 
+         private readonly IUAOnlinePlatform platform;
+         private readonly UAOnlineCompatibility compatibility;
+         private readonly Func<EvaRedDeckDefinition, IUANetworkBootstrapSession>
+             roomFactory;
++        private readonly Func<bool> reattachClient;
+         private readonly TimeSpan membershipTimeout;
+         private readonly TimeSpan leaveTimeout;
+         private readonly SemaphoreSlim operationGate = new SemaphoreSlim(1, 1);
+         private readonly object leaveLock = new object();
+         private CancellationTokenSource entryCancellation;
+         private Task phaseUpdateTask = Task.CompletedTask;
+         private IUANetworkBootstrapSession roomSession;
+         private IReadOnlyList<UAOnlineRoomInfo> rooms =
+             Array.Empty<UAOnlineRoomInfo>();
+         private IReadOnlyList<string> playerNames = Array.Empty<string>();
+         private Task leaveTask;
++        private Task reconnectTask;
+         private DateTimeOffset lastRefresh = DateTimeOffset.MinValue;
+         private string activeRoomId;
+         private EvaRedDeckDefinition activeDeck;
+         private bool leaveRequested;
+         private bool disposed;
+ 
+         public UAOnlineSession(IUAOnlinePlatform platform,
+             UAOnlineCompatibility compatibility,
+-            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory)
++            Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
++            Func<bool> reattachClient = null)
+             : this(platform, compatibility, roomFactory, MembershipTimeout,
+-                LeaveTimeout) { }
++                LeaveTimeout, reattachClient) { }
+ 
+         internal UAOnlineSession(IUAOnlinePlatform platform,
+             UAOnlineCompatibility compatibility,
+             Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
+-            TimeSpan membershipTimeout, TimeSpan leaveTimeout)
++            TimeSpan membershipTimeout, TimeSpan leaveTimeout,
++            Func<bool> reattachClient = null)
+         {
+             this.platform = platform ?? throw new ArgumentNullException(nameof(platform));
+             this.compatibility = compatibility ??
+                 throw new ArgumentNullException(nameof(compatibility));
+             this.roomFactory = roomFactory ??
+                 throw new ArgumentNullException(nameof(roomFactory));
++            this.reattachClient = reattachClient;
+             this.membershipTimeout = membershipTimeout;
+             this.leaveTimeout = leaveTimeout;
+             platform.ActivePlayerNamesChanged += HandlePlayerNamesChanged;
+         }
+ 
+         public UAOnlineSessionState State { get; private set; }
+         public IReadOnlyList<UAOnlineRoomInfo> Rooms => rooms;
+         public IReadOnlyList<string> PlayerNames => playerNames;
+         public IUANetworkBootstrapSession RoomSession => roomSession;
+         public string DisplayName { get; private set; }
+         public event Action<UAOnlineSessionState> StateChanged;
+         public event Action<IReadOnlyList<UAOnlineRoomInfo>> RoomsChanged;
+         public event Action<IReadOnlyList<string>> PlayerNamesChanged;
+         public event Action<UAOnlineErrorCode, string> ErrorRaised;
+ 
++        public bool TrySetDisplayName(string value)
++        {
++            ThrowIfDisposed();
++            if (State != UAOnlineSessionState.Browsing ||
++                !UAOnlineInput.TryNormalizeName(value, 20,
++                    out string normalized))
++                return false;
++            DisplayName = normalized;
++            return true;
++        }
++
+         public async Task InitializeAsync(string displayName,
+             CancellationToken token = default)
+         {
+             ThrowIfDisposed();
+             if (State != UAOnlineSessionState.Uninitialized)
+                 throw new InvalidOperationException("Already initialized.");
+             if (!UAOnlineInput.TryNormalizeName(displayName, 20,
+                 out string normalized))
+                 throw Fail(UAOnlineErrorCode.InvalidInput);
+             SetState(UAOnlineSessionState.Initializing);
+@@ -127,54 +143,76 @@ namespace FYP.UA.Networking
+ 
+         public Task CreateRoomAsync(string roomName, EvaRedDeckDefinition deck,
+             CancellationToken token = default)
+         {
+             ThrowIfDisposed();
+             if (!UAOnlineInput.TryNormalizeName(roomName, 32,
+                 out string normalized) || deck == null)
+                 throw Fail(UAOnlineErrorCode.InvalidInput);
+             return EnterRoomAsync(UAOnlineSessionState.Creating, deck,
+                 ct => platform.CreateRoomAsync(normalized, DisplayName,
+-                    compatibility, ct), true, token);
++                    compatibility, ct), true, null, token);
+         }
+ 
+         public Task JoinRoomAsync(string roomId, EvaRedDeckDefinition deck,
+             CancellationToken token = default)
+         {
+             ThrowIfDisposed();
+             if (string.IsNullOrWhiteSpace(roomId) || deck == null)
+                 throw Fail(UAOnlineErrorCode.InvalidInput);
++            if (State != UAOnlineSessionState.Browsing)
++                throw new InvalidOperationException("Cannot enter a room now.");
++            roomId = roomId.Trim();
++            UAOnlineRoomInfo selected = rooms.FirstOrDefault(room => room.Id == roomId);
++            if (selected == null || !selected.CanJoin(compatibility))
++                throw Fail(selected == null ? UAOnlineErrorCode.RoomClosed :
++                    JoinError(selected));
+             return EnterRoomAsync(UAOnlineSessionState.Joining, deck,
+-                ct => platform.JoinRoomAsync(roomId.Trim(), DisplayName,
+-                    compatibility, ct), false, token);
++                ct => platform.JoinRoomAsync(roomId, DisplayName,
++                    compatibility, ct), false, roomId, token);
+         }
+ 
+         public Task ReconnectAsync(CancellationToken token = default)
+         {
+             ThrowIfDisposed();
+-            if (State != UAOnlineSessionState.Reconnecting ||
+-                string.IsNullOrEmpty(activeRoomId) || activeDeck == null)
++            if (reconnectTask == null)
+                 throw new InvalidOperationException("No room to reconnect.");
+-            return EnterRoomAsync(UAOnlineSessionState.Reconnecting, activeDeck,
+-                ct => platform.ReconnectAsync(activeRoomId, ct), false, token);
++            return reconnectTask;
+         }
+ 
+         public bool TryBeginReconnect()
+         {
+             ThrowIfDisposed();
+             if (State != UAOnlineSessionState.InRoom || platform.IsHost ||
+-                string.IsNullOrEmpty(activeRoomId))
++                string.IsNullOrEmpty(activeRoomId) || activeDeck == null ||
++                roomSession == null)
+                 return false;
+             SetState(UAOnlineSessionState.Reconnecting);
++            reconnectTask = ReconnectSafelyAsync(activeRoomId, activeDeck);
+             return true;
+         }
+ 
++        private async Task ReconnectSafelyAsync(string roomId,
++            EvaRedDeckDefinition deck)
++        {
++            try
++            {
++                await EnterRoomAsync(UAOnlineSessionState.Reconnecting, deck,
++                    ct => platform.ReconnectAsync(roomId, ct), false, roomId,
++                    CancellationToken.None);
++            }
++            catch (Exception)
++            {
++                // EnterRoomAsync has already reported the stable error and cleaned up.
++            }
++        }
++
+         public Task LeaveAsync(CancellationToken token = default)
+         {
+             ThrowIfDisposed();
+             lock (leaveLock)
+             {
+                 if (leaveTask != null && !leaveTask.IsCompleted)
+                     return leaveTask;
+                 if (State == UAOnlineSessionState.Uninitialized ||
+                     (State == UAOnlineSessionState.Browsing &&
+                         !platform.HasActiveSession))
+@@ -236,64 +274,85 @@ namespace FYP.UA.Networking
+                     deadline.IsCancellationRequested &&
+                     !token.IsCancellationRequested)
+                     throw Fail(UAOnlineErrorCode.Timeout, error);
+                 throw Translate(error, UAOnlineErrorCode.ServiceUnavailable, token);
+             }
+         }
+ 
+         private async Task EnterRoomAsync(UAOnlineSessionState entering,
+             EvaRedDeckDefinition deck,
+             Func<CancellationToken, Task<UAOnlineMembership>> acquire,
+-            bool host, CancellationToken token)
++            bool host, string expectedRoomId, CancellationToken token)
+         {
+             if (!operationGate.Wait(0))
+                 throw new InvalidOperationException("Membership operation in progress.");
+             try
+             {
+                 if (State != UAOnlineSessionState.Browsing &&
+                     !(entering == UAOnlineSessionState.Reconnecting &&
+                         State == UAOnlineSessionState.Reconnecting))
+                     throw new InvalidOperationException("Cannot enter a room now.");
+                 SetState(entering);
+-                if (entering == UAOnlineSessionState.Reconnecting)
+-                    ReleaseRoomSession();
+                 var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+                 lock (leaveLock)
+                 {
+                     entryCancellation = cancellation;
+                     if (leaveRequested)
+                         cancellation.Cancel();
+                 }
+                 try
+                 {
+                     UAOnlineMembership membership = await WithTimeoutAsync(
+                         acquire, membershipTimeout, cancellation.Token);
+                     ThrowIfDisposed();
+                     if (leaveRequested)
+                         throw new OperationCanceledException(
+                             "Leave requested during room entry.");
+                     if (membership?.Room == null)
+                         throw new UAOnlineException(
+                             UAOnlineErrorCode.ConnectionFailed, string.Empty);
++                    if (!host && (membership.IsHost ||
++                        membership.Room.Id != expectedRoomId))
++                        throw new UAOnlineException(entering ==
++                            UAOnlineSessionState.Reconnecting ?
++                            UAOnlineErrorCode.HostLeft :
++                            UAOnlineErrorCode.RoomClosed, string.Empty);
++                    if (!host && (membership.Room.Compatibility == null ||
++                        !membership.Room.Compatibility.IsCompatibleWith(
++                            compatibility)))
++                        throw new UAOnlineException(
++                            UAOnlineErrorCode.IncompatibleVersion,
++                            string.Empty);
+                     if (entering == UAOnlineSessionState.Joining &&
+-                        !membership.Room.CanJoin(compatibility))
+-                        throw new UAOnlineException(JoinError(membership.Room),
++                        (membership.Room.Status == UAOnlineRoomStatus.Closing ||
++                         membership.Room.Status == UAOnlineRoomStatus.InMatch))
++                        throw new UAOnlineException(UAOnlineErrorCode.RoomClosed,
++                            string.Empty);
++                    if (entering == UAOnlineSessionState.Reconnecting &&
++                        membership.Room.Status == UAOnlineRoomStatus.Closing)
++                        throw new UAOnlineException(UAOnlineErrorCode.HostLeft,
+                             string.Empty);
+-                    roomSession = roomFactory(deck) ?? throw new InvalidOperationException(
+-                        "Room factory returned null.");
+-                    bool attached = host ? roomSession.AttachHost() :
+-                        roomSession.AttachClient();
++                    bool reusedRoom = entering ==
++                        UAOnlineSessionState.Reconnecting;
++                    if (!reusedRoom)
++                        roomSession = roomFactory(deck) ??
++                            throw new InvalidOperationException(
++                                "Room factory returned null.");
++                    bool attached = reusedRoom && reattachClient != null &&
++                        !reattachClient() ? false : host
++                            ? roomSession.AttachHost() : roomSession.AttachClient();
+                     if (!attached)
+                         throw new UAOnlineException(host ?
+                             UAOnlineErrorCode.RelayFailed :
+                             UAOnlineErrorCode.ConnectionFailed, string.Empty);
+-                    roomSession.PhaseChanged += HandleRoomPhaseChanged;
++                    if (!reusedRoom)
++                        roomSession.PhaseChanged += HandleRoomPhaseChanged;
+                     activeRoomId = membership.Room.Id;
+                     activeDeck = deck;
+                     SetState(UAOnlineSessionState.InRoom);
+                     if (host)
+                         HandleRoomPhaseChanged(roomSession.Phase);
+                 }
+                 catch (Exception error)
+                 {
+                     try { await CleanupWithTimeoutAsync(); }
+                     catch (Exception cleanupError)
+diff --git a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+index 413aef13..b6de94d5 100644
+--- a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
++++ b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+@@ -165,22 +165,26 @@ namespace FYP.UA.Networking
+                 UAOnlineCompatibility compatibility = activeCompatibility;
+                 DateTimeOffset created = activeCreated;
+                 SetActiveSession(session, compatibility, created);
+                 return new UAOnlineMembership(
+                     RoomInfo(session, compatibility, activeCreated),
+                     session.IsHost);
+             }
+             catch (Exception error) when (!(error is OperationCanceledException &&
+                 token.IsCancellationRequested))
+             {
+-                throw Translate("reconnect", error,
++                UAOnlineException translated = Translate("reconnect", error,
+                     UAOnlineErrorCode.ConnectionFailed);
++                throw translated.Code == UAOnlineErrorCode.RoomClosed
++                    ? new UAOnlineException(UAOnlineErrorCode.HostLeft,
++                        "房主已断线，对局已结束", translated)
++                    : translated;
+             }
+         }
+ 
+         public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+             bool isLocked, CancellationToken token)
+         {
+             token.ThrowIfCancellationRequested();
+             ISession session = activeSession;
+             if (session == null || !session.IsHost)
+                 throw new UAOnlineException(UAOnlineErrorCode.RoomClosed,
+@@ -213,32 +217,49 @@ namespace FYP.UA.Networking
+                 Unsubscribe(session);
+                 activeSessionSubscribed = false;
+             }
+ 
+             try
+             {
+                 if (session.IsHost)
+                     await session.AsHost().DeleteAsync();
+                 else
+                     await session.LeaveAsync();
+-                activeSession = null;
+-                activeCompatibility = null;
+-                activeCreated = default;
++                ClearActiveSession();
++            }
++            catch (SessionException error) when (
++                error.Error == SessionError.SessionNotFound ||
++                error.Error == SessionError.SessionDeleted ||
++                error.Error == SessionError.NotInLobby)
++            {
++                ClearActiveSession();
++            }
++            catch (RequestFailedException error) when (
++                error.ErrorCode == CommonErrorCodes.NotFound)
++            {
++                ClearActiveSession();
+             }
+             catch (Exception error) when (!(error is OperationCanceledException &&
+                 token.IsCancellationRequested))
+             {
+                 throw Translate("leave", error,
+                     UAOnlineErrorCode.ServiceUnavailable);
+             }
+         }
+ 
++        private void ClearActiveSession()
++        {
++            activeSession = null;
++            activeCompatibility = null;
++            activeCreated = default;
++        }
++
+         private void SetActiveSession(ISession session,
+             UAOnlineCompatibility compatibility,
+             DateTimeOffset created = default)
+         {
+             if (activeSession != null && activeSessionSubscribed)
+                 Unsubscribe(activeSession);
+             activeSession = session;
+             activeCompatibility = compatibility;
+             activeCreated = created == default ? DateTimeOffset.UtcNow : created;
+             session.PlayerJoined += OnPlayerChanged;
+diff --git a/Assets/Script/Network/Transport/UALanConnectionService.cs b/Assets/Script/Network/Transport/UALanConnectionService.cs
+index 9a21c29c..56d7b915 100644
+--- a/Assets/Script/Network/Transport/UALanConnectionService.cs
++++ b/Assets/Script/Network/Transport/UALanConnectionService.cs
+@@ -252,21 +252,21 @@ namespace FYP.UA.Networking
+             foreach (ulong id in networkManager.ConnectedClientsIds)
+                 OnClientConnected(id);
+             return true;
+         }
+ 
+         public bool AttachClient()
+         {
+             if (disposed || networkManager == null || !networkManager.IsClient)
+                 return false;
+             if (hooked && role == ConnectionRole.Client)
+-                return true;
++                Unhook();
+             role = ConnectionRole.Client;
+             ownsNetworkLifecycle = false;
+             if (!Hook())
+             {
+                 role = ConnectionRole.None;
+                 return false;
+             }
+             if (networkManager.IsConnectedClient)
+                 OnClientConnected(NetworkManager.ServerClientId);
+             return true;
+diff --git a/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs
+new file mode 100644
+index 00000000..a1ff0498
+--- /dev/null
++++ b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs
+@@ -0,0 +1,224 @@
++using System;
++using System.Collections.Generic;
++using System.Threading.Tasks;
++using FYP.CardContent;
++using FYP.UA.MatchCore;
++using FYP.UA.Network.Adapters;
++using FYP.UA.Networking;
++using FYP.UA.Presentation;
++using Unity.Netcode;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++[DefaultExecutionOrder(100)]
++public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
++{
++    private const string RestrictionVersion = "ua-restrictions-jp-v1";
++    private const string BuiltinContentVersion = "builtin-ua-cards-v1";
++
++    [SerializeField] private NetworkManager networkManager;
++    [SerializeField] private TextAsset restrictionSnapshot;
++    [SerializeField] private UACardDatabase cardDatabase;
++
++    private static UAOnlineBootstrapRuntimeOwner instance;
++    private static string generatedDisplayName;
++    private UAOnlineSession onlineSession;
++    private UALanConnectionService connectionService;
++    private UANetworkBattleBinding battleBinding;
++    private CardUsageRestrictionPolicy restrictions;
++    private EvaRedDeckDefinition selectedDeck;
++    private bool returningToMenu;
++    private Action<string> loadScene = name => SceneManager.LoadScene(name);
++
++    public UAOnlineSession Session => onlineSession;
++    public EvaRedDeckDefinition SelectedDeck => selectedDeck;
++    public IReadOnlyList<string> AvailableDeckNames =>
++        UADeckFileStore.GetAllDeckNames();
++    public event Action<string> StatusChanged;
++
++    private void Awake()
++    {
++        if (instance != null && instance != this)
++        {
++            Destroy(gameObject);
++            return;
++        }
++        instance = this;
++        DontDestroyOnLoad(gameObject);
++    }
++
++    private async void Start()
++    {
++        if (instance != this || onlineSession != null)
++            return;
++        try
++        {
++            if (networkManager == null || restrictionSnapshot == null ||
++                cardDatabase == null)
++                throw new InvalidOperationException(
++                    "Online bootstrap scene references are incomplete.");
++            restrictions = EvaRedDeckLoader.LoadRestrictions(
++                restrictionSnapshot);
++            string contentVersion = new ActiveContentStore().Load()
++                ?.ContentVersion ?? BuiltinContentVersion;
++            var compatibility = new UAOnlineCompatibility(
++                Application.version, UANetworkRoomSession.RoomProtocolVersion,
++                RestrictionVersion, contentVersion);
++            onlineSession = new UAOnlineSession(
++                new UgsOnlinePlatformAdapter(), compatibility,
++                CreateRoomSession,
++                () => connectionService != null &&
++                    connectionService.AttachClient());
++            onlineSession.ErrorRaised += HandleOnlineError;
++            SceneManager.sceneLoaded += HandleSceneLoaded;
++            generatedDisplayName ??= "玩家-" +
++                UnityEngine.Random.Range(1000, 10000);
++            await onlineSession.InitializeAsync(generatedDisplayName);
++        }
++        catch (Exception error)
++        {
++            Debug.LogError("UA online bootstrap failed: " + error);
++            StatusChanged?.Invoke("无法初始化线上服务");
++        }
++    }
++
++    public bool TrySetDisplayName(string name) =>
++        onlineSession != null && onlineSession.TrySetDisplayName(name);
++
++    public DeckSelectionResult SelectDeck(string deckName)
++    {
++        if (onlineSession?.State != UAOnlineSessionState.Browsing)
++            return DeckSelectionResult.Invalid("请先返回房间列表");
++        if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
++            out _))
++            return DeckSelectionResult.Invalid("无法读取牌组");
++        try
++        {
++            if (!EvaRedDeckLoader.TryLoad(data.CardIds, cardDatabase,
++                    restrictions, out EvaRedDeckDefinition deck,
++                    out DeckValidationResult validation))
++                return DeckSelectionResult.Invalid(
++                    ValidationStatus(validation));
++            selectedDeck = deck;
++            return DeckSelectionResult.Valid(
++                $"牌组有效 — {deck.CardIds.Count} 张卡", deckName);
++        }
++        catch (Exception error)
++        {
++            Debug.LogWarning("Saved deck validation failed: " + error);
++            return DeckSelectionResult.Invalid("无法验证牌组");
++        }
++    }
++
++    public async Task ReturnToMainMenuAsync()
++    {
++        if (returningToMenu)
++            return;
++        returningToMenu = true;
++        try
++        {
++            if (onlineSession != null)
++                await onlineSession.LeaveAsync();
++        }
++        catch
++        {
++            returningToMenu = false;
++            throw;
++        }
++        SceneManager.sceneLoaded -= HandleSceneLoaded;
++        battleBinding?.Dispose();
++        battleBinding = null;
++        if (onlineSession != null)
++        {
++            onlineSession.ErrorRaised -= HandleOnlineError;
++            onlineSession.Dispose();
++            onlineSession = null;
++        }
++        connectionService = null;
++        if (instance == this)
++            instance = null;
++        Destroy(gameObject);
++        loadScene("UA Main Menu");
++    }
++
++    private IUANetworkBootstrapSession CreateRoomSession(
++        EvaRedDeckDefinition deck)
++    {
++        connectionService = new UALanConnectionService(networkManager);
++        connectionService.SetExternalReconnectHandler(() =>
++            onlineSession != null && onlineSession.TryBeginReconnect());
++        return new UANetworkRoomSession(connectionService, deck,
++            ValidateRemoteDeck);
++    }
++
++    private EvaRedDeckDefinition ValidateRemoteDeck(
++        IReadOnlyList<string> cardIds) =>
++        EvaRedDeckLoader.TryLoad(cardIds, cardDatabase, restrictions,
++            out EvaRedDeckDefinition deck, out _) ? deck : null;
++
++    private static string ValidationStatus(DeckValidationResult validation)
++    {
++        if (validation?.RestrictionViolations.Count > 0)
++        {
++            var violation = validation.RestrictionViolations[0];
++            return $"牌组无效 — {violation.CardNumber} 最多可放 " +
++                $"{violation.MaxCopies} 张";
++        }
++        return "牌组不符合规则";
++    }
++
++    private void HandleOnlineError(UAOnlineErrorCode _, string message) =>
++        StatusChanged?.Invoke(message);
++
++    private void Update()
++    {
++        if (onlineSession?.RoomSession is UANetworkRoomSession room)
++            room.Tick();
++    }
++
++    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
++    {
++        if (scene.name != UANetworkRoomSession.BattleSceneName ||
++            onlineSession?.RoomSession is not UANetworkRoomSession room ||
++            room.Coordinator == null || !room.LocalPlayer.HasValue)
++            return;
++        battleBinding?.Dispose();
++        UABattlePresenter presenter = UnityEngine.Object
++            .FindFirstObjectByType<UABattlePresenter>();
++        UAInputCommandAdapter adapter = UnityEngine.Object
++            .FindFirstObjectByType<UAInputCommandAdapter>();
++        UAEffectSessionPresenter effect = UnityEngine.Object
++            .FindFirstObjectByType<UAEffectSessionPresenter>();
++        UAInMemoryMatchHost inMemory = UnityEngine.Object
++            .FindFirstObjectByType<UAInMemoryMatchHost>();
++        if (presenter == null || adapter == null || effect == null)
++        {
++            StatusChanged?.Invoke("战斗场景网络组件不完整，对局已结束");
++            return;
++        }
++        battleBinding = new UANetworkBattleBinding(room.Coordinator,
++            room.LocalPlayer.Value, presenter, adapter, effect, inMemory,
++            message => StatusChanged?.Invoke(message));
++        room.Coordinator.PublishCurrentSnapshots();
++    }
++
++    private async void OnDestroy()
++    {
++        if (instance != this)
++            return;
++        SceneManager.sceneLoaded -= HandleSceneLoaded;
++        try
++        {
++            if (onlineSession != null)
++                await onlineSession.LeaveAsync();
++        }
++        catch (Exception error)
++        {
++            Debug.LogError("UA online leave failed on destroy: " + error);
++            return;
++        }
++        battleBinding?.Dispose();
++        onlineSession?.Dispose();
++        instance = null;
++    }
++}
+diff --git a/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs.meta b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs.meta
+new file mode 100644
+index 00000000..f7d1c40d
+--- /dev/null
++++ b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 2b3fc134fe3913944aa9354e640361b7
+\ No newline at end of file
+diff --git a/Assets/Tests/PlayMode/UAOnlineSessionTests.cs b/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
+index 384045d3..6f5380de 100644
+--- a/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
++++ b/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
+@@ -1,18 +1,19 @@
+ using System;
+ using System.Collections;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using FYP.UA.MatchCore;
+ using NUnit.Framework;
++using UnityEngine;
+ using UnityEngine.TestTools;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UAOnlineSessionTests
+     {
+         private static readonly UAOnlineCompatibility Compatibility =
+             new UAOnlineCompatibility("1", 1, "rules", "cards");
+ 
+         [Test]
+@@ -73,54 +74,97 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         [Test]
+         public async Task JoinRevalidatesAndCleansPartialMembershipOnAttachFailure()
+         {
+             var platform = new FakeOnlinePlatform();
+             platform.Rooms.Add(Room("room"));
+             var room = new FakeBootstrapSession { AttachClientResult = false };
+             using var online = Create(platform, _ => room);
+             await online.InitializeAsync("Client");
++            await online.RefreshRoomsAsync();
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.JoinRoomAsync("room", ValidDeck()));
+             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+             Assert.That(error.Message, Is.EqualTo("无法连接房主"));
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(room.Disposed, Is.True);
+             Assert.That(online.RoomSession, Is.Null);
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+         }
+ 
+         [TestCase(UAOnlineRoomStatus.Closing, 1, "1", UAOnlineErrorCode.RoomClosed)]
+-        [TestCase(UAOnlineRoomStatus.WaitingForPlayer, 2, "1", UAOnlineErrorCode.RoomFull)]
+         [TestCase(UAOnlineRoomStatus.WaitingForPlayer, 1, "2", UAOnlineErrorCode.IncompatibleVersion)]
+         public async Task JoinRevalidatesMembershipBeforeAttach(
+             UAOnlineRoomStatus status, int players, string build,
+             UAOnlineErrorCode expected)
+         {
+             var platform = new FakeOnlinePlatform
+             {
+                 JoinResult = new UAOnlineMembership(Room("room", players,
+                     status: status, compatibility: new UAOnlineCompatibility(
+                         build, 1, "rules", "cards")), false)
+             };
++            platform.Rooms.Add(Room("room"));
+             var room = new FakeBootstrapSession();
+             using var online = Create(platform, _ => room);
+             await online.InitializeAsync("Client");
++            await online.RefreshRoomsAsync();
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.JoinRoomAsync("room", ValidDeck()));
+             Assert.That(error.Code, Is.EqualTo(expected));
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(room.AttachClientCalls, Is.Zero);
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+         }
+ 
++        [UnityTest]
++        public IEnumerator JoiningSecondSeatAcceptsTwoOfTwoMembership()
++        {
++            return Run(async () =>
++            {
++                var platform = new FakeOnlinePlatform
++                {
++                    JoinResult = new UAOnlineMembership(Room("room", 2), false)
++                };
++                platform.Rooms.Add(Room("room"));
++                var bridge = new FakeBootstrapSession();
++                using var online = Create(platform, _ => bridge);
++                await online.InitializeAsync("Client");
++                await online.RefreshRoomsAsync();
++                await online.JoinRoomAsync("room", ValidDeck());
++                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
++                Assert.That(bridge.AttachClientCalls, Is.EqualTo(1));
++                Assert.That(platform.LeaveCalls, Is.Zero);
++            });
++        }
++
++        [UnityTest]
++        public IEnumerator JoinRequiresJoinableListedRoomBeforeSdkCall()
++        {
++            return Run(async () =>
++            {
++                var platform = new FakeOnlinePlatform();
++                platform.Rooms.Add(Room("room"));
++                using var online = Create(platform);
++                await online.InitializeAsync("Client");
++                UAOnlineException error = null;
++                try { await online.JoinRoomAsync("room", ValidDeck()); }
++                catch (UAOnlineException caught) { error = caught; }
++                Assert.That(error?.Code, Is.EqualTo(UAOnlineErrorCode.RoomClosed));
++                Assert.That(platform.JoinCalls, Is.Zero);
++                await online.RefreshRoomsAsync();
++                await online.JoinRoomAsync("room", ValidDeck());
++                Assert.That(platform.JoinCalls, Is.EqualTo(1));
++            });
++        }
++
+         [UnityTest]
+         public IEnumerator MembershipOperationsSerializeAndLeaveIsIdempotent()
+         {
+             return Run(async () =>
+             {
+             var platform = new FakeOnlinePlatform { PauseCreate = true };
+             using var online = Create(platform);
+             await online.InitializeAsync("Host");
+             Task create = online.CreateRoomAsync("Room", ValidDeck());
+             Assert.ThrowsAsync<InvalidOperationException>(() =>
+@@ -216,25 +260,27 @@ namespace FYP.UA.Networking.Tests
+                 await online.LeaveAsync();
+                 Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+             });
+         }
+ 
+         [Test]
+         public async Task EntryErrorSurvivesCleanupFailureAndLeavesRetryableState()
+         {
+             var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
++            platform.Rooms.Add(Room("room"));
+             var room = new FakeBootstrapSession { AttachClientResult = false };
+             using var online = Create(platform, _ => room);
+             var errors = new List<UAOnlineErrorCode>();
+             online.ErrorRaised += (code, _) => errors.Add(code);
+             await online.InitializeAsync("Client");
++            await online.RefreshRoomsAsync();
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.JoinRoomAsync("room", ValidDeck()));
+             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+             Assert.That(platform.HasActiveSession, Is.True);
+             Assert.That(errors, Is.EqualTo(new[]
+             {
+                 UAOnlineErrorCode.ServiceUnavailable,
+                 UAOnlineErrorCode.ConnectionFailed
+             }));
+@@ -244,30 +290,32 @@ namespace FYP.UA.Networking.Tests
+ 
+         [UnityTest]
+         public IEnumerator ThrowingErrorObserverPreservesEntryFailureCleanupState()
+         {
+             return Run(async () =>
+             {
+                 var platform = new FakeOnlinePlatform
+                 {
+                     FailLeaveAttempts = 1, PauseLeave = true
+                 };
++                platform.Rooms.Add(Room("room"));
+                 var room = new FakeBootstrapSession
+                 {
+                     AttachClientResult = false
+                 };
+                 using var online = Create(platform, _ => room);
+                 var observed = new List<UAOnlineErrorCode>();
+                 online.ErrorRaised += (_, __) =>
+                     throw new InvalidOperationException("Observer failed.");
+                 online.ErrorRaised += (code, _) => observed.Add(code);
+                 await online.InitializeAsync("Client");
++                await online.RefreshRoomsAsync();
+ 
+                 Task join = online.JoinRoomAsync("room", ValidDeck());
+                 Assert.That(join.IsCompleted, Is.False);
+                 platform.ReleaseLeave();
+                 UAOnlineException error = null;
+                 try { await join; }
+                 catch (UAOnlineException caught) { error = caught; }
+                 Assert.That(error?.Code,
+                     Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+                 Assert.That(error?.Message, Is.EqualTo("无法连接房主"));
+@@ -457,23 +505,25 @@ namespace FYP.UA.Networking.Tests
+                     (UAOnlineRoomStatus.ValidatingDecks, true),
+                     (UAOnlineRoomStatus.WaitingForReady, true),
+                     (UAOnlineRoomStatus.InMatch, true)
+                 }));
+                 await host.LeaveAsync();
+                 hostRoom.RaisePhase(UARoomPhase.InMatch);
+                 Assert.That(hostPlatform.Updates.Count, Is.EqualTo(4));
+             }
+ 
+             var clientPlatform = new FakeOnlinePlatform();
++            clientPlatform.Rooms.Add(Room("room"));
+             var clientRoom = new FakeBootstrapSession();
+             using var client = Create(clientPlatform, _ => clientRoom);
+             await client.InitializeAsync("Client");
++            await client.RefreshRoomsAsync();
+             await client.JoinRoomAsync("room", ValidDeck());
+             clientRoom.RaisePhase(UARoomPhase.InMatch);
+             Assert.That(clientPlatform.Updates, Is.Empty);
+         }
+ 
+         [Test]
+         public async Task PlayerNamesAreCopiedAndClearedOnLeave()
+         {
+             var platform = new FakeOnlinePlatform();
+             using var online = Create(platform);
+@@ -484,57 +534,167 @@ namespace FYP.UA.Networking.Tests
+             source[0] = "Changed";
+             Assert.That(online.PlayerNames, Is.EqualTo(new[] { "Host", "Client" }));
+             Assert.Throws<NotSupportedException>(() =>
+                 ((IList<string>)online.PlayerNames)[0] = "Changed");
+             await online.LeaveAsync();
+             Assert.That(online.PlayerNames, Is.Empty);
+             platform.RaiseNames(new[] { "Late" });
+             Assert.That(online.PlayerNames, Is.Empty);
+         }
+ 
+-        [Test]
+-        public async Task ReconnectUsesStoredRoomAndAttachesClient()
++        [UnityTest]
++        public IEnumerator ReconnectUsesStoredRoomAndSameBridge()
+         {
+-            var platform = new FakeOnlinePlatform();
+-            var rooms = new List<FakeBootstrapSession>();
+-            using var online = Create(platform, _ =>
++            return Run(async () =>
+             {
+-                var room = new FakeBootstrapSession();
+-                rooms.Add(room);
+-                return room;
++                var platform = new FakeOnlinePlatform { PauseReconnect = true };
++                platform.Rooms.Add(Room("room"));
++                var bridge = new FakeBootstrapSession();
++                int ngoReattachCalls = 0;
++                using var online = Create(platform, _ => bridge,
++                    reattach: () =>
++                    {
++                        Assert.That(platform.ReconnectedId, Is.EqualTo("room"));
++                        ngoReattachCalls++;
++                        return true;
++                    });
++                await online.InitializeAsync("Client");
++                await online.RefreshRoomsAsync();
++                await online.JoinRoomAsync("room", ValidDeck());
++                Assert.That(online.TryBeginReconnect(), Is.True);
++                Assert.That(online.TryBeginReconnect(), Is.False);
++                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Reconnecting));
++                platform.ReleaseReconnect();
++                await online.ReconnectAsync();
++                Assert.That(platform.ReconnectedId, Is.EqualTo("room"));
++                Assert.That(bridge.Disposed, Is.False);
++                Assert.That(ngoReattachCalls, Is.EqualTo(1));
++                Assert.That(bridge.AttachClientCalls, Is.EqualTo(2));
++                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+             });
+-            await online.InitializeAsync("Client");
+-            await online.JoinRoomAsync("room", ValidDeck());
+-            Assert.That(online.TryBeginReconnect(), Is.True);
+-            Assert.That(online.TryBeginReconnect(), Is.False);
+-            await online.ReconnectAsync();
+-            Assert.That(platform.ReconnectedId, Is.EqualTo("room"));
+-            Assert.That(rooms[0].Disposed, Is.True);
+-            Assert.That(rooms[1].AttachClientCalls, Is.EqualTo(1));
+-            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+         }
+ 
+-        [Test]
+-        public async Task ReconnectAcceptsAnExistingLockedMatch()
++        [UnityTest]
++        public IEnumerator ReconnectAcceptsAnExistingLockedMatch()
+         {
+-            var platform = new FakeOnlinePlatform
++            return Run(async () =>
+             {
+-                ReconnectResult = new UAOnlineMembership(Room("room", 2,
+-                    status: UAOnlineRoomStatus.InMatch), false)
+-            };
+-            using var online = Create(platform);
+-            await online.InitializeAsync("Client");
+-            await online.JoinRoomAsync("room", ValidDeck());
+-            Assert.That(online.TryBeginReconnect(), Is.True);
+-            await online.ReconnectAsync();
+-            Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+-            Assert.That(platform.LeaveCalls, Is.Zero);
++                var platform = new FakeOnlinePlatform
++                {
++                    ReconnectResult = new UAOnlineMembership(Room("room", 2,
++                        status: UAOnlineRoomStatus.InMatch), false)
++                };
++                platform.Rooms.Add(Room("room"));
++                using var online = Create(platform);
++                await online.InitializeAsync("Client");
++                await online.RefreshRoomsAsync();
++                await online.JoinRoomAsync("room", ValidDeck());
++                Assert.That(online.TryBeginReconnect(), Is.True);
++                await online.ReconnectAsync();
++                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
++                Assert.That(platform.LeaveCalls, Is.Zero);
++            });
++        }
++
++        [UnityTest]
++        public IEnumerator HostLossCleansUpAndReturnsToBrowsingWithoutMigration()
++        {
++            return Run(async () =>
++            {
++                var platform = new FakeOnlinePlatform
++                {
++                    ReconnectError = new UAOnlineException(
++                        UAOnlineErrorCode.HostLeft, "SDK message")
++                };
++                platform.Rooms.Add(Room("room"));
++                var bridge = new FakeBootstrapSession();
++                using var online = Create(platform, _ => bridge);
++                await online.InitializeAsync("Client");
++                await online.RefreshRoomsAsync();
++                await online.JoinRoomAsync("room", ValidDeck());
++                var errors = new List<(UAOnlineErrorCode, string)>();
++                online.ErrorRaised += (code, message) =>
++                    errors.Add((code, message));
++                Assert.That(online.TryBeginReconnect(), Is.True);
++                await online.ReconnectAsync();
++                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
++                Assert.That(platform.LeaveCalls, Is.EqualTo(1));
++                Assert.That(bridge.Disposed, Is.True);
++                Assert.That(errors, Does.Contain((UAOnlineErrorCode.HostLeft,
++                    "房主已断线，对局已结束")));
++            });
++        }
++
++        [UnityTest]
++        public IEnumerator OnlineOwnerWaitsForLeaveBeforeDisposalAndSceneLoad()
++        {
++            return Run(async () =>
++            {
++                Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
++                    .Select(assembly => assembly.GetType(
++                        "UAOnlineBootstrapRuntimeOwner"))
++                    .FirstOrDefault(type => type != null);
++                Assert.That(ownerType, Is.Not.Null);
++                var platform = new FakeOnlinePlatform { PauseLeave = true };
++                using var online = Create(platform);
++                await online.InitializeAsync("Host");
++                await online.CreateRoomAsync("Room", ValidDeck());
++                GameObject gameObject = new GameObject("online-owner-order-test");
++                try
++                {
++                    Component owner = gameObject.AddComponent(ownerType);
++                    ((Behaviour)owner).enabled = false;
++                    ownerType.GetField("onlineSession",
++                        System.Reflection.BindingFlags.Instance |
++                        System.Reflection.BindingFlags.NonPublic)
++                        .SetValue(owner, online);
++                    int sceneLoads = 0;
++                    ownerType.GetField("loadScene",
++                        System.Reflection.BindingFlags.Instance |
++                        System.Reflection.BindingFlags.NonPublic)
++                        .SetValue(owner, new Action<string>(_ => sceneLoads++));
++                    Task returning = (Task)ownerType.GetMethod(
++                        "ReturnToMainMenuAsync").Invoke(owner, null);
++                    Assert.That(sceneLoads, Is.Zero);
++                    Assert.That(returning.IsCompleted, Is.False);
++                    platform.ReleaseLeave();
++                    await returning;
++                    Assert.That(platform.LeaveCalls, Is.EqualTo(1));
++                    Assert.That(sceneLoads, Is.EqualTo(1));
++                }
++                finally
++                {
++                    if (gameObject != null)
++                        UnityEngine.Object.DestroyImmediate(gameObject);
++                }
++            });
++        }
++
++        [UnityTest]
++        public IEnumerator DisplayNameCanChangeOnlyWhileBrowsing()
++        {
++            return Run(async () =>
++            {
++                var platform = new FakeOnlinePlatform();
++                using var online = Create(platform);
++                await online.InitializeAsync("Player");
++                var method = typeof(UAOnlineSession).GetMethod(
++                    "TrySetDisplayName");
++                Assert.That(method, Is.Not.Null);
++                Assert.That(method.Invoke(online, new object[] { " 新玩家 " }),
++                    Is.EqualTo(true));
++                Assert.That(online.DisplayName, Is.EqualTo("新玩家"));
++                await online.CreateRoomAsync("Room", ValidDeck());
++                Assert.That(method.Invoke(online, new object[] { "Other" }),
++                    Is.EqualTo(false));
++                Assert.That(online.DisplayName, Is.EqualTo("新玩家"));
++            });
+         }
+ 
+         [UnityTest]
+         public IEnumerator DisposeDuringPendingCreateCleansMembership()
+         {
+             return Run(async () =>
+             {
+                 var platform = new FakeOnlinePlatform { PauseCreate = true };
+                 var room = new FakeBootstrapSession();
+                 var online = Create(platform, _ => room);
+@@ -579,26 +739,27 @@ namespace FYP.UA.Networking.Tests
+             };
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.RefreshRoomsAsync());
+             Assert.That(error.Message, Is.EqualTo(expected));
+             Assert.That(raised, Is.EqualTo(error.Code));
+             Assert.That(message, Is.EqualTo(error.Message));
+         }
+ 
+         private static UAOnlineSession Create(FakeOnlinePlatform platform,
+             Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> factory = null,
+-            TimeSpan? operationTimeout = null, TimeSpan? leaveTimeout = null)
++            TimeSpan? operationTimeout = null, TimeSpan? leaveTimeout = null,
++            Func<bool> reattach = null)
+         {
+             return new UAOnlineSession(platform, Compatibility,
+                 factory ?? (_ => new FakeBootstrapSession()),
+                 operationTimeout ?? UAOnlineSession.MembershipTimeout,
+-                leaveTimeout ?? UAOnlineSession.LeaveTimeout);
++                leaveTimeout ?? UAOnlineSession.LeaveTimeout, reattach);
+         }
+ 
+         private static IEnumerator Run(Func<Task> action)
+         {
+             Task task = action();
+             while (!task.IsCompleted)
+                 yield return null;
+             task.GetAwaiter().GetResult();
+         }
+ 
+@@ -630,21 +791,26 @@ namespace FYP.UA.Networking.Tests
+             public bool IsHost { get; private set; }
+             public string ActiveSessionId { get; private set; }
+             public bool PauseCreate;
+             public bool NeverCompleteCreate;
+             public bool NeverCompleteFirstLeave;
+             public bool PauseLeave;
+             public bool PauseFirstUpdate;
+             public bool FailFirstUpdate;
+             public int FailLeaveAttempts;
+             public int QueryCalls;
++            public int JoinCalls;
+             public int LeaveCalls;
++            public bool PauseReconnect;
++            public Exception ReconnectError;
++            private readonly TaskCompletionSource<bool> reconnectGate =
++                new TaskCompletionSource<bool>();
+             public string CreatedName;
+             public string ReconnectedId;
+             public string InitializedEnvironment;
+             public Exception QueryError;
+             public UAOnlineMembership JoinResult;
+             public UAOnlineMembership ReconnectResult;
+ 
+             public Task InitializeAsync(string environmentName, string displayName,
+                 CancellationToken token)
+             {
+@@ -673,35 +839,40 @@ namespace FYP.UA.Networking.Tests
+                     await Task.Delay(Timeout.Infinite, token);
+                 if (PauseCreate)
+                     await createGate.Task;
+                 return new UAOnlineMembership(Room("created"), true);
+             }
+ 
+             public Task<UAOnlineMembership> JoinRoomAsync(string roomId,
+                 string displayName, UAOnlineCompatibility compatibility,
+                 CancellationToken token)
+             {
++                JoinCalls++;
+                 HasActiveSession = true;
+                 IsHost = false;
+                 ActiveSessionId = roomId;
+                 return Task.FromResult(JoinResult ??
+                     new UAOnlineMembership(Room(roomId), false));
+             }
+ 
+-            public Task<UAOnlineMembership> ReconnectAsync(string roomId,
++            public async Task<UAOnlineMembership> ReconnectAsync(string roomId,
+                 CancellationToken token)
+             {
+                 ReconnectedId = roomId;
++                if (PauseReconnect)
++                    await reconnectGate.Task;
++                if (ReconnectError != null)
++                    throw ReconnectError;
+                 HasActiveSession = true;
+                 IsHost = false;
+-                return Task.FromResult(ReconnectResult ??
+-                    new UAOnlineMembership(Room(roomId), false));
++                return ReconnectResult ??
++                    new UAOnlineMembership(Room(roomId), false);
+             }
+ 
+             public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+                 bool isLocked, CancellationToken token)
+             {
+                 Updates.Add((status, isLocked));
+                 UpdateOrder.Add("start:" + status);
+                 if (FailFirstUpdate && Updates.Count == 1)
+                     throw new InvalidOperationException("Phase update failed.");
+                 if (PauseFirstUpdate && Updates.Count == 1)
+@@ -720,20 +891,21 @@ namespace FYP.UA.Networking.Tests
+                 if (NeverCompleteFirstLeave && LeaveCalls == 1)
+                     await Task.Delay(Timeout.Infinite, token);
+                 UpdateOrder.Add("leave");
+                 HasActiveSession = false;
+                 ActiveSessionId = null;
+             }
+ 
+             public void ReleaseCreate() => createGate.TrySetResult(true);
+             public void ReleaseLeave() => leaveGate.TrySetResult(true);
+             public void ReleaseFirstUpdate() => updateGate.TrySetResult(true);
++            public void ReleaseReconnect() => reconnectGate.TrySetResult(true);
+             public void RaiseNames(IReadOnlyList<string> names) =>
+                 ActivePlayerNamesChanged?.Invoke(names);
+             public async Task WaitForUpdatesAsync(int count)
+             {
+                 for (int attempt = 0; attempt < 100 && Updates.Count < count;
+                     attempt++)
+                     await Task.Delay(10);
+                 Assert.That(Updates.Count, Is.EqualTo(count));
+             }
+         }

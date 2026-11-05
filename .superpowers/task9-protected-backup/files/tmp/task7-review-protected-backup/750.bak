@@ -1,0 +1,899 @@
+# Review package: 73d957f5..b51927ca
+
+## Commits
+b51927ca feat: defer draw cards and panels until animation
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      | 194 ++++++++++++-----
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 235 +++++++++++++++++++++
+ .../PlayMode/UALanFullMatchAcceptanceTests.cs      |  19 +-
+ 3 files changed, 396 insertions(+), 52 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 48c44879..ae70d575 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -75,20 +75,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private Button wiredPassBlockButton;
+     private UAInputCommandAdapter wiredInputAdapter;
+     private UAFieldCardActionMenu fieldActionMenu;
+     private UAYesNoConfirmationDialog blockDecisionDialog;
+     private UAYesNoConfirmationDialog extraDrawDialog;
+     private GameObject mulliganDialog;
+     private Button mulliganRedrawButton;
+     private Button mulliganKeepButton;
+     private UACombatAnimationController combatAnimation;
+     private UACombatPreparedSequence deferredTriggerSequence;
++    private UACombatPreparedSequence deferredDrawSequence;
++    private bool restoreDrawPanelsOnEnable;
+ 
+     [NonSerialized] internal IUACardDefinitionArtResolver
+         definitionArtResolver;
+     [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+ 
+     private void Awake()
+     {
+         combatAnimation = GetComponent<UACombatAnimationController>() ??
+@@ -107,56 +109,60 @@ public sealed class UABattlePresenter : MonoBehaviour
+             opponentZonePanel =
+                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
+         HideEventLog();
+         UpdateAttackPresentation(snapshot: null);
+         if (apDrawCardButton != null)
+             apDrawCardButton.gameObject.SetActive(false);
+     }
+ 
+     private void OnDestroy()
+     {
++        deferredDrawSequence = null;
++        deferredTriggerSequence = null;
+         combatAnimation?.CancelAll();
+         fieldActionMenu?.Hide();
+         if (wiredPassBlockButton != null)
+             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+         if (wiredInputAdapter != null)
+         {
+             wiredInputAdapter.CardClicked -= HandleCardClicked;
+             wiredInputAdapter.AttackIntentStateChanged -=
+                 HandleAttackIntentStateChanged;
+         }
+         DestroyBlockDecisionDialog();
+         DestroyExtraDrawDialog();
+     }
+ 
+     private void OnDisable()
+     {
+-        combatAnimation?.CancelAll();
++        restoreDrawPanelsOnEnable |= deferredDrawSequence != null;
++        deferredDrawSequence = null;
+         deferredTriggerSequence = null;
++        combatAnimation?.CancelAll();
+         fieldActionMenu?.Hide();
++        effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
+         if (extraDrawDialog != null)
+             extraDrawDialog.Hide();
+         HideBlockDecisionDialog();
+     }
+ 
+     private void OnEnable()
+     {
+         HideEventLog();
+         if (!recoveryInProgress && latestAcceptedSnapshot != null)
+         {
+-            if (IsLifeTriggerSession(latestAcceptedSnapshot))
+-            {
+-                effectSessionPresenter?.ApplySnapshot(
+-                    latestAcceptedSnapshot.PendingEffectSession,
+-                    new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
+-            }
+-            UpdateExtraDrawDialog(latestAcceptedSnapshot);
++            if (restoreDrawPanelsOnEnable ||
++                IsLifeTriggerSession(latestAcceptedSnapshot))
++                PresentLatestPanelsAfterAnimations();
++            else
++                UpdateExtraDrawDialog(latestAcceptedSnapshot);
++            restoreDrawPanelsOnEnable = false;
+             RefreshPresentation();
+         }
+     }
+ 
+     private void DestroyExtraDrawDialog()
+     {
+         if (extraDrawDialog == null)
+             return;
+ 
+         extraDrawDialog.Hide();
+@@ -195,22 +201,23 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+     public void ConfigureLocalPlayer(PlayerId player)
+     {
+         localPlayerSeat = player.Value;
+         ConfigureCombatAnimation();
+     }
+ 
+     public void BeginRecovery()
+     {
+         recoveryInProgress = true;
+-        combatAnimation?.CancelAll();
++        deferredDrawSequence = null;
+         deferredTriggerSequence = null;
++        combatAnimation?.CancelAll();
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+         inputAdapter?.SetInputEnabled(false);
+         effectSessionPresenter?.SetInteractionEnabled(false);
+         UpdateZonePanels(latestAcceptedSnapshot);
+     }
+ 
+     public void ShowConnectionStatus(string status)
+@@ -222,47 +229,53 @@ public sealed class UABattlePresenter : MonoBehaviour
+     {
+         ApplySnapshot(snapshot, true);
+     }
+ 
+     private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+     {
+         if (snapshot == null)
+             throw new ArgumentNullException(nameof(snapshot));
+         if (recovery)
+         {
++            deferredDrawSequence = null;
+             deferredTriggerSequence = null;
+             combatAnimation?.CancelAll();
+         }
+         if (currentMatchId != null &&
+             !string.Equals(currentMatchId, snapshot.MatchId,
+                 StringComparison.Ordinal))
+             ResetForNewMatch();
+         currentMatchId = snapshot.MatchId;
+         if (!recovery && snapshot.Revision <= snapshotRevision ||
+             recovery && snapshot.Revision < snapshotRevision)
+             return;
+ 
+         UACombatPreparedSequence preparedAnimation = null;
++        IReadOnlyList<UACombatAnimationCue> drawCues =
++            Array.Empty<UACombatAnimationCue>();
+         if (!recovery && latestAcceptedSnapshot != null)
+         {
+             ConfigureCombatAnimation();
+             IReadOnlyList<UACombatAnimationCue> animationCues =
+                 UACombatAnimationPlanner.Build(
+                     latestAcceptedSnapshot, snapshot);
+             Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                 $"step {latestAcceptedSnapshot.AttackStep} -> " +
+                 $"{snapshot.AttackStep}, cues=" +
+                 string.Join(",", animationCues.Select(cue => cue.Type)));
+             preparedAnimation = combatAnimation?.Prepare(animationCues,
+                 ResolveCombatVisual);
+             Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                 $"prepared cues={preparedAnimation?.Cues.Count ?? 0}.");
++            if (isActiveAndEnabled && !recoveryInProgress)
++                drawCues = UADrawAnimationPlanner.Build(latestAcceptedSnapshot,
++                    snapshot, new PlayerId(localPlayerSeat));
+         }
+         bool startsLifeDamageAnimation =
+             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
+             preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
+         bool revealsLifeAfterAnimation =
+             preparedAnimation?.Contains(
+                 UACombatAnimationCueType.LifeDamage) == true;
+         if (!IsLifeTriggerSession(snapshot))
+             deferredTriggerSequence = null;
+         bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
+@@ -289,83 +302,170 @@ public sealed class UABattlePresenter : MonoBehaviour
+         foreach (PlayerStateSnapshot player in snapshot.Players)
+             ReconcilePlayer(player, desired);
+ 
+         foreach (KeyValuePair<string, GameObject> pair in visuals)
+         {
+             if (desired.Contains(pair.Key) || pair.Value == null)
+                 continue;
+             ResetVisual(pair.Value);
+             pair.Value.SetActive(false);
+         }
++        UACombatPreparedSequence preparedDraw = drawCues.Count == 0
++            ? null
++            : combatAnimation?.Prepare(drawCues, ResolveCombatVisual);
++        IReadOnlyDictionary<string, CanvasGroup> hiddenDrawCards =
++            HideDrawnHandsUntilAnimation(drawCues);
++        if (preparedDraw?.Contains(UACombatAnimationCueType.Draw) == true)
++            deferredDrawSequence = preparedDraw;
++        bool deferAnyPanel = !recovery &&
++            (deferTriggerPanel || deferredDrawSequence != null);
+         IReadOnlyList<CanvasGroup> deferredRevealedLife =
+             revealsLifeAfterAnimation
+                 ? HideRevealedLifeUntilAnimation(snapshot)
+                 : Array.Empty<CanvasGroup>();
+ 
+         snapshotRevision = snapshot.Revision;
+         if (eventRevision < snapshot.Revision)
+         {
+             eventRevision = snapshot.Revision;
+             eventIndex = -1;
+         }
+         UpdateStatus(snapshot);
+         UpdateMulliganDialog(snapshot);
+         if (recovery)
+             recoveryInProgress = false;
+-        UpdateExtraDrawDialog(snapshot);
++        if (deferAnyPanel)
++            extraDrawDialog?.Hide();
++        else
++            UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+-            deferTriggerPanel ? null : snapshot.PendingEffectSession,
++            deferAnyPanel || !isActiveAndEnabled
++                ? null : snapshot.PendingEffectSession,
+             new PlayerId(localPlayerSeat), snapshot);
+         latestAcceptedSnapshot = snapshot;
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(true);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+-                snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
++                isActiveAndEnabled ? snapshot.PendingEffectSession : null,
++                new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(true);
+         }
+         UpdateZonePanels(snapshot);
+         RefreshPresentation();
+         if (!recovery)
+         {
+             if (combatAnimation != null)
+             {
+-                combatAnimation.Enqueue(preparedAnimation,
+-                    deferredRevealedLife.Count > 0 ||
+-                    startsLifeDamageAnimation && deferTriggerPanel
+-                        ? () => CompleteDeferredDamagePresentation(
+-                            preparedAnimation, deferredRevealedLife,
+-                            deferTriggerPanel)
+-                        : null,
+-                    deferredRevealedLife.Count > 0 ||
+-                    startsLifeDamageAnimation && deferTriggerPanel
+-                        ? () => CancelDeferredDamagePresentation(
+-                            preparedAnimation, deferredRevealedLife,
+-                            deferTriggerPanel)
+-                        : null);
++                if (preparedAnimation != null)
++                {
++                    combatAnimation.Enqueue(preparedAnimation,
++                        deferredRevealedLife.Count > 0 ||
++                        startsLifeDamageAnimation && deferTriggerPanel
++                            ? () => CompleteDeferredDamagePresentation(
++                                preparedAnimation, deferredRevealedLife,
++                                deferTriggerPanel)
++                            : null,
++                        deferredRevealedLife.Count > 0 ||
++                        startsLifeDamageAnimation && deferTriggerPanel
++                            ? () => CancelDeferredDamagePresentation(
++                                preparedAnimation, deferredRevealedLife,
++                                deferTriggerPanel)
++                            : null);
++                }
++                if (preparedDraw != null)
++                {
++                    combatAnimation.Enqueue(preparedDraw,
++                        () => CompleteDeferredDrawPresentation(
++                            preparedDraw, hiddenDrawCards),
++                        () => CancelDeferredDrawPresentation(
++                            preparedDraw, hiddenDrawCards),
++                        cue => CompleteDrawCue(cue, hiddenDrawCards));
++                }
+             }
+             else if (startsLifeDamageAnimation && deferTriggerPanel)
+             {
+                 CancelDeferredTriggerPanel(preparedAnimation);
+             }
+         }
+     }
+ 
+     private static bool IsLifeTriggerSession(PlayerSnapshot snapshot)
+     {
+         if (snapshot?.PendingTriggerCheck == null)
+             return false;
+         string ruleId = snapshot.PendingEffectSession?.RuleId;
+         return ruleId == nameof(EffectSessionKind.LifeTriggerOrder) ||
+             ruleId == UATriggerEngine.LifeCardChoiceRuleId;
+     }
+ 
++    private IReadOnlyDictionary<string, CanvasGroup> HideDrawnHandsUntilAnimation(
++        IEnumerable<UACombatAnimationCue> cues)
++    {
++        var hidden = new Dictionary<string, CanvasGroup>(StringComparer.Ordinal);
++        foreach (UACombatAnimationCue cue in cues.Where(item =>
++                     item?.Type == UACombatAnimationCueType.Draw &&
++                     !string.IsNullOrWhiteSpace(item.DestinationKey)))
++        {
++            if (!visuals.TryGetValue(cue.DestinationKey, out GameObject visual) ||
++                visual == null)
++                continue;
++            CanvasGroup group = visual.GetComponent<CanvasGroup>();
++            if (group == null)
++                group = visual.AddComponent<CanvasGroup>();
++            group.alpha = 0f;
++            group.blocksRaycasts = false;
++            group.interactable = false;
++            hidden[cue.DestinationKey] = group;
++        }
++        return hidden;
++    }
++
++    private void CompleteDrawCue(UACombatAnimationCue cue,
++        IReadOnlyDictionary<string, CanvasGroup> hidden)
++    {
++        if (cue?.Type == UACombatAnimationCueType.Draw &&
++            cue.DestinationKey != null &&
++            hidden.TryGetValue(cue.DestinationKey, out CanvasGroup group))
++            RevealDrawGroup(group);
++    }
++
++    private void CompleteDeferredDrawPresentation(UACombatPreparedSequence sequence,
++        IReadOnlyDictionary<string, CanvasGroup> hidden)
++    {
++        RevealDrawGroups(hidden.Values);
++        if (deferredDrawSequence != sequence)
++            return;
++        deferredDrawSequence = null;
++        PresentLatestPanelsAfterAnimations();
++    }
++
++    private void CancelDeferredDrawPresentation(UACombatPreparedSequence sequence,
++        IReadOnlyDictionary<string, CanvasGroup> hidden)
++    {
++        if (deferredDrawSequence == sequence && !isActiveAndEnabled)
++            restoreDrawPanelsOnEnable = true;
++        CompleteDeferredDrawPresentation(sequence, hidden);
++    }
++
++    private void PresentLatestPanelsAfterAnimations()
++    {
++        if (recoveryInProgress || !isActiveAndEnabled ||
++            latestAcceptedSnapshot == null || deferredDrawSequence != null ||
++            deferredTriggerSequence != null)
++            return;
++        UpdateExtraDrawDialog(latestAcceptedSnapshot);
++        effectSessionPresenter?.ApplySnapshot(
++            latestAcceptedSnapshot.PendingEffectSession,
++            new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
++    }
++
+     private IReadOnlyList<CanvasGroup> HideRevealedLifeUntilAnimation(
+         PlayerSnapshot snapshot)
+     {
+         var hidden = new List<CanvasGroup>();
+         foreach (string instanceId in snapshot.PendingTriggerCheck?
+                      .RevealedInstanceIds ?? Array.Empty<string>())
+         {
+             string key = SafeKey(instanceId, null);
+             if (key == null ||
+                 !visuals.TryGetValue(key, out GameObject visual) ||
+@@ -384,70 +484,67 @@ public sealed class UABattlePresenter : MonoBehaviour
+         }
+ 
+         return hidden;
+     }
+ 
+     private void CompleteDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool presentTriggerPanel)
+     {
+-        RevealDeferredLife(revealedLife);
++        RevealDrawGroups(revealedLife);
+         if (presentTriggerPanel)
+             PresentDeferredTriggerPanel(sequence);
+     }
+ 
+     private void CancelDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool cancelTriggerPanel)
+     {
+-        RevealDeferredLife(revealedLife);
++        RevealDrawGroups(revealedLife);
+         if (cancelTriggerPanel)
+             CancelDeferredTriggerPanel(sequence);
+     }
+ 
+-    private static void RevealDeferredLife(
+-        IEnumerable<CanvasGroup> revealedLife)
++    private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
+     {
+-        foreach (CanvasGroup group in revealedLife.Where(group =>
+-                     group != null))
+-        {
+-            group.alpha = 1f;
+-            group.blocksRaycasts = true;
+-            group.interactable = true;
+-        }
++        foreach (CanvasGroup group in groups)
++            RevealDrawGroup(group);
++    }
++
++    private static void RevealDrawGroup(CanvasGroup group)
++    {
++        if (group == null)
++            return;
++        group.alpha = 1f;
++        group.blocksRaycasts = true;
++        group.interactable = true;
+     }
+ 
+     private void PresentDeferredTriggerPanel(UACombatPreparedSequence sequence)
+     {
+         if (deferredTriggerSequence != sequence)
+             return;
+         deferredTriggerSequence = null;
+-        if (recoveryInProgress || !isActiveAndEnabled ||
+-            !IsLifeTriggerSession(latestAcceptedSnapshot))
+-        {
+-            return;
+-        }
+-
+-        effectSessionPresenter?.ApplySnapshot(
+-            latestAcceptedSnapshot.PendingEffectSession,
+-            new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
++        PresentLatestPanelsAfterAnimations();
+     }
+ 
+     private void CancelDeferredTriggerPanel(UACombatPreparedSequence sequence)
+     {
+         PresentDeferredTriggerPanel(sequence);
+     }
+ 
+     private void ResetForNewMatch()
+     {
++        restoreDrawPanelsOnEnable = false;
++        deferredDrawSequence = null;
+         deferredTriggerSequence = null;
+         combatAnimation?.CancelAll();
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ResetForNewMatch();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+         foreach (GameObject visual in visuals.Values
+             .Where(item => item != null).Distinct())
+         {
+@@ -621,22 +718,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+             visual.transform.localRotation =
+                 card.Zone == CardZone.Life ||
+                 card.Zone == CardZone.RevealedLife
+                     ? Quaternion.Euler(0f, 0f, -90f)
+                     : card.Orientation == CardOrientation.Rested
+                         ? Quaternion.Euler(0f, 0f, 90f)
+                         : Quaternion.identity;
+             CanvasGroup group = visual.GetComponent<CanvasGroup>();
+             if (group != null)
+             {
+-                bool acceptsInput = card.Zone != CardZone.RevealedLife ||
+-                    group.alpha > 0f;
++                bool acceptsInput = group.alpha > 0f;
+                 group.blocksRaycasts = acceptsInput;
+                 group.interactable = acceptsInput;
+             }
+         }
+         visual.name = DisplayKey(card.InstanceId, card.BackToken);
+ 
+         string visibleDefinition = card.DefinitionId;
+         if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+             !string.IsNullOrWhiteSpace(card.BackToken))
+             identityCache.TryGetValue(card.BackToken, out visibleDefinition);
+@@ -1260,22 +1356,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+         outline.effectColor = new Color(1f, 0.74f, 0.12f, 1f);
+         outline.effectDistance = new Vector2(5f, -5f);
+         outline.enabled = selected && face.gameObject.activeSelf;
+     }
+ 
+     private static void SetCardInteraction(GameObject visual, bool enabled)
+     {
+         CanvasGroup group = visual.GetComponent<CanvasGroup>();
+         if (group == null)
+             group = visual.AddComponent<CanvasGroup>();
+-        group.interactable = enabled;
+-        group.blocksRaycasts = enabled;
++        group.interactable = enabled && group.alpha > 0f;
++        group.blocksRaycasts = enabled && group.alpha > 0f;
+     }
+ 
+     private static void SetButtonText(Button button, string value)
+     {
+         TMP_Text tmp = button.GetComponentInChildren<TMP_Text>(true);
+         if (tmp != null)
+         {
+             tmp.text = value;
+             return;
+         }
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index d550f3a4..b6dad58b 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -1551,20 +1551,255 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(secondProbe.ChangeCount, Is.Zero);
+             Assert.That(first.parent, Is.SameAs(firstParent));
+             Assert.That(first.GetSiblingIndex(), Is.EqualTo(firstIndex));
+             Assert.That(first.localPosition, Is.EqualTo(firstPosition));
+             Assert.That(Mathf.DeltaAngle(0f, first.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+             Assert.That(Mathf.DeltaAngle(0f, second.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+         }
+ 
++        [UnityTest]
++        public IEnumerator DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            UAYesNoConfirmationDialog dialog = UAYesNoConfirmationDialog.Create(
++                fixture.Presenter.transform, "AP draw confirmation");
++            SetField(fixture.Presenter, "extraDrawDialog", dialog);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
++            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>();
++            UACombatAnimationController controller = fixture.Presenter
++                .GetComponent<UACombatAnimationController>();
++
++            Assert.That(controller.IsPlaying, Is.True);
++            Assert.That(drawn.alpha, Is.Zero);
++            Assert.That(drawn.blocksRaycasts, Is.False);
++            Assert.That(drawn.interactable, Is.False);
++            Assert.That(dialog.gameObject.activeSelf, Is.False);
++
++            yield return new WaitForSecondsRealtime(1.7f);
++
++            Assert.That(controller.IsPlaying, Is.False);
++            Assert.That(drawn.alpha, Is.EqualTo(1f));
++            Assert.That(drawn.blocksRaycasts, Is.True);
++            Assert.That(drawn.interactable, Is.True);
++            Assert.That(dialog.gameObject.activeSelf, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
++
++            Assert.That(view.IsOpen, Is.False);
++            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>().alpha, Is.Zero);
++            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
++            yield return new WaitForSecondsRealtime(1.7f);
++
++            Assert.That(view.IsOpen, Is.True);
++            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++        }
++
++        [UnityTest]
++        public IEnumerator RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
++            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>();
++            Assert.That(drawn.alpha, Is.Zero);
++            fixture.Presenter.BeginRecovery();
++            Assert.That(drawn.alpha, Is.EqualTo(1f));
++            Assert.That(view.IsOpen, Is.False);
++            fixture.Presenter.ApplyRecoverySnapshot(DrawEffectSnapshot(3, "recovery"));
++
++            Assert.That(fixture.Presenter.GetComponent<UACombatAnimationController>()
++                .IsPlaying, Is.False);
++            Assert.That(drawn.alpha, Is.EqualTo(1f));
++            Assert.That(view.Request.SessionId, Is.EqualTo("recovery"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++            Assert.That(view.Request.SessionId, Is.EqualTo("recovery"));
++        }
++
++        [UnityTest]
++        public IEnumerator CancelledDrawRestoresLatestEffectPanelExactlyOnce()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
++            Assert.That(view.IsOpen, Is.False);
++            fixture.Presenter.GetComponent<UACombatAnimationController>().CancelAll();
++
++            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++        }
++
++        [UnityTest]
++        public IEnumerator DisabledDrawRestoresCardAndLatestEffectOnReenable()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
++            Assert.That(view.IsOpen, Is.False);
++            fixture.Presenter.enabled = false;
++            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(3, "latest"));
++            Assert.That(view.IsOpen, Is.False);
++            fixture.Presenter.enabled = true;
++            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++        }
++
++        [UnityTest]
++        public IEnumerator NewMatchCancelsDrawWithoutOpeningOldEffect()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawEffectSnapshot(2, "stale"));
++            Assert.That(view.IsOpen, Is.False);
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
++                matchId: "new-match"));
++            Assert.That(fixture.Presenter.GetComponent<UACombatAnimationController>()
++                .IsPlaying, Is.False);
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(view.OpenCount, Is.Zero);
++            Assert.That(view.IsOpen, Is.False);
++        }
++
++        [UnityTest]
++        public IEnumerator OlderDrawCompletionDoesNotOpenPanelBeforeNewerDraw()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
++            fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
++            fixture.Presenter.ApplySnapshot(Snapshot(3,
++                DrawPlayer(18, "old", "drawn", "second"), Player(1),
++                effectSession: DrawEffect("latest")));
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            Assert.That(FindPresented(fixture.PlayerHand, "second")
++                .GetComponent<CanvasGroup>().alpha, Is.Zero);
++            Assert.That(view.IsOpen, Is.False);
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++        }
++
++        [UnityTest]
++        public IEnumerator CombatCompletesBeforeDrawAndCannotOpenDeferredPanel()
++        {
++            PresenterFixture fixture = CreateDrawPresenterFixture();
++            RecordingEffectCardView view = BindDrawEffectView(fixture);
++            CardSnapshot attacker = Card("attacker", "DEF/A", null, 1,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            var attack = new PendingAttackSnapshot(new PlayerId(1),
++                new PlayerId(0), "attacker", null, 1, new[] { "life-back" }, 1);
++            fixture.Presenter.ApplySnapshot(Snapshot(1,
++                Player(0, deck: new ZoneSnapshot(20, Array.Empty<CardSnapshot>()),
++                    life: Zone(Card(null, null, "life-back", 0, CardZone.Life, 0))),
++                Player(1, front: Zone(attacker)), UAPhase.Attack,
++                pendingAttack: attack, attackStep: AttackStep.AwaitingBlockDecision));
++            CardSnapshot life = Card("life", "DEF/LIFE", null, 0,
++                CardZone.RevealedLife, 0);
++            EffectSessionSnapshot session = DrawEffect("latest-trigger");
++            SetAutoProperty(session, "RuleId", UATriggerEngine.LifeCardChoiceRuleId);
++            PlayerSnapshot damage = Snapshot(2,
++                Player(0, deck: new ZoneSnapshot(19, Array.Empty<CardSnapshot>()),
++                    hand: Zone(Card("drawn", "DEF/DRAWN", null, 0, CardZone.Hand, 0)),
++                    revealed: Zone(life)), Player(1, front: Zone(attacker)),
++                UAPhase.Attack, pendingAttack: attack, effectSession: session,
++                attackStep: AttackStep.TriggerCheck);
++            SetAutoProperty(damage, "PendingTriggerCheck", new TriggerCheckSnapshot(
++                new PlayerId(1), new PlayerId(0), new[] { "life" },
++                Array.Empty<string>(), 0, null));
++            fixture.Presenter.ApplySnapshot(damage);
++            CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
++                .GetComponent<CanvasGroup>();
++            Assert.That(drawn.alpha, Is.Zero);
++
++            yield return new WaitForSecondsRealtime(3.3f);
++
++            Assert.That(FindPresented(fixture.PlayerRevealed, "life")
++                .GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            Assert.That(drawn.alpha, Is.Zero,
++                "Draw must still be playing after combat completes.");
++            Assert.That(view.IsOpen, Is.False,
++                "Combat completion cannot bypass the deferred Draw sequence.");
++            yield return new WaitForSecondsRealtime(1.7f);
++            Assert.That(drawn.alpha, Is.EqualTo(1f));
++            Assert.That(view.Request.SessionId, Is.EqualTo("latest-trigger"));
++            Assert.That(view.OpenCount, Is.EqualTo(1));
++        }
++
++        private PresenterFixture CreateDrawPresenterFixture()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UseActionMenuCardPrefab(fixture.Presenter);
++            GetField<GameObject>(fixture.Presenter, "cardPrefab")
++                .AddComponent<CanvasGroup>();
++            return fixture;
++        }
++
++        private RecordingEffectCardView BindDrawEffectView(PresenterFixture fixture)
++        {
++            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
++                .AddComponent<UAEffectSessionPresenter>();
++            var view = new RecordingEffectCardView();
++            SetField(effect, "cardSelectionView", view);
++            SetField(fixture.Presenter, "effectSessionPresenter", effect);
++            return view;
++        }
++
++        private static PlayerStateSnapshot DrawPlayer(int deck, params string[] hand) =>
++            Player(0, deck: new ZoneSnapshot(deck, Array.Empty<CardSnapshot>()),
++                hand: Zone(hand.Select((id, slot) => Card(id, "DEF/" + id, null,
++                    0, CardZone.Hand, slot)).ToArray()));
++
++        private static PlayerSnapshot DrawSnapshot(long revision, int deck,
++            params string[] hand) => Snapshot(revision, DrawPlayer(deck, hand),
++                Player(1), UAPhase.Draw, decision: revision == 1 ? null :
++                    new PendingDecisionSnapshot(DecisionKind.ExtraDraw, new PlayerId(0)));
++
++        private static EffectSessionSnapshot DrawEffect(string id) =>
++            CreateCardSession(id, EffectSessionKind.Generic,
++                new EffectSessionCandidateSnapshot("candidate", "DEF/A", "A"));
++
++        private static PlayerSnapshot DrawEffectSnapshot(long revision, string session) =>
++            Snapshot(revision, DrawPlayer(19, "old", "drawn"), Player(1),
++                effectSession: DrawEffect(session));
++
+         [Test]
+         public void LocalExtraDrawShowsPromptAndYesEmitsDrawCommand()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             GameObject buttonObject = Track(new GameObject("AP Draw Button",
+                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                 typeof(Button)));
+             Button legacyButton = buttonObject.GetComponent<Button>();
+             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                 .AddComponent<UAInputCommandAdapter>();
+diff --git a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+index fe44baf7..f72fea2f 100644
+--- a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
++++ b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+@@ -158,20 +158,21 @@ namespace FYP.UA.Networking.Tests
+             boundInput.RequestAttack(acceptanceAttackerId);
+             FlushClientCommandAndHostOutput(CurrentClientId());
+             Assert.That(state.Revision, Is.EqualTo(attackRevision + 1));
+             EffectSessionSnapshot initialSession =
+                 latestClientSnapshot.PendingEffectSession;
+             Assert.That(initialSession, Is.Not.Null);
+             string[] initialTokens = initialSession.Candidates.Take(2)
+                 .Select(candidate => candidate.Token).ToArray();
+ 
+             long initialLifeRevision = state.Revision;
++            yield return WaitForBoundAnimations();
+             boundEffectPresenter.SelectLifeCards(initialTokens);
+             FlushClientCommandAndHostOutput(CurrentClientId());
+             Assert.That(state.Revision,
+                 Is.EqualTo(initialLifeRevision + 1));
+             Assert.That(state.AttackStep,
+                 Is.EqualTo(AttackStep.AwaitingBlockDecision));
+             AssertOpaqueLifeReservation(0, 0, 1);
+ 
+             SubmitHost(new BeginBlockSelectionCommand(),
+                 "damage-two-impact-one-begin-block");
+@@ -867,21 +868,21 @@ namespace FYP.UA.Networking.Tests
+                     "approved-p1-skip-attack");
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-end");
+ 
+                 SubmitHost(new DecideExtraDrawCommand(false),
+                     "approved-p0-second-no-draw");
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-second-to-main");
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-second-to-attack");
+-                DealThreeLifeThroughLan(0, warmupAttackerId);
++                yield return DealThreeLifeThroughLan(0, warmupAttackerId);
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-warmup-to-end");
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-warmup-end");
+ 
+                 SubmitClient(new DecideExtraDrawCommand(false),
+                     "approved-p1-second-no-draw");
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-second-to-main");
+                 SubmitClient(new PlayCharacterCommand(acceptanceBlockerId,
+@@ -938,21 +939,21 @@ namespace FYP.UA.Networking.Tests
+                     "approved-p0-second-skip-attack");
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-second-end");
+ 
+                 SubmitClient(new DecideExtraDrawCommand(false),
+                     "approved-p1-second-no-draw");
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-second-to-main");
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-second-to-attack");
+-                DealThreeLifeThroughLan(1, warmupAttackerId);
++                yield return DealThreeLifeThroughLan(1, warmupAttackerId);
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-warmup-to-end");
+                 SubmitClient(new AdvancePhaseCommand(),
+                     "approved-p1-warmup-end");
+ 
+                 SubmitHost(new DecideExtraDrawCommand(false),
+                     "approved-p0-third-no-draw");
+                 SubmitHost(new AdvancePhaseCommand(),
+                     "approved-p0-third-to-main");
+                 SubmitHost(new PlayCharacterCommand(acceptanceBlockerId,
+@@ -1125,21 +1126,32 @@ namespace FYP.UA.Networking.Tests
+             HashSet<string> revealed = state.Player(defenderSeat).RevealedLife
+                 .Select(card => card.TopInstanceId).ToHashSet(
+                     StringComparer.Ordinal);
+             return acceptanceDefenderLifeIds.Select((id, index) =>
+                     (id, index))
+                 .Where(item => revealed.Contains(item.id))
+                 .Select(item => item.index)
+                 .ToArray();
+         }
+ 
+-        private void DealThreeLifeThroughLan(int attackerSeat,
++        private IEnumerator WaitForBoundAnimations()
++        {
++            UACombatAnimationController controller = boundPresenter
++                .GetComponent<UACombatAnimationController>();
++            float deadline = Time.realtimeSinceStartup + 20f;
++            while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
++                yield return null;
++            Assert.That(controller.IsPlaying, Is.False,
++                "The authoritative Effect Panel must wait for queued animations.");
++        }
++
++        private IEnumerator DealThreeLifeThroughLan(int attackerSeat,
+             string attackerInstanceId)
+         {
+             int defenderSeat = 1 - attackerSeat;
+             string[] selectedLifeIds = state.Player(defenderSeat).Life
+                 .Take(3).Select(card => card.TopInstanceId).ToArray();
+             if (attackerSeat == 0)
+             {
+                 SubmitHost(new DeclareAttackCommand(attackerInstanceId),
+                     "approved-p0-warmup-damage-three");
+                 SelectLifeThroughHost(new[] { 0, 1, 2 },
+@@ -1149,20 +1161,21 @@ namespace FYP.UA.Networking.Tests
+             {
+                 long attackRevision = state.Revision;
+                 boundInput.RequestAttack(attackerInstanceId);
+                 FlushClientCommandAndHostOutput(CurrentClientId());
+                 Assert.That(state.Revision, Is.EqualTo(attackRevision + 1));
+                 EffectSessionSnapshot session =
+                     latestClientSnapshot.PendingEffectSession;
+                 string[] tokens = session.Candidates.Take(3)
+                     .Select(candidate => candidate.Token).ToArray();
+                 long selectionRevision = state.Revision;
++                yield return WaitForBoundAnimations();
+                 boundEffectPresenter.SelectLifeCards(tokens);
+                 FlushClientCommandAndHostOutput(CurrentClientId());
+                 Assert.That(state.Revision,
+                     Is.EqualTo(selectionRevision + 1));
+             }
+             Assert.That(state.Player(defenderSeat).Life,
+                 Has.Count.EqualTo(4));
+             ConfirmRevealedLifeThroughLan(defenderSeat, "approved-warmup-life");
+             CollectionAssert.IsSubsetOf(selectedLifeIds,
+                 state.Player(defenderSeat).Outside.Select(card =>

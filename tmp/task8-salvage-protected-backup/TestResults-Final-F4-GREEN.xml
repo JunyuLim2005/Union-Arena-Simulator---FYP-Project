@@ -1,0 +1,532 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="72" result="Passed" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.7893624">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1023" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.789362" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1135" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/public-network-task7-manual/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.760605" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30956" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1136" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.756533" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1137" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.754213" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1140" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="117" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.751002" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1033" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:45:58Z" duration="68.746713" total="72" passed="72" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1074" name="ActualCollectorIncludesMatchCorePublicSnapshotGraph" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ActualCollectorIncludesMatchCorePublicSnapshotGraph" methodname="ActualCollectorIncludesMatchCorePublicSnapshotGraph" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="594968167" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:44:50Z" duration="0.030032" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1101" name="ActualCollectorIncludesOnlinePublicModels" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ActualCollectorIncludesOnlinePublicModels" methodname="ActualCollectorIncludesOnlinePublicModels" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1570939692" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:44:50Z" duration="0.006001" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1064" name="AnyPrivacyViolationFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.AnyPrivacyViolationFailsClosed" methodname="AnyPrivacyViolationFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1279210939" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:44:50Z" duration="0.008988" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1076" name="BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout" methodname="BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="255213416" result="Passed" start-time="2026-10-23 04:44:50Z" end-time="2026-10-23 04:44:51Z" duration="1.015859" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1072" name="CommentedFakeDoesNotSatisfyAssemblyTestDiscovery" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.CommentedFakeDoesNotSatisfyAssemblyTestDiscovery" methodname="CommentedFakeDoesNotSatisfyAssemblyTestDiscovery" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="565246199" result="Passed" start-time="2026-10-23 04:44:51Z" end-time="2026-10-23 04:44:51Z" duration="0.010139" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1092" name="CurrentProjectPassesEveryCollectedInvariant" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.CurrentProjectPassesEveryCollectedInvariant" methodname="CurrentProjectPassesEveryCollectedInvariant" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1933282779" result="Passed" start-time="2026-10-23 04:44:51Z" end-time="2026-10-23 04:45:04Z" duration="12.888070" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1036" name="DuplicateRestrictionCardNumberIsRejected" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.DuplicateRestrictionCardNumberIsRejected" methodname="DuplicateRestrictionCardNumberIsRejected" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="562037766" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:04Z" duration="0.001124" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1075" name="ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand" methodname="ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="941748970" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:04Z" duration="0.000880" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1059" name="FailedOnlineLeaveKeepsSessionForOneCleanRetry" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.FailedOnlineLeaveKeepsSessionForOneCleanRetry" methodname="FailedOnlineLeaveKeepsSessionForOneCleanRetry" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1083364043" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:04Z" duration="0.244051" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[UGS leave: InvalidOperationException, code=none
+]]></output>
+              </test-case>
+              <test-case id="1065" name="ForbiddenWireObjectAndPublicRawBytesFailClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ForbiddenWireObjectAndPublicRawBytesFailClosed" methodname="ForbiddenWireObjectAndPublicRawBytesFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="75781157" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:04Z" duration="0.002555" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1068" name="HostPersistedRawReconnectTokenFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.HostPersistedRawReconnectTokenFailsClosed" methodname="HostPersistedRawReconnectTokenFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1893131999" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:04Z" duration="0.001218" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1091" name="InvalidBattlePanelWiringFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:45Z" duration="40.591403" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1077" name="InvalidBattlePanelWiringFailsClosed(&quot;missing panel&quot;,&quot;collapsible&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;missing panel&quot;,&quot;collapsible&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1188512925" result="Passed" start-time="2026-10-23 04:45:04Z" end-time="2026-10-23 04:45:08Z" duration="3.676892" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1078" name="InvalidBattlePanelWiringFailsClosed(&quot;duplicate inspector&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;duplicate inspector&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="930094521" result="Passed" start-time="2026-10-23 04:45:08Z" end-time="2026-10-23 04:45:11Z" duration="3.121063" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1079" name="InvalidBattlePanelWiringFailsClosed(&quot;presenter provider&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;presenter provider&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1855571580" result="Passed" start-time="2026-10-23 04:45:11Z" end-time="2026-10-23 04:45:14Z" duration="3.165041" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1080" name="InvalidBattlePanelWiringFailsClosed(&quot;zone provider&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;zone provider&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2017538141" result="Passed" start-time="2026-10-23 04:45:14Z" end-time="2026-10-23 04:45:17Z" duration="3.318324" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1081" name="InvalidBattlePanelWiringFailsClosed(&quot;shared modal&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;shared modal&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="545219730" result="Passed" start-time="2026-10-23 04:45:17Z" end-time="2026-10-23 04:45:20Z" duration="3.250133" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1082" name="InvalidBattlePanelWiringFailsClosed(&quot;inspector input&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;inspector input&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="446616650" result="Passed" start-time="2026-10-23 04:45:20Z" end-time="2026-10-23 04:45:24Z" duration="3.378981" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1083" name="InvalidBattlePanelWiringFailsClosed(&quot;inspector selection&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;inspector selection&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2131240395" result="Passed" start-time="2026-10-23 04:45:24Z" end-time="2026-10-23 04:45:27Z" duration="2.915215" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1084" name="InvalidBattlePanelWiringFailsClosed(&quot;inspector collapsible&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;inspector collapsible&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1402327994" result="Passed" start-time="2026-10-23 04:45:27Z" end-time="2026-10-23 04:45:29Z" duration="2.480277" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1085" name="InvalidBattlePanelWiringFailsClosed(&quot;inspector collapse button&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;inspector collapse button&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="44974012" result="Passed" start-time="2026-10-23 04:45:29Z" end-time="2026-10-23 04:45:32Z" duration="2.585054" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1086" name="InvalidBattlePanelWiringFailsClosed(&quot;inspector status bar&quot;,&quot;inspector&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;inspector status bar&quot;,&quot;inspector&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1128881841" result="Passed" start-time="2026-10-23 04:45:32Z" end-time="2026-10-23 04:45:34Z" duration="2.501924" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1087" name="InvalidBattlePanelWiringFailsClosed(&quot;hud collapsible&quot;,&quot;collapsible&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;hud collapsible&quot;,&quot;collapsible&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1855161584" result="Passed" start-time="2026-10-23 04:45:34Z" end-time="2026-10-23 04:45:38Z" duration="3.234755" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1088" name="InvalidBattlePanelWiringFailsClosed(&quot;missing content&quot;,&quot;content&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;missing content&quot;,&quot;content&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1995899302" result="Passed" start-time="2026-10-23 04:45:38Z" end-time="2026-10-23 04:45:40Z" duration="2.614457" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1089" name="InvalidBattlePanelWiringFailsClosed(&quot;missing backdrop&quot;,&quot;backdrop&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;missing backdrop&quot;,&quot;backdrop&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="792080926" result="Passed" start-time="2026-10-23 04:45:40Z" end-time="2026-10-23 04:45:42Z" duration="2.298049" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1090" name="InvalidBattlePanelWiringFailsClosed(&quot;wrong backdrop&quot;,&quot;backdrop&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidBattlePanelWiringFailsClosed(&quot;wrong backdrop&quot;,&quot;backdrop&quot;)" methodname="InvalidBattlePanelWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1250327047" result="Passed" start-time="2026-10-23 04:45:42Z" end-time="2026-10-23 04:45:45Z" duration="2.043518" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1110" name="InvalidOnlineLobbyWiringFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-10-23 04:45:45Z" end-time="2026-10-23 04:45:57Z" duration="12.882994" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1102" name="InvalidOnlineLobbyWiringFailsClosed(&quot;duplicate manager&quot;,&quot;NetworkManager&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;duplicate manager&quot;,&quot;NetworkManager&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="834600351" result="Passed" start-time="2026-10-23 04:45:45Z" end-time="2026-10-23 04:45:46Z" duration="1.566322" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1103" name="InvalidOnlineLobbyWiringFailsClosed(&quot;duplicate transport&quot;,&quot;UnityTransport&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;duplicate transport&quot;,&quot;UnityTransport&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2067018299" result="Passed" start-time="2026-10-23 04:45:46Z" end-time="2026-10-23 04:45:48Z" duration="1.587155" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1104" name="InvalidOnlineLobbyWiringFailsClosed(&quot;missing owner reference&quot;,&quot;lobbyUI&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;missing owner reference&quot;,&quot;lobbyUI&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="657768763" result="Passed" start-time="2026-10-23 04:45:48Z" end-time="2026-10-23 04:45:49Z" duration="1.385054" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1105" name="InvalidOnlineLobbyWiringFailsClosed(&quot;missing UI reference&quot;,&quot;regionText&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;missing UI reference&quot;,&quot;regionText&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1653734155" result="Passed" start-time="2026-10-23 04:45:49Z" end-time="2026-10-23 04:45:50Z" duration="1.411604" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1106" name="InvalidOnlineLobbyWiringFailsClosed(&quot;active template&quot;,&quot;template&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;active template&quot;,&quot;template&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1194747224" result="Passed" start-time="2026-10-23 04:45:50Z" end-time="2026-10-23 04:45:52Z" duration="1.288563" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1107" name="InvalidOnlineLobbyWiringFailsClosed(&quot;template in list&quot;,&quot;template&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;template in list&quot;,&quot;template&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="378972182" result="Passed" start-time="2026-10-23 04:45:52Z" end-time="2026-10-23 04:45:53Z" duration="1.364338" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1108" name="InvalidOnlineLobbyWiringFailsClosed(&quot;missing column&quot;,&quot;Region&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;missing column&quot;,&quot;Region&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2111557987" result="Passed" start-time="2026-10-23 04:45:53Z" end-time="2026-10-23 04:45:55Z" duration="2.255106" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+                <test-case id="1109" name="InvalidOnlineLobbyWiringFailsClosed(&quot;address input&quot;,&quot;IP&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed(&quot;address input&quot;,&quot;IP&quot;)" methodname="InvalidOnlineLobbyWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="210038694" result="Passed" start-time="2026-10-23 04:45:55Z" end-time="2026-10-23 04:45:57Z" duration="1.978215" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Online Lobby scene and Build Settings built.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1041" name="InvalidSnapshotMetadataIsRejected" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidSnapshotMetadataIsRejected" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.091835" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1038" name="InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;\&quot;,\&quot;sourceUrl\&quot;:\&quot;https://www.unionarena-tcg.com/jp/rules/limited.php\&quot;,\&quot;verifiedAt\&quot;:\&quot;2026-09-16\&quot;,\&quot;entries\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;\&quot;,\&quot;sourceUrl\&quot;:\&quot;https://www.unionarena-tcg.com/jp/rules/limited.php\&quot;,\&quot;verifiedAt\&quot;:\&quot;2026-09-16\&quot;,\&quot;entries\&quot;:[]}&quot;)" methodname="InvalidSnapshotMetadataIsRejected" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="400681500" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000840" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1039" name="InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;JP-test\&quot;,\&quot;sourceUrl\&quot;:\&quot;\&quot;,\&quot;verifiedAt\&quot;:\&quot;2026-09-16\&quot;,\&quot;entries\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;JP-test\&quot;,\&quot;sourceUrl\&quot;:\&quot;\&quot;,\&quot;verifiedAt\&quot;:\&quot;2026-09-16\&quot;,\&quot;entries\&quot;:[]}&quot;)" methodname="InvalidSnapshotMetadataIsRejected" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="422646707" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000244" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1040" name="InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;JP-test\&quot;,\&quot;sourceUrl\&quot;:\&quot;https://www.unionarena-tcg.com/jp/rules/limited.php\&quot;,\&quot;verifiedAt\&quot;:\&quot;not-a-date\&quot;,\&quot;entries\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidSnapshotMetadataIsRejected(&quot;{\&quot;rulesetId\&quot;:\&quot;JP-test\&quot;,\&quot;sourceUrl\&quot;:\&quot;https://www.unionarena-tcg.com/jp/rules/limited.php\&quot;,\&quot;verifiedAt\&quot;:\&quot;not-a-date\&quot;,\&quot;entries\&quot;:[]}&quot;)" methodname="InvalidSnapshotMetadataIsRejected" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="222704315" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000237" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1069" name="MissingCommandOrDiscriminatorFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MissingCommandOrDiscriminatorFailsClosed" methodname="MissingCommandOrDiscriminatorFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="444331327" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.001901" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1061" name="MissingOrDuplicateRequiredComponentFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MissingOrDuplicateRequiredComponentFailsClosed" methodname="MissingOrDuplicateRequiredComponentFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1178399905" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000858" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1062" name="MissingSerializedReferenceFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MissingSerializedReferenceFailsClosed" methodname="MissingSerializedReferenceFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1561088808" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000671" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1071" name="MissingVerifierFailureProofFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MissingVerifierFailureProofFailsClosed" methodname="MissingVerifierFailureProofFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="915393715" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000510" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1035" name="OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" methodname="OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1175276387" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.011667" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1054" name="OnlinePlatformAdapterImplementsContract" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.OnlinePlatformAdapterImplementsContract" methodname="OnlinePlatformAdapterImplementsContract" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1429359151" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000503" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1111" name="OnlineRequiredTestsFailClosedWhenAnyProofIsMissing" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.OnlineRequiredTestsFailClosedWhenAnyProofIsMissing" methodname="OnlineRequiredTestsFailClosedWhenAnyProofIsMissing" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1350829196" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000906" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1066" name="OnlyRoomDeckSubmissionMayExposeCardIds" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.OnlyRoomDeckSubmissionMayExposeCardIds" methodname="OnlyRoomDeckSubmissionMayExposeCardIds" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="388077009" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000371" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1073" name="ParameterizedTestCaseIsDiscoverable" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ParameterizedTestCaseIsDiscoverable" methodname="ParameterizedTestCaseIsDiscoverable" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="494200595" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.001876" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1037" name="ProductionRestrictionSnapshotPassesStrictVerification" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ProductionRestrictionSnapshotPassesStrictVerification" methodname="ProductionRestrictionSnapshotPassesStrictVerification" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2052613993" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:57Z" duration="0.000556" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1067" name="PublicNgoClientIdSeamFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicNgoClientIdSeamFailsClosed" methodname="PublicNgoClientIdSeamFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1048635449" result="Passed" start-time="2026-10-23 04:45:57Z" end-time="2026-10-23 04:45:58Z" duration="0.000368" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1100" name="PublicOnlineModelSecretsFailClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.002755" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1093" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineToken,&quot;Token&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineToken,&quot;Token&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1530253500" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000327" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1094" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineRelay,&quot;Relay&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineRelay,&quot;Relay&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1790833758" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000158" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1095" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineIp,&quot;Ip&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineIp,&quot;Ip&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="226946885" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000139" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1096" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlinePort,&quot;Port&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlinePort,&quot;Port&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="775790447" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000125" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1097" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlinePortNumber,&quot;portNumber&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlinePortNumber,&quot;portNumber&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1467540823" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000119" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1098" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineTypedIp,&quot;Address&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenOnlineTypedIp,&quot;Address&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1915470484" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000118" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1099" name="PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenPublicBytes,&quot;Byte[]&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicOnlineModelSecretsFailClosed(FYP.UA.EditorTests.UANetworkBuildVerifierTests+ForbiddenPublicBytes,&quot;Byte[]&quot;)" methodname="PublicOnlineModelSecretsFailClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="247914965" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000133" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1034" name="PublicStaticVerifyEntryPointIsDiscoverable" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.PublicStaticVerifyEntryPointIsDiscoverable" methodname="PublicStaticVerifyEntryPointIsDiscoverable" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="606613659" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000802" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1050" name="TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" methodname="TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="426180007" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.107572" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1049" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.756017" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1042" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="936314336" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.088338" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1043" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-063U&quot;,&quot;UA44BT/EVA-1-063&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-063U&quot;,&quot;UA44BT/EVA-1-063&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2114055799" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.091937" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1044" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-004R&quot;,&quot;UA44BT/EVA-1-004&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-004R&quot;,&quot;UA44BT/EVA-1-004&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="671062925" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.093449" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1045" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-041R&quot;,&quot;UA44BT/EVA-1-041&quot;,2)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-041R&quot;,&quot;UA44BT/EVA-1-041&quot;,2)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="619015433" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.091588" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1046" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA01BT/CGH-1-083R&quot;,&quot;UA01BT/CGH-1-083&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA01BT/CGH-1-083R&quot;,&quot;UA01BT/CGH-1-083&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2071580043" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.209643" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1047" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA34BT/CGD-1-070R&quot;,&quot;UA34BT/CGD-1-070&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA34BT/CGD-1-070R&quot;,&quot;UA34BT/CGD-1-070&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1293513417" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.091052" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1048" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;,4)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;,4)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1184896672" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.087602" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1058" name="UnknownJoinFailureRechecksPublicRoomBeforeMappingError" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.UnknownJoinFailureRechecksPublicRoomBeforeMappingError" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.045355" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1055" name="UnknownJoinFailureRechecksPublicRoomBeforeMappingError(0,&quot;WaitingForPlayer&quot;,True,RoomFull)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.UnknownJoinFailureRechecksPublicRoomBeforeMappingError(0,&quot;WaitingForPlayer&quot;,True,RoomFull)" methodname="UnknownJoinFailureRechecksPublicRoomBeforeMappingError" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1461015206" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.035230" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UGS join: SessionException, code=Unknown
+]]></output>
+                </test-case>
+                <test-case id="1056" name="UnknownJoinFailureRechecksPublicRoomBeforeMappingError(1,&quot;Closing&quot;,True,RoomClosed)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.UnknownJoinFailureRechecksPublicRoomBeforeMappingError(1,&quot;Closing&quot;,True,RoomClosed)" methodname="UnknownJoinFailureRechecksPublicRoomBeforeMappingError" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="334796343" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.004748" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UGS join: SessionException, code=Unknown
+]]></output>
+                </test-case>
+                <test-case id="1057" name="UnknownJoinFailureRechecksPublicRoomBeforeMappingError(1,&quot;WaitingForPlayer&quot;,False,RoomClosed)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.UnknownJoinFailureRechecksPublicRoomBeforeMappingError(1,&quot;WaitingForPlayer&quot;,False,RoomClosed)" methodname="UnknownJoinFailureRechecksPublicRoomBeforeMappingError" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2003143678" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.003600" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UGS join: SessionException, code=Unknown
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1060" name="WrongBuildSceneOrderFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongBuildSceneOrderFailsClosed" methodname="WrongBuildSceneOrderFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1165624968" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000567" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1063" name="WrongDeckCountOrExactRuleCoverageFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongDeckCountOrExactRuleCoverageFailsClosed" methodname="WrongDeckCountOrExactRuleCoverageFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1714331075" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000745" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1052" name="WrongManifestOrResolvedPackageFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongManifestOrResolvedPackageFailsClosed" methodname="WrongManifestOrResolvedPackageFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="183675618" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000761" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1053" name="WrongMultiplayerServicesVersionFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongMultiplayerServicesVersionFailsClosed" methodname="WrongMultiplayerServicesVersionFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2057678803" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000384" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1070" name="WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed" methodname="WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="418779138" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000965" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1051" name="WrongUnityVersionFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.WrongUnityVersionFailsClosed" methodname="WrongUnityVersionFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="359909153" result="Passed" start-time="2026-10-23 04:45:58Z" end-time="2026-10-23 04:45:58Z" duration="0.000278" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

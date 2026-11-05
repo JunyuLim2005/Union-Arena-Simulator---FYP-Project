@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.1444297">
+  <test-suite type="TestSuite" id="2171" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1061" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.144430" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2163" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.114327" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="23696" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2164" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.098813" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2165" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.080487" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2166" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.067726" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2167" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1005" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.052297" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2120" name="UATutorialFullFlowTests" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:31Z" duration="4.040473" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2121" name="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" methodname="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="2131028191" result="Failed" start-time="2026-11-04 07:45:27Z" end-time="2026-11-04 07:45:29Z" duration="1.828638" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  a visible non-target hand card outside the entire highlight is required
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertNonTargetBlocked (UnityEngine.RectTransform intended) [0x001f9] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:432
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertReachable (UnityEngine.RectTransform rect) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:400
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.Click (UnityEngine.UI.Button button) [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:379
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests+<BeginAndPlayFirstEnergy>d__15.MoveNext () [0x00123] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:236
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+]]></output>
+                </test-case>
+                <test-case id="2123" name="EntryAnimationLocksPlayerUntilPresentationCompletes" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.EntryAnimationLocksPlayerUntilPresentationCompletes" methodname="EntryAnimationLocksPlayerUntilPresentationCompletes" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="1216864378" result="Failed" start-time="2026-11-04 07:45:29Z" end-time="2026-11-04 07:45:30Z" duration="1.095831" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  a visible non-target hand card outside the entire highlight is required
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertNonTargetBlocked (UnityEngine.RectTransform intended) [0x001f9] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:432
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertReachable (UnityEngine.RectTransform rect) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:400
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.Click (UnityEngine.UI.Button button) [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:379
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests+<BeginAndPlayFirstEnergy>d__15.MoveNext () [0x00123] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:236
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+]]></output>
+                </test-case>
+                <test-case id="2122" name="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" methodname="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="2066981426" result="Failed" start-time="2026-11-04 07:45:30Z" end-time="2026-11-04 07:45:31Z" duration="1.092011" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  a visible non-target hand card outside the entire highlight is required
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertNonTargetBlocked (UnityEngine.RectTransform intended) [0x001f9] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:432
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.AssertReachable (UnityEngine.RectTransform rect) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:400
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests.Click (UnityEngine.UI.Button button) [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:379
+at FYP.UA.Networking.Tests.UATutorialFullFlowTests+<BeginAndPlayFirstEnergy>d__15.MoveNext () [0x00123] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:236
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

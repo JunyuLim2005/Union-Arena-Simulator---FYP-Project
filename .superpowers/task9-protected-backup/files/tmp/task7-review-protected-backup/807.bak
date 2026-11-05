@@ -1,0 +1,30 @@
+# Mulligan modal Task 3 verification report
+
+Date: 2026-09-28
+Branch: `panel-update`
+HEAD: `21b0c34fa6d7535afd553d812264a0a157c8a590`
+
+## Unity assemblies
+
+No additional Unity runs were launched. The newest existing logs for the requested EditMode and PlayMode assemblies show the same licensing failure before test execution, including the Unity initialization timeout required by the brief's stop condition. Neither assembly has a test verdict; these are blocked runs, not passing runs.
+
+| Assembly | Newest log | Evidence | Result |
+|---|---|---|---|
+| `FYP.UA.MatchCore.Tests` (EditMode) | `Logs/UnityTests-EditMode-20260928T002006256Z.log` (2026-09-28 00:20:06 UTC) | `LicenseClient-Inori` connection refused at startup; later `Timed-out after 60.00s, waiting for channel: "LicenseClient-Inori"` and `Licensing initialization failed after 74.81s`. No test result summary appears. | Blocked before tests; no pass/fail count available. |
+| `FYP.UA.Networking.Tests` (PlayMode) | `Logs/UnityTests-PlayMode-20260928T002209633Z.log` (2026-09-28 00:22:09 UTC) | `LicenseClient-Inori` connection refused at startup; later `Timed-out after 60.01s, waiting for Licensing to initialize` and a lost licensing-client connection followed by another refusal. No test result summary appears. | Blocked before tests; no pass/fail count available. |
+
+## Static checks
+
+| Command | Exit | Result |
+|---|---:|---|
+| `rg -n "DEBUG-" Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs Assets/Script/Battle/UA/UACardSelectionModalUI.cs Assets/Tests/EditMode/MatchSetupTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs` | 1 | No matches (clean scan). |
+| `git diff --check` | 0 | No output; clean. |
+| `git status --short` | 0 | Only `.superpowers/sdd/progress.md` is modified, as expected controller state. No production or test file is dirty. |
+| `git branch --show-current` | 0 | `panel-update`. |
+| `git rev-parse HEAD` | 0 | `21b0c34fa6d7535afd553d812264a0a157c8a590`. |
+
+Cleanup performed: none. No test runs were started, so no test-result artifacts required restoration. No code or tests were modified and no commit was created.
+
+## Status
+
+Static verification is clean. Final Unity test verification remains blocked by the Unity Licensing Client refusing its `LicenseClient-Inori` channel before tests could start. Do not report either assembly as passing.

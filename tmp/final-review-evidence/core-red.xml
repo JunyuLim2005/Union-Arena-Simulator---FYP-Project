@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="27" result="Failed(Child)" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.3934207">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1153" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.393421" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2347" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="610" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.368846" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35928" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2348" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="610" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.360592" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2349" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="610" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.351962" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2352" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="553" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.339274" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2353" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="553" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.328125" total="27" passed="25" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2316" name="UATutorialDirectorTests" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="26" result="Failed" site="Child" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.273507" total="26" passed="24" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2320" name="AcceptedActionWithinStepBreaksTheRejectionStreak" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.AcceptedActionWithinStepBreaksTheRejectionStreak" methodname="AcceptedActionWithinStepBreaksTheRejectionStreak" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="172754017" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.073304" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2322" name="CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" methodname="CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="107322510" result="Failed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.004590" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected is <System.String[8]>, actual is <System.String[1]>
+  Values differ at index [0]
+  Expected string length 55 but was 112. Strings differ at index 0.
+  Expected: "1. Win the Battle: Reduce your opponent's Life to zero."
+  But was:  "Block with the highlighted character. An attacker wins when i..."
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.UATutorialDirectorTests.CompleteHasAnEightItemLearningRecapInsteadOfTheBlockInstruction () [0x00007] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\UATutorialDirectorTests.cs:128
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2321" name="ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" methodname="ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1819041812" result="Failed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.006866" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 9 but was 14. Strings differ at index 0.
+  Expected: "FrontLine"
+  But was:  "ContinueButton"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ContinueToursAllFiveBoardAreasBeforePhaseOrderWithoutChangingRevision () [0x000ff] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\UATutorialDirectorTests.cs:110
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2317" name="FailEntersBlockedFatalViewAndClearsRejectionRecovery" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FailEntersBlockedFatalViewAndClearsRejectionRecovery" methodname="FailEntersBlockedFatalViewAndClearsRejectionRecovery" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1584670269" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.007189" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2325" name="FirstEnergyAllowsMovementToMainButNotSkippingIt" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyAllowsMovementToMainButNotSkippingIt" methodname="FirstEnergyAllowsMovementToMainButNotSkippingIt" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="845255529" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.013528" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2318" name="FirstEnergyAllowsOnlyFirst069IntoEnergyLine" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyAllowsOnlyFirst069IntoEnergyLine" methodname="FirstEnergyAllowsOnlyFirst069IntoEnergyLine" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1772652667" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.043282" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2324" name="FirstEnergyCompletionRequiresMainAndZeroAp" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.FirstEnergyCompletionRequiresMainAndZeroAp" methodname="FirstEnergyCompletionRequiresMainAndZeroAp" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="481610115" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.011936" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2323" name="GateAndObservationDoNotAdvanceAnUnchangedSnapshot" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.GateAndObservationDoNotAdvanceAnUnchangedSnapshot" methodname="GateAndObservationDoNotAdvanceAnUnchangedSnapshot" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1341976349" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.003939" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2326" name="RealCommandsDriveEveryLessonThroughStableBlockResolution" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.RealCommandsDriveEveryLessonThroughStableBlockResolution" methodname="RealCommandsDriveEveryLessonThroughStableBlockResolution" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="35814454" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.073388" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2319" name="RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" methodname="RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="862928607" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.002256" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2344" name="SystemAndTerminalStepsDenyPlayerCommands" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.015682" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2340" name="SystemAndTerminalStepsDenyPlayerCommands(OpponentFirstTurn)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(OpponentFirstTurn)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1034365765" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.003040" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2341" name="SystemAndTerminalStepsDenyPlayerCommands(ObserveDrawTrigger)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(ObserveDrawTrigger)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="861786761" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.003164" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2342" name="SystemAndTerminalStepsDenyPlayerCommands(Complete)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(Complete)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1860638356" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.002760" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2343" name="SystemAndTerminalStepsDenyPlayerCommands(Failed)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.SystemAndTerminalStepsDenyPlayerCommands(Failed)" methodname="SystemAndTerminalStepsDenyPlayerCommands" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1651111551" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.002684" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2339" name="ViewMapsInternalStepsToEightLessons" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.002849" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2327" name="ViewMapsInternalStepsToEightLessons(BoardOverview,1,&quot;Win the Battle&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(BoardOverview,1,&quot;Win the Battle&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1835471602" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000398" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2328" name="ViewMapsInternalStepsToEightLessons(PhaseOrder,2,&quot;Turn Phases&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PhaseOrder,2,&quot;Turn Phases&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1864922635" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000105" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2329" name="ViewMapsInternalStepsToEightLessons(PlayFirstEnergy,3,&quot;AP and Energy&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlayFirstEnergy,3,&quot;AP and Energy&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="726235451" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000075" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2330" name="ViewMapsInternalStepsToEightLessons(EndFirstTurn,3,&quot;AP and Energy&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(EndFirstTurn,3,&quot;AP and Energy&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1226765329" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000070" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2331" name="ViewMapsInternalStepsToEightLessons(OpponentFirstTurn,4,&quot;Opponent Turn&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentFirstTurn,4,&quot;Opponent Turn&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="976322264" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000066" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2332" name="ViewMapsInternalStepsToEightLessons(MoveToFront,5,&quot;Movement&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(MoveToFront,5,&quot;Movement&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1745785851" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000066" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2333" name="ViewMapsInternalStepsToEightLessons(PlaySecondEnergy,6,&quot;Main and Attack&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlaySecondEnergy,6,&quot;Main and Attack&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="807687966" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000065" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2334" name="ViewMapsInternalStepsToEightLessons(PlayerAttack,6,&quot;Main and Attack&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(PlayerAttack,6,&quot;Main and Attack&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="255088039" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000067" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2335" name="ViewMapsInternalStepsToEightLessons(OpponentDirectAttack,7,&quot;Trigger&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentDirectAttack,7,&quot;Trigger&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1071422190" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000064" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2336" name="ViewMapsInternalStepsToEightLessons(ObserveDrawTrigger,7,&quot;Trigger&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(ObserveDrawTrigger,7,&quot;Trigger&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="899259364" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000066" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2337" name="ViewMapsInternalStepsToEightLessons(OpponentBlockAttack,8,&quot;Block and BP&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(OpponentBlockAttack,8,&quot;Block and BP&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="656672418" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000063" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2338" name="ViewMapsInternalStepsToEightLessons(Complete,8,&quot;Tutorial Complete&quot;)" fullname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests.ViewMapsInternalStepsToEightLessons(Complete,8,&quot;Tutorial Complete&quot;)" methodname="ViewMapsInternalStepsToEightLessons" classname="FYP.UA.MatchCore.Tests.UATutorialDirectorTests" runstate="Runnable" seed="1448461860" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.000068" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="2345" name="UATutorialScenarioTests" fullname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" classname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.044415" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2346" name="FixedOpponentCompletesTheProcessorDrivenTutorial" fullname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests.FixedOpponentCompletesTheProcessorDrivenTutorial" methodname="FixedOpponentCompletesTheProcessorDrivenTutorial" classname="FYP.UA.MatchCore.Tests.UATutorialScenarioTests" runstate="Runnable" seed="707786575" result="Passed" start-time="2026-10-30 10:33:15Z" end-time="2026-10-30 10:33:15Z" duration="0.043494" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

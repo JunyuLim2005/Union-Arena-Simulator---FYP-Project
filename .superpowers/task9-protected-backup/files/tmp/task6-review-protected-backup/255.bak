@@ -1,0 +1,55 @@
+# Task 3 report — UAOnlineSession
+
+## Status
+
+DONE_WITH_CONCERNS. Commit `ce1b5844` (`feat: add online session lifecycle`) on `codex/public-network`, based on Task base `1b801b37`. Only the two requested C# files and their Unity `.meta` files were committed. The report is not committed.
+
+## RED and GREEN
+
+- RED: After creating `UAOnlineSessionTests.cs` and its `.meta`, ran `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` with elevated access for Unity license IPC. Unity log `Logs/UnityTests-PlayMode-20261020T223742797Z.log` contains CS0246 at `UAOnlineSessionTests.cs(239,24)`: `UAOnlineSession` could not be found. Unity exited 1. A sandboxed attempt had not started Unity and was not counted as RED.
+- Focused GREEN: `FYP.UA.Networking.Tests.UAOnlineSessionTests` via Unity `-testFilter`, `TestResults-OnlineSession.xml`: 26 total, 26 passed, 0 failed, 0 skipped; Unity exit 0. Unity's PlayMode runner stalled when `[Test] async Task` crossed a real asynchronous suspension, so those tests use `[UnityTest] IEnumerator` to allow Unity's main-thread continuation.
+- Full GREEN: required `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` with elevated access: `Unity PlayMode tests passed: 835`, exit 0. `TestResults-PlayMode.xml` reports 835/835, including 26/26 `UAOnlineSessionTests`.
+- `git diff --cached --check` returned 0 before commit. The staged name list contained exactly four authorized files.
+
+## Files
+
+- `Assets/Script/Network/Online/UAOnlineSession.cs`: state transitions, environment initialization, room filtering and refresh gate, serialized membership operations, timeout/error translation, create/join/reconnect with Task 2 `AttachHost`/`AttachClient`, phase publication, player-name snapshots, Leave cleanup. The internal timeout constructor's assembly-level `InternalsVisibleTo("FYP.UA.Networking.Tests")` is in this file, following the repository's AssemblyInfo convention without a third product file.
+- `Assets/Script/Network/Online/UAOnlineSession.cs.meta`: stable Unity GUID.
+- `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`: in-memory platform and room bridge tests, including paused and timed-out operations, idempotent Leave, revalidation, locked-match reconnect, phase mapping, names copy/late event, dispose race, and all twelve Chinese error messages.
+- `Assets/Tests/PlayMode/UAOnlineSessionTests.cs.meta`: stable Unity GUID.
+
+## Boundary semantics and self-review
+
+- Create/join/reconnect acquire one nonblocking membership gate. A concurrent membership request fails immediately; refresh returns immediately when the gate is busy, outside Browsing, or within five seconds of a successful query. Leave waits behind an in-progress membership operation and duplicate Leave calls share its task.
+- A client Join rechecks the platform-returned room's `CanJoin(compatibility)` before constructing the bridge. Reconnect skips the joinable-room check because an existing match can be full and locked. Host and client paths call only Task 2 attach methods, never LAN Start methods.
+- Failed entry releases the bridge, leaves any active platform membership with an independent ten-second cleanup token, clears the active room/deck and names, then returns to Browsing. A timed-out create therefore still attempts Leave. A pending create completed after `Dispose` also runs this cleanup and cannot attach.
+- Host phases map to WaitingForPlayer/unlocked and ValidatingDecks, WaitingForReady, InMatch/locked. Client phases do not update platform metadata. The phase handler is detached before bridge disposal. Player-name input is copied to a read-only snapshot, cleared on Leave, and ignored after Browsing resumes.
+- Errors are converted to the fixed Chinese messages and raised through `ErrorRaised`. Caller cancellation remains cancellation; timeout from the linked token maps to `Timeout`.
+
+## Concern
+
+`Dispose()` is synchronous local teardown: it detaches events and disposes the bridge, but does not await platform `LeaveAsync`. A caller closing an active room must await `LeaveAsync` before `Dispose` for deterministic online membership removal. This is the boundary of the fixed `IDisposable` API; the pending-create race is covered separately. No UGS adapter or UI integration is part of Task 3.
+
+The pre-existing dirty `progress.md`, `FYP.slnx`, `TestResults-PlayMode.xml`, generated `Assets/InitTestScene...` files, focused XML files, and Logs were not staged, restored, or deleted.
+
+## Review fix recovery (2026-10-21)
+
+Commit `5f3a013e` (`fix: harden online session cleanup ordering`) contains only `UAOnlineSession.cs` and `UAOnlineSessionTests.cs`. The preceding agent reported a genuine test-first RED of 32 total / 27 passed / 5 failed for failed Leave, entry cleanup failure, concurrent host phase writes, Leave deadline while waiting for the gate, and Leave timeout; this recovery agent did not personally observe that run. The handoff also reported focused GREEN 32/32, Unity exit 0.
+
+I audited the shared diff and found one additional failure path: if a host phase platform write failed and an `ErrorRaised` subscriber threw, the phase task chain faulted. Later updates were skipped and `CleanupAsync` never reached platform `LeaveAsync`. I added `PhaseErrorObserverFailureDoesNotBlockLaterUpdatesOrLeave` first and personally observed Unity RED: 1 total / 0 passed / 1 failed, exit 2, with `Observer failed.` in `Logs/public-network-task3-phase-review-red.xml`. The minimal correction observes a failed preceding update and contains an error observer exception within the phase update chain. The focused `UAOnlineSessionTests` run then passed 33/33, exit 0 (`Logs/public-network-task3-review-focused-green.xml`).
+
+The required full `Tools/RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests` ran twice. Both exited 2 with 842 total / 841 passed / 1 failed. First run: unrelated `UABattlePresenterTests.FailedPublicArtLoadFallsBackToSleeveWithoutFallback` expected a card-art warning that did not appear; its isolated rerun passed 1/1. Second run: unrelated `UABattlePresenterTests.RetirementCompletesBeforeEntryDrawAndLatestPanel` exceeded its five-second entry queue deadline; its isolated rerun passed 1/1. The second full-run XML is `TestResults-PlayMode.xml`; the first XML was overwritten by the prescribed runner, while its log remains `Logs/UnityTests-PlayMode-20261021T070439907Z.log`. No full-suite GREEN is claimed. Neither failing test file was modified. `git diff --cached --check` returned 0 before commit, and the staged name list contained exactly the two authorized C# files.
+
+The review fix retains a retryable `Leaving` state while platform membership remains active, blocks create/join until cleanup succeeds, serializes host phase writes before platform Leave, starts the Leave deadline when called, cancels an in-progress entry, and preserves identical pending Leave task identity. Task 6 owns periodic refresh scheduling; Task 5 owns awaited `LeaveAsync` before `Dispose`. No session timer or synchronous/fire-and-forget platform Leave was added. The pre-existing dirty and generated files named above were not staged, restored, or manually deleted; this report remains uncommitted.
+
+## Leave state observer re-review (2026-10-21)
+
+Commit `c62caf86` (`fix: keep online leave cleanup observer-safe`) changes only `UAOnlineSession.cs` and `UAOnlineSessionTests.cs`. Review found that `LeaveAsync` set `leaveTask` and `leaveRequested` before notifying `StateChanged(Leaving)`. A throwing observer interrupted the method before cancellation or cleanup began, leaving the same pending task stranded on every later Leave call. I added `LeavingStateObserverFailureDoesNotStrandCleanup` first. Its focused Unity RED was 1 total / 0 passed / 1 failed, exit 2, `Observer failed.` (`Logs/public-network-task3-leave-observer-red.xml`). The correction contains exceptions from `StateChanged` subscribers inside `SetState`, so they cannot interrupt the session lifecycle; platform cleanup errors still propagate through the Leave task.
+
+Focused `UAOnlineSessionTests` GREEN: 34/34, Unity exit 0 (`Logs/public-network-task3-leave-observer-focused-green.xml`). The required full Networking PlayMode suite GREEN: 843/843, 0 failed, 0 skipped, Unity exit 0 (`TestResults-PlayMode.xml`; `Logs/UnityTests-PlayMode-20261021T072555960Z.log`). Full XML includes all 34 session tests passing. Final diff was reviewed; `git diff --cached --check` returned 0 and the staged name list contained exactly the two C# files. The existing dirty/generated files were neither staged, restored, nor manually deleted. This report remains uncommitted.
+
+## Error observer final re-review (2026-10-21)
+
+Commit `4b36da0c` (`fix: isolate online error observers`) contains only `UAOnlineSession.cs` and `UAOnlineSessionTests.cs`. The final review found that `Fail` invoked `ErrorRaised` as one multicast delegate: a throwing observer replaced the mapped platform error during Leave, or interrupted entry-failure cleanup reporting before the retryable `Leaving` state was set. Two async Unity regression tests were added first. Focused RED: 36 total / 34 passed / 2 failed, Unity exit 2; both new tests failed with `Observer failed.` (`Logs/public-network-task3-error-observer-red.xml`).
+
+`Fail` now invokes each error observer separately and contains observer exceptions, preserving the original code and fixed Chinese message while allowing later observers to receive them. Focused `UAOnlineSessionTests` GREEN: 36/36, exit 0 (`Logs/public-network-task3-error-observer-focused-green.xml`). Required complete Networking PlayMode suite GREEN: 845/845, 0 failed, 0 skipped, Unity exit 0 (`TestResults-PlayMode.xml`; `Logs/UnityTests-PlayMode-20261021T073812116Z.log`). `git diff --cached --check` returned 0 before commit, and the staged name list contained exactly the two C# files. The earlier dirty/generated files were not staged, restored, or manually deleted; this report remains uncommitted.

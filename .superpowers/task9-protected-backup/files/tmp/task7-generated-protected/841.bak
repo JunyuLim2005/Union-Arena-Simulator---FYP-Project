@@ -1,0 +1,162 @@
+### Task 4: 固定套件并实现 UGS 2.4.1 适配器
+
+**Files:**
+- Modify: `Packages/manifest.json`
+- Modify: `Packages/packages-lock.json`
+- Modify: `Assets/Script/Network/Online/FYP.UA.Online.asmdef`
+- Modify: `Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef`
+- Create: `Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+
+**Interfaces:**
+- Consumes: Core/Authentication、`MultiplayerService.Instance`、Sessions 与 `WithRelayNetwork()`。
+- Produces: `UgsOnlinePlatformAdapter : IUAOnlinePlatform`；`LeaveAsync` 是 Online NGO 唯一关闭入口。
+
+**Controller resolution（Unity 资产完整性）：**
+- 新建 `UgsOnlinePlatformAdapter.cs` 必须连同 Unity 自动生成的 `.meta` 一并追踪，以稳定 GUID；其余 Unity 自动生成资产不得提交。
+
+**Controller resolution（官方套件编译闭包，用户于 2026-10-21 批准）：**
+- 计划原定 `com.unity.multiplayer.playmode` 1.3.3，但该版到 1.6.2 的 Scenarios asmdef 都会对 MPS 2.4.1 错误启用已移除的 Multiplay Authoring API；1.6.3 将 version expression 修正为 `[1.0.0-pre.1,2.0)`，可与 MPS 2.4.1 正常编译。固定版本因此修订为 `com.unity.multiplayer.playmode: 1.6.3`，verifier 与 lock 同步使用 1.6.3。不得加入旧 `com.unity.services.multiplay`、修改 PackageCache、禁用证书验证，或保留无效的 `DISABLE_DEDICATED_SERVER_EXPERIMENTAL` ProjectSettings 变更。
+
+**Controller resolution（Leave/Delete 失败可重试，用户于 2026-10-21 批准）：**
+- 原示例在 SDK `DeleteAsync`/`LeaveAsync` 前将 `activeSession = null`，会在服务失败时丢失唯一清理入口，而 MPS 内部仍保留同 Session Type。改为首次离开先解除 adapter 玩家事件，但仅在 SDK 清理成功后清空 `activeSession`；失败时 `HasActiveSession` 保持 true，后续 `LeaveAsync` 可重试。不得因重试重复订阅事件或泄露原 SDK 异常文字。
+
+- [ ] **Step 1: 先更新 verifier 失败测试**
+
+```csharp
+private static Dictionary<string, string> ExpectedPackages() => new()
+{
+    ["com.unity.netcode.gameobjects"] = "2.7.0",
+    ["com.unity.services.multiplayer"] = "2.4.1",
+    ["com.unity.transport"] = "2.7.4",
+    ["com.unity.multiplayer.playmode"] = "1.6.3",
+    ["com.unity.multiplayer.tools"] = "2.2.6"
+};
+```
+
+增加 `WrongMultiplayerServicesVersionFailsClosed`，传 `2.4.0` 时断言错误包含 `2.4.1`。
+
+- [ ] **Step 2: 运行 RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: verifier 指出缺少 Multiplayer 2.4.1 或 Transport 2.7.4。
+
+- [ ] **Step 3: 固定并解析套件**
+
+`manifest.json` 增加/修改：
+
+```json
+"com.unity.services.multiplayer": "2.4.1",
+"com.unity.transport": "2.7.4"
+```
+
+让 Unity 更新 lock；确认传递版本为 Authentication 3.8.0、Core 1.18.0。`FYP.UA.Online.asmdef` 增加 `Unity.Services.Multiplayer`、`Unity.Services.Core`、`Unity.Services.Authentication`；tests asmdef 增加 `Unity.Services.Multiplayer`。不修改既有 Networking asmdef 的依赖，确保 LAN 程序集不依赖 UGS。
+
+- [ ] **Step 4: 实作 SDK 映射**
+
+properties 固定：
+
+```csharp
+["compatibility"] = new SessionProperty(compatibility.Key,
+    VisibilityPropertyOptions.Public, PropertyIndex.String1),
+["status"] = new SessionProperty("WaitingForPlayer",
+    VisibilityPropertyOptions.Public, PropertyIndex.String2),
+["region"] = new SessionProperty("自动（QoS）",
+    VisibilityPropertyOptions.Public, PropertyIndex.String3),
+["hostName"] = new SessionProperty(hostName,
+    VisibilityPropertyOptions.Public)
+```
+
+初始化：
+
+```csharp
+var options = new InitializationOptions();
+options.SetEnvironmentName(environmentName);
+await UnityServices.InitializeAsync(options);
+if (!AuthenticationService.Instance.IsSignedIn)
+    await AuthenticationService.Instance.SignInAnonymouslyAsync();
+```
+
+建立：
+
+```csharp
+var options = new SessionOptions
+{
+    Type = "ua-online-v1",
+    Name = roomName,
+    MaxPlayers = 2,
+    IsPrivate = false,
+    IsLocked = false,
+    SessionProperties = PublicProperties(compatibility, displayName),
+    PlayerProperties = new Dictionary<string, PlayerProperty>
+    {
+        ["displayName"] = new PlayerProperty(displayName,
+            VisibilityPropertyOptions.Public)
+    }
+}.WithRelayNetwork();
+activeSession = await MultiplayerService.Instance.CreateSessionAsync(
+    options, token);
+```
+
+查询：
+
+```csharp
+var options = new QuerySessionsOptions
+{
+    Count = 50,
+    FilterOptions = new List<FilterOption>
+    {
+        new(FilterField.MaxPlayers, "2", FilterOperation.Equal),
+        new(FilterField.AvailableSlots, "0", FilterOperation.Greater),
+        new(FilterField.StringIndex1, compatibility.Key,
+            FilterOperation.Equal),
+        new(FilterField.StringIndex2, "WaitingForPlayer",
+            FilterOperation.Equal)
+    },
+    SortOptions = new List<SortOption>
+    {
+        new(SortOrder.Descending, SortField.CreationTime)
+    }
+};
+```
+
+适配器定义 `private const string SessionType = "ua-online-v1"`，建立与 Join options 都使用该值。加入用 `JoinSessionByIdAsync(roomId, joinOptions, token)`；重连用 `ReconnectToSessionAsync(roomId, new ReconnectSessionOptions { Type = SessionType }, token)`；人数为 `MaxPlayers - AvailableSlots`。Host 更新 `IsLocked` 与 String2 后 `SavePropertiesAsync()`。MPS 2.4.1 的 public `ISession.Network` 不公开 QoS 实际选区，因此第一版区域栏诚实显示 `自动（QoS）`，不透过 internal API 或旧 Relay SDK 猜测具体机房。
+
+每次设置 `activeSession` 时订阅 `PlayerJoined`、`PlayerHasLeft`、`PlayerPropertiesChanged`，从 `activeSession.Players` 的 public `displayName` property 建立按 joined time/PlayerId 稳定排序的名称列表并触发 `ActivePlayerNamesChanged`；Leave 前解除订阅。Sessions SDK 自己维护 session 存活与 network handler，不另写 heartbeat loop。
+
+离开固定为：
+
+```csharp
+ISession session = activeSession;
+activeSession = null;
+if (session == null) return;
+if (session.IsHost)
+    await session.AsHost().DeleteAsync();
+else
+    await session.LeaveAsync();
+```
+
+错误只上抛稳定 code 与中文讯息；日志只记录操作名、异常类型和服务 error code。
+
+- [ ] **Step 5: 运行 GREEN**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 套件解析成功，verifier、Online tests 与 LAN tests 全 PASS。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'Packages/manifest.json' 'Packages/packages-lock.json' 'Assets/Script/Network/Online/FYP.UA.Online.asmdef' 'Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef' 'Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs'
+git commit -m "feat: integrate multiplayer sessions relay"
+```
+

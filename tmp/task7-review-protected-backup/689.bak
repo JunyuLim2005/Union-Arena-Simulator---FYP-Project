@@ -1,0 +1,84 @@
+### Task 4：接入确认对话框、Mulligan 与阶段确认
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Modify: `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`
+- Modify: `Assets/Script/Battle/UA/UAPhaseSectionUI.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+**Interfaces:**
+- Consumes: `UACollapsiblePanel.Attach(...)`。
+- Produces:
+
+```csharp
+public void Show(string operationId, string title, string description,
+    string yesCaption, string noCaption, Action yes, Action no,
+    string progressText = null)
+```
+
+保留原 `Show(title, description, ...)` overload，使未迁移的调用方仍可编译，但本需求范围内所有调用都必须使用带稳定 ID 的版本。
+
+- [ ] **Step 1：写失败的确认 Panel 覆盖测试。**
+
+测试阻挡、额外抽卡、攻击结束、阶段确认和 Mulligan：
+
+```csharp
+[UnityTest]
+public IEnumerator CollapsedYesNoKeepsCallbacksAndDoesNotResolve()
+{
+    int yes = 0;
+    UAYesNoConfirmationDialog dialog = CreateDialog();
+    dialog.Show("decision:m1:extra-draw:0", "AP draw", "Draw?",
+        "Yes", "No", () => yes++, null);
+    dialog.CollapsiblePanel.Collapse();
+    yield return WaitForTransition();
+    Assert.That(yes, Is.Zero);
+    dialog.CollapsiblePanel.Expand();
+    yield return WaitForTransition();
+    Click(dialog, "Yes Button");
+    Assert.That(yes, Is.EqualTo(1));
+}
+```
+
+另验证：同一 ID 重复 `Show` 保留收缩；新 ID 展开；`Hide` 清委托与操作编号；等待响应时 disabled Button 经收缩／展开仍 disabled；Mulligan 收缩不发送 `DecideMulliganCommand`。
+
+- [ ] **Step 2：运行测试并确认失败。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL，现有 dialog 没有 `OperationId` 和 `CollapsiblePanel`。
+
+- [ ] **Step 3：扩展通用确认对话框。**
+
+`BuildVisuals()` 后执行：
+
+```csharp
+collapsiblePanel = UACollapsiblePanel.Attach(gameObject, panel,
+    GetComponent<Image>());
+```
+
+`Show(operationId, ...)` 只更新文字和回调，并调用 `BeginOperation`；`Hide()` 的顺序固定为：禁用按钮、清空 `onYes/onNo`、`EndOperation()`、关闭 GameObject。`Resolve` 先复制 callback，再 `Hide()`，最后只调用一次 callback。
+
+- [ ] **Step 4：为每个调用方提供稳定操作编号。**
+
+- 阻挡：`block:{MatchId}:{AttackerInstanceId}:{DefendingPlayer.Value}`。
+- 额外抽卡：`decision:{MatchId}:ExtraDraw:{localPlayerSeat}`。
+- 攻击结束效果：`effect:{session.Id}:{session.Step}:{session.StepId}:attack-end`。
+- Mulligan：`decision:{MatchId}:{localPlayerSeat}:Mulligan`；保留现有自定义两按钮布局，在创建时对其 Root/Panel 调用 `Attach`，隐藏时 `EndOperation`。
+- 阶段确认：权威模式使用 `phase:{InputCommandAdapter.LocalPlayer.Value}:{phaseText.text}`；旧本地模式使用 `phase:local:{UARuleManager.Instance.CurrentPhase}`。每次正常取消/确认后 `Hide` 清状态。
+
+`UABattlePresenter.ResetForNewMatch()`、`BeginRecovery()`、`OnDisable()` 和 `UAEffectSessionPresenter.ResetForNewMatch()` 必须对各自持有的组件调用 `ResetForLifecycle()`，再关闭对象。
+
+- [ ] **Step 5：运行测试并提交。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check -- 'Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs' 'Assets/Script/Battle/UA/UAPhaseSectionUI.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git add -- 'Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs' 'Assets/Script/Battle/UA/UAPhaseSectionUI.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m 'feat: collapse battle confirmation panels'
+```
+
+Expected: 五类确认 Panel 都可收缩；收缩动作本身不产生任何 MatchCommand。

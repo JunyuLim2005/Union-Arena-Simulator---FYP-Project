@@ -1,0 +1,173 @@
+# Review package: f1a1a571..7becf051
+
+## Commits
+7becf051 feat: open settings from main menu
+
+## Files changed
+ Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs | 15 +++++++--------
+ Assets/Script/UI/UAMainMenuUI.cs                          |  9 ++-------
+ Assets/Tests/EditMode/UAEnglishUiAuditTests.cs            |  6 ++++++
+ 3 files changed, 15 insertions(+), 15 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
+index 0eaac13c..5adea4a2 100644
+--- a/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
+@@ -26,38 +26,35 @@ namespace FYP.UA.EditorTests
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, CardContentBuildSceneOrder.Paths);
+         }
+ 
+         [UnityTest]
+-        public IEnumerator SettingsStaysOnMenuAndShowsComingSoon()
++        public IEnumerator SettingsLoadsSettingsScene()
+         {
+             FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate();
+             UAMainMenuUI menu = SceneManager.GetActiveScene()
+                 .GetRootGameObjects().SelectMany(root => root
+                     .GetComponentsInChildren<UAMainMenuUI>(true)).Single();
+             SerializedObject state = new SerializedObject(menu);
+             Button settingsButton = state.FindProperty("settingsButton")
+                 .objectReferenceValue as Button;
+-            TMP_Text statusText = state.FindProperty("statusText")
+-                .objectReferenceValue as TMP_Text;
+-
+-            menu.ConfigureForTests(_ => { }, () => { });
++            string loaded = null;
++            menu.ConfigureForTests(scene => loaded = scene, () => { });
+             settingsButton.onClick.Invoke();
+ 
+-            Assert.That(statusText.text, Is.EqualTo("Settings are coming soon"));
+-            Assert.That(SceneManager.GetActiveScene().name,
+-                Is.EqualTo(UAMainMenuUI.SceneName));
++            Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
++            Assert.That(UAMainMenuUI.SettingsSceneName, Is.EqualTo("UA Settings"));
+             yield break;
+         }
+ 
+         [Test]
+         public void MainMenuButtonsUseInjectedNavigationAndQuitDelegates()
+         {
+             var root = new GameObject("Main menu test", typeof(RectTransform));
+             try
+             {
+                 UAMainMenuUI menu = root.AddComponent<UAMainMenuUI>();
+@@ -76,20 +73,22 @@ namespace FYP.UA.EditorTests
+                 int quits = 0;
+                 menu.ConfigureForTests(scene => loaded = scene, () => quits++);
+ 
+                 play.onClick.Invoke();
+                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.NetworkSceneName));
+                 online.onClick.Invoke();
+                 Assert.That(loaded, Is.EqualTo("UA Online Lobby"));
+                 deckBuilder.onClick.Invoke();
+                 Assert.That(loaded,
+                     Is.EqualTo(UAMainMenuUI.DeckBuilderSceneName));
++                settings.onClick.Invoke();
++                Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
+                 exit.onClick.Invoke();
+                 Assert.That(quits, Is.EqualTo(1));
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(root);
+             }
+         }
+ 
+         [Test]
+diff --git a/Assets/Script/UI/UAMainMenuUI.cs b/Assets/Script/UI/UAMainMenuUI.cs
+index 699c784e..f5a78c9d 100644
+--- a/Assets/Script/UI/UAMainMenuUI.cs
++++ b/Assets/Script/UI/UAMainMenuUI.cs
+@@ -4,20 +4,21 @@ using UnityEngine;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.Presentation
+ {
+     public sealed class UAMainMenuUI : MonoBehaviour
+     {
+         public const string SceneName = "UA Main Menu";
+         public const string NetworkSceneName = "UA Network Bootstrap";
+         public const string DeckBuilderSceneName = "UA Deck Builder Scene";
++        public const string SettingsSceneName = "UA Settings";
+ 
+         [SerializeField] private Button playButton;
+         [SerializeField] private Button onlineBattleButton;
+         [SerializeField] private string onlineLobbySceneName = "UA Online Lobby";
+         [SerializeField] private Button deckBuilderButton;
+         [SerializeField] private Button settingsButton;
+         [SerializeField] private Button exitButton;
+         [SerializeField] private TMP_Text statusText;
+ 
+         private Action<string> loadScene = SceneManager.LoadScene;
+@@ -31,31 +32,25 @@ namespace FYP.UA.Presentation
+ 
+         private void WireControls()
+         {
+             if (wired || playButton == null || onlineBattleButton == null || deckBuilderButton == null ||
+                 settingsButton == null || exitButton == null)
+                 return;
+             playButton.onClick.AddListener(() => loadScene(NetworkSceneName));
+             onlineBattleButton.onClick.AddListener(() => loadScene(onlineLobbySceneName));
+             deckBuilderButton.onClick.AddListener(
+                 () => loadScene(DeckBuilderSceneName));
+-            settingsButton.onClick.AddListener(ShowSettingsStatus);
++            settingsButton.onClick.AddListener(() => loadScene(SettingsSceneName));
+             exitButton.onClick.AddListener(() => quit());
+             wired = true;
+         }
+ 
+-        private void ShowSettingsStatus()
+-        {
+-            if (statusText != null)
+-                statusText.text = "Settings are coming soon";
+-        }
+-
+         private static void QuitApplication()
+         {
+ #if UNITY_EDITOR
+             UnityEditor.EditorApplication.isPlaying = false;
+ #else
+             Application.Quit();
+ #endif
+         }
+ 
+         public void ConfigureForTests(Action<string> replacementSceneLoader,
+diff --git a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+index d3b0e241..bdf659a5 100644
+--- a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
++++ b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+@@ -147,20 +147,26 @@ namespace FYP.UA.Tests.EditMode
+             Assert.That(field, Is.Not.Null, fieldName);
+             Assert.That(field.GetValue(owners[0]), Is.SameAs(bodies[0]));
+             Assert.That(bodyPath, Does.Not.Contain("Selection"));
+             Assert.That(bodyPath, Does.Not.Contain("Status"));
+         }
+ 
+         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Confirm download")]
+         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Checking card image resources...")]
+         [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "Deck builder")]
+         [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "LAN TCG simulator")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Settings")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "BGM volume")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "SFX volume")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Display mode")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Keep display changes?")]
++        [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Keep changes")]
+         [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Network lobby")]
+         [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Choose deck · connect · ready")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "AP draw")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Skip block")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Opponent AP 0/0")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Next phase")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Choose an effect")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck count:")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck name")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Card type")]

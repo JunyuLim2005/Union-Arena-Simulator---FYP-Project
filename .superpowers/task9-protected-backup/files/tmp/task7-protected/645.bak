@@ -1,0 +1,55 @@
+# Task 1: Shared actionable card Outline report
+
+Status: DONE. The implementation and test change were committed after valid TDD RED and GREEN runs.
+
+## Implementation summary
+
+Changed `UAActionableCardOutline` to add or reuse one `UnityEngine.UI.Outline` on the visible `Front` or `Image` graphic. It applies playable blue or activatable gold and `(5, -5)` effect distance, enables the outline for actionable states, and disables it for `None` or a missing face graphic. Removed the custom `ActionableOutline` child-image creation. Updated the PlayMode assertions to inspect the visible face, require exactly one enabled Outline with the expected properties, and apply the same snapshot twice to verify component reuse.
+
+## Files changed
+
+- `Assets/Script/Network/Presentation/UAActionableCardOutline.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+The pre-existing edits to `Assets/Scenes/UA/UA Network Bootstrap.unity` and `Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset` were preserved and not staged.
+
+## TDD RED command/output
+
+Command, run outside the sandbox after restoring only the production file to `HEAD` and keeping the updated test:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Unity compiled and ran the suite. Result: 414 tests total, 406 passed, 8 failed. The target test failed on the intended assertion:
+
+```text
+FYP.UA.Networking.Tests.UABattlePresenterTests.MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally
+Actionable visuals use the same face Outline design as Sideline.
+Expected: null
+But was: <empty>
+```
+
+This is an assertion RED, not a compile failure. Evidence is in `TestResults-PlayMode.xml` from the RED run and `Logs/UnityTests-PlayMode-20260925T040534907Z.log`.
+
+## GREEN command/output
+
+After applying the production implementation, the same elevated command completed successfully:
+
+```text
+Unity PlayMode tests passed: 414
+```
+
+The generated XML confirmed `result=Passed`, `passed=414`, `failed=0`, `skipped=0`. Run log: `Logs/UnityTests-PlayMode-20260925T040704903Z.log`.
+
+## Self-review
+
+- `git diff --check` passed with no whitespace errors.
+- `rg` confirmed production no longer creates an `ActionableOutline` child or uses `BorderInset`; the exact blue and gold constants and `(5, -5)` assertion remain.
+- The helper verifies no `ActionableOutline` child and exactly one enabled `Outline` on the visible face with the requested color and effect distance.
+- The runner rewrote the tracked `TestResults-PlayMode.xml`; it was restored to `HEAD` after recording the GREEN result.
+- Only the two intended source files were staged and committed. The protected scene and font changes were left untouched and unstaged.
+
+## Concerns
+
+No outstanding concerns. The first two attempts inside the sandbox stalled during Unity licensing startup; the elevated runs subsequently completed and provided valid RED and GREEN evidence.

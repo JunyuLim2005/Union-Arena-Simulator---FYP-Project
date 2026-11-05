@@ -1,0 +1,45 @@
+# Task 4：确认对话框、Mulligan 与阶段确认折叠
+
+## 状态
+
+实现、验证与提交完成。Commit：`1ab70a4ad32d9846ebaf65708bc800b2d31004e8`（`feat: collapse battle confirmation panels`）。提交仅含 brief 指定的五个文件；提交后暂存区为空。本报告未暂存、未提交。
+
+## TDD 与测试证据
+
+| 阶段 | 证据 | 结果 |
+| --- | --- | --- |
+| RED | `Logs/Task4-Red-licensed.xml`；生产代码修改前执行 | 10 total / 0 passed / 10 failed。失败明确指向缺少 `CollapsiblePanel`、稳定 ID `Show` overload、战斗确认未 Attach panel。 |
+| 首次聚焦 GREEN | `Logs/Task4-Green-licensed.xml` | Unity exit 2；10 total / 9 passed / 1 failed。Mulligan 在 `BeginRecovery()` 后恢复快照时未重新展示。 |
+| 修复后聚焦 GREEN | `Logs/Task4-Green-licensed-rerun.xml` | Unity exit 0；10 total / 10 passed / 0 failed。 |
+| 首次完整回归 | `Logs/Task4-Full-licensed.xml` | 731 total / 729 passed / 2 failed。新增本地阶段测试受场景中权威管理器影响；既有 `FailedPublicArtLoadFallsBackToSleeveWithoutFallback` 未捕获预期 Warning。 |
+| 隔离修正与卡面复现 | `Logs/Task4-Focused-plus-art-final.xml` | Unity exit 0；11 total / 11 passed / 0 failed，包括 10 个新增用例和卡面用例。 |
+| 最终完整回归 | `Logs/Task4-Full-licensed-rerun.xml`；命令 `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` | 脚本 exit 0；731 total / 731 passed / 0 failed / 0 skipped。 |
+
+首次沙箱内 Unity 启动卡在许可证客户端重连，未生成测试结果；后续测试在已批准的外部执行环境串行运行，未修改许可证文件。完整回归脚本覆盖的 `TestResults-PlayMode.xml` 已在每轮后恢复；最终 SHA256 与运行前相同：`0E6ECE6B94591AA2E6CF75F8722F035D3FB8D5F4FE40AC0FB38257036ADB3D81`。
+
+## 实现与自审
+
+- 通用 `UAYesNoConfirmationDialog` 保留旧 `Show` overload，新增稳定 ID overload；`BuildVisuals` 后 Attach panel。同 ID 刷新保留折叠和 disabled 按钮，新 ID 展开。`Hide` 按禁用按钮、清委托、结束操作、关闭对象的顺序执行；`Resolve` 复制回调后先 `Hide`，再调用一次回调。直接停用也清状态。
+- 阻挡、额外抽卡、AttackEnd、Mulligan、权威阶段及本地阶段均使用 brief 指定的稳定 ID。Mulligan 保留原两按钮布局并 Attach panel；隐藏时清理监听器、禁用按钮并结束操作。
+- 战斗 Presenter 的新比赛、`BeginRecovery`、直接 recovery 和 `OnDisable` 均重置其确认 panel；Effect Presenter 的 `ResetForNewMatch` 重置 AttackEnd panel。恢复流程仍由 Effect Presenter 先 `ResetForNewMatch` 再应用恢复快照；Battle Presenter 的 recovery 分支仍跳过普通 effect `ApplySnapshot`。未触及动画、Trigger 或结算顺序，也未开启 InputCommandAdapter 权威命令。
+- 新增用例覆盖同 ID 回调与折叠、不同 ID 展开、Hide/直接停用清理、等待时 disabled、五类确认 ID、折叠不发 `MatchCommand`、恢复与新比赛/停用清理。Mulligan 恢复失败的根因是 `recoveryInProgress` 在 `UpdateMulliganDialog` 调用之后才清除；以传入 recovery 标志允许该快照重开确认，不改变结算顺序。
+- 本地阶段测试在完整场景中碰到已存在的权威管理器，故在该分支暂时清空所选管理器的适配器并在 `finally` 恢复。测试继续严格断言本地 ID。
+- 五授权路径的 `git diff --check` 退出码 0；暂存后 `git diff --cached --check` 退出码 0，cached name-only 精确为五授权文件；提交统计 384 insertions / 20 deletions。提交后 `git diff --cached --name-only` 为空。
+
+## Concerns / handoff
+
+首次完整回归中的既有卡面加载用例出现一次时序相关失败；独立复现和第二次完整回归均通过。没有扩大 Task 4 范围去改卡面加载代码。仓库已有大量其他脏文件，未暂存或整理它们。首次 `git add` 因既存 `.git/index.lock` 失败；主代理核实无 Git 进程并处理陈旧锁后，本代理在外部可写 Git 环境仅暂存五授权文件并完成提交。
+
+## 后续审查修复：Mulligan 新操作监听器
+
+审查确认 `UpdateMulliganDialog` 在旧操作仍打开时切换稳定 ID，会再次向两个按钮追加监听器；一次点击因此发送多条 `DecideMulliganCommand`。新增 `MulliganNewOperationReplacesOldButtonListeners` 用同一比赛中本地席位从 0 切到 1，确认 Dialog 未 Hide、ID 已切换，并严格断言一次 Redraw 点击只发送一条 `DecideMulliganCommand(true)`。
+
+| 阶段 | 命令/证据 | 结果 |
+| --- | --- | --- |
+| RED | Unity PlayMode `-assemblyNames FYP.UA.Networking.Tests -testFilter '^FYP\.UA\.Networking\.Tests\.UABattlePresenterTests\.MulliganNewOperationReplacesOldButtonListeners$'`；`Logs/Task4-Mulligan-Red.xml` | Unity exit 2；1 total / 0 passed / 1 failed；`Expected: property Count equal to 1; But was: 2`。 |
+| GREEN | Unity PlayMode 同 assembly，filter `^FYP\.UA\.Networking\.Tests\.UABattlePresenterTests\.(CollapsibleConfirmation\|MulliganNewOperationReplacesOldButtonListeners)`；`Logs/Task4-Mulligan-Green.xml` | Unity exit 0；新增用例加原 Task 4 十项，11 total / 11 passed / 0 failed。 |
+| 完整回归 | `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`；`Logs/Task4-Mulligan-Full.xml` | 脚本 exit 0；732 total / 732 passed / 0 failed / 0 skipped。 |
+
+最小修复仅在新 ID 分支绑定前对两个 Mulligan 专用按钮分别 `RemoveAllListeners()`，随后各自绑定一次；同 ID 分支不变。未更改 Recovery、Trigger、动画或结算顺序。两授权路径的 `git diff --check` 退出码 0。完整回归覆盖的 `TestResults-PlayMode.xml` 已恢复到运行前 SHA256 `0E6ECE6B94591AA2E6CF75F8722F035D3FB8D5F4FE40AC0FB38257036ADB3D81`。
+
+修复提交：`07830a2d858aca6b295fc0f901dfcfc48e34782e`（`fix: isolate mulligan confirmation operations`）。提交仅含 `UABattlePresenter.cs` 与 `UABattlePresenterTests.cs`；暂存前 index 为空，cached name-only 精确为两文件，`git diff --cached --check` 退出码 0，提交后 index 为空。报告本身不暂存、不提交。

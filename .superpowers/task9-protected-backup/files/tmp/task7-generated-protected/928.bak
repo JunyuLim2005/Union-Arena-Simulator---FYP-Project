@@ -1,0 +1,723 @@
+# Review package: b36a0874..696f6d05
+
+## Commits
+696f6d05 feat: play authoritative UA battle audio
+
+## Files changed
+ Assets/Scenes/UA/UA Battle Zone.unity              | 20 +++++
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     | 46 ++++++++++-
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      | 36 ++++++++
+ .../Network/Presentation/UABattlePresenter.cs      | 31 ++++++-
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 95 ++++++++++++++++++++++
+ 5 files changed, 224 insertions(+), 4 deletions(-)
+
+## Diff
+diff --git a/Assets/Scenes/UA/UA Battle Zone.unity b/Assets/Scenes/UA/UA Battle Zone.unity
+index 18b2e8d7..08d79eb8 100644
+--- a/Assets/Scenes/UA/UA Battle Zone.unity	
++++ b/Assets/Scenes/UA/UA Battle Zone.unity	
+@@ -6815,20 +6815,21 @@ GameObject:
+   - component: {fileID: 1195515411}
+   - component: {fileID: 1195515412}
+   - component: {fileID: 1195515413}
+   - component: {fileID: 1195515414}
+   - component: {fileID: 1195515415}
+   - component: {fileID: 1195515416}
+   - component: {fileID: 1195515417}
+   - component: {fileID: 1195515418}
+   - component: {fileID: 1195515419}
+   - component: {fileID: 1195515421}
++  - component: {fileID: 1195515422}
+   m_Layer: 0
+   m_Name: UABattleManager
+   m_TagString: Untagged
+   m_Icon: {fileID: 0}
+   m_NavMeshLayer: 0
+   m_StaticEditorFlags: 0
+   m_IsActive: 1
+ --- !u!114 &1195515409
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+@@ -7042,20 +7043,39 @@ MonoBehaviour:
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1195515408}
+   m_Enabled: 1
+   m_EditorHideFlags: 0
+   m_Script: {fileID: 11500000, guid: f3e135ef5e03465e8b879a28569ac1a4, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: Assembly-CSharp::UAAuthoritativeSelectionViewAdapter
+   modalUI: {fileID: 376464336}
++--- !u!114 &1195515422
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1195515408}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: d6548669c6abb3f4283e82888ee39fe5, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: FYP.UA.Presentation::UABattleAudioController
++  battleMusic: {fileID: 8300000, guid: 0bf84b32e1e76aa459c624701436eb39, type: 3}
++  drawCardSound: {fileID: 8300000, guid: ccccd8d818cbddc438bce53bbb3c7dfb, type: 3}
++  playCardSound: {fileID: 8300000, guid: 9871ab7f0ec55a34d9be4909436998cd, type: 3}
++  bgmVolume: 0.25
++  sfxVolume: 0.8
++  bgmSource: {fileID: 0}
++  sfxSource: {fileID: 0}
+ --- !u!1 &1201438436
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1201438437}
+   - component: {fileID: 1201438439}
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index d4c48aa9..0e8db974 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -14,20 +14,50 @@ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.EditorTests
+ {
+     public sealed class UANetworkSceneBuilderTests
+     {
++        [Test]
++        public void BattleAudioBuilderRunsTwiceWithoutDuplicates()
++        {
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
++            Scene scene = EditorSceneManager.OpenScene(
++                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
++            UABattlePresenter presenter = scene.GetRootGameObjects()
++                .SelectMany(root => root.GetComponentsInChildren<
++                    UABattlePresenter>(true)).Single();
++            UABattleAudioController[] controllers = presenter.GetComponents<
++                UABattleAudioController>();
++            Assert.That(controllers, Has.Length.EqualTo(1));
++
++            var state = new SerializedObject(controllers[0]);
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "battleMusic").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/Battle/Slow Stride Loop.ogg"));
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "drawCardSound").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/SFX/draw.wav"));
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "playCardSound").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/SFX/playcard.wav"));
++            Assert.That(state.FindProperty("bgmVolume").floatValue,
++                Is.EqualTo(0.25f));
++            Assert.That(state.FindProperty("sfxVolume").floatValue,
++                Is.EqualTo(0.8f));
++        }
++
+         [Test]
+         public void BattleAudioAssetsUseRuntimeAppropriateImportModes()
+         {
+             const string bgmPath =
+                 "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
+             const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
+             const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
+ 
+             Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath), Is.Not.Null);
+             Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath), Is.Not.Null);
+@@ -194,21 +224,21 @@ namespace FYP.UA.EditorTests
+         [Test]
+         public void BattleSceneMatchesLocalMainExceptUiText()
+         {
+             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+             string scenePath = CardContentBuildSceneOrder.BattleScenePath;
+             string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
+             string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
+ 
+             Assert.That(WithoutUiTextOrThemeBackground(workingScene),
+                 Is.EqualTo(WithoutUiTextOrThemeBackground(localMainScene)),
+-                "Battle UI must match the local main ref except m_text/m_Text values.");
++                "Battle UI must match local main except text, theme, and battle audio.");
+         }
+ 
+         [Test]
+         public void BattleSceneHasAccurateEnglishDefaultsWithoutPlaceholders()
+         {
+             Scene scene = EditorSceneManager.OpenScene(
+                 CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+             string[] copy = scene.GetRootGameObjects().SelectMany(root =>
+                     root.GetComponentsInChildren<TMP_Text>(true))
+                 .Select(text => text.text)
+@@ -427,22 +457,32 @@ namespace FYP.UA.EditorTests
+                 string error = process.StandardError.ReadToEnd();
+                 process.WaitForExit();
+                 Assert.That(process.ExitCode, Is.Zero,
+                     "Unable to read local main Battle Scene: " + error);
+                 return output;
+             }
+         }
+ 
+         private static string WithoutUiTextOrThemeBackground(string yaml)
+         {
+-            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
+-                .Split('\n');
++            yaml = yaml.Replace("\r\n", "\n").Replace('\r', '\n');
++            // Audio wiring is validated separately; it does not alter authored UI.
++            foreach (string block in yaml.Split(new[] { "--- !u!" },
++                         StringSplitOptions.None).Where(block => block.Contains(
++                         "guid: d6548669c6abb3f4283e82888ee39fe5")))
++            {
++                string fileId = block.Split('\n')[0].Split('&')[1];
++                yaml = yaml.Replace("--- !u!" + block, string.Empty)
++                    .Replace("  - component: {fileID: " + fileId + "}\n",
++                        string.Empty);
++            }
++            string[] lines = yaml.Split('\n');
+             var result = new StringBuilder(yaml.Length);
+             int themeBackgroundCount = 0;
+             for (int index = 0; index < lines.Length; index++)
+             {
+                 string line = lines[index];
+                 string trimmed = line.TrimStart();
+                 if (trimmed.StartsWith("inputAdapter:",
+                         StringComparison.Ordinal) &&
+                     IsZonePanelBlock(lines, index))
+                     continue;
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index ba687008..972b3d80 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -20,20 +20,56 @@ namespace FYP.UA.Editor
+             "Assets/TextMesh Pro/Fonts/SimHei.ttf";
+         private const string UiTmpFontPath =
+             "Assets/TextMesh Pro/Fonts/SimHei SDF.asset";
+         private static readonly Color Background = Hex("#090D16");
+         private static readonly Color Panel = Hex("#101827");
+         private static readonly Color Control = Hex("#172033");
+         private static readonly Color Accent = Hex("#C93636");
+         private static readonly Color PrimaryText = Hex("#F8FAFC");
+         private static readonly Color SecondaryText = Hex("#94A3B8");
+ 
++        [MenuItem("FYP/UA/Ensure Battle Audio")]
++        public static void EnsureBattleAudio()
++        {
++            const string bgmPath =
++                "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
++            const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
++            const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
++            Scene scene = EditorSceneManager.OpenScene(
++                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
++            UABattlePresenter presenter = scene.GetRootGameObjects()
++                .SelectMany(root => root.GetComponentsInChildren<
++                    UABattlePresenter>(true)).Single();
++            UABattleAudioController audio = presenter.GetComponent<
++                UABattleAudioController>() ??
++                presenter.gameObject.AddComponent<UABattleAudioController>();
++            AudioClip music = AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath);
++            AudioClip draw = AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath);
++            AudioClip play = AssetDatabase.LoadAssetAtPath<AudioClip>(playPath);
++            if (music == null || draw == null || play == null)
++                throw new InvalidOperationException(
++                    "UA battle audio assets are missing from Assets/Audio/UA.");
++
++            var state = new SerializedObject(audio);
++            state.FindProperty("battleMusic").objectReferenceValue = music;
++            state.FindProperty("drawCardSound").objectReferenceValue = draw;
++            state.FindProperty("playCardSound").objectReferenceValue = play;
++            state.FindProperty("bgmVolume").floatValue = 0.25f;
++            state.FindProperty("sfxVolume").floatValue = 0.8f;
++            state.ApplyModifiedPropertiesWithoutUndo();
++            if (!EditorSceneManager.SaveScene(scene,
++                    CardContentBuildSceneOrder.BattleScenePath))
++                throw new InvalidOperationException(
++                    "Failed to save UA battle audio wiring.");
++            AssetDatabase.SaveAssets();
++        }
++
+         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
+         public static void Build()
+         {
+             Scene scene = EditorSceneManager.NewScene(
+                 NewSceneSetup.EmptyScene, NewSceneMode.Single);
+             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+             if (font == null)
+                 throw new InvalidOperationException(
+                     "NotoSansJP UI font was not found.");
+             TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 84f208ea..4653ffd8 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -78,20 +78,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+         retirementVisualOwners = new();
+     private readonly Dictionary<CanvasGroup, UACombatPreparedSequence>
+         returnToDeckVisualOwners = new();
+     private readonly Dictionary<long, UAReturnToDeckEventBatch>
+         returnToDeckEvents = new();
+     private readonly HashSet<string> desiredVisualKeys = new(StringComparer.Ordinal);
+     private readonly Dictionary<GameObject, RectTransformGeometry>
+         normalRectTransformGeometries = new();
+     private readonly HashSet<GameObject> previewVisuals = new();
+     private readonly List<string> acceptedEventLines = new();
++    private readonly Dictionary<long, int> pendingPlayCardSounds = new();
+     private long snapshotRevision = -1;
+     private long eventRevision = -1;
+     private int eventIndex = -1;
+     private long declaredBlockEventRevision = -1;
+     private long characterPlayedEventRevision = -1;
+     private long raidPerformedEventRevision = -1;
+     private string declaredBlockerInstanceId;
+     private string currentMatchId;
+     private PlayerSnapshot latestAcceptedSnapshot;
+     private bool recoveryInProgress;
+@@ -99,20 +100,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private bool canPassBlock;
+     private Button wiredPassBlockButton;
+     private UAInputCommandAdapter wiredInputAdapter;
+     private UAFieldCardActionMenu fieldActionMenu;
+     private UAYesNoConfirmationDialog blockDecisionDialog;
+     private UAYesNoConfirmationDialog extraDrawDialog;
+     private GameObject mulliganDialog;
+     private Button mulliganRedrawButton;
+     private Button mulliganKeepButton;
+     private UACombatAnimationController combatAnimation;
++    private UABattleAudioController battleAudio;
+     private UACombatPreparedSequence deferredTriggerSequence;
+     private UACombatPreparedSequence deferredDrawSequence;
+     private UACombatPreparedSequence deferredEntrySequence;
+     private UACombatPreparedSequence deferredBlockSequence;
+     private UACombatPreparedSequence deferredRetirementSequence;
+     private UACombatPreparedSequence deferredReturnToDeckSequence;
+     private readonly Dictionary<UACombatPreparedSequence, int> retirementCueProgress = new();
+     private readonly Dictionary<Transform, (GameObject Visual, UACombatPreparedSequence Owner,
+         string Key, PlayerId Player)>
+         retirementCuePreviews = new();
+@@ -125,20 +127,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+ 
+     internal bool AllowsInteraction => isActiveAndEnabled &&
+         !recoveryInProgress && !animationInteractionDeferred;
+ 
+     private void Awake()
+     {
+         combatAnimation = GetComponent<UACombatAnimationController>() ??
+             gameObject.AddComponent<UACombatAnimationController>();
++        battleAudio = GetComponent<UABattleAudioController>() ??
++            gameObject.AddComponent<UABattleAudioController>();
+         ConfigureCombatAnimation();
+         if (definitionArtResolverProvider != null)
+             definitionArtResolver =
+                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+         if (cardDetailPresenterProvider != null)
+             cardDetailPresenter =
+                 cardDetailPresenterProvider as IUACardDetailPresenter;
+         if (localZonePanelProvider != null)
+             localZonePanel =
+                 localZonePanelProvider as IUAAuthoritativeZonePanelView;
+@@ -302,20 +306,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     {
+         ApplySnapshot(snapshot, true);
+     }
+ 
+     private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+     {
+         if (snapshot == null)
+             throw new ArgumentNullException(nameof(snapshot));
+         if (recovery)
+         {
++            pendingPlayCardSounds.Clear();
++            battleAudio?.ResetPresentation();
+             animationInteractionDeferred = false;
+             ClearDeferredReturnToDeck();
+             ClearDeferredRetirement();
+             declaredBlockEventRevision = -1;
+             declaredBlockerInstanceId = null;
+             characterPlayedEventRevision = -1;
+             raidPerformedEventRevision = -1;
+             deferredEntrySequence = null;
+             deferredDrawSequence = null;
+             deferredTriggerSequence = null;
+@@ -536,20 +542,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+             }
+             extraDrawDialog?.Hide();
+         }
+         else
+             UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+             deferAnyPanel || !isActiveAndEnabled
+                 ? null : snapshot.PendingEffectSession,
+             new PlayerId(localPlayerSeat), snapshot);
+         latestAcceptedSnapshot = snapshot;
++        PlayPendingCardSounds(snapshot.Revision, recovery);
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+                 isActiveAndEnabled ? snapshot.PendingEffectSession : null,
+                 new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(isActiveAndEnabled);
+         }
+         if (deferredReturnToDeckSequence == null)
+             UpdateZonePanels(snapshot);
+@@ -587,21 +594,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+                         () => CancelDeferredReturnToDeck(
+                             preparedReturnToDeck));
+                 if (preparedPresentation != null)
+                 {
+                     combatAnimation.Enqueue(preparedPresentation,
+                         () => CompleteDeferredPresentation(
+                             preparedPresentation, hiddenEntries, hiddenDrawCards),
+                         () => CancelDeferredPresentation(
+                             preparedPresentation, hiddenEntries, hiddenDrawCards),
+                         cue => CompletePresentationCue(preparedPresentation,
+-                            cue, hiddenEntries, hiddenDrawCards));
++                            cue, hiddenEntries, hiddenDrawCards),
++                        onCueStarted: cue => battleAudio?.PlayCue(cue));
+                 }
+             }
+             else
+             {
+                 CancelDeferredDamagePresentation(preparedAnimation,
+                     deferredRevealedLife, deferTriggerPanel);
+                 CancelDeferredRetirement(preparedRetirement);
+                 CancelDeferredReturnToDeck(preparedReturnToDeck);
+                 CancelDeferredPresentation(preparedPresentation,
+                     hiddenEntries, hiddenDrawCards);
+@@ -1185,20 +1193,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private void PresentDeferredBlockPanel(UACombatPreparedSequence sequence)
+     {
+         if (deferredBlockSequence != sequence)
+             return;
+         deferredBlockSequence = null;
+         PresentLatestPanelsAfterAnimations();
+     }
+ 
+     private void ResetForNewMatch()
+     {
++        pendingPlayCardSounds.Clear();
++        battleAudio?.ResetPresentation();
+         animationInteractionDeferred = false;
+         ClearDeferredReturnToDeck();
+         ClearDeferredRetirement();
+         declaredBlockEventRevision = -1;
+         declaredBlockerInstanceId = null;
+         characterPlayedEventRevision = -1;
+         raidPerformedEventRevision = -1;
+         restoreAnimationPanelsOnEnable = false;
+         deferredEntrySequence = null;
+         deferredDrawSequence = null;
+@@ -1265,20 +1275,27 @@ public sealed class UABattlePresenter : MonoBehaviour
+         foreach (MatchEvent item in events
+             .Where(item => item != null)
+             .OrderBy(item => item.Revision)
+             .ThenBy(item => item.EventIndex))
+         {
+             if (item.Revision < eventRevision ||
+                 (item.Revision == eventRevision && item.EventIndex <= eventIndex))
+                 continue;
+             eventRevision = item.Revision;
+             eventIndex = item.EventIndex;
++            if (item.EventType == MatchEventType.CardPlayed &&
++                (string.Equals(item.Payload, "field", StringComparison.Ordinal) ||
++                 string.Equals(item.Payload, "event", StringComparison.Ordinal)))
++            {
++                pendingPlayCardSounds.TryGetValue(item.Revision, out int count);
++                pendingPlayCardSounds[item.Revision] = count + 1;
++            }
+             if (item.EventType == MatchEventType.BlockDeclared)
+             {
+                 declaredBlockEventRevision = item.Revision;
+                 declaredBlockerInstanceId = item.Payload;
+             }
+             if (item.EventType == MatchEventType.CardPlayed &&
+                 string.Equals(item.Payload, "character", StringComparison.Ordinal))
+                 characterPlayedEventRevision = item.Revision;
+             else if (item.EventType == MatchEventType.RaidPerformed)
+                 raidPerformedEventRevision = item.Revision;
+@@ -1301,20 +1318,32 @@ public sealed class UABattlePresenter : MonoBehaviour
+                         new UAReturnToDeckEventBatch(item.Revision, merged);
+                 }
+             }
+             acceptedEventLines.Add(
+                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
+                 item.Payload);
+         }
+         HideEventLog();
+     }
+ 
++    private void PlayPendingCardSounds(long revision, bool recovery)
++    {
++        pendingPlayCardSounds.TryGetValue(revision, out int count);
++        foreach (long old in pendingPlayCardSounds.Keys
++                     .Where(value => value <= revision).ToArray())
++            pendingPlayCardSounds.Remove(old);
++        if (recovery)
++            return;
++        for (int index = 0; index < count; index++)
++            battleAudio?.PlayCard();
++    }
++
+     private void HideEventLog()
+     {
+         SetText(eventLogText, string.Empty);
+         if (eventLogText is Component component)
+             component.gameObject.SetActive(false);
+         else if (eventLogText is GameObject gameObject)
+             gameObject.SetActive(false);
+     }
+ 
+     private void ReconcilePlayer(PlayerStateSnapshot player,
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index e6e86a41..12da026a 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -29,20 +29,93 @@ namespace FYP.UA.Networking.Tests
+         private void OnTransformParentChanged()
+         {
+             ChangeCount++;
+         }
+     }
+ 
+     public sealed class UABattlePresenterTests
+     {
+         private readonly List<UnityEngine.Object> cleanup = new();
+ 
++        [UnityTest]
++        public IEnumerator FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),
++                new MatchEvent(2, 1, MatchEventType.CardPlayed, "event")
++            });
++            Assert.That(audio.CardPlayCount, Is.Zero);
++
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            yield return null;
++            Assert.That(audio.CardPlayCount, Is.EqualTo(2));
++        }
++
++        [Test]
++        public void CharacterEventDoesNotBypassEntryCueOrDoublePlay()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "character")
++            });
++            Assert.That(audio.CardPlayCount, Is.Zero);
++        }
++
++        [Test]
++        public void RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            var events = new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
++            };
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero);
++
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero,
++                "The already accepted revision must not be replayed at revision 3.");
++        }
++
++        [Test]
++        public void DuplicateFieldEventsAndSnapshotsPlayOnce()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            var events = new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
++            };
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
++        }
++
+         [TearDown]
+         public void TearDown()
+         {
+             foreach (UnityEngine.Object item in cleanup)
+             {
+                 if (item != null)
+                     UnityEngine.Object.DestroyImmediate(item);
+             }
+             cleanup.Clear();
+         }
+@@ -1991,31 +2064,34 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(Mathf.DeltaAngle(0f, first.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+             Assert.That(Mathf.DeltaAngle(0f, second.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+         }
+ 
+         [UnityTest]
+         public IEnumerator DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion()
+         {
+             PresenterFixture fixture = CreateDrawPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             UAYesNoConfirmationDialog dialog = UAYesNoConfirmationDialog.Create(
+                 fixture.Presenter.transform, "AP draw confirmation");
+             SetField(fixture.Presenter, "extraDrawDialog", dialog);
+             fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+             fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
+             CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                 .GetComponent<CanvasGroup>();
+             UACombatAnimationController controller = fixture.Presenter
+                 .GetComponent<UACombatAnimationController>();
+ 
+             Assert.That(controller.IsPlaying, Is.True);
++            Assert.That(audio.DrawPlayCount, Is.EqualTo(1));
+             Assert.That(drawn.alpha, Is.Zero);
+             Assert.That(drawn.blocksRaycasts, Is.False);
+             Assert.That(drawn.interactable, Is.False);
+             Assert.That(dialog.gameObject.activeSelf, Is.False);
+ 
+             yield return new WaitForSecondsRealtime(1.7f);
+ 
+             Assert.That(controller.IsPlaying, Is.False);
+             Assert.That(drawn.alpha, Is.EqualTo(1f));
+             Assert.That(drawn.blocksRaycasts, Is.True);
+@@ -2508,67 +2584,74 @@ namespace FYP.UA.Networking.Tests
+                 ? GetField<Queue<UACombatPreparedSequence>>(controller, "queue").Single()
+                 : GetField<UACombatPreparedSequence>(controller, "current");
+             return (fixture, view, loader, face, placeholder, loaded,
+                 sequence.Cues.Single().Proxies.Single());
+         }
+ 
+         [UnityTest]
+         public IEnumerator CharacterEntryFinishesBeforeLatestEffectPanel()
+         {
+             PresenterFixture fixture = CreateEntryPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             RecordingEffectCardView view = BindDrawEffectView(fixture);
+             ApplyEntryBefore(fixture);
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(2, 1, MatchEventType.CardPlayed, "character")
+             });
+             fixture.Presenter.ApplySnapshot(EntryAfter(2, "stale"));
+             UACombatAnimationController controller = fixture.Presenter
+                 .GetComponent<UACombatAnimationController>();
+             Image face = EntryFace(fixture);
+             Assert.That(controller.IsPlaying, Is.True);
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+             Assert.That(face.enabled, Is.False);
+             Assert.That(view.IsOpen, Is.False);
+             Assert.That(GetField<long>(fixture.Presenter,
+                 "characterPlayedEventRevision"), Is.EqualTo(-1));
+             fixture.Presenter.ApplySnapshot(EntryAfter(3, "latest"));
+             Assert.That(face.enabled, Is.False);
+             Assert.That(view.IsOpen, Is.False);
+             yield return FinishEntryQueue(controller);
+             Assert.That(face.enabled, Is.True);
+             Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+             Assert.That(view.OpenCount, Is.EqualTo(1));
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+         }
+ 
+         [UnityTest]
+         public IEnumerator RaidEntryHidesOnlyTopFaceWhileBodyRemainsVisible()
+         {
+             PresenterFixture fixture = CreateEntryPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             CardSnapshot body = EntryCard("body", CardZone.FrontLine);
+             fixture.Presenter.ApplySnapshot(Snapshot(1,
+                 Player(0, hand: Zone(EntryCard("entry", CardZone.Hand)),
+                     front: Zone(body)), Player(1)));
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(2, 1, MatchEventType.RaidPerformed, "entry")
+             });
+             fixture.Presenter.ApplySnapshot(Snapshot(2,
+                 Player(0, front: Zone(Card("entry", "DEF/entry", null, 0,
+                     CardZone.FrontLine, 0, raid: new[]
+                     {
+                         Layer("body", "DEF/body", null, 0),
+                         Layer("entry", "DEF/entry", null, 0)
+                     }, printedBP: 4000, currentBP: 4000))), Player(1)));
+             Transform root = FindPresented(fixture.PlayerFront, "entry");
+             Image face = root.Find("Front").GetComponent<Image>();
+             Image bodyFace = root.Find("RaidLayers/body/Front").GetComponent<Image>();
+             Assert.That(face.enabled, Is.False);
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+             Assert.That(root.gameObject.activeInHierarchy, Is.True);
+             Assert.That(root.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+             Assert.That(bodyFace.enabled, Is.True);
+             Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+             Assert.That(GetField<long>(fixture.Presenter,
+                 "raidPerformedEventRevision"), Is.EqualTo(-1));
+             yield return FinishEntryQueue(fixture.Presenter
+                 .GetComponent<UACombatAnimationController>());
+             Assert.That(face.enabled, Is.True);
+             Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+@@ -8856,24 +8939,36 @@ namespace FYP.UA.Networking.Tests
+ 
+             Type binderType = Type.GetType(
+                 "FYP.CardContent.CardArtBinder, FYP.CardContent.Runtime");
+             Assert.That(detail.GetComponent(binderType), Is.Not.Null,
+                 "Hover detail art must be bound asynchronously.");
+             Assert.That(effectText.text,
+                 Is.Not.Empty.And.Not.EqualTo("New Text"));
+             modalType.GetMethod("CloseAuthoritative").Invoke(modal, null);
+         }
+ 
++        private UABattleAudioController ConfigureAudio(UABattleAudioController audio)
++        {
++            AudioClip bgm = Track(AudioClip.Create("bgm", 32, 1, 8000, false));
++            AudioClip draw = Track(AudioClip.Create("draw", 32, 1, 8000, false));
++            AudioClip play = Track(AudioClip.Create("play", 32, 1, 8000, false));
++            audio.ConfigureForTests(bgm, draw, play);
++            audio.ResetPresentation();
++            return audio;
++        }
++
+         private PresenterFixture CreatePresenterFixture()
+         {
+             GameObject root = Track(new GameObject("PresenterFixture"));
++            root.AddComponent<UABattleAudioController>();
+             UABattlePresenter presenter = root.AddComponent<UABattlePresenter>();
++            SetField(presenter, "battleAudio", root.GetComponent<UABattleAudioController>());
+             PresenterFixture fixture = new PresenterFixture
+             {
+                 Presenter = presenter,
+                 PlayerHand = Child(root, "PlayerHand"),
+                 PlayerLife = Child(root, "PlayerLife"),
+                 PlayerRevealed = Child(root, "PlayerRevealed"),
+                 PlayerFront = Child(root, "PlayerFront", 4),
+                 PlayerEnergy = Child(root, "PlayerEnergy", 4),
+                 PlayerDeck = RectChild(root, "PlayerDeck"),
+                 PlayerOutside = RectChild(root, "PlayerOutside"),

@@ -1,0 +1,340 @@
+﻿diff --git a/Assets/Resources/UA-Cards/eva_crawler.py b/Assets/Resources/UA-Cards/eva_crawler.py
+new file mode 100644
+index 00000000..d3f86ea1
+--- /dev/null
++++ b/Assets/Resources/UA-Cards/eva_crawler.py
+@@ -0,0 +1,121 @@
++import importlib.util
++import os
++import time
++from pathlib import Path
++
++
++TARGET_TITLE = "ヱヴァンゲリヲン新劇場版"
++BASE_CRAWLER_FILENAME = "ua-crawler.py"
++OUTPUT_FILENAME = "ua_cards_cloud.json"
++
++
++def load_base_crawler(script_directory=None):
++    directory = Path(
++        script_directory
++        if script_directory is not None
++        else Path(__file__).resolve().parent
++    )
++    crawler_path = directory / BASE_CRAWLER_FILENAME
++    spec = importlib.util.spec_from_file_location(
++        "ua_crawler_shared",
++        crawler_path,
++    )
++
++    if spec is None or spec.loader is None:
++        raise RuntimeError(f"Cannot load base crawler: {crawler_path}")
++
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def find_eva_title(title_options):
++    for title in title_options:
++        if title.get("name") == TARGET_TITLE:
++            return title
++
++    raise RuntimeError(f"EVA title was not found: {TARGET_TITLE}")
++
++
++def create_session():
++    import requests
++
++    session = requests.Session()
++    session.headers.update({
++        "User-Agent": (
++            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
++            "AppleWebKit/537.36 (KHTML, like Gecko) "
++            "Chrome/120.0.0.0 Safari/537.36"
++        ),
++        "Referer": "https://www.unionarena-tcg.com/jp/cardlist/",
++    })
++    return session
++
++
++def crawl_eva_cards(
++    base_crawler=None,
++    session=None,
++    output_path=None,
++    sleep_func=time.sleep,
++):
++    base = base_crawler if base_crawler is not None else load_base_crawler()
++    owns_session = session is None
++    active_session = session if session is not None else create_session()
++    final_output = Path(
++        output_path
++        if output_path is not None
++        else Path(__file__).resolve().parent / OUTPUT_FILENAME
++    )
++    temporary_output = Path(str(final_output) + ".tmp")
++
++    try:
++        title_options = base.get_title_options(active_session)
++        eva_title = find_eva_title(title_options)
++        card_links = base.get_card_links(active_session, eva_title)
++
++        if not card_links:
++            raise RuntimeError("No EVA card links were found.")
++
++        cards = []
++        for index, detail_url in enumerate(card_links, start=1):
++            print(f"[{index}/{len(card_links)}] Fetching: {detail_url}")
++            detail_soup = base.request_soup(active_session, detail_url)
++            card = base.parse_card(detail_soup, eva_title["name"])
++            if card is None:
++                raise RuntimeError(
++                    f"EVA card could not be parsed: {detail_url}"
++                )
++            cards.append(card)
++            sleep_func(base.REQUEST_DELAY)
++
++        if len(cards) != len(card_links):
++            raise RuntimeError(
++                f"EVA card count mismatch: links={len(card_links)}, "
++                f"cards={len(cards)}"
++            )
++
++        base.save_cards(cards, str(temporary_output))
++        os.replace(temporary_output, final_output)
++        print(f"EVA crawl completed: {len(cards)} cards.")
++        print(f"Output: {final_output}")
++        return cards
++    finally:
++        if temporary_output.exists():
++            temporary_output.unlink()
++        if owns_session:
++            active_session.close()
++
++
++def main():
++    try:
++        crawl_eva_cards()
++    except KeyboardInterrupt:
++        print("EVA crawl was cancelled.")
++        raise SystemExit(130)
++    except Exception as error:
++        print(f"EVA crawl failed: {error}")
++        raise SystemExit(1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/Tests/UAData/test_eva_crawler.py b/Tests/UAData/test_eva_crawler.py
+new file mode 100644
+index 00000000..c9a0ef39
+--- /dev/null
++++ b/Tests/UAData/test_eva_crawler.py
+@@ -0,0 +1,207 @@
++import importlib.util
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++
++REPO_ROOT = Path(__file__).resolve().parents[2]
++EVA_CRAWLER_PATH = (
++    REPO_ROOT
++    / "Assets"
++    / "Resources"
++    / "UA-Cards"
++    / "eva_crawler.py"
++)
++
++
++def load_eva_crawler():
++    spec = importlib.util.spec_from_file_location(
++        "eva_crawler",
++        EVA_CRAWLER_PATH,
++    )
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++class FakeBaseCrawler:
++    REQUEST_DELAY = 1.0
++
++    def __init__(self, fail_url=None, return_none_url=None):
++        self.fail_url = fail_url
++        self.return_none_url = return_none_url
++        self.saved_output_paths = []
++
++    def get_title_options(self, session):
++        return [
++            {"value": "other", "name": "コードギアス"},
++            {
++                "value": "eva",
++                "name": "ヱヴァンゲリヲン新劇場版",
++            },
++        ]
++
++    def get_card_links(self, session, title):
++        if title["value"] != "eva":
++            raise AssertionError("Non-EVA title was selected.")
++
++        return ["detail-1", "detail-2"]
++
++    def request_soup(self, session, url):
++        if url == self.fail_url:
++            raise RuntimeError("request failed")
++
++        return {"url": url}
++
++    def parse_card(self, detail_soup, series_name):
++        url = detail_soup["url"]
++
++        if url == self.return_none_url:
++            return None
++
++        return {
++            "CardId": url,
++            "Series": series_name,
++            "EnergyReq": "0赤1",
++        }
++
++    def save_cards(self, cards, output_path):
++        self.saved_output_paths.append(Path(output_path))
++        cards.sort(key=lambda card: card["CardId"])
++
++        with open(
++            output_path,
++            "w",
++            encoding="utf-8",
++        ) as output_file:
++            json.dump(
++                cards,
++                output_file,
++                ensure_ascii=False,
++                indent=4,
++            )
++
++
++class EvaCrawlerTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.crawler = load_eva_crawler()
++
++    def test_exact_eva_title_is_selected(self):
++        options = [
++            {"value": "near", "name": "エヴァンゲリオン"},
++            {
++                "value": "eva",
++                "name": "ヱヴァンゲリヲン新劇場版",
++            },
++        ]
++
++        selected = self.crawler.find_eva_title(options)
++
++        self.assertEqual(selected["value"], "eva")
++
++    def test_missing_exact_eva_title_raises(self):
++        with self.assertRaisesRegex(
++            RuntimeError,
++            "EVA title was not found",
++        ):
++            self.crawler.find_eva_title([
++                {
++                    "value": "near",
++                    "name": "エヴァンゲリオン",
++                },
++            ])
++
++    def test_success_replaces_output_with_eva_only_cards(self):
++        with tempfile.TemporaryDirectory() as directory:
++            output_path = Path(directory) / "ua_cards_cloud.json"
++            output_path.write_text(
++                '[{"CardId": "OLD"}]',
++                encoding="utf-8",
++            )
++
++            base_crawler = FakeBaseCrawler()
++            cards = self.crawler.crawl_eva_cards(
++                base_crawler=base_crawler,
++                session=object(),
++                output_path=output_path,
++                sleep_func=lambda seconds: None,
++            )
++
++            saved_cards = json.loads(
++                output_path.read_text(encoding="utf-8")
++            )
++
++            self.assertEqual(len(cards), 2)
++            self.assertEqual(saved_cards, cards)
++            self.assertTrue(all(
++                card["Series"]
++                == "ヱヴァンゲリヲン新劇場版"
++                for card in saved_cards
++            ))
++            self.assertEqual(
++                base_crawler.saved_output_paths,
++                [Path(str(output_path) + ".tmp")],
++            )
++            self.assertFalse(
++                Path(str(output_path) + ".tmp").exists()
++            )
++
++    def test_request_failure_preserves_existing_output(self):
++        with tempfile.TemporaryDirectory() as directory:
++            output_path = Path(directory) / "ua_cards_cloud.json"
++            original = '[{"CardId": "OLD"}]'
++            output_path.write_text(original, encoding="utf-8")
++
++            with self.assertRaisesRegex(
++                RuntimeError,
++                "request failed",
++            ):
++                self.crawler.crawl_eva_cards(
++                    base_crawler=FakeBaseCrawler(
++                        fail_url="detail-2"
++                    ),
++                    session=object(),
++                    output_path=output_path,
++                    sleep_func=lambda seconds: None,
++                )
++
++            self.assertEqual(
++                output_path.read_text(encoding="utf-8"),
++                original,
++            )
++            self.assertFalse(
++                Path(str(output_path) + ".tmp").exists()
++            )
++
++    def test_parse_failure_preserves_existing_output(self):
++        with tempfile.TemporaryDirectory() as directory:
++            output_path = Path(directory) / "ua_cards_cloud.json"
++            original = '[{"CardId": "OLD"}]'
++            output_path.write_text(original, encoding="utf-8")
++
++            with self.assertRaisesRegex(
++                RuntimeError,
++                "could not be parsed",
++            ):
++                self.crawler.crawl_eva_cards(
++                    base_crawler=FakeBaseCrawler(
++                        return_none_url="detail-2"
++                    ),
++                    session=object(),
++                    output_path=output_path,
++                    sleep_func=lambda seconds: None,
++                )
++
++            self.assertEqual(
++                output_path.read_text(encoding="utf-8"),
++                original,
++            )
++            self.assertFalse(
++                Path(str(output_path) + ".tmp").exists()
++            )
++
++
++if __name__ == "__main__":
++    unittest.main()

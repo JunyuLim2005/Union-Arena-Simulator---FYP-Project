@@ -1,0 +1,598 @@
+## Commits
+9cd06785 fix: preserve collapsible panel backdrop and interaction state
+b6dab34a feat: add collapsible battle panel component
+## Stat
+ .../Network/Presentation/UACollapsiblePanel.cs     | 308 +++++++++++++++++++++
+ .../Presentation/UACollapsiblePanel.cs.meta        |   2 +
+ Assets/Tests/PlayMode/UACollapsiblePanelTests.cs   | 250 +++++++++++++++++
+ .../Tests/PlayMode/UACollapsiblePanelTests.cs.meta |   2 +
+ 4 files changed, 562 insertions(+)
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+new file mode 100644
+index 00000000..7bdb1d20
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+@@ -0,0 +1,308 @@
++using System;
++using System.Collections;
++using TMPro;
++using UnityEngine;
++using UnityEngine.UI;
++
++public sealed class UACollapsiblePanel : MonoBehaviour
++{
++    public static event Action<UACollapsiblePanel, bool> GlobalCollapseStateChanged;
++    public static event Action<UACollapsiblePanel> GlobalExpandRequested;
++    public static event Action<UACollapsiblePanel> GlobalOperationBegan;
++
++    public bool IsOpen { get; private set; }
++    public bool IsCollapsed { get; private set; }
++    public string OperationId { get; private set; }
++
++    private GameObject fullContent;
++    private Graphic backdrop;
++    private CanvasGroup contentGroup;
++    private CanvasGroup backdropGroup;
++    private RectTransform statusBar;
++    private TMP_Text statusText;
++    private Button collapseButton;
++    private Button expandButton;
++    private LayoutElement barLayout;
++    private Coroutine transition;
++    private string status = "Action pending";
++    private bool interactionSuppressed;
++    private bool contentInteractable;
++    private bool contentBlocksRaycasts;
++    private bool backdropInteractable;
++    private bool backdropBlocksRaycasts;
++
++    public static UACollapsiblePanel Attach(GameObject operationRoot,
++        GameObject fullContent, Graphic backdrop)
++    {
++        if (operationRoot == null)
++            throw new ArgumentNullException(nameof(operationRoot));
++        if (fullContent == null)
++            throw new ArgumentNullException(nameof(fullContent));
++        UACollapsiblePanel panel = operationRoot.GetComponent<UACollapsiblePanel>();
++        if (panel == null)
++            panel = operationRoot.AddComponent<UACollapsiblePanel>();
++        panel.fullContent = fullContent;
++        panel.backdrop = backdrop;
++        panel.contentGroup = fullContent.GetComponent<CanvasGroup>();
++        panel.backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
++        panel.EnsureVisuals();
++        panel.ApplyCurrentState(false);
++        return panel;
++    }
++
++    public void BeginOperation(string operationId, string title, string progressText = null)
++    {
++        string next = string.IsNullOrWhiteSpace(operationId)
++            ? BuildFallbackOperationId(title) : operationId;
++        bool sameOperation = IsOpen && string.Equals(OperationId, next, StringComparison.Ordinal);
++        IsOpen = true;
++        OperationId = next;
++        UpdateStatus(title, progressText);
++        EnsureVisuals();
++        if (!sameOperation)
++        {
++            SetCollapsed(false, false);
++            GlobalOperationBegan?.Invoke(this);
++        }
++        ApplyCurrentState(false);
++    }
++
++    public void UpdateStatus(string title, string progressText = null)
++    {
++        status = string.IsNullOrWhiteSpace(title) ? "Action pending" : title;
++        if (!string.IsNullOrWhiteSpace(progressText))
++            status += " · " + progressText;
++        if (statusText != null)
++            statusText.text = status;
++        UpdateBarWidth();
++    }
++
++    public void Collapse()
++    {
++        if (!IsOpen || IsCollapsed)
++            return;
++        SetCollapsed(true, true);
++    }
++
++    public void Expand()
++    {
++        if (!IsOpen || !IsCollapsed)
++            return;
++        GlobalExpandRequested?.Invoke(this);
++        SetCollapsed(false, true);
++    }
++
++    public void EndOperation()
++    {
++        StopTransition();
++        IsOpen = false;
++        OperationId = null;
++        SetCollapsed(false, false);
++        ApplyCurrentState(false);
++    }
++
++    public void ResetForLifecycle() => EndOperation();
++
++    private static string BuildFallbackOperationId(string title) =>
++        "action:" + (string.IsNullOrWhiteSpace(title) ? "Action pending" : title);
++
++    private void SetCollapsed(bool collapsed, bool animate)
++    {
++        bool changed = IsCollapsed != collapsed;
++        IsCollapsed = collapsed;
++        ApplyCurrentState(animate);
++        if (changed)
++            GlobalCollapseStateChanged?.Invoke(this, collapsed);
++    }
++
++    private void ApplyCurrentState(bool animate)
++    {
++        StopTransition();
++        if (fullContent == null)
++            return;
++        bool visible = IsOpen && !IsCollapsed;
++        if (statusBar != null)
++            statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
++        bool suppress = IsOpen && IsCollapsed;
++        SetInteraction(contentGroup, suppress, interactionSuppressed,
++            ref contentInteractable, ref contentBlocksRaycasts);
++        SetInteraction(backdropGroup, suppress, interactionSuppressed,
++            ref backdropInteractable, ref backdropBlocksRaycasts);
++        interactionSuppressed = suppress;
++        if (backdrop != null)
++            backdrop.raycastTarget = visible;
++        if (visible)
++            fullContent.SetActive(true);
++        if (animate && isActiveAndEnabled && contentGroup != null &&
++            (backdrop == null || backdropGroup != null))
++            transition = StartCoroutine(Transition(visible));
++        else
++            FinishTransition(visible);
++    }
++
++    private IEnumerator Transition(bool visible)
++    {
++        float contentStart = contentGroup.alpha;
++        float backdropStart = backdropGroup != null ? backdropGroup.alpha : 0f;
++        float target = visible ? 1f : 0f;
++        float elapsed = 0f;
++        while (elapsed < 0.2f)
++        {
++            elapsed += Time.unscaledDeltaTime;
++            contentGroup.alpha = Mathf.Lerp(contentStart, target, elapsed / 0.2f);
++            if (backdropGroup != null)
++                backdropGroup.alpha = Mathf.Lerp(backdropStart, target, elapsed / 0.2f);
++            yield return null;
++        }
++        FinishTransition(visible);
++        transition = null;
++    }
++
++    private void FinishTransition(bool visible)
++    {
++        if (contentGroup != null)
++            contentGroup.alpha = visible ? 1f : 0f;
++        if (backdropGroup != null)
++            backdropGroup.alpha = visible ? 1f : 0f;
++        else if (backdrop != null)
++            backdrop.enabled = visible;
++        fullContent.SetActive(visible);
++    }
++
++    private static void SetInteraction(CanvasGroup group, bool suppress,
++        bool wasSuppressed, ref bool interactable, ref bool blocksRaycasts)
++    {
++        if (group == null)
++            return;
++        if (suppress && !wasSuppressed)
++        {
++            interactable = group.interactable;
++            blocksRaycasts = group.blocksRaycasts;
++        }
++        if (suppress || wasSuppressed)
++        {
++            group.interactable = !suppress && interactable;
++            group.blocksRaycasts = !suppress && blocksRaycasts;
++        }
++    }
++
++    private void StopTransition()
++    {
++        if (transition != null)
++            StopCoroutine(transition);
++        transition = null;
++    }
++
++    private void OnDisable()
++    {
++        StopTransition();
++        ApplyCurrentState(false);
++    }
++
++    private void OnDestroy()
++    {
++        StopTransition();
++        if (collapseButton != null)
++            collapseButton.onClick.RemoveListener(Collapse);
++        if (expandButton != null)
++            expandButton.onClick.RemoveListener(Expand);
++    }
++
++    private void EnsureVisuals()
++    {
++        if (fullContent == null)
++            return;
++        if (collapseButton == null)
++        {
++            Transform existing = fullContent.transform.Find("Collapse Button");
++            collapseButton = existing != null ? existing.GetComponent<Button>() :
++                CreateButton(fullContent.transform, "Collapse Button", "Minimize");
++            RectTransform rect = (RectTransform)collapseButton.transform;
++            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
++            rect.anchoredPosition = new Vector2(-12f, -12f);
++            rect.sizeDelta = new Vector2(120f, 40f);
++            collapseButton.onClick.AddListener(Collapse);
++        }
++        if (statusBar == null)
++        {
++            Transform existing = transform.Find("Collapsed Status Bar");
++            if (existing == null)
++            {
++                var bar = new GameObject("Collapsed Status Bar", typeof(RectTransform),
++                    typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement),
++                    typeof(ContentSizeFitter));
++                bar.transform.SetParent(transform, false);
++                bar.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.18f, 1f);
++                HorizontalLayoutGroup layout = bar.GetComponent<HorizontalLayoutGroup>();
++                layout.padding = new RectOffset(12, 12, 6, 6);
++                layout.spacing = 12f;
++                layout.childAlignment = TextAnchor.MiddleCenter;
++                layout.childControlHeight = layout.childControlWidth = true;
++                layout.childForceExpandHeight = layout.childForceExpandWidth = false;
++                TMP_Text text = CreateText(bar.transform, "Status", status);
++                LayoutElement textLayout = text.gameObject.AddComponent<LayoutElement>();
++                textLayout.minWidth = 0f;
++                textLayout.flexibleWidth = 1f;
++                CreateButton(bar.transform, "Expand Button", "Expand");
++                ContentSizeFitter fitter = bar.GetComponent<ContentSizeFitter>();
++                fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
++                existing = bar.transform;
++            }
++            statusBar = (RectTransform)existing;
++            statusBar.anchorMin = statusBar.anchorMax = statusBar.pivot = new Vector2(0.5f, 1f);
++            statusBar.anchoredPosition = new Vector2(0f, -12f);
++            statusText = statusBar.Find("Status").GetComponent<TMP_Text>();
++            barLayout = statusBar.GetComponent<LayoutElement>();
++            expandButton = statusBar.GetComponentInChildren<Button>(true);
++            expandButton.onClick.AddListener(Expand);
++        }
++        statusText.text = status;
++        UpdateBarWidth();
++    }
++
++    private void OnRectTransformDimensionsChange() => UpdateBarWidth();
++
++    private void UpdateBarWidth()
++    {
++        if (barLayout == null || statusText == null)
++            return;
++        Canvas canvas = GetComponentInParent<Canvas>();
++        if (canvas == null)
++            return;
++        float maxWidth = ((RectTransform)canvas.transform).rect.width * 0.7f;
++        barLayout.minWidth = 0f;
++        barLayout.preferredWidth = Mathf.Min(statusText.preferredWidth + 144f, maxWidth);
++        barLayout.flexibleWidth = 0f;
++    }
++
++    private static Button CreateButton(Transform parent, string name, string caption)
++    {
++        var item = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
++        item.transform.SetParent(parent, false);
++        item.GetComponent<Image>().color = new Color(0.24f, 0.28f, 0.38f, 1f);
++        LayoutElement layout = item.GetComponent<LayoutElement>();
++        layout.minWidth = layout.preferredWidth = 108f;
++        layout.minHeight = layout.preferredHeight = 40f;
++        TMP_Text text = CreateText(item.transform, "Label", caption);
++        RectTransform rect = (RectTransform)text.transform;
++        rect.anchorMin = Vector2.zero;
++        rect.anchorMax = Vector2.one;
++        rect.offsetMin = rect.offsetMax = Vector2.zero;
++        return item.GetComponent<Button>();
++    }
++
++    private static TMP_Text CreateText(Transform parent, string name, string text)
++    {
++        var item = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
++        item.transform.SetParent(parent, false);
++        TMP_Text label = item.GetComponent<TMP_Text>();
++        label.text = text;
++        label.fontSize = 22f;
++        label.color = Color.white;
++        label.alignment = TextAlignmentOptions.Center;
++        label.overflowMode = TextOverflowModes.Ellipsis;
++        label.textWrappingMode = TextWrappingModes.NoWrap;
++        label.raycastTarget = false;
++        return label;
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta
+new file mode 100644
+index 00000000..da4e3ab0
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 08da24d0843c438458cddf3aa0e81d1a
+\ No newline at end of file
+diff --git a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+new file mode 100644
+index 00000000..819627b6
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+@@ -0,0 +1,250 @@
++using System;
++using System.Collections;
++using NUnit.Framework;
++using TMPro;
++using UnityEngine;
++using UnityEngine.TestTools;
++using UnityEngine.UI;
++using Object = UnityEngine.Object;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UACollapsiblePanelTests
++    {
++        private GameObject canvas;
++
++        [TearDown]
++        public void TearDown()
++        {
++            Time.timeScale = 1f;
++            if (canvas != null)
++                Object.DestroyImmediate(canvas);
++        }
++
++        [UnityTest]
++        public IEnumerator SameOperationKeepsCollapseAndNewOperationExpands()
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
++            panel.BeginOperation("effect:s1:0:top", "Arrange cards", "1/2");
++            panel.Collapse();
++            yield return WaitForTransition();
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(content.activeSelf, Is.False);
++            Assert.That(backdrop.raycastTarget, Is.False);
++            panel.BeginOperation("effect:s1:0:top", "Arrange cards", "2/2");
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(Status(panel).text, Is.EqualTo("Arrange cards · 2/2"));
++            panel.BeginOperation("effect:s1:1:bottom", "Arrange bottom", "0/1");
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(content.activeSelf, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator EndAndLifecycleResetClearOperationAndStatusBar()
++        {
++            UACollapsiblePanel panel = CreatePanel(out _, out _);
++            panel.BeginOperation("block:m1:attacker", "Block");
++            panel.Collapse();
++            panel.EndOperation();
++            yield return null;
++            Assert.That(panel.IsOpen, Is.False);
++            Assert.That(panel.OperationId, Is.Null);
++            Assert.That(panel.transform.Find("Collapsed Status Bar").gameObject.activeSelf, Is.False);
++            panel.BeginOperation("block:m1:attacker", "Block");
++            panel.Collapse();
++            panel.ResetForLifecycle();
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(panel.IsOpen, Is.False);
++            Assert.That(panel.OperationId, Is.Null);
++        }
++
++        [UnityTest]
++        public IEnumerator RepeatedRequestsAreIdempotentAndRaiseEventsOnce()
++        {
++            UACollapsiblePanel panel = CreatePanel(out _, out _);
++            int changes = 0, expands = 0, operations = 0;
++            Action<UACollapsiblePanel, bool> changed = (sender, _) => { if (sender == panel) changes++; };
++            Action<UACollapsiblePanel> expanded = sender => { if (sender == panel) expands++; };
++            Action<UACollapsiblePanel> began = sender => { if (sender == panel) operations++; };
++            UACollapsiblePanel.GlobalCollapseStateChanged += changed;
++            UACollapsiblePanel.GlobalExpandRequested += expanded;
++            UACollapsiblePanel.GlobalOperationBegan += began;
++            try
++            {
++                panel.Collapse();
++                panel.Expand();
++                panel.BeginOperation("one", "One");
++                panel.BeginOperation("one", "Updated");
++                panel.Collapse();
++                panel.Collapse();
++                panel.Expand();
++                panel.Expand();
++                yield return WaitForTransition();
++                Assert.That(changes, Is.EqualTo(2));
++                Assert.That(expands, Is.EqualTo(1));
++                Assert.That(operations, Is.EqualTo(1));
++            }
++            finally
++            {
++                UACollapsiblePanel.GlobalCollapseStateChanged -= changed;
++                UACollapsiblePanel.GlobalExpandRequested -= expanded;
++                UACollapsiblePanel.GlobalOperationBegan -= began;
++            }
++        }
++
++        [Test]
++        public void EmptyTitleAndOperationIdHaveStableFallbacks()
++        {
++            UACollapsiblePanel panel = CreatePanel(out _, out _);
++            panel.BeginOperation(null, " ");
++            Assert.That(Status(panel).text, Is.EqualTo("Action pending"));
++            Assert.That(panel.OperationId, Is.Not.Null.And.Not.Empty);
++            string id = panel.OperationId;
++            panel.Collapse();
++            panel.BeginOperation(" ", " ");
++            Assert.That(panel.OperationId, Is.EqualTo(id));
++            Assert.That(panel.IsCollapsed, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator StatusBarIsCenteredAndCappedWhenCanvasResizes()
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
++            panel.BeginOperation("one", new string('W', 200), "1/2");
++            panel.Collapse();
++            yield return WaitForTransition();
++            RectTransform bar = (RectTransform)panel.transform.Find("Collapsed Status Bar");
++            RectTransform canvasRect = (RectTransform)canvas.transform;
++            Assert.That(bar.anchorMin, Is.EqualTo(new Vector2(0.5f, 1f)));
++            Assert.That(bar.anchorMax, Is.EqualTo(new Vector2(0.5f, 1f)));
++            Assert.That(bar.pivot, Is.EqualTo(new Vector2(0.5f, 1f)));
++            Assert.That(bar.GetComponent<ContentSizeFitter>(), Is.Not.Null);
++            Assert.That(bar.sizeDelta.x, Is.LessThanOrEqualTo(canvasRect.rect.width * 0.7f + 0.1f));
++            canvasRect.sizeDelta = new Vector2(400f, 600f);
++            yield return null;
++            Canvas.ForceUpdateCanvases();
++            Assert.That(bar.sizeDelta.x, Is.LessThanOrEqualTo(canvasRect.rect.width * 0.7f + 0.1f));
++            Assert.That(UACollapsiblePanel.Attach(panel.gameObject, content, backdrop), Is.SameAs(panel));
++            Assert.That(content.transform.Find("Collapse Button").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Minimize"));
++            Assert.That(bar.GetComponentInChildren<Button>().GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Expand"));
++        }
++
++        [Test]
++        public void MissingCanvasGroupsSwitchImmediately()
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop, false);
++            panel.BeginOperation("one", "One");
++            Assert.DoesNotThrow(panel.Collapse);
++            Assert.That(content.activeSelf, Is.False);
++            Assert.That(backdrop.raycastTarget, Is.False);
++            Assert.That(backdrop.enabled, Is.False);
++            Assert.DoesNotThrow(panel.Expand);
++            Assert.That(content.activeSelf, Is.True);
++            Assert.That(backdrop.raycastTarget, Is.True);
++            Assert.That(backdrop.enabled, Is.True);
++        }
++
++        [TestCase(true)]
++        [TestCase(false)]
++        public void ExpandRestoresCallerInteractionFlags(bool disabledBeforeBegin)
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
++            CanvasGroup contentGroup = content.GetComponent<CanvasGroup>();
++            CanvasGroup backdropGroup = backdrop.GetComponent<CanvasGroup>();
++            if (!disabledBeforeBegin)
++                panel.BeginOperation("one", "One");
++            contentGroup.interactable = false;
++            contentGroup.blocksRaycasts = false;
++            backdropGroup.interactable = false;
++            backdropGroup.blocksRaycasts = false;
++            if (disabledBeforeBegin)
++                panel.BeginOperation("one", "One");
++            Assert.That(contentGroup.interactable, Is.False);
++            Assert.That(contentGroup.blocksRaycasts, Is.False);
++            Assert.That(backdropGroup.interactable, Is.False);
++            Assert.That(backdropGroup.blocksRaycasts, Is.False);
++            panel.Collapse();
++            panel.Expand();
++            Assert.That(contentGroup.interactable, Is.False);
++            Assert.That(contentGroup.blocksRaycasts, Is.False);
++            Assert.That(backdropGroup.interactable, Is.False);
++            Assert.That(backdropGroup.blocksRaycasts, Is.False);
++
++            contentGroup.interactable = true;
++            backdropGroup.blocksRaycasts = true;
++            panel.Collapse();
++            panel.Expand();
++            Assert.That(contentGroup.interactable, Is.True);
++            Assert.That(contentGroup.blocksRaycasts, Is.False);
++            Assert.That(backdropGroup.interactable, Is.False);
++            Assert.That(backdropGroup.blocksRaycasts, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator TransitionUsesUnscaledTimeAndDisablesRaycastsImmediately()
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
++            panel.BeginOperation("one", "One");
++            Time.timeScale = 0f;
++            panel.Collapse();
++            Assert.That(content.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
++            Assert.That(backdrop.raycastTarget, Is.False);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
++            yield return WaitForTransition();
++            Assert.That(content.activeSelf, Is.False);
++            Assert.That(content.GetComponent<CanvasGroup>().alpha, Is.Zero);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.Zero);
++            panel.Expand();
++            yield return WaitForTransition();
++            Assert.That(content.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            Assert.That(content.GetComponent<CanvasGroup>().interactable, Is.True);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().blocksRaycasts, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator DisablingDuringTransitionAppliesDeterministicState()
++        {
++            UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
++            panel.BeginOperation("one", "One");
++            panel.Collapse();
++            panel.gameObject.SetActive(false);
++            Assert.That(content.activeSelf, Is.False);
++            Assert.That(content.GetComponent<CanvasGroup>().alpha, Is.Zero);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.Zero);
++            panel.gameObject.SetActive(true);
++            panel.Expand();
++            panel.enabled = false;
++            yield return WaitForTransition();
++            Assert.That(content.activeSelf, Is.True);
++            Assert.That(content.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++        }
++
++        private UACollapsiblePanel CreatePanel(out GameObject content, out Image backdrop, bool groups = true)
++        {
++            canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
++            ((RectTransform)canvas.transform).sizeDelta = new Vector2(1000f, 600f);
++            var root = new GameObject("Operation", typeof(RectTransform));
++            root.transform.SetParent(canvas.transform, false);
++            RectTransform rect = (RectTransform)root.transform;
++            rect.anchorMin = Vector2.zero;
++            rect.anchorMax = Vector2.one;
++            rect.sizeDelta = Vector2.zero;
++            var background = new GameObject("Backdrop", typeof(RectTransform), typeof(Image));
++            background.transform.SetParent(root.transform, false);
++            backdrop = background.GetComponent<Image>();
++            content = new GameObject("Content", typeof(RectTransform));
++            content.transform.SetParent(root.transform, false);
++            if (groups)
++            {
++                content.AddComponent<CanvasGroup>();
++                background.AddComponent<CanvasGroup>();
++            }
++            return UACollapsiblePanel.Attach(root, content, backdrop);
++        }
++
++        private static TMP_Text Status(UACollapsiblePanel panel) =>
++            panel.transform.Find("Collapsed Status Bar/Status").GetComponent<TMP_Text>();
++
++        private static IEnumerator WaitForTransition() => new WaitForSecondsRealtime(0.25f);
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta
+new file mode 100644
+index 00000000..239efcd3
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: ba18700447d84364b87987e394219552
+\ No newline at end of file

@@ -1,0 +1,240 @@
+# Sideline effect final test fix: blocked
+
+Base HEAD: `81ffc2f5` on `sideline-effect`.
+
+## RectTransform slot hypothesis: falsified
+
+Changed only the authoritative EVA-105 test's active owner `PlayerFront` and
+`PlayerEnergy` roots and opponent `OpponentFront` and `OpponentEnergy` roots
+to sized `RectTransform` roots with four sized `RectTransform` slots each.
+Both presenters were rebound to those roots. The corresponding owner and
+opponent roots use identical anchors, pivot, size, and position. The shared
+fixture and all geometry assertions remain unchanged.
+
+The test on correct production returned Unity exit `0`, XML `total=1 passed=1
+failed=0 skipped=0` (`TestResults-Eva105-RectGreen.xml`). With only the exact
+historical restore-after-parent/position/scale/rotation ordering temporarily
+applied, it again returned Unity exit `0`, XML `total=1 passed=1 failed=0
+skipped=0` (`TestResults-Eva105-RectOldRed.xml`). A second run under the same
+historical ordering logged these values at iteration 0 for the top candidate;
+it also returned `total=1 passed=1 failed=0 skipped=0`:
+
+| Zone | Visual | Anchors | Pivot | Anchored position | Size delta | Scale | Z rotation |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FrontLine | reused, cold | `(0.20, 0.30)`–`(0.40, 0.70)` | `(0.35, 0.65)` | `(63.90, 194.60)` | `(134.00, 264.00)` | `(1, 1, 1)` | `90` |
+| EnergyLine | reused, cold | `(0.20, 0.30)`–`(0.40, 0.70)` | `(0.35, 0.65)` | `(63.90, 194.60)` | `(134.00, 264.00)` | `(1, 1, 1)` | `90` |
+
+The test reused the preview instance for the top candidate and still did not
+distinguish the old ordering. The hypothesis that plain Transform field slots
+alone caused the false GREEN is unsupported. Diagnostic logging was removed
+from the test after recording the values. The production presenter was
+immediately restored: working-file and HEAD blob hashes both equal
+`6ff46fe4e8c60854051719df280fc46a21caac25`, and its diff is empty.
+`git diff --check` passes on the test file. Per the brief's stop condition,
+the open Sideline refresh test and full Networking PlayMode suite were not run,
+and no commit was made. The seven generated `TestResults-Eva105-*.xml` files
+from this fix wave were removed after extracting this evidence.
+
+## Draft repairs
+
+Preserved the pre-existing test-only draft in `Assets/Tests/PlayMode/UABattlePresenterTests.cs`. Replaced two calls to the EditMode-only `EffectSessionState.TokenFor` extension with token resolution through `CandidateTokens` and `TryResolveTokens`. After a runtime failure (`Expected: FrontLine; But was: Outside`), looked up the deployed card in the destination zone, as the existing EditMode EVA-105 domain test does. Fed both owner and opponent snapshots to their presenters after every authoritative step. No geometry assertion was removed or weakened.
+
+The first compile attempt failed with two `CS1061` errors on `TokenFor`. After repair, the authoritative test executed on current production. A preliminary mutation that restored geometry immediately after `SetParent` stayed GREEN; inspection of `git show d7ee2ccd -- Assets/Script/Network/Presentation/UABattlePresenter.cs` showed that the actual historical ordering restored geometry **after** local position, scale, and rotation. The subsequent mutation used that exact ordering.
+
+## Exact historical mutation proof
+
+Temporarily moved only these lines in `UABattlePresenter.ReconcileCard` from before `ResolveParent` to immediately after the `visual.transform.localRotation` assignment, matching the pre-fix side of commit `d7ee2ccd`:
+
+```csharp
+if (previewVisuals.Remove(visual))
+    RestoreNormalRectTransformGeometry(visual);
+```
+
+Executed outside the sandbox with Unity `D:\Unity\6000.3.9f1\Editor\Unity.exe`:
+
+```powershell
+$unityExe = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+$argsText = '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.Eva105OutsideDeploymentMatchesColdOpponentPresentation -testResults C:\Users\Inori\Unity\FYP\TestResults-Eva105-ExactOldRed.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Eva105-ExactOldRed.log'
+$proc = Start-Process -FilePath $unityExe -ArgumentList $argsText -PassThru -WindowStyle Hidden
+if (-not $proc.WaitForExit(300000)) { Write-Output 'UnityTimeout'; exit 124 }
+Write-Output "UnityExit=$($proc.ExitCode)"
+[xml]$result = Get-Content -LiteralPath 'TestResults-Eva105-ExactOldRed.xml' -Raw
+Write-Output "Result total=$($result.'test-run'.total) passed=$($result.'test-run'.passed) failed=$($result.'test-run'.failed) skipped=$($result.'test-run'.skipped)"
+```
+
+Process output: `UnityExit=0`; result XML: `total=1 passed=1 failed=0 skipped=0`. The expected result was a RED parent-relative geometry assertion. It did not occur. Per the brief's stop condition, the task is blocked; the regression cannot yet prove it catches the original defect. No assertions were weakened and no commit was made.
+
+## Restoration and verification
+
+Immediately restored `Assets/Script/Network/Presentation/UABattlePresenter.cs` from HEAD. `git hash-object` and `git rev-parse HEAD:Assets/Script/Network/Presentation/UABattlePresenter.cs` both returned `6ff46fe4e8c60854051719df280fc46a21caac25`; `git diff --exit-code` for that file returned 0, and `git status --short` no longer lists it.
+
+Before mutation, the targeted authoritative test on correct production returned `UnityExit=0`, `total=1 passed=1 failed=0 skipped=0` using the same command with result `TestResults-Eva105-Green1.xml` and log `Logs/Eva105-Green1.log`. The open Sideline panel test and exact full-suite command below were not run after the failed mutation proof, as the brief directs a stop at this point:
+
+```powershell
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -Command "& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'"
+```
+
+## Files and self-review
+
+Only the PlayMode test file has a source diff (+350 lines); the report is uncommitted. `git diff --check` on the test and presenter paths returned 0. `git diff --cached --name-only` was empty. The protected progress file, scene, and font were not edited or staged. Generated logs were not staged.
+
+Concern: the current authoritative state and snapshot sequence passes even under the exact historical ordering, so the test draft must not be treated as a proven regression. The non-top candidate path is also a cold creation path. Further test design needs an authoritative sequence that reproduces a geometry difference before a commit or full-suite sign-off.
+
+## Production Battle Zone prefab hypothesis: falsified
+
+In the authoritative test alone, removed its handmade `RectTransform` card
+prefab and called the existing `UseProductionBattleCardPrefab` helper for
+both owner and opponent presenters. Kept the previously added, identical
+sized `RectTransform` Front/Energy roots and slots. No authoritative state,
+command, snapshot, iteration, or geometry assertion was changed. The asset
+`Assets/Prefab/CardPrefab in BattleZone.prefab` has a centered root
+`RectTransform` with anchors and pivot `(0.5, 0.5)` and size `(100, 140)`;
+the active test slot parents were `RectTransform`s without `LayoutGroup`.
+
+Ran the focused test outside the sandbox on correct HEAD using:
+
+```powershell
+$unityExe = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+$argsText = '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.Eva105OutsideDeploymentMatchesColdOpponentPresentation -testResults C:\Users\Inori\Unity\FYP\TestResults-Eva105-ProductionPrefab-Green.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Eva105-ProductionPrefab-Green.log'
+$proc = Start-Process -FilePath $unityExe -ArgumentList $argsText -PassThru -WindowStyle Hidden
+if (-not $proc.WaitForExit(300000)) { Write-Output 'UnityTimeout'; exit 124 }
+Write-Output "UnityExit=$($proc.ExitCode)"
+[xml]$result = Get-Content -LiteralPath 'TestResults-Eva105-ProductionPrefab-Green.xml' -Raw
+Write-Output "Result total=$($result.'test-run'.total) passed=$($result.'test-run'.passed) failed=$($result.'test-run'.failed) skipped=$($result.'test-run'.skipped)"
+```
+
+Result: `UnityExit=0`; XML `total=1 passed=1 failed=0 skipped=0`.
+Temporarily applied only the exact historical `ReconcileCard` ordering by
+moving `previewVisuals.Remove` and `RestoreNormalRectTransformGeometry` from
+before `ResolveParent` to immediately after the local rotation assignment.
+Ran the same command with result path
+`TestResults-Eva105-ProductionPrefab-Old.xml` and log path
+`Logs/Eva105-ProductionPrefab-Old.log`. Result: `UnityExit=0`; XML
+`total=1 passed=1 failed=0 skipped=0`. A temporary `TestContext.WriteLine`
+in the test recorded iteration 0 of the top candidate under that ordering:
+
+| Zone | Reused and cold geometry under old ordering | Parent layout |
+| --- | --- | --- |
+| FrontLine | anchors `(0.50, 0.50)`–`(0.50, 0.50)`; pivot `(0.50, 0.50)`; anchored position `(0, 0)`; size `(100, 140)`; scale `(1, 1, 1)`; rotation `90°` | RectTransform, no LayoutGroup |
+| EnergyLine | anchors `(0.50, 0.50)`–`(0.50, 0.50)`; pivot `(0.50, 0.50)`; anchored position `(0, 0)`; size `(100, 140)`; scale `(1, 1, 1)`; rotation `90°` | RectTransform, no LayoutGroup |
+
+Immediately restored the production presenter and removed temporary test
+logging. `git hash-object` for the presenter and `git rev-parse HEAD:` both
+returned `6ff46fe4e8c60854051719df280fc46a21caac25`;
+`git diff --exit-code` for it was empty. `git diff --check` passed on the
+test file, now the only source diff (+339 lines); the index was empty. No
+commit was made. The old ordering remains GREEN, so the brief's stop
+condition applies. The two result XML files were removed after extraction.
+
+## Real Battle scene layout hypothesis: falsified
+
+Changed only the authoritative EVA-105 test to load `UA Battle Zone` using
+the existing `LoadBattleScene` helper. The owner uses the scene's
+`UABattlePresenter`, its production card prefab, real player Front/Energy
+panels, and real Outside preview. A separate cold opponent fixture is bound
+to the same loaded scene's opponent Front/Energy panels. Both views remain
+present at the final state. The four field panels each have a
+`HorizontalLayoutGroup` and four slot children. The scene is loaded once;
+the owner presenter resets on each new match ID and the cold fixture is
+cleared after every iteration. Existing `yield return null` frame boundaries
+allow Unity's layout lifecycle to run; no explicit layout rebuild was added.
+The owner scene presenter's art resolver and effect-session UI presenter were
+set to null in the test because their unrelated Addressables lookups failed
+in the batch runner. This does not bypass the `MatchState`,
+`UAAttackEngine.Sideline`, `MatchCommandProcessor`, or snapshot chain.
+
+All Unity runs used the same outside-sandbox command form:
+
+```powershell
+$unityExe = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+$argsText = '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter <filter> -testResults C:\Users\Inori\Unity\FYP\<result>.xml -logFile C:\Users\Inori\Unity\FYP\Logs\<log>.log'
+$proc = Start-Process -FilePath $unityExe -ArgumentList $argsText -PassThru -WindowStyle Hidden
+if (-not $proc.WaitForExit(300000)) { Write-Output 'UnityTimeout'; exit 124 }
+Write-Output "UnityExit=$($proc.ExitCode)"
+[xml]$result = Get-Content -LiteralPath '<result>.xml' -Raw
+Write-Output "Result total=$($result.'test-run'.total) passed=$($result.'test-run'.passed) failed=$($result.'test-run'.failed) skipped=$($result.'test-run'.skipped)"
+```
+
+The authoritative filter was
+`FYP.UA.Networking.Tests.UABattlePresenterTests.Eva105OutsideDeploymentMatchesColdOpponentPresentation`.
+
+| Ordering and result/log suffix | Unity exit | XML result | Observation |
+| --- | ---: | --- | --- |
+| HEAD, `Eva105-SceneGreen` | 2 | `total=1 passed=0 failed=1 skipped=0` | Scene art resolver raised Addressables `InvalidKeyException` for `images/UA44ST_EVA-1-105SR` before geometry assertions. |
+| HEAD, `Eva105-SceneGreen2` | 2 | `total=1 passed=0 failed=1 skipped=0` | After disabling presenter art resolution, the effect-session modal raised the same unrelated error for `images/UA44BT_EVA-1-069C`. |
+| HEAD, `Eva105-SceneGreen3` | 0 | `total=1 passed=1 failed=0 skipped=0` | Valid scene-layout baseline after test-only UI overrides. |
+| exact historical ordering, `Eva105-SceneOld` | 0 | `total=1 passed=1 failed=0 skipped=0` | No reused-versus-cold geometry RED. |
+
+The exact historical mutation again moved only the two-line preview geometry
+restore from before `ResolveParent` to immediately after the local rotation
+assignment. Temporary diagnostic output from the historical run (top
+candidate, iteration 0) showed:
+
+| Zone | Slot anchored positions (owner / opponent) | Reused and cold card geometry |
+| --- | --- | --- |
+| FrontLine | `(50.00, -70.00)` / `(50.00, -30.77)` | anchors and pivot `(0.50, 0.50)`; anchored position `(0, 0)`; size `(100, 140)`; scale `(1, 1, 1)`; rotation `90°` |
+| EnergyLine | `(50.00, -70.00)` / `(50.00, -70.00)` | anchors and pivot `(0.50, 0.50)`; anchored position `(0, 0)`; size `(100, 140)`; scale `(1, 1, 1)`; rotation `90°` |
+
+As a mutation control, ran the unchanged committed
+`FYP.UA.Networking.Tests.UABattlePresenterTests.ReusedOutsidePreviewMatchesColdOpponentFieldGeometry`
+filter under the same historical ordering, with result/log suffix
+`Eva105-SceneOldControl`: Unity exit `2`, XML `total=1 passed=0 failed=1
+skipped=0`, geometry assertion `Expected: (0.00, 0.00); But was: (63.90,
+194.60)` at `UABattlePresenterTests.cs:1154`. Thus the mutation was active
+and detectable, while the authoritative scene-layout sequence remained
+GREEN. Immediately restored the presenter and removed the temporary
+diagnostic logging. No other hypothesis, full-suite run, or commit followed.
+Generated XML files for these five runs were removed after extraction.
+Final verification: `git hash-object` of the presenter and
+`git rev-parse HEAD:Assets/Script/Network/Presentation/UABattlePresenter.cs`
+both returned `6ff46fe4e8c60854051719df280fc46a21caac25`;
+`git diff --exit-code` for the presenter and `git diff --check` for the test
+both returned 0. The test is the only source diff (+357 lines), the index is
+empty, and the protected scene, font, and progress file were not touched.
+
+## Final cleanup and independent live Sideline refresh test
+
+Removed the entire uncommitted authoritative EVA-105 regression plus its
+`CreateEva105PresentationState`, `Eva105RectLineRoot`,
+`ProcessEva105PresentationChoice`, and `Eva105TokenFor` helpers using
+`apply_patch`. No EVA-105 scene/resolver scaffolding remains. `git diff
+--unified=0 -- Assets/Tests/PlayMode/UABattlePresenterTests.cs` then showed
+one hunk only: the 106-line
+`OpenGraveyardRefreshesActionabilityBeforeConfirmation` PlayMode test.
+`rg` found none of the removed test/helper names. `git diff --check` passed.
+
+Focused test command, outside the sandbox:
+
+```powershell
+$unityExe = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+$argsText = '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.OpenGraveyardRefreshesActionabilityBeforeConfirmation -testResults C:\Users\Inori\Unity\FYP\TestResults-OpenGraveyardRefresh.xml -logFile C:\Users\Inori\Unity\FYP\Logs\OpenGraveyardRefresh.log'
+$proc = Start-Process -FilePath $unityExe -ArgumentList $argsText -PassThru -WindowStyle Hidden
+if (-not $proc.WaitForExit(300000)) { Write-Output 'UnityTimeout'; exit 124 }
+Write-Output "UnityExit=$($proc.ExitCode)"
+[xml]$result = Get-Content -LiteralPath 'TestResults-OpenGraveyardRefresh.xml' -Raw
+Write-Output "Result total=$($result.'test-run'.total) passed=$($result.'test-run'.passed) failed=$($result.'test-run'.failed) skipped=$($result.'test-run'.skipped)"
+```
+
+Result: Unity exit `0`, XML `total=1 passed=1 failed=0 skipped=0`.
+Then ran the exact full-suite command outside the sandbox:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: exit `0`, `Unity PlayMode tests passed: 415`; its XML reported
+`total=415 passed=415 failed=0 skipped=0`. Removed the focused untracked
+result XML and restored the tracked `TestResults-PlayMode.xml` to its clean
+pre-run state after the runner overwrote it. No `TestResults-Eva105*` files
+remain. No result XML, report, log, or protected file was staged.
+
+Staged only `Assets/Tests/PlayMode/UABattlePresenterTests.cs` with `git add
+-- Assets/Tests/PlayMode/UABattlePresenterTests.cs` and verified the cached
+diff contained that file alone (+106 lines) with no whitespace errors.
+Committed with `git commit -m 'test: cover live sideline action refresh'`:
+`047f696b`. Final `git show --format= --name-only HEAD` listed only the test
+file. The presenter working-file and HEAD blob hashes still both equal
+`6ff46fe4e8c60854051719df280fc46a21caac25`; its diff is empty. Final
+`git status --short` lists only the pre-existing protected progress, scene,
+and font changes. The EVA-105 authoritative RED remains unreproduced and
+was not committed.

@@ -1,0 +1,89 @@
+# 逐张生命卡结算最终审查修复清单
+
+Base：`97433373`
+
+## Important 1：动画取消后恢复最新生命卡 Panel
+
+- 位置：`Assets/Script/Network/Presentation/UABattlePresenter.cs` 的 `CancelDeferredDamagePresentation` / `CancelDeferredTriggerPanel`。
+- 问题：动画期间 Panel 已被隐藏；Controller disable 或 `CancelAll()` 的取消回调只恢复公开卡和清除 defer token。Presenter 本身仍启用且服务端等待输入时不会有新 revision，Panel 可永久丢失。
+- 要求：先写回归测试，覆盖取消当前延迟序列后不发送任何新 snapshot，立即呈现 `latestAcceptedSnapshot` 中仍适用的生命卡 session。必须保持 Recovery、新对局、过期序列隔离，不得让旧取消回调覆盖更新 session。
+
+## Important 2：迁移生产卡牌 Editor 集成 helper
+
+- 位置：`Assets/Script/Editor/Tests/UACardCatalogAdapterIntegrationTests.cs` 的 `OpenProductionColorTrigger`（约 860 行）。
+- 问题：真实攻击流程仍把首个新 `LifeCardChoiceRuleId` session 当成 legacy `LifeTriggerOrder`，发送 `OrderLifeTriggersCommand`，必定 `EffectSessionMismatch`。
+- 要求：改为使用当前 session token 发送 `ChooseCardsCommand`，随后对 `LifeTriggerActivationRuleId` session 发送 `ChooseOptionCommand` 确认发动，再返回实际 Color Trigger session。保留专门 legacy DTO/命令兼容覆盖。
+
+## Important 3：双队列动画测试期限
+
+- 位置：`Assets/Tests/PlayMode/UACombatAnimationTests.cs` 的 `CheckDeferredLifeTrigger`（约 1112 行）。
+- 问题：`queueEarlierDamage` 同帧排入两段各约 3 秒动画，固定 5 秒期限短于正常总时长，正常执行也会断言仍在播放。
+- 要求：仅在 queue 分支把期限提高到足以覆盖两段（8 秒），单段保持原 5 秒；保留期间 Panel/公开卡隐藏断言。
+
+## Minor：说明 Cancel 只跳过当前卡
+
+- 位置：`Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs` 及对应文案测试。
+- 要求：在既有 Trigger 确认 Panel 文案中明确 `Cancel` 只跳过当前卡，例如 sentence-case 标题 `Trigger effect: cancel skips this card`。不新增协议、Modal 或按钮类型。
+
+## 约束与验证
+
+- 使用 TDD：涉及生产行为的回归测试必须先写。
+- 不改变攻击/阻挡/伤害规则、动画时长、DTO 或网络命令。
+- Unity Licensing/Library DLL 环境仍可能阻塞；不得宣称未运行的 Unity tests 通过。
+- 可运行独立 MatchCore build 与有限语法/类型检查，但必须说明边界。
+- 只提交上述修复直接涉及的生产和测试文件；不得暂存 `.superpowers/sdd/**` 或 Addressables linker 文件。
+
+---
+
+# 2026-10-03 最终复审：4253c5a → 80dceb9c
+
+## 范围与结论
+
+- 分支：`animation-branch`；已核实 HEAD 为 `80dceb9c10489d8fe14f253adf9f3d3d52ae1406`，基点为 `4253c5a78d2d47581d566185fd1bb23416b22ef5`。
+- 完整阅读 7449 行最终审查包 `review-4253c5a..80dceb9c-final.diff`、`final-fix-report.md`（区分历史 raid-effect-display 报告与本次逐卡修复追加节）、原审查清单及 `docs/superpowers/plans/2026-10-01-per-card-life-resolution.md`，并追踪相关领域、Presenter、Binding 与网络恢复调用。
+- 本次除追加本报告外只读；没有修改生产源码、测试、配置或提交。
+- **Critical：0；Important：0；Minor：1（新发现，非阻塞）。上轮 3 Important + 1 Minor 均已在静态审查层面闭合。**
+- **Ready to merge：是，附下述 Minor 与验证限制。** 该结论表示未发现需要阻止合并的确定性缺陷，不表示完整规格毫无缺口，也不表示 Unity suites 已通过。建议在本轮收尾或紧接的修复中处理透明卡交互问题。
+
+## 上轮 finding 闭合核对
+
+1. **Important 1 / 取消后 Panel 丢失：已闭合。** `UABattlePresenter.cs:398–438` 先恢复公开卡，再由取消路径复用 `PresentDeferredTriggerPanel`；sequence 不匹配直接返回，匹配后清 token，并校验 recovery、Presenter 启用状态和最新生命卡 session。恢复的是 `latestAcceptedSnapshot`，无需新 revision。直接 Recovery 与新对局在同步 `CancelAll` 前使旧 token 失效（232、443 行）；`BeginRecovery` 先设置恢复标记，更新为确认 session 时也清除旧 token。`UACombatAnimationTests.cs:905–940` 新增即时 CancelAll、Controller disable、Recovery、新对局、旧 sequence 与较新确认 session 六项回归；即时恢复用例检查最新 session、交互、仅打开一次及 alpha。原 re-enable、inactive owner 与 direct recovery 覆盖仍在。
+2. **Important 2 / 生产 Color helper 发送旧命令：已闭合。** `UACardCatalogAdapterIntegrationTests.cs:861–881` 从当前防守方快照读取 choice ID/token，发送 `ChooseCardsCommand`，再重新读取 activation ID/token，发送 `ChooseOptionCommand`，之后返回真正的 Color session；每步检查 Accepted 和规则，目标测试也检查 `ColorTriggerTarget` 与当前卡。Editor 使用公开规则文本，避免访问未对其公开的 internal 常量。legacy DTO 样本与专门 Presenter legacy 命令测试保留。
+3. **Important 3 / 双队列只有 5 秒：已闭合。** `UACombatAnimationTests.cs:1221–1222` 仅 `queueEarlierDamage` 分支使用 8 秒，单段仍为 5 秒；播放期间 Panel 隐藏断言保留，公开卡时序用例仍逐帧检查 alpha，完成后检查 alpha 为 1。生产动画常量未因修复被改短。
+4. **Minor / Cancel 含义不明确：已闭合。** `UAEffectSessionPresenter.cs:827–832` 使用 `Trigger effect: cancel skips this card`，EditMode 文案与 PlayMode Confirm/Cancel 用例同步更新；命令类型、按钮类型及 optional 语义未改变。
+
+## 规格符合性
+
+规格子审查独立结论：Critical 0 / Important 0 / Minor 0。领域流程符合计划：`UATriggerEngine.BeginTriggerCheck` 从全部 `RevealedLife` 创建强制单选；`ResolveLifeCardSession` 把选择写入当前卡状态，随后打开对应确认步骤；无 Trigger Confirm 和 Trigger Cancel 只完成当前卡；Trigger Confirm 进入既有 Get、Draw、Final、Active、Color、Special、Raid/EVA 解析；`CompleteTriggerCheck` 在仍有公开卡时返回下一张选择，只有公开区为空才判生命归零及结束攻击。原攻击、阻挡、伤害计算源码未被本分支改写。
+
+`MatchCommandProcessor` 在克隆工作状态前检查玩家、revision、session，拒绝路径不会提交卡牌移动；新增测试覆盖错误玩家、过期/重复命令及强制确认不可取消。DTO 与网络命令没有新增字段，测试覆盖全部公开卡、确认 session、当前卡、剩余卡、token 和重连前后完整 viewer payload（`NetworkDtoRoundTripTests.cs:124,157`、`UAReconnectTests.cs:328`）。
+
+动画 planner 在权威未阻挡伤害后产生 Attack → LifeDamage，不在声明攻击时提前播放；单卡时长为 1.2 + 0.6 + 1.2 秒。专门三秒计划和动画设计明确限定“单张”，多卡逐张增加时长不列为缺陷。首次卡牌选择 Panel 及真实公开卡由完成/取消回调释放，后续确认和效果 session 不重新排入攻击 cue。代码质量审查发现的下面一项 Minor 同时造成“动画期间真实卡不可交互”的局部规格缺口，因此综合规格评价为：核心流程符合，附一项呈现边界缺口。
+
+## 代码质量：新 Minor
+
+**M1：较新无 cue 快照会让仍透明的公开生命卡重新接收悬停，提前展示详情。**
+
+- 位置：新增动画协调逻辑 `Assets/Script/Network/Presentation/UABattlePresenter.cs:299–302`，与既有 `ReconcileCard` 第 627–631 行、`UAPresentedCardIntentRelay.OnPointerEnter` 第 1660–1664 行共同触发。
+- 路径：伤害快照先把新公开卡设为 `alpha=0 / blocksRaycasts=false / interactable=false`。同一动画期间若接受更高 revision 且该次没有新 LifeDamage cue，`ReconcileCard` 会把同一 CanvasGroup 的两个交互字段重置为 true；299–302 行只在本次有 LifeDamage 时重新隐藏/禁交互，所以 alpha 仍为 0，交互却已开放。透明 UGUI Graphic 仍可被射线命中，relay 已绑定公开 definition，进入鼠标区域就调用 `ShowDetail`。
+- 可达性：无需非法服务端命令。两端动画按各自本地协程运行，没有完成同步；尤其一端多卡使用逐张代理动画、另一端缺少代理进入固定 1.8 秒 LifeDamage fallback 时，先完成的一端可合法选择/确认卡牌并产生新 revision，而另一端仍在播动画。该较新快照不再含新的 LifeDamage，便进入上述路径。现有 `CheckDeferredLifeTrigger` 也明确构造了播放期间较新无 cue 快照，但只验证 Panel 和 alpha，没有检查交互字段。
+- 严重度：**Minor**。可能提前显示已经权威公开的卡牌详情、破坏演出时序；不改变规则状态，不越过服务端命令验证，不构成私密卡身份泄漏，也不会导致 Panel 永久丢失。
+- 最小修法：在 `ReconcileCard` 恢复 CanvasGroup 交互时尊重现有隐藏状态，不将 `alpha == 0` 的延迟公开卡改为可交互。此文件对普通卡设置 alpha 为 0 的入口就是生命卡延迟公开，可直接利用该既有状态；完成/取消路径已负责将 alpha 和交互一起恢复。无需新增协议、全局状态机或在各调用方重复补丁。若未来同一 alpha 还承担别的隐藏用途，再考虑显式延迟集合。
+- 最小回归：在现有动画 fixture 施加较新无 cue 快照后、等待完成之前，断言同一公开卡 `alpha==0`、`blocksRaycasts==false`、`interactable==false`；完成与 CancelAll/Controller disable 后断言三者恢复为 1/true/true。若验证用户可见症状，绑定 recording detail presenter，并通过实际 UGUI raycast/pointer 路径检查隐藏期间不会调用 `ShowDetail`，不要直接调用 relay 的 `OnPointerEnter` 代替被 CanvasGroup 阻止的事件分发。
+
+未找到适用的 AGENTS.md 或独立编码标准；没有另行报告仅凭命名偏好或 Fowler 启发式猜测的问题。复用既有 EffectSession、单卡解析器和完成回调符合最小改动原则。质量维度：Critical 0 / Important 0 / Minor 1。
+
+## 未升级为 finding 的候选
+
+`ApplyRecoverySnapshot` 在 revision guard 前清 token 并取消动画；人为直接传入过期 Recovery 可导致最新延迟 Panel 不再恢复。但生产普通快照与 Recovery 均经 `UALanConnectionService.cs:454–465` 的同一 `ReliableFragmentedSequenced` 发送通路，且 host 在发送 Recovery 后才解除暂停（`UANetworkCoordinator.cs:528–540`）。本次未找到旧 Recovery 在新伤害快照后到达的生产路径证据，因此不把这项 API 防御性边界升级为 Important，不以假设乱序阻塞合并。
+
+## 验证证据与限制
+
+- 本次核对 HEAD、完整差异、相关调用路径与现有测试；`git diff --name-only HEAD -- Assets/Script Assets/Tests` 无输出，审查源码与提交一致。
+- `git diff --check 80dceb9c^..80dceb9c` exit 0。
+- 完整分支 `git diff --check 4253c5a...80dceb9c` exit 1，仅报告 `docs/superpowers/plans/2026-09-30-combat-animation.md:126: new blank line at EOF`。这是工具已报告的文档空白问题，不重复计为代码审查 finding，也不声称整个分支空白检查全绿。
+- 未运行或声称通过 Unity EditMode/PlayMode。Licensing 与缺少 Library DLL 仍是运行验证限制；本报告没有用静态审查或有限方法类型检查替代完整当前 Presentation/Networking 构建和 Unity 生命周期运行。
+- 修复报告记录的 MatchCore build、抽取方法检查与纯文案 RED/GREEN 仅按其真实范围采信；历史另一个分支的 313/313 结果不用于证明本分支通过。
+- 环境恢复后仍需跑 MatchCore EditMode、Networking PlayMode、生产 catalog Editor 集成及混合两张生命卡的实际场景验收，重点覆盖取消恢复、双方动画与逐卡确认时序。
+
+最终两轴汇总：规格独立子审查 0 项；代码质量子审查 1 项 Minor（综合评价也承认其呈现规格影响）；无 Critical/Important，四项原 finding 已静态闭合。

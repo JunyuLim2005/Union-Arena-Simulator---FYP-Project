@@ -26,6 +26,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     private MatchState state;
     private UATutorialMatchHost host;
     private UABattlePresenter presenter;
+    private UAInputCommandAdapter input;
     private UATutorialOverlayUI overlay;
     private UATutorialTargetResolver targetResolver;
     private bool overlayPaused;
@@ -76,7 +77,6 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             overlayPaused = overlay.IsPaused;
             host.SetPaused(overlayPaused);
         }
-        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction);
         RenderView(host.CurrentView);
         host.Tick(presenter.AllowsTutorialInteraction && !overlay.IsBlockingModalVisible);
     }
@@ -139,7 +139,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         host?.Dispose();
         host = null;
         presenter = FindFirstObjectByType<UABattlePresenter>();
-        UAInputCommandAdapter input = FindFirstObjectByType<UAInputCommandAdapter>();
+        input = FindFirstObjectByType<UAInputCommandAdapter>();
         UAEffectSessionPresenter effects = FindFirstObjectByType<UAEffectSessionPresenter>();
         UAInMemoryMatchHost inMemory = FindFirstObjectByType<UAInMemoryMatchHost>();
         UATutorialOverlayUI[] overlays = FindObjectsByType<UATutorialOverlayUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -164,13 +164,29 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         overlay.RestartRequested += RestartTutorial;
         overlay.ExitRequested += ExitToMainMenu;
         overlay.PlayAgainRequested += RestartTutorial;
+        input.CardDragStarted += HandleCardDragStarted;
+        input.CardDragEnded += HandleCardDragEnded;
         RenderView(host.CurrentView);
     }
 
+    private void HandleCardDragStarted(string presentationKey)
+    {
+        overlay?.SetTargetDragActive(host != null &&
+            presentationKey == "instance:" + host.CurrentView.TargetInstanceId);
+    }
+
+    private void HandleCardDragEnded(string presentationKey) =>
+        overlay?.SetTargetDragActive(false);
+
     private void RenderView(UATutorialViewState view)
     {
-        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction);
-        overlay.Render(view, targetResolver.Resolve(view, presenter));
+        if (view.TargetKind == UATutorialTargetKind.EffectOptionPanel)
+        {
+            UAOptionSelectionModalUI options = FindFirstObjectByType<UAOptionSelectionModalUI>();
+            options?.SetTutorialActivationRequired(true);
+        }
+        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction || presenter.IsReadOnlyInspectionMode);
+        overlay.Render(view, targetResolver.Resolve(view, presenter), targetResolver.ResolveSecondary(view));
     }
 
     private void ResumeTutorial()
@@ -181,6 +197,13 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
 
     private void UnbindOverlay()
     {
+        if (input != null)
+        {
+            input.CardDragStarted -= HandleCardDragStarted;
+            input.CardDragEnded -= HandleCardDragEnded;
+            overlay?.SetTargetDragActive(false);
+            input = null;
+        }
         if (overlay != null)
         {
             if (host != null)

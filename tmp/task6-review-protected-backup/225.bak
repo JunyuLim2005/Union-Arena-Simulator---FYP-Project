@@ -1,0 +1,31 @@
+### Task 3: Final verification and cleanup
+
+**Files:**
+- Verify only: all files modified by Tasks 1 and 2.
+
+**Requirements:**
+- Do not change production code or tests.
+- Do not commit orchestration scratch files.
+- Retry each affected Unity assembly once. If `LicenseClient-Inori` refuses the connection for about 90 seconds, terminate that run and report it as blocked, never passing.
+- `.superpowers/sdd/progress.md` is the controller's expected orchestration-ledger modification and is not a task-code cleanliness failure.
+
+- [ ] **Step 1: Run both complete affected assemblies**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: both commands exit `0` with zero failed tests. If licensing blocks either command before tests start, capture its exact log and report no verdict for that assembly.
+
+- [ ] **Step 2: Check the final diff and working tree**
+
+```powershell
+rg -n "DEBUG-" 'Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs' 'Assets/Script/Battle/UA/UACardSelectionModalUI.cs' 'Assets/Tests/EditMode/MatchSetupTests.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git diff --check
+git status --short
+```
+
+Expected: no new debug markers; `git diff --check` emits no output; no uncommitted task code/test files. Restore only test-result files deleted or rewritten by the verification commands when they were clean at task start. Leave `.superpowers/sdd/progress.md` to the controller.
+
+Write a verification report containing every command, exit code, result count when available, exact licensing blocker when applicable, cleanup performed, and final status. Do not create a commit for this verification-only task.

@@ -1,0 +1,103 @@
+# 最终运行修复独立复审
+
+审查提交：`80dceb9c10489d8fe14f253adf9f3d3d52ae1406..5594e3e7d9f102eb31944cccd43b646d2c233bb6`。
+审查日期：2026-10-03。仅审查与写本报告；未修改、暂存或提交生产代码和测试。
+
+结论：**Ready to merge: No（1 项 Important，0 项 Critical，0 项独立 Minor）**。三个 EditMode 修复、Unity CanvasGroup fake-null 修复和较新无 cue snapshot 的透明卡交互修复符合规格。Overlay 修复覆盖首次有效 visual，但对已由 fallback 创建的 Overlay 无法纠正宿主，仍存在无 cue/多 Canvas 边界缺口。
+
+## 审查范围与证据
+
+完整阅读任务简报 `final-runtime-fix-brief.md`、实现报告 `final-runtime-fix-report.md` 和提交差异 `review-80dceb9c..5594e3e7-runtime-fix.diff`；核对真实提交仅涉及六个列出的生产/测试文件。随后追踪 Presenter 的 ApplySnapshot、ReconcileCard、隐藏/完成/取消路径，Controller 的 Prepare、EnsureOverlay、CreateProxy、Configure、CancelAll、OnDisable/OnDestroy，规则引擎与相关现有测试。没有发现适用于这些文件的额外 AGENTS.md/CODING_STANDARDS.md。
+
+未重复运行 Unity；接受报告中的完整实跑结果。日志中的临时诊断确实记录 `Unity-null=True, managed-null=False`；最终 PlayMode 日志明确成功退出。当前结果 XML 也显示 EditMode 483 passed / 2 failed（485），PlayMode 466 passed / 0 failed（466）；当前 XML 的时间是审查期间后续运行，因此它仅作为计数交叉核对，不冒充报告所列原运行文件。构建 0 warnings / 0 errors 采用实现报告证据。独立执行提交 `git diff --check`，退出码 0。
+
+## Critical
+
+无。
+
+## Important
+
+### [P2] fallback Overlay 的缓存会绕过后续实际战斗 Canvas 选择
+
+位置：`Assets/Script/Network/Presentation/UACombatAnimationController.cs:349` 与 `:685–695`；覆盖缺口位于 `Assets/Tests/PlayMode/UACombatAnimationTests.cs:665`。
+
+规格要求 Overlay 挂到实际战斗 Canvas，并检查无 cue/其他 Canvas 路径。此次修改把 `EnsureOverlay(visual)` 放到每个 source visual 解析之后，但 `EnsureOverlay` 在 `overlay != null` 时立即返回，因而新增的 source Canvas 优先逻辑只对首次创建有效。
+
+确定性的触发序列（由代码控制流确认，未在本次审查中重新运行 Unity）：
+
+1. 使用现有 `ControllerOutsideCanvasUsesSceneCanvasForOverlay` 所支持的配置：Controller 位于根级，没有配置公开生命区；攻击卡属于战斗 Canvas，另有 sortingOrder 更高的无关 Canvas。
+2. 先调用 `Prepare(Array.Empty<UACombatAnimationCue>(), resolveVisual)`。尾部 `EnsureOverlay()` 通过全场 fallback 选择无关 Canvas，创建并缓存 Overlay，即使 Prepare 返回 null。
+3. 再调用包含有效攻击卡的 Prepare。`EnsureOverlay(visual)` 因缓存已存在直接返回，Overlay 和代理仍位于无关 Canvas。新测试的 `canvas.transform.Find("Combat Animation Overlay")` 在该序列下找不到 Overlay。
+
+同一问题也发生于首次调用中先解析到缺失 visual、后来才解析到有效 visual：第一轮 `EnsureOverlay(null)` 已经固定 fallback 宿主。对于不同 render mode、camera、scale 或裁剪配置的 Canvas，错误宿主可能改变代理的渲染与运动坐标。
+
+这不是本提交新引入的规则回归，而是此次 Overlay 根因修复仍未覆盖的规格边界。实际 `UA Battle Zone.unity` 已配置 player/opponent RevealedLife roots，正常场景的无 cue 路径会选择战斗 Canvas，因此此结论不声称当前配置的场景必然显示错误。
+
+建议：保留无 cue 时创建 Overlay 的既有行为，但后续获得可信战斗 Canvas 时应能纠正先前 fallback 的宿主，或在创建 fallback 前统一解析本批次的有效 source。必须考虑已有代理/运行序列的坐标；不应每个 source 无条件重新挂载。扩展现有多 Canvas 测试，至少在真实 cue 前增加一次空 cues Prepare，断言无 cue 不播放/不产生代理、最终 Overlay 位于攻击卡 Canvas、无关 Canvas 没有遗留 Overlay。补一项先缺失后有效 source 的检查会覆盖同根因入口。
+
+## Minor
+
+无独立 Minor。上述测试遗漏与 Important 是同一个问题，不重复计数。没有要求为不影响规格的风格偏好扩展改动。
+
+## 规格符合性
+
+| 要求 | 结论 | 依据 |
+| --- | --- | --- |
+| 混合 Trigger/None 生命卡候选与逐张流程 | 符合 | `MixedLifeChoiceIncludesTriggerAndNoTriggerCards` 删除非场上生命卡非法 `Slot = 1`，新增 declare/reveal Accepted 与 Reason 断言；保留公开候选与 Draw/None 断言。Validator 对非 FrontLine/EnergyLine 明确要求 Slot == -1。不是给 null 加保护，也不是改变引擎来容忍非法 fixture。 |
+| 混合卡确认、取消与最后一张后判胜 | 符合，覆盖充分 | 已有 `MixedLifeMayResolvePlainCardBeforeTriggerCard`、`ConfirmingTriggerRunsExistingEffectThenOffersRemainingCard`、`CancellingTriggerSkipsOnlyCurrentCard`、`EmptyLifeDoesNotDeclareWinnerUntilEveryRevealedCardIsConfirmed`，另有错误玩家、取消强制确认、过期/重复命令无状态突变检查。此次无需把候选测试重复扩展成全流程。 |
+| Eva071 边界 Impact 测试迁移 | 符合 | 确认前 PendingAttack 仍存在、生命卡公开、TriggerCheck/InProgress；防守方 ChooseCards 后强制 ChooseOption，最后公开区/会话/攻击为空，PlayerZeroWon。原“Impact equality 使用现有 reservation”断言仍在，没有掩盖 Impact 失效或提前判胜。 |
+| Eva105 Impact 后 Sidelined 顺序 | 符合 | 先要求 life-card choice、公开一张、Hand 为空；已有 ConfirmDamagedLife helper 严格验证逐张 choice/sideline rule 和两次 Accepted；之后要求 eva.105.when-sidelined.discard、Hand 两张、Life 一张。没有提前执行排队效果，也没有绕过确认。 |
+| Unity CanvasGroup fake-null 根因 | 符合 | 改用 `if (group == null)`，对应实际诊断的 Unity null 与 managed non-null wrapper；AddComponent 分支此前没有执行。没有吞异常/延长等待。测试从缺少 CanvasGroup 的 prefab 开始，并要求实际视觉组件存在、alpha 延迟/恢复。 |
+| Overlay 归属实际 Canvas | 部分符合 | 首次有效 source、Controller 祖先、配置 revealed roots 及 root Canvas fallback 正确；缓存 fallback 缺口见 Important。 |
+| 较新无 cue snapshot 不恢复透明卡交互 | 符合 | ReconcileCard 对 RevealedLife 且 alpha == 0 保持两个输入标志 false；复用现有 alpha 延迟状态。其他 zone 保持原有输入恢复逻辑。 |
+| 动画完成与取消恢复可见/交互 | 符合 | Complete/Cancel 共用 RevealDeferredLife；三项扩展测试覆盖正常结束、CancelAll、禁用 Controller，要求 alpha=1、blocksRaycasts/interactable=true，并使用最新 accepted session。恢复/新 match/过期 callback 现有测试仍在。 |
+| 范围控制 | 符合 | 生产修改仅展示层；没有引擎、协议、战斗顺序、场景、Prefab、新状态机或额外依赖改动。两项允许的 English UI audit 未被弱化。 |
+
+## 代码质量与生命周期
+
+fake-null 修改沿用 Presenter 中已有的 Unity 组件添加方式；透明交互修复只增加一个有明确含义的 bool，改动小且作用域局限于公开生命卡。原完成/取消回调仍使用 Unity `group != null` 跳过已销毁组件，并在 Controller 禁用、销毁、恢复、新 match 时运行既有清理路径。没有发现由这两项修改产生的新的清理/恢复回归。
+
+Overlay fallback 排除非 root Canvas，能避免把其他动画嵌套 Overlay 当作候选；新多 Canvas 测试使用高排序无关 Canvas 并在 finally 清理，断言也未削弱。主要质量问题是 EnsureOverlay 的一次创建假设与新增“根据 sourceVisual 选择宿主”职责不一致：报告把宿主选择描述为可按 source 优先，而实现实际上只在首次调用生效。应先补齐上述生命周期/缓存路径，再将其视为完整根因修复。
+
+## Ready to merge
+
+**No，需处理上面 1 项 Important 后复审。** 当前实跑通过数足以支持本报告判定为符合的修复；通过现有测试不能覆盖新增指出的首次空 cue/fallback 缓存序列。若修复该点，最小验证是扩展现有 Overlay 回归测试并再次通过完整 Networking PlayMode；引擎未修改的前提下，不需要为审查本身重复执行所有无关检查。
+
+---
+
+## Important 修复复审（最终结论，以本节为准）
+
+复审提交：`5594e3e7d9f102eb31944cccd43b646d2c233bb6..80295e33e287463a6b306aa64b79f739a0613ac6`（`Correct idle fallback combat overlay ownership`）。日期：2026-10-03。
+
+**原 P2 finding 已闭合。Critical 0 / Important 0 / Minor 0。Ready to merge: Yes。** 原首轮审查的 No 保留为历史记录；本节取代其最终合并结论。两项简报允许的既有 English UI audit 失败仍为已知限制。
+
+### 范围与验证证据
+
+完整阅读 `review-5594e3e7..80295e33-overlay-fix.diff`、实现报告新增的“复审 P2 补充修复”部分，并对照 Controller 当前 Prepare、EnsureOverlay、CancelAll、OnDisable/OnDestroy、CreateTransient/DestroyTransient、CreateProxy/DestroySequence 及新测试 helper。提交只改 Controller 与 PlayMode 测试，未扩大规则、场景或协议范围。独立 `git diff 5594e3e7 80295e33 --check` 退出码 0。
+
+未重复运行 Unity。补充报告记录完整 Networking PlayMode RED 465 passed / 2 failed（467），GREEN 467 passed / 0 failed（467），37 项动画测试全部通过；对应 RED/GREEN 日志分别明确失败/成功退出，与报告的包装脚本退出码语义一致。本次读取时工作区 TestResults-PlayMode.xml 已不在，因此计数采用报告中的实际运行证据，不声称在复审中重新读取了该 XML。构建 0 warnings / 0 errors 采用补充报告证据。
+
+### 原 finding 与生命周期逐项核对
+
+| 检查项 | 结论与依据 |
+| --- | --- |
+| 空 cues fallback 后真实 cue 可以纠正 Canvas | 闭合。首次 EnsureOverlay 无可信宿主时先设置 overlayUsesFallback=true，再创建 fallback。后续有效 source 找到其 Canvas；此时 runner、liveProxies、transients 均空，重挂同一 Overlay、SetAsLastSibling，再标记 false。有效 source 的代理在重挂之后创建。 |
+| 同批 missing→valid 可以纠正 | 闭合。missing 首先创建 fallback，CreateProxy(null) 返回 null，不增加 liveProxies；后续有效 source 在代理创建前通过相同 guard 纠正。新测试明确期待 missing warning，避免把日志错误当作无关成功。 |
+| 已有 runner/live proxies/transients 不跨 Canvas 重挂 | 满足。重挂分支是 `canvas != null && !IsPlaying && liveProxies.Count == 0 && transients.Count == 0`；runner 对应 IsPlaying，未入队的 prepared proxies 也已计入 liveProxies，子协程效果计入 transients。任一存在都会保持旧坐标系与 fallback 标记；即使 Prepare 尾部或 CreateTransient 再调用 EnsureOverlay，也不能越过 guard。 |
+| 宿主确定后不反复迁移 | 满足。首次直接选中可信 Canvas，或完成 fallback 纠正后，overlayUsesFallback=false；以后在 `overlay != null && !overlayUsesFallback` 早退。不同 source/Configure 不会来回改变宿主。 |
+| CancelAll、完成与 provenance | 满足。原序列销毁从 liveProxies 移除，临时效果正常结束时从 transients 移除；CancelAll 停止 runner、销毁当前和排队序列、清理 transients。fallback 标记不在 CancelAll 中无条件清除，因此只有在可信宿主且空闲时才完成迁移；已可信 Overlay 保持固定。 |
+| Overlay 销毁与重建 provenance | 满足。OnDestroy 沿用原 CancelAll 与 owned Overlay 销毁路径。若 Unity-null Overlay 进入重建路径，早退条件不成立，创建前重新执行 `overlayUsesFallback = canvas == null`，旧值不会影响新 Overlay 的宿主来源。不存在要求为即将销毁的 Controller 再单独清零 bool 的生命周期需求。 |
+
+### 新增测试质量与限制
+
+原多 Canvas 测试现在覆盖真实触发序列：空 cues Prepare 返回 null、IsPlaying=false、LiveProxyCount=0，但 fallback Overlay 存在；真实 cue 后战斗 Canvas 下必须有 Overlay，而且必须是之前缓存的同一实例。另一个 UnityTest 用同一 helper 覆盖同批 missing→valid。两条路径继续保留非空 sequence、正确 Canvas、overrideSorting 与 short.MaxValue 排序断言，并要求无关 Canvas 无残留 Overlay；没有削弱原目标断言。
+
+战斗 Canvas 与无关 Canvas render mode 相同，排序设为 short.MinValue/short.MaxValue，确保已知的无关 Canvas 排在战斗 Canvas 之前。测试读取 Controller 实际缓存的 Overlay，只要求它起初不属于战斗 Canvas；因此即便现场还有同为最高排序的 root Canvas，也不要求不确定的 fallback 必须选中特定 fixture Canvas。最终结果仍严格要求移到准确的战斗 Canvas。finally 保留 card、owner、两个 fixture Canvas 的清理；移动同一 Overlay 不留下原 fallback Canvas 子物体。
+
+本次新增动态测试直接覆盖两个原失败入口。runner/liveProxies/transients 三项 guard、确定宿主后的固定行为和重建 provenance 是本次独立静态路径核对；本报告不声称新增测试分别执行了全部 guard 分支。它们是简短、直接的合取限制，既有完整动画完成/取消/销毁测试仍通过，未发现需要阻塞合并的逻辑或覆盖缺陷。
+
+### 规格与质量结论
+
+规格符合：无 cue 仍创建 Overlay；有效 source 后纠正静止 fallback；已有视觉状态不跨 Canvas 搬迁；已确定宿主不反复迁移。新增 bool 只记录 Overlay 宿主来源，不增加战斗状态机。改动与原 finding 范围一致，逻辑沿用既有生命周期集合，不引入重复宿主/额外清理系统。
+
+**最终 Ready to merge: Yes；无未闭合 Critical/Important/Minor。**

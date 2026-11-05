@@ -1,0 +1,516 @@
+# Review package: 3e5c6ae0..9485c8ca
+
+## Commits
+9485c8ca test: preserve per-card life resolution on reconnect
+
+## Files changed
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs | 180 +++++++++++++++++-----
+ Assets/Tests/PlayMode/UAReconnectTests.cs         | 124 +++++++++++++++
+ 2 files changed, 266 insertions(+), 38 deletions(-)
+
+## Diff
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index 91990f61..f0e9c7e3 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -113,20 +113,99 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                 NetworkDtoMapper.SerializeCommand(original),
+                 out MatchCommandEnvelope decoded), Is.True);
+ 
+             var command = (ChooseCardsCommand)decoded.Command;
+             Assert.That(command.EffectSessionId, Is.EqualTo("session-☄"));
+             Assert.That(command.CandidateTokens,
+                 Is.EqualTo(new[] { "token-1", "token-☄" }));
+         }
+ 
++        [Test]
++        public void TwoRevealedLifeCardsRoundTripMandatoryChoice()
++        {
++            MatchState state = CreateTwoLifeAttack();
++            var transport = new ColorTriggerTransport();
++            using var coordinator = new UANetworkCoordinator(transport, state);
++            Assert.That(coordinator.StartHost(7777), Is.True);
++            transport.Connect(1);
++            BeginProductionLifeChoice(transport, state);
++
++            PlayerSnapshot restored = ReadColorSnapshot(
++                transport.Snapshots[1], state, new PlayerId(1));
++
++            Assert.That(restored.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
++            Assert.That(restored.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(2));
++            Assert.That(restored.PendingEffectSession.IsOptional, Is.False);
++            Assert.That(restored.PendingEffectSession.MinimumSelections,
++                Is.EqualTo(1));
++            Assert.That(restored.PendingEffectSession.MaximumSelections,
++                Is.EqualTo(1));
++            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
++                card.InstanceId), Is.EquivalentTo(new[]
++                {
++                    "wire-color-life", "wire-hidden-defender-life"
++                }));
++            Assert.That(restored.PendingTriggerCheck.RevealedInstanceIds,
++                Is.EqualTo(state.PendingTriggerCheck.RevealedInstanceIds));
++            Assert.That(restored.PendingTriggerCheck.CurrentTriggerInstanceId,
++                Is.Null);
++        }
++
++        [Test]
++        public void SelectedLifeTriggerRoundTripsActivationAndRemainingCard()
++        {
++            MatchState state = CreateTwoLifeAttack();
++            var transport = new ColorTriggerTransport();
++            using var coordinator = new UANetworkCoordinator(transport, state);
++            Assert.That(coordinator.StartHost(7777), Is.True);
++            transport.Connect(1);
++            BeginProductionLifeChoice(transport, state);
++            PlayerSnapshot choice = ReadColorSnapshot(
++                transport.Snapshots[1], state, new PlayerId(1));
++            SendColorCommand(transport, state, 1, new ChooseCardsCommand(
++                choice.PendingEffectSession.Id, new[]
++                {
++                    choice.PendingEffectSession.Candidates.Single(candidate =>
++                        candidate.DefinitionId == "UAPR/EVA-1-070U").Token
++                }));
++
++            PlayerSnapshot restored = ReadColorSnapshot(
++                transport.Snapshots[1], state, new PlayerId(1));
++
++            Assert.That(restored.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
++            Assert.That(restored.PendingEffectSession.SourceInstanceId,
++                Is.EqualTo("wire-color-life"));
++            Assert.That(restored.PendingEffectSession.IsOptional, Is.True);
++            Assert.That(restored.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(1));
++            Assert.That(restored.PendingEffectSession.Candidates.Select(candidate =>
++                candidate.Token), Is.EqualTo(state.PendingEffectSession.CandidateTokens));
++            Assert.That(restored.PendingTriggerCheck.CurrentTriggerInstanceId,
++                Is.EqualTo("wire-color-life"));
++            Assert.That(restored.PendingTriggerCheck.RevealedInstanceIds,
++                Is.EqualTo(state.PendingTriggerCheck.RevealedInstanceIds));
++            Assert.That(restored.PendingTriggerCheck.OrderedTriggerInstanceIds,
++                Is.EqualTo(new[] { "wire-color-life" }));
++            Assert.That(restored.PendingTriggerCheck.NextTriggerIndex,
++                Is.EqualTo(state.PendingTriggerCheck.NextTriggerIndex));
++            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
++                card.InstanceId), Is.EquivalentTo(new[]
++                {
++                    "wire-color-life", "wire-hidden-defender-life"
++                }));
++            Assert.That(state.Player(1).Outside, Is.Empty);
++        }
++
+         // Official Color effects and source disposition:
+         // docs/research/2026-09-08-union-arena-trigger-rules.md.
+         [TestCase("UA44BT/EVA-1-017R")]
+         [TestCase("UA44BT/EVA-1-039SR")]
+         [TestCase("UA44BT/EVA-1-075R")]
+         public void RealColorAttackSessionsSurviveDtoAndReconnectWithoutHiddenIdentities(
+             string triggerId)
+         {
+             MatchState state = CreateProductionColorAttack(triggerId);
+             var transport = new ColorTriggerTransport();
+@@ -142,28 +221,26 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(selection.PendingEffectSession.Candidates.All(candidate =>
+                 string.IsNullOrEmpty(candidate.DefinitionId)), Is.True);
+             Assert.That(ReadColorSnapshot(transport.Snapshots[1], state,
+                 new PlayerId(1)).PendingEffectSession, Is.Null);
+             SendColorCommand(transport, state, 0, new SelectLifeCardsCommand(
+                 selection.PendingEffectSession.Id,
+                 new[] { selection.PendingEffectSession.Candidates[0].Token }));
+             if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+                 SendColorCommand(transport, state, 1, new PassBlockCommand());
+ 
+-            PlayerSnapshot order = ReadColorSnapshot(transport.Snapshots[1],
++            PlayerSnapshot choice = ReadColorSnapshot(transport.Snapshots[1],
+                 state, new PlayerId(1));
+-            Assert.That(order.Players[1].RevealedLife.Cards.Single().DefinitionId,
++            Assert.That(choice.Players[1].RevealedLife.Cards.Single().DefinitionId,
+                 Is.EqualTo(triggerId));
+-            Assert.That(order.PendingAttack.BlockerInstanceId, Is.Null);
+-            SendColorCommand(transport, state, 1, new OrderLifeTriggersCommand(
+-                order.PendingEffectSession.Id,
+-                new[] { order.PendingEffectSession.Candidates.Single().Token }));
++            Assert.That(choice.PendingAttack.BlockerInstanceId, Is.Null);
++            ChooseAndActivateProductionTrigger(transport, state, choice);
+ 
+             PlayerSnapshot before = ReadColorSnapshot(transport.Snapshots[1],
+                 state, new PlayerId(1));
+             Assert.That(ReadColorSnapshot(transport.Snapshots[0], state,
+                 new PlayerId(0)).PendingEffectSession, Is.Null);
+             Assert.That(before.PendingTriggerCheck.CurrentTriggerInstanceId,
+                 Is.EqualTo("wire-color-life"));
+             Assert.That(before.Players[1].RevealedLife.Cards.Single().InstanceId,
+                 Is.EqualTo("wire-color-life"));
+             long revision = state.Revision;
+@@ -188,43 +265,43 @@ namespace FYP.UA.Networking.Tests
+                 new PlayerId(1), Array.Empty<MatchEvent>()), recovery.SnapshotPayload,
+                 "Reconnect must preserve the entire viewer snapshot without replaying events.");
+             Assert.That(recovered.PendingEffectSession.Candidates.Select(candidate =>
+                 candidate.Token), Is.EqualTo(before.PendingEffectSession.Candidates
+                     .Select(candidate => candidate.Token)));
+             Assert.That(recovered.PendingTriggerCheck.OrderedTriggerInstanceIds,
+                 Is.EqualTo(before.PendingTriggerCheck.OrderedTriggerInstanceIds));
+             Assert.That(recovered.PendingTriggerCheck.NextTriggerIndex,
+                 Is.EqualTo(before.PendingTriggerCheck.NextTriggerIndex));
+ 
+-            EffectSessionSnapshot choice = recovered.PendingEffectSession;
++            EffectSessionSnapshot triggerChoice = recovered.PendingEffectSession;
+             if (triggerId == "UA44BT/EVA-1-039SR")
+             {
+-                Assert.That(choice.RuleId, Is.EqualTo("system.trigger.color.purple"));
+-                Assert.That(choice.Candidates.Select(candidate => candidate.DefinitionId),
++                Assert.That(triggerChoice.RuleId, Is.EqualTo("system.trigger.color.purple"));
++                Assert.That(triggerChoice.Candidates.Select(candidate => candidate.DefinitionId),
+                     Is.EqualTo(new[] { "UA44BT/EVA-1-037C" }));
+                 Assert.That(state.Player(1).RevealedLife.Single().TopInstanceId,
+                     Is.EqualTo("wire-color-life"));
+                 SendColorCommand(transport, state, 5, new ChooseCardsCommand(
+-                    choice.Id, new[] { choice.Candidates.Single().Token }));
++                    triggerChoice.Id, new[] { triggerChoice.Candidates.Single().Token }));
+                 Assert.That(state.Player(1).FrontLine.Single().TopInstanceId,
+                     Is.EqualTo("wire-purple-outside"));
+                 Assert.That(state.Player(1).FrontLine.Single().Orientation,
+                     Is.EqualTo(CardOrientation.Active));
+                 Assert.That(state.Player(1).Removed.Single().TopInstanceId,
+                     Is.EqualTo("wire-purple-removed"));
+             }
+             else
+             {
+                 string targetId = state.Player(0).FrontLine.Single(card =>
+                     card.TopInstanceId == "wire-color-target").DefinitionId;
+                 SendColorCommand(transport, state, 5, new ResolveTriggerTargetCommand(
+-                    choice.Id, choice.Candidates.Single(candidate =>
++                    triggerChoice.Id, triggerChoice.Candidates.Single(candidate =>
+                         candidate.DefinitionId == targetId).Token));
+                 if (triggerId == "UA44BT/EVA-1-017R")
+                 {
+                     CardSnapshot target = ReadColorSnapshot(transport.Snapshots[5],
+                         state, new PlayerId(1)).Players[0].FrontLine.Cards.Single(card =>
+                         card.InstanceId == "wire-color-target");
+                     Assert.That(target.Orientation, Is.EqualTo(CardOrientation.Rested));
+                     Assert.That(target.Modifiers.Single().Expiry,
+                         Is.EqualTo(EffectExpiry.NextActivation));
+                 }
+@@ -271,21 +348,21 @@ namespace FYP.UA.Networking.Tests
+                     state.Player(0).Hand.Single().TopDefinition,
+                     defender.Id,
+                     CardZone.Deck));
+             }
+             int handBefore = defender.Hand.Count;
+             var transport = new ColorTriggerTransport();
+             using var coordinator = new UANetworkCoordinator(transport, state);
+             Assert.That(coordinator.StartHost(7777), Is.True);
+             transport.Connect(1);
+ 
+-            ResolveProductionTriggerOrder(transport, state);
++            ResolveProductionTrigger(transport, state);
+ 
+             foreach (ulong clientId in new[] { 0UL, 1UL })
+             {
+                 PlayerSnapshot snapshot = ReadColorSnapshot(
+                     transport.Snapshots[clientId], state,
+                     new PlayerId((int)clientId));
+                 Assert.That(snapshot.PendingEffectSession, Is.Null);
+                 Assert.That(snapshot.PendingTriggerCheck, Is.Null);
+                 Assert.That(snapshot.AttackStep, Is.EqualTo(AttackStep.None));
+             }
+@@ -336,21 +413,21 @@ namespace FYP.UA.Networking.Tests
+                 {
+                     Slot = 0,
+                     Orientation = CardOrientation.Rested
+                 });
+             }
+ 
+             var transport = new ColorTriggerTransport();
+             using var coordinator = new UANetworkCoordinator(transport, state);
+             Assert.That(coordinator.StartHost(7777), Is.True);
+             transport.Connect(1);
+-            ResolveProductionTriggerOrder(transport, state);
++            ResolveProductionTrigger(transport, state);
+ 
+             PlayerSnapshot pending = ReadColorSnapshot(
+                 transport.Snapshots[1], state, new PlayerId(1));
+             EffectSessionSnapshot choice = pending.PendingEffectSession;
+             Assert.That(choice, Is.Not.Null);
+             Assert.That(choice.RuleId, Is.EqualTo(expectedKind.ToString()));
+             Assert.That(choice.Candidates, Is.Not.Empty);
+ 
+             if (expectedKind == EffectSessionKind.RaidTriggerChoice)
+             {
+@@ -894,20 +971,49 @@ namespace FYP.UA.Networking.Tests
+                     Assert.That(memberType, Is.Not.EqualTo(
+                         typeof(Dictionary<string, object>)),
+                         type.FullName + "." + member.Name);
+                     Assert.That(member.Name.IndexOf("DeckOrder",
+                         StringComparison.OrdinalIgnoreCase), Is.LessThan(0),
+                         type.FullName + "." + member.Name);
+                 }
+             }
+         }
+ 
++        private MatchState CreateTwoLifeAttack()
++        {
++            MatchState state = CreateProductionColorAttack("UAPR/EVA-1-070U");
++            var definition = new CardDefinition("TEST/WIRE-DAMAGE-TWO",
++                CardType.Character, 4000, 0, EnergyRequirement.None,
++                EnergyRequirement.None, string.Empty, string.Empty,
++                TriggerKind.None, string.Empty, new[] { Keyword.Damage },
++                "Wire damage two", null, 0, 2);
++            state.Player(0).FrontLine[0] = new CardState("wire-color-attacker",
++                definition, new PlayerId(0), CardZone.FrontLine) { Slot = 0 };
++            return state;
++        }
++
++        private static void BeginProductionLifeChoice(
++            ColorTriggerTransport transport, MatchState state)
++        {
++            SendColorCommand(transport, state, 0,
++                new DeclareAttackCommand("wire-color-attacker"));
++            PlayerSnapshot selection = ReadColorSnapshot(
++                transport.Snapshots[0], state, new PlayerId(0));
++            SendColorCommand(transport, state, 0, new SelectLifeCardsCommand(
++                selection.PendingEffectSession.Id,
++                selection.PendingEffectSession.Candidates.Take(
++                    selection.PendingEffectSession.MinimumSelections)
++                    .Select(candidate => candidate.Token).ToArray()));
++            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
++                SendColorCommand(transport, state, 1, new PassBlockCommand());
++        }
++
+         private MatchState CreateProductionColorAttack(string triggerId)
+         {
+             // The test assembly cannot reference Assembly-CSharp directly;
+             // load the same database/adapter seam as production acceptance tests.
+             Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp", true);
+             Component database = (Component)databaseType.GetProperty("Instance",
+                 BindingFlags.Public | BindingFlags.Static).GetValue(null);
+             if (database == null)
+             {
+                 databaseObject = new GameObject("wire-production-color-database");
+@@ -978,50 +1084,48 @@ namespace FYP.UA.Networking.Tests
+         {
+             long revision = state.Revision;
+             transport.ReceiveCommand(clientId, NetworkDtoMapper.SerializeCommand(
+                 new MatchCommandEnvelope(state.MatchId, "color-wire-" + revision,
+                     revision, command)));
+             Assert.That(transport.Rejections, Is.Empty, command.GetType().Name);
+             Assert.That(state.Revision, Is.EqualTo(revision + 1),
+                 command.GetType().Name);
+         }
+ 
+-        private static void ResolveProductionTriggerOrder(
++        private static void ResolveProductionTrigger(
+             ColorTriggerTransport transport,
+             MatchState state)
+         {
+-            SendColorCommand(transport, state, 0,
+-                new DeclareAttackCommand("wire-color-attacker"));
+-            PlayerSnapshot selection = ReadColorSnapshot(
+-                transport.Snapshots[0], state, new PlayerId(0));
+-            SendColorCommand(transport, state, 0,
+-                new SelectLifeCardsCommand(
+-                    selection.PendingEffectSession.Id,
+-                    new[]
+-                    {
+-                        selection.PendingEffectSession.Candidates[0].Token
+-                    }));
+-            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+-            {
+-                SendColorCommand(transport, state, 1,
+-                    new PassBlockCommand());
+-            }
++            BeginProductionLifeChoice(transport, state);
++            PlayerSnapshot choice = ReadColorSnapshot(
++                transport.Snapshots[1], state, new PlayerId(1));
++            ChooseAndActivateProductionTrigger(transport, state, choice);
++        }
+ 
+-            PlayerSnapshot order = ReadColorSnapshot(
++        private static void ChooseAndActivateProductionTrigger(
++            ColorTriggerTransport transport, MatchState state,
++            PlayerSnapshot choice)
++        {
++            Assert.That(choice.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
++            SendColorCommand(transport, state, 1, new ChooseCardsCommand(
++                choice.PendingEffectSession.Id,
++                new[] { choice.PendingEffectSession.Candidates.Single().Token }));
++            PlayerSnapshot activation = ReadColorSnapshot(
+                 transport.Snapshots[1], state, new PlayerId(1));
+-            SendColorCommand(transport, state, 1,
+-                new OrderLifeTriggersCommand(
+-                    order.PendingEffectSession.Id,
+-                    new[]
+-                    {
+-                        order.PendingEffectSession.Candidates.Single().Token
+-                    }));
++            Assert.That(activation.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
++            Assert.That(activation.PendingEffectSession.SourceInstanceId,
++                Is.EqualTo("wire-color-life"));
++            SendColorCommand(transport, state, 1, new ChooseOptionCommand(
++                activation.PendingEffectSession.Id,
++                activation.PendingEffectSession.Candidates.Single().Token));
+         }
+ 
+         private static PlayerSnapshot ReadColorSnapshot(byte[] payload,
+             MatchState state, PlayerId viewer)
+         {
+             Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
+                 out PlayerSnapshot restored, out IReadOnlyList<MatchEvent> events),
+                 Is.True);
+             CollectionAssert.AreEqual(payload, NetworkDtoMapper.SerializeSnapshot(
+                 restored, viewer, events));
+diff --git a/Assets/Tests/PlayMode/UAReconnectTests.cs b/Assets/Tests/PlayMode/UAReconnectTests.cs
+index e510872a..cab0e828 100644
+--- a/Assets/Tests/PlayMode/UAReconnectTests.cs
++++ b/Assets/Tests/PlayMode/UAReconnectTests.cs
+@@ -317,20 +317,144 @@ namespace FYP.UA.Networking.Tests
+ 
+             transport.ReceiveCommand(1, Command(state, "old-connection",
+                 new DecideMulliganCommand(false)));
+             transport.Connect(6);
+             transport.ReceiveReconnect(6, UAReconnectMessage.Request(token,
+                 revision));
+             Assert.That(state.Revision, Is.EqualTo(revision));
+             Assert.That(transport.DisconnectedClients, Does.Contain(6UL));
+         }
+ 
++        [Test]
++        public void RebindPreservesSelectedLifeTriggerBeforeActivationConfirmation()
++        {
++            MatchState state = CreateState();
++            Assert.That(MatchSetupEngine.DecideMulligan(
++                state, new PlayerId(0), false).Accepted, Is.True);
++            Assert.That(MatchSetupEngine.DecideMulligan(
++                state, new PlayerId(1), false).Accepted, Is.True);
++            Assert.That(UAPhaseEngine.DecideExtraDraw(
++                state, state.ActivePlayer, false).Accepted, Is.True);
++            var attackerDefinition = new CardDefinition("TEST/RECONNECT-DAMAGE-TWO",
++                CardType.Character, 4000, 0, EnergyRequirement.None,
++                EnergyRequirement.None, string.Empty, string.Empty,
++                TriggerKind.None, string.Empty, new[] { Keyword.Damage },
++                "Reconnect damage two", null, 0, 2);
++            state.Player(0).FrontLine.Add(new CardState("reconnect-attacker",
++                attackerDefinition, new PlayerId(0), CardZone.FrontLine)
++                { Slot = 0 });
++            state.Phase = UAPhase.Attack;
++            var transport = new ReconnectTransport();
++            using var coordinator = new UANetworkCoordinator(transport, state,
++                new UAReconnectService(new FakeClock()));
++            Assert.That(coordinator.StartHost(7777), Is.True);
++            transport.Connect(1);
++            string grant = transport.ReconnectToClients.Single().Message.Token;
++
++            transport.ReceiveCommand(0, Command(state, "life-attack",
++                new DeclareAttackCommand("reconnect-attacker")));
++            EffectSessionSnapshot damage = PlayerSnapshotBuilder.Build(
++                state, new PlayerId(0)).PendingEffectSession;
++            transport.ReceiveCommand(0, Command(state, "life-reveal",
++                new SelectLifeCardsCommand(damage.Id,
++                    damage.Candidates.Take(2).Select(candidate =>
++                        candidate.Token).ToArray())));
++            if (state.AttackStep == AttackStep.AwaitingBlockDecision)
++                transport.ReceiveCommand(1, Command(state, "life-pass-block",
++                    new PassBlockCommand()));
++            PlayerSnapshot selection = PlayerSnapshotBuilder.Build(
++                state, new PlayerId(1));
++            Assert.That(transport.Rejections, Is.Empty);
++            Assert.That(selection.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
++            Assert.That(selection.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(2));
++            string selectedId = selection.Players[1].RevealedLife.Cards[1].InstanceId;
++            string remainingId = selection.Players[1].RevealedLife.Cards[0].InstanceId;
++            transport.ReceiveCommand(1, Command(state, "life-choose",
++                new ChooseCardsCommand(selection.PendingEffectSession.Id,
++                    new[] { selection.PendingEffectSession.Candidates[1].Token })));
++            Assert.That(transport.Rejections, Is.Empty);
++            PlayerSnapshot before = PlayerSnapshotBuilder.Build(state,
++                new PlayerId(1));
++            Assert.That(before.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
++            Assert.That(before.PendingEffectSession.SourceInstanceId,
++                Is.EqualTo(selectedId));
++            byte[] beforePayload = NetworkDtoMapper.SerializeSnapshot(before,
++                new PlayerId(1), Array.Empty<MatchEvent>());
++            long revision = state.Revision;
++            string[] CardLocations() => state.Players.SelectMany(player =>
++                new[] { player.Deck, player.Hand, player.Life, player.RevealedLife,
++                    player.FrontLine, player.EnergyLine, player.Outside, player.Removed }
++                .SelectMany((cards, zone) => cards.Select((card, index) =>
++                    $"{player.Id.Value}:{zone}:{index}:{card.TopInstanceId}:{card.Zone}:{card.Slot}")))
++                .ToArray();
++            string[] cardLocations = CardLocations();
++
++            transport.Disconnect(1);
++            Assert.That(coordinator.IsMatchPaused, Is.True);
++            transport.Connect(5);
++            transport.ReceiveReconnect(5, UAReconnectMessage.Request(grant,
++                revision));
++
++            Assert.That(coordinator.TryGetSeat(5, out PlayerId rebound), Is.True);
++            Assert.That(rebound, Is.EqualTo(new PlayerId(1)));
++            Assert.That(coordinator.TryGetSeat(1, out _), Is.False);
++            Assert.That(coordinator.IsMatchPaused, Is.False);
++            Assert.That(state.Revision, Is.EqualTo(revision));
++            Assert.That(CardLocations(), Is.EqualTo(cardLocations),
++                "Reconnect cannot move or reorder cards in any authoritative zone.");
++            UAReconnectMessage recovery = transport.ReconnectToClients.Single(item =>
++                item.ClientId == 5 && item.Message.Kind ==
++                UAReconnectMessageKind.Recovery).Message;
++            CollectionAssert.AreEqual(beforePayload, recovery.SnapshotPayload,
++                "Reconnect must preserve the complete viewer payload without moving cards.");
++            CollectionAssert.AreEqual(beforePayload,
++                NetworkDtoMapper.SerializeSnapshot(PlayerSnapshotBuilder.Build(
++                    state, new PlayerId(1)), new PlayerId(1),
++                    Array.Empty<MatchEvent>()));
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                recovery.SnapshotPayload, out PlayerSnapshot restored,
++                out IReadOnlyList<MatchEvent> events), Is.True);
++            Assert.That(events, Is.Empty);
++            Assert.That(restored.Revision, Is.EqualTo(revision));
++            Assert.That(restored.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
++            Assert.That(restored.PendingEffectSession.Id,
++                Is.EqualTo(before.PendingEffectSession.Id));
++            Assert.That(restored.PendingEffectSession.SourceInstanceId,
++                Is.EqualTo(selectedId));
++            Assert.That(restored.PendingEffectSession.StepId,
++                Is.EqualTo(before.PendingEffectSession.StepId));
++            Assert.That(restored.PendingEffectSession.IsOptional, Is.True);
++            Assert.That(restored.PendingEffectSession.Candidates.Select(candidate =>
++                candidate.Token), Is.EqualTo(before.PendingEffectSession.Candidates
++                    .Select(candidate => candidate.Token)));
++            Assert.That(restored.PendingTriggerCheck.CurrentTriggerInstanceId,
++                Is.EqualTo(selectedId));
++            Assert.That(restored.PendingTriggerCheck.RevealedInstanceIds,
++                Is.EqualTo(before.PendingTriggerCheck.RevealedInstanceIds));
++            Assert.That(restored.PendingTriggerCheck.OrderedTriggerInstanceIds,
++                Is.EqualTo(before.PendingTriggerCheck.OrderedTriggerInstanceIds));
++            Assert.That(restored.PendingTriggerCheck.NextTriggerIndex,
++                Is.EqualTo(before.PendingTriggerCheck.NextTriggerIndex));
++            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
++                card.InstanceId), Is.EqualTo(before.Players[1].RevealedLife.Cards
++                    .Select(card => card.InstanceId)));
++            Assert.That(restored.Players[1].RevealedLife.Cards.Select(card =>
++                card.InstanceId), Is.EquivalentTo(new[] { remainingId, selectedId }));
++            Assert.That(state.Player(1).Outside, Is.Empty);
++            Assert.That(SnapshotPrivacyScanner.Scan(restored, state,
++                new PlayerId(1)), Is.Empty);
++        }
++
+         [TestCase(false)]
+         [TestCase(true)]
+         public void RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(
+             bool activationConfirmation)
+         {
+             MatchState state = ProcessAttackEndSource(
+                 activationConfirmation ? 1 : 2,
+                 opensNestedSession: false,
+                 out AttackEndRecoveryRule rule,
+                 out CardState processed,

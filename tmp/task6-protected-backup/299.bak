@@ -1,0 +1,2863 @@
+# Review package: 0a669074132a5783f2dae54137b94a625dc455fa..047f696b9bc25e6e7cd055aa4a91d2695e4800c1
+
+## Commits
+047f696b test: cover live sideline action refresh
+81ffc2f5 fix: show public zone labels for Raid card choices
+8161064c style: unify actionable card outlines
+dc839eda docs: plan actionable outline styling
+6f58e5d6 docs: design actionable outline styling
+e61537f5 feat: label selection candidates by field line
+041ed6af feat: activate sideline cards from selection panel
+6506eadd feat: expose activatable sideline cards
+d7ee2ccd fix: normalize reused sideline card geometry
+82afd6a8 fix: replace legacy selection labels
+
+## Files changed
+ Assets/Scenes/UA/UA Battle Zone.unity              |   2 +
+ .../Script/Battle/UA/UAAuthoritativeZonePanelUI.cs |  46 ++-
+ Assets/Script/Battle/UA/UACardSelectionModalUI.cs  |  32 +-
+ Assets/Script/Battle/UA/UACardSelectionOptionUI.cs |  30 +-
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     |  29 ++
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      |  30 +-
+ .../Domain/Engine/UAMainActionAvailability.cs      |   5 +-
+ .../Domain/Snapshots/PlayerSnapshotBuilder.cs      |  30 +-
+ .../Domain/Snapshots/SnapshotPrivacyScanner.cs     |  14 +-
+ .../Presentation/UAActionableCardOutline.cs        |  49 +--
+ .../Network/Presentation/UABattlePresenter.cs      |  58 +--
+ .../Network/Presentation/UABattleUiContracts.cs    |  35 +-
+ .../Presentation/UAEffectSessionPresenter.cs       |  71 +++-
+ .../Script/Network/Transport/NetworkDtoMapper.cs   |   1 +
+ Assets/Tests/EditMode/EffectSessionTests.cs        |  53 +++
+ .../Tests/EditMode/MainActionAvailabilityTests.cs  |  62 +++
+ .../Tests/EditMode/PlayerSnapshotPrivacyTests.cs   | 109 +++++-
+ Assets/Tests/EditMode/UAEnglishUiAuditTests.cs     |  17 +
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  |  64 +++-
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 415 ++++++++++++++++++++-
+ .../plans/2026-09-25-actionable-outline-style.md   | 187 ++++++++++
+ .../2026-09-25-actionable-outline-style-design.md  |  49 +++
+ 22 files changed, 1281 insertions(+), 107 deletions(-)
+
+## Diff
+diff --git a/Assets/Scenes/UA/UA Battle Zone.unity b/Assets/Scenes/UA/UA Battle Zone.unity
+index cc0d84eb..1217b9b9 100644
+--- a/Assets/Scenes/UA/UA Battle Zone.unity	
++++ b/Assets/Scenes/UA/UA Battle Zone.unity	
+@@ -1085,20 +1085,21 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: 63e692aa7e6a48de93a1605a7debc2e0, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: Assembly-CSharp::UAAuthoritativeZonePanelUI
+   panelKey: Opponent
+   modalUI: {fileID: 376464336}
+   deckCountText: {fileID: 1360283655}
+   graveyardCountText: {fileID: 794328052}
+   removeAreaCountText: {fileID: 137297091}
+   graveyardButton: {fileID: 1080793102}
+   removeAreaButton: {fileID: 1826596404}
++  inputAdapter: {fileID: 0}
+ --- !u!1 &221811785
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 221811786}
+   - component: {fileID: 221811788}
+@@ -12341,20 +12342,21 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: 63e692aa7e6a48de93a1605a7debc2e0, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: Assembly-CSharp::UAAuthoritativeZonePanelUI
+   panelKey: Player
+   modalUI: {fileID: 376464336}
+   deckCountText: {fileID: 888414600}
+   graveyardCountText: {fileID: 1473904217}
+   removeAreaCountText: {fileID: 1544055255}
+   graveyardButton: {fileID: 221811789}
+   removeAreaButton: {fileID: 1476452188}
++  inputAdapter: {fileID: 1195515415}
+ --- !u!1001 &1756386386
+ PrefabInstance:
+   m_ObjectHideFlags: 0
+   serializedVersion: 2
+   m_Modification:
+     serializedVersion: 3
+     m_TransformParent: {fileID: 420555276}
+     m_Modifications:
+     - target: {fileID: 4593304408140867547, guid: 035d9e2ff4c76ea4ea80dc64d7cc0a83, type: 3}
+       propertyPath: m_Name
+diff --git a/Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs b/Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs
+index 52263918..7a4486c3 100644
+--- a/Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs
++++ b/Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs
+@@ -1,26 +1,29 @@
+ using System;
++using System.Linq;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.UI;
+ 
+ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
+     IUAAuthoritativeZonePanelView
+ {
+     [SerializeField] private string panelKey;
+     [SerializeField] private UACardSelectionModalUI modalUI;
+     [SerializeField] private TMP_Text deckCountText;
+     [SerializeField] private TMP_Text graveyardCountText;
+     [SerializeField] private TMP_Text removeAreaCountText;
+     [SerializeField] private Button graveyardButton;
+     [SerializeField] private Button removeAreaButton;
++    [SerializeField] private UAInputCommandAdapter inputAdapter;
+     private UAPublicZonePanelView current;
++    private Outline graveyardOutline;
+ 
+     private void Awake()
+     {
+         graveyardButton?.onClick.AddListener(OpenGraveyard);
+         removeAreaButton?.onClick.AddListener(OpenRemoved);
+     }
+ 
+     private void OnDestroy()
+     {
+         graveyardButton?.onClick.RemoveListener(OpenGraveyard);
+@@ -29,31 +32,68 @@ public sealed class UAAuthoritativeZonePanelUI : MonoBehaviour,
+ 
+     public void Apply(UAPublicZonePanelView view)
+     {
+         current = view ?? new UAPublicZonePanelView(0, 0, 0,
+             Array.Empty<string>(), Array.Empty<string>());
+         SetText(deckCountText, current.DeckCount.ToString());
+         SetText(graveyardCountText,
+             current.GraveyardCount.ToString());
+         SetText(removeAreaCountText,
+             current.RemovedCount.ToString());
++        SetGraveyardOutline(panelKey == "Player" &&
++            current.GraveyardCards.Any(card => card.CanActivate));
+         string viewerKey = modalUI == null ? null : modalUI.CurrentViewerKey;
+         if (viewerKey == panelKey + ":graveyard")
+             OpenGraveyard();
+         else if (viewerKey == panelKey + ":removed")
+             OpenRemoved();
+     }
+ 
+-    private void OpenGraveyard() => modalUI?.OpenDefinitionViewer(
+-        panelKey + ":graveyard", panelKey + " Graveyard",
+-        current?.GraveyardDefinitionIds ?? Array.Empty<string>());
++    private void OpenGraveyard()
++    {
++        if (modalUI == null)
++            return;
++        string viewerKey = panelKey + ":graveyard";
++        if (modalUI.CurrentViewerKey == viewerKey)
++            modalUI.CloseAuthoritative();
++        UAPublicZoneCardView[] cards = (current?.GraveyardCards ??
++                Array.Empty<UAPublicZoneCardView>())
++            .Select((card, index) => (card, index))
++            .OrderByDescending(item => item.card.CanActivate)
++            .ThenBy(item => item.index)
++            .Select(item => item.card).ToArray();
++        if (panelKey == "Player" && cards.Any(card => card.CanActivate))
++        {
++            modalUI.OpenDefinitionSelectionViewer(viewerKey,
++                panelKey + " Graveyard", cards,
++                instanceId => inputAdapter?.RequestActivateMain(instanceId));
++            return;
++        }
++        modalUI.OpenDefinitionViewer(viewerKey, panelKey + " Graveyard",
++            cards.Select(card => card.DefinitionId).ToArray());
++    }
+ 
+     private void OpenRemoved() => modalUI?.OpenDefinitionViewer(
+         panelKey + ":removed", panelKey + " Remove Area",
+         current?.RemovedDefinitionIds ?? Array.Empty<string>());
+ 
+     private static void SetText(TMP_Text target, string value)
+     {
+         if (target != null)
+             target.text = value;
+     }
++
++    private void SetGraveyardOutline(bool enabled)
++    {
++        Graphic graphic = graveyardButton == null
++            ? null
++            : graveyardButton.targetGraphic;
++        if (graveyardOutline == null && graphic != null)
++            graveyardOutline = graphic.GetComponent<Outline>() ??
++                graphic.gameObject.AddComponent<Outline>();
++        if (graveyardOutline == null)
++            return;
++        graveyardOutline.effectColor = new Color32(255, 196, 64, 255);
++        graveyardOutline.effectDistance = new Vector2(5f, -5f);
++        graveyardOutline.enabled = enabled;
++    }
+ }
+diff --git a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+index b1585d6a..7d8386ca 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+@@ -401,21 +401,21 @@ public class UACardSelectionModalUI : MonoBehaviour
+         foreach (UAEffectCardCandidate candidate in request.Candidates)
+         {
+             UACardTemplate card = string.IsNullOrWhiteSpace(
+                 candidate.DefinitionId) ||
+                 UACardDatabase.Instance == null
+                 ? null
+                 : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
+             UACardSelectionOptionUI option =
+                 Instantiate(optionPrefab, cardGridContent);
+             option.InitAuthoritative(card, candidate.DefinitionId,
+-                candidate.Token, this, card == null);
++                candidate.Token, candidate.DisplayText, this, card == null);
+             optionUIs.Add(option);
+         }
+         SetCanvasVisible(true);
+         RefreshState();
+     }
+ 
+     public void SetAuthoritativeInteractionEnabled(bool enabled)
+     {
+         if (authoritativeRequest == null)
+             return;
+@@ -470,30 +470,54 @@ public class UACardSelectionModalUI : MonoBehaviour
+             cancelButton.interactable = true;
+         }
+         SetButtonText(cancelButton, cancelButtonText, "Close", "Cancel");
+         foreach (string definitionId in ids)
+         {
+             UACardTemplate card = UACardDatabase.Instance == null
+                 ? null
+                 : UACardDatabase.Instance.GetCardData(definitionId);
+             UACardSelectionOptionUI option =
+                 Instantiate(optionPrefab, cardGridContent);
+-            option.InitAuthoritative(card, definitionId, null, this,
++            option.InitAuthoritative(card, definitionId, null, string.Empty,
++                this,
+                 card == null);
+             Button optionButton = option.GetComponent<Button>();
+             if (optionButton != null)
+                 optionButton.interactable = false;
+             optionUIs.Add(option);
+         }
+         SetCanvasVisible(true);
+     }
+ 
++    public void OpenDefinitionSelectionViewer(string viewerKey, string title,
++        IReadOnlyList<UAPublicZoneCardView> items,
++        Action<string> onConfirm)
++    {
++        if (authoritativeRequest != null && CurrentViewerKey == null)
++            return;
++        var request = new UAEffectCardSelectionRequest(viewerKey, title,
++            1, 1, true, false,
++            (items ?? Array.Empty<UAPublicZoneCardView>()).Select(item =>
++                new UAEffectCardCandidate(
++                    item.CanActivate ? item.InstanceId : string.Empty,
++                    item.DefinitionId, string.Empty)),
++            "Choose a card to activate", "Confirm", "Cancel");
++        OpenAuthoritative(request, tokens =>
++        {
++            if (tokens != null && tokens.Count == 1 &&
++                !string.IsNullOrWhiteSpace(tokens[0]))
++                onConfirm?.Invoke(tokens[0]);
++        }, Close);
++        CurrentViewerKey = viewerKey;
++        SetAuthoritativeInteractionEnabled(true);
++    }
++
+     public void OpenUnderCardViewer(string viewerKey, string title,
+         IReadOnlyList<UAUnderCardViewerItem> items)
+     {
+         if (authoritativeRequest != null)
+             return;
+         ResetModesAndOptions();
+         CurrentViewerKey = viewerKey;
+         gameObject.SetActive(true);
+         transform.SetAsLastSibling();
+         if (titleText != null)
+@@ -513,22 +537,22 @@ public class UACardSelectionModalUI : MonoBehaviour
+         }
+         SetButtonText(cancelButton, cancelButtonText, "Close", "Cancel");
+         foreach (UAUnderCardViewerItem item in viewerItems)
+         {
+             UACardTemplate card = string.IsNullOrWhiteSpace(item.DefinitionId) ||
+                 UACardDatabase.Instance == null
+                 ? null
+                 : UACardDatabase.Instance.GetCardData(item.DefinitionId);
+             UACardSelectionOptionUI option =
+                 Instantiate(optionPrefab, cardGridContent);
+-            option.InitAuthoritative(card, item.DefinitionId, null, this,
+-                item.ShowCardBack);
++            option.InitAuthoritative(card, item.DefinitionId, null,
++                string.Empty, this, item.ShowCardBack);
+             Button optionButton = option.GetComponent<Button>();
+             if (optionButton != null)
+                 optionButton.interactable = false;
+             optionUIs.Add(option);
+         }
+         SetCanvasVisible(true);
+     }
+ 
+     private void ResetModesAndOptions()
+     {
+diff --git a/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs b/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
+index 6dfafe25..bc590dd2 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionOptionUI.cs
+@@ -13,20 +13,21 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
+     [SerializeField] private Button button;
+ 
+     private UABattleCardUI sourceCard;
+     private UACardSelectionModalUI owner;
+     private UATopDeckSelectionItem topDeckItem;
+     private UACardTemplate viewCardData;
+     private CanvasGroup availabilityCanvasGroup;
+     private string authoritativeToken;
+     private string authoritativeDefinitionId;
+     private TMP_Text fallbackText;
++    private TMP_Text zoneLabel;
+ 
+     public UABattleCardUI SourceCard => sourceCard;
+     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
+     public string AuthoritativeToken => authoritativeToken;
+ 
+     public void Init(UABattleCardUI card, UACardSelectionModalUI modal)
+     {
+         sourceCard = card;
+         owner = modal;
+         topDeckItem = null;
+@@ -133,48 +134,75 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
+ 
+     public void OnPointerEnter(PointerEventData eventData)
+     {
+         if (viewCardData != null && UABattleDetailPanel.Instance != null)
+         {
+             UABattleDetailPanel.Instance.ShowDetail(viewCardData);
+         }
+     }
+ 
+     public void InitAuthoritative(UACardTemplate cardData, string definitionId,
+-        string token, UACardSelectionModalUI modal, bool showCardBack)
++        string token, string displayText, UACardSelectionModalUI modal,
++        bool showCardBack)
+     {
+         sourceCard = null;
+         owner = modal;
+         topDeckItem = null;
+         viewCardData = showCardBack ? null : cardData;
+         authoritativeToken = token;
+         authoritativeDefinitionId = definitionId;
+         SetSelectionOrder(0);
+         if (cardImage != null)
+         {
+             cardImage.sprite = unresolvedCardBack;
+             cardImage.preserveAspect = true;
+             if (!showCardBack && cardData != null)
+                 BindCardArt(cardData);
+         }
+         SetFallback(string.Empty);
++        SetZoneLabel(displayText);
+         SetSelected(false);
+         if (button == null)
+             button = GetComponent<Button>();
+         if (button != null)
+         {
+             button.onClick.RemoveAllListeners();
+             button.onClick.AddListener(() => owner.ToggleSelection(this));
+             button.interactable = !string.IsNullOrWhiteSpace(token);
+         }
+     }
+ 
++    private void SetZoneLabel(string value)
++    {
++        if (zoneLabel == null)
++        {
++            Transform existing = transform.Find("ZoneLabel");
++            zoneLabel = existing == null
++                ? new GameObject("ZoneLabel", typeof(RectTransform),
++                    typeof(CanvasRenderer), typeof(TextMeshProUGUI))
++                    .GetComponent<TextMeshProUGUI>()
++                : existing.GetComponent<TMP_Text>();
++            zoneLabel.transform.SetParent(transform, false);
++            RectTransform rect = zoneLabel.rectTransform;
++            rect.anchorMin = new Vector2(0f, 0f);
++            rect.anchorMax = new Vector2(1f, 0f);
++            rect.pivot = new Vector2(0.5f, 1f);
++            rect.anchoredPosition = new Vector2(0f, -4f);
++            rect.sizeDelta = new Vector2(0f, 24f);
++            zoneLabel.alignment = TextAlignmentOptions.Center;
++            zoneLabel.textWrappingMode = TextWrappingModes.NoWrap;
++            zoneLabel.raycastTarget = false;
++        }
++        zoneLabel.text = value ?? string.Empty;
++        zoneLabel.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
++    }
++
+     private void SetFallback(string value)
+     {
+         if (fallbackText == null)
+         {
+             Transform existing = transform.Find("MissingArtLabel");
+             fallbackText = existing == null
+                 ? new GameObject("MissingArtLabel", typeof(RectTransform),
+                     typeof(CanvasRenderer), typeof(TextMeshProUGUI))
+                     .GetComponent<TextMeshProUGUI>()
+                 : existing.GetComponent<TextMeshProUGUI>();
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index 9e9432af..3d83b9b6 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -30,20 +30,22 @@ namespace FYP.UA.EditorTests
+                 "UACardSelectionModalUI, Assembly-CSharp");
+             Assert.That(adapterType, Is.Not.Null);
+             Assert.That(modalType, Is.Not.Null);
+             Assert.That(typeof(IUAEffectCardSelectionView)
+                 .IsAssignableFrom(adapterType), Is.True);
+             Assert.That(modalType.GetMethod("OpenAuthoritative"), Is.Not.Null);
+             Assert.That(modalType.GetMethod(
+                 "SetAuthoritativeInteractionEnabled"), Is.Not.Null);
+             Assert.That(modalType.GetMethod("CloseAuthoritative"), Is.Not.Null);
+             Assert.That(modalType.GetMethod("OpenDefinitionViewer"), Is.Not.Null);
++            Assert.That(modalType.GetMethod("OpenDefinitionSelectionViewer"),
++                Is.Not.Null);
+         }
+ 
+         [Test]
+         public void BuilderRunsTwiceWithoutDuplicatesAndWritesExactSettings()
+         {
+             FYP.UA.Editor.UANetworkSceneBuilder.BuildTwiceAndValidate();
+             GameObject[] roots = SceneManager.GetActiveScene()
+                 .GetRootGameObjects();
+ 
+             AssertSingle<NetworkManager>(roots);
+@@ -307,23 +309,31 @@ namespace FYP.UA.EditorTests
+ 
+             GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+             UAAuthoritativeZonePanelUI[] panels = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                 .ToArray();
+             var byKey = panels.ToDictionary(panel => new SerializedObject(panel)
+                 .FindProperty("panelKey").stringValue);
+             Assert.That(byKey.Keys, Is.EquivalentTo(new[] { "Player", "Opponent" }));
+             UAAuthoritativeZonePanelUI player = byKey["Player"];
+             UAAuthoritativeZonePanelUI opponent = byKey["Opponent"];
++            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
++                .Single();
+ 
+             Assert.That((player.GetComponent<UABattleZonePanelUI>()).enabled,
+                 Is.False);
++            Assert.That(new SerializedObject(player).FindProperty(
++                "inputAdapter").objectReferenceValue,
++                Is.SameAs(inputAdapter));
++            Assert.That(new SerializedObject(opponent).FindProperty(
++                "inputAdapter").objectReferenceValue, Is.Null);
+             UABattlePresenter presenter = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+             SerializedObject presenterState = new SerializedObject(presenter);
+             Assert.That(presenterState.FindProperty("localZonePanelProvider")
+                 .objectReferenceValue, Is.EqualTo(player));
+             Assert.That(presenterState.FindProperty("opponentZonePanelProvider")
+                 .objectReferenceValue, Is.EqualTo(opponent));
+             Assert.That(presenterState.FindProperty("playerDeck")
+                 .objectReferenceValue,
+                 Is.EqualTo(GetZoneTileRect(player, "deckCountText")));
+@@ -402,20 +412,24 @@ namespace FYP.UA.EditorTests
+         private static string WithoutUiTextOrThemeBackground(string yaml)
+         {
+             string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
+                 .Split('\n');
+             var result = new StringBuilder(yaml.Length);
+             int themeBackgroundCount = 0;
+             for (int index = 0; index < lines.Length; index++)
+             {
+                 string line = lines[index];
+                 string trimmed = line.TrimStart();
++                if (trimmed.StartsWith("inputAdapter:",
++                        StringComparison.Ordinal) &&
++                    IsZonePanelBlock(lines, index))
++                    continue;
+                 const string backgroundProperty = "m_BackGroundColor:";
+                 if (trimmed.StartsWith(backgroundProperty,
+                         StringComparison.Ordinal))
+                 {
+                     themeBackgroundCount++;
+                     result.Append(line.Substring(0, line.IndexOf(
+                             backgroundProperty, StringComparison.Ordinal)))
+                         .AppendLine("<theme-background>");
+                     continue;
+                 }
+@@ -444,12 +458,27 @@ namespace FYP.UA.EditorTests
+                     index++;
+                     if (lines[index].EndsWith("'", StringComparison.Ordinal))
+                         break;
+                 }
+             }
+             Assert.That(themeBackgroundCount, Is.EqualTo(1),
+                 "Battle YAML must contain exactly one Camera background " +
+                 "scalar.");
+             return result.ToString();
+         }
++
++        private static bool IsZonePanelBlock(string[] lines, int index)
++        {
++            for (int current = index - 1; current >= 0; current--)
++            {
++                if (lines[current].StartsWith("--- !u!",
++                        StringComparison.Ordinal))
++                    return false;
++                string trimmed = lines[current].TrimStart();
++                if (trimmed == "panelKey: Player" ||
++                    trimmed == "panelKey: Opponent")
++                    return true;
++            }
++            return false;
++        }
+     }
+ }
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index 15fe4d29..ba687008 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -317,28 +317,47 @@ namespace FYP.UA.Editor
+             opponentAp.text = "Opponent AP 0/0";
+             serialized.ApplyModifiedPropertiesWithoutUndo();
+             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                 .Single();
+             UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
+                 .Single();
+             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
+                 optionModal);
++            BindExistingZonePanelInputs(roots);
+             if (!EditorSceneManager.SaveScene(scene,
+                     CardContentBuildSceneOrder.BattleScenePath))
+                 throw new InvalidOperationException(
+                     "Failed to save Battle pass-block wiring.");
+             AssetDatabase.SaveAssets();
+             Debug.Log("UA Battle pass-block button wired.");
+         }
+ 
++        private static void BindExistingZonePanelInputs(GameObject[] roots)
++        {
++            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
++                .Single();
++            foreach (UAAuthoritativeZonePanelUI panel in roots.SelectMany(root =>
++                         root.GetComponentsInChildren<
++                             UAAuthoritativeZonePanelUI>(true)))
++            {
++                var state = new SerializedObject(panel);
++                state.FindProperty("inputAdapter").objectReferenceValue =
++                    state.FindProperty("panelKey").stringValue == "Player"
++                        ? inputAdapter
++                        : null;
++                state.ApplyModifiedPropertiesWithoutUndo();
++            }
++        }
++
+         private static void EnsureAuthoritativeSelectionAdapter(
+             UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+             UAOptionSelectionModalUI optionModal)
+         {
+             GameObject runtime = presenter.gameObject;
+             UACardDefinitionArtResolverAdapter detailAdapter =
+                 runtime.GetComponent<UACardDefinitionArtResolverAdapter>() ??
+                 runtime.AddComponent<UACardDefinitionArtResolverAdapter>();
+             SetSerializedReference(presenter, "definitionArtResolverProvider",
+                 detailAdapter);
+@@ -356,20 +375,23 @@ namespace FYP.UA.Editor
+             SetSerializedReference(effectPresenter,
+                 "cardSelectionViewProvider", selectionAdapter);
+             SetSerializedReference(effectPresenter,
+                 "optionSelectionViewProvider", optionModal);
+         }
+ 
+         private static void EnsureAuthoritativeZonePanels(
+             UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+             TMP_FontAsset font, RectTransform battleField, GameObject[] roots)
+         {
++            UAInputCommandAdapter inputAdapter = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<UAInputCommandAdapter>(true))
++                .Single();
+             UABattleZonePanelUI legacy = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UABattleZonePanelUI>(true))
+                 .Single();
+             var legacyState = new SerializedObject(legacy);
+             TMP_Text localDeck = legacyState.FindProperty("deckCountText")
+                 .objectReferenceValue as TMP_Text;
+             TMP_Text localGraveyard = legacyState.FindProperty(
+                 "graveyardCountText").objectReferenceValue as TMP_Text;
+             TMP_Text localRemoved = legacyState.FindProperty(
+                 "removeAreaCountText").objectReferenceValue as TMP_Text;
+@@ -416,21 +438,21 @@ namespace FYP.UA.Editor
+             TMP_Text playerDeck = EnsureZoneTile(localDeckRect, "Deck", font,
+                 false, out _);
+             TMP_Text playerGraveyard = EnsureZoneTile(localGraveyardRect,
+                 "Graveyard", font, true, out Button playerGraveyardButton);
+             TMP_Text playerRemoved = EnsureZoneTile(localRemovedRect, "Remove",
+                 font, true, out Button playerRemovedButton);
+             UAAuthoritativeZonePanelUI playerPanel =
+                 GetOrAdd<UAAuthoritativeZonePanelUI>(legacy.gameObject);
+             BindZonePanel(playerPanel, "Player", selectionModal, playerDeck,
+                 playerGraveyard, playerRemoved, playerGraveyardButton,
+-                playerRemovedButton);
++                playerRemovedButton, inputAdapter);
+             legacy.enabled = false;
+ 
+             RectTransform opponentRoot = FindOrCreateRect(battleField,
+                 "Opponent Zone Panel");
+             StretchToParent(opponentRoot);
+             RectTransform opponentDeckRect = MirrorZoneRect(
+                 localDeckRect,
+                 opponentRoot, "Opponent Deck Zone");
+             RectTransform opponentGraveyardRect = MirrorZoneRect(
+                 localGraveyardRect,
+@@ -443,53 +465,55 @@ namespace FYP.UA.Editor
+             TMP_Text opponentGraveyard = EnsureZoneTile(
+                 opponentGraveyardRect, "Graveyard", font, true,
+                 out Button opponentGraveyardButton);
+             TMP_Text opponentRemoved = EnsureZoneTile(opponentRemovedRect,
+                 "Remove", font, true, out Button opponentRemovedButton);
+ 
+             UAAuthoritativeZonePanelUI opponentPanel =
+                 GetOrAdd<UAAuthoritativeZonePanelUI>(opponentRoot.gameObject);
+             BindZonePanel(opponentPanel, "Opponent", selectionModal,
+                 opponentDeck, opponentGraveyard, opponentRemoved,
+-                opponentGraveyardButton, opponentRemovedButton);
++                opponentGraveyardButton, opponentRemovedButton, null);
+             SetSerializedReference(presenter, "localZonePanelProvider",
+                 playerPanel);
+             SetSerializedReference(presenter, "opponentZonePanelProvider",
+                 opponentPanel);
+             SetSerializedReference(presenter, "playerDeck", localDeckRect);
+             SetSerializedReference(presenter, "playerOutside",
+                 localGraveyardRect);
+             SetSerializedReference(presenter, "playerRemoved", localRemovedRect);
+             SetSerializedReference(presenter, "opponentDeck", opponentDeckRect);
+             SetSerializedReference(presenter, "opponentOutside",
+                 opponentGraveyardRect);
+             SetSerializedReference(presenter, "opponentRemoved",
+                 opponentRemovedRect);
+         }
+ 
+         private static void BindZonePanel(UAAuthoritativeZonePanelUI panel,
+             string key, UACardSelectionModalUI modal, TMP_Text deck,
+             TMP_Text graveyard, TMP_Text removed, Button graveyardButton,
+-            Button removedButton)
++            Button removedButton, UAInputCommandAdapter inputAdapter)
+         {
+             var state = new SerializedObject(panel);
+             state.FindProperty("panelKey").stringValue = key;
+             state.FindProperty("modalUI").objectReferenceValue = modal;
+             state.FindProperty("deckCountText").objectReferenceValue = deck;
+             state.FindProperty("graveyardCountText").objectReferenceValue =
+                 graveyard;
+             state.FindProperty("removeAreaCountText").objectReferenceValue =
+                 removed;
+             state.FindProperty("graveyardButton").objectReferenceValue =
+                 graveyardButton;
+             state.FindProperty("removeAreaButton").objectReferenceValue =
+                 removedButton;
++            state.FindProperty("inputAdapter").objectReferenceValue =
++                inputAdapter;
+             state.ApplyModifiedPropertiesWithoutUndo();
+         }
+ 
+         private static void RemoveLegacyZoneChildren(RectTransform rect)
+         {
+             foreach (Transform child in rect.Cast<Transform>().ToArray())
+             {
+                 if (child.name != "Label" && child.name != "Count")
+                     UnityEngine.Object.DestroyImmediate(child.gameObject);
+             }
+diff --git a/Assets/Script/Network/Domain/Engine/UAMainActionAvailability.cs b/Assets/Script/Network/Domain/Engine/UAMainActionAvailability.cs
+index 5f5b8673..83bc928b 100644
+--- a/Assets/Script/Network/Domain/Engine/UAMainActionAvailability.cs
++++ b/Assets/Script/Network/Domain/Engine/UAMainActionAvailability.cs
+@@ -62,22 +62,23 @@ namespace FYP.UA.MatchCore
+                     playable.Add(card.TopInstanceId);
+                 }
+                 else if (card.TopDefinition.CardType == CardType.Field &&
+                     CanPlayField(state, viewer, card.TopInstanceId))
+                 {
+                     playable.Add(card.TopInstanceId);
+                 }
+             }
+ 
+             var activatable = new List<string>();
+-            foreach (CardState source in player.FrontLine.Concat(
+-                         player.EnergyLine).ToArray())
++            foreach (CardState source in player.FrontLine
++                         .Concat(player.EnergyLine)
++                         .Concat(player.Outside).ToArray())
+             {
+                 if (EvaRedRuleRegistry.Shared.ActivateMain(
+                         state.DeepClone(), viewer, source.TopInstanceId)
+                     .Accepted)
+                 {
+                     activatable.Add(source.TopInstanceId);
+                 }
+             }
+ 
+             return new MainActionAvailability(playable, activatable);
+diff --git a/Assets/Script/Network/Domain/Snapshots/PlayerSnapshotBuilder.cs b/Assets/Script/Network/Domain/Snapshots/PlayerSnapshotBuilder.cs
+index 8958bbce..ede26c8a 100644
+--- a/Assets/Script/Network/Domain/Snapshots/PlayerSnapshotBuilder.cs
++++ b/Assets/Script/Network/Domain/Snapshots/PlayerSnapshotBuilder.cs
+@@ -301,24 +301,52 @@ namespace FYP.UA.MatchCore
+                 bool displayAuthorized =
+                     session.Kind == EffectSessionKind.RaidTriggerChoice ||
+                     session.IsDeclarative ||
+                     session.ChoiceKind == EffectChoiceKind.Option ||
+                     (index < session.CandidateInstanceIds.Count &&
+                      visibleIds.Contains(
+                         session.CandidateInstanceIds[index]));
+                 yield return new EffectSessionCandidateSnapshot(
+                     candidate.Token,
+                     displayAuthorized ? candidate.DefinitionId : null,
+-                    displayAuthorized ? candidate.DisplayText : null);
++                    displayAuthorized
++                        ? BuildCandidateDisplayText(
++                            state, session, candidate, index)
++                        : null);
+             }
+         }
+ 
++        internal static string BuildCandidateDisplayText(
++            MatchState state,
++            EffectSessionState session,
++            EffectSessionCandidateView candidate,
++            int index)
++        {
++            if (session.ChoiceKind == EffectChoiceKind.Option ||
++                session.Kind == EffectSessionKind.RaidTriggerChoice)
++                return candidate.DisplayText;
++            if (index < 0 || index >= session.DisplayInstanceIds.Count)
++                return string.Empty;
++
++            string instanceId = session.DisplayInstanceIds[index];
++            CardState card = state.Players.SelectMany(player =>
++                    player.Hand.Concat(player.Deck).Concat(player.Life)
++                        .Concat(player.FrontLine).Concat(player.EnergyLine)
++                        .Concat(player.Outside).Concat(player.Removed))
++                .FirstOrDefault(item => item.TopInstanceId == instanceId);
++            if (card?.TopDefinition.CardType != CardType.Character)
++                return string.Empty;
++            return card.Zone == CardZone.FrontLine ? "Front line" :
++                card.Zone == CardZone.EnergyLine ? "Energy line" :
++                string.Empty;
++        }
++
+         private static IEnumerable<RevealedIdentitySnapshot> BuildReveals(
+             MatchState state,
+             PlayerId viewer)
+         {
+             foreach (PublicCardRevealState reveal in state.PublicCardReveals)
+             {
+                 if (reveal.Revision != state.Revision ||
+                     reveal.Lifetime != RevealLifetime.CurrentRevision ||
+                     (reveal.Audience == RevealAudience.OwnerOnly &&
+                      reveal.Owner != viewer))
+diff --git a/Assets/Script/Network/Domain/Snapshots/SnapshotPrivacyScanner.cs b/Assets/Script/Network/Domain/Snapshots/SnapshotPrivacyScanner.cs
+index c7859cec..63f6656a 100644
+--- a/Assets/Script/Network/Domain/Snapshots/SnapshotPrivacyScanner.cs
++++ b/Assets/Script/Network/Domain/Snapshots/SnapshotPrivacyScanner.cs
+@@ -180,29 +180,31 @@ namespace FYP.UA.MatchCore
+         {
+             if (ids == null)
+             {
+                 return;
+             }
+ 
+             for (int index = 0; index < ids.Count; index++)
+             {
+                 string id = ids[index];
+                 CardState card = player.FrontLine.Concat(player.EnergyLine)
+-                    .FirstOrDefault(item => string.Equals(
+-                        item.TopInstanceId, id, StringComparison.Ordinal));
++                    .Concat(player.Outside).FirstOrDefault(item =>
++                        string.Equals(item.TopInstanceId, id,
++                            StringComparison.Ordinal));
+                 if (card == null || card.Controller != player.Id ||
+                     (card.Zone != CardZone.FrontLine &&
+-                     card.Zone != CardZone.EnergyLine))
++                     card.Zone != CardZone.EnergyLine &&
++                     card.Zone != CardZone.Outside))
+                 {
+                     AddMismatch(violations,
+                         "ActivatableMainInstanceIds[" + index + "]",
+-                        "Activatable id must identify a viewer-controlled Front or Energy line card.");
++                        "Activatable id must identify a viewer-controlled public card.");
+                 }
+             }
+         }
+ 
+         private static void ValidateHeader(
+             PlayerSnapshot snapshot,
+             MatchState state,
+             ICollection<PrivacyViolation> violations)
+         {
+             if (!string.Equals(snapshot.MatchId, state.MatchId,
+@@ -660,21 +662,23 @@ namespace FYP.UA.MatchCore
+                         violations.Add(new PrivacyViolation(
+                             PrivacyViolationCode.HiddenDefinitionExposed,
+                             candidatePath + ".DisplayText",
+                             "A private candidate display was exposed."));
+                     }
+                 }
+                 else if (!string.Equals(candidate.DefinitionId,
+                             authoritative.DefinitionId,
+                             StringComparison.Ordinal) ||
+                          !string.Equals(candidate.DisplayText,
+-                            authoritative.DisplayText,
++                            PlayerSnapshotBuilder.BuildCandidateDisplayText(
++                                state, authoritativeSession, authoritative,
++                                index),
+                             StringComparison.Ordinal))
+                 {
+                     AddMismatch(violations, candidatePath,
+                         "Authorized candidate display differs.");
+                 }
+             }
+ 
+             string source = authoritativeSession.SourceInstanceId;
+             bool sourceVisible = !string.IsNullOrWhiteSpace(source) &&
+                 SnapshotVisibility.VisiblePhysicalIds(
+diff --git a/Assets/Script/Network/Presentation/UAActionableCardOutline.cs b/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
+index 56de80bb..dc3aa1f5 100644
+--- a/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
++++ b/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
+@@ -3,67 +3,44 @@ using UnityEngine.UI;
+ 
+ public enum ActionableOutlineState
+ {
+     None,
+     Playable,
+     ActivatableMain
+ }
+ 
+ public sealed class UAActionableCardOutline : MonoBehaviour
+ {
+-    private const string BorderName = "ActionableOutline";
+     private static readonly Color PlayableBlue =
+         new Color32(40, 150, 255, 255);
+     private static readonly Color ActivatableGold =
+         new Color32(255, 196, 64, 255);
+-    private static readonly Vector2 BorderInset = new Vector2(5f, 5f);
+-    private Image ownedBorder;
++    private static readonly Vector2 EffectDistance = new Vector2(5f, -5f);
++    private Outline ownedOutline;
+ 
+     public void SetState(ActionableOutlineState state)
+     {
+         Transform face = transform.Find("Front") ?? transform.Find("Image");
+         Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
+         if (graphic == null)
+         {
+-            if (ownedBorder != null)
+-                ownedBorder.enabled = false;
++            if (ownedOutline != null)
++                ownedOutline.enabled = false;
+             return;
+         }
+ 
+         if (state == ActionableOutlineState.None)
+         {
+-            if (ownedBorder != null)
+-                ownedBorder.enabled = false;
++            if (ownedOutline != null)
++                ownedOutline.enabled = false;
+             return;
+         }
+ 
+-        EnsureBorder();
+-        ownedBorder.color = state == ActionableOutlineState.Playable
+-            ? PlayableBlue : ActivatableGold;
+-        ownedBorder.enabled = true;
+-    }
+-
+-    private void EnsureBorder()
+-    {
+-        if (ownedBorder != null)
+-            return;
+-
+-        Transform existing = transform.Find(BorderName);
+-        if (existing != null)
+-            ownedBorder = existing.GetComponent<Image>();
+-        if (ownedBorder == null)
+-        {
+-            var border = new GameObject(BorderName, typeof(RectTransform),
+-                typeof(CanvasRenderer), typeof(Image));
+-            border.transform.SetParent(transform, false);
+-            ownedBorder = border.GetComponent<Image>();
+-        }
+-
+-        RectTransform rect = (RectTransform)ownedBorder.transform;
+-        rect.anchorMin = Vector2.zero;
+-        rect.anchorMax = Vector2.one;
+-        rect.offsetMin = -BorderInset;
+-        rect.offsetMax = BorderInset;
+-        rect.SetAsFirstSibling();
+-        ownedBorder.raycastTarget = false;
++        ownedOutline = graphic.GetComponent<Outline>() ??
++            graphic.gameObject.AddComponent<Outline>();
++        ownedOutline.effectColor = state == ActionableOutlineState.Playable
++            ? PlayableBlue
++            : ActivatableGold;
++        ownedOutline.effectDistance = EffectDistance;
++        ownedOutline.enabled = true;
+     }
+ }
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index c4895695..6ff46fe4 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -186,20 +186,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+     public void BeginRecovery()
+     {
+         recoveryInProgress = true;
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+         inputAdapter?.SetInputEnabled(false);
+         effectSessionPresenter?.SetInteractionEnabled(false);
++        UpdateZonePanels(latestAcceptedSnapshot);
+     }
+ 
+     public void ShowConnectionStatus(string status)
+     {
+         SetText(matchStatusText, status ?? string.Empty);
+     }
+ 
+     public void ApplyRecoverySnapshot(PlayerSnapshot snapshot)
+     {
+         ApplySnapshot(snapshot, true);
+@@ -245,39 +246,35 @@ public sealed class UABattlePresenter : MonoBehaviour
+             pair.Value.SetActive(false);
+         }
+ 
+         snapshotRevision = snapshot.Revision;
+         if (eventRevision < snapshot.Revision)
+         {
+             eventRevision = snapshot.Revision;
+             eventIndex = -1;
+         }
+         UpdateStatus(snapshot);
+-        UpdateZonePanels(
+-            snapshot.Players.FirstOrDefault(item =>
+-                item.Id.Value == localPlayerSeat),
+-            snapshot.Players.FirstOrDefault(item =>
+-                item.Id.Value != localPlayerSeat));
+         UpdateMulliganDialog(snapshot);
+         if (recovery)
+             recoveryInProgress = false;
+         UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+             snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
+         latestAcceptedSnapshot = snapshot;
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(true);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+                 snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(true);
+         }
++        UpdateZonePanels(snapshot);
+         RefreshPresentation();
+     }
+ 
+     private void ResetForNewMatch()
+     {
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ResetForNewMatch();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+@@ -421,37 +418,37 @@ public sealed class UABattlePresenter : MonoBehaviour
+         GameObject visual = GetOrCreateVisual(safeKey);
+         UAPresentedCardIntentRelay relay =
+             visual.GetComponent<UAPresentedCardIntentRelay>();
+         relay?.ResetHover();
+         if (preview)
+         {
+             PlaceZonePreview(visual, root);
+         }
+         else
+         {
++            if (previewVisuals.Remove(visual))
++                RestoreNormalRectTransformGeometry(visual);
+             Transform parent = ResolveParent(root, card.Slot,
+                 card.Zone == CardZone.FrontLine ||
+                 card.Zone == CardZone.EnergyLine);
+             visual.transform.SetParent(parent, false);
+             bool layoutControlled = parent.GetComponent<LayoutGroup>() != null;
+             if (!layoutControlled)
+                 visual.transform.localPosition = Vector3.zero;
+             visual.transform.localScale = Vector3.one;
+             visual.transform.localRotation =
+                 card.Zone == CardZone.Life ||
+                 card.Zone == CardZone.RevealedLife
+                     ? Quaternion.Euler(0f, 0f, -90f)
+                     : card.Orientation == CardOrientation.Rested
+                         ? Quaternion.Euler(0f, 0f, 90f)
+                         : Quaternion.identity;
+-            if (previewVisuals.Remove(visual))
+-                RestoreNormalRectTransformGeometry(visual);
+             CanvasGroup group = visual.GetComponent<CanvasGroup>();
+             if (group != null)
+             {
+                 group.blocksRaycasts = true;
+                 group.interactable = true;
+             }
+         }
+         visual.name = DisplayKey(card.InstanceId, card.BackToken);
+ 
+         string visibleDefinition = card.DefinitionId;
+@@ -655,21 +652,26 @@ public sealed class UABattlePresenter : MonoBehaviour
+         var parts = new List<string>
+         {
+             BuildPhaseStatus(snapshot)
+         };
+         if (snapshot.PendingDecision != null)
+             parts.Add(HumanizeStatusToken(snapshot.PendingDecision.Kind.ToString()));
+         if (snapshot.PendingAttack != null &&
+             snapshot.AttackStep != AttackStep.AttackEnd)
+             parts.Add(HumanizeStatusToken(snapshot.AttackStep.ToString()));
+         if (snapshot.PendingEffectSession != null)
+-            parts.Add(HumanizeStatusToken(snapshot.PendingEffectSession.StepId));
++        {
++            string effectStatus = UAEffectSessionPresenter
++                .BuildPendingEffectStatus(snapshot.PendingEffectSession);
++            if (!string.IsNullOrWhiteSpace(effectStatus))
++                parts.Add(effectStatus);
++        }
+         string lifeInstruction = BuildLifeSelectionInstruction(snapshot,
+             new PlayerId(localPlayerSeat));
+         if (!string.IsNullOrWhiteSpace(lifeInstruction))
+             parts.Add(lifeInstruction);
+         if (snapshot.Outcome != MatchOutcome.InProgress)
+         {
+             parts.Add(snapshot.WinnerPlayer.HasValue
+                 ? $"Player {snapshot.WinnerPlayer.Value.Value} won"
+                 : snapshot.Outcome.ToString());
+         }
+@@ -686,37 +688,57 @@ public sealed class UABattlePresenter : MonoBehaviour
+     }
+ 
+     private static string BuildPhaseStatus(PlayerSnapshot snapshot)
+     {
+         string phase = snapshot.Phase == UAPhase.Attack
+             ? "Attack phase"
+             : snapshot.Phase.ToString();
+         return $"{phase} - Player {snapshot.ActivePlayer.Value}";
+     }
+ 
+-    private void UpdateZonePanels(PlayerStateSnapshot local,
+-        PlayerStateSnapshot opponent)
++    private void UpdateZonePanels(PlayerSnapshot snapshot)
+     {
++        PlayerStateSnapshot local = snapshot?.Players.FirstOrDefault(item =>
++            item.Id.Value == localPlayerSeat);
++        PlayerStateSnapshot opponent = snapshot?.Players.FirstOrDefault(item =>
++            item.Id.Value != localPlayerSeat);
++        ISet<string> activatable = CanPresentMainActions(snapshot)
++            ? new HashSet<string>(snapshot.ActivatableMainInstanceIds,
++                StringComparer.Ordinal)
++            : new HashSet<string>(StringComparer.Ordinal);
+         if (local != null)
+-            localZonePanel?.Apply(ToZonePanelView(local));
++            localZonePanel?.Apply(ToZonePanelView(local, activatable));
+         if (opponent != null)
+-            opponentZonePanel?.Apply(ToZonePanelView(opponent));
++            opponentZonePanel?.Apply(ToZonePanelView(opponent,
++                new HashSet<string>(StringComparer.Ordinal)));
+     }
+ 
+     private static UAPublicZonePanelView ToZonePanelView(
+-        PlayerStateSnapshot player) => new(
++        PlayerStateSnapshot player, ISet<string> activatable) => new(
+             player.Deck.Count,
+             player.Outside.Count,
+             player.Removed.Count,
+-            player.Outside.Cards.Select(card => card.DefinitionId),
++            player.Outside.Cards.Select(card => new UAPublicZoneCardView(
++                card.InstanceId, card.DefinitionId,
++                activatable.Contains(card.InstanceId))),
+             player.Removed.Cards.Select(card => card.DefinitionId));
+ 
++    private bool CanPresentMainActions(PlayerSnapshot snapshot) =>
++        isActiveAndEnabled && snapshot != null && !recoveryInProgress &&
++        snapshot.Phase == UAPhase.Main &&
++        snapshot.ActivePlayer.Value == localPlayerSeat &&
++        snapshot.Outcome == MatchOutcome.InProgress &&
++        snapshot.PendingDecision == null && snapshot.PendingAttack == null &&
++        snapshot.PendingEffectSession == null &&
++        snapshot.PendingTriggerCheck == null &&
++        (inputAdapter == null || inputAdapter.InputEnabled);
++
+     private void UpdateAttackPresentation(PlayerSnapshot snapshot)
+     {
+         WireInputAdapter();
+         if (wiredPassBlockButton != passBlockButton)
+         {
+             if (wiredPassBlockButton != null)
+                 wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+             wiredPassBlockButton = passBlockButton;
+             if (wiredPassBlockButton != null)
+                 wiredPassBlockButton.onClick.AddListener(HandlePassBlock);
+@@ -799,27 +821,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+     }
+ 
+     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
+     {
+         // Attack presentation intentionally shares the Graphic Outline and
+         // has already applied its state above; actionable state is main-phase
+         // only so it must not clear attack/block/life-selection outlines.
+         if (snapshot == null || snapshot.Phase != UAPhase.Main)
+             return;
+         ClearActionableOutlines();
+-        if (recoveryInProgress ||
+-            snapshot.Outcome != MatchOutcome.InProgress ||
+-            snapshot.ActivePlayer.Value != localPlayerSeat ||
+-            snapshot.PendingDecision != null ||
+-            snapshot.PendingAttack != null ||
+-            snapshot.PendingEffectSession != null ||
+-            snapshot.PendingTriggerCheck != null)
++        if (!CanPresentMainActions(snapshot))
+             return;
+ 
+         PlayerStateSnapshot local = snapshot.Players.FirstOrDefault(player =>
+             player.Id.Value == localPlayerSeat);
+         if (local == null)
+             return;
+ 
+         var localHand = new HashSet<string>(local.Hand.Cards.Select(card =>
+             SafeKey(card.InstanceId, null)), StringComparer.Ordinal);
+         var localMain = new HashSet<string>(local.FrontLine.Cards
+diff --git a/Assets/Script/Network/Presentation/UABattleUiContracts.cs b/Assets/Script/Network/Presentation/UABattleUiContracts.cs
+index 3679ab73..649ce48e 100644
+--- a/Assets/Script/Network/Presentation/UABattleUiContracts.cs
++++ b/Assets/Script/Network/Presentation/UABattleUiContracts.cs
+@@ -106,37 +106,68 @@ public sealed class UAEffectOptionSelectionRequest
+ }
+ 
+ public interface IUAEffectOptionSelectionView
+ {
+     void Open(UAEffectOptionSelectionRequest request,
+         Action<string> onSelected, Action onCancel);
+     void SetInteractionEnabled(bool enabled);
+     void Close();
+ }
+ 
++public readonly struct UAPublicZoneCardView
++{
++    public UAPublicZoneCardView(string instanceId, string definitionId,
++        bool canActivate)
++    {
++        InstanceId = instanceId;
++        DefinitionId = definitionId;
++        CanActivate = canActivate;
++    }
++
++    public string InstanceId { get; }
++    public string DefinitionId { get; }
++    public bool CanActivate { get; }
++}
++
+ public sealed class UAPublicZonePanelView
+ {
+     public UAPublicZonePanelView(int deckCount, int graveyardCount,
+         int removedCount,
+-        IEnumerable<string> graveyardDefinitionIds,
++        IEnumerable<UAPublicZoneCardView> graveyardCards,
+         IEnumerable<string> removedDefinitionIds)
+     {
+         DeckCount = deckCount;
+         GraveyardCount = graveyardCount;
+         RemovedCount = removedCount;
+-        GraveyardDefinitionIds = Copy(graveyardDefinitionIds);
++        GraveyardCards = new ReadOnlyCollection<UAPublicZoneCardView>(
++            (graveyardCards ?? Array.Empty<UAPublicZoneCardView>()).ToArray());
++        GraveyardDefinitionIds = Copy(GraveyardCards.Select(card =>
++            card.DefinitionId));
+         RemovedDefinitionIds = Copy(removedDefinitionIds);
+     }
+ 
++    public UAPublicZonePanelView(int deckCount, int graveyardCount,
++        int removedCount,
++        IEnumerable<string> graveyardDefinitionIds,
++        IEnumerable<string> removedDefinitionIds)
++        : this(deckCount, graveyardCount, removedCount,
++            (graveyardDefinitionIds ?? Array.Empty<string>()).Select(
++                definitionId => new UAPublicZoneCardView(
++                    string.Empty, definitionId, false)),
++            removedDefinitionIds)
++    {
++    }
++
+     public int DeckCount { get; }
+     public int GraveyardCount { get; }
+     public int RemovedCount { get; }
++    public IReadOnlyList<UAPublicZoneCardView> GraveyardCards { get; }
+     public IReadOnlyList<string> GraveyardDefinitionIds { get; }
+     public IReadOnlyList<string> RemovedDefinitionIds { get; }
+ 
+     private static IReadOnlyList<string> Copy(IEnumerable<string> source) =>
+         new ReadOnlyCollection<string>((source ?? Array.Empty<string>())
+             .Where(value => !string.IsNullOrWhiteSpace(value)).ToArray());
+ }
+ 
+ public interface IUAAuthoritativeZonePanelView
+ {
+diff --git a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+index 0f2fb5e8..b29e3515 100644
+--- a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
++++ b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+@@ -102,24 +102,24 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             ClearRaidWizard();
+         selectedTokens.Clear();
+         if (sessionRoot != null)
+             sessionRoot.SetActive(currentSession != null &&
+                 !IsRaidTriggerSession() &&
+                 !UsesOptionSelectionView() && !UsesCardSelectionView() &&
+                 !UsesRaidTriggerWizard() && !UsesAttackEndDialog());
+         ReconcileCandidates();
+         WireButtons();
+         UpdateButtonState();
+-        SetText(currentSession == null
++        string summary = BuildPendingEffectStatus(currentSession);
++        SetText(string.IsNullOrWhiteSpace(summary)
+             ? string.Empty
+-            : $"{currentSession.StepId} " +
+-              $"({currentSession.MinimumSelections}-" +
++            : $"{summary} ({currentSession.MinimumSelections}-" +
+               $"{currentSession.MaximumSelections})");
+         ReconcileCardSelectionView();
+         ReconcileOptionSelectionView();
+         ReconcileAttackEndDialog();
+         ReconcileRaidWizard();
+     }
+ 
+     internal void ApplyRecoverySnapshot(EffectSessionSnapshot session,
+         PlayerId localPlayer, PlayerSnapshot snapshot = null)
+     {
+@@ -677,22 +677,28 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+     private void OpenRaidCards(string title, IEnumerable<string> instanceIds,
+         Action<string> selected)
+     {
+         optionSelectionView.Close();
+         PlayerStateSnapshot owner = currentSnapshot?.Players.FirstOrDefault(
+             player => player.Id == currentSession.Owner);
+         CardSnapshot[] board = owner == null ? Array.Empty<CardSnapshot>()
+             : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards).ToArray();
+         var request = new UAEffectCardSelectionRequest(currentSession.Id,
+             title, 1, 1, false, false, instanceIds.Distinct(StringComparer.Ordinal)
+-                .Select(id => new UAEffectCardCandidate(id,
+-                    board.FirstOrDefault(card => card.InstanceId == id)?.DefinitionId, id)));
++                .Select(id =>
++                {
++                    CardSnapshot card = board.FirstOrDefault(candidate =>
++                        candidate.InstanceId == id);
++                    string zoneLabel = card?.Zone == CardZone.FrontLine ? "Front line" :
++                        card?.Zone == CardZone.EnergyLine ? "Energy line" : string.Empty;
++                    return new UAEffectCardCandidate(id, card?.DefinitionId, zoneLabel);
++                }));
+         long version = ++raidPresentationVersion;
+         cardSelectionView.Open(request, tokens =>
+         {
+             if (CanResolveRaidStep(request.SessionId, version) &&
+                 tokens != null && tokens.Count == 1 &&
+                 request.Candidates.Any(candidate => candidate.Token == tokens[0]))
+                 selected(tokens[0]);
+         }, () => { });
+         cardSelectionView.SetInteractionEnabled(interactionEnabled);
+     }
+@@ -814,51 +820,102 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             session.RuleId ?? string.Empty, session.Step.ToString(),
+             session.StepId ?? string.Empty, session.IsOptional.ToString(),
+             candidates);
+     }
+ 
+     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
+         session.RuleId == Eva085OptionRule
+             ? "Choose EVA-1-085 effect"
+             : "Choose an effect";
+ 
++    private static bool IsLegacy(EffectSessionSnapshot session) =>
++        string.Equals(session?.StepId, "legacy",
++            StringComparison.OrdinalIgnoreCase);
++
++    private static string BuildLegacyTitle(string ruleId) => ruleId switch
++    {
++        nameof(EffectSessionKind.HandLimit) => "Discard to hand limit",
++        nameof(EffectSessionKind.LifeDamageSelection) => "Choose life cards",
++        nameof(EffectSessionKind.LifeTriggerOrder) => "Trigger Effect",
++        nameof(EffectSessionKind.ActiveTriggerTarget) =>
++            "Choose an active trigger target",
++        nameof(EffectSessionKind.ColorTriggerTarget) =>
++            "Choose a color trigger target",
++        nameof(EffectSessionKind.SpecialTriggerTarget) =>
++            "Choose a special trigger target",
++        _ => "Choose cards"
++    };
++
+     private static string BuildCardTitle(EffectSessionSnapshot session) =>
++        IsLegacy(session) ? BuildLegacyTitle(session.RuleId) :
+         session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
+             ? "Trigger Effect" :
+         session.RuleId == AttackEndSourceRule ? "Choose an attack end effect" :
+         session.StepId == "target" ? "Choose a target" :
+         session.StepId == "discard" ? "Discard cards" :
+         session.StepId == "outside" ? "Choose cards from the top of the deck" :
+         session.StepId == "top" ? "Order cards on top of the deck" :
+         session.StepId == "add" ? "Choose a character to add to your hand" :
+         session.StepId == "bottom" ? "Order cards on the bottom of the deck" :
+-        string.IsNullOrEmpty(session.StepId) ? "Choose cards" :
+-        char.ToUpperInvariant(session.StepId[0]) + session.StepId.Substring(1);
++        session.StepId == "Order" ? "Order" :
++        session.StepId == "Choose" ? "Choose" :
++        "Choose cards";
+ 
+     private static string BuildCardDescription(EffectSessionSnapshot session) =>
++        IsLegacy(session) &&
++        session.RuleId == nameof(EffectSessionKind.HandLimit)
++            ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
+         session.StepId == "discard"
+             ? $"Choose {session.MaximumSelections} card(s) to move to the sideline" :
+         session.StepId == "outside"
+             ? $"Choose up to {session.MaximumSelections} card(s) for the sideline" :
+         session.StepId == "top" ? "Select cards in top-to-bottom order" :
+         session.StepId == "add"
+             ? $"Choose up to {session.MaximumSelections} card(s) from the top of the deck" :
+         session.StepId == "bottom"
+             ? "Select cards in top-to-bottom order on the bottom of the deck" :
+         $"Choose {session.MaximumSelections} card(s)";
+ 
+     private static string BuildCardConfirmText(EffectSessionSnapshot session) =>
++        IsLegacy(session) &&
++        session.RuleId == nameof(EffectSessionKind.HandLimit) ? "Discard" :
+         session.StepId == "discard" ? "Discard" :
+         session.StepId == "top" ? "Confirm order" :
+         session.StepId == "bottom" ? "Confirm bottom order" :
+         "Confirm";
+ 
++    internal static string BuildPendingEffectStatus(
++        EffectSessionSnapshot session)
++    {
++        if (session == null || session.RuleId ==
++            nameof(EffectSessionKind.LifeDamageSelection))
++            return string.Empty;
++        if (session.RuleId == nameof(EffectSessionKind.LifeTriggerOrder))
++            return "Choose trigger order";
++        if (session.RuleId == nameof(EffectSessionKind.RaidTriggerChoice))
++            return "Choose a raid trigger effect";
++        if (IsLegacy(session))
++            return BuildLegacyTitle(session.RuleId);
++        return session.StepId switch
++        {
++            "target" => "Target",
++            "discard" => "Discard",
++            "outside" => "Choose cards from the top of the deck",
++            "top" => "Order cards on top of the deck",
++            "add" => "Choose a character to add to your hand",
++            "bottom" => "Order cards on the bottom of the deck",
++            "Order" => "Order",
++            "Choose" => "Choose",
++            _ => "Choose cards"
++        };
++    }
++
+     private void ReconcileAttackEndDialog()
+     {
+         if (!UsesAttackEndDialog())
+         {
+             presentedAttackEndFingerprint = null;
+             attackEndPresentationVersion++;
+             awaitingAttackEndSnapshot = false;
+             attackEndDialog?.Hide();
+             return;
+         }
+diff --git a/Assets/Script/Network/Transport/NetworkDtoMapper.cs b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+index 15af7693..b62510b1 100644
+--- a/Assets/Script/Network/Transport/NetworkDtoMapper.cs
++++ b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+@@ -882,20 +882,21 @@ namespace FYP.UA.Networking
+                     .Count() != dto.ActivatableMainInstanceIds.Count)
+                 throw new FormatException("Invalid main action availability.");
+ 
+             PlayerStateDto viewer = dto.Players[viewerSeat];
+             ISet<string> visibleHand = new HashSet<string>(
+                 viewer.Hand.Cards.Where(card => card.InstanceId != null &&
+                     card.DefinitionId != null && card.OwnerSeat == viewerSeat)
+                     .Select(card => card.InstanceId), StringComparer.Ordinal);
+             ISet<string> visibleMain = new HashSet<string>(
+                 viewer.FrontLine.Cards.Concat(viewer.EnergyLine.Cards)
++                    .Concat(viewer.Outside.Cards)
+                     .Where(card => card.InstanceId != null &&
+                         card.DefinitionId != null &&
+                         card.ControllerSeat == viewerSeat)
+                     .Select(card => card.InstanceId), StringComparer.Ordinal);
+             if (dto.PlayableHandInstanceIds.Any(id => !visibleHand.Contains(id)) ||
+                 dto.ActivatableMainInstanceIds.Any(id => !visibleMain.Contains(id)))
+                 throw new FormatException(
+                     "Main action availability is not visible to viewer.");
+         }
+ 
+diff --git a/Assets/Tests/EditMode/EffectSessionTests.cs b/Assets/Tests/EditMode/EffectSessionTests.cs
+index 2fc1da26..6ac5b866 100644
+--- a/Assets/Tests/EditMode/EffectSessionTests.cs
++++ b/Assets/Tests/EditMode/EffectSessionTests.cs
+@@ -364,20 +364,63 @@ namespace FYP.UA.MatchCore.Tests
+             Type presenter = Type.GetType(
+                 "UAEffectSessionPresenter, FYP.UA.Presentation", true);
+ 
+             string title = (string)presenter.GetMethod("BuildCardTitle",
+                 BindingFlags.Static | BindingFlags.NonPublic)
+                 .Invoke(null, new object[] { session });
+ 
+             Assert.That(title, Is.EqualTo("Trigger Effect"));
+         }
+ 
++        [TestCase(EffectSessionKind.HandLimit,
++            "Discard to hand limit", "Choose 1 card(s) to move to the sideline",
++            "Discard", "Discard to hand limit")]
++        [TestCase(EffectSessionKind.LifeDamageSelection,
++            "Choose life cards", "Choose 1 card(s)", "Confirm", "")]
++        [TestCase(EffectSessionKind.LifeTriggerOrder,
++            "Trigger Effect", "Choose 1 card(s)", "Confirm",
++            "Choose trigger order")]
++        [TestCase(EffectSessionKind.ActiveTriggerTarget,
++            "Choose an active trigger target", "Choose 1 card(s)", "Confirm",
++            "Choose an active trigger target")]
++        [TestCase(EffectSessionKind.ColorTriggerTarget,
++            "Choose a color trigger target", "Choose 1 card(s)", "Confirm",
++            "Choose a color trigger target")]
++        [TestCase(EffectSessionKind.SpecialTriggerTarget,
++            "Choose a special trigger target", "Choose 1 card(s)", "Confirm",
++            "Choose a special trigger target")]
++        [TestCase(EffectSessionKind.RaidTriggerChoice,
++            "Choose cards", "Choose 1 card(s)", "Confirm",
++            "Choose a raid trigger effect")]
++        [TestCase(EffectSessionKind.Generic,
++            "Choose cards", "Choose 1 card(s)", "Confirm", "Choose cards")]
++        public void LegacySelectionCopyUsesPlayerFacingKindText(
++            EffectSessionKind kind, string title, string description,
++            string confirm, string status)
++        {
++            EffectSessionSnapshot session = CreatePresentationSnapshot(
++                "legacy-" + kind, kind.ToString(), "legacy",
++                EffectChoiceKind.Cards, 1, 1, false,
++                new[] { "Candidate" });
++            Type presenter = Type.GetType(
++                "UAEffectSessionPresenter, FYP.UA.Presentation", true);
++
++            Assert.That(InvokeCopy(presenter, "BuildCardTitle", session),
++                Is.EqualTo(title));
++            Assert.That(InvokeCopy(presenter, "BuildCardDescription", session),
++                Is.EqualTo(description));
++            Assert.That(InvokeCopy(presenter, "BuildCardConfirmText", session),
++                Is.EqualTo(confirm));
++            Assert.That(InvokeCopy(presenter, "BuildPendingEffectStatus", session),
++                Is.EqualTo(status));
++        }
++
+         [TestCase("Add to hand")]
+         [TestCase("Skip trigger and move to sideline")]
+         public void EffectSessionOptionCopyPreservesSentenceCaseModelText(
+             string expectedOption)
+         {
+             EffectSessionSnapshot session = CreatePresentationSnapshot(
+                 "copy-option", "test-rule", "option",
+                 EffectChoiceKind.Option, 0, 1, false,
+                 new[] { expectedOption });
+             Type presenter = Type.GetType(
+@@ -449,20 +492,30 @@ namespace FYP.UA.MatchCore.Tests
+             ConstructorInfo constructor = typeof(EffectSessionSnapshot)
+                 .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
+                 .Single(item => item.GetParameters().Length == 12);
+             return (EffectSessionSnapshot)constructor.Invoke(new object[]
+             {
+                 id, ruleId, "source", new PlayerId(0), 0, stepId,
+                 choiceKind, minimum, maximum, optional, null, candidates
+             });
+         }
+ 
++        private static string InvokeCopy(Type presenter, string methodName,
++            EffectSessionSnapshot session)
++        {
++            MethodInfo method = presenter.GetMethod(methodName,
++                BindingFlags.Static | BindingFlags.NonPublic |
++                BindingFlags.Public);
++            Assert.That(method, Is.Not.Null, methodName);
++            return (string)method.Invoke(null, new object[] { session });
++        }
++
+         [Test]
+         public void ChooseCardsRejectsWrongOwnerSessionAndCardinality()
+         {
+             MatchState state = CreateReadyState();
+             OpenHandChoice(state, minimum: 1, maximum: 1, optional: false);
+             EffectSessionState session = state.PendingEffectSession;
+ 
+             Assert.That(engine.ChooseCards(
+                     state,
+                     new PlayerId(1),
+diff --git a/Assets/Tests/EditMode/MainActionAvailabilityTests.cs b/Assets/Tests/EditMode/MainActionAvailabilityTests.cs
+index e4e2cf94..0efab03e 100644
+--- a/Assets/Tests/EditMode/MainActionAvailabilityTests.cs
++++ b/Assets/Tests/EditMode/MainActionAvailabilityTests.cs
+@@ -146,20 +146,62 @@ namespace FYP.UA.MatchCore.Tests
+                 UAMainActionAvailability.Evaluate(state, player.Id);
+ 
+             Assert.That(availability.ActivatableMainInstanceIds,
+                 Does.Contain(eva071.TopInstanceId));
+             Assert.That(availability.ActivatableMainInstanceIds,
+                 Does.Contain(eva080.TopInstanceId));
+             Assert.That(availability.ActivatableMainInstanceIds,
+                 Does.Not.Contain(inactiveEva080.TopInstanceId));
+         }
+ 
++        [Test]
++        public void FindsEva075InOutsideOnlyWhileItsRealActivationAccepts()
++        {
++            (MatchState valid, CardState validSource) = Eva075State();
++            Assert.That(UAMainActionAvailability.Evaluate(valid,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Contain(validSource.TopInstanceId));
++
++            (MatchState shortHand, CardState shortHandSource) = Eva075State();
++            shortHand.Player(0).Hand.RemoveAt(0);
++            Assert.That(UAMainActionAvailability.Evaluate(shortHand,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Not.Contain(shortHandSource.TopInstanceId));
++
++            (MatchState noAp, CardState noApSource) = Eva075State();
++            noAp.Player(0).AvailableActionPoints = 0;
++            Assert.That(UAMainActionAvailability.Evaluate(noAp,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Not.Contain(noApSource.TopInstanceId));
++
++            (MatchState lowEnergy, CardState lowEnergySource) = Eva075State();
++            lowEnergy.Player(0).EnergyLine.RemoveAt(0);
++            Assert.That(UAMainActionAvailability.Evaluate(lowEnergy,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Not.Contain(lowEnergySource.TopInstanceId));
++
++            (MatchState fullLines, CardState fullLinesSource) = Eva075State();
++            FillLine(fullLines.Player(0), CardZone.FrontLine, 4);
++            Assert.That(UAMainActionAvailability.Evaluate(fullLines,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Not.Contain(fullLinesSource.TopInstanceId));
++
++            (MatchState wrongPhase, CardState wrongPhaseSource) = Eva075State();
++            wrongPhase.Phase = UAPhase.Attack;
++            Assert.That(UAMainActionAvailability.Evaluate(wrongPhase,
++                    new PlayerId(0)).ActivatableMainInstanceIds,
++                Does.Not.Contain(wrongPhaseSource.TopInstanceId));
++            Assert.That(UAMainActionAvailability.Evaluate(valid,
++                    new PlayerId(1)).ActivatableMainInstanceIds,
++                Does.Not.Contain(validSource.TopInstanceId));
++        }
++
+         [Test]
+         public void ReturnsEmptyOutsideAvailableMainActionState()
+         {
+             MatchState wrongPhase = StateWithPlayableHand();
+             wrongPhase.Phase = UAPhase.Attack;
+             AssertEmpty(wrongPhase);
+ 
+             MatchState completed = StateWithPlayableHand();
+             completed.Outcome = MatchOutcome.PlayerZeroWon;
+             AssertEmpty(completed);
+@@ -230,20 +272,40 @@ namespace FYP.UA.MatchCore.Tests
+         private static void AssertEmpty(MatchState state)
+         {
+             string before = CanonicalStateWriter.Write(state);
+             MainActionAvailability availability =
+                 UAMainActionAvailability.Evaluate(state, new PlayerId(0));
+             Assert.That(availability.PlayableHandInstanceIds, Is.Empty);
+             Assert.That(availability.ActivatableMainInstanceIds, Is.Empty);
+             Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+         }
+ 
++        private static (MatchState state, CardState source) Eva075State()
++        {
++            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
++            PlayerMatchState player = state.Player(0);
++            for (int index = 0; index < 4; index++)
++            {
++                PlayRuleFixture.AddEnergy(player, "eva075-energy-" + index,
++                    "UA44BT/EVA-1-069C");
++            }
++            PlayRuleFixture.AddHand(player, "eva075-hand-a",
++                "UA44BT/EVA-1-084C");
++            PlayRuleFixture.AddHand(player, "eva075-hand-b",
++                "UA44BT/EVA-1-085R");
++            var source = new CardState("eva075-outside",
++                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-075R"],
++                player.Id, CardZone.Outside);
++            player.Outside.Add(source);
++            return (state, source);
++        }
++
+         private static MatchState StateWithPlayableHand()
+         {
+             MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+             PlayRuleFixture.AddHand(state.Player(0), "playable",
+                 PlayRuleFixture.Definition("TEST/PLAYABLE", CardType.Character));
+             return state;
+         }
+ 
+         private static void FillLine(
+             PlayerMatchState player,
+diff --git a/Assets/Tests/EditMode/PlayerSnapshotPrivacyTests.cs b/Assets/Tests/EditMode/PlayerSnapshotPrivacyTests.cs
+index 26c8bffb..04c3fe41 100644
+--- a/Assets/Tests/EditMode/PlayerSnapshotPrivacyTests.cs
++++ b/Assets/Tests/EditMode/PlayerSnapshotPrivacyTests.cs
+@@ -29,20 +29,53 @@ namespace FYP.UA.MatchCore.Tests
+             Assert.That(ownerView.PlayableHandInstanceIds,
+                 Is.EqualTo(expected.PlayableHandInstanceIds));
+             Assert.That(ownerView.PlayableHandInstanceIds,
+                 Does.Contain(playable.TopInstanceId));
+             Assert.That(ownerView.ActivatableMainInstanceIds,
+                 Is.EqualTo(expected.ActivatableMainInstanceIds));
+             Assert.That(opponentView.PlayableHandInstanceIds, Is.Empty);
+             Assert.That(opponentView.ActivatableMainInstanceIds, Is.Empty);
+         }
+ 
++        [Test]
++        public void SnapshotPublishesOnlyOwnersActivatableOutsideCard()
++        {
++            MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
++            PlayerMatchState player = state.Player(0);
++            for (int index = 0; index < 4; index++)
++            {
++                PlayRuleFixture.AddEnergy(player, "snapshot-075-energy-" + index,
++                    "UA44BT/EVA-1-069C");
++            }
++            PlayRuleFixture.AddHand(player, "snapshot-075-hand-a",
++                "UA44BT/EVA-1-084C");
++            PlayRuleFixture.AddHand(player, "snapshot-075-hand-b",
++                "UA44BT/EVA-1-085R");
++            var source = new CardState("snapshot-075-outside",
++                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-075R"],
++                player.Id, CardZone.Outside);
++            player.Outside.Add(source);
++
++            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
++                new PlayerId(0));
++            PlayerSnapshot opponent = PlayerSnapshotBuilder.Build(state,
++                new PlayerId(1));
++
++            Assert.That(owner.ActivatableMainInstanceIds,
++                Does.Contain(source.TopInstanceId));
++            Assert.That(opponent.ActivatableMainInstanceIds, Is.Empty);
++            Assert.That(SnapshotPrivacyScanner.Scan(owner, state,
++                new PlayerId(0)), Is.Empty);
++            Assert.That(SnapshotPrivacyScanner.Scan(opponent, state,
++                new PlayerId(1)), Is.Empty);
++        }
++
+         [Test]
+         public void SnapshotClearsMainActionAvailabilityOutsideQueryGate()
+         {
+             MatchState state = PlayRuleFixture.CreateMainPhaseState(1);
+             PlayRuleFixture.AddHand(state.Player(0), "snapshot-gated",
+                 PlayRuleFixture.Definition("TEST/SNAPSHOT-GATED",
+                     CardType.Character));
+             state.PendingDecision = new PendingDecisionState(
+                 DecisionKind.ExtraDraw, new PlayerId(0));
+ 
+@@ -355,40 +388,112 @@ namespace FYP.UA.MatchCore.Tests
+                 state, new PlayerId(0)).PendingEffectSession
+                 .Candidates.Single();
+ 
+             Assert.That(view.Token, Is.Not.Empty);
+             Assert.That(view.Token, Is.Not.EqualTo(candidate.TopInstanceId));
+             Assert.That(view.DefinitionId, Is.Null);
+             Assert.That(view.DisplayText, Is.Null);
+         }
+ 
+         [Test]
+-        public void GenericPublicCandidateKeepsPresenterIdentity()
++        public void GenericPublicCandidateKeepsIdentityAndShowsItsLine()
+         {
+             MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+             CardState candidate = PlayRuleFixture.AddFront(
+                 state.Player(0),
+                 "public-session-candidate",
+                 PlayRuleFixture.Definition(
+                     "TEST/PUBLIC-SESSION-CANDIDATE", CardType.Character));
+             state.PendingEffectSession = new EffectSessionState(
+                 "owner-public-candidate",
+                 new PlayerId(0),
+                 1,
+                 new[] { candidate.TopInstanceId });
+ 
+             var view = PlayerSnapshotBuilder.Build(
+                 state, new PlayerId(0)).PendingEffectSession
+                 .Candidates.Single();
+ 
+             Assert.That(view.DefinitionId, Is.EqualTo(candidate.DefinitionId));
+-            Assert.That(view.DisplayText, Is.EqualTo(candidate.DefinitionId));
++            Assert.That(view.DisplayText, Is.EqualTo("Front line"));
++        }
++
++        [Test]
++        public void CharacterSelectionCandidatesShowTheirExactFieldLine()
++        {
++            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
++            PlayerMatchState player = state.Player(0);
++            CardDefinition definition = PlayRuleFixture.Definition(
++                "TEST/SAME-CHARACTER", CardType.Character);
++            CardState front = PlayRuleFixture.AddFront(player,
++                "line-front", definition);
++            CardState energy = PlayRuleFixture.AddEnergy(player,
++                "line-energy", definition);
++            CardState hand = PlayRuleFixture.AddHand(player,
++                "line-hand", definition);
++            var outside = new CardState("line-outside", definition,
++                player.Id, CardZone.Outside);
++            player.Outside.Add(outside);
++            var request = new EffectChoiceRequest(
++                "test.selection-lines",
++                front.TopInstanceId,
++                player.Id,
++                EffectChoiceStepDefinition.ChooseCards(
++                    "choose",
++                    1,
++                    1,
++                    false,
++                    EffectCandidateQuery.FixedInstances(new[]
++                    {
++                        front.TopInstanceId,
++                        energy.TopInstanceId,
++                        hand.TopInstanceId,
++                        outside.TopInstanceId
++                    })));
++            Assert.That(new EffectSessionEngine().OpenChoice(state, request)
++                .Accepted, Is.True);
++
++            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(
++                state, player.Id);
++
++            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
++                    candidate => candidate.DefinitionId),
++                Is.EqualTo(Enumerable.Repeat(definition.CardId, 4)));
++            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
++                    candidate => candidate.DisplayText),
++                Is.EqualTo(new[]
++                {
++                    "Front line", "Energy line", string.Empty, string.Empty
++                }));
++            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state, player.Id),
++                Is.Empty);
++        }
++
++        [Test]
++        public void OptionSelectionCandidateKeepsItsAuthoredDisplayText()
++        {
++            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
++            PlayerId owner = state.Player(0).Id;
++            var request = new EffectChoiceRequest(
++                "test.option-copy",
++                "source-card",
++                owner,
++                EffectChoiceStepDefinition.ChooseOption(
++                    "destination", false, new[] { "Front", "Energy" }));
++            Assert.That(new EffectSessionEngine().OpenChoice(state, request)
++                .Accepted, Is.True);
++
++            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state, owner);
++
++            Assert.That(snapshot.PendingEffectSession.Candidates.Select(
++                    candidate => candidate.DisplayText),
++                Is.EqualTo(new[] { "Front", "Energy" }));
+         }
+ 
+         [Test]
+         public void OwnerSessionStillRedactsItsFaceDownLifeSource()
+         {
+             MatchState state = EvaRedFixture.CreateStartedMatch();
+             UAPhaseEngine.DecideExtraDraw(
+                 state,
+                 state.ActivePlayer,
+                 false);
+diff --git a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+index 5a5b199e..a5423a84 100644
+--- a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
++++ b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+@@ -60,20 +60,37 @@ namespace FYP.UA.Tests.EditMode
+                 "Assets/Script/Battle/UA/UAActionExecutor.cs",
+                 "Assets/Script/Network/Presentation/" +
+                     "UAEffectSessionPresenter.cs"
+             })
+             {
+                 Assert.That(File.ReadAllText(Path.Combine(projectRoot, path)),
+                     Does.Not.Contain("\"Confirm selection\""), path);
+             }
+         }
+ 
++        [Test]
++        public void ProductionSelectionCopyNeverHumanizesLegacyStepIds()
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath)
++                .FullName;
++            string effectPresenter = File.ReadAllText(Path.Combine(projectRoot,
++                "Assets/Script/Network/Presentation/" +
++                "UAEffectSessionPresenter.cs"));
++            string battlePresenter = File.ReadAllText(Path.Combine(projectRoot,
++                "Assets/Script/Network/Presentation/UABattlePresenter.cs"));
++
++            Assert.That(effectPresenter, Does.Not.Contain(
++                "$\"{currentSession.StepId} \""));
++            Assert.That(battlePresenter, Does.Not.Contain(
++                "HumanizeStatusToken(snapshot.PendingEffectSession.StepId)"));
++        }
++
+         [TestCase("Network Lobby")]
+         [TestCase("Deck Builder")]
+         [TestCase("DRAW PHASE")]
+         [TestCase("deck builder")]
+         public void InjectedTitleCaseUiStringFailsSentenceCaseAudit(
+             string injectedValue)
+         {
+             var injected = new UiString("Canvas/Injected", injectedValue);
+             Assert.Throws<AssertionException>(() => Assert.That(
+                 SceneCopyIsSentenceCase(injected.Value), Is.True,
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index 26c3aa79..91990f61 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -551,20 +551,46 @@ namespace FYP.UA.Networking.Tests
+             EffectSessionState add = state.PendingEffectSession;
+             Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
+                 new[] { eligible.Token })).Accepted, Is.True);
+             EffectSessionState order = state.PendingEffectSession;
+             Assert.That(Send("order", new OrderCardsCommand(order.Id,
+                 order.CandidateTokens)).Accepted, Is.True);
+             Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted,
+                 Is.True);
+         }
+ 
++        [Test]
++        public void SelectionFieldLineLabelsRoundTrip()
++        {
++            var state = new EffectSessionState("line-label-session",
++                new PlayerId(0), 1, new[] { "front-card", "energy-card" });
++            var view = new EffectSessionView(state,
++                state.CandidateTokens.Select((token, index) =>
++                    new EffectSessionCandidateView(token, "DEF/SAME",
++                        index == 0 ? "Front line" : "Energy line")));
++            var effectSession = new EffectSessionSnapshot(view, "front-0",
++                view.Candidates.Select(candidate =>
++                    new EffectSessionCandidateSnapshot(candidate.Token,
++                        candidate.DefinitionId, candidate.DisplayText)));
++            PlayerSnapshot source = RichSnapshot(effectSession: effectSession);
++
++            byte[] payload = NetworkDtoMapper.SerializeSnapshot(source,
++                new PlayerId(0), Array.Empty<MatchEvent>());
++
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
++                out PlayerSnapshot restored,
++                out IReadOnlyList<MatchEvent> _), Is.True);
++            Assert.That(restored.PendingEffectSession.Candidates.Select(
++                    candidate => candidate.DisplayText),
++                Is.EqualTo(new[] { "Front line", "Energy line" }));
++        }
++
+         [Test]
+         public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
+         {
+             byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
+                 new PlayerId(0), Array.Empty<MatchEvent>());
+             JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
+             JArray duplicateCandidates = (JArray)duplicate["snapshot"]
+                 ["pendingEffectSession"]["candidates"];
+             duplicateCandidates[1]["token"] =
+                 duplicateCandidates[0]["token"].Value<string>();
+@@ -641,20 +667,53 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(snapshot.Events.Single().IdentityToken,
+                 Is.EqualTo("forgotten-☄"));
+             Assert.That(decodedEvents.Select(item =>
+                 (item.Revision, item.EventIndex)),
+                 Is.EqualTo(new[] { (12L, 0), (12L, 1) }));
+             CollectionAssert.AreEqual(payload,
+                 NetworkDtoMapper.SerializeSnapshot(snapshot,
+                     new PlayerId(0), decodedEvents));
+         }
+ 
++        [Test]
++        public void SnapshotRoundTripPreservesOwnersActivatableOutsideId()
++        {
++            ZoneSnapshot empty = new ZoneSnapshot(0,
++                Array.Empty<CardSnapshot>());
++            var outside = new ZoneSnapshot(1, new[]
++            {
++                VisibleCard("outside-main", "UA44BT/EVA-1-075R",
++                    new PlayerId(0), CardZone.Outside, 0)
++            });
++            var players = new[]
++            {
++                new PlayerStateSnapshot(new PlayerId(0), 3, 1, 4, 1,
++                    empty, empty, empty, empty, empty, empty, outside, empty),
++                new PlayerStateSnapshot(new PlayerId(1), 3, 3, 0, 1,
++                    empty, empty, empty, empty, empty, empty, empty, empty)
++            };
++            var source = new PlayerSnapshot("outside-main-wire", 1, 1,
++                new PlayerId(0), UAPhase.Main, AttackStep.None,
++                MatchOutcome.InProgress, null, players, null, null, null,
++                null, Array.Empty<TimedEffectSnapshot>(),
++                Array.Empty<RevealedIdentitySnapshot>(),
++                Array.Empty<PlayerSnapshotEvent>(), null, null,
++                new[] { "outside-main" });
++
++            byte[] payload = NetworkDtoMapper.SerializeSnapshot(source,
++                new PlayerId(0), Array.Empty<MatchEvent>());
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(payload,
++                out PlayerSnapshot restored, out _), Is.True);
++            Assert.That(restored.ActivatableMainInstanceIds,
++                Is.EqualTo(new[] { "outside-main" }));
++        }
++
+         [Test]
+         public void AttackEndQueueRoundTripsWithPublicSourcesAndCurrentOwner()
+         {
+             PlayerSnapshot source = RichSnapshot(new AttackEndQueueSnapshot(
+                 new PlayerId(1), new[] { "field-a", "field-b" },
+                 "field-a"));
+ 
+             Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                 NetworkDtoMapper.SerializeSnapshot(source, new PlayerId(0),
+                     Array.Empty<MatchEvent>()), out PlayerSnapshot restored,
+@@ -1259,21 +1318,22 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         private static IReadOnlyList<string> SessionTokens(string sessionId,
+             IReadOnlyList<string> tokens)
+         {
+             return new[] { "session:" + sessionId }.Concat(tokens.Select(
+                 (token, index) => "token:" + index + ":" + token)).ToArray();
+         }
+ 
+         private static PlayerSnapshot RichSnapshot(
+-            AttackEndQueueSnapshot pendingAttackEnd = null)
++            AttackEndQueueSnapshot pendingAttackEnd = null,
++            EffectSessionSnapshot effectSession = null)
+         {
+             ZoneSnapshot empty = new ZoneSnapshot(0,
+                 Array.Empty<CardSnapshot>());
+             var ownHand = new ZoneSnapshot(1, new[]
+             {
+                 VisibleCard("instance-☄", "UA44BT/EVA-☄",
+                     new PlayerId(0), CardZone.Hand, -1)
+             });
+             var opponentHand = new ZoneSnapshot(1, new[]
+             {
+@@ -1328,21 +1388,21 @@ namespace FYP.UA.Networking.Tests
+             return new PlayerSnapshot("match-☄", 12, 3,
+                 new PlayerId(0), UAPhase.Draw,
+                 AttackStep.AwaitingBlockDecision,
+                 MatchOutcome.InProgress, null, players,
+                 new PendingDecisionSnapshot(DecisionKind.ExtraDraw,
+                     new PlayerId(0)),
+                 new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+                     "front-0", null, 0, new[] { "opaque-life-1" },
+                     directHitTargetCount: 2,
+                     effectiveImpactTargetCount: 3),
+-                null, sessionSnapshot,
++                null, effectSession ?? sessionSnapshot,
+                 new[]
+                 {
+                     new TimedEffectSnapshot("timed-1", new PlayerId(0),
+                         EffectExpiry.EndOfTurn)
+                 },
+                 new[]
+                 {
+                     new RevealedIdentitySnapshot(new PlayerId(1),
+                         "revealed-token", "UA44BT/EVA-☄",
+                         RevealAudience.AllPlayers,
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 5ea49c90..13d063d7 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -519,20 +519,37 @@ namespace FYP.UA.Networking.Tests
+             CardSnapshot opponent = Card("opponent-action", "DEF/OPP", null,
+                 1, CardZone.FrontLine, 0);
+ 
+             fixture.Presenter.ApplySnapshot(Snapshot(1,
+                 Player(0, hand: Zone(hand), front: Zone(front),
+                     energy: Zone(energy)),
+                 Player(1, front: Zone(opponent)),
+                 playableHand: new[] { "hand-action" },
+                 activatableMain: new[] { "front-action", "energy-action",
+                     "opponent-action" }));
++            Transform handFace = ActionableFace(FindPresented(fixture.PlayerHand,
++                "hand-action"));
++            Assert.That(handFace, Is.Not.Null);
++            Outline originalOutline = handFace.GetComponent<Outline>();
++            Assert.That(originalOutline, Is.Not.Null);
++            fixture.Presenter.ApplySnapshot(Snapshot(2,
++                Player(0, hand: Zone(hand), front: Zone(front),
++                    energy: Zone(energy)),
++                Player(1, front: Zone(opponent)),
++                playableHand: new[] { "hand-action" },
++                activatableMain: new[] { "front-action", "energy-action",
++                    "opponent-action" }));
++            Transform reconciledFace = ActionableFace(FindPresented(
++                fixture.PlayerHand, "hand-action"));
++            Assert.That(reconciledFace, Is.SameAs(handFace));
++            Assert.That(reconciledFace.GetComponents<Outline>(),
++                Is.EqualTo(new[] { originalOutline }));
+ 
+             AssertActionableOutline(fixture.PlayerHand, "hand-action",
+                 new Color32(40, 150, 255, 255));
+             AssertActionableOutline(fixture.PlayerFront, "front-action",
+                 new Color32(255, 196, 64, 255));
+             AssertActionableOutline(fixture.PlayerEnergy, "energy-action",
+                 new Color32(255, 196, 64, 255));
+             AssertNoEnabledOutline(fixture.OpponentFront, "opponent-action");
+         }
+ 
+@@ -1051,35 +1068,108 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(visual.anchorMin, Is.EqualTo(Vector2.zero));
+             Assert.That(visual.anchorMax, Is.EqualTo(Vector2.one));
+ 
+             fixture.Presenter.ApplySnapshot(Snapshot(2,
+                 Player(0, front: Zone(front)), Player(1)));
+ 
+             Assert.That(visual.parent,
+                 Is.SameAs(fixture.PlayerFront.GetChild(0)));
+             Assert.That(visual.anchorMin, Is.EqualTo(prefabRect.anchorMin));
+             Assert.That(visual.anchorMax, Is.EqualTo(prefabRect.anchorMax));
+-            Assert.That(visual.offsetMin, Is.EqualTo(prefabRect.offsetMin));
+-            Assert.That(visual.offsetMax, Is.EqualTo(prefabRect.offsetMax));
++            Assert.That(visual.pivot, Is.EqualTo(prefabRect.pivot));
++            Assert.That(visual.localPosition, Is.EqualTo(Vector3.zero));
+             Assert.That(visual.sizeDelta, Is.EqualTo(prefabRect.sizeDelta));
+             Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
+                 Is.True);
+ 
+             fixture.Presenter.ApplySnapshot(Snapshot(3,
+                 Player(0, hand: Zone(hand)), Player(1)));
+             LayoutRebuilder.ForceRebuildLayoutImmediate(layoutHand);
+ 
+             Assert.That(visual.parent, Is.SameAs(layoutHand));
+             Assert.That(visual.GetComponent<CanvasGroup>().blocksRaycasts,
+                 Is.True);
+         }
+ 
++        [UnityTest]
++        public IEnumerator ReusedOutsidePreviewMatchesColdOpponentFieldGeometry()
++        {
++            foreach (CardZone targetZone in new[]
++            {
++                CardZone.FrontLine, CardZone.EnergyLine
++            })
++            {
++                PresenterFixture owner = CreatePresenterFixture();
++                PresenterFixture opponent = CreatePresenterFixture();
++                SetField(opponent.Presenter, "localPlayerSeat", 1);
++                GameObject prefab = Track(new GameObject(
++                    "Eva105RectCardPrefab-" + targetZone,
++                    typeof(RectTransform)));
++                RectTransform prefabRect = prefab.GetComponent<RectTransform>();
++                prefabRect.anchorMin = new Vector2(0.2f, 0.3f);
++                prefabRect.anchorMax = new Vector2(0.4f, 0.7f);
++                prefabRect.pivot = new Vector2(0.35f, 0.65f);
++                prefabRect.offsetMin = new Vector2(17f, 23f);
++                prefabRect.offsetMax = new Vector2(151f, 287f);
++                new GameObject("Front").transform.SetParent(prefab.transform);
++                new GameObject("Back").transform.SetParent(prefab.transform);
++                SetField(owner.Presenter, "cardPrefab", prefab);
++                SetField(opponent.Presenter, "cardPrefab", prefab);
++
++                CardSnapshot outside = Card("eva105-rei", "UA44BT/EVA-1-069C",
++                    null, 0, CardZone.Outside, 0);
++                owner.Presenter.ApplySnapshot(Snapshot(1,
++                    Player(0, outside: Zone(outside)), Player(1),
++                    matchId: "eva105-owner-" + targetZone));
++                yield return null;
++
++                CardSnapshot deployed = Card("eva105-rei",
++                    "UA44BT/EVA-1-069C", null, 0, targetZone, 0,
++                    CardOrientation.Rested);
++                PlayerStateSnapshot deployedOwner = targetZone ==
++                    CardZone.FrontLine
++                    ? Player(0, front: Zone(deployed))
++                    : Player(0, energy: Zone(deployed));
++                owner.Presenter.ApplySnapshot(Snapshot(2, deployedOwner,
++                    Player(1), matchId: "eva105-owner-" + targetZone));
++                opponent.Presenter.ApplySnapshot(Snapshot(1, deployedOwner,
++                    Player(1), matchId: "eva105-opponent-" + targetZone));
++                yield return null;
++
++                Transform ownerRoot = targetZone == CardZone.FrontLine
++                    ? owner.PlayerFront : owner.PlayerEnergy;
++                Transform opponentRoot = targetZone == CardZone.FrontLine
++                    ? opponent.OpponentFront : opponent.OpponentEnergy;
++                RectTransform reused = FindPresented(ownerRoot,
++                    "eva105-rei") as RectTransform;
++                RectTransform cold = FindPresented(opponentRoot,
++                    "eva105-rei") as RectTransform;
++
++                Assert.That(reused, Is.Not.Null);
++                Assert.That(cold, Is.Not.Null);
++                Assert.That(reused.parent, Is.SameAs(ownerRoot.GetChild(0)));
++                Assert.That(cold.parent, Is.SameAs(opponentRoot.GetChild(0)));
++                Assert.That(reused.anchorMin, Is.EqualTo(cold.anchorMin));
++                Assert.That(reused.anchorMax, Is.EqualTo(cold.anchorMax));
++                Assert.That(reused.pivot, Is.EqualTo(cold.pivot));
++                Assert.That(reused.anchoredPosition,
++                    Is.EqualTo(cold.anchoredPosition));
++                Assert.That(reused.sizeDelta, Is.EqualTo(cold.sizeDelta));
++                Assert.That(reused.localScale, Is.EqualTo(cold.localScale));
++                Assert.That(Mathf.DeltaAngle(reused.localEulerAngles.z,
++                        cold.localEulerAngles.z),
++                    Is.EqualTo(0f).Within(0.01f));
++                Assert.That(Mathf.DeltaAngle(reused.localEulerAngles.z, 90f),
++                    Is.EqualTo(0f).Within(0.01f));
++            }
++        }
++
+         [Test]
+         public void PreviewVisualIsRestoredBeforeReuseAsRaidLayer()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             GameObject prefab = Track(new GameObject("RectCardPrefab",
+                 typeof(RectTransform)));
+             RectTransform prefabRect = prefab.GetComponent<RectTransform>();
+             prefabRect.anchorMin = new Vector2(0.2f, 0.3f);
+             prefabRect.anchorMax = new Vector2(0.4f, 0.7f);
+             prefabRect.offsetMin = new Vector2(17f, 23f);
+@@ -2911,20 +3001,21 @@ namespace FYP.UA.Networking.Tests
+                 directHitTargetCount: 2);
+             fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                 UAPhase.Attack, new PlayerId(0), pendingAttack: initial,
+                 effectSession: CreateCardSession("initial",
+                     EffectSessionKind.LifeDamageSelection,
+                     new EffectSessionCandidateSnapshot("a", null, null),
+                     new EffectSessionCandidateSnapshot("b", null, null)),
+                 attackStep: AttackStep.SelectingInitialLife));
+             Assert.That(fixture.Status.text,
+                 Does.Contain("Choose 2 life cards"));
++            Assert.That(fixture.Status.text, Does.Not.Contain("Legacy"));
+ 
+             var expanding = new PendingAttackSnapshot(new PlayerId(0),
+                 new PlayerId(1), "attacker", null, 0,
+                 new[] { "reserved-a" }, directHitTargetCount: 1,
+                 effectiveImpactTargetCount: 3);
+             fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                 UAPhase.Attack, new PlayerId(0), pendingAttack: expanding,
+                 effectSession: CreateCardSession("expand",
+                     EffectSessionKind.LifeDamageSelection,
+                     new EffectSessionCandidateSnapshot("a", null, null),
+@@ -2940,20 +3031,37 @@ namespace FYP.UA.Networking.Tests
+             fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                 UAPhase.Attack, new PlayerId(0), pendingAttack: reducing,
+                 effectSession: CreateCardSession("reduce",
+                     EffectSessionKind.LifeDamageSelection,
+                     new EffectSessionCandidateSnapshot("a", null, null)),
+                 attackStep: AttackStep.AdjustingImpactLife));
+             Assert.That(fixture.Status.text, Does.Contain(
+                 "Choose 1 of the previously selected life cards for impact (1)"));
+         }
+ 
++        [Test]
++        public void SpecialTriggerStatusUsesPlayerFacingTargetCopy()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            EffectSessionSnapshot session = CreateCardSession(
++                "special-target", EffectSessionKind.SpecialTriggerTarget,
++                new EffectSessionCandidateSnapshot(
++                    "target", "DEF/TARGET", "Target"));
++
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
++                UAPhase.Main, new PlayerId(0), effectSession: session));
++
++            Assert.That(fixture.Status.text,
++                Does.Contain("Choose a special trigger target"));
++            Assert.That(fixture.Status.text, Does.Not.Contain("Legacy"));
++        }
++
+         [Test]
+         public void ReservationOutlinesUseOpaqueBackTokensForEitherSeat()
+         {
+             PresenterFixture attackerView = CreatePresenterFixture();
+             UseProductionBattleCardPrefab(attackerView.Presenter);
+             var pending = new PendingAttackSnapshot(new PlayerId(0),
+                 new PlayerId(1), "attacker", null, 0,
+                 new[] { "reserved-back" }, directHitTargetCount: 1);
+             PlayerStateSnapshot defender = Player(1, life: Zone(
+                 Card(null, null, "reserved-back", 1, CardZone.Life, 0)));
+@@ -3271,20 +3379,21 @@ namespace FYP.UA.Networking.Tests
+         {
+             RaidPresenterFixture ui = CreateRaidWizardFixture(energyBody, frontCount);
+             ui.OptionView.Choose("raid");
+             Assert.That(ui.CardView.Request, Is.Not.Null);
+             Assert.That(ui.CardView.Request.Title,
+                 Is.EqualTo("Choose Raid base character"));
+             Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
+                 Is.EqualTo(new[] { "body" }));
+             Assert.That(ui.CardView.Request.Candidates.Single().DefinitionId,
+                 Is.EqualTo("DEF/BODY"));
++            string bodyDisplayText = ui.CardView.Request.Candidates.Single().DisplayText;
+             Assert.That(ui.Commands, Is.Empty);
+             Assert.That(ui.SessionRoot.activeSelf, Is.False);
+             ui.CardView.Confirm(new[] { "body" });
+             if (energyBody)
+             {
+                 Assert.That(ui.Commands, Is.Empty);
+                 Assert.That(ui.OptionView.Request.Title,
+                     Is.EqualTo("Choose a position after Raid"));
+                 Assert.That(ui.OptionView.Request.Options.Select(x => x.Text),
+                     Is.EqualTo(new[]
+@@ -3295,22 +3404,28 @@ namespace FYP.UA.Networking.Tests
+                 ui.OptionView.Choose(move ? "move" : "stay");
+             }
+             if (energyBody && move && frontCount == 4)
+             {
+                 Assert.That(ui.Commands, Is.Empty);
+                 Assert.That(ui.CardView.Request.Title,
+                     Is.EqualTo(
+                         "Choose a front line character for the sideline"));
+                 Assert.That(ui.CardView.Request.Candidates.Select(x => x.DefinitionId),
+                     Is.EqualTo(Enumerable.Range(0, 4).Select(i => "DEF/FRONT-" + i)));
++                Assert.That(ui.CardView.Request.Candidates.Select(x => x.Token),
++                    Is.EqualTo(Enumerable.Range(0, 4).Select(i => "replacement-" + i)));
++                Assert.That(ui.CardView.Request.Candidates.Select(x => x.DisplayText),
++                    Is.EqualTo(Enumerable.Repeat("Front line", 4)));
+                 ui.CardView.Confirm(new[] { "replacement-2" });
+             }
++            Assert.That(bodyDisplayText,
++                Is.EqualTo(energyBody ? "Energy line" : "Front line"));
+             Assert.That(ui.Commands, Has.Count.EqualTo(1));
+             Assert.That(((ResolveRaidTriggerCommand)ui.Commands.Single()).CandidateToken,
+                 Is.EqualTo(RaidToken(move ? RaidTriggerChoice.PerformRaidMoveToFront
+                     : RaidTriggerChoice.PerformRaidStay, "body",
+                     move && frontCount == 4 ? "replacement-2" : null)));
+             ui.Presenter.SetInteractionEnabled(true);
+             ui.Apply(ui.Session);
+             ui.CardView.Confirm(new[] { "body" });
+             ui.OptionView.Choose(move ? "move" : "stay");
+             Assert.That(ui.Commands, Has.Count.EqualTo(1));
+@@ -3894,20 +4009,69 @@ namespace FYP.UA.Networking.Tests
+                 .Invoke(modal, new object[] { options[0] });
+             Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text,
+                 Is.EqualTo("0 / 1"));
+             modal.GetType().GetMethod("ToggleSelection")
+                 .Invoke(modal, new object[] { options[1] });
+             modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+                 BindingFlags.NonPublic).Invoke(modal, null);
+             Assert.That(submitted, Is.EqualTo(new[] { "eligible-token" }));
+         }
+ 
++        [Test]
++        public void AuthoritativeCardOptionsShowExactFieldLineLabels()
++        {
++            Component modal = CreateDefinitionViewer(Track(new GameObject(
++                "line-label-canvas", typeof(RectTransform))).transform);
++            var request = new UAEffectCardSelectionRequest(
++                "line-labels", "Choose cards", 1, 1, false, false,
++                new[]
++                {
++                    new UAEffectCardCandidate(
++                        "front-token", "DEF/SAME", "Front line"),
++                    new UAEffectCardCandidate(
++                        "energy-token", "DEF/SAME", "Energy line"),
++                    new UAEffectCardCandidate(
++                        "hand-token", "DEF/SAME", string.Empty)
++                });
++
++            modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
++                new object[]
++                {
++                    request,
++                    new Action<IReadOnlyList<string>>(_ => { }),
++                    new Action(() => { })
++                });
++
++            Type optionType = Type.GetType(
++                "UACardSelectionOptionUI, Assembly-CSharp", true);
++            Component[] options = modal.GetComponentsInChildren(
++                optionType, true);
++            Assert.That(options, Has.Length.EqualTo(3));
++            TMP_Text front = options[0].transform.Find("ZoneLabel")
++                ?.GetComponent<TMP_Text>();
++            TMP_Text energy = options[1].transform.Find("ZoneLabel")
++                ?.GetComponent<TMP_Text>();
++            TMP_Text hand = options[2].transform.Find("ZoneLabel")
++                ?.GetComponent<TMP_Text>();
++            Assert.That(front, Is.Not.Null);
++            Assert.That(front.text, Is.EqualTo("Front line"));
++            Assert.That(front.gameObject.activeSelf, Is.True);
++            Assert.That(front.enableWordWrapping, Is.False);
++            Assert.That(front.raycastTarget, Is.False);
++            Assert.That(energy, Is.Not.Null);
++            Assert.That(energy.text, Is.EqualTo("Energy line"));
++            Assert.That(energy.gameObject.activeSelf, Is.True);
++            Assert.That(hand, Is.Not.Null);
++            Assert.That(hand.text, Is.Empty);
++            Assert.That(hand.gameObject.activeSelf, Is.False);
++        }
++
+         [Test]
+         public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
+         {
+             Type databaseType = Type.GetType(
+                 "UACardDatabase, Assembly-CSharp");
+             if (databaseType.GetProperty("Instance",
+                     BindingFlags.Static | BindingFlags.Public)
+                 .GetValue(null) == null)
+             {
+                 Track(new GameObject("card-database"))
+@@ -4121,20 +4285,236 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(localPanel.Last.RemovedCount, Is.EqualTo(3));
+             Assert.That(localPanel.Last.GraveyardDefinitionIds,
+                 Is.EqualTo(new[] { "DEF/LG" }));
+             Assert.That(opponentPanel.Last.DeckCount, Is.EqualTo(27));
+             Assert.That(opponentPanel.Last.GraveyardCount, Is.EqualTo(6));
+             Assert.That(opponentPanel.Last.RemovedCount, Is.EqualTo(5));
+             Assert.That(opponentPanel.Last.RemovedDefinitionIds,
+                 Is.EqualTo(new[] { "DEF/OR" }));
+         }
+ 
++        [Test]
++        public void SnapshotProjectsOwnerOnlyActivatableGraveyardItems()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            var localPanel = new RecordingZonePanel();
++            var opponentPanel = new RecordingZonePanel();
++            SetField(fixture.Presenter, "localZonePanel", localPanel);
++            SetField(fixture.Presenter, "opponentZonePanel", opponentPanel);
++            CardSnapshot local = Card("local-main", "DEF/LOCAL", null, 0,
++                CardZone.Outside, 0);
++            CardSnapshot opponent = Card("opponent-main", "DEF/OPPONENT",
++                null, 1, CardZone.Outside, 0);
++
++            fixture.Presenter.ApplySnapshot(Snapshot(1,
++                Player(0, outside: Zone(local)),
++                Player(1, outside: Zone(opponent)),
++                activatableMain: new[] { local.InstanceId }));
++
++            PropertyInfo cardsProperty = typeof(UAPublicZonePanelView)
++                .GetProperty("GraveyardCards");
++            Assert.That(cardsProperty, Is.Not.Null);
++            object localItem = ((IEnumerable)cardsProperty
++                    .GetValue(localPanel.Last)).Cast<object>().Single();
++            object opponentItem = ((IEnumerable)cardsProperty
++                    .GetValue(opponentPanel.Last)).Cast<object>().Single();
++            Assert.That(localItem.GetType().GetProperty("InstanceId")
++                ?.GetValue(localItem), Is.EqualTo(local.InstanceId));
++            Assert.That(localItem.GetType().GetProperty("DefinitionId")
++                ?.GetValue(localItem), Is.EqualTo(local.DefinitionId));
++            Assert.That(localItem.GetType().GetProperty("CanActivate")
++                ?.GetValue(localItem), Is.EqualTo(true));
++            Assert.That(opponentItem.GetType().GetProperty("CanActivate")
++                ?.GetValue(opponentItem), Is.EqualTo(false));
++        }
++
++        [UnityTest]
++        public IEnumerator ActivatableGraveyardUsesGoldSelectionAndConfirmCommand()
++        {
++            GameObject canvas = Track(new GameObject("sideline-canvas",
++                typeof(RectTransform)));
++            Component modal = CreateDefinitionViewer(canvas.transform);
++            GameObject panelObject = Track(new GameObject("sideline-panel"));
++            Type panelType = Type.GetType(
++                "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
++            Component panel = panelObject.AddComponent(panelType);
++            UAInputCommandAdapter adapter = panelObject
++                .AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++            Button graveyard = ButtonChild(panelObject, "Graveyard");
++            SetField(panel, "panelKey", "Player");
++            SetField(panel, "modalUI", modal);
++            SetField(panel, "graveyardButton", graveyard);
++            SetField(panel, "inputAdapter", adapter);
++            panelType.GetMethod("Awake", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(panel, null);
++            var first = new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("view-a", "DEF/A", false),
++                new UAPublicZoneCardView("activate", "DEF/ACTIVE", true),
++                new UAPublicZoneCardView("view-b", "DEF/B", false)
++            }, Array.Empty<string>());
++
++            ((IUAAuthoritativeZonePanelView)panel).Apply(first);
++
++            Outline outline = graveyard.targetGraphic.GetComponent<Outline>();
++            Assert.That(outline, Is.Not.Null);
++            Assert.That(outline.enabled, Is.True);
++            Assert.That(outline.effectColor,
++                Is.EqualTo((Color)new Color32(255, 196, 64, 255)));
++            graveyard.onClick.Invoke();
++            Type optionType = Type.GetType(
++                "UACardSelectionOptionUI, Assembly-CSharp", true);
++            Component[] options = modal.GetComponentsInChildren(optionType,
++                true).Cast<Component>().ToArray();
++            Assert.That(options, Has.Length.EqualTo(3));
++            Assert.That(optionType.GetProperty("AuthoritativeToken")
++                .GetValue(options[0]), Is.EqualTo("activate"));
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.True);
++            Assert.That(options.Skip(1).All(option =>
++                !option.GetComponent<Button>().interactable), Is.True);
++
++            options[0].GetComponent<Button>().onClick.Invoke();
++            Assert.That(commands, Is.Empty);
++            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
++            Assert.That(commands.OfType<ActivateMainCommand>()
++                .Select(command => command.SourceInstanceId),
++                Is.EqualTo(new[] { "activate" }));
++
++            ((IUAAuthoritativeZonePanelView)panel).Apply(
++                new UAPublicZonePanelView(0, 3, 0, new[]
++                {
++                    new UAPublicZoneCardView("view-a", "DEF/A", false),
++                    new UAPublicZoneCardView("activate", "DEF/ACTIVE", false),
++                    new UAPublicZoneCardView("view-b", "DEF/B", false)
++                }, Array.Empty<string>()));
++            yield return null;
++
++            Assert.That(outline.enabled, Is.False);
++            options = modal.GetComponentsInChildren(optionType, true)
++                .Cast<Component>().ToArray();
++            Assert.That(options, Has.Length.EqualTo(3));
++            Assert.That(options.All(option =>
++                !option.GetComponent<Button>().interactable), Is.True);
++            Assert.That(GetField<Button>(modal, "confirmButton")
++                .gameObject.activeSelf, Is.False);
++        }
++
++        [UnityTest]
++        public IEnumerator OpenGraveyardRefreshesActionabilityBeforeConfirmation()
++        {
++            GameObject canvas = Track(new GameObject("live-sideline-canvas",
++                typeof(RectTransform)));
++            Component modal = CreateDefinitionViewer(canvas.transform);
++            GameObject panelObject = Track(new GameObject("live-sideline-panel"));
++            Type panelType = Type.GetType(
++                "UAAuthoritativeZonePanelUI, Assembly-CSharp", true);
++            Component panel = panelObject.AddComponent(panelType);
++            UAInputCommandAdapter adapter = panelObject
++                .AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++            Button graveyard = ButtonChild(panelObject, "Graveyard");
++            SetField(panel, "panelKey", "Player");
++            SetField(panel, "modalUI", modal);
++            SetField(panel, "graveyardButton", graveyard);
++            SetField(panel, "inputAdapter", adapter);
++            panelType.GetMethod("Awake", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(panel, null);
++            IUAAuthoritativeZonePanelView view =
++                (IUAAuthoritativeZonePanelView)panel;
++            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("a", "DEF/A", false),
++                new UAPublicZoneCardView("b", "DEF/B", true),
++                new UAPublicZoneCardView("c", "DEF/C", false)
++            }, Array.Empty<string>()));
++            graveyard.onClick.Invoke();
++            Type optionType = Type.GetType(
++                "UACardSelectionOptionUI, Assembly-CSharp", true);
++            Component[] options = modal.GetComponentsInChildren(optionType,
++                true).Cast<Component>().ToArray();
++            Assert.That(optionType.GetProperty("AuthoritativeToken")
++                .GetValue(options[0]), Is.EqualTo("b"));
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.True);
++
++            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("a", "DEF/A", true),
++                new UAPublicZoneCardView("b", "DEF/B", false),
++                new UAPublicZoneCardView("c", "DEF/C", false)
++            }, Array.Empty<string>()));
++            yield return null;
++
++            Outline outline = graveyard.targetGraphic.GetComponent<Outline>();
++            options = modal.GetComponentsInChildren(optionType, true)
++                .Cast<Component>().ToArray();
++            Assert.That(modal.GetType().GetProperty("CurrentViewerKey")
++                .GetValue(modal), Is.EqualTo("Player:graveyard"));
++            Assert.That(outline.enabled, Is.True);
++            Assert.That(options, Has.Length.EqualTo(3));
++            Assert.That(optionType.GetProperty("AuthoritativeToken")
++                .GetValue(options[0]), Is.EqualTo("a"));
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.True);
++            Assert.That(options.Skip(1).All(option =>
++                !option.GetComponent<Button>().interactable), Is.True);
++            Assert.That(GetField<Button>(modal, "confirmButton").interactable,
++                Is.False);
++            Assert.That(commands, Is.Empty);
++
++            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("a", "DEF/A", false),
++                new UAPublicZoneCardView("b", "DEF/B", false),
++                new UAPublicZoneCardView("c", "DEF/C", false)
++            }, Array.Empty<string>()));
++            yield return null;
++
++            options = modal.GetComponentsInChildren(optionType, true)
++                .Cast<Component>().ToArray();
++            Assert.That(outline.enabled, Is.False);
++            Assert.That(options.All(option =>
++                !option.GetComponent<Button>().interactable), Is.True);
++            Assert.That(GetField<Button>(modal, "confirmButton")
++                .gameObject.activeSelf, Is.False);
++            Assert.That(commands, Is.Empty);
++
++            view.Apply(new UAPublicZonePanelView(0, 3, 0, new[]
++            {
++                new UAPublicZoneCardView("a", "DEF/A", false),
++                new UAPublicZoneCardView("b", "DEF/B", false),
++                new UAPublicZoneCardView("c", "DEF/C", true)
++            }, Array.Empty<string>()));
++            yield return null;
++
++            options = modal.GetComponentsInChildren(optionType, true)
++                .Cast<Component>().ToArray();
++            Assert.That(outline.enabled, Is.True);
++            Assert.That(optionType.GetProperty("AuthoritativeToken")
++                .GetValue(options[0]), Is.EqualTo("c"));
++            Assert.That(options[0].GetComponent<Button>().interactable,
++                Is.True);
++            options[0].GetComponent<Button>().onClick.Invoke();
++            Assert.That(GetField<Button>(modal, "confirmButton").interactable,
++                Is.True);
++            modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
++                BindingFlags.NonPublic).Invoke(modal, null);
++            Assert.That(commands.OfType<ActivateMainCommand>()
++                .Select(command => command.SourceInstanceId),
++                Is.EqualTo(new[] { "c" }));
++        }
++
+         [Test]
+         public void Eva084PostDrawHandSelectsOneImageCandidateThenUpdatesGraveyard()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                 .AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                 .AddComponent<UAEffectSessionPresenter>();
+             var selectionView = new RecordingEffectCardView();
+             var localZonePanel = new RecordingZonePanel();
+@@ -5348,45 +5728,44 @@ namespace FYP.UA.Networking.Tests
+         private static ZoneSnapshot Zone(params CardSnapshot[] cards)
+         {
+             return new ZoneSnapshot(cards.Length, cards);
+         }
+ 
+         private static ZoneSnapshot EmptyZone()
+         {
+             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+         }
+ 
++        private static Transform ActionableFace(Transform visual) =>
++            visual?.Find("Front") ?? visual?.Find("Image");
++
+         private static bool EnabledOutline(Transform visual)
+         {
+-            if (visual == null)
+-                return false;
+-            Image border = visual.Find("ActionableOutline")
+-                ?.GetComponent<Image>();
+-            return border != null && border.enabled;
++            Outline outline = ActionableFace(visual)?.GetComponent<Outline>();
++            return outline != null && outline.enabled;
+         }
+ 
+         private static void AssertActionableOutline(Transform root,
+             string key, Color expectedColor)
+         {
+             Transform visual = FindPresented(root, key);
+             Assert.That(visual, Is.Not.Null);
+-            Transform borderTransform = visual.Find("ActionableOutline");
+-            Assert.That(borderTransform, Is.Not.Null);
+-            Image border = borderTransform.GetComponent<Image>();
+-            Assert.That(border, Is.Not.Null);
+-            Assert.That(border.enabled, Is.True);
+-            Assert.That(border.color, Is.EqualTo(expectedColor));
+-            Assert.That(border.raycastTarget, Is.False);
+-            Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
+-            RectTransform rect = (RectTransform)borderTransform;
+-            Assert.That(rect.offsetMin, Is.EqualTo(new Vector2(-5f, -5f)));
+-            Assert.That(rect.offsetMax, Is.EqualTo(new Vector2(5f, 5f)));
++            Assert.That(visual.Find("ActionableOutline"), Is.Null,
++                "Actionable visuals use the same face Outline design as Sideline.");
++            Transform face = ActionableFace(visual);
++            Assert.That(face, Is.Not.Null);
++            Outline[] outlines = face.GetComponents<Outline>();
++            Assert.That(outlines, Has.Length.EqualTo(1));
++            Assert.That(outlines[0].enabled, Is.True);
++            Assert.That(outlines[0].effectColor, Is.EqualTo(expectedColor));
++            Assert.That(outlines[0].effectDistance,
++                Is.EqualTo(new Vector2(5f, -5f)));
+         }
+ 
+         private static void AssertNoEnabledOutline(Transform root, string key)
+         {
+             Transform visual = FindPresented(root, key);
+             Assert.That(visual, Is.Not.Null);
+             Assert.That(EnabledOutline(visual), Is.False);
+         }
+ 
+         private static CardLayerSnapshot Layer(string instanceId,
+diff --git a/docs/superpowers/plans/2026-09-25-actionable-outline-style.md b/docs/superpowers/plans/2026-09-25-actionable-outline-style.md
+new file mode 100644
+index 00000000..75e2d167
+--- /dev/null
++++ b/docs/superpowers/plans/2026-09-25-actionable-outline-style.md
+@@ -0,0 +1,187 @@
++# Actionable Outline Style Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Make playable hand cards and activatable field cards use the same Unity UI `Outline` treatment and thickness as the activatable Sideline button while keeping hand cards blue and field cards gold.
++
++**Architecture:** `UAActionableCardOutline` will stop creating a separate expanded child `Image` and will instead configure one `Outline` on the visible card-face `Graphic`. It will reuse an existing face `Outline`, allowing the established Main/Attack phase presentation ordering to remain the single owner of the currently visible state without duplicate effects.
++
++**Tech Stack:** Unity 6000.3.9f1, C#, Unity UI `Graphic`/`Outline`, NUnit, Unity Test Framework.
++
++## Global Constraints
++
++- Playable hand cards remain `Color32(40, 150, 255, 255)` blue.
++- Activatable field cards remain `Color32(255, 196, 64, 255)` gold.
++- Both use `Outline.effectDistance = new Vector2(5f, -5f)`, matching the Sideline effect.
++- Reuse an existing face `Outline`; never add duplicate outline components.
++- Do not change action eligibility, command submission, snapshots, networking, scenes, or prefabs.
++- Do not stage or commit `Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset` or `Assets/Scenes/UA/UA Network Bootstrap.unity`.
++
++---
++
++## File Responsibilities
++
++- `Assets/Script/Network/Presentation/UAActionableCardOutline.cs`: owns the runtime actionable visual state on a card face.
++- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`: verifies exact colors, Unity `Outline` configuration, state clearing, component reuse, and attack-outline compatibility through the real presenter.
++
++### Task 1: Replace the custom border image with the shared Outline design
++
++**Files:**
++- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:509-535,5608-5633`
++- Modify: `Assets/Script/Network/Presentation/UAActionableCardOutline.cs:1-65`
++
++**Interfaces:**
++- Consumes: `UAActionableCardOutline.SetState(ActionableOutlineState state)` and the existing visible face lookup (`Front` or `Image`).
++- Produces: exactly one enabled `UnityEngine.UI.Outline` on the visible face for `Playable` and `ActivatableMain`, with the requested color and `(5, -5)` effect distance.
++
++- [ ] **Step 1: Change the PlayMode assertions to describe the shared Outline design**
++
++Replace `EnabledOutline` and `AssertActionableOutline` in `UABattlePresenterTests` with helpers that inspect the visible face rather than the removed `ActionableOutline` child:
++
++```csharp
++private static Transform ActionableFace(Transform visual) =>
++    visual?.Find("Front") ?? visual?.Find("Image");
++
++private static bool EnabledOutline(Transform visual)
++{
++    Outline outline = ActionableFace(visual)?.GetComponent<Outline>();
++    return outline != null && outline.enabled;
++}
++
++private static void AssertActionableOutline(Transform root,
++    string key, Color expectedColor)
++{
++    Transform visual = FindPresented(root, key);
++    Assert.That(visual, Is.Not.Null);
++    Assert.That(visual.Find("ActionableOutline"), Is.Null,
++        "Actionable visuals use the same face Outline design as Sideline.");
++    Transform face = ActionableFace(visual);
++    Assert.That(face, Is.Not.Null);
++    Outline[] outlines = face.GetComponents<Outline>();
++    Assert.That(outlines, Has.Length.EqualTo(1));
++    Assert.That(outlines[0].enabled, Is.True);
++    Assert.That(outlines[0].effectColor, Is.EqualTo(expectedColor));
++    Assert.That(outlines[0].effectDistance,
++        Is.EqualTo(new Vector2(5f, -5f)));
++}
++```
++
++Extend `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally` by applying the same snapshot a second time before its assertions. This makes the `Has.Length.EqualTo(1)` assertion verify component reuse rather than only initial creation. Keep the exact expected colors already in the test:
++
++```csharp
++AssertActionableOutline(fixture.PlayerHand, "hand-action",
++    new Color32(40, 150, 255, 255));
++AssertActionableOutline(fixture.PlayerFront, "front-action",
++    new Color32(255, 196, 64, 255));
++AssertActionableOutline(fixture.PlayerEnergy, "energy-action",
++    new Color32(255, 196, 64, 255));
++```
++
++- [ ] **Step 2: Run PlayMode and verify RED**
++
++Run:
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected: `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally` fails because the current implementation creates an `ActionableOutline` child `Image` and does not configure a face `Outline`. The test run must compile; a compilation error is not an acceptable RED result.
++
++- [ ] **Step 3: Implement the minimum shared Outline behavior**
++
++Replace the `BorderName`, `BorderInset`, and `Image ownedBorder` implementation in `UAActionableCardOutline` with:
++
++```csharp
++private static readonly Vector2 EffectDistance = new Vector2(5f, -5f);
++private Outline ownedOutline;
++
++public void SetState(ActionableOutlineState state)
++{
++    Transform face = transform.Find("Front") ?? transform.Find("Image");
++    Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
++    if (graphic == null)
++    {
++        if (ownedOutline != null)
++            ownedOutline.enabled = false;
++        return;
++    }
++
++    if (state == ActionableOutlineState.None)
++    {
++        if (ownedOutline != null)
++            ownedOutline.enabled = false;
++        return;
++    }
++
++    ownedOutline = graphic.GetComponent<Outline>() ??
++        graphic.gameObject.AddComponent<Outline>();
++    ownedOutline.effectColor = state == ActionableOutlineState.Playable
++        ? PlayableBlue
++        : ActivatableGold;
++    ownedOutline.effectDistance = EffectDistance;
++    ownedOutline.enabled = true;
++}
++```
++
++Delete `EnsureBorder()` entirely. Do not add a new style class or modify the Sideline panel; its existing values are already the source design.
++
++- [ ] **Step 4: Run PlayMode and verify GREEN**
++
++Run:
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected: all networking PlayMode tests pass, including actionable-state clearing and `ActionableOutlinesDoNotReplaceAttackSelectionOutline`.
++
++- [ ] **Step 5: Run static and working-tree checks**
++
++Run:
++
++```powershell
++rg -n "ActionableOutline|BorderInset|PlayableBlue|ActivatableGold|effectDistance" 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
++git diff --check
++git status --short
++```
++
++Expected: no production creation of an `ActionableOutline` child remains; exact blue/gold constants and `(5, -5)` assertion remain; no whitespace errors; the user font and pre-existing generated Network Bootstrap scene remain unstaged.
++
++- [ ] **Step 6: Commit the implementation**
++
++```powershell
++git add -- 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
++git commit -m "style: unify actionable card outlines"
++```
++
++Expected: the commit contains exactly the two listed files.
++
++### Task 2: Final verification
++
++**Files:**
++- Verify only: `Assets/Script/Network/Presentation/UAActionableCardOutline.cs`
++- Verify only: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
++
++**Interfaces:**
++- Consumes: the committed `UAActionableCardOutline` implementation from Task 1.
++- Produces: verification evidence for the branch handoff.
++
++- [ ] **Step 1: Rerun the complete relevant assembly from the committed tree**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected: zero failures.
++
++- [ ] **Step 2: Restore generated test output and inspect the final boundary**
++
++Restore only the tracked test-result files if Unity modified them, then run:
++
++```powershell
++git diff --check HEAD
++git show --stat --oneline HEAD
++git status --short
++```
++
++Expected: the implementation commit contains only the two Task 1 files; no test result is left modified; the user font and pre-existing generated Network Bootstrap scene are not staged or committed.
+diff --git a/docs/superpowers/specs/2026-09-25-actionable-outline-style-design.md b/docs/superpowers/specs/2026-09-25-actionable-outline-style-design.md
+new file mode 100644
+index 00000000..11fa43ac
+--- /dev/null
++++ b/docs/superpowers/specs/2026-09-25-actionable-outline-style-design.md
+@@ -0,0 +1,49 @@
++# Actionable Card Outline Style Design
++
++## Goal
++
++Make actionable cards in hand and on the field use the same visual treatment
++as the activatable Sideline button while preserving their existing semantic
++colors.
++
++## Visual Rules
++
++- A playable card in hand keeps its existing blue color:
++  `Color32(40, 150, 255, 255)`.
++- A card with an activatable Main Phase effect keeps the same gold as the
++  Sideline button: `Color32(255, 196, 64, 255)`.
++- Both card states use Unity UI `Outline` on the visible card face.
++- Both use the Sideline outline offset: `effectDistance = (5, -5)`.
++- The outline never blocks pointer input.
++
++## Implementation Boundary
++
++Replace the custom expanded `ActionableOutline` child `Image` owned by
++`UAActionableCardOutline` with an `Outline` component on the card's visible
++`Graphic`. Reuse an existing face `Outline` when present so attack, block, and
++Main Phase visuals do not create duplicate components. No eligibility,
++selection, command, snapshot, or networking behavior changes.
++
++## State Interaction
++
++- `Playable` sets the shared face outline to blue and enables it.
++- `ActivatableMain` sets it to gold and enables it.
++- `None` disables only the outline reference managed by
++  `UAActionableCardOutline`.
++- Attack and block presentation remains authoritative outside Main Phase and
++  may reuse the same component with its existing gold styling.
++- A visual without a usable face `Graphic` remains without an actionable
++  outline.
++
++## Verification
++
++PlayMode coverage must demonstrate that:
++
++- hand and field actionable states use `Outline`, not the custom border image;
++- blue and gold colors remain distinct and exact;
++- both use `(5, -5)` and do not add duplicate `Outline` components;
++- clearing actionable state disables the effect;
++- attack-selection outline behavior remains intact.
++
++No scene or prefab serialization change is required because the component is
++configured at runtime.

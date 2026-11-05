@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="11.0049348">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1168" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="11.004935" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1224" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="10.987069" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31840" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1225" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="10.983896" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1226" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="10.981110" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1229" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="192" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="10.978111" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1215" name="UATutorialSceneBuilderTests" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:29Z" duration="10.973811" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1217" name="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBattleHasOneInactiveCompleteTutorialOverlay" methodname="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="588423151" result="Passed" start-time="2026-11-04 19:41:18Z" end-time="2026-11-04 19:41:20Z" duration="1.833202" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1219" name="AuthoredBoardTourTargetsBindToLocalBattleAreas" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBoardTourTargetsBindToLocalBattleAreas" methodname="AuthoredBoardTourTargetsBindToLocalBattleAreas" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="68539018" result="Passed" start-time="2026-11-04 19:41:20Z" end-time="2026-11-04 19:41:21Z" duration="1.164341" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1216" name="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBootstrapHasPreparingCopyAndCompleteReferences" methodname="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="368777094" result="Passed" start-time="2026-11-04 19:41:21Z" end-time="2026-11-04 19:41:23Z" duration="1.186693" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1221" name="AuthoredCoachBodyUsesReadableProportionalWrappedText" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachBodyUsesReadableProportionalWrappedText" methodname="AuthoredCoachBodyUsesReadableProportionalWrappedText" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1932082209" result="Passed" start-time="2026-11-04 19:41:23Z" end-time="2026-11-04 19:41:24Z" duration="1.192651" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1220" name="AuthoredCoachHasReadableSpaceForEightSummaryItems" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachHasReadableSpaceForEightSummaryItems" methodname="AuthoredCoachHasReadableSpaceForEightSummaryItems" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1328215283" result="Passed" start-time="2026-11-04 19:41:24Z" end-time="2026-11-04 19:41:25Z" duration="1.176892" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1218" name="BuildSettingsPersistRealSceneGuids" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.BuildSettingsPersistRealSceneGuids" methodname="BuildSettingsPersistRealSceneGuids" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1464308918" result="Passed" start-time="2026-11-04 19:41:25Z" end-time="2026-11-04 19:41:26Z" duration="0.961198" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1222" name="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.RepeatedBuildPreservesExactYamlAndEightEnabledScenes" methodname="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="681288789" result="Passed" start-time="2026-11-04 19:41:26Z" end-time="2026-11-04 19:41:28Z" duration="2.217496" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1223" name="TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" methodname="TriggerSourceAndResultHaveBoundCardArtAndRealSelectionPanels" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1491785091" result="Passed" start-time="2026-11-04 19:41:28Z" end-time="2026-11-04 19:41:29Z" duration="1.224856" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,62 @@
+### Task 4：完整回归、构建、部署与人工验收
+
+**Files:**
+- Verify: `FYP.UA.MatchCore.csproj`
+- Verify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Verify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Generate: `Build/CardContentVerification/Windows/`
+- Deploy: `D:\FYP`（保护 `D:\FYP\Cards` 与 `D:\FYP\FYP.zip`）
+
+**Interfaces:**
+- Consumes: Task 1–3 的三个实现提交。
+- Produces: 通过 PlayMode、MatchCore、Windows 审计与逐文件 SHA-256 校验的 Player，并启动供用户实际测试。
+
+- [ ] **Step 1：验证 MatchCore 编译**
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+```
+
+Expected: 0 warnings、0 errors。
+
+- [ ] **Step 2：运行完整 Networking PlayMode 测试**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 0 failed；记录通过数量，并在验证后恢复或删除本轮测试 XML，不能提交。
+
+- [ ] **Step 3：生成并审计干净 Windows Player**
+
+安全清理已解析且确认位于仓库 `Build\CardContentVerification\Windows` 下的旧生成目录，再以等待式 Unity 6000.3.9f1 执行：
+
+```powershell
+$project = (Resolve-Path '.').Path
+$log = Join-Path $project ('Logs\WindowsBuild-' +
+    [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,
+    '-executeMethod',
+    'FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
+    '-quit','-logFile',$log)
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+```
+
+Expected: Unity exit code 0；新 EXE 与审计报告属于本轮；`BuildResult` 为 `Succeeded`、0 errors、`ForbiddenEntries=[]`。
+
+- [ ] **Step 4：保护卡图资料并部署**
+
+确认 `D:\FYP\FYP.exe` 未运行；记录 `D:\FYP\Cards` 的文件数、总字节数与 `active-version.json` SHA-256。创建新的时间戳备份目录，只替换 Player 程序项；部署后逐文件比较 staging 与 `D:\FYP` 的 SHA-256，并再次验证三项 Cards 指标及 `D:\FYP\FYP.zip` 完全未变。
+
+Expected: Player 全部文件哈希一致，旧版可从时间戳备份恢复，Cards 与 zip 零改动。
+
+- [ ] **Step 5：启动 Player 并交给用户人工验收**
+
+```powershell
+Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP'
+```
+
+人工验收顺序：进入对局并触发通常抽卡 → 观察卡背从牌库升起 → 沿弧线飞向手牌 → 本地牌中途翻面 → 缩入最终位置 → 动画结束后才出现 ExtraDraw 或相关 Effect Panel；随后验证对手抽卡只显示卡背、多张效果抽卡逐张播放、recovery 不补播动画。
+
+Expected: 每张约 1.5 秒且肉眼清晰，最终手牌和 Panel 不提前，既有攻击/格挡/伤害动画与游戏逻辑保持原样。

@@ -1,0 +1,231 @@
+# Review package: 796da0f1..3c234cd8
+
+## Commits
+3c234cd8 fix: preserve idle collapsible panel content
+
+## Files changed
+ .../Network/Presentation/UACollapsiblePanel.cs     | 51 ++++++++++++++++++++--
+ Assets/Tests/PlayMode/UACollapsiblePanelTests.cs   | 35 +++++++++++++++
+ 2 files changed, 83 insertions(+), 3 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+index f8379ae8..dc121c33 100644
+--- a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
++++ b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+@@ -23,20 +23,25 @@ public sealed class UACollapsiblePanel : MonoBehaviour
+     private Button collapseButton;
+     private Button expandButton;
+     private LayoutElement barLayout;
+     private Coroutine transition;
+     private string status = "Action pending";
+     private bool interactionSuppressed;
+     private bool contentInteractable;
+     private bool contentBlocksRaycasts;
+     private bool backdropInteractable;
+     private bool backdropBlocksRaycasts;
++    private bool contentWasActive;
++    private float contentAlpha;
++    private bool backdropWasEnabled;
++    private bool backdropWasRaycastTarget;
++    private float backdropAlpha;
+ 
+     public static UACollapsiblePanel Attach(GameObject operationRoot,
+         GameObject fullContent, Graphic backdrop)
+     {
+         if (operationRoot == null)
+             throw new ArgumentNullException(nameof(operationRoot));
+         if (fullContent == null)
+             throw new ArgumentNullException(nameof(fullContent));
+         UACollapsiblePanel panel = operationRoot.GetComponent<UACollapsiblePanel>();
+         if (panel == null)
+@@ -59,20 +64,22 @@ public sealed class UACollapsiblePanel : MonoBehaviour
+         backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
+         EnsureVisuals();
+         ApplyCurrentState(false);
+     }
+ 
+     public void BeginOperation(string operationId, string title, string progressText = null)
+     {
+         string next = string.IsNullOrWhiteSpace(operationId)
+             ? BuildFallbackOperationId(title) : operationId;
+         bool sameOperation = IsOpen && string.Equals(OperationId, next, StringComparison.Ordinal);
++        if (!IsOpen)
++            CaptureCallerVisualState();
+         IsOpen = true;
+         OperationId = next;
+         UpdateStatus(title, progressText);
+         EnsureVisuals();
+         if (!sameOperation)
+         {
+             SetCollapsed(false, false);
+             GlobalOperationBegan?.Invoke(this);
+         }
+         ApplyCurrentState(false);
+@@ -99,65 +106,103 @@ public sealed class UACollapsiblePanel : MonoBehaviour
+     {
+         if (!IsOpen || !IsCollapsed)
+             return;
+         GlobalExpandRequested?.Invoke(this);
+         SetCollapsed(false, true);
+     }
+ 
+     public void EndOperation()
+     {
+         StopTransition();
++        bool wasOpen = IsOpen;
+         IsOpen = false;
+         OperationId = null;
+         SetCollapsed(false, false);
+-        ApplyCurrentState(false);
++        if (wasOpen)
++            RestoreCallerVisualState();
+     }
+ 
+     public void ResetForLifecycle() => EndOperation();
+ 
+     private static string BuildFallbackOperationId(string title) =>
+         "action:" + (string.IsNullOrWhiteSpace(title) ? "Action pending" : title);
+ 
+     private void SetCollapsed(bool collapsed, bool animate)
+     {
+         bool changed = IsCollapsed != collapsed;
+         IsCollapsed = collapsed;
+         ApplyCurrentState(animate);
+         if (changed)
+             GlobalCollapseStateChanged?.Invoke(this, collapsed);
+     }
+ 
+     private void ApplyCurrentState(bool animate)
+     {
+         StopTransition();
++        if (collapseButton != null)
++            collapseButton.gameObject.SetActive(IsOpen);
++        if (statusBar != null)
++            statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
++        if (!IsOpen)
++        {
++            SetInteraction(contentGroup, false, interactionSuppressed,
++                ref contentInteractable, ref contentBlocksRaycasts);
++            SetInteraction(backdropGroup, false, interactionSuppressed,
++                ref backdropInteractable, ref backdropBlocksRaycasts);
++            interactionSuppressed = false;
++            return;
++        }
+         if (fullContent == null)
+             return;
+         bool visible = IsOpen && !IsCollapsed;
+-        if (statusBar != null)
+-            statusBar.gameObject.SetActive(IsOpen && IsCollapsed);
+         bool suppress = IsOpen && IsCollapsed;
+         SetInteraction(contentGroup, suppress, interactionSuppressed,
+             ref contentInteractable, ref contentBlocksRaycasts);
+         SetInteraction(backdropGroup, suppress, interactionSuppressed,
+             ref backdropInteractable, ref backdropBlocksRaycasts);
+         interactionSuppressed = suppress;
+         if (backdrop != null)
+             backdrop.raycastTarget = visible;
+         if (visible)
+             fullContent.SetActive(true);
+         if (animate && isActiveAndEnabled && contentGroup != null &&
+             (backdrop == null || backdropGroup != null))
+             transition = StartCoroutine(Transition(visible));
+         else
+             FinishTransition(visible);
+     }
+ 
++    private void CaptureCallerVisualState()
++    {
++        contentWasActive = fullContent != null && fullContent.activeSelf;
++        contentAlpha = contentGroup != null ? contentGroup.alpha : 1f;
++        if (backdrop == null)
++            return;
++        backdropWasEnabled = backdrop.enabled;
++        backdropWasRaycastTarget = backdrop.raycastTarget;
++        backdropAlpha = backdropGroup != null ? backdropGroup.alpha : 1f;
++    }
++
++    private void RestoreCallerVisualState()
++    {
++        if (contentGroup != null)
++            contentGroup.alpha = contentAlpha;
++        if (fullContent != null)
++            fullContent.SetActive(contentWasActive);
++        if (backdrop == null)
++            return;
++        if (backdropGroup != null)
++            backdropGroup.alpha = backdropAlpha;
++        backdrop.enabled = backdropWasEnabled;
++        backdrop.raycastTarget = backdropWasRaycastTarget;
++    }
++
+     private IEnumerator Transition(bool visible)
+     {
+         float contentStart = contentGroup.alpha;
+         float backdropStart = backdropGroup != null ? backdropGroup.alpha : 0f;
+         float target = visible ? 1f : 0f;
+         float elapsed = 0f;
+         while (elapsed < 0.2f)
+         {
+             elapsed += Time.unscaledDeltaTime;
+             contentGroup.alpha = Mathf.Lerp(contentStart, target, elapsed / 0.2f);
+diff --git a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+index 9ded440e..46993cb0 100644
+--- a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
++++ b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+@@ -15,20 +15,55 @@ namespace FYP.UA.Networking.Tests
+         private GameObject canvas;
+ 
+         [TearDown]
+         public void TearDown()
+         {
+             Time.timeScale = 1f;
+             if (canvas != null)
+                 Object.DestroyImmediate(canvas);
+         }
+ 
++        [UnityTest]
++        public IEnumerator IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller()
++        {
++            UACollapsiblePanel authored = CreatePanel(out GameObject content,
++                out Image backdrop);
++            GameObject clone = Object.Instantiate(authored.gameObject, canvas.transform);
++            UACollapsiblePanel panel = clone.GetComponent<UACollapsiblePanel>();
++            GameObject clonedContent = clone.transform.Find("Content").gameObject;
++            Image clonedBackdrop = clone.transform.Find("Backdrop").GetComponent<Image>();
++
++            Assert.That(content.activeSelf, Is.True, "Attach must not hide idle viewer content.");
++            Assert.That(clonedContent.activeSelf, Is.True,
++                "Awake must not hide serialized idle viewer content.");
++            Assert.That(backdrop.raycastTarget, Is.True);
++            Assert.That(clonedBackdrop.raycastTarget, Is.True);
++            Assert.That(clonedContent.transform.Find("Collapse Button")
++                .gameObject.activeSelf, Is.False);
++            Assert.That(clone.transform.Find("Collapsed Status Bar")
++                .gameObject.activeSelf, Is.False);
++
++            panel.BeginOperation("choice", "Choose");
++            Assert.That(clonedContent.transform.Find("Collapse Button")
++                .gameObject.activeSelf, Is.True);
++            panel.Collapse();
++            yield return WaitForTransition();
++            panel.EndOperation();
++            Assert.That(clonedContent.activeSelf, Is.True);
++            Assert.That(clonedBackdrop.raycastTarget, Is.True);
++            Assert.That(clonedBackdrop.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            Assert.That(clonedContent.transform.Find("Collapse Button")
++                .gameObject.activeSelf, Is.False);
++            Assert.That(clone.transform.Find("Collapsed Status Bar")
++                .gameObject.activeSelf, Is.False);
++        }
++
+         [UnityTest]
+         public IEnumerator ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals()
+         {
+             UACollapsiblePanel original = CreatePanel(out GameObject originalContent,
+                 out Image originalBackdrop);
+             original.BeginOperation("original", "Original");
+             GameObject clone = Object.Instantiate(original.gameObject, canvas.transform);
+             UACollapsiblePanel panel = clone.GetComponent<UACollapsiblePanel>();
+             GameObject content = clone.transform.Find("Content").gameObject;
+             Image backdrop = clone.transform.Find("Backdrop").GetComponent<Image>();

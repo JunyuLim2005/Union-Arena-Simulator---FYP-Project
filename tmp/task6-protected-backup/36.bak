@@ -1,0 +1,12 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-09-28-actionable-hand-outline-and-global-viewer-dismissal.md
+
+Setup: direct `panel-update` checkout retained by explicit user instruction; no worktree created.
+Setup Ruling: `sdd-workspace` could not run in the managed Windows sandbox (`bash` was absent from `PATH`, and Git Bash could not create its resolved path) — created the identical ignored workspace manually — cost if wrong: bookkeeping location only, no product behavior.
+Pre-flight: no shared interfaces.
+Task 1: Ruling: RED run could not reach test discovery because Unity Licensing repeatedly refused `LicenseClient-Inori`; stopped the hung runner after confirming the log — proceed with the spec-pinned one-constant change and keep the red-capable regression — cost if wrong: runtime behavior remains unverified until Unity licensing works.
+Task 1: implementation ready; RED and GREEN commands both stopped before discovery at the same Unity Licensing failure; `git diff --check` passed. Not marked complete because no green runtime result exists.
+Task 2: Ruling: the exact AP-draw and remote-effect regression run again stopped before discovery at `LicenseClient-Inori`; current shared modal code already restores viewer Close and no exact RED was observable — add the real snapshot-chain coverage without speculative production changes — cost if wrong: an unobserved runtime-only lifecycle cause may remain until Unity tests can run.
+Task 2: test coverage ready; `git diff --check` passed. Not marked complete because no green runtime result exists.
+Final: Ruling: reviewer graded the AP-decline phase mismatch Minor; regraded Important because the user-reported transition is Draw decision to Move and the regression must exercise that exact state change — fixed the snapshot phase — cost if wrong: test-only fidelity change.
+Final: fixed review coverage mismatches — AP result now enters Move; remote-effect Remove Area now routes through the real effect presenter and selection adapter with interaction disabled before refresh. The fresh suite command was attempted but again stopped before discovery at Unity Licensing, so no RED→GREEN or green-suite claim is made.
+Final verification: no `DEBUG-` markers; committed range `a12a7473..ec6234f4` passes `git diff --check`; only the pre-existing font asset and Addressables files remain uncommitted.

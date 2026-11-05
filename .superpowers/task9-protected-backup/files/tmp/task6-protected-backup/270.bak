@@ -1,0 +1,127 @@
+# Public Network Task 6 report
+
+Status: DONE.
+Commit: `100369cd7ce443f89d1753a2b2996c4acf88a4b3` (`feat: add public online room lobby ui`).
+
+## Implementation
+
+- Added one `UAOnlineLobbyUI` component in the existing Presentation assembly. It consumes `UAOnlineSession`, the existing `DeckSelectionResult`, and the existing room bridge. No room-row component, new assembly, dependency, or framework was introduced.
+- Browsing uses player name and room name inputs, saved-deck dropdown, Create, Refresh, Back, an empty-list message, and cloned serialized row templates. Each row uses the exact child names `Room Name`, `Host Name`, `Players`, `Status`, and `Region`; waiting rooms display `等待玩家`, and a one-player room displays `1/2`. Full/non-waiting rows cannot join.
+- In-room view shows the selected/created room name, region, player-name events, existing room validation/Ready status, Ready, and Leave. New rooms show the intended `自动（QoS）` region; joined rooms use the list item's Region. This matches the platform design: MPS does not expose the actual QoS datacenter through this public API.
+- Session state and operation loading lock entry/name/deck/query controls. Back remains interactable and can cancel an in-progress Create through the owner's existing Leave-before-menu flow. Query errors use the existing Refresh button in place, relabeled `重试`; successful retry restores `刷新`. Async operation cleanup uses `finally`, including error paths.
+- `Update()` refreshes only in Browsing, with neither name input focused, at least five unscaled seconds since the last attempt, and no outstanding operation/query. Concurrent refresh attempts are ignored.
+- `UAOnlineBootstrapRuntimeOwner` has a serialized typed `UAOnlineLobbyUI`. After successful initialization it calls `ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync)` followed by the required three-argument `Bind(Session, AvailableDeckNames, SelectDeck)`. The extra delegate seam is necessary because existing `DeckSelectionResult` has validation/display data but no `EvaRedDeckDefinition`; Create/Join need the actual selected definition. No controller abstraction or modification to the existing result type was added.
+- Session and room event subscriptions are removed on rebind/destruction. Text disables rich-text parsing. LAN code and scenes were not edited. Task 7 remains responsible for serialized scene references and visual layout; the row template should be separate from the live room-list root.
+
+## Strict TDD evidence
+
+The first sandboxed standard command was:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+It stalled in Licensing initialization before compilation (`Logs/UnityTests-PlayMode-20261022T014425472Z.log`), so it is not counted as RED. The verified process launched by this attempt was stopped, then the tests were run with host licensing access. No production implementation existed at the recorded RED.
+
+Recorded RED command (Editor launch uses hidden window and waits for completion):
+
+```powershell
+$task6Unity = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UAOnlineLobbyUITests -testResults C:\Users\Inori\Unity\FYP\TestResults-Task6-RED.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Task6-RED.log' -WindowStyle Hidden -Wait -PassThru
+```
+
+Result: Unity exit **1**. `Logs/Task6-RED.log` contains:
+
+```text
+Assets\Tests\PlayMode\UAOnlineLobbyUITests.cs(288,17): error CS0246: The type or namespace name 'UAOnlineLobbyUI' could not be found
+Assets\Tests\PlayMode\UAOnlineLobbyUITests.cs(336,34): error CS0246: The type or namespace name 'UAOnlineLobbyUI' could not be found
+Assets\Tests\PlayMode\UAOnlineLobbyUITests.cs(352,42): error CS0246: The type or namespace name 'UAOnlineLobbyUI' could not be found
+Scripts have compiler errors.
+Exiting without the bug reporter. Application will terminate with return code 1
+```
+
+Expected reason: the new UI type did not exist. No result XML is produced for that compilation failure.
+
+After implementation, the first focused run (`TestResults-Task6-Focused-GREEN.xml`, `Logs/Task6-Focused-GREEN.log`) exited 2: 11 total, 10 passed, 1 failed. The focus test fixture lacked a font; Unity's `InputField.ActivateInputField()` refuses focus when its text font is null. The fixture now supplies built-in `LegacyRuntime.ttf` and explicitly drives the disabled component's Update while real InputFields process focus, avoiding lifecycle-order dependence. Both player-name and room-name editing are checked.
+
+A further behavior test was added before its fix: `ServiceFailureDuringQueryAlsoOffersRetry`. `TestResults-Task6-Retry-RED.xml` / `Logs/Task6-Retry-RED.log`: Unity exit **2**, 12 total, 11 passed, 1 failed, `Expected: "重试"; But was: null`. This exposed that only QueryFailed errors relabeled Refresh. The query operation now relabels it for every query exception, while session errors retain their stable translated messages.
+
+Final focused GREEN command uses the recorded RED arguments with `-testResults C:\Users\Inori\Unity\FYP\TestResults-Task6-Focused-Final.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Task6-Focused-Final.log`; launch uses `-PassThru`, followed by `$task6Unity.WaitForExit()` to wait only for the Editor process.
+
+Result: Unity exit **0**, **12 total / 12 passed / 0 failed / 0 skipped**. Tests cover the exact columns, busy/error recovery, no IP/Port controls, empty/full room behavior, valid/invalid/empty deck selection, delayed query and retry recovery/no overlap, timed Browsing refresh and both name focus conditions, service-error retry, actual selected-deck Create/Join, region/name/player display, validation/Ready callbacks, Leave, Back during pending Create with cleanup before menu, and the serialized typed owner field. All asynchronous test behavior uses `[UnityTest]` with coroutine task/condition waits; no async Task `[Test]` was added.
+
+## Complete Networking PlayMode
+
+Exactly one complete Networking run was started after final focused GREEN:
+
+```powershell
+$task6Unity = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults C:\Users\Inori\Unity\FYP\TestResults-PlayMode.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Task6-Networking-Final.log' -WindowStyle Hidden -PassThru
+$task6Unity.WaitForExit()
+```
+
+Result: Unity exit **0**, **866 total / 866 passed / 0 failed / 0 skipped**. `TestResults-PlayMode.xml` and `Logs/Task6-Networking-Final.log` record the result. This includes all 12 lobby tests, all 45 existing OnlineSession tests, and `RealNgoHostDropDuringMatchEndsClientWithoutMigration`. No second full Networking run was performed.
+
+## Changed and staged files
+
+The staged diff contains exactly the six brief targets for the implementation commit:
+
+- `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs`
+- `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs.meta`
+- `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`
+- `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs.meta`
+- `Assets/Script/Network/Presentation/FYP.UA.Presentation.asmdef`
+- `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs`
+
+This requested report is outside the commit. Existing dirty scenes, Addressables, solution/settings/progress files, test result XMLs, logs, and InitTestScene artifacts are not staged, restored, or cleaned. Unity test execution produces generated-file changes; no generated output is part of the implementation commit.
+
+## Self-review and concerns
+
+- Confirmed `DeckSelectionResult` is declared in `UANetworkBootstrapUI.cs` inside `FYP.UA.Presentation`; added only `FYP.UA.Online` to that existing asmdef.
+- Checked exact public Bind/RenderRooms/RenderState/RenderError signatures; no IP or Port controls, LAN transport changes, new scene/placeholder UI, or UGS/Relay implementation changes.
+- Checked all UI async paths reach loading cleanup via `finally`, query retry occupies the existing Refresh button, and Back calls the owner action rather than loading a scene directly.
+- `git diff --check` for the implementation targets passed (only Git's existing LF-to-CRLF notice for owner source).
+- Verified the resulting commit contains exactly those six paths and the staging area is empty after the commit.
+- No correctness concern identified in this scope. Scene styling/wiring and a real two-player UGS smoke check remain the explicitly later integration work.
+
+## Review follow-up: Back before initialization completes
+
+Correction status: DONE. Commit: `bceefe07c23ad28ab9256cd82458e2bf878a6324` (`fix: keep online lobby back available during initialization`).
+
+Review found one Important issue in the initial implementation: `ConfigureActions` ran after `await onlineSession.InitializeAsync`. The Back button was interactable during a pending initialization and after failure, but had no menu callback. This supersedes the initial report's claim that Back was always actionable.
+
+Changed files for this correction only:
+
+- `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`: added two coroutine regressions against a real owner lifecycle and its actual `ReturnToMainMenuAsync`, using the existing fake-platform fixture extended with an initialization gate. The owner is constructed inactive with its serialized UI/session references, then activated to run Awake. Start is disabled to avoid live UGS access. One test clicks Back while initialization is pending and verifies session cleanup/Dispose has completed before menu loading; the other settles initialization as failed before clicking Back and verifies menu navigation remains actionable. Neither test calls ConfigureActions itself.
+- `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs`: moved `ConfigureActions(() => SelectedDeck, ReturnToMainMenuAsync)` into Awake after unique-owner registration, before any Start initialization work can await or fail. The existing three-argument `Bind(Session, AvailableDeckNames, SelectDeck)` remains after successful initialization. No new production testing seam or other refactor was introduced; cleanup continues through the same Leave-before-menu method.
+
+The first RED used `TestResults-Task6-Back-RED.xml` / `Logs/Task6-Back-RED.log` and failed both new assertions (14 total, 12 passed, 2 failed). The first fixed run, `TestResults-Task6-Back-GREEN.xml`, passed the failed-initialization case but exposed an incorrect fixture assumption in the pending case: with no active membership, `LeaveAsync` correctly skips the platform SDK Leave. That assertion was replaced with the actual lifecycle requirement, disposal before menu navigation. No active membership was fabricated. The production change was reverted, the corrected tests were run RED again, and the same minimal change was restored only after confirming both failures.
+
+Exact final covering RED command, run with the original production registration timing:
+
+```powershell
+$task6Unity = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UAOnlineLobbyUITests -testResults C:\Users\Inori\Unity\FYP\TestResults-Task6-Back-Final-RED.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Task6-Back-Final-RED.log' -WindowStyle Hidden -PassThru
+$task6Unity.WaitForExit()
+```
+
+RED: Unity exit **2**, **14 total / 12 passed / 2 failed / 0 skipped**. Both new tests failed for the expected missing registration:
+
+```text
+OwnerBackAfterInitializationFailureStillReturnsToMenu
+  Failed initialization must not leave Back without its owner action
+  Expected: 1
+  But was:  0
+OwnerBackWhileInitializationPendingCleansBeforeMenu
+  Back must invoke the real owner action while initialization is pending
+  Expected: 1
+  But was:  0
+```
+
+Exact focused GREEN command:
+
+```powershell
+$task6Unity = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UAOnlineLobbyUITests -testResults C:\Users\Inori\Unity\FYP\TestResults-Task6-Back-Final-GREEN.xml -logFile C:\Users\Inori\Unity\FYP\Logs\Task6-Back-Final-GREEN.log' -WindowStyle Hidden -PassThru
+$task6Unity.WaitForExit()
+```
+
+GREEN result: Unity exit **0**, **14 total / 14 passed / 0 failed / 0 skipped**. `TestResults-Task6-Back-Final-GREEN.xml` confirms both `OwnerBackWhileInitializationPendingCleansBeforeMenu` and `OwnerBackAfterInitializationFailureStillReturnsToMenu` passed.
+
+Self-review: registration is now available from Awake, including pending initialization, failed initialization, and time before Start; duplicate owners still return before registration. Back uses the existing owner's cleanup rather than loading the menu directly, and successful session/UI Bind remains in its original place. The focused suite includes all original lobby behavior plus both new owner timing cases. No full Networking rerun is required for this registration-only timing correction; the preceding complete result remains 866/866 for the original implementation. `git diff --cached --check` passed, and the resulting commit contains exactly the two existing authorized source/test files; the staging area is empty. This report and generated/original dirty files were not staged. No remaining concern from this finding.

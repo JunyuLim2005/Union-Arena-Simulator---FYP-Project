@@ -1,0 +1,339 @@
+# Review package: b91a9d8f..732953c5
+
+## Commits
+732953c5 feat: add full block animation
+
+## Files changed
+ .../Presentation/UACombatAnimationController.cs    |  81 ++++++++++++----
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 107 +++++++++++++++++++++
+ 2 files changed, 170 insertions(+), 18 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index f76adb7d..c5b80148 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -272,22 +272,28 @@ internal sealed class UACombatVisualProxy
+     internal RectTransform Rect { get; }
+ 
+     internal Image Image { get; }
+ 
+     internal CanvasGroup Group { get; }
+ }
+ 
+ public sealed class UACombatAnimationController : MonoBehaviour
+ {
+     private const float AttackDuration = 1.2f;
+-    private const float BlockMoveDuration = 0.18f;
+-    private const float BlockExitDuration = 0.24f;
++    private const float BlockChargeDuration = 0.7f;
++    private const float BlockInterceptDuration = 0.7f;
++    private const float BlockImpactDuration = 0.7f;
++    private const float BlockResultDuration = 0.6f;
++    private const float BlockReturnDuration = 0.3f;
++    private const float BlockTotalDuration = BlockChargeDuration +
++        BlockInterceptDuration + BlockImpactDuration + BlockResultDuration +
++        BlockReturnDuration;
+     private const float LifeFlipDuration = 0.6f;
+     private const float LifeMoveDuration = 1.2f;
+ 
+     private readonly Queue<UACombatPreparedSequence> queue = new();
+     private readonly HashSet<GameObject> liveProxies = new();
+     private readonly HashSet<GameObject> transients = new();
+     private RectTransform overlay;
+     private bool overlayUsesFallback;
+     private Coroutine runner;
+     private UACombatPreparedSequence current;
+@@ -334,20 +340,21 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                     proxies.Add(proxy);
+                 else if (visual != null)
+                 {
+                     Debug.LogWarning($"[UACombatAnimation] Could not create " +
+                         $"proxy for {cue.Type} key '{key}'.");
+                 }
+             }
+ 
+             if (proxies.Count > 0 ||
+                 cue.Type == UACombatAnimationCueType.Attack ||
++                cue.Type == UACombatAnimationCueType.Block ||
+                 cue.Type == UACombatAnimationCueType.LifeDamage)
+             {
+                 prepared.Add(new UACombatPreparedCue(cue, proxies));
+             }
+         }
+ 
+         EnsureOverlay();
+         return prepared.Count == 0
+             ? null
+             : new UACombatPreparedSequence(prepared);
+@@ -494,84 +501,122 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 strike, start, EaseOut(t));
+             proxy.Rect.localScale = Vector3.LerpUnclamped(
+                 scale * 1.04f, scale, t);
+             proxy.Image.color = Color.Lerp(Color.white, color, t);
+         });
+         proxy.Rect.gameObject.SetActive(false);
+     }
+ 
+     private IEnumerator PlayBlock(UACombatPreparedCue prepared)
+     {
++        var shieldColor = new Color(0.24f, 0.78f, 1f, 1f);
+         if (prepared.Proxies.Count < 2)
++        {
++            Vector2 fallbackPosition = Vector2.zero;
++            StartCoroutine(Flash(fallbackPosition, shieldColor));
++            StartCoroutine(Popup("BLOCK!", fallbackPosition, shieldColor,
++                BlockTotalDuration));
++            yield return Animate(BlockTotalDuration, _ => { });
+             yield break;
++        }
++
+         UACombatVisualProxy attacker = prepared.Proxies[0];
+         UACombatVisualProxy blocker = prepared.Proxies[1];
+         attacker.Rect.gameObject.SetActive(true);
+         blocker.Rect.gameObject.SetActive(true);
+         Vector2 attackerStart = attacker.Rect.anchoredPosition;
+         Vector2 blockerStart = blocker.Rect.anchoredPosition;
+         Vector3 attackerScale = attacker.Rect.localScale;
+         Vector3 blockerScale = blocker.Rect.localScale;
++        Color attackerColor = attacker.Image.color;
+         Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
++        Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
+         Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
+         Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
+ 
+-        yield return Animate(BlockMoveDuration, t =>
++        yield return Animate(BlockChargeDuration, t =>
++        {
++            float eased = EaseOut(t);
++            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                attackerStart, attackerReady, eased);
++            attacker.Rect.localScale = attackerScale *
++                (1f + Mathf.Sin(t * Mathf.PI) * 0.08f);
++            attacker.Image.color = Color.Lerp(attackerColor, Color.white,
++                Mathf.Sin(t * Mathf.PI) * 0.35f);
++        });
++
++        yield return Animate(BlockInterceptDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+-                attackerStart, attackerHit, eased);
++                attackerReady, attackerHit, eased);
+             blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 blockerStart, blockerHit, eased);
+-            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
+-            attacker.Rect.localScale = attackerScale * punch;
+-            blocker.Rect.localScale = blockerScale * punch;
++            blocker.Rect.localScale = blockerScale *
++                (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
+         });
+ 
+-        StartCoroutine(Flash(midpoint, Color.white));
+-        StartCoroutine(Popup("BLOCK!", midpoint,
+-            new Color(1f, 0.82f, 0.32f, 1f)));
+-        yield return Animate(0.11f, t =>
++        StartCoroutine(Flash(midpoint, shieldColor));
++        StartCoroutine(Popup("BLOCK!", midpoint, shieldColor,
++            BlockImpactDuration + BlockResultDuration));
++        yield return Animate(BlockImpactDuration, t =>
+         {
+-            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 7f;
++            float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
+             attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
+             blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
++            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
++            attacker.Rect.localScale = attackerScale * punch;
++            blocker.Rect.localScale = blockerScale * punch;
+         });
+ 
+         UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
+             proxy => string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
+                 StringComparison.Ordinal));
+         if (defeated != null)
+         {
+             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
+             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
+             Vector2 exit = defeatedStart + new Vector2(
+-                horizontal * 170f, 45f);
+-            yield return Animate(BlockExitDuration, t =>
++                horizontal * 220f, 70f);
++            yield return Animate(BlockResultDuration, t =>
+             {
+                 float eased = EaseOut(t);
+                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     defeatedStart, exit, eased);
+                 defeated.Rect.localRotation = Quaternion.Euler(
+-                    0f, 0f, horizontal * -22f * eased);
++                    0f, 0f, horizontal * -28f * eased);
+                 defeated.Group.alpha = 1f - t;
+             });
+         }
++        else
++        {
++            yield return Animate(BlockResultDuration, t =>
++            {
++                float recoil = Mathf.Sin(t * Mathf.PI) * 24f;
++                attacker.Rect.anchoredPosition = Vector2.MoveTowards(
++                    attackerHit, attackerStart, recoil);
++                blocker.Rect.anchoredPosition = Vector2.MoveTowards(
++                    blockerHit, blockerStart, recoil);
++            });
++        }
+ 
+-        yield return Animate(0.18f, t =>
++        Vector2 attackerReturn = attacker.Rect.anchoredPosition;
++        Vector2 blockerReturn = blocker.Rect.anchoredPosition;
++        yield return Animate(BlockReturnDuration, t =>
+         {
++            float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+-                attacker.Rect.anchoredPosition, attackerStart, EaseOut(t));
++                attackerReturn, attackerStart, eased);
+             if (defeated != blocker)
+             {
+                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+-                    blocker.Rect.anchoredPosition, blockerStart, EaseOut(t));
++                    blockerReturn, blockerStart, eased);
+             }
+             attacker.Rect.localScale = Vector3.LerpUnclamped(
+                 attacker.Rect.localScale, attackerScale, t);
+             blocker.Rect.localScale = Vector3.LerpUnclamped(
+                 blocker.Rect.localScale, blockerScale, t);
+         });
+         attacker.Rect.gameObject.SetActive(false);
+         blocker.Rect.gameObject.SetActive(false);
+     }
+ 
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 13e10363..9890c027 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -614,20 +614,127 @@ namespace FYP.UA.Networking.Tests
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(life);
+                 UnityEngine.Object.DestroyImmediate(attacker);
+                 UnityEngine.Object.DestroyImmediate(owner);
+                 UnityEngine.Object.DestroyImmediate(canvas);
+             }
+         }
+ 
++        [UnityTest]
++        public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
++        {
++            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++                typeof(Canvas));
++            GameObject owner = new GameObject("controller", typeof(RectTransform));
++            GameObject attacker = new GameObject("attacker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            GameObject blocker = new GameObject("blocker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                attacker.transform.SetParent(canvas.transform, false);
++                blocker.transform.SetParent(canvas.transform, false);
++                ((RectTransform)attacker.transform).anchoredPosition =
++                    new Vector2(-180f, -120f);
++                ((RectTransform)blocker.transform).anchoredPosition =
++                    new Vector2(180f, 120f);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                controller.Configure(0, null, null);
++                var visuals = new Dictionary<string, GameObject>
++                {
++                    ["instance:attacker"] = attacker,
++                    ["instance:blocker"] = blocker
++                };
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker", "instance:blocker" },
++                    "instance:blocker");
++                bool completed = false;
++                float startedAt = Time.realtimeSinceStartup;
++
++                controller.Enqueue(controller.Prepare(new[] { cue }, key =>
++                    visuals.TryGetValue(key, out GameObject visual) ? visual : null),
++                    () => completed = true);
++                yield return new WaitForSecondsRealtime(1f);
++
++                Assert.That(completed, Is.False,
++                    "Block resolution must remain deferred during the animation.");
++                float timeout = startedAt + 5f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
++                    yield return null;
++                float elapsed = Time.realtimeSinceStartup - startedAt;
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(completed, Is.True);
++                Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(blocker);
++                UnityEngine.Object.DestroyImmediate(attacker);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator MissingBlockVisualStillShowsThreeSecondFallback()
++        {
++            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++                typeof(Canvas));
++            GameObject owner = new GameObject("controller", typeof(RectTransform));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:missing-attacker", "instance:missing-blocker" });
++                bool completed = false;
++
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, _ => null);
++
++                Assert.That(prepared, Is.Not.Null,
++                    "Block cue must survive missing card visuals.");
++                float startedAt = Time.realtimeSinceStartup;
++                controller.Enqueue(prepared, () => completed = true);
++                yield return null;
++                TextMeshProUGUI label = canvas
++                    .GetComponentsInChildren<TextMeshProUGUI>(true)
++                    .FirstOrDefault(item => item.text == "BLOCK!");
++                Assert.That(label, Is.Not.Null,
++                    "Fallback block animation must be visibly labelled.");
++                Assert.That(completed, Is.False);
++
++                float timeout = startedAt + 5f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
++                    yield return null;
++                float elapsed = Time.realtimeSinceStartup - startedAt;
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(completed, Is.True);
++                Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator MissingAttackVisualStillShowsFallbackAnimation()
+         {
+             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                 typeof(Canvas));
+             GameObject owner = new GameObject("controller",
+                 typeof(RectTransform));
+             try
+             {
+                 owner.transform.SetParent(canvas.transform, false);

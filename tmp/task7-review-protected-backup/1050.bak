@@ -1,0 +1,108 @@
+## Task 1: Send the Accepted 093 Snapshot
+
+**Files:**
+- Test: `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`
+- Modify: `Assets/Script/Network/Transport/NetworkDtoMapper.cs:1048-1065`
+
+**Interfaces:**
+- Consumes: `MatchCommandProcessor.Process`, `PlayerSnapshotBuilder.Build`, `NetworkDtoMapper.SerializeSnapshot/TryDeserializeSnapshot`.
+- Produces: card-choice candidate DTOs may carry `Token == ""`; option candidates and nonempty card tokens retain validation.
+
+- [ ] **Step 1: Add a failing actual-card regression test.** In `NetworkDtoRoundTripTests`, construct a small `MatchState` in Main with one hand card whose definition id is `UA44BT/EVA-1-093C` and five deck cards: one Character named `零号機` and four ineligible cards. Give the actor three AP and use zero energy requirement on the test definition. Process `PlayFieldCommand("wire-093", CardZone.EnergyLine)`. Assert accepted, the field moved from Hand to EnergyLine, the owner's session displays five candidates with exactly one nonempty token, and the opponent has no private session. Serialize and deserialize the owner snapshot, asserting the same five candidates survive. Then submit `ChooseCardsCommand` with the eligible token, submit `OrderCardsCommand` with all remaining tokens, and assert `AdvancePhaseCommand` succeeds. Use unique action ids and the current `state.Revision` for every command.
+
+```csharp
+static CardDefinition Definition(string id, CardType type, string name) =>
+    new CardDefinition(id, type, 0, 1, EnergyRequirement.None,
+        EnergyRequirement.None, "-", "-", TriggerKind.None, string.Empty,
+        Array.Empty<Keyword>(), name);
+
+var state = new MatchState("wire-093", 93,
+    new PlayerMatchState(new PlayerId(0)),
+    new PlayerMatchState(new PlayerId(1))) { Phase = UAPhase.Main };
+state.Player(0).MaximumActionPoints = 3;
+state.Player(0).AvailableActionPoints = 3;
+state.Player(0).Hand.Add(new CardState("wire-093",
+    Definition("UA44BT/EVA-1-093C", CardType.Field, "作戦室"),
+    new PlayerId(0), CardZone.Hand));
+state.Player(0).Deck.Add(new CardState("eligible",
+    Definition("TEST/ELIGIBLE", CardType.Character, "零号機"),
+    new PlayerId(0), CardZone.Deck));
+for (int index = 0; index < 4; index++)
+    state.Player(0).Deck.Add(new CardState("other-" + index,
+        Definition("TEST/OTHER-" + index, CardType.Event, "Other"),
+        new PlayerId(0), CardZone.Deck));
+var processor = new MatchCommandProcessor();
+CommandResult Send(string id, MatchCommand command) => processor.Process(
+    state, new PlayerId(0), new MatchCommandEnvelope(state.MatchId, id,
+        state.Revision, command));
+Assert.That(Send("play", new PlayFieldCommand("wire-093",
+    CardZone.EnergyLine)).Accepted, Is.True);
+PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state, new PlayerId(0));
+Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
+Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
+    Is.EqualTo("wire-093"));
+Assert.That(owner.PendingEffectSession.Candidates, Has.Count.EqualTo(5));
+Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
+    !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
+Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+    NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
+        Array.Empty<MatchEvent>()), out PlayerSnapshot delivered, out _),
+    Is.True);
+Assert.That(delivered.PendingEffectSession.Candidates,
+    Has.Count.EqualTo(5));
+```
+
+- [ ] **Step 2: Run the filtered PlayMode test and capture the red result.** Run Unity batchmode from `D:\Unity\6000.3.9f1\Editor\Unity.exe` with `-projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.Eva093FieldPlaySnapshotRoundTripsAndResumes -testResults TestResults-Eva093-Red.xml -logFile Logs/Eva093-Red.log`. Expected: `SerializeSnapshot` throws `FormatException: Invalid effect candidate` because four display entries have empty tokens. If Unity reports a setup failure instead, fix only the test fixture and rerun until the wire failure is observed.
+
+- [ ] **Step 3: Make the wire validation minimal.** In `ValidateEffectSessionDto`, accept an empty (not null) token for `Cards` and `OrderCards`; keep `Required(candidate.Token)` for `Option`. Reject duplicate nonempty tokens with a `HashSet<string>(StringComparer.Ordinal)`. Preserve the existing definition/display validation and maximum string length.
+
+```csharp
+var selectableTokens = new HashSet<string>(StringComparer.Ordinal);
+foreach (EffectSessionCandidateDto candidate in dto.Candidates)
+{
+    if (candidate == null || candidate.Token == null ||
+        candidate.Token.Length > MaximumStringLength ||
+        candidate.Token.Length > 0 && !Required(candidate.Token) ||
+        dto.ChoiceKind == (int)EffectChoiceKind.Option &&
+            candidate.Token.Length == 0 ||
+        !string.IsNullOrEmpty(candidate.Token) &&
+            !selectableTokens.Add(candidate.Token) ||
+        !Optional(candidate.DefinitionId) ||
+        !Optional(candidate.DisplayText))
+        throw new FormatException("Invalid effect candidate.");
+}
+```
+
+- [ ] **Step 4: Verify the same test turns green and add strictness checks.** Complete the test with the commands below. Add a separate malformed-snapshot test using `RichSnapshot()` as an otherwise valid payload; parse its JSON with `Newtonsoft.Json.Linq.JObject`, duplicate a nonempty candidate token, and assert deserialization rejects it. Parse another fresh payload, change `choiceKind` to `Option`, set one token to `""`, and assert rejection. Rerun the filtered test, then `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` with zero failures expected.
+
+```csharp
+EffectSessionState add = state.PendingEffectSession;
+Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
+    new[] { add.TokenFor("eligible") })).Accepted, Is.True);
+EffectSessionState order = state.PendingEffectSession;
+Assert.That(Send("order", new OrderCardsCommand(order.Id,
+    order.CandidateTokens)).Accepted, Is.True);
+Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted, Is.True);
+
+byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
+    new PlayerId(0), Array.Empty<MatchEvent>());
+JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
+JArray duplicateCandidates = (JArray)duplicate["snapshot"]
+    ["pendingEffectSession"]["candidates"];
+duplicateCandidates[1]["token"] =
+    duplicateCandidates[0]["token"].Value<string>();
+Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+    Encoding.UTF8.GetBytes(duplicate.ToString(Newtonsoft.Json.Formatting.None)),
+    out _, out _), Is.False);
+JObject emptyOption = JObject.Parse(Encoding.UTF8.GetString(valid));
+JToken effect = emptyOption["snapshot"]["pendingEffectSession"];
+effect["choiceKind"] = (int)EffectChoiceKind.Option;
+effect["candidates"][1]["token"] = "";
+Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+    Encoding.UTF8.GetBytes(emptyOption.ToString(Newtonsoft.Json.Formatting.None)),
+    out _, out _), Is.False);
+```
+
+Add `using Newtonsoft.Json.Linq;` for `JObject` and `JArray`.
+
+- [ ] **Step 5: Commit Task 1.** Stage only the mapper and its test, then commit `fix: transmit display-only EVA-093 candidates`.

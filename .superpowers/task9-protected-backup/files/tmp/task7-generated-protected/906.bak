@@ -1,0 +1,153 @@
+# Review package: 6aa99e52..01204d1f
+
+## Commits
+01204d1f test: enforce English runtime UI copy
+
+## Files changed
+ Assets/Tests/EditMode/UAEnglishUiAuditTests.cs | 43 ++++++++++----------------
+ 1 file changed, 17 insertions(+), 26 deletions(-)
+
+## Diff
+diff --git a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+index b13c20a5..5bf8e8d2 100644
+--- a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
++++ b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+@@ -14,78 +14,67 @@ using UnityEngine.UI;
+ namespace FYP.UA.Tests.EditMode
+ {
+     public sealed class UAEnglishUiAuditTests
+     {
+         private const string BattleEffectBodyPath =
+             "Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText";
+         private const string DeckEffectBodyPath =
+             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
+ 
+         [Test]
+-        public void AllRuntimeSceneUiCopyIsEnglishExceptBigImageEffectBodyAndOnlineLobby()
++        public void AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies()
+         {
+             foreach (string path in CardContentBuildSceneOrder.Paths)
+             {
+                 Scene scene = EditorSceneManager.OpenScene(path,
+                     OpenSceneMode.Single);
+-                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+-                    continue;
+                 foreach (UiString uiString in UiStrings(scene))
+                     Assert.That(uiString.Value, Does.Not.Match(
+                         "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
+                         path + ": " + uiString.Path + ": " + uiString.Value);
+             }
+         }
+ 
+         [Test]
+         public void EveryActualSceneOwnedUiStringUsesSentenceCase()
+         {
+             var violations = new List<string>();
+             foreach (string path in CardContentBuildSceneOrder.Paths)
+             {
+-                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+-                    continue;
+                 Scene scene = EditorSceneManager.OpenScene(path,
+                     OpenSceneMode.Single);
+                 foreach (UiString uiString in UiStrings(scene))
+                     if (!SceneCopyIsSentenceCase(uiString.Value))
+                         violations.Add(path + ": " + uiString.Path + ": " +
+                             uiString.Value);
+             }
+             Assert.That(violations, Is.Empty, string.Join("\n", violations));
+         }
+ 
+         [Test]
+-        public void OnlineLobbyPrimaryFontHasChineseFallback()
+-        {
+-            TMP_FontAsset primary = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
+-            TMP_FontAsset fallback = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
+-            Assert.That(primary.fallbackFontAssetTable, Does.Contain(fallback));
+-            Assert.That(fallback.atlasPopulationMode, Is.EqualTo(AtlasPopulationMode.Dynamic));
+-            Assert.That(fallback.sourceFontFile, Is.Not.Null);
+-            foreach (char character in "刷新房间人数状态区域准备离开".Distinct())
+-                Assert.That(fallback.sourceFontFile.HasCharacter(character), Is.True, "Missing glyph: " + character);
+-        }
+-
+-        [Test]
+-        public void OnlineLobbyHasChineseCopyAndOnlyThatSceneIsExempt()
++        public void OnlineLobbyUsesRequiredEnglishCopy()
+         {
+             const string onlinePath = "Assets/Scenes/UA/UA Online Lobby.unity";
+-            Assert.That(CardContentBuildSceneOrder.Paths, Does.Contain(onlinePath));
+             Scene scene = EditorSceneManager.OpenScene(onlinePath, OpenSceneMode.Single);
+             string[] copy = UiStrings(scene).Select(item => item.Value).ToArray();
+-            foreach (string label in new[] { "线上大厅", "玩家名称", "房间名称", "建立房间", "刷新", "返回", "准备", "离开房间", "暂无房间" })
+-                Assert.That(copy, Does.Contain(label));
+-            foreach (string value in copy.Where(value => !string.IsNullOrWhiteSpace(value)))
+-                Assert.That(value, Does.Match("[\\p{IsCJKUnifiedIdeographs}]|^0/2$"));
++            foreach (string label in new[]
++            {
++                "Online lobby", "Player name", "Room name", "Create room",
++                "Public rooms", "Refresh", "Back", "Ready", "Leave room",
++                "No rooms available", "Creating room"
++            })
++                Assert.That(copy, Does.Contain(label), label);
++            foreach (string value in copy.Where(value =>
++                         !string.IsNullOrWhiteSpace(value)))
++                Assert.That(value, Does.Not.Match(
++                    "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
++                    value);
+         }
+ 
+         [Test]
+         public void ProductionSelectionCopyNeverUsesConfirmSelection()
+         {
+             string projectRoot = Directory.GetParent(Application.dataPath)
+                 .FullName;
+             foreach (string path in new[]
+             {
+                 "Assets/Script/Battle/UA/UAActionExecutor.cs",
+@@ -200,20 +189,21 @@ namespace FYP.UA.Tests.EditMode
+             Assert.That(HasOrdinarySecondCapital(label),
+                 Is.EqualTo(hasOrdinarySecondCapital), label);
+         }
+ 
+         [TestCase("Union Arena")]
+         [TestCase("IP draw")]
+         [TestCase("LAN TCG simulator")]
+         [TestCase("Opponent AP")]
+         [TestCase("Opponent BP")]
+         [TestCase("UA room code")]
++        [TestCase("Setting up the online session and Relay connection.")]
+         public void SentenceCaseAuditPreservesProperNounsAndAcronyms(string label)
+         {
+             Assert.That(SceneCopyIsSentenceCase(label), Is.True, label);
+         }
+ 
+         private static IEnumerable<UiString> UiStrings(Scene scene)
+         {
+             foreach (Transform transform in scene.GetRootGameObjects()
+                          .SelectMany(root => root.GetComponentsInChildren<
+                              Transform>(true)))
+@@ -270,21 +260,22 @@ namespace FYP.UA.Tests.EditMode
+                     continue;
+ 
+                 if (!char.IsUpper(words[0].Value[0]) ||
+                     IsOrdinaryAllCaps(words[0].Value))
+                     return false;
+ 
+                 for (int i = 1; i < words.Count; i++)
+                 {
+                     string word = words[i].Value;
+                     string previous = words[i - 1].Value;
+-                    bool properNoun = previous == "Union" && word == "Arena";
++                    bool properNoun = previous == "Union" && word == "Arena" ||
++                        word == "Relay";
+                     if (properNoun || IsAllowedAcronym(word))
+                         continue;
+ 
+                     if (IsOrdinaryAllCaps(word) ||
+                         char.IsUpper(word[0]) && word.Skip(1).Any(char.IsLower))
+                         return false;
+                 }
+             }
+ 
+             return true;

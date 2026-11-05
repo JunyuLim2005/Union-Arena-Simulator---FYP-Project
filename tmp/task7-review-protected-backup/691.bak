@@ -1,0 +1,132 @@
+### Task 5：实现 Presenter 只读输入路由与生命周期清理
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Modify: `Assets/Script/Network/Presentation/UAInputCommandAdapter.cs`
+- Modify: `Assets/Script/Network/Presentation/UAFieldCardActionMenu.cs`
+- Modify: `Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs`
+- Modify: `Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+**Interfaces:**
+- Consumes: `UACollapsiblePanel.GlobalCollapseStateChanged`、`GlobalExpandRequested`、`GlobalOperationBegan`、`IUAReadOnlyCardInspector`。
+- Produces: `internal bool IsReadOnlyInspectionMode { get; }`，只供测试和 Presenter 路由判断。
+
+- [ ] **Step 1：写命令安全与查看路由的失败测试。**
+
+覆盖以下矩阵：
+
+1. 收缩阻挡 Panel 后点击本可阻挡的角色，不发送 `DeclareBlockCommand`，但 `CardClicked` 到达 Presenter 并打开详情／叠放查看。
+2. 收缩效果 Panel 后点击本可攻击／发动 Main 的卡，不发送 `DeclareAttackCommand` 或 `ActivateMainCommand`；Action Menu 仅显示 `View details` 与有叠放时的 `Inspect under cards`。
+3. 收缩时拖放手牌、移动角色、结束阶段都不发送命令。
+4. 玩家墓地中 `CanActivate == true` 的卡，在收缩时打开 `UAReadOnlyCardInspector`，不显示发动按钮且不发送 `ActivateMainCommand`。
+5. 移除区和对手墓地只传递快照已公开的 definition ID。
+6. 查看层打开时状态条仍可见；按 `Expand` 先关闭查看层再展开 Panel。
+7. 新 operation、Recovery、重连快照、新 Match ID、`OnDisable` 都关闭 Inspector、Action Menu 和旧状态条。
+
+关键命令断言使用真实 Adapter sink：
+
+```csharp
+var commands = new List<MatchCommand>();
+adapter.Configure(commands.Add, 0);
+adapter.ApplySnapshot(snapshot);
+CollapseActivePanel();
+adapter.ReportCardClick("instance:blocker-1");
+adapter.ReportDropIntent("instance:hand-1", CardZone.FrontLine);
+Assert.That(commands, Is.Empty);
+Assert.That(readOnlyInspector.IsOpen, Is.True);
+```
+
+- [ ] **Step 2：运行测试并确认现有提前 return 与操作菜单行为导致失败。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL；阻挡选择中的 `ReportCardClick` 当前吞掉只读点击，Zone Panel 当前会复用主 Modal 并可能显示发动入口。
+
+- [ ] **Step 3：让 Adapter 在命令被禁用时继续发只读点击通知。**
+
+只修改 `ReportCardClick`，不修改 `Emit`、不新增命令旁路：
+
+```csharp
+if (instanceId != null && currentSnapshot != null &&
+    localCards.TryGetValue(instanceId, out CardSnapshot card) &&
+    currentSnapshot.AttackStep == AttackStep.SelectingBlocker)
+{
+    if (CanSelectBlocker(card))
+        RequestBlock(instanceId);
+    else
+        CardClicked?.Invoke(presentationKey);
+    return;
+}
+CardClicked?.Invoke(presentationKey);
+```
+
+收缩进入时 Presenter 调用 `inputAdapter.SetInputEnabled(false)`；展开时调用现有 `RefreshPresentation()` 根据权威快照恢复，不直接强制开启。这样拖放和所有 Request 方法继续由现有 `Emit` 安全拒绝。
+
+- [ ] **Step 4：扩展场上操作菜单为明确的只读入口。**
+
+`UAFieldCardActionMenu.Show` 改成明确参数：
+
+```csharp
+public void Show(RectTransform target, bool canViewDetails,
+    bool canInspectUnderCards, bool canActivate, bool canAttack,
+    Action viewDetails, Action inspectUnderCards,
+    Action activate, Action attack)
+```
+
+增加 `View Details` 按钮。正常模式沿用既有 Activate/Attack；只读模式固定 `canActivate = canAttack = false`，详情调用 `readOnlyInspector.ShowDetail(card.DefinitionId)`，叠放调用 `OpenUnderCards`。若 Inspector 缺失，只允许 `cardDetailPresenter.ShowDetail`，仍不开放命令。
+
+- [ ] **Step 5：在 Presenter 管理全局收缩状态。**
+
+增加序列化 provider 和状态：
+
+```csharp
+[SerializeField] private MonoBehaviour readOnlyInspectorProvider;
+private IUAReadOnlyCardInspector readOnlyInspector;
+private UACollapsiblePanel collapsedPanel;
+internal bool IsReadOnlyInspectionMode => collapsedPanel != null &&
+    collapsedPanel.IsOpen && collapsedPanel.IsCollapsed;
+```
+
+`OnEnable` 订阅三个静态事件，`OnDisable/OnDestroy` 成对退订。事件处理器先验证 Panel 属于同一个 Canvas：
+
+```csharp
+private bool Owns(UACollapsiblePanel panel) => panel != null &&
+    panel.GetComponentInParent<Canvas>() == GetComponentInParent<Canvas>();
+```
+
+- 收缩：记录 Panel，隐藏普通 Action Menu，禁用 Adapter 命令，刷新卡牌交互。
+- 展开请求：先 `readOnlyInspector.Close()`，再允许 Panel 展开。
+- 展开完成：清空 `collapsedPanel` 并 `RefreshPresentation()`；恢复值仍受 Recovery、动画等待和权威快照限制。
+- 新 operation：关闭 Inspector；若旧收缩 Panel 与新 Panel 不同，对旧 Panel 调用 `ResetForLifecycle()`，保证 Presenter 仍维持现有串行 Panel 模型。
+- 新 operation 事件、`BeginRecovery`、`ResetForNewMatch`、`OnDisable`：统一调用 `ClearReadOnlyInspection()`，关闭 Inspector 和菜单并清状态。
+
+- [ ] **Step 6：区域按钮按模式路由。**
+
+`UAAuthoritativeZonePanelUI` 增加：
+
+```csharp
+[SerializeField] private MonoBehaviour readOnlyInspectorProvider;
+[SerializeField] private UABattlePresenter battlePresenter;
+```
+
+当 `battlePresenter.IsReadOnlyInspectionMode`：
+
+- Graveyard 调用 `OpenDefinitions`，输入只取 `current.GraveyardCards.Select(card => card.DefinitionId)`。
+- Removed 调用 `OpenDefinitions`，输入只取 `RemovedDefinitionIds`。
+- 不读取 `InstanceId`，不检查 `CanActivate`，不调用 `RequestActivateMain`。
+
+正常模式保持现有墓地发动逻辑；常驻数量、Outline 和 HUD 不改。
+
+- [ ] **Step 7：运行测试、核对不改变动画顺序并提交。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Script/Network/Presentation/UAInputCommandAdapter.cs' 'Assets/Script/Network/Presentation/UAFieldCardActionMenu.cs' 'Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git add -- 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Script/Network/Presentation/UAInputCommandAdapter.cs' 'Assets/Script/Network/Presentation/UAFieldCardActionMenu.cs' 'Assets/Script/Battle/UA/UAAuthoritativeZonePanelUI.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m 'feat: route collapsed panels to read-only inspection'
+```
+
+Expected: 命令 sink 在只读矩阵中始终为空；完整 Networking PlayMode 程序集 PASS。

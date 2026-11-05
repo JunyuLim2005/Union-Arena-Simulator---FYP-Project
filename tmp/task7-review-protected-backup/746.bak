@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.3187547">
+  <test-suite type="TestSuite" id="1588" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="527" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.318755" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1580" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="489" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.300447" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20468" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1581" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="489" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.293915" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1582" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="489" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.283266" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1583" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="489" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.261965" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1584" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="489" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.246485" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1114" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="170" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:36Z" duration="4.218449" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1161" name="DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip" methodname="DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1009856930" result="Passed" start-time="2026-10-05 15:49:32Z" end-time="2026-10-05 15:49:33Z" duration="1.109726" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+]]></output>
+                </test-case>
+                <test-case id="1162" name="DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations" methodname="DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1590845950" result="Passed" start-time="2026-10-05 15:49:33Z" end-time="2026-10-05 15:49:36Z" duration="3.037645" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

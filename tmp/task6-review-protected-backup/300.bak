@@ -1,0 +1,361 @@
+# Review package: 15330506fe77e8f188669fe6a9fa93155b6ace20..HEAD
+
+## Commits
+165fbd4a feat: transport selected match phase
+
+## Files changed
+ .../Network/Presentation/UAInputCommandAdapter.cs  |  5 +++
+ .../Script/Network/Transport/NetworkDtoMapper.cs   | 10 +++++
+ Assets/Script/Network/Transport/NetworkDtos.cs     |  7 +++-
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  | 44 ++++++++++++++++++++++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 18 +++++++++
+ 5 files changed, 83 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs b/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
+index 2073bddf..6e1d559c 100644
+--- a/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
++++ b/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
+@@ -30,20 +30,22 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
+     [NonSerialized] private IUALocalCardTypeResolver localCardTypeResolver;
+ 
+     public static bool IsAuthoritativeScene { get; private set; }
+ 
+     public bool AuthoritativeMode => authoritativeMode;
+ 
+     public bool InputEnabled => inputEnabled;
+ 
+     public bool AttackIntentPending => attackIntentPending;
+ 
++    public PlayerSnapshot CurrentSnapshot => currentSnapshot;
++
+     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
+ 
+     public string LastRejectionReason { get; private set; } = string.Empty;
+ 
+     public event Action<string> CardClicked;
+     public event Action<string> CardDragStarted;
+     public event Action<string> CardDragged;
+     public event Action<string> CardDragEnded;
+     public event Action<string> IntentRejected;
+     public event Action AttackIntentStateChanged;
+@@ -144,20 +146,23 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
+ 
+     public void RequestMove(string instanceId, CardZone targetZone,
+         IEnumerable<string> replacementInstanceIds = null,
+         int targetSlot = -1) =>
+         Emit(new MoveCardsCommand(
+             new[] { new MoveSelection(instanceId, targetZone, targetSlot) },
+             replacementInstanceIds));
+ 
+     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
+ 
++    public void RequestSelectPhase(UAPhase targetPhase) =>
++        Emit(new SelectPhaseCommand(targetPhase));
++
+     public void RequestAttack(string instanceId) =>
+         Emit(new DeclareAttackCommand(instanceId));
+ 
+     public void RequestActivateMain(string instanceId) =>
+         Emit(new ActivateMainCommand(instanceId));
+ 
+     public void RequestBeginBlockSelection() =>
+         EmitAttackIntent(new BeginBlockSelectionCommand(),
+             AttackStep.AwaitingBlockDecision);
+ 
+diff --git a/Assets/Script/Network/Transport/NetworkDtoMapper.cs b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+index b62510b1..88e72714 100644
+--- a/Assets/Script/Network/Transport/NetworkDtoMapper.cs
++++ b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+@@ -139,20 +139,24 @@ namespace FYP.UA.Networking
+         private static MatchCommandWireDto ToCommandDto(
+             MatchCommandEnvelope envelope)
+         {
+             var payload = new MatchCommandPayloadDto();
+             MatchCommandWireType type;
+             switch (envelope.Command)
+             {
+                 case AdvancePhaseCommand _:
+                     type = MatchCommandWireType.AdvancePhase;
+                     break;
++                case SelectPhaseCommand command:
++                    type = MatchCommandWireType.SelectPhase;
++                    payload.TargetPhase = (int)command.TargetPhase;
++                    break;
+                 case DecideMulliganCommand command:
+                     type = MatchCommandWireType.DecideMulligan;
+                     payload.BoolValue = command.Redraw;
+                     break;
+                 case DecideExtraDrawCommand command:
+                     type = MatchCommandWireType.DecideExtraDraw;
+                     payload.BoolValue = command.Draw;
+                     break;
+                 case ResolveHandLimitCommand command:
+                     type = MatchCommandWireType.ResolveHandLimit;
+@@ -271,20 +275,22 @@ namespace FYP.UA.Networking
+         private static MatchCommand ToCommand(
+             MatchCommandWireType type,
+             MatchCommandPayloadDto payload)
+         {
+             if (!TryValidateCommandPayload(type, payload))
+                 throw new FormatException("Invalid command payload.");
+             switch (type)
+             {
+                 case MatchCommandWireType.AdvancePhase:
+                     return new AdvancePhaseCommand();
++                case MatchCommandWireType.SelectPhase:
++                    return new SelectPhaseCommand((UAPhase)payload.TargetPhase.Value);
+                 case MatchCommandWireType.DecideMulligan:
+                     return new DecideMulliganCommand(payload.BoolValue.Value);
+                 case MatchCommandWireType.DecideExtraDraw:
+                     return new DecideExtraDrawCommand(payload.BoolValue.Value);
+                 case MatchCommandWireType.ResolveHandLimit:
+                     return new ResolveHandLimitCommand(payload.EffectSessionId,
+                         payload.Tokens);
+                 case MatchCommandWireType.PlayCharacter:
+                     return new PlayCharacterCommand(payload.HandInstanceId,
+                         (CardZone)payload.TargetZone.Value,
+@@ -361,20 +367,24 @@ namespace FYP.UA.Networking
+             MatchCommandPayloadDto payload)
+         {
+             if (payload == null)
+                 return false;
+             switch (type)
+             {
+                 case MatchCommandWireType.AdvancePhase:
+                 case MatchCommandWireType.PassBlock:
+                 case MatchCommandWireType.BeginBlockSelection:
+                     return true;
++                case MatchCommandWireType.SelectPhase:
++                    return ValidEnum<UAPhase>(payload.TargetPhase) &&
++                        payload.TargetPhase.Value != (int)UAPhase.Start &&
++                        payload.TargetPhase.Value != (int)UAPhase.Draw;
+                 case MatchCommandWireType.DecideMulligan:
+                 case MatchCommandWireType.DecideExtraDraw:
+                     return payload.BoolValue.HasValue;
+                 case MatchCommandWireType.ResolveHandLimit:
+                 case MatchCommandWireType.SelectLifeCards:
+                 case MatchCommandWireType.OrderLifeTriggers:
+                 case MatchCommandWireType.ChooseCards:
+                 case MatchCommandWireType.OrderCards:
+                     return Required(payload.EffectSessionId) &&
+                         ValidStrings(payload.Tokens, true);
+diff --git a/Assets/Script/Network/Transport/NetworkDtos.cs b/Assets/Script/Network/Transport/NetworkDtos.cs
+index 931841eb..29f80c9e 100644
+--- a/Assets/Script/Network/Transport/NetworkDtos.cs
++++ b/Assets/Script/Network/Transport/NetworkDtos.cs
+@@ -19,21 +19,22 @@ namespace FYP.UA.Networking
+         PassBlock = 12,
+         SelectLifeCards = 13,
+         OrderLifeTriggers = 14,
+         ResolveTriggerTarget = 15,
+         ResolveRaidTrigger = 16,
+         ActivateMain = 17,
+         ChooseOption = 18,
+         ChooseCards = 19,
+         OrderCards = 20,
+         CancelOptionalChoice = 21,
+-        BeginBlockSelection = 22
++        BeginBlockSelection = 22,
++        SelectPhase = 23
+     }
+ 
+     [JsonObject(MemberSerialization.OptIn)]
+     internal sealed class MatchCommandWireDto
+     {
+         [JsonProperty("version", Order = 0, Required = Required.Always)]
+         public int Version;
+ 
+         [JsonProperty("matchId", Order = 1, Required = Required.Always)]
+         public string MatchId;
+@@ -111,20 +112,24 @@ namespace FYP.UA.Networking
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string CandidateToken;
+ 
+         [JsonProperty("sourceInstanceId", Order = 14,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string SourceInstanceId;
+ 
+         [JsonProperty("optionToken", Order = 15,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string OptionToken;
++
++        [JsonProperty("targetPhase", Order = 16,
++            NullValueHandling = NullValueHandling.Ignore)]
++        public int? TargetPhase;
+     }
+ 
+     [JsonObject(MemberSerialization.OptIn)]
+     internal sealed class MoveSelectionDto
+     {
+         [JsonProperty("topInstanceId", Order = 0, Required = Required.Always)]
+         public string TopInstanceId;
+ 
+         [JsonProperty("targetZone", Order = 1, Required = Required.Always)]
+         public int TargetZone;
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index f8c60e7d..0991f1a4 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -70,20 +70,61 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public void BeginBlockSelectionUsesAppendOnlyWireValueAndRoundTrips()
+         {
+             Assert.That((int)MatchCommandWireType.CancelOptionalChoice,
+                 Is.EqualTo(21));
+             Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+                 Is.EqualTo(22));
+             AssertCommandRoundTrip(new BeginBlockSelectionCommand());
+         }
+ 
++        [Test]
++        public void SelectPhaseUsesAppendOnlyWireValueAndPreservesTarget()
++        {
++            Assert.That((int)MatchCommandWireType.BeginBlockSelection,
++                Is.EqualTo(22));
++            Assert.That((int)MatchCommandWireType.SelectPhase,
++                Is.EqualTo(23));
++
++            var original = new MatchCommandEnvelope(
++                "match", "select-main", 7,
++                new SelectPhaseCommand(UAPhase.Main));
++
++            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
++                NetworkDtoMapper.SerializeCommand(original),
++                out MatchCommandEnvelope decoded), Is.True);
++            Assert.That(((SelectPhaseCommand)decoded.Command).TargetPhase,
++                Is.EqualTo(UAPhase.Main));
++        }
++
++        [TestCase(null)]
++        [TestCase((int)UAPhase.Start)]
++        [TestCase((int)UAPhase.Draw)]
++        [TestCase(999)]
++        public void SelectPhaseRejectsMissingOrInvalidWireTarget(int? target)
++        {
++            var dto = new JObject
++            {
++                ["version"] = 1,
++                ["matchId"] = "match",
++                ["actionId"] = "invalid-phase",
++                ["expectedRevision"] = 7,
++                ["commandType"] = (int)MatchCommandWireType.SelectPhase,
++                ["payload"] = target.HasValue
++                    ? new JObject { ["targetPhase"] = target.Value }
++                    : new JObject()
++            };
++
++            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
++                Encoding.UTF8.GetBytes(dto.ToString()), out _), Is.False);
++        }
++
+         [Test]
+         public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
+         {
+             const string cardId = "UA44BT/EVA-1-080SR★";
+             var original = new MatchCommandEnvelope("match", "action", 4,
+                 new PlayEventCommand(cardId, 2));
+ 
+             Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                 NetworkDtoMapper.SerializeCommand(original),
+                 out MatchCommandEnvelope decoded), Is.True);
+@@ -1286,20 +1327,21 @@ namespace FYP.UA.Networking.Tests
+                 Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                     UAReconnectMessageCodec.Serialize(message),
+                     out UAReconnectMessage restored), Is.True);
+                 return restored;
+             }
+         }
+ 
+         private static IEnumerable SupportedCommands()
+         {
+             yield return new TestCaseData(new AdvancePhaseCommand());
++            yield return new TestCaseData(new SelectPhaseCommand(UAPhase.Attack));
+             yield return new TestCaseData(new DecideMulliganCommand(true));
+             yield return new TestCaseData(new DecideExtraDrawCommand(false));
+             yield return new TestCaseData(new ResolveHandLimitCommand(
+                 "session", new[] { "a", "b" }));
+             yield return new TestCaseData(new PlayCharacterCommand(
+                 "hand", CardZone.FrontLine, "replace", 2));
+             yield return new TestCaseData(new PlayFieldCommand(
+                 "hand", CardZone.EnergyLine, "replace", 1));
+             yield return new TestCaseData(new PlayEventCommand("hand", 3));
+             yield return new TestCaseData(new RaidCommand(
+@@ -1345,20 +1387,22 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         private static IReadOnlyList<string> CommandFields(MatchCommand command)
+         {
+             switch (command)
+             {
+                 case AdvancePhaseCommand _:
+                 case PassBlockCommand _:
+                 case BeginBlockSelectionCommand _:
+                     return Array.Empty<string>();
++                case SelectPhaseCommand item:
++                    return new[] { "targetPhase:" + item.TargetPhase };
+                 case DecideMulliganCommand item:
+                     return new[] { "redraw:" + item.Redraw };
+                 case DecideExtraDrawCommand item:
+                     return new[] { "draw:" + item.Draw };
+                 case ResolveHandLimitCommand item:
+                     return SessionTokens(item.EffectSessionId,
+                         item.CandidateTokens);
+                 case PlayCharacterCommand item:
+                     return PlayFields(item);
+                 case PlayFieldCommand item:
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index b49ad5be..24c20696 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -6089,32 +6089,50 @@ namespace FYP.UA.Networking.Tests
+             Transform hidden = FindPresented(fixture.OpponentHand,
+                 "identity-token");
+             Assert.That(hidden.Find("Back").gameObject.activeSelf, Is.True);
+             Assert.That(hidden.Find("Front").gameObject.activeSelf, Is.False);
+             Assert.That(GetDictionaryCount(fixture.Presenter, "identityCache"),
+                 Is.Zero);
+             Assert.That(GetDictionaryCount(fixture.Presenter, "artCache"),
+                 Is.Zero);
+         }
+ 
++        [Test]
++        public void InputAdapterSendsOneSelectPhaseCommandWithTarget()
++        {
++            UAInputCommandAdapter adapter = Track(
++                new GameObject("select-phase-adapter"))
++                .AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++
++            adapter.RequestSelectPhase(UAPhase.Attack);
++
++            Assert.That(commands, Has.Count.EqualTo(1));
++            Assert.That(commands[0], Is.TypeOf<SelectPhaseCommand>());
++            Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase,
++                Is.EqualTo(UAPhase.Attack));
++        }
++
+         [Test]
+         public void InputAdapterEmitsIntentWithoutMutatingCanonicalState()
+         {
+             GameObject owner = Track(new GameObject("adapter"));
+             UAInputCommandAdapter adapter =
+                 owner.AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+             adapter.Configure(commands.Add, configuredLocalSeat: 1);
+             PlayerSnapshot canonical = Snapshot(8,
+                 Player(0, 3, 2), Player(1, 4, 3));
+             string before = SnapshotFingerprint(canonical);
+             adapter.ApplySnapshot(canonical);
++            Assert.That(adapter.CurrentSnapshot, Is.SameAs(canonical));
+ 
+             adapter.RequestInitialization();
+             adapter.RequestExtraDraw(true);
+             adapter.RequestPlayCharacter("hand-1", CardZone.FrontLine);
+             adapter.RequestRaid("raid-1", "target-1");
+             adapter.RequestMove("move-1", CardZone.EnergyLine);
+             adapter.RequestAdvancePhase();
+             adapter.RequestAttack("attacker-1");
+             adapter.RequestBeginBlockSelection();
+             adapter.RequestBlock("blocker-1");

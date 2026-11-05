@@ -1,0 +1,90 @@
+# Animation Task 2 Report
+
+## RED
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+The first sandboxed launch timed out while Unity initialized its license. Retried with host access; Unity compiled the project and failed on the intended missing API:
+
+```text
+Assets\Tests\PlayMode\UACombatAnimationTests.cs(576,28): error CS1501: No overload for method 'Enqueue' takes 2 arguments
+Assets\Tests\PlayMode\UACombatAnimationTests.cs(611,28): error CS1501: No overload for method 'Enqueue' takes 2 arguments
+Scripts have compiler errors.
+```
+
+This is a valid RED: the new completion and cancellation tests cannot compile until the callback overload exists. Log: `Logs/UnityTests-PlayMode-20260930T100033050Z.log`.
+
+## GREEN
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: `Unity PlayMode tests passed: 440`. The added tests verify completion timing, cancellation dropping the callback, no trigger panel during the animation after a newer revision, and that completion presents the newer session ID. Log: `Logs/UnityTests-PlayMode-20260930T100402425Z.log`.
+
+## Implementation
+
+- Added prepared-sequence cue lookup and a one-shot completion callback. Empty sequences complete immediately; inactive or cancelled sequences drop their callback.
+- Deferred the Life Trigger panel while a matching attack/life-damage animation plays. The completion handler reads `latestAcceptedSnapshot`, and checks recovery state, current match ID, and whether the life trigger is still pending.
+- Recovery, disable, and match reset paths call `CancelAll`, which destroys queued/current sequences without invoking callbacks.
+- No MatchCore, command, snapshot, transport DTO, or battle-logic files changed.
+
+## Changed files
+
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+This report is the requested additional artifact. Unity-generated `TestResults-*.xml` files were restored and are not included in the commit.
+
+## Self-check and concerns
+
+- `git diff --check` found no whitespace issues in the implementation/test changes.
+- MatchCore EditMode command was run:
+
+  ```powershell
+  & '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+  ```
+
+  Result: 469 passed, 2 failed. Both failures are in `UAEnglishUiAuditTests` for existing scene copy in `Assets/Scenes/UA/UA Battle Zone.unity` (`Your Energy:` trailing copy and missing `Opponent AP 0/0`). No scene file was changed for this task.
+- Recovery, disable, and new-match callback invalidation are verified by tracing their existing `CancelAll` calls plus the controller cancellation test; no separate end-to-end UI test was added for each lifecycle path.
+
+## Recovery Follow-up
+
+Added `UACombatAnimationTests.DirectRecoverySnapshotCancelsDeferredTriggerCallback`, which invokes `UABattlePresenter.ApplyRecoverySnapshot` directly while a Life Trigger animation is active. It asserts immediate animation cancellation, immediate presentation of the recovered session, then waits one second and confirms the panel has not reopened.
+
+### RED
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: 440 passed, 1 failed. The new test failed at the intended assertion: `Direct recovery must cancel the running combat sequence. Expected: False But was: True`. Log: `Logs/UnityTests-PlayMode-20260930T101832929Z.log`.
+
+### GREEN
+
+Focused command:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames 'FYP.UA.Networking.Tests' -testFilter 'FYP.UA.Networking.Tests.UACombatAnimationTests.DirectRecoverySnapshotCancelsDeferredTriggerCallback' -testResults 'C:\Users\Inori\Unity\FYP\TestResults-PlayMode.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\UnityTests-PlayMode-RecoveryFocused.log'
+```
+
+Result: 1 passed, 0 failed; Unity log ends `Test run completed. Exiting with code 0 (Ok). Run completed.`
+
+Full assembly command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: `Unity PlayMode tests passed: 441`. Log: `Logs/UnityTests-PlayMode-20260930T102142644Z.log`.
+
+The minimal fix cancels combat animation in the recovery branch of `ApplySnapshot`, before match/revision processing. The existing recovery presentation path remains immediate. Commit: `7cc299d0` (`fix: cancel combat callbacks on recovery snapshot`).

@@ -1,0 +1,179 @@
+### Task 3: Add resumable local build and confirmed publication orchestration
+
+**Files:**
+- Modify: `Assets/Resources/UA-Cards/download_images.py:372-end`
+- Modify: `Tests/UAData/test_download_images.py`
+
+**Interfaces:**
+- Consumes: Task 1 crawler CLI; Task 2 source transaction; `FYP.CardContent.Editor.CardContentPublisher.BuildAll`; `Tools/publish-card-content.ps1`.
+- Produces: `run_publish_pipeline(tag, full_image_verification=False, *, command_runner=subprocess.run, input_func=input) -> PublishReport`; menu commands `4` and `5`; tag-scoped `CardContentPublish/.runs/<tag>.json` receipts.
+
+- [ ] **Step 1: Add failing orchestration tests with a recording command runner**
+
+Add a fake that records argument arrays and returns controlled exit codes:
+
+```python
+class RecordingRunner:
+    def __init__(self, outcomes=None):
+        self.calls = []
+        self.outcomes = list(outcomes or [])
+
+    def __call__(self, arguments, **kwargs):
+        self.calls.append((list(arguments), kwargs))
+        return self.outcomes.pop(0) if self.outcomes else subprocess.CompletedProcess(
+            arguments, 0, "", ""
+        )
+```
+
+Cover these exact sequences:
+
+- crawler nonzero: no source commit, Unity, validation, confirmation, or publish;
+- Unity nonzero: no validation, confirmation, or publish;
+- ValidateOnly nonzero: no confirmation or publish;
+- confirmation `publish`, empty input, or whitespace: no real publish;
+- confirmation exact `PUBLISH`: exactly one publish command after one ValidateOnly command;
+- existing remote tag: stop before crawl;
+- unrelated dirty path: allowed;
+- controlled dirty path without a matching receipt: rejected;
+- matching `source-synced` receipt: skip crawl/source update and continue at Unity;
+- matching `built` receipt: skip crawl/source/Unity and rerun ValidateOnly;
+- receipt hash mismatch: reject rather than resume.
+
+- [ ] **Step 2: Run the focused tests and verify RED**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_download_images.PublishPipelineTests -v
+```
+
+Expected: FAIL because pipeline, receipt, preflight, and menu commands do not exist.
+
+- [ ] **Step 3: Implement strict tag, tool, remote-release, and dirty-state preflight**
+
+Add:
+
+```python
+SAFE_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+REPOSITORY = "JunyuLim2005/FYP-CardContent"
+RUN_RECEIPT_ROOT = PROJECT_ROOT / "CardContentPublish" / ".runs"
+
+def validate_tag(tag):
+    if not SAFE_TAG.fullmatch(tag or ""):
+        raise ValueError("Tag must match the immutable release tag contract.")
+
+def receipt_path(tag):
+    return RUN_RECEIPT_ROOT / f"{tag}.json"
+```
+
+Preflight must require `FYP_UNITY_EDITOR`, the Unity executable, publish script, `gh auth status`, and a confirmed remote HTTP 404 for `gh api repos/JunyuLim2005/FYP-CardContent/releases/tags/<tag>`. A 200 means the tag exists; authentication/network/other HTTP failures stop. Use argument arrays with `shell=False`; never build a command string.
+
+Use `git status --porcelain -- <controlled paths>` for the two production JSON files and `Assets/AddressableAssetsData`. If output is nonempty, permit it only when a same-tag receipt records the current SHA-256 or `<missing>` value of every controlled path. Do not inspect or modify unrelated paths.
+
+- [ ] **Step 4: Implement phase receipts and exact resume**
+
+Receipt JSON must contain exact keys:
+
+```json
+{
+  "SchemaVersion": 1,
+  "Tag": "cards-v2026.10.14.1",
+  "Phase": "source-synced",
+  "ControlledHashes": {},
+  "PublishRootHashes": {}
+}
+```
+
+Allowed phases are `source-synced`, `built`, and `validated`. Write via a sibling temporary file plus `os.replace`. After source sync, hash both production JSON files, the RemoteContent mirror, every synchronized image target, and current Addressables controlled files. After BuildAll, hash every file under the exact tag publish root and update phase to `built`. After ValidateOnly, update to `validated`. Remove only this receipt after the existing publish script completes public verification successfully.
+
+Resume never replays an earlier phase. A receipt with unknown fields, wrong schema/tag/phase, unsafe paths, missing expected files, extra publish files, or hash mismatch fails closed.
+
+- [ ] **Step 5: Implement subprocess commands and short-circuiting**
+
+Build exact argument arrays:
+
+```python
+crawler_command = [
+    sys.executable,
+    str(SCRIPT_DIRECTORY_PATH / "ua-crawler.py"),
+    "--output",
+    str(crawl_output),
+]
+
+unity_command = [
+    unity_executable,
+    "-batchmode",
+    "-quit",
+    "-projectPath",
+    str(PROJECT_ROOT),
+    "-executeMethod",
+    "FYP.CardContent.Editor.CardContentPublisher.BuildAll",
+    "-cardContentTag",
+    tag,
+    "-logFile",
+    str(PROJECT_ROOT / "Logs" / f"card-content-{tag}.log"),
+]
+
+validation_command = [
+    powershell_executable,
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    str(PROJECT_ROOT / "Tools" / "publish-card-content.ps1"),
+    "-Tag",
+    tag,
+    "-Repository",
+    REPOSITORY,
+    "-PublishRoot",
+    str(PROJECT_ROOT / "CardContentPublish" / tag),
+    "-ValidateOnly",
+]
+publish_command = validation_command[:-1]
+```
+
+Every command runs with `check=False`, captured output, explicit project working directory, and no shell. Raise a phase-specific exception immediately on nonzero exit. Never call `input_func` before ValidateOnly succeeds.
+
+- [ ] **Step 6: Add exact confirmation, summary, and menu commands**
+
+Print counts from Task 2 plus Windows/Android payload validation and tag. Confirm only with:
+
+```python
+confirmation = input_func(
+    "Type uppercase PUBLISH to create the immutable GitHub Release: "
+)
+if confirmation != "PUBLISH":
+    print("Publication cancelled; validated local payload retained.")
+    return report.with_publication(False)
+```
+
+Update the menu and prompt:
+
+```text
+[4] Complete crawl, sync, build, and publish
+[5] Full image verification, then build and publish
+Select an option (1 / 2 / 3 / 4 / 5):
+```
+
+Option 4 calls `run_publish_pipeline(tag, False)`; option 5 calls `run_publish_pipeline(tag, True)`. Existing options 1–3 retain their behavior except `run_all()` must stop if `download_images()` returns `False`.
+
+- [ ] **Step 7: Run all Python and fake PowerShell publisher tests**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_card_identity Tests.UAData.test_ua_crawler Tests.UAData.test_download_images -v
+& '.\Tools\tests\publish-card-content.tests.ps1'
+```
+
+Expected: all Python tests PASS; PowerShell output ends with its success message; no real GitHub Release exists or is created.
+
+- [ ] **Step 8: Commit the interactive orchestrator**
+
+```powershell
+git add -- 'Assets/Resources/UA-Cards/download_images.py' 'Tests/UAData/test_download_images.py'
+git commit -m "feat: orchestrate confirmed card content releases"
+```
+
+---
+

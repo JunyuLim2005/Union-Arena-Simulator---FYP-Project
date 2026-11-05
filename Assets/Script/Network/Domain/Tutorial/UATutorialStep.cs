@@ -14,7 +14,9 @@ namespace FYP.UA.MatchCore
         ObserveDrawTrigger,
         OpponentBlockAttack,
         Complete,
-        Failed
+        Failed,
+        DrawTriggerResult,
+        CardAnatomy
     }
 
     public enum UATutorialTargetKind
@@ -31,7 +33,12 @@ namespace FYP.UA.MatchCore
         LocalFrontCard,
         LocalLife,
         HandArea,
-        ActionPoints
+        ActionPoints,
+        EffectCardPanel,
+        EffectOptionPanel,
+        BlockConfirmationPanel,
+        FrontAndEnergyLines,
+        CardAnatomy
     }
 
     public sealed class UATutorialViewState
@@ -49,7 +56,10 @@ namespace FYP.UA.MatchCore
             bool showRecovery,
             bool showPause,
             bool showSummary,
-            string feedback = "")
+            string feedback = "",
+            string triggerSourceDefinitionId = "",
+            string drawnDefinitionId = "",
+            int cardAnatomyPart = -1)
         {
             LessonNumber = lessonNumber;
             LessonCount = lessonCount;
@@ -64,6 +74,9 @@ namespace FYP.UA.MatchCore
             ShowPause = showPause;
             ShowSummary = showSummary;
             Feedback = feedback ?? string.Empty;
+            TriggerSourceDefinitionId = triggerSourceDefinitionId ?? string.Empty;
+            DrawnDefinitionId = drawnDefinitionId ?? string.Empty;
+            CardAnatomyPart = cardAnatomyPart;
         }
 
         public int LessonNumber { get; }
@@ -79,6 +92,9 @@ namespace FYP.UA.MatchCore
         public bool ShowPause { get; }
         public bool ShowSummary { get; }
         public string Feedback { get; }
+        public string TriggerSourceDefinitionId { get; }
+        public string DrawnDefinitionId { get; }
+        public int CardAnatomyPart { get; }
     }
 
     public sealed class UATutorialCommandDecision

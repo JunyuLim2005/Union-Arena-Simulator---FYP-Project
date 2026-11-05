@@ -1,0 +1,52 @@
+# 最终运行验证修复任务
+
+分支：`animation-branch`，基线 HEAD `80dceb9c10489d8fe14f253adf9f3d3d52ae1406`。
+
+## 目标
+
+只修复 2026-10-03 沙箱外 Unity 完整测试暴露的本功能问题，并保持既定流程：
+
+`攻击选择 → 防守方阻挡决定 → 未阻挡/Impact 伤害 → Attack/LifeDamage 动画 → 显示所有公开生命卡 → 防守方逐张选择与确认 → 最后一张后结束攻击/判胜`
+
+不得改场景、Prefab、战斗顺序、协议或另建平行状态机。
+
+## 新鲜验证证据
+
+沙箱外运行：
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+结果：480 passed / 5 failed。直接相关失败：
+
+1. `AttackResolutionTests.MixedLifeChoiceIncludesTriggerAndNoTriggerCards`
+   - `NullReferenceException` at line 1466；`PendingEffectSession` 为 null。必须追踪命令结果与真实根因，不得只给断言加 null guard。
+2. `EvaRules069To085Tests.CharacterWithoutEva071RuleDoesNotNullifyImpact`
+   - 旧期望 `PendingAttack == null`，实际仍存在；确认新逐张生命卡规则下正确状态并迁移测试/实现。
+3. `EvaRulesStarterAndPromoTests.Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish`
+   - 旧期望 `eva.105.when-sidelined.discard`，实际 `system.life-card.choose`；规格要求先逐张处理公开生命卡，再继续排队的 Sidelined 效果。
+
+另外两项 `UAEnglishUiAuditTests` 为既有场景文案审计失败，不属于本任务；不要改场景来消除它们。
+
+沙箱外 PlayMode：451 passed / 15 failed。直接相关：
+
+- 13 个 `UACombatAnimationTests` 在 `UABattlePresenter.HideRevealedLifeUntilAnimation` line 379 抛 `MissingComponentException`：刚取得/添加的 `CanvasGroup` 在写 `alpha` 时已是 Unity fake-null/被销毁状态。必须找到真实生命周期根因并留下回归检查，不能只捕获异常。
+- `ControllerOutsideCanvasUsesSceneCanvasForOverlay` 找不到 scene Canvas 下的 `Combat Animation Overlay`；确认是测试间污染、选择错误 Canvas，还是生产 Overlay 归属缺陷，做最小根因修复。
+
+## 最终复审的非阻塞缺口
+
+动画延迟期间收到较新、无 combat cue 的 snapshot 时，`ReconcileCard` 会在 `UABattlePresenter.cs` 约 627–631 行把 alpha 仍为 0 的公开生命卡恢复为 `blocksRaycasts/interactable=true`，透明卡可触发 hover detail。延迟期间必须持续不可交互；动画完成/取消后恢复。
+
+## 约束与验证
+
+- 先复现/追踪根因，再修改；最小 diff。
+- 优先更新已有测试，必要时新增最小回归断言；不要削弱断言或延长无关超时。
+- 生产卡测试的旧命令必须保持迁移后的逐张流程。
+- 修复后运行：
+  - 完整 `FYP.UA.MatchCore.Tests` EditMode；允许仅两项上述既有 English UI audit 失败，但所有本任务测试必须通过。
+  - 完整 `FYP.UA.Networking.Tests` PlayMode；要求 0 failed。
+  - `dotnet build .\FYP.UA.MatchCore.csproj --no-restore`；要求 0 warnings / 0 errors。
+- 测试必须用上面的沙箱外 PowerShell 入口，否则 Licensing named-pipe 会被沙箱阻断。
+- 提交只包含任务代码/测试；不要暂存 `.superpowers/sdd/*`、`Assets/AddressableAssetsData/link.xml*`、`TestResults-*.xml` 或场景/font 生成改动。
+- 报告写入 `.superpowers/sdd/final-runtime-fix-report.md`，列出根因、文件、命令、通过/失败计数、提交 SHA 与遗留限制。

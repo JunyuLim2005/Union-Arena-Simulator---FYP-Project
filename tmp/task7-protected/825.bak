@@ -1,0 +1,149 @@
+# Task 1 实施报告
+
+Status: DONE
+
+Commit: `8119413acf806a6725752229121b23bc146d8605` — `feat: define online room contracts`
+
+唯一需求来源：`.superpowers/sdd/public-network-task-1-brief.md`。按其五文件白名单实施与提交，没有修改既有 LAN 产品代码。
+
+## 实现内容与文件
+
+- `Assets/Script/Network/Online/UAOnlineModels.cs`：摘要列出的三个状态／错误 enum；public immutable compatibility、room、membership；携带错误码的 exception；名称输入边界。兼容性 Key 按 build、protocol、rules、catalog 顺序以 `|` 拼接，protocol 用 invariant culture。兼容性逐字段进行 ordinal 比较。房间仅在兼容、WaitingForPlayer 且未满时可加入。名称按 Trim、非空及最大长度、char.IsControl 与 `<`／`>` 顺序检查。
+- `Assets/Script/Network/Online/IUAOnlinePlatform.cs`：完整 public 跨程序集端口；事件、session 属性及七个 Task/CancellationToken 方法均与摘要一致。
+- `Assets/Script/Network/Online/FYP.UA.Online.asmdef`：独立 Online 程序集，rootNamespace 为 FYP.UA.Networking，引用 MatchCore 和 Networking，autoReferenced 为 true。
+- `Assets/Tests/PlayMode/UAOnlineModelsTests.cs`：37 个 NUnit 用例，覆盖 Trim 与长度边界、空值／空白／富文本／控制字符、四字段兼容性与大小写、文化独立 Key、全部房间状态与容量、metadata、membership、exception。
+- `Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef`：仅新增 FYP.UA.Online 引用。
+
+提交统计：5 files changed, 358 insertions。没有增加 Unity Services、Relay、UI 或后续任务功能。
+
+## TDD RED：先测试，后产品实现
+
+先仅创建 `UAOnlineModelsTests.cs`，尚无 Online 产品类型，也尚未修改 asmdef。执行摘要命令：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+第一次在沙箱内启动，日志 `Logs/UnityTests-PlayMode-20261020T173204517Z.log` 出现 License IPC 拒绝、许可证初始化超时并崩溃。这一次没有进入编译，不计作 RED。经父代理确认是已知沙箱问题，停止本次等待 wrapper，再用 `sandbox_permissions=require_escalated` 重跑同一命令。
+
+有效 RED 日志：`Logs/UnityTests-PlayMode-20261020T173601262Z.log`。实际失败输出节选：
+
+```text
+Assets\Tests\PlayMode\UAOnlineModelsTests.cs(162,24): error CS0246: The type or namespace name 'UAOnlineCompatibility' could not be found (are you missing a using directive or an assembly reference?)
+Assets\Tests\PlayMode\UAOnlineModelsTests.cs(168,24): error CS0246: The type or namespace name 'UAOnlineRoomInfo' could not be found (are you missing a using directive or an assembly reference?)
+Assets\Tests\PlayMode\UAOnlineModelsTests.cs(93,19): error CS0103: The name 'UAOnlineRoomStatus' does not exist in the current context
+AssetDatabase: script compilation time: 6.323935s
+Scripts have compiler errors.
+Exiting without the bug reporter. Application will terminate with return code 1
+```
+
+符合摘要指定的编译型 RED：失败原因是尚未实现 UAOnlineCompatibility 等契约，不是拼写错误或许可证失败。Unity 已明确终止编译并报告返回码 1；wrapper 仍等待后台进程树时，额外以提权只读进程检查确认只余 Unity Hub 的 `unity.exe serve`，随后中断该等待 wrapper（session 返回 1）。只有在观察到上述有效编译失败之后，才创建全部产品实现与 asmdef。
+
+## GREEN：全量与 focused 验证
+
+### 全量 Networking PlayMode
+
+以 `sandbox_permissions=require_escalated` 执行相同摘要命令：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+实际输出与返回值：
+
+```text
+Unity PlayMode tests passed: 798
+exit_code: 0
+```
+
+`TestResults-PlayMode.xml` 实际读取结果：test-run `result=Passed total=798 passed=798 failed=0`；UAOnlineModelsTests fixture `result=Passed total=37 passed=37 failed=0`。原基线 761 加新增 37 正好为 798，既有测试未退化。
+
+日志：`Logs/UnityTests-PlayMode-20261020T173749068Z.log`。
+
+### 独立 focused Online 模型验证
+
+全量完成后，以提权执行下列命令；使用 WaitForExit 等待本次主测试进程退出：
+
+```powershell
+$onlineFocusedProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList @('-batchmode','-nographics','-projectPath','C:\Users\Inori\Unity\FYP','-runTests','-testPlatform','PlayMode','-assemblyNames','FYP.UA.Networking.Tests','-testFilter','FYP.UA.Networking.Tests.UAOnlineModelsTests','-testResults','C:\Users\Inori\Unity\FYP\Logs\Task1-OnlineModels-Focused.xml','-logFile','C:\Users\Inori\Unity\FYP\Logs\Task1-OnlineModels-Focused.log') -PassThru -WindowStyle Hidden
+$onlineFocusedProcess.WaitForExit()
+if ($onlineFocusedProcess.ExitCode -ne 0) { exit $onlineFocusedProcess.ExitCode }
+[xml]$onlineFocusedResults = Get-Content -Raw -LiteralPath 'Logs\Task1-OnlineModels-Focused.xml'
+if ([int]$onlineFocusedResults.'test-run'.failed -ne 0) { throw 'Online focused tests failed' }
+Write-Output "Unity Online focused PlayMode tests passed: $($onlineFocusedResults.'test-run'.passed)"
+```
+
+实际输出：
+
+```text
+Unity Online focused PlayMode tests passed: 37
+exit_code: 0
+```
+
+独立 XML：`result=Passed total=37 passed=37 failed=0`。
+
+## 自审与提交范围
+
+- 对照唯一摘要核对 enum 成员／顺序、构造函数、全部只读属性、端口可见性与完整方法签名，无遗漏。
+- Key 的数值格式不依赖当前文化；IsCompatibleWith 比较四个原始字段，字符串采用 ordinal 语义。
+- 名称校验使用标准库 Trim、Length、char.IsControl，无附加格式规则、清洗、服务调用或未来扩展。
+- Online 独立 asmdef；测试通过新增程序集引用访问 public 类型；没有让 UI 新增直接调用平台端口。
+- 自审完整 staged diff；`git diff --cached --check` 无输出，返回 0。
+- `git diff --cached --name-only` 在提交前精确为五个指定路径；提交后 `git show --stat` 确认仅这五个文件，index 为空。
+- `.superpowers/sdd/progress.md` 原有修改未触碰；brief 与其他既有 .superpowers 文件均未修改、暂存或提交。此新报告也未提交。
+
+## 疑虑与工作区说明
+
+无未解决的产品行为、程序集或测试疑虑。沙箱 License IPC 问题通过提权测试解决，未把环境错误当成 RED。
+
+遵守五文件提交白名单，Unity 自动生成的 Online 目录／脚本／asmdef／测试 `.meta`、自动更新的 `FYP.slnx`、测试结果 `TestResults-PlayMode.xml` 和 Logs 均未暂存、未提交。它们仍留在工作区，未做额外清理或覆盖。若团队后续要求追踪新 `.meta`，需在相应提交范围中明确纳入。
+
+## 独立审查后修复：补齐 Unity metadata
+
+审查指出新增 Unity 目录及资产的 `.meta` 应追踪，后续任务明确授权只提交以下五份 metadata。核对仓库 `.gitignore` 与既有 Transport、Networking asmdef、测试脚本的已追踪 `.meta` 后，确认反馈适用；这些 metadata 需跨 checkout 保留稳定 GUID。
+
+修复 commit：`c7108c20b101a14b75f8b7bdda75c91376545a91` — `fix: track online contract Unity metadata`。
+
+提交文件与保留 GUID：
+
+| 文件 | GUID |
+| --- | --- |
+| `Assets/Script/Network/Online.meta` | `57faf51b028dbb545bd1f90e42b64e04` |
+| `Assets/Script/Network/Online/FYP.UA.Online.asmdef.meta` | `488e21b81eae497458c96ebeb74eaf90` |
+| `Assets/Script/Network/Online/IUAOnlinePlatform.cs.meta` | `80c12996da6060b4fbbbcfc665642f64` |
+| `Assets/Script/Network/Online/UAOnlineModels.cs.meta` | `76889482689a1de4781c9df765a8b6c4` |
+| `Assets/Tests/PlayMode/UAOnlineModelsTests.cs.meta` | `a6001e2ceec332943ae30bda0e2bfdc2` |
+
+使用 `rg -n -g '*.meta'` 对五个 GUID 搜索整个 Assets，导入前、后都各只有对应文件一处命中。保留 Unity 生成的 GUID 与 importer 类型；仅去除目录及 asmdef metadata 三个空值字段的行尾空格。三个 C# metadata 保持 Unity 生成的两行形式，与仓库既有脚本 metadata 一致。没有修改任何产品代码或测试逻辑。
+
+### 修复后的聚焦导入／PlayMode 验证
+
+以 `sandbox_permissions=require_escalated` 执行以下命令，启动 Unity 完成导入并运行 UAOnlineModelsTests：
+
+```powershell
+$onlineMetaFixProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList @('-batchmode','-nographics','-projectPath','C:\Users\Inori\Unity\FYP','-runTests','-testPlatform','PlayMode','-assemblyNames','FYP.UA.Networking.Tests','-testFilter','FYP.UA.Networking.Tests.UAOnlineModelsTests','-testResults','C:\Users\Inori\Unity\FYP\Logs\Task1-OnlineMeta-Focused.xml','-logFile','C:\Users\Inori\Unity\FYP\Logs\Task1-OnlineMeta-Focused.log') -PassThru -WindowStyle Hidden
+$onlineMetaFixProcess.WaitForExit()
+if ($onlineMetaFixProcess.ExitCode -ne 0) { exit $onlineMetaFixProcess.ExitCode }
+[xml]$onlineMetaFixResults = Get-Content -Raw -LiteralPath 'Logs\Task1-OnlineMeta-Focused.xml'
+if ([int]$onlineMetaFixResults.'test-run'.failed -ne 0) { throw 'Online metadata focused tests failed' }
+Write-Output "Unity Online metadata focused PlayMode tests passed: $($onlineMetaFixResults.'test-run'.passed)"
+```
+
+实际输出与返回码：
+
+```text
+Unity Online metadata focused PlayMode tests passed: 37
+exit_code: 0
+```
+
+XML 实际结果：`result=Passed total=37 passed=37 failed=0`。日志：`Logs/Task1-OnlineMeta-Focused.log`。结果：`Logs/Task1-OnlineMeta-Focused.xml`。本次仅修复 metadata，按要求完成聚焦导入及 PlayMode 检查；没有改变产品行为，因此没有新增 RED／测试用例或重复全量回归。
+
+### 修复自审与范围确认
+
+- 完整审阅 staged diff：仅上述五份 `.meta`，5 files changed, 21 insertions。
+- `git diff --cached --check` 单独执行，实际 exit_code 0、无输出。
+- 验证 GUID 唯一且导入前后不变，目录使用 DefaultImporter、asmdef 使用 AssemblyDefinitionImporter。
+- fix commit 后核对 `git show --stat`：精确为五份 metadata；index 为空。
+- 没有提交 FYP.slnx、TestResults、Logs、progress、本报告或其他文件。既有 progress 与测试生成的 FYP.slnx／TestResults 工作区变化保留。
+
+修复疑虑：无。先前报告中 metadata 未提交的工作区说明已由此修复取代。

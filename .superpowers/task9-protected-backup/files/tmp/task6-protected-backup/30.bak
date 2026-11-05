@@ -1,0 +1,113 @@
+### Task 4: Package the unity catalog as one remote Addressable data asset
+
+**Files:**
+- Modify: `Assets/CardContent/Editor/CardContentNaming.cs`
+- Modify: `Assets/CardContent/Editor/CardContentGroupConfigurator.cs`
+- Modify: `Assets/CardContent/Editor/CardIdentityPublishGate.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentNamingTests.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentPublisherTests.cs`
+
+**Interfaces:**
+- Consumes: byte-identical `Assets/Resources/UA-Cards/ua_cards_unity.json` and `Assets/RemoteContent/UA-Cards/data/ua_cards_unity.json` produced by Task 2.
+- Produces: remote group `cards-data`, address `data/ua_cards_unity`, label `ua-card-data`; `CardContentGroupConfigurator.Configure(settings, imageRoot, jsonPath, dataPath)`.
+
+- [ ] **Step 1: Add failing constants and group-configuration tests**
+
+Assert:
+
+```csharp
+Assert.That(CardContentNaming.DataSourcePath,
+    Is.EqualTo("Assets/RemoteContent/UA-Cards/data/ua_cards_unity.json"));
+Assert.That(CardContentNaming.DataAddress, Is.EqualTo("data/ua_cards_unity"));
+Assert.That(CardContentNaming.DataGroup, Is.EqualTo("cards-data"));
+Assert.That(CardContentNaming.DataLabel, Is.EqualTo("ua-card-data"));
+```
+
+Create a temporary mirror containing the exact JSON bytes, call the four-argument configurator, and assert its entry address, group, label, `PackTogether`, `Remote.BuildPath`, and `Remote.LoadPath`. Run configuration twice and assert serialized settings are unchanged the second time.
+
+- [ ] **Step 2: Add failing pre-mutation mirror tests**
+
+For missing and byte-different mirrors, snapshot all serialized Addressables assets, call configure/publish validation, and assert:
+
+```csharp
+Assert.That(action, Throws.InvalidOperationException.With.Message.Contains(
+    "Remote card data mirror"));
+AssertSerializedAssetsEqual(before, SnapshotSerializedAssets());
+```
+
+- [ ] **Step 3: Run focused EditMode tests and verify RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+```
+
+Expected: new constants/configuration/mirror tests FAIL.
+
+- [ ] **Step 4: Add fixed data naming constants**
+
+Add:
+
+```csharp
+public const string DataSourcePath =
+    "Assets/RemoteContent/UA-Cards/data/ua_cards_unity.json";
+public const string DataAddress = "data/ua_cards_unity";
+public const string DataGroup = "cards-data";
+public const string DataLabel = "ua-card-data";
+```
+
+- [ ] **Step 5: Validate the mirror before any Addressables mutation**
+
+Add a four-argument configuration interface and keep the three-argument overload for existing callers:
+
+```csharp
+public static void Configure(
+    AddressableAssetSettings settings,
+    string sourceRoot,
+    string jsonPath)
+{
+    Configure(settings, sourceRoot, jsonPath,
+        CardContentNaming.DataSourcePath);
+}
+
+internal static void Configure(
+    AddressableAssetSettings settings,
+    string sourceRoot,
+    string jsonPath,
+    string dataPath)
+{
+    ValidateDataMirror(jsonPath, dataPath);
+    PlannedAsset[] plan = BuildAndValidatePlan(
+        settings, sourceRoot, jsonPath);
+    // Existing image mutation follows only after both validations.
+    ConfigureDataEntry(settings, dataPath);
+    AssetDatabase.SaveAssets();
+}
+```
+
+`ValidateDataMirror` must require both files, compare exact bytes with `SequenceEqual`, and reject an empty JSON array. Extend `CardIdentityPublishGate.ValidateProductionCatalogs` with the same exact-byte precondition before it starts Python.
+
+- [ ] **Step 6: Configure the fixed data entry idempotently**
+
+Use `AssetDatabase.AssetPathToGUID(dataPath)`, create/find `cards-data`, apply the existing `ConfigureRemoteSchema`, set `entry.address = DataAddress`, and apply `DataLabel`. Do not derive the data group from a filename prefix and do not include it in `ua-card-images`.
+
+- [ ] **Step 7: Run the complete Card Content EditMode suite**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+```
+
+Expected: all tests PASS with zero failures.
+
+- [ ] **Step 8: Commit the Addressable data group**
+
+```powershell
+git add -- 'Assets/CardContent/Editor/CardContentNaming.cs' 'Assets/CardContent/Editor/CardContentGroupConfigurator.cs' 'Assets/CardContent/Editor/CardIdentityPublishGate.cs' 'Assets/CardContent/Tests/EditMode/CardContentNamingTests.cs' 'Assets/CardContent/Tests/EditMode/CardContentPublisherTests.cs'
+git commit -m "feat: package card data with remote content"
+```
+
+---
+

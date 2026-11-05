@@ -1,0 +1,18 @@
+[
+  {
+    "Name": "FYP.UA.Networking.Tests.UABattlePresenterTests.PointerClickRejectsButtonBehindHigherCanvas",
+    "SameNameAsBaseline": true,
+    "SameMessageAsBaseline": true,
+    "SameStackAsBaseline": true,
+    "Message": "Unhandled log message: '[Exception] MissingReferenceException: The object of type 'UAYesNoConfirmationDialog' has been destroyed but you are still trying to access it.\nYour script should either check if it is null or you should not destroy the object.'. Use UnityEngine.TestTools.LogAssert.Expect",
+    "Stack": "UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Component.get_gameObject () (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUAYesNoConfirmationDialog.Hide () (at Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs:101)\nUAEffectSessionPresenter.ResetForNewMatch () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:176)\nUAEffectSessionPresenter.OnDisable () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:81)\n\n"
+  },
+  {
+    "Name": "FYP.UA.Networking.Tests.UABattlePresenterTests.ResolvableAuthoritativeCandidateBindsPublicFaceArt",
+    "SameNameAsBaseline": false,
+    "SameMessageAsBaseline": true,
+    "SameStackAsBaseline": true,
+    "Message": "Unhandled log message: '[Exception] MissingReferenceException: The object of type 'UAYesNoConfirmationDialog' has been destroyed but you are still trying to access it.\nYour script should either check if it is null or you should not destroy the object.'. Use UnityEngine.TestTools.LogAssert.Expect",
+    "Stack": "UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Component.get_gameObject () (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUAYesNoConfirmationDialog.Hide () (at Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs:101)\nUAEffectSessionPresenter.ResetForNewMatch () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:176)\nUAEffectSessionPresenter.OnDisable () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:81)\n\n"
+  }
+]

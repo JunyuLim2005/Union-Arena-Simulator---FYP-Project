@@ -1,0 +1,1931 @@
+# Review package: 46e3f328..b2becae4
+
+## Commits
+b2becae4 feat: authorize separate LAN decks
+
+## Files changed
+ .../Network/Transport/UANetworkCoordinator.cs      |  70 ++++---
+ .../Network/Transport/UANetworkRoomSession.cs      | 218 ++++++++++++++-------
+ .../PlayMode/UALanFullMatchAcceptanceTests.cs      |  21 +-
+ Assets/Tests/PlayMode/UANetworkBootstrapTests.cs   | 207 +++++++++++++++++--
+ Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs |  43 +++-
+ Assets/Tests/PlayMode/UAReconnectTests.cs          |  12 +-
+ 6 files changed, 432 insertions(+), 139 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Transport/UANetworkCoordinator.cs b/Assets/Script/Network/Transport/UANetworkCoordinator.cs
+index 96453b88..f4824eb4 100644
+--- a/Assets/Script/Network/Transport/UANetworkCoordinator.cs
++++ b/Assets/Script/Network/Transport/UANetworkCoordinator.cs
+@@ -1,21 +1,21 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using FYP.UA.MatchCore;
+ 
+ namespace FYP.UA.Networking
+ {
+     public sealed class UANetworkCoordinator : IDisposable
+     {
+         private readonly IUALanTransport transport;
+-        private readonly MatchState hostState;
++        private MatchState hostState;
+         private readonly MatchCommandProcessor processor =
+             new MatchCommandProcessor();
+         private readonly Dictionary<ulong, PlayerId> seatsByConnection =
+             new Dictionary<ulong, PlayerId>();
+         private readonly HashSet<int> reservedSeats = new HashSet<int>();
+         private readonly HashSet<ulong> unboundConnections =
+             new HashSet<ulong>();
+         private readonly UAReconnectService reconnectService;
+         private string clientReconnectToken;
+         private PlayerSnapshot latestSnapshot;
+@@ -47,59 +47,67 @@ namespace FYP.UA.Networking
+                 throw new ArgumentNullException(nameof(transport));
+             this.hostState = hostState;
+             this.reconnectService = reconnectService ??
+                 throw new ArgumentNullException(nameof(reconnectService));
+             transport.ClientConnected += HandleConnected;
+             transport.ClientDisconnected += HandleDisconnected;
+             transport.CommandReceived += HandleCommand;
+             transport.SnapshotReceived += HandleSnapshot;
+             transport.RejectionReceived += HandleRejection;
+             transport.ReconnectMessageReceived += HandleReconnectMessage;
+-            ConnectionStatus = "未连接";
++            ConnectionStatus = "Not connected";
+         }
+ 
+         public event Action<PlayerSnapshot, IReadOnlyList<MatchEvent>>
+             SnapshotReceived;
+ 
+         public event Action<RejectReason> CommandRejected;
+ 
+         public event Action<PlayerSnapshot> RecoverySnapshotReceived;
+ 
+         public event Action<string> ConnectionStatusChanged;
+ 
+         public bool IsMatchPaused { get; private set; }
+ 
+         public bool IsMatchEndedSafely { get; private set; }
+ 
+         public string ConnectionStatus { get; private set; }
+ 
+         public bool StartHost(ushort port)
+         {
+-            if (disposed || hostState == null || !transport.StartHost(port))
++            if (disposed || !transport.StartHost(port))
+                 return false;
+             AssignHostSeat();
+-            SetConnectionStatus("Host 已连接。");
++            SetConnectionStatus("Host connected");
++            return true;
++        }
++
++        internal bool InitializeHostState(MatchState state)
++        {
++            if (disposed || !transport.IsHost || state == null || hostState != null)
++                return false;
++            hostState = state;
+             return true;
+         }
+ 
+         public bool StartClient(string address, ushort port)
+         {
+             bool started = !disposed && transport.StartClient(address, port);
+             if (started)
+-                SetConnectionStatus("正在连接 Host…");
++                SetConnectionStatus("Connecting to host");
+             return started;
+         }
+ 
+         public bool Submit(MatchCommandEnvelope command)
+         {
+             if (disposed || command == null || IsMatchPaused ||
+-                IsMatchEndedSafely)
++                IsMatchEndedSafely || transport.IsHost && hostState == null)
+                 return false;
+             try
+             {
+                 byte[] payload = NetworkDtoMapper.SerializeCommand(command);
+                 if (transport.IsHost && seatsByConnection.TryGetValue(
+                         transport.ServerClientId, out _))
+                 {
+                     HandleCommand(transport.ServerClientId, payload);
+                     return true;
+                 }
+@@ -141,47 +149,47 @@ namespace FYP.UA.Networking
+             return snapshot != null;
+         }
+ 
+         public bool RequestSnapshot(long lastKnownRevision)
+         {
+             if (disposed || IsMatchEndedSafely || !transport.IsClient ||
+                 transport.IsHost || lastKnownRevision < 0 ||
+                 string.IsNullOrEmpty(clientReconnectToken))
+                 return false;
+             IsMatchPaused = true;
+-            SetConnectionStatus("正在重连…");
++            SetConnectionStatus("Connection interrupted — reconnecting");
+             return transport.SendReconnectToServer(
+                 UAReconnectMessage.Request(clientReconnectToken,
+                     lastKnownRevision));
+         }
+ 
+         public void Tick()
+         {
+             if (!disposed && !IsMatchEndedSafely && !transport.IsHost &&
+                 IsMatchPaused && clientRecoveryDeadline.HasValue &&
+                 reconnectService.UtcNow > clientRecoveryDeadline.Value)
+             {
+                 awaitingClientRecovery = false;
+                 clientRecoveryDeadline = null;
+                 IsMatchEndedSafely = true;
+-                SetConnectionStatus("Host 已断线，对局结束。");
++                SetConnectionStatus("Host disconnected — match ended");
+                 return;
+             }
+             if (disposed || IsMatchEndedSafely || !transport.IsHost ||
+                 !IsMatchPaused || !reconnectService.IsExpired(new PlayerId(1)))
+                 return;
+             IsMatchEndedSafely = true;
+-            SetConnectionStatus("重连超时，对局已安全结束。");
++            SetConnectionStatus("Reconnect timed out — match ended safely");
+             foreach (ulong connection in unboundConnections.ToArray())
+             {
+                 transport.SendReconnect(connection, UAReconnectMessage.End(
+-                    "重连超时，对局已安全结束。"));
++                    "Reconnect timed out — match ended safely"));
+                 transport.DisconnectClient(connection);
+             }
+             unboundConnections.Clear();
+         }
+ 
+         public void PublishCurrentSnapshots()
+         {
+             if (disposed || !transport.IsHost || hostState == null ||
+                 IsMatchPaused || IsMatchEndedSafely)
+                 return;
+@@ -243,21 +251,21 @@ namespace FYP.UA.Networking
+             if (!transport.IsHost)
+             {
+                 if (transport.IsClient && awaitingClientRecovery &&
+                     connectionId == transport.ServerClientId)
+                 {
+                     if (!RequestSnapshot(latestSnapshot?.Revision ?? 0))
+                     {
+                         awaitingClientRecovery = false;
+                         IsMatchEndedSafely = true;
+                         IsMatchPaused = true;
+-                        SetConnectionStatus("Host 已断线，对局结束。");
++                        SetConnectionStatus("Host disconnected — match ended");
+                     }
+                 }
+                 return;
+             }
+             if (seatsByConnection.ContainsKey(connectionId))
+                 return;
+             if (!reservedSeats.Contains(1))
+             {
+                 var seat = new PlayerId(1);
+                 seatsByConnection[connectionId] = seat;
+@@ -280,57 +288,63 @@ namespace FYP.UA.Networking
+ 
+         private void HandleDisconnected(ulong connectionId)
+         {
+             if (disposed)
+                 return;
+             unboundConnections.Remove(connectionId);
+             if (transport.IsHost && seatsByConnection.TryGetValue(connectionId,
+                     out PlayerId player) && player.Value == 1)
+             {
+                 seatsByConnection.Remove(connectionId);
++                if (hostState == null)
++                {
++                    reservedSeats.Remove(player.Value);
++                    SetConnectionStatus("Client disconnected");
++                    return;
++                }
+                 reconnectService.Activate(player);
+                 IsMatchPaused = true;
+-                SetConnectionStatus("客户端已断线，正在等待重连…");
++                SetConnectionStatus("Client disconnected — waiting for reconnect");
+                 return;
+             }
+             seatsByConnection.Remove(connectionId);
+             if (!transport.IsHost && connectionId == transport.ServerClientId)
+             {
+                 IsMatchPaused = true;
+                 if (IsMatchEndedSafely)
+                     return;
+                 if (awaitingClientRecovery)
+                 {
+                     awaitingClientRecovery = false;
+                     IsMatchEndedSafely = true;
+-                    SetConnectionStatus("Host 已断线，对局结束。");
++                    SetConnectionStatus("Host disconnected — match ended");
+                     return;
+                 }
+                 awaitingClientRecovery = true;
+                 clientRecoveryDeadline = reconnectService.UtcNow +
+                     TimeSpan.FromSeconds(30);
+-                SetConnectionStatus("连接暂时中断，正在重连…");
++                SetConnectionStatus("Connection interrupted — reconnecting");
+                 if (!transport.RestartClient())
+                 {
+                     awaitingClientRecovery = false;
+                     clientRecoveryDeadline = null;
+                     IsMatchEndedSafely = true;
+-                    SetConnectionStatus("Host 已断线，对局结束。");
++                    SetConnectionStatus("Host disconnected — match ended");
+                 }
+             }
+         }
+ 
+         private void HandleCommand(ulong senderConnectionId, byte[] payload)
+         {
+-            if (disposed || !transport.IsHost || hostState == null)
++            if (disposed || !transport.IsHost)
+                 return;
+-            if (IsMatchPaused || IsMatchEndedSafely)
++            if (hostState == null || IsMatchPaused || IsMatchEndedSafely)
+             {
+                 Reject(senderConnectionId, RejectReason.InvalidState);
+                 return;
+             }
+             if (!seatsByConnection.TryGetValue(senderConnectionId,
+                     out PlayerId authenticatedPlayer))
+             {
+                 Reject(senderConnectionId, RejectReason.InvalidCommand);
+                 return;
+             }
+@@ -420,46 +434,46 @@ namespace FYP.UA.Networking
+                 return;
+             switch (message.Kind)
+             {
+                 case UAReconnectMessageKind.Grant:
+                     clientReconnectToken = message.Token;
+                     break;
+                 case UAReconnectMessageKind.Result:
+                     if (message.Accepted == true)
+                     {
+                         clientReconnectToken = message.Token;
+-                        SetConnectionStatus("正在恢复对局…");
++                        SetConnectionStatus("Restoring match");
+                     }
+                     else
+                     {
+                         IsMatchEndedSafely = true;
+                         IsMatchPaused = true;
+-                        SetConnectionStatus(message.Status ?? "token 无效");
++                        SetConnectionStatus(message.Status ?? "Invalid token");
+                     }
+                     break;
+                 case UAReconnectMessageKind.Recovery:
+                     if (!NetworkDtoMapper.TryDeserializeSnapshot(
+                             message.SnapshotPayload,
+                             out PlayerSnapshot snapshot, out _))
+                     {
+                         IsMatchEndedSafely = true;
+-                        SetConnectionStatus("恢复 Snapshot 无效，对局结束。");
++                        SetConnectionStatus("Invalid recovery snapshot — match ended");
+                         return;
+                     }
+                     latestSnapshot = snapshot;
+                     latestEvents = Array.Empty<MatchEvent>();
+                     latestSnapshotIsRecovery = true;
+                     RecoverySnapshotReceived?.Invoke(snapshot);
+                     awaitingClientRecovery = false;
+                     clientRecoveryDeadline = null;
+                     IsMatchPaused = false;
+-                    SetConnectionStatus("重连成功。");
++                    SetConnectionStatus("Reconnected");
+                     break;
+                 case UAReconnectMessageKind.End:
+                     awaitingClientRecovery = false;
+                     clientRecoveryDeadline = null;
+                     IsMatchPaused = true;
+                     IsMatchEndedSafely = true;
+                     SetConnectionStatus(message.Status);
+                     break;
+             }
+         }
+@@ -469,79 +483,79 @@ namespace FYP.UA.Networking
+         {
+             if (!IsMatchPaused || IsMatchEndedSafely || message == null ||
+                 message.Kind != UAReconnectMessageKind.Request ||
+                 !unboundConnections.Contains(senderConnectionId) ||
+                 hostState == null || !message.LastKnownRevision.HasValue ||
+                 message.LastKnownRevision.Value < 0 ||
+                 message.LastKnownRevision.Value > hostState.Revision)
+             {
+                 RejectReconnect(senderConnectionId,
+                     message?.LastKnownRevision > hostState?.Revision
+-                        ? "Snapshot revision 无效。"
+-                        : "token 无效。");
++                        ? "Invalid snapshot revision"
++                        : "Invalid token");
+                 return;
+             }
+ 
+             ReconnectResult result = reconnectService.TryRebind(message.Token,
+                 senderConnectionId);
+             if (!result.Accepted || result.Player.Value != 1)
+             {
+-                RejectReconnect(senderConnectionId, "token 无效。");
++                RejectReconnect(senderConnectionId, "Invalid token");
+                 return;
+             }
+ 
+             unboundConnections.Remove(senderConnectionId);
+             seatsByConnection[senderConnectionId] = result.Player;
+             PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(hostState,
+                 result.Player);
+             if (SnapshotPrivacyScanner.Scan(snapshot, hostState,
+                     result.Player).Count != 0)
+             {
+                 seatsByConnection.Remove(senderConnectionId);
+                 IsMatchEndedSafely = true;
+-                SetConnectionStatus("恢复 Snapshot 隐私校验失败，对局结束。");
++                SetConnectionStatus("Recovery snapshot failed privacy checks — match ended");
+                 transport.DisconnectClient(senderConnectionId);
+                 return;
+             }
+             bool resultSent = transport.SendReconnect(senderConnectionId,
+-                UAReconnectMessage.Result(true, "重连成功",
++                UAReconnectMessage.Result(true, "Reconnected",
+                     result.NextGrant.Token));
+             if (!resultSent || !ConnectionOwnsSeat(senderConnectionId,
+                     result.Player))
+             {
+                 FailRebindDelivery(senderConnectionId);
+                 return;
+             }
+             bool snapshotSent = transport.SendReconnect(senderConnectionId,
+                 UAReconnectMessage.Recovery(NetworkDtoMapper.SerializeSnapshot(
+                     snapshot, result.Player, Array.Empty<MatchEvent>())));
+             if (!snapshotSent || !ConnectionOwnsSeat(senderConnectionId,
+                     result.Player))
+             {
+                 FailRebindDelivery(senderConnectionId);
+                 return;
+             }
+             IsMatchPaused = false;
+-            SetConnectionStatus("重连成功。");
++            SetConnectionStatus("Reconnected");
+         }
+ 
+         private bool ConnectionOwnsSeat(ulong connectionId, PlayerId player) =>
+             seatsByConnection.TryGetValue(connectionId, out PlayerId mapped) &&
+             mapped.Equals(player);
+ 
+         private void FailRebindDelivery(ulong connectionId)
+         {
+             seatsByConnection.Remove(connectionId);
+             unboundConnections.Remove(connectionId);
+             IsMatchEndedSafely = true;
+             IsMatchPaused = true;
+-            SetConnectionStatus("恢复消息发送失败，对局结束。");
++            SetConnectionStatus("Failed to send recovery messages — match ended");
+             transport.DisconnectClient(connectionId);
+         }
+ 
+         private void RejectReconnect(ulong senderConnectionId, string status)
+         {
+             unboundConnections.Remove(senderConnectionId);
+             transport.SendReconnect(senderConnectionId,
+                 UAReconnectMessage.Result(false, status));
+             transport.DisconnectClient(senderConnectionId);
+         }
+diff --git a/Assets/Script/Network/Transport/UANetworkRoomSession.cs b/Assets/Script/Network/Transport/UANetworkRoomSession.cs
+index 857cd186..28327046 100644
+--- a/Assets/Script/Network/Transport/UANetworkRoomSession.cs
++++ b/Assets/Script/Network/Transport/UANetworkRoomSession.cs
+@@ -1,11 +1,12 @@
+ using System;
++using System.Collections.Generic;
+ using System.IO;
+ using System.Linq;
+ using System.Security.Cryptography;
+ using System.Text;
+ using FYP.UA.MatchCore;
+ using Newtonsoft.Json;
+ using Newtonsoft.Json.Linq;
+ 
+ namespace FYP.UA.Networking
+ {
+@@ -84,31 +85,37 @@ namespace FYP.UA.Networking
+         public int? DeckVersion { get; private set; }
+ 
+         [JsonProperty("sha256", Order = 4,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string Sha256 { get; private set; }
+ 
+         [JsonProperty("accepted", Order = 5,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public bool? Accepted { get; private set; }
+ 
+-        [JsonProperty("status", Order = 6,
++        [JsonProperty("cardIds", Order = 6,
++            NullValueHandling = NullValueHandling.Ignore)]
++        public IReadOnlyList<string> CardIds { get; private set; }
++
++        [JsonProperty("status", Order = 7,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string Status { get; private set; }
+ 
+-        public static UARoomMessage Deck(int seat, UADeckIdentity identity) =>
++        public static UARoomMessage Deck(int seat, UADeckIdentity identity,
++            IReadOnlyList<string> cardIds) =>
+             new UARoomMessage
+             {
+                 Kind = UARoomMessageKind.Deck,
+                 Seat = seat,
+                 DeckVersion = identity.Version,
+-                Sha256 = identity.Sha256
++                Sha256 = identity.Sha256,
++                CardIds = cardIds?.ToArray()
+             };
+ 
+         public static UARoomMessage Ready(int seat) => new UARoomMessage
+         {
+             Kind = UARoomMessageKind.Ready,
+             Seat = seat
+         };
+ 
+         public static UARoomMessage Validation(int seat, bool accepted) =>
+             new UARoomMessage
+@@ -206,25 +213,28 @@ namespace FYP.UA.Networking
+         {
+             if (!MemberHasType(wireObject, "version", JTokenType.Integer) ||
+                 !MemberHasType(wireObject, "kind", JTokenType.Integer) ||
+                 !MemberHasType(wireObject, "seat", JTokenType.Integer))
+                 return false;
+             int kind = wireObject["kind"].Value<int>();
+             switch ((UARoomMessageKind)kind)
+             {
+                 case UARoomMessageKind.Deck:
+                     return HasExactMembers(wireObject, "version", "kind",
+-                            "seat", "deckVersion", "sha256") &&
++                            "seat", "deckVersion", "sha256", "cardIds") &&
+                         MemberHasType(wireObject, "deckVersion",
+                             JTokenType.Integer) &&
+                         MemberHasType(wireObject, "sha256",
+-                            JTokenType.String);
++                            JTokenType.String) &&
++                        MemberHasType(wireObject, "cardIds", JTokenType.Array) &&
++                        wireObject["cardIds"].Count() == 50 &&
++                        wireObject["cardIds"].All(id => id.Type == JTokenType.String);
+                 case UARoomMessageKind.Ready:
+                 case UARoomMessageKind.Start:
+                     return HasExactMembers(wireObject, "version", "kind",
+                         "seat");
+                 case UARoomMessageKind.Validation:
+                     return HasExactMembers(wireObject, "version", "kind",
+                             "seat", "accepted") &&
+                         MemberHasType(wireObject, "accepted",
+                             JTokenType.Boolean);
+                 case UARoomMessageKind.Error:
+@@ -294,26 +304,48 @@ namespace FYP.UA.Networking
+                 }
+             }
+ 
+             private bool ReadValue()
+             {
+                 if (index >= source.Length)
+                     return false;
+                 char current = source[index];
+                 if (current == '"')
+                     return ReadString();
++                if (current == '[')
++                    return ReadStringArray();
+                 if (current == '-' || IsDigit(current))
+                     return ReadInteger();
+                 return ReadLiteral("true") || ReadLiteral("false") ||
+                     ReadLiteral("null");
+             }
+ 
++            private bool ReadStringArray()
++            {
++                if (!Take('['))
++                    return false;
++                SkipWhitespace();
++                if (Take(']'))
++                    return true;
++                while (true)
++                {
++                    if (!ReadString())
++                        return false;
++                    SkipWhitespace();
++                    if (Take(']'))
++                        return true;
++                    if (!Take(','))
++                        return false;
++                    SkipWhitespace();
++                }
++            }
++
+             private bool ReadInteger()
+             {
+                 if (Take('-') && index >= source.Length)
+                     return false;
+                 if (Take('0'))
+                     return index >= source.Length ||
+                         !IsDigit(source[index]);
+                 if (index >= source.Length ||
+                     source[index] < '1' || source[index] > '9')
+                     return false;
+@@ -434,31 +466,36 @@ namespace FYP.UA.Networking
+                 if (value >= '0' && value <= '9')
+                     return value - '0';
+                 if (value >= 'a' && value <= 'f')
+                     return value - 'a' + 10;
+                 if (value >= 'A' && value <= 'F')
+                     return value - 'A' + 10;
+                 return -1;
+             }
+         }
+ 
+-        private static bool Valid(UARoomMessage message)
++        internal static bool Valid(UARoomMessage message)
+         {
+             if (message == null || message.Version != 1 ||
+                 !Enum.IsDefined(typeof(UARoomMessageKind), message.Kind) ||
+                 message.Seat < 0 || message.Seat > 1)
+                 return false;
++            if (message.Kind != UARoomMessageKind.Deck && message.CardIds != null)
++                return false;
+             switch (message.Kind)
+             {
+                 case UARoomMessageKind.Deck:
+-                    return message.DeckVersion == 1 &&
++                    return message.Seat == 1 && message.DeckVersion == 1 &&
+                         ValidHash(message.Sha256) &&
++                        message.CardIds != null && message.CardIds.Count == 50 &&
++                        message.CardIds.All(id => !string.IsNullOrWhiteSpace(id) &&
++                            id.Length <= 128) &&
+                         message.Accepted == null && message.Status == null;
+                 case UARoomMessageKind.Ready:
+                 case UARoomMessageKind.Start:
+                     return message.DeckVersion == null &&
+                         message.Sha256 == null && message.Accepted == null &&
+                         message.Status == null;
+                 case UARoomMessageKind.Validation:
+                     return message.Accepted.HasValue &&
+                         message.DeckVersion == null && message.Sha256 == null &&
+                         message.Status == null;
+@@ -476,163 +513,159 @@ namespace FYP.UA.Networking
+             value != null && value.Length == 64 && value.All(character =>
+                 character >= '0' && character <= '9' ||
+                 character >= 'a' && character <= 'f');
+     }
+ 
+     public sealed class UANetworkRoomSession : IUANetworkBootstrapSession
+     {
+         public const string BattleSceneName = "UA Battle Zone";
+ 
+         private readonly IUARoomTransport transport;
+-        private readonly UADeckIdentity authoritativeDeck;
+-        private readonly Func<MatchState> hostStateFactory;
++        private readonly EvaRedDeckDefinition localDeck;
++        private readonly Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory;
++        private readonly Func<EvaRedDeckDefinition, EvaRedDeckDefinition, MatchState> hostStateFactory;
+         private readonly Func<UAReconnectService> reconnectServiceFactory;
+         private readonly bool[] deckAccepted = new bool[2];
+         private readonly bool[] ready = new bool[2];
+         private UANetworkCoordinator coordinator;
++        private EvaRedDeckDefinition remoteDeck;
++        private bool hostStateInitialized;
+         private ulong? remoteConnectionId;
+         private bool disposed;
+         private bool started;
+         private RoomRole role;
+ 
+         public UANetworkRoomSession(UALanConnectionService connectionService,
+             EvaRedDeckDefinition deck)
+-            : this((IUARoomTransport)connectionService,
+-                UADeckIdentity.FromDeck(deck), () => MatchSetupEngine.Create(
+-                    "ua-lan-" + Guid.NewGuid().ToString("N"), deck, deck,
+-                    CreateHostSeed()))
++            : this(connectionService, deck, ids => null)
+         {
+         }
+ 
+-        internal UANetworkRoomSession(IUARoomTransport transport,
+-            UADeckIdentity authoritativeDeck,
+-            Func<MatchState> hostStateFactory)
+-            : this(transport, authoritativeDeck, hostStateFactory,
++        public UANetworkRoomSession(UALanConnectionService connectionService,
++            EvaRedDeckDefinition deck,
++            Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory)
++            : this((IUARoomTransport)connectionService, deck, remoteDeckFactory,
++                (host, client) => MatchSetupEngine.Create(
++                    "ua-lan-" + Guid.NewGuid().ToString("N"), host, client,
++                    CreateHostSeed()),
+                 () => new UAReconnectService())
+         {
+         }
+ 
+         internal UANetworkRoomSession(IUARoomTransport transport,
+-            UADeckIdentity authoritativeDeck,
+-            Func<MatchState> hostStateFactory,
++            EvaRedDeckDefinition localDeck,
++            Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory,
++            Func<EvaRedDeckDefinition, EvaRedDeckDefinition, MatchState> hostStateFactory,
+             Func<UAReconnectService> reconnectServiceFactory)
+         {
+             this.transport = transport ??
+                 throw new ArgumentNullException(nameof(transport));
+-            this.authoritativeDeck = authoritativeDeck;
++            this.localDeck = localDeck ??
++                throw new ArgumentNullException(nameof(localDeck));
++            this.remoteDeckFactory = remoteDeckFactory ??
++                throw new ArgumentNullException(nameof(remoteDeckFactory));
+             this.hostStateFactory = hostStateFactory ??
+                 throw new ArgumentNullException(nameof(hostStateFactory));
+             this.reconnectServiceFactory = reconnectServiceFactory ??
+                 throw new ArgumentNullException(
+                     nameof(reconnectServiceFactory));
+-            Status = "未连接";
++            Status = "Not connected";
+             transport.ClientConnected += HandleConnected;
+             transport.ClientDisconnected += HandleDisconnected;
+             transport.RoomMessageReceived += HandleRoomMessage;
+         }
+ 
+         public bool IsConnected { get; private set; }
+         public bool CanReady => IsConnected && !started &&
+             (role == RoomRole.Host && deckAccepted[0] ||
+              role == RoomRole.Client && deckAccepted[1]);
+         public string Status { get; private set; }
+-        public UADeckIdentity LocalDeckIdentity => authoritativeDeck;
++        public UADeckIdentity LocalDeckIdentity => UADeckIdentity.FromDeck(localDeck);
+         public UANetworkCoordinator Coordinator => coordinator;
+         public PlayerId? LocalPlayer => role == RoomRole.Host
+             ? new PlayerId(0)
+             : role == RoomRole.Client ? new PlayerId(1) : (PlayerId?)null;
+ 
+         public event Action<string> StatusChanged;
+         public event Action MatchStarting;
+ 
+         public bool StartHost(ushort port)
+         {
+             if (disposed || role != RoomRole.None || port == 0)
+-                return Fail("无法启动 Host，请检查端口。", false);
+-            MatchState state;
+-            try
+-            {
+-                state = hostStateFactory();
+-            }
+-            catch (Exception)
+-            {
+-                return Fail("无法加载指定 EVA Red 牌组。", false);
+-            }
+-            if (state == null)
+-                return Fail("无法创建 Host 权威比赛。", false);
+-            coordinator = new UANetworkCoordinator(transport, state,
++                return Fail("Cannot start host — check the port", false);
++            coordinator = new UANetworkCoordinator(transport, null,
+                 reconnectServiceFactory());
+             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
+             if (!coordinator.StartHost(port))
+             {
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+                 coordinator.Dispose();
+                 coordinator = null;
+-                return Fail("Host 启动失败。", false);
++                return Fail("Host failed to start", false);
+             }
+             role = RoomRole.Host;
+             IsConnected = true;
+             deckAccepted[0] = true;
+-            SetStatus("Host 已启动，等待客户端连接。", true);
++            SetStatus("Host connected — waiting for opponent", true);
+             return true;
+         }
+ 
+         public bool StartClient(string address, ushort port)
+         {
+             if (disposed || role != RoomRole.None || port == 0 ||
+                 !ValidAddress(address))
+-                return Fail("无法连接，请检查主机地址和端口。", false);
++                return Fail("Cannot connect — check the host address and port", false);
+             coordinator = new UANetworkCoordinator(transport, null,
+                 reconnectServiceFactory());
+             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
+             if (!coordinator.StartClient(address, port))
+             {
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+                 coordinator.Dispose();
+                 coordinator = null;
+-                return Fail("客户端连接启动失败。", false);
++                return Fail("Client failed to connect", false);
+             }
+             role = RoomRole.Client;
+-            SetStatus("正在连接 Host…", true);
++            SetStatus("Connecting to host", true);
+             return true;
+         }
+ 
+         public bool SetReady()
+         {
+             if (!CanReady)
+-                return Fail("牌组尚未通过校验，不能准备。", false);
++                return Fail("Deck has not been accepted — cannot ready", false);
+             if (role == RoomRole.Host)
+             {
+                 ready[0] = true;
+-                SetStatus("Host 已准备，等待客户端。", true);
++                SetStatus("Host ready — waiting for opponent", true);
+                 TryStartMatch();
+                 return true;
+             }
+             if (!transport.SendRoomMessageToServer(UARoomMessage.Ready(1)))
+-                return Fail("发送准备状态失败。", false);
++                return Fail("Failed to send ready status", false);
+             ready[1] = true;
+-            SetStatus("已准备，等待 Host 开始。", true);
++            SetStatus("Ready — waiting for host", true);
+             return true;
+         }
+ 
+         public void Dispose()
+         {
+             if (disposed)
+                 return;
+             disposed = true;
+             transport.ClientConnected -= HandleConnected;
+             transport.ClientDisconnected -= HandleDisconnected;
+             transport.RoomMessageReceived -= HandleRoomMessage;
+             if (coordinator != null)
+             {
+                 if (role == RoomRole.Host && started)
+-                    coordinator.EndMatch("Host 已结束对局，对局结束。");
++                    coordinator.EndMatch("Host ended the match");
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+             }
+             coordinator?.Dispose();
+             coordinator = null;
+             transport.Dispose();
+         }
+ 
+         public void Tick()
+         {
+             coordinator?.Tick();
+@@ -653,168 +686,209 @@ namespace FYP.UA.Networking
+             {
+                 if (connectionId == transport.ServerClientId)
+                     return;
+                 if (remoteConnectionId.HasValue &&
+                     remoteConnectionId.Value != connectionId)
+                 {
+                     transport.DisconnectClient(connectionId);
+                     return;
+                 }
+                 remoteConnectionId = connectionId;
+-                SetStatus("客户端已连接，等待牌组校验。", true);
++                SetStatus("Opponent connected — validating deck", true);
+                 return;
+             }
+             if (role != RoomRole.Client || IsConnected)
+                 return;
+             IsConnected = true;
+             if (!transport.SendRoomMessageToServer(UARoomMessage.Deck(
+-                    1, authoritativeDeck)))
++                    1, LocalDeckIdentity, localDeck.CardIds)))
+             {
+-                Fail("提交牌组摘要失败。", false);
++                Fail("Failed to submit deck", false);
+                 return;
+             }
+-            SetStatus("已连接，等待 Host 校验牌组。", true);
++            SetStatus("Connected — waiting for host to validate deck", true);
+         }
+ 
+         private void HandleDisconnected(ulong connectionId)
+         {
+             if (disposed)
+                 return;
+             if (started)
+                 return;
+             if (role == RoomRole.Host && remoteConnectionId == connectionId)
+             {
+                 remoteConnectionId = null;
+                 deckAccepted[1] = false;
+                 ready[1] = false;
+-                SetStatus("客户端已断开。", true);
++                SetStatus("Client disconnected", true);
+             }
+             else if (role == RoomRole.Client)
+             {
+                 IsConnected = false;
+                 deckAccepted[1] = false;
+                 ready[1] = false;
+-                SetStatus("与 Host 的连接已断开。", true);
++                SetStatus("Host disconnected", true);
+             }
+         }
+ 
+         private void HandleRoomMessage(ulong sender, UARoomMessage message)
+         {
+             if (disposed || started)
+                 return;
++            if (!UARoomMessageCodec.Valid(message))
++            {
++                Fail("Invalid room message", false);
++                return;
++            }
+             if (role == RoomRole.Host)
+                 HandleHostMessage(sender, message);
+             else if (role == RoomRole.Client)
+                 HandleClientMessage(sender, message);
+         }
+ 
+         private void HandleHostMessage(ulong sender, UARoomMessage message)
+         {
+             if (!remoteConnectionId.HasValue ||
+                 sender != remoteConnectionId.Value || message == null ||
+                 message.Seat != 1)
+             {
+-                RejectRoomInput(sender, "收到非法房间消息。", false);
++                RejectRoomInput(sender, "Invalid room message", false);
+                 return;
+             }
+             switch (message.Kind)
+             {
+                 case UARoomMessageKind.Deck:
+-                    var identity = new UADeckIdentity(
+-                        message.DeckVersion.GetValueOrDefault(), message.Sha256);
+-                    if (!identity.Equals(authoritativeDeck))
++                    if (hostStateInitialized)
+                     {
+-                        deckAccepted[1] = false;
+-                        ready[1] = false;
+-                        RejectRoomInput(sender, "牌组摘要或版本不匹配。", true);
++                        RejectRoomInput(sender, "Match decks are already locked", true);
++                        return;
++                    }
++                    ready[1] = false;
++                    deckAccepted[1] = false;
++                    remoteDeck = null;
++                    try
++                    {
++                        remoteDeck = remoteDeckFactory(message.CardIds);
++                    }
++                    catch (Exception)
++                    {
++                        // Validation failures leave the room available for another deck.
++                    }
++                    if (remoteDeck == null ||
++                        !UADeckIdentity.FromDeck(remoteDeck).Equals(new UADeckIdentity(
++                            message.DeckVersion.Value, message.Sha256)) ||
++                        !remoteDeck.CardIds.SequenceEqual(message.CardIds))
++                    {
++                        remoteDeck = null;
++                        transport.SendRoomMessage(sender, UARoomMessage.Validation(1, false));
++                        RejectRoomInput(sender, "Opponent deck rejected", true);
+                         return;
+                     }
+                     deckAccepted[1] = true;
+                     transport.SendRoomMessage(sender,
+                         UARoomMessage.Validation(1, true));
+-                    SetStatus("双方 EVA Red 牌组校验通过。", true);
++                    SetStatus("Opponent deck accepted", true);
+                     break;
+                 case UARoomMessageKind.Ready:
+                     if (!deckAccepted[1])
+                     {
+-                        RejectRoomInput(sender, "牌组尚未校验，不能准备。", true);
++                        RejectRoomInput(sender, "Deck has not been accepted — cannot ready", true);
+                         return;
+                     }
+                     ready[1] = true;
+-                    SetStatus("客户端已准备。", true);
++                    SetStatus("Client ready", true);
+                     TryStartMatch();
+                     break;
+                 default:
+-                    RejectRoomInput(sender, "客户端消息方向非法。", true);
++                    RejectRoomInput(sender, "Invalid client message direction", true);
+                     break;
+             }
+         }
+ 
+         private void HandleClientMessage(ulong sender, UARoomMessage message)
+         {
+             if (sender != transport.ServerClientId || message == null)
+             {
+-                Fail("忽略非法 Host 消息。", false);
++                Fail("Ignored invalid host message", false);
+                 return;
+             }
+             switch (message.Kind)
+             {
+                 case UARoomMessageKind.Validation:
+                     if (message.Seat != 1 || message.Accepted != true)
+                     {
+-                        Fail("牌组校验失败。", false);
++                        deckAccepted[1] = false;
++                        ready[1] = false;
++                        Fail("Deck rejected", false);
+                         return;
+                     }
+                     deckAccepted[1] = true;
+-                    SetStatus("牌组校验通过，可以准备。", true);
++                    SetStatus("Deck accepted — ready available", true);
+                     break;
+                 case UARoomMessageKind.Error:
+                     if (message.Seat == 1)
+                         Fail(message.Status, false);
+                     break;
+                 case UARoomMessageKind.Start:
+                     if (message.Seat != 0 || !deckAccepted[1] || !ready[1])
+                     {
+-                        Fail("忽略未经授权的开始信号。", false);
++                        Fail("Ignored unauthorized start signal", false);
+                         return;
+                     }
+                     started = true;
+-                    SetStatus("Host 已授权，等待 NGO 同步比赛场景。", true);
++                    SetStatus("Host authorized match — waiting for scene synchronization", true);
+                     break;
+                 default:
+-                    Fail("Host 消息方向非法。", false);
++                    Fail("Invalid host message direction", false);
+                     break;
+             }
+         }
+ 
+         private void TryStartMatch()
+         {
+             if (started || role != RoomRole.Host ||
+                 !deckAccepted[0] || !deckAccepted[1] ||
+                 !ready[0] || !ready[1] || !remoteConnectionId.HasValue)
+                 return;
++            if (!hostStateInitialized)
++            {
++                try
++                {
++                    hostStateInitialized = coordinator.InitializeHostState(
++                        hostStateFactory(localDeck, remoteDeck));
++                }
++                catch (Exception)
++                {
++                    hostStateInitialized = false;
++                }
++                if (!hostStateInitialized)
++                {
++                    Fail("Cannot create the host match", false);
++                    return;
++                }
++            }
+             if (!transport.SendRoomMessage(remoteConnectionId.Value,
+                     UARoomMessage.Start(0)))
+             {
+-                Fail("开始信号发送失败，双方仍在房间。", false);
++                Fail("Failed to send start signal — both players remain in room", false);
+                 return;
+             }
+             if (!transport.TryLoadScene(BattleSceneName))
+             {
+                 transport.SendRoomMessage(remoteConnectionId.Value,
+                     UARoomMessage.Error(1,
+-                        "Host 场景启动失败，双方仍在房间。"));
+-                Fail("Host 场景启动失败，双方仍在房间。", false);
++                        "Host scene failed to start — both players remain in room"));
++                Fail("Host scene failed to start — both players remain in room", false);
+                 return;
+             }
+             started = true;
+-            SetStatus("双方已准备，正在进入比赛。", true);
++            SetStatus("Both players ready — starting match", true);
+             MatchStarting?.Invoke();
+         }
+ 
+         private void RejectRoomInput(ulong sender, string status,
+             bool reply)
+         {
+             if (reply && remoteConnectionId == sender)
+                 transport.SendRoomMessage(sender,
+                     UARoomMessage.Error(1, status));
+             Fail(status, false);
+diff --git a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+index 4a5c135b..ca5651e4 100644
+--- a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
++++ b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+@@ -376,21 +376,21 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(clientChannel.ClientObservableLog,
+                 Does.Not.Contain(reconnectToken),
+                 "The client-observable log must not record raw credentials.");
+ 
+             long finalRevision = state.Revision;
+             hostRoom.Dispose();
+             hostRoom = null;
+             FlushHostOutput(ReconnectedClientId);
+             Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+-                Does.Contain("Host 已结束对局").And.Contain("对局结束"));
++                Does.Contain("Host ended the match"));
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                 Does.Not.Contain("迁移"));
+             Assert.That(input.InputEnabled, Is.False);
+             Assert.That(state.Revision, Is.EqualTo(finalRevision));
+         }
+ 
+         [UnityTest]
+         public IEnumerator RealNgoHostDropDuringMatchEndsClientWithoutMigration()
+         {
+             yield return SceneManager.LoadSceneAsync(
+@@ -420,21 +420,21 @@ namespace FYP.UA.Networking.Tests
+ 
+             clock.Advance(TimeSpan.FromSeconds(31));
+             clientRoom.Tick();
+             Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(clientRoom.Coordinator.Submit(
+                 new MatchCommandEnvelope(state.MatchId,
+                     "post-host-drop", revisionBeforeDrop,
+                     new DecideMulliganCommand(false))), Is.False,
+                 "A safely-ended client must reject further input.");
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+-                Does.Contain("Host").And.Contain("对局结束"));
++                Does.Contain("Host").And.Contain("match ended"));
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+                 Does.Not.Contain("迁移"));
+             Assert.That(state.Revision, Is.EqualTo(revisionBeforeDrop));
+         }
+ 
+         [Test]
+         public void ProductionEvaDeckSeedFourFixesDocumentedDemoCards()
+         {
+             EvaRedDeckDefinition deck = LoadProductionDeck();
+             Assert.That(deck.CardIds, Has.Count.EqualTo(50));
+@@ -475,43 +475,48 @@ namespace FYP.UA.Networking.Tests
+             Type loader = Type.GetType(
+                 "FYP.UA.Network.Adapters.EvaRedDeckLoader, Assembly-CSharp",
+                 true);
+             return (EvaRedDeckDefinition)loader.GetMethod("Load",
+                     BindingFlags.Public | BindingFlags.Static)
+                 .Invoke(null, new object[] { json, database });
+         }
+ 
+         private void BuildProductionPeerSeam(EvaRedDeckDefinition deck)
+         {
++            // Keep the scripted 30-card gameplay state and seed positions;
++            // the room protocol independently requires a full 50-card submission.
++            EvaRedDeckDefinition roomDeck = EvaRedDeckCanonicalizer.Create(
++                deck.CardIds.Concat(Enumerable.Repeat(deck.CardIds[0],
++                    50 - deck.CardIds.Count)), deck.Catalog);
+             GameObject hostObject = Track(new GameObject("acceptance-host"));
+             hostManager =
+                 hostObject.AddComponent<NetworkManager>();
+             UnityTransport hostUnity =
+                 hostObject.AddComponent<UnityTransport>();
+             hostManager.NetworkConfig = new NetworkConfig();
+             GameObject clientObject = Track(new GameObject("acceptance-client"));
+             clientManager =
+                 clientObject.AddComponent<NetworkManager>();
+             UnityTransport clientUnity =
+                 clientObject.AddComponent<UnityTransport>();
+             clientManager.NetworkConfig = new NetworkConfig();
+             hostChannel = new DelayedNamedMessageChannel(clock);
+             clientChannel = new DelayedNamedMessageChannel(clock);
+             hostService = UALanConnectionService.CreateWithInjectedChannel(
+                 hostManager, hostChannel);
+             clientService = UALanConnectionService.CreateWithInjectedChannel(
+                 clientManager, clientChannel);
+-            UADeckIdentity identity = UADeckIdentity.FromDeck(deck);
+-            hostRoom = new UANetworkRoomSession(hostService, identity,
+-                () => state, () => new UAReconnectService(clock));
+-            clientRoom = new UANetworkRoomSession(clientService, identity,
+-                () => null, () => new UAReconnectService(clock));
++            hostRoom = new UANetworkRoomSession(hostService, roomDeck,
++                ids => ids.SequenceEqual(roomDeck.CardIds) ? roomDeck : null,
++                (host, client) => state, () => new UAReconnectService(clock));
++            clientRoom = new UANetworkRoomSession(clientService, roomDeck,
++                ids => null, (host, client) => null, () => new UAReconnectService(clock));
+         }
+ 
+         private IEnumerator CompleteRoomHandshake()
+         {
+             ((IUALanTransport)hostService).ClientConnected += id =>
+                 observedHostConnections.Add(id);
+             Assert.That(hostRoom.StartHost(18123), Is.True);
+             Assert.That(clientRoom.StartClient("127.0.0.1", 18123), Is.True);
+             clientRoom.Coordinator.RecoverySnapshotReceived += snapshot =>
+                 recoverySnapshot = snapshot;
+@@ -712,21 +717,21 @@ namespace FYP.UA.Networking.Tests
+                 Does.Contain(ReconnectedClientId));
+             Assert.That(observedHostConnections,
+                 Does.Contain(ReconnectedClientId));
+             FlushClientOnly(ReconnectedClientId, "reconnect request");
+             FlushHostOutput(ReconnectedClientId);
+             Assert.That(hostRoom.Coordinator.IsMatchPaused, Is.False,
+                 "Host status: " + hostRoom.Coordinator.ConnectionStatus);
+             Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False,
+                 "Client status: " + clientRoom.Coordinator.ConnectionStatus);
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+-                Does.Contain("重连成功"));
++                Does.Contain("Reconnected"));
+         }
+ 
+         private void FlushClientCommandAndHostOutput(ulong clientId)
+         {
+             FlushClientOnly(clientId, "match command");
+             FlushHostOutput(clientId);
+         }
+ 
+         private void FlushConcurrentJoinMessages()
+         {
+diff --git a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+index ec83582f..11c4f8c1 100644
+--- a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+@@ -19,20 +19,187 @@ using UnityEditor.SceneManagement;
+ #endif
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UANetworkBootstrapTests
+     {
+         private const string DeckHash =
+             "f513f00ea3d31eabcabfdc97ff857b70dc80ab85832a5032c263b1980f206cb1";
+         private readonly List<GameObject> cleanup = new List<GameObject>();
+ 
++        [Test]
++        public void DeckMessageRoundTripsExactlyFiftyCardIds()
++        {
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            byte[] payload = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
++                1, UADeckIdentity.FromDeck(deck), deck.CardIds));
++            Assert.That(UARoomMessageCodec.TryDeserialize(payload,
++                out UARoomMessage decoded), Is.True);
++            Assert.That(decoded.CardIds, Is.EqualTo(deck.CardIds));
++        }
++
++        [TestCase(49)]
++        [TestCase(51)]
++        public void DeckMessageRejectsWrongCardCount(int count)
++        {
++            AssertRejected(DeckWire(Enumerable.Repeat("card", count)));
++        }
++
++        [TestCase("")]
++        [TestCase(" ")]
++        [TestCase(null)]
++        public void DeckMessageRejectsBlankCardId(string invalidId)
++        {
++            string[] ids = CreateRoomDeck().CardIds.ToArray();
++            ids[17] = invalidId;
++            AssertRejected(DeckWire(ids));
++        }
++
++        [Test]
++        public void DeckMessageRejectsOversizedCardId()
++        {
++            string[] ids = CreateRoomDeck().CardIds.ToArray();
++            ids[17] = new string('X', 129);
++            AssertRejected(DeckWire(ids));
++            ids[17] = new string('X', 128);
++            Assert.That(UARoomMessageCodec.TryDeserialize(
++                System.Text.Encoding.UTF8.GetBytes(DeckWire(ids)), out _), Is.True);
++        }
++
++        [TestCase("{}")]
++        [TestCase("[17]")]
++        [TestCase("[\"card\",]")]
++        [TestCase("[\"card\",/*comment*/\"card\"]")]
++        public void DeckMessageRejectsMalformedCardIdArrays(string array)
++        {
++            AssertRejected("{\"version\":1,\"kind\":1,\"seat\":1," +
++                "\"deckVersion\":1,\"sha256\":\"" + DeckHash +
++                "\",\"cardIds\":" + array + "}");
++        }
++
++        [Test]
++        public void DeckMessageRejectsWrongVersionAndDirection()
++        {
++            string valid = DeckWire(CreateRoomDeck().CardIds);
++            AssertRejected(valid.Replace("\"version\":1", "\"version\":2"));
++            AssertRejected(valid.Replace("\"deckVersion\":1", "\"deckVersion\":2"));
++            AssertRejected(valid.Replace("\"seat\":1", "\"seat\":0"));
++        }
++
++        [Test]
++        public void HostBuildsStateFromDifferentAcceptedDecksOnlyAfterBothReady()
++        {
++            var transport = new FakeRoomTransport();
++            EvaRedDeckDefinition host = CreateRoomDeck();
++            EvaRedDeckDefinition client = CreateRoomDeck(20);
++            MatchState created = null;
++            int creations = 0;
++            using var room = new UANetworkRoomSession(transport, host,
++                ids => ids.SequenceEqual(client.CardIds) ? client : null,
++                (first, second) =>
++                {
++                    creations++;
++                    return created = MatchSetupEngine.Create("different", first, second, 17);
++                }, () => new UAReconnectService());
++            Assert.That(room.StartHost(7777), Is.True);
++            Assert.That(created, Is.Null);
++            transport.Connect(1);
++            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(client), client.CardIds));
++            room.SetReady();
++            Assert.That(created, Is.Null);
++            transport.BeforeRoomSend = message =>
++            {
++                if (message.Kind == UARoomMessageKind.Start)
++                    Assert.That(GetField<MatchState>(room.Coordinator, "hostState"),
++                        Is.SameAs(created).And.Not.Null);
++            };
++            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
++            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
++            Assert.That(creations, Is.EqualTo(1));
++            Assert.That(created.Player(0).Deck.Concat(created.Player(0).Hand)
++                .Select(card => card.DefinitionId), Is.EquivalentTo(host.CardIds));
++            Assert.That(created.Player(1).Deck.Concat(created.Player(1).Hand)
++                .Select(card => card.DefinitionId), Is.EquivalentTo(client.CardIds));
++            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
++        }
++
++        [TestCase(false)]
++        [TestCase(true)]
++        public void InvalidRemoteDeckLeavesRoomActiveAndCannotReady(bool throws)
++        {
++            var transport = new FakeRoomTransport();
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            using var room = new UANetworkRoomSession(transport, deck,
++                ids => throws ? throw new ArgumentException("Invalid deck") : null,
++                (host, client) => throw new AssertionException("Must not create match"),
++                () => new UAReconnectService());
++            room.StartHost(7777);
++            transport.Connect(1);
++            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            room.SetReady();
++            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
++            Assert.That(room.IsConnected, Is.True);
++            Assert.That(GetField<bool[]>(room, "deckAccepted")[1], Is.False);
++            Assert.That(GetField<bool[]>(room, "ready")[1], Is.False);
++            Assert.That(transport.SceneLoads, Is.Empty);
++        }
++
++        [Test]
++        public void DisconnectClearsRemoteAcceptanceAndReadyAndAllowsFreshClient()
++        {
++            var transport = new FakeRoomTransport();
++            using var room = CreateHostRoom(transport);
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            room.StartHost(7777);
++            transport.Connect(1);
++            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
++            Assert.That(GetField<bool[]>(room, "ready")[1], Is.True);
++            transport.Disconnect(1);
++            Assert.That(GetField<bool[]>(room, "deckAccepted")[1], Is.False);
++            Assert.That(GetField<bool[]>(room, "ready")[1], Is.False);
++            transport.Connect(2);
++            transport.ReceiveRoom(2, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            room.SetReady();
++            transport.ReceiveRoom(2, UARoomMessage.Ready(1));
++            Assert.That(room.Coordinator.IsMatchPaused, Is.False);
++            Assert.That(room.Coordinator.TryGetSeat(2, out PlayerId seat), Is.True);
++            Assert.That(seat, Is.EqualTo(new PlayerId(1)));
++            Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
++        }
++
++        private static string DeckWire(IEnumerable<string> ids) =>
++            "{\"version\":1,\"kind\":1,\"seat\":1,\"deckVersion\":1," +
++            "\"sha256\":\"" + DeckHash + "\",\"cardIds\":" +
++            CardIdsJson(ids) + "}";
++
++        private static string CardIdsJson(IEnumerable<string> ids) =>
++            "[" + string.Join(",", ids.Select(id => id == null ? "null" :
++                "\"" + id.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"")) + "]";
++
++        private static EvaRedDeckDefinition CreateRoomDeck(int firstNumber = 1)
++        {
++            var catalog = Enumerable.Range(firstNumber, 13).Select(number =>
++                new CardDefinition($"UA44BT/EVA-1-{number:000}C",
++                    CardType.Character, 3000, 0, EnergyRequirement.None,
++                    EnergyRequirement.None, "-", "-", TriggerKind.Draw,
++                    string.Empty, new[] { Keyword.Step }, "Network test", null,
++                    0, 1)).ToDictionary(card => card.CardId);
++            return new EvaRedDeckDefinition(catalog.Keys.SelectMany(id =>
++                Enumerable.Repeat(id, 4)).Take(50), catalog,
++                firstNumber == 1 ? DeckHash : new string('a', 64));
++        }
++
+         [TearDown]
+         public void TearDown()
+         {
+             ResetDeckStoreFolderOverride();
+             foreach (GameObject item in cleanup)
+             {
+                 if (item != null)
+                     UnityEngine.Object.DestroyImmediate(item);
+             }
+             cleanup.Clear();
+@@ -208,42 +375,42 @@ namespace FYP.UA.Networking.Tests
+         public void WrongDeckOneSidedReadyAndClientForgedStartCannotStart()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             Assert.That(room.StartHost(7777), Is.True);
+             transport.Connect(1);
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, new string('0', 64))));
++                1, new UADeckIdentity(1, new string('0', 64)), CreateRoomDeck().CardIds));
+             room.SetReady();
+             transport.ReceiveRoom(1, UARoomMessage.Start(0));
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+ 
+             Assert.That(starts, Is.Zero);
+             Assert.That(transport.RoomToClients.Any(item =>
+                 item.Message.Kind == UARoomMessageKind.Error), Is.True);
+         }
+ 
+         [Test]
+         public void CorrectDecksAndBothReadyStartExactlyOnce()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             room.StartHost(7777);
+             transport.Connect(1);
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             room.SetReady();
+             Assert.That(starts, Is.Zero);
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+             room.SetReady();
+ 
+             Assert.That(starts, Is.EqualTo(1));
+             Assert.That(transport.RoomToClients.Count(item =>
+                 item.Message.Kind == UARoomMessageKind.Start), Is.EqualTo(1));
+             Assert.That(transport.SceneLoads,
+@@ -255,86 +422,86 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public void StartDeliveryFailureKeepsHostInRoomAndAllowsRetry()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             room.StartHost(7777);
+             transport.Connect(1);
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             room.SetReady();
+             transport.RoomSendSucceeds = false;
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+ 
+             Assert.That(starts, Is.Zero);
+             Assert.That(transport.SceneLoads, Is.Empty);
+-            Assert.That(room.Status, Does.Contain("发送"));
++            Assert.That(room.Status, Does.Contain("send"));
+ 
+             transport.RoomSendSucceeds = true;
+             room.SetReady();
+             Assert.That(starts, Is.EqualTo(1));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+         }
+ 
+         [Test]
+         public void NgoSceneLoadRejectionKeepsHostAndClientInRoomForRetry()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport
+             {
+                 SceneLoadSucceeds = false
+             };
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             room.StartHost(7777);
+             transport.Connect(1);
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             room.SetReady();
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+ 
+             Assert.That(starts, Is.Zero);
+-            Assert.That(room.Status, Does.Contain("场景"));
++            Assert.That(room.Status, Does.Contain("scene"));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
+ 
+             transport.SceneLoadSucceeds = true;
+             room.SetReady();
+             Assert.That(starts, Is.EqualTo(1));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(2));
+         }
+ 
+         [Test]
+         public void InvalidSenderSeatMalformedAndOutOfRangeMessagesDoNotPolluteState()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             room.StartHost(7777);
+             transport.Connect(1);
+ 
+             transport.ReceiveRoom(99, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                0, new UADeckIdentity(1, DeckHash)));
++                0, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             transport.ReceiveRoom(1, null);
+             transport.ReceiveRoom(1, UARoomMessage.Ready(2));
+             room.SetReady();
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+             Assert.That(starts, Is.Zero);
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+             Assert.That(starts, Is.EqualTo(1));
+         }
+ 
+         [Test]
+         public void ClientNeverInitiatesLocalTransitionFromStartMessage()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateClientRoom(transport);
+             int starts = 0;
+@@ -365,21 +532,21 @@ namespace FYP.UA.Networking.Tests
+         {
+             Assert.That(UARoomMessageCodec.TryDeserialize(null, out _), Is.False);
+             Assert.That(UARoomMessageCodec.TryDeserialize(
+                 System.Text.Encoding.UTF8.GetBytes("{"), out _), Is.False);
+             Assert.That(UARoomMessageCodec.TryDeserialize(
+                 System.Text.Encoding.UTF8.GetBytes(
+                     "{\"version\":1,\"kind\":1,\"seat\":2," +
+                     "\"deckVersion\":1,\"sha256\":\"" + DeckHash + "\"}"),
+                 out _), Is.False);
+             byte[] valid = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
+-                1, new UADeckIdentity(1, DeckHash)));
++                1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             Assert.That(UARoomMessageCodec.TryDeserialize(valid,
+                 out UARoomMessage decoded), Is.True);
+             Assert.That(decoded.Seat, Is.EqualTo(1));
+         }
+ 
+         [Test]
+         public void RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape()
+         {
+             AssertRejected("{\"version\":2,\"version\":1," +
+                 "\"kind\":2,\"seat\":1}");
+@@ -591,28 +758,29 @@ namespace FYP.UA.Networking.Tests
+                 "Assets/Scenes/UA/Card Content Download Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, EditorBuildSettings.scenes.Select(scene => scene.path));
+ #endif
+         }
+ 
+         private UANetworkRoomSession CreateHostRoom(FakeRoomTransport transport)
+         {
+-            return new UANetworkRoomSession(transport,
+-                new UADeckIdentity(1, DeckHash), CreateState);
++            return new UANetworkRoomSession(transport, CreateRoomDeck(),
++                ids => ids.SequenceEqual(CreateRoomDeck().CardIds) ? CreateRoomDeck() : null,
++                (host, client) => MatchSetupEngine.Create("bootstrap-test", host, client, 1414),
++                () => new UAReconnectService());
+         }
+ 
+         private UANetworkRoomSession CreateClientRoom(FakeRoomTransport transport)
+         {
+-            return new UANetworkRoomSession(transport,
+-                new UADeckIdentity(1, DeckHash), CreateState);
++            return CreateHostRoom(transport);
+         }
+ 
+         private UiFixture CreateUi()
+         {
+             GameObject root = Track(new GameObject("Bootstrap UI"));
+             UANetworkBootstrapUI ui = root.AddComponent<UANetworkBootstrapUI>();
+             UiFixture fixture = new UiFixture
+             {
+                 Ui = ui,
+                 Host = ButtonChild(root, "Host"),
+@@ -755,21 +923,21 @@ namespace FYP.UA.Networking.Tests
+                         $"RoomCodec_Rejects_{shape.Name}_Missing_{required}");
+                 }
+             }
+         }
+ 
+         private static IEnumerable<TestCaseData> ExplicitNullRoomWireShapes()
+         {
+             string[] allFields =
+             {
+                 "version", "kind", "seat", "deckVersion", "sha256",
+-                "accepted", "status"
++                "accepted", "status", "cardIds"
+             };
+             foreach (RoomWireShape shape in RoomWireShapes())
+             {
+                 foreach (string field in allFields)
+                 {
+                     var fields = new Dictionary<string, string>(shape.Fields)
+                     {
+                         [field] = "null"
+                     };
+                     yield return new TestCaseData(BuildWire(fields)).SetName(
+@@ -819,22 +987,23 @@ namespace FYP.UA.Networking.Tests
+ 
+         private static RoomWireShape[] RoomWireShapes()
+         {
+             return new[]
+             {
+                 new RoomWireShape("Deck", UARoomMessageKind.Deck,
+                     new Dictionary<string, string>
+                     {
+                         ["version"] = "1", ["kind"] = "1", ["seat"] = "1",
+                         ["deckVersion"] = "1", ["sha256"] = "\"" +
+-                            DeckHash + "\""
+-                    }, "version", "kind", "seat", "deckVersion", "sha256"),
++                            DeckHash + "\"",
++                        ["cardIds"] = CardIdsJson(CreateRoomDeck().CardIds)
++                    }, "version", "kind", "seat", "deckVersion", "sha256", "cardIds"),
+                 new RoomWireShape("Ready", UARoomMessageKind.Ready,
+                     new Dictionary<string, string>
+                     {
+                         ["version"] = "1", ["kind"] = "2", ["seat"] = "1"
+                     }, "version", "kind", "seat"),
+                 new RoomWireShape("Validation", UARoomMessageKind.Validation,
+                     new Dictionary<string, string>
+                     {
+                         ["version"] = "1", ["kind"] = "3", ["seat"] = "1",
+                         ["accepted"] = "true"
+@@ -927,20 +1096,21 @@ namespace FYP.UA.Networking.Tests
+             public ulong ServerClientId => 0;
+             public bool IsHost { get; private set; }
+             public bool IsClient { get; private set; }
+             public List<UARoomMessage> RoomToServer { get; } =
+                 new List<UARoomMessage>();
+             public List<RoomDelivery> RoomToClients { get; } =
+                 new List<RoomDelivery>();
+             public List<string> SceneLoads { get; } = new List<string>();
+             public bool RoomSendSucceeds { get; set; } = true;
+             public bool SceneLoadSucceeds { get; set; } = true;
++            public Action<UARoomMessage> BeforeRoomSend { get; set; }
+ 
+             public event Action<ulong> ClientConnected;
+             public event Action<ulong> ClientDisconnected;
+             public event Action<ulong, byte[]> CommandReceived;
+             public event Action<ulong, byte[]> SnapshotReceived;
+             public event Action<ulong, byte[]> RejectionReceived;
+             public event Action<ulong, UAReconnectMessage>
+                 ReconnectMessageReceived;
+             public event Action<ulong, UARoomMessage> RoomMessageReceived;
+ 
+@@ -967,32 +1137,35 @@ namespace FYP.UA.Networking.Tests
+             public bool RestartClient() => false;
+             public void DisconnectClient(ulong clientId) { }
+             public bool SendRoomMessageToServer(UARoomMessage message)
+             {
+                 RoomToServer.Add(message);
+                 return true;
+             }
+ 
+             public bool SendRoomMessage(ulong clientId, UARoomMessage message)
+             {
++                BeforeRoomSend?.Invoke(message);
+                 RoomToClients.Add(new RoomDelivery(clientId, message));
+                 return RoomSendSucceeds;
+             }
+ 
+             public bool TryLoadScene(string sceneName)
+             {
+                 SceneLoads.Add(sceneName);
+                 return SceneLoadSucceeds;
+             }
+ 
+             public void Connect(ulong clientId) =>
+                 ClientConnected?.Invoke(clientId);
++            public void Disconnect(ulong clientId) =>
++                ClientDisconnected?.Invoke(clientId);
+             public void ReceiveRoom(ulong clientId, UARoomMessage message) =>
+                 RoomMessageReceived?.Invoke(clientId, message);
+             public void Dispose() { }
+         }
+ 
+         private readonly struct RoomDelivery
+         {
+             public RoomDelivery(ulong clientId, UARoomMessage message)
+             {
+                 ClientId = clientId;
+diff --git a/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs b/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
+index 818cccf2..cd109008 100644
+--- a/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
+@@ -15,20 +15,44 @@ using UnityEngine;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.TestTools;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UANetworkCoordinatorTests
+     {
+         private readonly List<GameObject> objects = new List<GameObject>();
+         private readonly List<Action> restorations = new List<Action>();
+ 
++        [Test]
++        public void HostStartsWithoutStateAndInitializesExactlyOnce()
++        {
++            var transport = new FakeLanTransport();
++            using var coordinator = new UANetworkCoordinator(transport, null);
++            MatchState state = CreateState();
++            Assert.That(coordinator.InitializeHostState(state), Is.False);
++            Assert.That(coordinator.StartHost(7777), Is.True);
++            Assert.That(coordinator.TryGetSeat(0, out _), Is.True);
++            Assert.That(coordinator.Submit(new MatchCommandEnvelope(state.MatchId,
++                "early", 0, new DecideMulliganCommand(false))), Is.False);
++            transport.ReceiveCommand(0, Command(state, "early-remote",
++                new DecideMulliganCommand(false)));
++            Assert.That(Rejection(transport.Rejections.Single().Payload),
++                Is.EqualTo(RejectReason.InvalidState));
++            Assert.That(coordinator.InitializeHostState(null), Is.False);
++            Assert.That(coordinator.InitializeHostState(state), Is.True);
++            Assert.That(coordinator.InitializeHostState(CreateState()), Is.False);
++            Assert.That(coordinator.Submit(new DecideMulliganCommand(false)), Is.True);
++            Assert.That(state.Revision, Is.EqualTo(1));
++            coordinator.Dispose();
++            Assert.That(coordinator.InitializeHostState(CreateState()), Is.False);
++        }
++
+         [TearDown]
+         public void TearDown()
+         {
+             foreach (Action restore in restorations)
+                 restore();
+             restorations.Clear();
+             foreach (GameObject item in objects)
+             {
+                 if (item != null)
+                     UnityEngine.Object.DestroyImmediate(item);
+@@ -601,21 +625,21 @@ namespace FYP.UA.Networking.Tests
+             channel.Deliver("fyp.ua.reconnect.v1", 0,
+                 UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
+                     new string('a', 32))));
+             starter.FailNextClientStart = true;
+ 
+             RaiseConnection(service, false, 0);
+ 
+             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(coordinator.IsMatchPaused, Is.True);
+             Assert.That(coordinator.ConnectionStatus,
+-                Does.Contain("Host 已断线").And.Contain("对局结束"));
++                Does.Contain("Host disconnected").And.Contain("match ended"));
+         }
+ 
+         [Test]
+         public void ReopenedClientConnectionFailureEndsInsteadOfRestartLoop()
+         {
+             var gameObject = NewObject("reopened-client-failure");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig();
+@@ -626,21 +650,21 @@ namespace FYP.UA.Networking.Tests
+             coordinator.StartClient("127.0.0.1", 8123);
+             channel.Deliver("fyp.ua.reconnect.v1", 0,
+                 UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
+                     new string('a', 32))));
+             RaiseConnection(service, false, 0);
+ 
+             RaiseConnection(service, false, 0);
+ 
+             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(coordinator.ConnectionStatus,
+-                Does.Contain("Host 已断线").And.Contain("对局结束"));
++                Does.Contain("Host disconnected").And.Contain("match ended"));
+         }
+ 
+         [UnityTest]
+         public IEnumerator ProductionNetworkManagerStarterDefersUntilNgoCleanup()
+         {
+             var gameObject = NewObject("ngo-deferred-restart");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig
+@@ -688,25 +712,28 @@ namespace FYP.UA.Networking.Tests
+             var sceneAdapter = new RecordingNgoSceneAdapter
+             {
+                 Result = SceneEventProgressStatus.Started
+             };
+             var hostService = new UALanConnectionService(hostManager, hostUnity,
+                 new FakeNetworkStarter(), hostChannel, sceneAdapter);
+             var clientService = new UALanConnectionService(clientManager,
+                 clientUnity, new FakeNetworkStarter(), clientChannel,
+                 new RecordingNgoSceneAdapter());
+             MatchState state = CreateState();
+-            var identity = new UADeckIdentity(1, new string('a', 64));
+-            using var hostRoom = new UANetworkRoomSession(hostService, identity,
+-                () => state);
++            CardDefinition definition = state.Player(0).Deck[0].Definition;
++            var deck = new EvaRedDeckDefinition(Enumerable.Repeat(definition.CardId, 50),
++                new Dictionary<string, CardDefinition> { [definition.CardId] = definition },
++                new string('a', 64));
++            using var hostRoom = new UANetworkRoomSession(hostService, deck,
++                ids => deck, (host, client) => state, () => new UAReconnectService());
+             using var clientRoom = new UANetworkRoomSession(clientService,
+-                identity, () => null);
++                deck, ids => null, (host, client) => null, () => new UAReconnectService());
+             Assert.That(hostRoom.StartHost(8123), Is.True);
+             Assert.That(clientRoom.StartClient("127.0.0.1", 8123), Is.True);
+ 
+             RaiseConnection(hostService, true, 1);
+             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+             RaiseConnection(clientService, true, 41);
+             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+             Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
+             Assert.That(clientRoom.SetReady(), Is.True);
+             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+@@ -724,21 +751,21 @@ namespace FYP.UA.Networking.Tests
+             RaiseConnection(hostService, true, 2);
+             RaiseConnection(clientService, true, 52);
+             Assert.That(clientChannel.SentNames,
+                 Is.EqualTo(new[] { "fyp.ua.reconnect.v1" }),
+                 "A started room reconnect must remain unbound and send no deck.");
+             Deliver(clientChannel.Take("fyp.ua.reconnect.v1"), hostChannel, 2);
+             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+             Assert.That(clientRoom.Coordinator.IsMatchPaused, Is.False);
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+-                Does.Contain("重连成功"));
++                Does.Contain("Reconnected"));
+ 
+             GameObject runtimeObject = NewObject("runtime-owner-smoke");
+             runtimeObject.SetActive(false);
+             UANetworkBootstrapUI ui =
+                 runtimeObject.AddComponent<UANetworkBootstrapUI>();
+             Type ownerType = Type.GetType(
+                 "UANetworkBootstrapRuntimeOwner, Assembly-CSharp");
+             Component runtimeOwner = runtimeObject.AddComponent(ownerType);
+             SetField(runtimeOwner, "roomSession", clientRoom);
+             SetField(runtimeOwner, "bootstrapUI", ui);
+@@ -765,21 +792,21 @@ namespace FYP.UA.Networking.Tests
+             input.RequestInitialization();
+             Deliver(clientChannel.Take("fyp.ua.command.v1"), hostChannel, 2);
+             Assert.That(state.Revision, Is.EqualTo(2),
+                 "Recovered Client must continue through the Host processor.");
+ 
+             hostRoom.Dispose();
+             Deliver(hostChannel.Take("fyp.ua.reconnect.v1", 2),
+                 clientChannel, 0);
+             Assert.That(clientRoom.Coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(clientRoom.Coordinator.ConnectionStatus,
+-                Does.Contain("Host 已结束对局").And.Contain("对局结束"));
++                Does.Contain("Host ended the match"));
+             Assert.That(input.InputEnabled, Is.False);
+         }
+ 
+         [Test]
+         public void LanServiceHostUsesExactNgoSceneRequestAndOnlyStartedSucceeds()
+         {
+             var gameObject = NewObject("host-scene-adapter");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+diff --git a/Assets/Tests/PlayMode/UAReconnectTests.cs b/Assets/Tests/PlayMode/UAReconnectTests.cs
+index c55c32e8..e510872a 100644
+--- a/Assets/Tests/PlayMode/UAReconnectTests.cs
++++ b/Assets/Tests/PlayMode/UAReconnectTests.cs
+@@ -589,27 +589,27 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(state.Revision, Is.EqualTo(revision));
+             Assert.That(coordinator.IsMatchPaused, Is.True);
+ 
+             transport.Connect(3);
+             clock.Advance(TimeSpan.FromSeconds(30) + TimeSpan.FromTicks(1));
+             coordinator.Tick();
+             transport.ReceiveReconnect(3, UAReconnectMessage.Request(token,
+                 revision));
+ 
+             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+-            Assert.That(coordinator.ConnectionStatus, Does.Contain("超时"));
++            Assert.That(coordinator.ConnectionStatus, Does.Contain("timed out"));
+             Assert.That(state.Revision, Is.EqualTo(revision));
+             Assert.That(transport.DisconnectedClients, Does.Contain(3UL));
+             Assert.That(transport.ReconnectToClients.Any(item =>
+                 item.ClientId == 3 && item.Message.Kind ==
+                 UAReconnectMessageKind.End &&
+-                item.Message.Status.Contains("重连超时")), Is.True);
++                item.Message.Status.Contains("timed out")), Is.True);
+         }
+ 
+         [Test]
+         public void StaleRevisionStillReturnsTheCurrentViewerSnapshot()
+         {
+             MatchState state = CreateState();
+             var transport = new ReconnectTransport();
+             using var coordinator = new UANetworkCoordinator(transport, state,
+                 new UAReconnectService(new FakeClock()));
+             coordinator.StartHost(7777);
+@@ -637,21 +637,21 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public void ClientRequestSnapshotUsesStoredGrantWithoutExposingRawWire()
+         {
+             var transport = new ReconnectTransport();
+             using var coordinator = new UANetworkCoordinator(transport, null);
+             coordinator.StartClient("127.0.0.1", 7777);
+             string token = new string('d', 32);
+             transport.ReceiveReconnect(0, UAReconnectMessage.Grant(token));
+ 
+             Assert.That(coordinator.RequestSnapshot(9), Is.True);
+-            Assert.That(coordinator.ConnectionStatus, Does.Contain("正在重连"));
++            Assert.That(coordinator.ConnectionStatus, Does.Contain("reconnecting"));
+             Assert.That(transport.ReconnectToServer.Single().Kind,
+                 Is.EqualTo(UAReconnectMessageKind.Request));
+             Assert.That(transport.ReconnectToServer.Single().Token,
+                 Is.EqualTo(token));
+             Assert.That(transport.ReconnectToServer.Single()
+                 .LastKnownRevision, Is.EqualTo(9));
+             Assert.That(coordinator.RequestSnapshot(-1), Is.False);
+         }
+ 
+         [Test]
+@@ -666,21 +666,21 @@ namespace FYP.UA.Networking.Tests
+             transport.Connect(0);
+ 
+             bool submitted = coordinator.Submit(new MatchCommandEnvelope(
+                 "match", "after-host-left", 0,
+                 new AdvancePhaseCommand()));
+ 
+             Assert.That(submitted, Is.False);
+             Assert.That(coordinator.IsMatchEndedSafely, Is.False);
+             Assert.That(coordinator.IsMatchPaused, Is.True);
+             Assert.That(coordinator.ConnectionStatus,
+-                Does.Contain("正在重连"));
++                Does.Contain("reconnecting"));
+             Assert.That(transport.ClientRestartRequests, Is.EqualTo(1));
+             Assert.That(transport.ReconnectToServer, Has.Count.EqualTo(1));
+             Assert.That(transport.ReconnectToServer[0].Kind,
+                 Is.EqualTo(UAReconnectMessageKind.Request));
+             Assert.That(transport.ReconnectToServer[0].Token,
+                 Is.EqualTo(token));
+             Assert.That(transport.ReconnectToServer[0].LastKnownRevision,
+                 Is.EqualTo(0));
+             Assert.That(transport.ClientCommands, Is.Empty);
+             Assert.That(transport.HostMigrationStarts, Is.Zero);
+@@ -697,42 +697,42 @@ namespace FYP.UA.Networking.Tests
+             coordinator.StartClient("127.0.0.1", 7777);
+             transport.ReceiveReconnect(0,
+                 UAReconnectMessage.Grant(new string('c', 32)));
+             transport.Disconnect(0);
+ 
+             transport.Connect(0);
+ 
+             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+             Assert.That(coordinator.IsMatchPaused, Is.True);
+             Assert.That(coordinator.ConnectionStatus,
+-                Does.Contain("Host 已断线").And.Contain("对局结束"));
++                Does.Contain("Host disconnected").And.Contain("match ended"));
+         }
+ 
+         [Test]
+         public void SuddenHostDropWithoutEndMessageTimesOutClientSafely()
+         {
+             var clock = new FakeClock();
+             var transport = new ReconnectTransport();
+             using var client = new UANetworkCoordinator(transport, null,
+                 new UAReconnectService(clock));
+             client.StartClient("127.0.0.1", 7777);
+             transport.ReceiveReconnect(0,
+                 UAReconnectMessage.Grant(new string('e', 32)));
+             transport.Disconnect(0);
+ 
+             clock.Advance(TimeSpan.FromSeconds(30) + TimeSpan.FromTicks(1));
+             client.Tick();
+ 
+             Assert.That(client.IsMatchEndedSafely, Is.True);
+             Assert.That(client.IsMatchPaused, Is.True);
+             Assert.That(client.ConnectionStatus,
+-                Does.Contain("Host 已断线").And.Contain("对局结束"));
++                Does.Contain("Host disconnected").And.Contain("match ended"));
+             Assert.That(transport.HostMigrationStarts, Is.Zero);
+             Assert.That(client.Submit(new AdvancePhaseCommand()), Is.False);
+         }
+ 
+         [Test]
+         public void IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart()
+         {
+             MatchState state = CreateState();
+             var hostTransport = new ReconnectTransport();
+             using var host = new UANetworkCoordinator(hostTransport, state,

@@ -1,0 +1,100 @@
+# Task 1：UACollapsiblePanel
+
+## 实现内容
+
+- 新增可复用 UGUI/TMP 组件，提供简报中全部公开方法、属性与三个全局事件；未接入现有战斗 Panel。
+- 相同 operation id 保留收缩，新 operation 默认展开；空 id 使用稳定标题回退，空标题显示 `Action pending`；进度使用 `Title · progress`。
+- 完整内容右上角提供 `Minimize`，操作 Root 顶部中央提供状态条及 `Expand`。复用同名子物件，使用 ContentSizeFitter、LayoutElement 和 Canvas 70% 宽度限制。
+- 使用现有 CanvasGroup 在 0.2 秒内按 unscaled time 渐变，隐藏方向立即停止 Raycast；缺失组时同步切换。End、生命周期重置及 OnDisable 停止过渡并应用确定状态。
+- 未订阅任何静态事件；销毁时移除自身添加的按钮监听，未清除其他使用者的静态事件订阅。
+
+## RED
+
+命令（通过外部运行权限执行）：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+关键失败：`Assets\Tests\PlayMode\UACollapsiblePanelTests.cs(184,17)` 和 `(207,40)` 出现 `error CS0246: The type or namespace name 'UACollapsiblePanel' could not be found`，Unity 最终退出码 1。仅新测试引用的缺失类型导致编译失败，符合简报的预期 RED。之后才创建生产组件。
+
+日志：`Logs/UnityTests-PlayMode-20261016T163122873Z.log`。
+
+最初沙箱内运行停在 Unity 授权初始化；已终止等待会话并确认没有残留 Unity，随后重跑上述命令。该启动限制没有被当作 RED 证据。
+
+## GREEN
+
+聚焦命令（通过外部运行权限执行，Start-Process -Wait -PassThru -WindowStyle Hidden 启动）：
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UACollapsiblePanelTests -testResults 'C:\Users\Inori\Unity\FYP\Logs\CollapsiblePanel-Green.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\CollapsiblePanel-Green.log'
+```
+
+结果：8/8 通过，0 失败，1.823211 秒，Unity 退出码 0。
+
+覆盖相同/新操作、结束/重置、重复事件幂等、标题/id 回退、中心锚点及 Canvas 缩放后宽度、缺失 CanvasGroup、unscaled 渐变及立即禁用 Raycast、禁用 Root/组件时确定状态。
+
+完整 Networking PlayMode 程序集：提交前运行一次，命令与 RED 相同，`TestResults-PlayMode.xml` 结果为 700/700 通过，0 失败、0 跳过，301.0671868 秒（原基线 692 + 新增 8）。日志：`Logs/UnityTests-PlayMode-20261016T163405508Z.log`。
+
+格式命令：
+
+```powershell
+git diff --check -- 'Assets/Script/Network/Presentation/UACollapsiblePanel.cs' 'Assets/Tests/PlayMode/UACollapsiblePanelTests.cs'
+```
+
+结果：无输出；暂存后的 `git diff --cached --check` 也无输出。
+
+## 修改文件
+
+仅以下四个任务文件进入提交：
+
+- `Assets/Script/Network/Presentation/UACollapsiblePanel.cs`
+- `Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta`（Unity 自动生成）
+- `Assets/Tests/PlayMode/UACollapsiblePanelTests.cs`
+- `Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta`（Unity 自动生成）
+
+此报告留在 `.superpowers/sdd/collapsible-panels-task-1-report.md`，不进入功能提交。未恢复、暂存、格式化或清理其他用户文件；Unity 测试的标准日志/结果输出除外。
+
+## 自审与关注点
+
+- 对照简报逐项核对接口、状态及视觉要求；没有新增依赖、额外状态框架或战斗 Panel 集成。
+- 同名生成物件复用、按钮监听仅添加一次，重复 Attach 使用同一个组件。
+- CanvasGroup 由调用者提供，缺失时以同步切换支持轻量旧面板；过渡不会添加依赖或强制补组。
+- 全局事件由外部协调器负责订阅/取消订阅，组件不会清空其他面板的订阅。
+- 本任务仅验证组件行为，实际战斗面板的排版与交互由后续接入任务验证。
+
+## 提交
+
+`b6dab34a` — `feat: add collapsible battle panel component`，仅包含上述四个任务文件。完整测试命令退出码 0，输出 `Unity PlayMode tests passed: 700`。
+
+提交前发现零字节陈旧 `.git/index.lock`；父任务确认没有 Git 进程后已安全移除，随后重新执行限定路径的暂存和提交。
+
+## 审查修复：Backdrop 绘制与调用者交互状态
+
+核对审查意见后确认原实现在缺失 CanvasGroup 时只隐藏 Content，兄弟 Backdrop 仍绘制；此外无条件设置 CanvasGroup.interactable/blocksRaycasts 为 true 会丢失调用者的等待服务器状态。
+
+先扩展 `MissingCanvasGroupsSwitchImmediately`，检查收缩时 `backdrop.enabled == false`、展开恢复；新增两个参数用例，分别在 BeginOperation 前和收缩前禁用两组交互，要求 Begin 与 Collapse→Expand 均保留 disabled。各用例还验证交互标志混合 true/false 的原值能独立恢复。
+
+RED 和 GREEN 均使用外部运行权限，通过 `Start-Process -Wait -PassThru -WindowStyle Hidden` 启动下列参数：
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UACollapsiblePanelTests -testResults 'C:\Users\Inori\Unity\FYP\Logs\CollapsiblePanel-Review-Red.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\CollapsiblePanel-Review-Red.log'
+```
+
+RED：7 通过、3 失败，退出码 2。失败全部为 `Expected: False / But was: True`：Backdrop.enabled（测试第 140 行）、Begin 前 disabled 被覆盖（第 162 行）、Expand 后 disabled 被覆盖（第 168 行），精确复现两项审查问题。确认这些结果后才修改组件。
+
+最小修复：无 Backdrop CanvasGroup 时同步设置 Graphic.enabled；CanvasGroup 交互标志只在进入收缩时保存并暂时关闭，离开收缩时恢复两组各自的原始值，BeginOperation 本身不强制修改交互标志。重复应用收缩状态不会覆盖快照；End/Reset 会还原交互值后隐藏视觉。
+
+GREEN：相同聚焦命令，将结果/日志文件名中的 `Red` 换成 `Green`，10/10 通过、0 失败，1.8570485 秒，退出码 0。文件为 `Logs/CollapsiblePanel-Review-Green.xml` 和 `.log`。
+
+完整 Networking 回归使用原约定命令（外部运行权限）：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+结果：702/702 通过、0 失败、0 跳过，301.6752065 秒，退出码 0，输出 `Unity PlayMode tests passed: 702`。结果为 `TestResults-PlayMode.xml`；日志为 `Logs/UnityTests-PlayMode-20261016T164522954Z.log`。
+
+自审：仅修改组件与对应测试；未新增依赖，未改动接入代码。交互快照覆盖两个独立标志及混合状态，保留原有幂等与禁用中断逻辑。`.meta` 无需改动。
+
+修复提交：`9cd06785` — `fix: preserve collapsible panel backdrop and interaction state`。只按原四个任务路径暂存，实际提交仅含两份已修改的 `.cs`，两个 `.meta` 未变。`git diff --cached --check` 无输出。提交前再次由父任务确认无 Git 进程并清理零字节陈旧索引锁。

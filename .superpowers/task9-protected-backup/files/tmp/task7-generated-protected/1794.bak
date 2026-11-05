@@ -1,0 +1,327 @@
+[
+  {
+    "Run": "final-editmode",
+    "ExitCode": 0,
+    "Result": "Passed",
+    "Total": "1071",
+    "Passed": "1071",
+    "Failed": "0",
+    "Skipped": "0",
+    "Duration": "394.4903801",
+    "Start": "2026-10-27 02:37:11Z",
+    "End": "2026-10-27 02:43:45Z",
+    "Failures": [],
+    "RelevantFixtures": [
+      {
+        "Name": "FYP.UA.Editor.Tests.WindowsPlayerResolutionTests",
+        "Result": "Passed",
+        "Total": "3",
+        "Passed": "3",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.UA.EditorTests.UAMainMenuSceneBuilderTests",
+        "Result": "Passed",
+        "Total": "5",
+        "Passed": "5",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.UA.EditorTests.UASettingsSceneBuilderTests",
+        "Result": "Passed",
+        "Total": "14",
+        "Passed": "14",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.ActiveCatalogArtifactStoreTests",
+        "Result": "Passed",
+        "Total": "1",
+        "Passed": "1",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.ActiveCatalogLocationResolverTests",
+        "Result": "Passed",
+        "Total": "3",
+        "Passed": "3",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.ActiveContentStoreTests",
+        "Result": "Passed",
+        "Total": "17",
+        "Passed": "17",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.ActiveManifestStoreTests",
+        "Result": "Passed",
+        "Total": "2",
+        "Passed": "2",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.AddressableCardDataLoaderTests",
+        "Result": "Passed",
+        "Total": "5",
+        "Passed": "5",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.AddressableSpriteLoaderTests",
+        "Result": "Passed",
+        "Total": "9",
+        "Passed": "9",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentAssemblyMarkerTests",
+        "Result": "Passed",
+        "Total": "1",
+        "Passed": "1",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentBackendReviewTests",
+        "Result": "Passed",
+        "Total": "12",
+        "Passed": "12",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests",
+        "Result": "Passed",
+        "Total": "5",
+        "Passed": "5",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests",
+        "Result": "Passed",
+        "Total": "4",
+        "Passed": "4",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests",
+        "Result": "Passed",
+        "Total": "39",
+        "Passed": "39",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentDataTests",
+        "Result": "Passed",
+        "Total": "8",
+        "Passed": "8",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests",
+        "Result": "Passed",
+        "Total": "15",
+        "Passed": "15",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentManifestBuilderTests",
+        "Result": "Passed",
+        "Total": "20",
+        "Passed": "20",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentManifestTests",
+        "Result": "Passed",
+        "Total": "67",
+        "Passed": "67",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentNamingTests",
+        "Result": "Passed",
+        "Total": "22",
+        "Passed": "22",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentPathsTests",
+        "Result": "Passed",
+        "Total": "3",
+        "Passed": "3",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentPlayerBuildVerifierTests",
+        "Result": "Passed",
+        "Total": "1",
+        "Passed": "1",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentPlayerCatalogGuardTests",
+        "Result": "Passed",
+        "Total": "3",
+        "Passed": "3",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentPublisherTests",
+        "Result": "Passed",
+        "Total": "32",
+        "Passed": "32",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests",
+        "Result": "Passed",
+        "Total": "5",
+        "Passed": "5",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardSourceIndexTests",
+        "Result": "Passed",
+        "Total": "25",
+        "Passed": "25",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CardSpriteProviderTests",
+        "Result": "Passed",
+        "Total": "11",
+        "Passed": "11",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CatalogArtifactBackendTests",
+        "Result": "Passed",
+        "Total": "7",
+        "Passed": "7",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.CatalogArtifactHashTests",
+        "Result": "Passed",
+        "Total": "9",
+        "Passed": "9",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.CardContent.Tests.EditMode.ResumableBundleDownloadTests",
+        "Result": "Passed",
+        "Total": "31",
+        "Passed": "31",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.UA.Tests.EditMode.UAEnglishUiAuditTests",
+        "Result": "Passed",
+        "Total": "49",
+        "Passed": "49",
+        "Failed": "0",
+        "Skipped": "0"
+      }
+    ]
+  },
+  {
+    "Run": "final-networking-playmode",
+    "ExitCode": 2,
+    "Result": "Failed(Child)",
+    "Total": "937",
+    "Passed": "935",
+    "Failed": "2",
+    "Skipped": "0",
+    "Duration": "306.1301462",
+    "Start": "2026-10-27 02:44:55Z",
+    "End": "2026-10-27 02:50:01Z",
+    "Failures": [
+      {
+        "Name": "FYP.UA.Networking.Tests.UABattlePresenterTests.PointerClickRejectsButtonBehindHigherCanvas",
+        "Message": "Unhandled log message: '[Exception] MissingReferenceException: The object of type 'UAYesNoConfirmationDialog' has been destroyed but you are still trying to access it.\nYour script should either check if it is null or you should not destroy the object.'. Use UnityEngine.TestTools.LogAssert.Expect",
+        "Stack": "UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Component.get_gameObject () (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUAYesNoConfirmationDialog.Hide () (at Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs:101)\nUAEffectSessionPresenter.ResetForNewMatch () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:176)\nUAEffectSessionPresenter.OnDisable () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:81)\n\n"
+      },
+      {
+        "Name": "FYP.UA.Networking.Tests.UABattlePresenterTests.ResolvableAuthoritativeCandidateBindsPublicFaceArt",
+        "Message": "Unhandled log message: '[Exception] MissingReferenceException: The object of type 'UAYesNoConfirmationDialog' has been destroyed but you are still trying to access it.\nYour script should either check if it is null or you should not destroy the object.'. Use UnityEngine.TestTools.LogAssert.Expect",
+        "Stack": "UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUnityEngine.Component.get_gameObject () (at <31f3cd5c2a074982a9d5664e7709cac1>:0)\nUAYesNoConfirmationDialog.Hide () (at Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs:101)\nUAEffectSessionPresenter.ResetForNewMatch () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:176)\nUAEffectSessionPresenter.OnDisable () (at Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:81)\n\n"
+      }
+    ],
+    "RelevantFixtures": [
+      {
+        "Name": "FYP.UA.Networking.Tests.UABattleAudioTests",
+        "Result": "Passed",
+        "Total": "4",
+        "Passed": "4",
+        "Failed": "0",
+        "Skipped": "0"
+      },
+      {
+        "Name": "FYP.UA.Networking.Tests.UASettingsTests",
+        "Result": "Passed",
+        "Total": "14",
+        "Passed": "14",
+        "Failed": "0",
+        "Skipped": "0"
+      }
+    ]
+  },
+  {
+    "Run": "focused-pointer-playmode",
+    "ExitCode": 0,
+    "Result": "Passed",
+    "Total": "1",
+    "Passed": "1",
+    "Failed": "0",
+    "Skipped": "0",
+    "Duration": "1.2613435",
+    "Start": "2026-10-27 02:51:56Z",
+    "End": "2026-10-27 02:51:57Z",
+    "Failures": [],
+    "RelevantFixtures": []
+  },
+  {
+    "Run": "focused-art-playmode",
+    "ExitCode": 0,
+    "Result": "Passed",
+    "Total": "1",
+    "Passed": "1",
+    "Failed": "0",
+    "Skipped": "0",
+    "Duration": "0.9786022",
+    "Start": "2026-10-27 02:53:09Z",
+    "End": "2026-10-27 02:53:10Z",
+    "Failures": [],
+    "RelevantFixtures": []
+  }
+]

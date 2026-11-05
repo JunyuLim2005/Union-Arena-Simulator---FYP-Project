@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Failed(Child)" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.153934">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1152" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.153934" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1213" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="185" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.129865" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9220" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1214" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="185" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.125648" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1215" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="185" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.121938" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1218" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="182" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.119360" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1035" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="107" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:58Z" duration="15.114445" total="9" passed="1" failed="8" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1065" name="TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:47Z" duration="3.656500" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1063" name="TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild(False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild(False)" methodname="TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="428160583" result="Passed" start-time="2026-10-29 17:19:43Z" end-time="2026-10-29 17:19:45Z" duration="2.092320" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1064" name="TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild(True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild(True)" methodname="TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1858127572" result="Failed" start-time="2026-10-29 17:19:45Z" end-time="2026-10-29 17:19:47Z" duration="1.552989" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: No Exception to be thrown
+  But was:  <System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation. ---> System.InvalidOperationException: Tutorial control requires exact English copy, hierarchy and initial visibility: continueButton
+  at FYP.UA.Editor.UANetworkBuildVerifier.ValidateTutorialBattleRoots (UnityEngine.GameObject[] roots) [0x0092a] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UANetworkBuildVerifier.cs:993 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+   --- End of inner exception stack trace ---
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests+<>c__DisplayClass7_0.<TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild>b__1 () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:162 
+  at NUnit.Framework.Constraints.ThrowsConstraint+VoidInvocationDescriptor.Invoke () [0x00000] in <f577cd9686154d6ab10efd7e65e64366>:0 
+  at NUnit.Framework.Constraints.ThrowsConstraint+ExceptionInterceptor.Intercept (System.Object invocation) [0x00041] in <f577cd9686154d6ab10efd7e65e64366>:0 >
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateAcceptsButtonTargetGraphicOnRootOrChild (System.Boolean childGraphic) [0x000b9] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:162
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1062" name="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-10-29 17:19:47Z" end-time="2026-10-29 17:19:52Z" duration="5.061304" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1059" name="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;disabled blocker&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;disabled blocker&quot;)" methodname="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="912071959" result="Failed" start-time="2026-10-29 17:19:47Z" end-time="2026-10-29 17:19:49Z" duration="1.705630" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors (System.String fault) [0x00105] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:141
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1060" name="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;coach decoration&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;coach decoration&quot;)" methodname="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1449859745" result="Failed" start-time="2026-10-29 17:19:49Z" end-time="2026-10-29 17:19:50Z" duration="1.636014" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors (System.String fault) [0x00105] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:141
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1061" name="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;overlay decoration&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors(&quot;overlay decoration&quot;)" methodname="TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="201813831" result="Failed" start-time="2026-10-29 17:19:50Z" end-time="2026-10-29 17:19:52Z" duration="1.584592" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialRaycastGateRejectsDisabledBlockersAndAdditionalInterceptors (System.String fault) [0x00105] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:141
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1058" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-10-29 17:19:52Z" end-time="2026-10-29 17:19:58Z" duration="6.384990" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1054" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="928031310" result="Failed" start-time="2026-10-29 17:19:52Z" end-time="2026-10-29 17:19:54Z" duration="1.691302" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x000b1] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:116
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1055" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="162365612" result="Failed" start-time="2026-10-29 17:19:54Z" end-time="2026-10-29 17:19:55Z" duration="1.535294" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x000b1] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:116
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1056" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,False)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1834417579" result="Failed" start-time="2026-10-29 17:19:55Z" end-time="2026-10-29 17:19:57Z" duration="1.600212" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x000b1] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:116
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1057" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,False)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="894507680" result="Failed" start-time="2026-10-29 17:19:57Z" end-time="2026-10-29 17:19:58Z" duration="1.546513" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x000b1] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:116
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

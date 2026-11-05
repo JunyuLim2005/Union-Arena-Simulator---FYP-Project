@@ -1,0 +1,1473 @@
+# Review package: c1198eb5..7f536972
+
+## Commits
+7f536972 fix: preserve block animation staging
+01bfc647 fix: identify double block animations
+0593c62d docs: plan double block animation fixes
+
+## Files changed
+ .../Network/Domain/Engine/MatchCommandProcessor.cs |   4 +-
+ .../Network/Presentation/UABattlePresenter.cs      |  77 +++-
+ .../Presentation/UACombatAnimationController.cs    |  36 +-
+ Assets/Tests/EditMode/AttackResolutionTests.cs     |  16 +
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 162 +++++++
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    |  72 +++
+ ...0-06-double-block-animation-and-board-freeze.md | 497 +++++++++++++++++++++
+ 7 files changed, 846 insertions(+), 18 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+index d6455b31..f6e38cf3 100644
+--- a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
++++ b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+@@ -561,24 +561,24 @@ namespace FYP.UA.MatchCore
+             {
+                 eventType = MatchEventType.CardsMoved;
+                 payload = "count=" + move.Moves.Count.ToString(
+                     CultureInfo.InvariantCulture);
+             }
+             else if (command is DeclareAttackCommand)
+             {
+                 eventType = MatchEventType.AttackDeclared;
+                 payload = "attack";
+             }
+-            else if (command is DeclareBlockCommand)
++            else if (command is DeclareBlockCommand block)
+             {
+                 eventType = MatchEventType.BlockDeclared;
+-                payload = "block";
++                payload = block.BlockerInstanceId;
+             }
+             else if (command is PassBlockCommand)
+             {
+                 eventType = MatchEventType.BlockPassed;
+                 payload = string.Empty;
+             }
+             else if (command is BeginBlockSelectionCommand)
+             {
+                 hasSpecificEvent = false;
+             }
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index e199dc30..0f15778d 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -60,20 +60,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private readonly Dictionary<string, string> identityCache = new();
+     private readonly Dictionary<string, string> artCache = new();
+     private readonly Dictionary<Image, string> boundArtAddresses = new();
+     private readonly Dictionary<GameObject, RectTransformGeometry>
+         normalRectTransformGeometries = new();
+     private readonly HashSet<GameObject> previewVisuals = new();
+     private readonly List<string> acceptedEventLines = new();
+     private long snapshotRevision = -1;
+     private long eventRevision = -1;
+     private int eventIndex = -1;
++    private long declaredBlockEventRevision = -1;
++    private string declaredBlockerInstanceId;
+     private string currentMatchId;
+     private PlayerSnapshot latestAcceptedSnapshot;
+     private bool recoveryInProgress;
+     private bool legacyVisualsRetired;
+     private bool canPassBlock;
+     private Button wiredPassBlockButton;
+     private UAInputCommandAdapter wiredInputAdapter;
+     private UAFieldCardActionMenu fieldActionMenu;
+     private UAYesNoConfirmationDialog blockDecisionDialog;
+     private UAYesNoConfirmationDialog extraDrawDialog;
+@@ -131,20 +133,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+                 HandleAttackIntentStateChanged;
+         }
+         DestroyBlockDecisionDialog();
+         DestroyExtraDrawDialog();
+     }
+ 
+     private void OnDisable()
+     {
+         restoreAnimationPanelsOnEnable |= deferredDrawSequence != null ||
+             deferredBlockSequence != null;
++        if (deferredBlockSequence != null)
++            ReconcileDeferredFrontLines();
+         deferredDrawSequence = null;
+         deferredTriggerSequence = null;
+         deferredBlockSequence = null;
+         combatAnimation?.CancelAll();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
+         if (extraDrawDialog != null)
+             extraDrawDialog.Hide();
+         HideBlockDecisionDialog();
+     }
+@@ -235,20 +239,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     {
+         ApplySnapshot(snapshot, true);
+     }
+ 
+     private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+     {
+         if (snapshot == null)
+             throw new ArgumentNullException(nameof(snapshot));
+         if (recovery)
+         {
++            declaredBlockEventRevision = -1;
++            declaredBlockerInstanceId = null;
+             deferredDrawSequence = null;
+             deferredTriggerSequence = null;
+             deferredBlockSequence = null;
+             combatAnimation?.CancelAll();
+         }
+         if (currentMatchId != null &&
+             !string.Equals(currentMatchId, snapshot.MatchId,
+                 StringComparison.Ordinal))
+             ResetForNewMatch();
+         currentMatchId = snapshot.MatchId;
+@@ -257,33 +263,40 @@ public sealed class UABattlePresenter : MonoBehaviour
+             return;
+ 
+         UACombatPreparedSequence preparedAnimation = null;
+         IReadOnlyList<UACombatAnimationCue> drawCues =
+             Array.Empty<UACombatAnimationCue>();
+         if (!recovery && latestAcceptedSnapshot != null)
+         {
+             ConfigureCombatAnimation();
+             IReadOnlyList<UACombatAnimationCue> animationCues =
+                 UACombatAnimationPlanner.Build(
+-                    latestAcceptedSnapshot, snapshot);
++                    latestAcceptedSnapshot, snapshot,
++                    snapshot.Revision == declaredBlockEventRevision
++                        ? declaredBlockerInstanceId : null);
+             Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                 $"step {latestAcceptedSnapshot.AttackStep} -> " +
+                 $"{snapshot.AttackStep}, cues=" +
+                 string.Join(",", animationCues.Select(cue => cue.Type)));
+             preparedAnimation = combatAnimation?.Prepare(animationCues,
+                 ResolveCombatVisual);
+             Debug.Log($"[UACombatAnimation] Revision {snapshot.Revision}: " +
+                 $"prepared cues={preparedAnimation?.Cues.Count ?? 0}.");
+             if (isActiveAndEnabled && !recoveryInProgress)
+                 drawCues = UADrawAnimationPlanner.Build(latestAcceptedSnapshot,
+                     snapshot, new PlayerId(localPlayerSeat));
+         }
++        if (snapshot.Revision >= declaredBlockEventRevision)
++        {
++            declaredBlockEventRevision = -1;
++            declaredBlockerInstanceId = null;
++        }
+         bool startsLifeDamageAnimation =
+             preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
+             preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
+         bool revealsLifeAfterAnimation =
+             preparedAnimation?.Contains(
+                 UACombatAnimationCueType.LifeDamage) == true;
+         bool startsBlockAnimation =
+             preparedAnimation?.Contains(UACombatAnimationCueType.Block) == true;
+         if (startsBlockAnimation)
+             deferredBlockSequence = preparedAnimation;
+@@ -499,38 +512,60 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+         return hidden;
+     }
+ 
+     private void CompleteDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool presentTriggerPanel)
+     {
+         RevealDrawGroups(revealedLife);
++        if (deferredBlockSequence == sequence)
++            ReconcileDeferredFrontLines();
+         if (presentTriggerPanel)
+             PresentDeferredTriggerPanel(sequence);
+         PresentDeferredBlockPanel(sequence);
+     }
+ 
+     private void CancelDeferredDamagePresentation(
+         UACombatPreparedSequence sequence,
+         IReadOnlyList<CanvasGroup> revealedLife,
+         bool cancelTriggerPanel)
+     {
+         if (deferredBlockSequence == sequence && !isActiveAndEnabled)
+             restoreAnimationPanelsOnEnable = true;
+         RevealDrawGroups(revealedLife);
++        if (deferredBlockSequence == sequence)
++            ReconcileDeferredFrontLines();
+         if (cancelTriggerPanel)
+             CancelDeferredTriggerPanel(sequence);
+         PresentDeferredBlockPanel(sequence);
+     }
+ 
++    private void ReconcileDeferredFrontLines()
++    {
++        if (latestAcceptedSnapshot == null)
++            return;
++        foreach (Transform root in new[] { playerFrontLine, opponentFrontLine })
++        {
++            if (root == null)
++                continue;
++            for (int slot = 0; slot < Mathf.Min(4, root.childCount); slot++)
++                UABoardBpBadge.Ensure(root.GetChild(slot)).Apply(null, null);
++        }
++        var desired = new HashSet<string>(StringComparer.Ordinal);
++        foreach (PlayerStateSnapshot player in latestAcceptedSnapshot.Players)
++            ReconcileZone(player.FrontLine,
++                player.Id.Value == localPlayerSeat
++                    ? playerFrontLine : opponentFrontLine, desired, false);
++    }
++
+     private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
+     {
+         foreach (CanvasGroup group in groups)
+             RevealDrawGroup(group);
+     }
+ 
+     private static void RevealDrawGroup(CanvasGroup group)
+     {
+         if (group == null)
+             return;
+@@ -555,20 +590,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private void PresentDeferredBlockPanel(UACombatPreparedSequence sequence)
+     {
+         if (deferredBlockSequence != sequence)
+             return;
+         deferredBlockSequence = null;
+         PresentLatestPanelsAfterAnimations();
+     }
+ 
+     private void ResetForNewMatch()
+     {
++        declaredBlockEventRevision = -1;
++        declaredBlockerInstanceId = null;
+         restoreAnimationPanelsOnEnable = false;
+         deferredDrawSequence = null;
+         deferredTriggerSequence = null;
+         deferredBlockSequence = null;
+         combatAnimation?.CancelAll();
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ResetForNewMatch();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+@@ -617,20 +654,25 @@ public sealed class UABattlePresenter : MonoBehaviour
+         foreach (MatchEvent item in events
+             .Where(item => item != null)
+             .OrderBy(item => item.Revision)
+             .ThenBy(item => item.EventIndex))
+         {
+             if (item.Revision < eventRevision ||
+                 (item.Revision == eventRevision && item.EventIndex <= eventIndex))
+                 continue;
+             eventRevision = item.Revision;
+             eventIndex = item.EventIndex;
++            if (item.EventType == MatchEventType.BlockDeclared)
++            {
++                declaredBlockEventRevision = item.Revision;
++                declaredBlockerInstanceId = item.Payload;
++            }
+             acceptedEventLines.Add(
+                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
+                 item.Payload);
+         }
+         HideEventLog();
+     }
+ 
+     private void HideEventLog()
+     {
+         SetText(eventLogText, string.Empty);
+@@ -644,45 +686,56 @@ public sealed class UABattlePresenter : MonoBehaviour
+         ISet<string> desired)
+     {
+         bool local = player.Id.Value == localPlayerSeat;
+         ReconcileZone(player.Hand, local ? playerHand : opponentHand, desired,
+             local);
+         ReconcileZone(player.Life, local ? playerLife : opponentLife, desired,
+             false);
+         ReconcileZone(player.RevealedLife,
+             local ? playerRevealedLife : opponentRevealedLife, desired, false);
+         ReconcileZone(player.FrontLine,
+-            local ? playerFrontLine : opponentFrontLine, desired, false);
++            local ? playerFrontLine : opponentFrontLine, desired, false,
++            deferredBlockSequence != null);
+         ReconcileZone(player.EnergyLine,
+             local ? playerEnergyLine : opponentEnergyLine, desired, false);
+         string side = player.Id.Value.ToString();
+         ReconcileTopPreview(player.Deck,
+             local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
+         ReconcileTopPreview(player.Outside,
+             local ? playerOutside : opponentOutside, desired, null);
+         ReconcileTopPreview(player.Removed,
+             local ? playerRemoved : opponentRemoved, desired, null);
+     }
+ 
+     private void ReconcileZone(ZoneSnapshot zone, Transform root,
+-        ISet<string> desired, bool liftOnHover)
++        ISet<string> desired, bool liftOnHover,
++        bool preserveExistingFrontLineSlot = false)
+     {
+         if (zone == null || root == null)
+             return;
+         foreach (CardSnapshot card in zone.Cards)
+         {
+-            ReconcileCard(card, root, desired, liftOnHover, false);
++            ReconcileCard(card, root, desired, liftOnHover, false,
++                preserveExistingFrontLineSlot);
+             if ((card.Zone == CardZone.FrontLine ||
+                  card.Zone == CardZone.EnergyLine) &&
+                 card.Slot >= 0 && card.Slot < root.childCount)
+             {
+-                UABoardBpBadge.Ensure(root.GetChild(card.Slot))
++                Transform badgeSlot = root.GetChild(card.Slot);
++                if (preserveExistingFrontLineSlot &&
++                    card.Zone == CardZone.FrontLine &&
++                    visuals.TryGetValue(SafeKey(card.InstanceId, card.BackToken) ??
++                        string.Empty, out GameObject visual) && visual != null &&
++                    visual.transform.IsChildOf(root) &&
++                    visual.transform.parent != root)
++                    badgeSlot = visual.transform.parent;
++                UABoardBpBadge.Ensure(badgeSlot)
+                     .Apply(card.PrintedBP, card.CurrentBP);
+             }
+         }
+     }
+ 
+     private void ResetBoardBpBadges()
+     {
+         foreach (Transform root in new[]
+         {
+             playerFrontLine, playerEnergyLine,
+@@ -710,40 +763,46 @@ public sealed class UABattlePresenter : MonoBehaviour
+             PlaceZonePreview(back, root);
+             ApplyIdentity(back, null);
+             return;
+         }
+         CardSnapshot top = zone.Cards.LastOrDefault();
+         if (top != null && !string.IsNullOrWhiteSpace(top.DefinitionId))
+             ReconcileCard(top, root, desired, false, true);
+     }
+ 
+     private void ReconcileCard(CardSnapshot card, Transform root,
+-        ISet<string> desired, bool liftOnHover, bool preview)
++        ISet<string> desired, bool liftOnHover, bool preview,
++        bool preserveExistingFrontLineSlot = false)
+     {
+         string safeKey = SafeKey(card.InstanceId, card.BackToken);
+         if (safeKey == null || !desired.Add(safeKey))
+             return;
+         GameObject visual = GetOrCreateVisual(safeKey);
+         UAPresentedCardIntentRelay relay =
+             visual.GetComponent<UAPresentedCardIntentRelay>();
+         relay?.ResetHover();
+         if (preview)
+         {
+             PlaceZonePreview(visual, root);
+         }
+         else
+         {
+             if (previewVisuals.Remove(visual))
+                 RestoreNormalRectTransformGeometry(visual);
+-            Transform parent = ResolveParent(root, card.Slot,
+-                card.Zone == CardZone.FrontLine ||
+-                card.Zone == CardZone.EnergyLine);
++            Transform parent = preserveExistingFrontLineSlot &&
++                card.Zone == CardZone.FrontLine &&
++                visual.transform.IsChildOf(root) &&
++                visual.transform.parent != root
++                    ? visual.transform.parent
++                    : ResolveParent(root, card.Slot,
++                        card.Zone == CardZone.FrontLine ||
++                        card.Zone == CardZone.EnergyLine);
+             visual.transform.SetParent(parent, false);
+             bool layoutControlled = parent.GetComponent<LayoutGroup>() != null;
+             if (!layoutControlled)
+                 visual.transform.localPosition = Vector3.zero;
+             visual.transform.localScale = Vector3.one;
+             visual.transform.localRotation =
+                 card.Zone == CardZone.Life ||
+                 card.Zone == CardZone.RevealedLife
+                     ? Quaternion.Euler(0f, 0f, -90f)
+                     : card.Orientation == CardOrientation.Rested
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index 438ced8f..81cd648b 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -50,21 +50,22 @@ internal sealed class UACombatAnimationCue
+ 
+     internal string DestinationKey { get; }
+ 
+     internal bool RevealDestinationFace { get; }
+ }
+ 
+ internal static class UACombatAnimationPlanner
+ {
+     internal static IReadOnlyList<UACombatAnimationCue> Build(
+         PlayerSnapshot previous,
+-        PlayerSnapshot current)
++        PlayerSnapshot current,
++        string declaredBlockerId = null)
+     {
+         var cues = new List<UACombatAnimationCue>();
+         if (previous == null || current == null ||
+             !string.Equals(previous.MatchId, current.MatchId,
+                 StringComparison.Ordinal) ||
+             current.Revision <= previous.Revision)
+         {
+             return cues;
+         }
+ 
+@@ -77,21 +78,21 @@ internal static class UACombatAnimationPlanner
+ 
+         PlayerId attackingPlayer = attack != null
+             ? attack.AttackingPlayer
+             : trigger.DamageSourcePlayer;
+         PlayerId defendingPlayer = attack != null
+             ? attack.DefendingPlayer
+             : trigger.DamagedPlayer;
+ 
+         string blockerId = attack == null
+             ? null
+-            : ResolveNewBlocker(previous, current, attack);
++            : ResolveNewBlocker(previous, current, attack, declaredBlockerId);
+         if (blockerId != null)
+         {
+             string blockerKey = InstanceKey(blockerId);
+             PlayerStateSnapshot currentDefender = FindPlayer(
+                 current, attack.DefendingPlayer);
+             bool defeated = currentDefender?.Outside.Cards.Any(card =>
+                 string.Equals(card.InstanceId, blockerId,
+                     StringComparison.Ordinal)) == true;
+             cues.Add(new UACombatAnimationCue(
+                 UACombatAnimationCueType.Block,
+@@ -139,38 +140,46 @@ internal static class UACombatAnimationPlanner
+                 defendingPlayer,
+                 removedLife));
+         }
+ 
+         return cues;
+     }
+ 
+     private static string ResolveNewBlocker(
+         PlayerSnapshot previous,
+         PlayerSnapshot current,
+-        PendingAttackSnapshot attack)
++        PendingAttackSnapshot attack,
++        string declaredBlockerId)
+     {
+         if (previous.AttackStep != AttackStep.AwaitingBlockDecision &&
+             previous.AttackStep != AttackStep.SelectingBlocker)
+         {
+             return null;
+         }
+ 
++        PlayerStateSnapshot oldDefender = FindPlayer(
++            previous, attack.DefendingPlayer);
++        if (!string.IsNullOrWhiteSpace(declaredBlockerId) &&
++            oldDefender?.FrontLine.Cards.Any(card => string.Equals(
++                card.InstanceId, declaredBlockerId, StringComparison.Ordinal)) == true)
++        {
++            return declaredBlockerId;
++        }
++
+         string explicitBlocker = current.PendingAttack?.BlockerInstanceId;
+         if (!string.IsNullOrWhiteSpace(explicitBlocker) &&
+             !string.Equals(previous.PendingAttack?.BlockerInstanceId,
+                 explicitBlocker, StringComparison.Ordinal))
+         {
+             return explicitBlocker;
+         }
+ 
+-        PlayerStateSnapshot oldDefender = FindPlayer(
+-            previous, attack.DefendingPlayer);
+         PlayerStateSnapshot newDefender = FindPlayer(
+             current, attack.DefendingPlayer);
+         if (oldDefender == null || newDefender == null)
+             return null;
+ 
+         foreach (CardSnapshot candidate in oldDefender.FrontLine.Cards.Where(
+             card => card.Orientation == CardOrientation.Active &&
+                 !string.IsNullOrWhiteSpace(card.InstanceId)))
+         {
+             CardSnapshot fieldCard = newDefender.FrontLine.Cards
+@@ -634,20 +643,23 @@ public sealed class UACombatAnimationController : MonoBehaviour
+         }
+ 
+         UACombatVisualProxy attacker = prepared.Proxies[0];
+         UACombatVisualProxy blocker = prepared.Proxies[1];
+         attacker.Rect.gameObject.SetActive(true);
+         blocker.Rect.gameObject.SetActive(true);
+         Vector2 attackerStart = attacker.Rect.anchoredPosition;
+         Vector2 blockerStart = blocker.Rect.anchoredPosition;
+         Vector3 attackerScale = attacker.Rect.localScale;
+         Vector3 blockerScale = blocker.Rect.localScale;
++        Quaternion blockerStartRotation = blocker.Rect.rotation;
++        Quaternion blockerRestedRotation = blockerStartRotation *
++            Quaternion.Euler(0f, 0f, 90f);
+         Color attackerColor = attacker.Image.color;
+         Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
+         Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
+         Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
+         Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
+ 
+         yield return Animate(BlockChargeDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+@@ -658,79 +670,89 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 Mathf.Sin(t * Mathf.PI) * 0.35f);
+         });
+ 
+         yield return Animate(BlockInterceptDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 attackerReady, attackerHit, eased);
+             blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 blockerStart, blockerHit, eased);
++            blocker.Rect.rotation = Quaternion.SlerpUnclamped(
++                blockerStartRotation, blockerRestedRotation, eased);
+             blocker.Rect.localScale = blockerScale *
+                 (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
+         });
+ 
+         StartCoroutine(Flash(midpoint, shieldColor));
+         StartCoroutine(Popup("BLOCK!", midpoint, shieldColor,
+             BlockImpactDuration + BlockResultDuration));
+         yield return Animate(BlockImpactDuration, t =>
+         {
+             float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
+             attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
+             blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
++            blocker.Rect.rotation = blockerRestedRotation;
+             float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
+             attacker.Rect.localScale = attackerScale * punch;
+             blocker.Rect.localScale = blockerScale * punch;
+         });
+ 
+         UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
+             proxy => string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
+                 StringComparison.Ordinal));
+         if (defeated != null)
+         {
+             Vector2 defeatedStart = defeated.Rect.anchoredPosition;
+             float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
+             Vector2 exit = defeatedStart + new Vector2(
+                 horizontal * 220f, 70f);
+             yield return Animate(BlockResultDuration, t =>
+             {
+                 float eased = EaseOut(t);
+                 defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     defeatedStart, exit, eased);
+-                defeated.Rect.localRotation = Quaternion.Euler(
+-                    0f, 0f, horizontal * -28f * eased);
++                blocker.Rect.rotation = blockerRestedRotation;
++                if (defeated != blocker)
++                    defeated.Rect.localRotation = Quaternion.Euler(
++                        0f, 0f, horizontal * -28f * eased);
+                 defeated.Group.alpha = 1f - t;
+             });
+         }
+         else
+         {
+             yield return Animate(BlockResultDuration, t =>
+             {
+                 float recoil = Mathf.Sin(t * Mathf.PI) * 24f;
+                 attacker.Rect.anchoredPosition = Vector2.MoveTowards(
+                     attackerHit, attackerStart, recoil);
+                 blocker.Rect.anchoredPosition = Vector2.MoveTowards(
+                     blockerHit, blockerStart, recoil);
++                blocker.Rect.rotation = blockerRestedRotation;
+             });
+         }
+ 
+         Vector2 attackerReturn = attacker.Rect.anchoredPosition;
+         Vector2 blockerReturn = blocker.Rect.anchoredPosition;
++        Quaternion blockerFinalRotation = blocker.SourceRect != null
++            ? blocker.SourceRect.rotation : blockerRestedRotation;
+         yield return Animate(BlockReturnDuration, t =>
+         {
+             float eased = EaseOut(t);
+             attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                 attackerReturn, attackerStart, eased);
+             if (defeated != blocker)
+             {
+                 blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     blockerReturn, blockerStart, eased);
++                blocker.Rect.rotation = Quaternion.SlerpUnclamped(
++                    blockerRestedRotation, blockerFinalRotation, eased);
+             }
+             attacker.Rect.localScale = Vector3.LerpUnclamped(
+                 attacker.Rect.localScale, attackerScale, t);
+             blocker.Rect.localScale = Vector3.LerpUnclamped(
+                 blocker.Rect.localScale, blockerScale, t);
+         });
+         attacker.Rect.gameObject.SetActive(false);
+         blocker.Rect.gameObject.SetActive(false);
+     }
+ 
+diff --git a/Assets/Tests/EditMode/AttackResolutionTests.cs b/Assets/Tests/EditMode/AttackResolutionTests.cs
+index abc98c7b..2024e9d8 100644
+--- a/Assets/Tests/EditMode/AttackResolutionTests.cs
++++ b/Assets/Tests/EditMode/AttackResolutionTests.cs
+@@ -1564,20 +1564,36 @@ namespace FYP.UA.MatchCore.Tests
+             CommandResult begin = Process(
+                 state,
+                 new PlayerId(1),
+                 "answer-yes",
+                 new BeginBlockSelectionCommand());
+ 
+             Assert.That(begin.Accepted, Is.True);
+             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.SelectingBlocker));
+         }
+ 
++        [Test]
++        public void BlockDeclaredEventCarriesBlockerInstanceId()
++        {
++            MatchState state = CreateAwaitingBlockDecision("block-event-id");
++            CardState blocker = state.Player(1).FrontLine.Single();
++            Assert.That(Process(state, new PlayerId(1), "block-event-yes",
++                new BeginBlockSelectionCommand()).Accepted, Is.True);
++
++            CommandResult result = Process(state, new PlayerId(1),
++                "block-event-card", new DeclareBlockCommand(blocker.TopInstanceId));
++
++            MatchEvent declared = result.Events.Single(item =>
++                item.EventType == MatchEventType.BlockDeclared);
++            Assert.That(declared.Payload, Is.EqualTo(blocker.TopInstanceId));
++        }
++
+         [Test]
+         public void BeginningBlockSelectionDoesNotEmitBlockDeclared()
+         {
+             MatchState state = CreateAwaitingBlockDecision("event-semantics");
+ 
+             CommandResult result = Process(
+                 state,
+                 new PlayerId(1),
+                 "event-semantics-yes",
+                 new BeginBlockSelectionCommand());
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 3315cbec..87f299f0 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -1128,20 +1128,118 @@ namespace FYP.UA.Networking.Tests
+                     yield return null;
+                 }
+             }
+ 
+             Assert.That(controller.IsPlaying, Is.False);
+             Assert.That(PanelOpen(), Is.True);
+             Assert.That(GetField<EffectSessionSnapshot>(effect, "currentSession"),
+                 Is.SameAs(latest), "Completion/cancellation must use the latest snapshot.");
+         }
+ 
++        [UnityTest]
++        public IEnumerator BlockedFrontLineReflowsOnlyAfterAnimation() =>
++            CheckBlockedFrontLineReflow(false);
++
++        [UnityTest]
++        public IEnumerator CancelledBlockImmediatelyReconcilesFrontLine() =>
++            CheckBlockedFrontLineReflow(true);
++
++        [UnityTest]
++        public IEnumerator DisabledPresenterReconcilesBlockedFrontLineOnReenable() =>
++            CheckBlockedFrontLineReflow(false, disablePresenter: true);
++
++        [UnityTest]
++        public IEnumerator BlockedFrontLineBadgesReflowWithTheirCards() =>
++            CheckBlockedFrontLineReflow(false, checkBadges: true);
++
++        private IEnumerator CheckBlockedFrontLineReflow(bool cancel,
++            bool disablePresenter = false, bool checkBadges = false)
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UseGraphicCardPrefab(fixture.Presenter);
++            CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot a = Card("A", "DEF/A", null, 1,
++                CardZone.FrontLine, 0);
++            CardSnapshot bOld = Card("B", "DEF/B", null, 1,
++                CardZone.FrontLine, 1, printedBP: 2000, currentBP: 2000);
++            CardSnapshot cOld = Card("C", "DEF/C", null, 1,
++                CardZone.FrontLine, 2, printedBP: 3000, currentBP: 3000);
++            CardSnapshot aOutside = Card("A", "DEF/A", null, 1,
++                CardZone.Outside, 0, CardOrientation.Rested);
++            CardSnapshot bNew = Card("B", "DEF/B", null, 1,
++                CardZone.FrontLine, 0, printedBP: 2000, currentBP: 2000);
++            CardSnapshot cNew = Card("C", "DEF/C", null, 1,
++                CardZone.FrontLine, 1, printedBP: 3000, currentBP: 3000);
++            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++                "attacker", null, 1);
++            fixture.Presenter.ApplySnapshot(Snapshot(1,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(a, bOld, cOld)), UAPhase.Attack,
++                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 1, MatchEventType.BlockDeclared, "A")
++            });
++            fixture.Presenter.ApplySnapshot(Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(bNew, cNew), outside: Zone(aOutside)),
++                UAPhase.Attack));
++
++            Transform b = FindPresented(fixture.OpponentFront, "B");
++            Transform c = FindPresented(fixture.OpponentFront, "C");
++            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(2)));
++            if (checkBadges)
++            {
++                AssertBadge(fixture.OpponentFront, 0, "-",
++                    UABoardBpBadge.NeutralColor);
++                AssertBadge(fixture.OpponentFront, 1, "2000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 2, "3000",
++                    UABoardBpBadge.EqualColor);
++            }
++            UACombatAnimationController controller = fixture.Presenter
++                .GetComponent<UACombatAnimationController>();
++            if (disablePresenter)
++            {
++                fixture.Presenter.enabled = false;
++                fixture.Presenter.enabled = true;
++                yield return null;
++                Assert.That(controller.IsPlaying, Is.False);
++            }
++            else if (cancel)
++            {
++                controller.CancelAll();
++                yield return null;
++            }
++            else
++            {
++                float deadline = Time.realtimeSinceStartup + 5f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
++                    yield return null;
++                Assert.That(controller.IsPlaying, Is.False);
++            }
++
++            Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(0)));
++            Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++            if (checkBadges)
++            {
++                AssertBadge(fixture.OpponentFront, 0, "2000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 1, "3000",
++                    UABoardBpBadge.EqualColor);
++                AssertBadge(fixture.OpponentFront, 2, "-",
++                    UABoardBpBadge.NeutralColor);
++            }
++        }
++
+         [Test]
+         public void AttackEndDialogClosesExistingSelectionViewsAndInvalidatesViewerCallback()
+         {
+             GameObject owner = Track(new GameObject("attack-end-panel-owner"));
+             UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+             UAEffectSessionPresenter presenter =
+                 owner.AddComponent<UAEffectSessionPresenter>();
+             var commands = new List<MatchCommand>();
+             var cardView = new RecordingEffectCardView();
+             var optionView = new RecordingEffectOptionView();
+@@ -1478,20 +1576,84 @@ namespace FYP.UA.Networking.Tests
+                 Is.Not.Null);
+             Transform stale = FindPresented(fixture.PlayerHand, "stale");
+             Assert.That(stale == null || !stale.gameObject.activeSelf, Is.True);
+             Assert.That(fixture.PlayerOutside.GetComponentsInChildren<Transform>(
+                 true).Count(item => item.name == "current"), Is.EqualTo(1));
+             Assert.That(adapter.InputEnabled, Is.True);
+             adapter.RequestAdvancePhase();
+             Assert.That(commands, Has.Count.EqualTo(1));
+         }
+ 
++        [Test]
++        public void MatchingBlockEventDrivesOtherwiseInvisibleBlockCue()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UseGraphicCardPrefab(fixture.Presenter);
++            CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
++                CardZone.FrontLine, 0, CardOrientation.Active);
++            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++                "attacker", null, 1);
++            PlayerSnapshot before = Snapshot(1, Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(blocker)), UAPhase.Attack,
++                pendingAttack: attack, attackStep: AttackStep.SelectingBlocker);
++            PlayerSnapshot after = Snapshot(2, Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(blocker)), UAPhase.Attack);
++            fixture.Presenter.ApplySnapshot(before);
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 1, MatchEventType.BlockDeclared, "blocker")
++            });
++            fixture.Presenter.ApplySnapshot(after);
++
++            UACombatAnimationController controller = fixture.Presenter
++                .GetComponent<UACombatAnimationController>();
++            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
++                controller, "current");
++            try
++            {
++                Assert.That(sequence.Cues.Single().Cue.SourceKeys,
++                    Is.EqualTo(new[] { "instance:attacker", "instance:blocker" }));
++            }
++            finally
++            {
++                controller.CancelAll();
++            }
++        }
++
++        [Test]
++        public void StaleBlockEventDoesNotDriveNewerSnapshot()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
++                CardZone.FrontLine, 0);
++            var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++                "attacker", null, 1);
++            fixture.Presenter.ApplySnapshot(Snapshot(1,
++                Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
++                UAPhase.Attack, pendingAttack: attack,
++                attackStep: AttackStep.SelectingBlocker));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(1, 1, MatchEventType.BlockDeclared, "blocker")
++            });
++            fixture.Presenter.ApplySnapshot(Snapshot(2,
++                Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
++                UAPhase.Attack));
++
++            Assert.That(fixture.Presenter
++                .GetComponent<UACombatAnimationController>().IsPlaying, Is.False);
++        }
++
+         [Test]
+         public void ConnectionRecoveryStatusIsVisibleInBattleZone()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+ 
+             fixture.Presenter.ShowConnectionStatus(
+                 "Connection interrupted — reconnecting");
+ 
+             Assert.That(fixture.Status.text,
+                 Is.EqualTo("Connection interrupted — reconnecting"));
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 5767de1c..7731d530 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -410,20 +410,28 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(Json(after.Players), Is.EqualTo(Json(before.Players)));
+             Assert.That(after.PendingAttack, Is.Null);
+             Assert.That(after.PendingAttackEnd, Is.Null);
+             Assert.That(after.PendingEffectSession, Is.Null);
+             Assert.That(after.PendingTriggerCheck, Is.Null);
+             Assert.That(after.AttackStep, Is.EqualTo(AttackStep.None));
+             Assert.That(after.Events, Is.Empty);
+             // The public snapshots cannot distinguish the chosen blocker.
+             // Keep this limitation explicit instead of guessing an animation.
+             Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
++            UACombatAnimationCue cue = UACombatAnimationPlanner
++                .Build(before, after, "blocker-0").Single();
++            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
++            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
++            {
++                "instance:attacker", "instance:blocker-0"
++            }));
++            Assert.That(cue.DefeatedKey, Is.Null);
+         }
+ 
+         [Test]
+         public void RemovedDefendingLifeProducesLifeDamageCue()
+         {
+             CardSnapshot damaged = HiddenLife("life-back-a", 1, 0);
+             CardSnapshot remaining = HiddenLife("life-back-b", 1, 1);
+             CardSnapshot revealed = Card("life-a", 1,
+                 CardZone.RevealedLife, 0);
+             var pending = new PendingAttackSnapshot(new PlayerId(0),
+@@ -868,20 +876,84 @@ namespace FYP.UA.Networking.Tests
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(life);
+                 UnityEngine.Object.DestroyImmediate(attacker);
+                 UnityEngine.Object.DestroyImmediate(owner);
+                 UnityEngine.Object.DestroyImmediate(canvas);
+             }
+         }
+ 
++        [UnityTest]
++        public IEnumerator BlockerIsRestedDuringInterceptAndImpact() =>
++            CheckBlockerRotation(0f, 1.55f, 90f);
++
++        [UnityTest]
++        public IEnumerator ReactivatedDoubleBlockerReturnsUprightBeforeCompletion() =>
++            CheckBlockerRotation(0f, 2.95f, 0f);
++
++        [UnityTest]
++        public IEnumerator OrdinarySurvivingBlockerRemainsRestedBeforeCompletion() =>
++            CheckBlockerRotation(90f, 2.95f, 90f);
++
++        private static IEnumerator CheckBlockerRotation(float finalSourceAngle,
++            float sampleTime, float expectedAngle)
++        {
++            GameObject canvas = new GameObject("rotation-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("rotation-controller",
++                typeof(RectTransform));
++            GameObject attacker = new GameObject("attacker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            GameObject blocker = new GameObject("blocker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                attacker.transform.SetParent(canvas.transform, false);
++                blocker.transform.SetParent(canvas.transform, false);
++                ((RectTransform)attacker.transform).anchoredPosition =
++                    new Vector2(-180f, -120f);
++                ((RectTransform)blocker.transform).anchoredPosition =
++                    new Vector2(180f, 120f);
++                var controller = owner.AddComponent<UACombatAnimationController>();
++                controller.Configure(0, null, null);
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker", "instance:blocker" });
++                UACombatPreparedSequence prepared = controller.Prepare(new[] { cue },
++                    key => key == "instance:attacker" ? attacker : blocker);
++                UACombatVisualProxy blockerProxy = prepared.Cues.Single().Proxies
++                    .Single(proxy => proxy.Key == "instance:blocker");
++                blocker.transform.rotation = Quaternion.Euler(0f, 0f,
++                    finalSourceAngle);
++
++                float startedAt = Time.realtimeSinceStartup;
++                controller.Enqueue(prepared);
++                while (Time.realtimeSinceStartup - startedAt < sampleTime)
++                    yield return null;
++
++                Assert.That(Quaternion.Angle(blockerProxy.Rect.rotation,
++                    Quaternion.Euler(0f, 0f, expectedAngle)), Is.LessThan(8f));
++                controller.CancelAll();
++                yield return null;
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(blocker);
++                UnityEngine.Object.DestroyImmediate(attacker);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
+         {
+             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                 typeof(Canvas));
+             GameObject owner = new GameObject("controller", typeof(RectTransform));
+             GameObject attacker = new GameObject("attacker", typeof(RectTransform),
+                 typeof(CanvasRenderer), typeof(Image));
+             GameObject blocker = new GameObject("blocker", typeof(RectTransform),
+                 typeof(CanvasRenderer), typeof(Image));
+diff --git a/docs/superpowers/plans/2026-10-06-double-block-animation-and-board-freeze.md b/docs/superpowers/plans/2026-10-06-double-block-animation-and-board-freeze.md
+new file mode 100644
+index 00000000..060ea006
+--- /dev/null
++++ b/docs/superpowers/plans/2026-10-06-double-block-animation-and-board-freeze.md
+@@ -0,0 +1,497 @@
++# Double Block 阻挡动画与前线锁位实施计划
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** 让 Double Block 第一次阻挡可靠播放横置格挡动画，并把阻挡导致的前线补位延迟到动画结束。
++
++**Architecture:** 复用现有 `BlockDeclared` 命令事件携带权威阻挡卡 ID，Presenter 按 revision 将其交给动画规划器，保留现有快照差异推断作为 fallback。Controller 只负责阻挡代理的横置与最终权威方向；Presenter 在 Block sequence 存续期间保留仍在前线角色的旧父槽位，并在正常完成或取消时按最新快照一次性重新对齐。
++
++**Tech Stack:** Unity 6、C#、IEnumerator coroutine、Unity Test Framework、NUnit、现有 MatchCore 命令事件与网络 DTO。
++
++## Global Constraints
++
++- 不修改阻挡合法性、BP 比较、Double Block 可用次数、Sideline、Trigger、攻击结束或判胜规则。
++- 保留现有约 3 秒 Block 动画时长和战斗逻辑顺序。
++- 不改变领域层前线槽位压缩，只延后其视觉呈现。
++- 同时支持本地、远端和内存对局；重连不补播历史动画。
++- 保护现有 `.superpowers/sdd/**`、`TestResults-PlayMode.xml`、`Assets/AddressableAssetsData/link.xml*`、`D:\FYP\Cards` 与 `D:\FYP\FYP.zip`。
++- 所有设计、进度和完成报告使用中文。
++
++---
++
++## 文件结构
++
++- 修改 `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs`：让现有 `BlockDeclared` 事件携带实际阻挡卡 ID。
++- 修改 `Assets/Script/Network/Presentation/UACombatAnimationController.cs`：接受权威阻挡 ID，并在 Block 动画中控制横置和最终方向。
++- 修改 `Assets/Script/Network/Presentation/UABattlePresenter.cs`：按 revision 缓存阻挡事件并在动画期间锁定前线父槽位。
++- 修改 `Assets/Tests/EditMode/AttackResolutionTests.cs`：约束 `BlockDeclared` payload。
++- 修改 `Assets/Tests/PlayMode/UACombatAnimationTests.cs`：约束 Double Block cue 与旋转阶段。
++- 修改 `Assets/Tests/PlayMode/UABattlePresenterTests.cs`：约束事件消费、前线锁位、完成补位和取消恢复。
++
++### Task 1：让 Double Block 首次阻挡产生权威 Block cue
++
++**Files:**
++- Modify: `Assets/Tests/EditMode/AttackResolutionTests.cs`
++- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
++- Modify: `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs`
++- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
++- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
++
++**Interfaces:**
++- Consumes: `DeclareBlockCommand.BlockerInstanceId`、`MatchEventType.BlockDeclared`、`UABattlePresenter.ApplyEvents` 在 `ApplySnapshot` 前调用的现有顺序。
++- Produces: `UACombatAnimationPlanner.Build(PlayerSnapshot previous, PlayerSnapshot current, string declaredBlockerId = null)`；Presenter 内部保存同 revision 的待消费阻挡事件。
++
++- [ ] **Step 1：写入事件 payload 的失败测试**
++
++在 `AttackResolutionTests` 添加测试，建立已进入 `SelectingBlocker` 的攻击，选择已知阻挡卡并断言：
++
++```csharp
++[Test]
++public void BlockDeclaredEventCarriesBlockerInstanceId()
++{
++    MatchState state = CreateAwaitingBlockDecision("block-event-id");
++    CardState blocker = state.Player(1).FrontLine.Single();
++    Assert.That(Process(state, new PlayerId(1), "block-event-yes",
++        new BeginBlockSelectionCommand()).Accepted, Is.True);
++
++    CommandResult result = Process(state, new PlayerId(1),
++        "block-event-card", new DeclareBlockCommand(blocker.TopInstanceId));
++
++    MatchEvent declared = result.Events.Single(item =>
++        item.EventType == MatchEventType.BlockDeclared);
++    Assert.That(declared.Payload, Is.EqualTo(blocker.TopInstanceId));
++}
++```
++
++- [ ] **Step 2：写入 Double Block cue 的失败测试**
++
++把 `UACombatAnimationTests.SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots` 保留为“快照自身仍不可区分”的证据，并在末尾增加显式事件身份断言：
++
++```csharp
++Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
++UACombatAnimationCue cue = UACombatAnimationPlanner
++    .Build(before, after, "blocker-0").Single();
++Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
++Assert.That(cue.SourceKeys, Is.EqualTo(new[]
++{
++    "instance:attacker", "instance:blocker-0"
++}));
++Assert.That(cue.DefeatedKey, Is.Null);
++```
++
++- [ ] **Step 3：写入 Presenter revision 消费的失败测试**
++
++在 `UABattlePresenterTests` 使用现有 fixture，先应用 revision 2 的 `BlockDeclared` 事件，再应用 revision 2 的 Double Block 等价快照；从 Presenter 的 `combatAnimation` 读取 prepared/queued sequence，断言 Block cue 的第二个 source key 是事件中的阻挡卡。再添加一条旧 revision 事件测试，断言 revision 1 的事件不会驱动 revision 2 的快照。
++
++```csharp
++[Test]
++public void MatchingBlockEventDrivesOtherwiseInvisibleBlockCue()
++{
++    PresenterFixture fixture = CreatePresenterFixture();
++    UseGraphicCardPrefab(fixture.Presenter);
++    CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
++        CardZone.FrontLine, 0, CardOrientation.Rested);
++    CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
++        CardZone.FrontLine, 0, CardOrientation.Active);
++    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++        "attacker", null, 1);
++    PlayerSnapshot before = Snapshot(1, Player(0, front: Zone(attacker)),
++        Player(1, front: Zone(blocker)), UAPhase.Attack,
++        pendingAttack: attack, attackStep: AttackStep.SelectingBlocker);
++    PlayerSnapshot after = Snapshot(2, Player(0, front: Zone(attacker)),
++        Player(1, front: Zone(blocker)), UAPhase.Attack);
++    fixture.Presenter.ApplySnapshot(before);
++    fixture.Presenter.ApplyEvents(new[]
++    {
++        new MatchEvent(2, 1, MatchEventType.BlockDeclared, "blocker")
++    });
++    fixture.Presenter.ApplySnapshot(after);
++
++    UACombatAnimationController controller = fixture.Presenter
++        .GetComponent<UACombatAnimationController>();
++    UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
++        controller, "current");
++    Assert.That(sequence.Cues.Single().Cue.SourceKeys,
++        Is.EqualTo(new[] { "instance:attacker", "instance:blocker" }));
++    controller.CancelAll();
++}
++
++[Test]
++public void StaleBlockEventDoesNotDriveNewerSnapshot()
++{
++    PresenterFixture fixture = CreatePresenterFixture();
++    CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
++        CardZone.FrontLine, 0, CardOrientation.Rested);
++    CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
++        CardZone.FrontLine, 0);
++    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++        "attacker", null, 1);
++    fixture.Presenter.ApplySnapshot(Snapshot(1,
++        Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
++        UAPhase.Attack, pendingAttack: attack,
++        attackStep: AttackStep.SelectingBlocker));
++    fixture.Presenter.ApplyEvents(new[]
++    {
++        new MatchEvent(1, 1, MatchEventType.BlockDeclared, "blocker")
++    });
++    fixture.Presenter.ApplySnapshot(Snapshot(2,
++        Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
++        UAPhase.Attack));
++
++    Assert.That(fixture.Presenter
++        .GetComponent<UACombatAnimationController>().IsPlaying, Is.False);
++}
++```
++
++匹配测试中的序列由 `StartCoroutine` 在 `Enqueue` 内同步推进到第一次 `yield`，因此 `current` 在断言时已经赋值；测试结束必须调用 `CancelAll()` 清理代理。
++
++- [ ] **Step 4：运行聚焦测试并确认 RED**
++
++运行：
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected：事件测试因 payload 仍为 `block` 失败；Planner 测试因三参数 overload 不存在而先编译失败。补齐测试调用所需签名但仍返回旧行为后，必须看到 Double Block cue 断言因结果为空而失败，才进入 GREEN。
++
++- [ ] **Step 5：最小实现权威阻挡身份**
++
++在 `MatchCommandProcessor.CreateEvents` 使用命令中已有的公开阻挡卡 ID：
++
++```csharp
++else if (command is DeclareBlockCommand block)
++{
++    eventType = MatchEventType.BlockDeclared;
++    payload = block.BlockerInstanceId;
++}
++```
++
++扩展 Planner，不改变原有两参数调用语义：
++
++```csharp
++internal static IReadOnlyList<UACombatAnimationCue> Build(
++    PlayerSnapshot previous,
++    PlayerSnapshot current,
++    string declaredBlockerId = null)
++```
++
++将 `declaredBlockerId` 传给 `ResolveNewBlocker`，并在通过原有 AttackStep 门槛后优先返回非空显式 ID；显式 ID 必须存在于前一快照防守方前线，避免构造不存在的视觉 key。若验证失败则继续原有 `PendingAttack.BlockerInstanceId` 与方向/离场差异推断。
++
++Presenter 增加：
++
++```csharp
++private long declaredBlockEventRevision = -1;
++private string declaredBlockerInstanceId;
++```
++
++`ApplyEvents` 接受新事件时记录 revision 与 payload；`ApplySnapshot` 仅在 revision 相等时传入 Planner。快照 revision 已达到或超过缓存 revision 后清空缓存；`ApplyRecoverySnapshot`、`ResetForNewMatch` 也清空缓存。不得从 `acceptedEventLines` 反向解析。
++
++- [ ] **Step 6：运行聚焦测试并确认 GREEN**
++
++运行同 Step 4 的两个命令。
++
++Expected：新增事件、Planner 与 Presenter 测试通过；现有测试不回归。
++
++- [ ] **Step 7：检查并提交 Task 1**
++
++```powershell
++git diff --check
++git diff -- Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/EditMode/AttackResolutionTests.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
++git add -- Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/EditMode/AttackResolutionTests.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
++git commit -m "fix: identify double block animations"
++```
++
++Expected：提交仅包含以上实现与测试文件。
++
++### Task 2：横置阻挡代理并把前线补位延后到动画结束
++
++**Files:**
++- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
++- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
++- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
++
++**Interfaces:**
++- Consumes: Task 1 产生的可靠 Block cue、`UACombatVisualProxy.SourceRect`、Presenter 的 `deferredBlockSequence` 与最新已接受快照。
++- Produces: Block 代理的横置/返回旋转；Block sequence 生命周期内的前线父槽位锁定与结束后重新对齐。
++
++- [ ] **Step 1：写入阻挡代理旋转的失败测试**
++
++在现有 `FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion` 附近新增两条独立 UnityTest：
++
++```csharp
++[UnityTest]
++public IEnumerator BlockerIsRestedDuringInterceptAndImpact() =>
++    CheckBlockerRotation(0f, 1.55f, 90f);
++
++[UnityTest]
++public IEnumerator ReactivatedDoubleBlockerReturnsUprightBeforeCompletion() =>
++    CheckBlockerRotation(0f, 2.95f, 0f);
++
++[UnityTest]
++public IEnumerator OrdinarySurvivingBlockerRemainsRestedBeforeCompletion() =>
++    CheckBlockerRotation(90f, 2.95f, 90f);
++
++private static IEnumerator CheckBlockerRotation(float finalSourceAngle,
++    float sampleTime, float expectedAngle)
++{
++    GameObject canvas = new GameObject("rotation-canvas",
++        typeof(RectTransform), typeof(Canvas));
++    GameObject owner = new GameObject("rotation-controller",
++        typeof(RectTransform));
++    GameObject attacker = new GameObject("attacker", typeof(RectTransform),
++        typeof(CanvasRenderer), typeof(Image));
++    GameObject blocker = new GameObject("blocker", typeof(RectTransform),
++        typeof(CanvasRenderer), typeof(Image));
++    try
++    {
++        owner.transform.SetParent(canvas.transform, false);
++        attacker.transform.SetParent(canvas.transform, false);
++        blocker.transform.SetParent(canvas.transform, false);
++        ((RectTransform)attacker.transform).anchoredPosition =
++            new Vector2(-180f, -120f);
++        ((RectTransform)blocker.transform).anchoredPosition =
++            new Vector2(180f, 120f);
++        var controller = owner.AddComponent<UACombatAnimationController>();
++        controller.Configure(0, null, null);
++        var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
++            new PlayerId(0), new PlayerId(1),
++            new[] { "instance:attacker", "instance:blocker" });
++        UACombatPreparedSequence prepared = controller.Prepare(new[] { cue },
++            key => key == "instance:attacker" ? attacker : blocker);
++        UACombatVisualProxy blockerProxy = prepared.Cues.Single().Proxies
++            .Single(proxy => proxy.Key == "instance:blocker");
++        blocker.transform.rotation = Quaternion.Euler(0f, 0f,
++            finalSourceAngle);
++
++        float startedAt = Time.realtimeSinceStartup;
++        controller.Enqueue(prepared);
++        while (Time.realtimeSinceStartup - startedAt < sampleTime)
++            yield return null;
++
++        Assert.That(Quaternion.Angle(blockerProxy.Rect.rotation,
++            Quaternion.Euler(0f, 0f, expectedAngle)), Is.LessThan(8f));
++        controller.CancelAll();
++        yield return null;
++        Assert.That(controller.LiveProxyCount, Is.Zero);
++    }
++    finally
++    {
++        UnityEngine.Object.DestroyImmediate(blocker);
++        UnityEngine.Object.DestroyImmediate(attacker);
++        UnityEngine.Object.DestroyImmediate(owner);
++        UnityEngine.Object.DestroyImmediate(canvas);
++    }
++}
++```
++
++以上测试直接读取现有 `UACombatVisualProxy.Rect`，不新增测试专用生产 API。
++
++- [ ] **Step 2：写入前线锁位与完成补位的失败测试**
++
++在 `UABattlePresenterTests` 建立含固定 4 个槽位 Transform 的前线：上一快照的角色 A/B/C 位于 slot 0/1/2；当前快照把 A 移至 Outside，并把 B/C 权威 slot 改为 0/1。应用带 A 的 `BlockDeclared` 事件和当前快照后立即断言：
++
++```csharp
++[UnityTest]
++public IEnumerator BlockedFrontLineReflowsOnlyAfterAnimation() =>
++    CheckBlockedFrontLineReflow(false);
++
++[UnityTest]
++public IEnumerator CancelledBlockImmediatelyReconcilesFrontLine() =>
++    CheckBlockedFrontLineReflow(true);
++
++private IEnumerator CheckBlockedFrontLineReflow(bool cancel)
++{
++    PresenterFixture fixture = CreatePresenterFixture();
++    UseGraphicCardPrefab(fixture.Presenter);
++    CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 0,
++        CardZone.FrontLine, 0, CardOrientation.Rested);
++    CardSnapshot a = Card("A", "DEF/A", null, 1,
++        CardZone.FrontLine, 0);
++    CardSnapshot bOld = Card("B", "DEF/B", null, 1,
++        CardZone.FrontLine, 1);
++    CardSnapshot cOld = Card("C", "DEF/C", null, 1,
++        CardZone.FrontLine, 2);
++    CardSnapshot aOutside = Card("A", "DEF/A", null, 1,
++        CardZone.Outside, 0, CardOrientation.Rested);
++    CardSnapshot bNew = Card("B", "DEF/B", null, 1,
++        CardZone.FrontLine, 0);
++    CardSnapshot cNew = Card("C", "DEF/C", null, 1,
++        CardZone.FrontLine, 1);
++    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++        "attacker", null, 1);
++    fixture.Presenter.ApplySnapshot(Snapshot(1,
++        Player(0, front: Zone(attacker)),
++        Player(1, front: Zone(a, bOld, cOld)), UAPhase.Attack,
++        pendingAttack: attack, attackStep: AttackStep.SelectingBlocker));
++    fixture.Presenter.ApplyEvents(new[]
++    {
++        new MatchEvent(2, 1, MatchEventType.BlockDeclared, "A")
++    });
++    fixture.Presenter.ApplySnapshot(Snapshot(2,
++        Player(0, front: Zone(attacker)),
++        Player(1, front: Zone(bNew, cNew), outside: Zone(aOutside)),
++        UAPhase.Attack));
++
++    Transform b = FindPresented(fixture.OpponentFront, "B");
++    Transform c = FindPresented(fixture.OpponentFront, "C");
++    Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++    Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(2)));
++    UACombatAnimationController controller = fixture.Presenter
++        .GetComponent<UACombatAnimationController>();
++    if (cancel)
++    {
++        controller.CancelAll();
++        yield return null;
++    }
++    else
++    {
++        float deadline = Time.realtimeSinceStartup + 5f;
++        while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
++            yield return null;
++        Assert.That(controller.IsPlaying, Is.False);
++    }
++
++    Assert.That(b.parent, Is.SameAs(fixture.OpponentFront.GetChild(0)));
++    Assert.That(c.parent, Is.SameAs(fixture.OpponentFront.GetChild(1)));
++}
++```
++
++取消测试在 `CancelAll()` 后等待一帧并复用相同的最终槽位断言；正常完成测试以 5 秒 deadline 等待现有约 3 秒 Block sequence。
++
++- [ ] **Step 3：运行聚焦 PlayMode 测试并确认 RED**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected：旋转测试因代理保持竖直失败；锁位测试因 B/C 在 ApplySnapshot 中立即移动到 0/1 失败。
++
++- [ ] **Step 4：最小实现 Block 旋转**
++
++在 `PlayBlock` 捕获：
++
++```csharp
++Quaternion blockerStartRotation = blocker.Rect.rotation;
++Quaternion blockerRestedRotation = blockerStartRotation *
++    Quaternion.Euler(0f, 0f, 90f);
++```
++
++在 `BlockInterceptDuration` 中使用 `Quaternion.SlerpUnclamped` 从起始方向转到横置方向；碰撞与结果阶段保持 `blockerRestedRotation`。进入返回阶段时读取 `blocker.SourceRect.rotation` 作为权威最终方向；仅当 blocker 未战败时，在 `BlockReturnDuration` 中从横置插值到该方向。普通存活阻挡卡的 SourceRect 已由最新快照设为横置，因此保持横置；Double Block 首次阻挡的 SourceRect 为竖直，因此恢复竖直。
++
++- [ ] **Step 5：最小实现前线父槽位锁定**
++
++给 `ReconcileZone`/`ReconcileCard` 增加内部布尔参数 `preserveExistingFrontLineSlot`。仅在以下条件全部满足时保留现有 parent：
++
++```csharp
++preserveExistingFrontLineSlot &&
++card.Zone == CardZone.FrontLine &&
++visual.transform.IsChildOf(root) &&
++visual.transform.parent != root
++```
++
++否则继续调用现有 `ResolveParent`。`ApplySnapshot` 在 `deferredBlockSequence != null` 时为双方 FrontLine 传入 true；Hand、Life、RevealedLife、EnergyLine、Outside、Removed 不锁位。
++
++新增私有 `ReconcileDeferredFrontLines()`：
++
++- 从 `latestAcceptedSnapshot` 读取双方 FrontLine。
++- 清空双方前线 4 个槽位的 BP badge。
++- 以新的 `desired` 集合调用 FrontLine 的正常 `ReconcileZone`，不再保留旧 parent。
++- 不重新渲染手牌、生命区、场外区或任何 Panel。
++
++在 `CompleteDeferredDamagePresentation` 与 `CancelDeferredDamagePresentation` 中，若 `deferredBlockSequence == sequence`，先调用 `ReconcileDeferredFrontLines()`，再执行现有 Trigger/Block Panel 恢复。`ResetForNewMatch` 和 recovery 继续通过现有全量快照路径清理锁位状态，不增加第二套状态模型。
++
++- [ ] **Step 6：运行聚焦 PlayMode 测试并确认 GREEN**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected：新增旋转、锁位、完成补位与取消恢复测试全部通过；完整 Networking PlayMode 0 failed。
++
++- [ ] **Step 7：检查并提交 Task 2**
++
++```powershell
++git diff --check
++git diff -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
++git add -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
++git commit -m "fix: preserve block animation staging"
++```
++
++Expected：提交不包含 `.superpowers/sdd`、测试结果 XML 或 Addressables linker 文件。
++
++### Task 3：完整验证、构建、保护部署与人工验收
++
++**Files:**
++- Verify: `FYP.UA.MatchCore.csproj`
++- Verify: `Assets/Tests/EditMode/AttackResolutionTests.cs`
++- Verify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++- Verify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
++- Generate: `Build/CardContentVerification/Windows/`
++- Deploy: `D:\FYP`，保护 `D:\FYP\Cards` 与 `D:\FYP\FYP.zip`
++
++**Interfaces:**
++- Consumes: Task 1 与 Task 2 的提交。
++- Produces: 通过自动测试与审计、可供用户执行三项人工验收的 Windows Player。
++
++- [ ] **Step 1：验证 MatchCore 编译与相关 EditMode 测试**
++
++```powershell
++dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
++dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
++& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
++```
++
++Expected：编译 0 errors；相关 EditMode 测试 0 failed。
++
++- [ ] **Step 2：重新运行完整 Networking PlayMode**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected：0 failed；记录总测试数。运行后恢复受保护的 `TestResults-PlayMode.xml`，并清理由本轮 Unity 产生且基线不存在的 `link.xml` 与 `.meta`。
++
++- [ ] **Step 3：做最终代码审查与差异保护检查**
++
++确认从 `c1198eb5` 到当前 HEAD 只包含本计划所列代码、测试和计划文档；检查 index clean，且现有 `.superpowers/sdd` 文件内容没有被覆盖或暂存。
++
++- [ ] **Step 4：生成并审计干净 Windows Player**
++
++关闭测试 Unity Editor 后，精确清理 `Build\CardContentVerification\Windows` 生成目录，并运行现有：
++
++```powershell
++$project = (Resolve-Path '.').Path
++$log = Join-Path $project ('Logs\WindowsBuild-BlockFix-' +
++    [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '.log')
++$arguments = @('-batchmode','-nographics','-projectPath',$project,
++    '-executeMethod',
++    'FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
++    '-quit','-logFile',$log)
++$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
++```
++
++Expected：Unity exit 0；新审计 `BuildResult=Succeeded`、`TotalErrors=0`、`ForbiddenEntries=[]`。
++
++- [ ] **Step 5：保护数据并部署**
++
++记录 `D:\FYP\Cards` 文件数、总字节与 `active-version.json` SHA-256，并确认 `D:\FYP\FYP.zip` 状态。创建时间戳 Player 备份，只替换 Player 程序文件；逐文件核对 staging、deployed 和启动后 SHA-256。不得移动、删除或覆盖 Cards 与 zip。
++
++Expected：Player 文件 0 hash mismatch；Cards 三项指纹前后一致；zip 状态不变。
++
++- [ ] **Step 6：启动 Player 并交给用户人工验收**
++
++```powershell
++Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP'
++```
++
++人工验收：
++
++1. Double Block 第一次阻挡：完整约 3 秒动画，拦截时横置，结束后竖直留在前线。
++2. 普通存活阻挡：拦截时横置，结束后仍横置。
++3. 1 号位阻挡战败：2、3 号位在动画期间保持原位，动画结束后才补到 1、2 号位。
++
++Expected：三项通过，Trigger 与 Panel 顺序和现有规则结果不变。

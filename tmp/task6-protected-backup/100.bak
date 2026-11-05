@@ -1,0 +1,306 @@
+### Task 1：以 TDD 实现完整格挡与 fallback 行为
+
+**Files:**
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs:624`
+- Test: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: `UACombatAnimationController.Prepare` 与 `Enqueue`。
+- Produces: 两条 PlayMode 回归测试，分别约束完整代理路径与零代理 fallback 的 3 秒时长、可见标签及完成回调顺序。
+
+- [ ] **Step 1：添加完整视觉代理的失败测试**
+
+```csharp
+[UnityTest]
+public IEnumerator FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion()
+{
+    GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+        typeof(Canvas));
+    GameObject owner = new GameObject("controller", typeof(RectTransform));
+    GameObject attacker = new GameObject("attacker", typeof(RectTransform),
+        typeof(CanvasRenderer), typeof(Image));
+    GameObject blocker = new GameObject("blocker", typeof(RectTransform),
+        typeof(CanvasRenderer), typeof(Image));
+    try
+    {
+        owner.transform.SetParent(canvas.transform, false);
+        attacker.transform.SetParent(canvas.transform, false);
+        blocker.transform.SetParent(canvas.transform, false);
+        ((RectTransform)attacker.transform).anchoredPosition =
+            new Vector2(-180f, -120f);
+        ((RectTransform)blocker.transform).anchoredPosition =
+            new Vector2(180f, 120f);
+        UACombatAnimationController controller =
+            owner.AddComponent<UACombatAnimationController>();
+        controller.Configure(0, null, null);
+        var visuals = new Dictionary<string, GameObject>
+        {
+            ["instance:attacker"] = attacker,
+            ["instance:blocker"] = blocker
+        };
+        var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+            new PlayerId(0), new PlayerId(1),
+            new[] { "instance:attacker", "instance:blocker" },
+            "instance:blocker");
+        bool completed = false;
+        float startedAt = Time.realtimeSinceStartup;
+
+        controller.Enqueue(controller.Prepare(new[] { cue }, key =>
+            visuals.TryGetValue(key, out GameObject visual) ? visual : null),
+            () => completed = true);
+        yield return new WaitForSecondsRealtime(1f);
+
+        Assert.That(completed, Is.False,
+            "Block resolution must remain deferred during the animation.");
+        float timeout = startedAt + 5f;
+        while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        float elapsed = Time.realtimeSinceStartup - startedAt;
+
+        Assert.That(controller.IsPlaying, Is.False);
+        Assert.That(completed, Is.True);
+        Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
+        Assert.That(controller.LiveProxyCount, Is.Zero);
+    }
+    finally
+    {
+        UnityEngine.Object.DestroyImmediate(blocker);
+        UnityEngine.Object.DestroyImmediate(attacker);
+        UnityEngine.Object.DestroyImmediate(owner);
+        UnityEngine.Object.DestroyImmediate(canvas);
+    }
+}
+```
+
+- [ ] **Step 2：添加缺失视觉代理的失败测试**
+
+```csharp
+[UnityTest]
+public IEnumerator MissingBlockVisualStillShowsThreeSecondFallback()
+{
+    GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+        typeof(Canvas));
+    GameObject owner = new GameObject("controller", typeof(RectTransform));
+    try
+    {
+        owner.transform.SetParent(canvas.transform, false);
+        UACombatAnimationController controller =
+            owner.AddComponent<UACombatAnimationController>();
+        var cue = new UACombatAnimationCue(UACombatAnimationCueType.Block,
+            new PlayerId(0), new PlayerId(1),
+            new[] { "instance:missing-attacker", "instance:missing-blocker" });
+        bool completed = false;
+
+        UACombatPreparedSequence prepared = controller.Prepare(
+            new[] { cue }, _ => null);
+
+        Assert.That(prepared, Is.Not.Null,
+            "Block cue must survive missing card visuals.");
+        float startedAt = Time.realtimeSinceStartup;
+        controller.Enqueue(prepared, () => completed = true);
+        yield return null;
+        TextMeshProUGUI label = canvas
+            .GetComponentsInChildren<TextMeshProUGUI>(true)
+            .FirstOrDefault(item => item.text == "BLOCK!");
+        Assert.That(label, Is.Not.Null,
+            "Fallback block animation must be visibly labelled.");
+        Assert.That(completed, Is.False);
+
+        float timeout = startedAt + 5f;
+        while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+            yield return null;
+        float elapsed = Time.realtimeSinceStartup - startedAt;
+
+        Assert.That(controller.IsPlaying, Is.False);
+        Assert.That(completed, Is.True);
+        Assert.That(elapsed, Is.InRange(2.8f, 4.0f));
+    }
+    finally
+    {
+        UnityEngine.Object.DestroyImmediate(owner);
+        UnityEngine.Object.DestroyImmediate(canvas);
+    }
+}
+```
+
+- [ ] **Step 3：运行 PlayMode 测试并确认 RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 完整动画测试因现有格挡演出不足 2.8 秒而失败；fallback 测试因 `prepared` 为 `null` 而失败。失败原因必须是功能缺失而非编译错误。
+
+#### GREEN 阶段：实现约 3 秒的完整格挡动画
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs:282`
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs:342`
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs:502`
+- Test: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: Task 1 的两条失败测试，以及现有 Block cue、视觉代理、`Flash`、`Popup`、`Animate` 与 sequence completion。
+- Produces: `PlayBlock` 的五阶段约 3 秒演出，以及缺少任意视觉代理时的可见 3 秒 fallback。
+
+- [ ] **Step 1：以五个常量替换现有短格挡时长**
+
+```csharp
+private const float BlockChargeDuration = 0.7f;
+private const float BlockInterceptDuration = 0.7f;
+private const float BlockImpactDuration = 0.7f;
+private const float BlockResultDuration = 0.6f;
+private const float BlockReturnDuration = 0.3f;
+private const float BlockTotalDuration = BlockChargeDuration +
+    BlockInterceptDuration + BlockImpactDuration + BlockResultDuration +
+    BlockReturnDuration;
+```
+
+- [ ] **Step 2：让缺失视觉的 Block cue 保留在 prepared sequence 中**
+
+```csharp
+if (proxies.Count > 0 ||
+    cue.Type == UACombatAnimationCueType.Attack ||
+    cue.Type == UACombatAnimationCueType.Block ||
+    cue.Type == UACombatAnimationCueType.LifeDamage)
+{
+    prepared.Add(new UACombatPreparedCue(cue, proxies));
+}
+```
+
+- [ ] **Step 3：以完整五阶段 coroutine 替换 `PlayBlock`**
+
+```csharp
+private IEnumerator PlayBlock(UACombatPreparedCue prepared)
+{
+    var shieldColor = new Color(0.24f, 0.78f, 1f, 1f);
+    if (prepared.Proxies.Count < 2)
+    {
+        Vector2 fallbackPosition = Vector2.zero;
+        StartCoroutine(Flash(fallbackPosition, shieldColor));
+        StartCoroutine(Popup("BLOCK!", fallbackPosition, shieldColor,
+            BlockTotalDuration));
+        yield return Animate(BlockTotalDuration, _ => { });
+        yield break;
+    }
+
+    UACombatVisualProxy attacker = prepared.Proxies[0];
+    UACombatVisualProxy blocker = prepared.Proxies[1];
+    attacker.Rect.gameObject.SetActive(true);
+    blocker.Rect.gameObject.SetActive(true);
+    Vector2 attackerStart = attacker.Rect.anchoredPosition;
+    Vector2 blockerStart = blocker.Rect.anchoredPosition;
+    Vector3 attackerScale = attacker.Rect.localScale;
+    Vector3 blockerScale = blocker.Rect.localScale;
+    Color attackerColor = attacker.Image.color;
+    Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
+    Vector2 attackerReady = Vector2.Lerp(attackerStart, midpoint, 0.62f);
+    Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
+    Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
+
+    yield return Animate(BlockChargeDuration, t =>
+    {
+        float eased = EaseOut(t);
+        attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            attackerStart, attackerReady, eased);
+        attacker.Rect.localScale = attackerScale *
+            (1f + Mathf.Sin(t * Mathf.PI) * 0.08f);
+        attacker.Image.color = Color.Lerp(attackerColor, Color.white,
+            Mathf.Sin(t * Mathf.PI) * 0.35f);
+    });
+
+    yield return Animate(BlockInterceptDuration, t =>
+    {
+        float eased = EaseOut(t);
+        attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            attackerReady, attackerHit, eased);
+        blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            blockerStart, blockerHit, eased);
+        blocker.Rect.localScale = blockerScale *
+            (1f + Mathf.Sin(t * Mathf.PI) * 0.1f);
+    });
+
+    StartCoroutine(Flash(midpoint, shieldColor));
+    StartCoroutine(Popup("BLOCK!", midpoint, shieldColor,
+        BlockImpactDuration + BlockResultDuration));
+    yield return Animate(BlockImpactDuration, t =>
+    {
+        float shake = Mathf.Sin(t * Mathf.PI * 12f) * (1f - t) * 10f;
+        attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
+        blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
+        float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.1f;
+        attacker.Rect.localScale = attackerScale * punch;
+        blocker.Rect.localScale = blockerScale * punch;
+    });
+
+    UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(proxy =>
+        string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
+            StringComparison.Ordinal));
+    if (defeated != null)
+    {
+        Vector2 defeatedStart = defeated.Rect.anchoredPosition;
+        float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
+        Vector2 exit = defeatedStart + new Vector2(horizontal * 220f, 70f);
+        yield return Animate(BlockResultDuration, t =>
+        {
+            float eased = EaseOut(t);
+            defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                defeatedStart, exit, eased);
+            defeated.Rect.localRotation = Quaternion.Euler(
+                0f, 0f, horizontal * -28f * eased);
+            defeated.Group.alpha = 1f - t;
+        });
+    }
+    else
+    {
+        yield return Animate(BlockResultDuration, t =>
+        {
+            float recoil = Mathf.Sin(t * Mathf.PI) * 24f;
+            attacker.Rect.anchoredPosition = Vector2.MoveTowards(
+                attackerHit, attackerStart, recoil);
+            blocker.Rect.anchoredPosition = Vector2.MoveTowards(
+                blockerHit, blockerStart, recoil);
+        });
+    }
+
+    Vector2 attackerReturn = attacker.Rect.anchoredPosition;
+    Vector2 blockerReturn = blocker.Rect.anchoredPosition;
+    yield return Animate(BlockReturnDuration, t =>
+    {
+        float eased = EaseOut(t);
+        attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            attackerReturn, attackerStart, eased);
+        if (defeated != blocker)
+        {
+            blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                blockerReturn, blockerStart, eased);
+        }
+        attacker.Rect.localScale = Vector3.LerpUnclamped(
+            attacker.Rect.localScale, attackerScale, t);
+        blocker.Rect.localScale = Vector3.LerpUnclamped(
+            blocker.Rect.localScale, blockerScale, t);
+    });
+    attacker.Rect.gameObject.SetActive(false);
+    blocker.Rect.gameObject.SetActive(false);
+}
+```
+
+- [ ] **Step 4：运行 PlayMode 测试并确认 GREEN**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 新增两条测试通过，完整 `FYP.UA.Networking.Tests` PlayMode 测试集 0 failed。
+
+- [ ] **Step 5：检查 diff 并只提交实现文件**
+
+```powershell
+git diff --check
+git diff -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs
+git add -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs
+git commit -m "feat: add full block animation"
+```
+
+Expected: 提交不包含过程报告、测试结果 XML 或 `link.xml`。
+

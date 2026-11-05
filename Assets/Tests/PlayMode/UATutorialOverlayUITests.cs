@@ -95,13 +95,98 @@ namespace FYP.UA.Networking.Tests
         public void SystemViewCoversAllBattleInputAndShowsWaitingCopy()
         {
             overlay.Render(View(blocked: true), target);
-            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
+            Assert.That(Label("Body").text, Is.EqualTo("Play this card to your <color=#58D68D>Energy Line</color>."));
             Assert.That(Buttons(), Is.Empty);
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
             Assert.That(LocalRect((RectTransform)root.transform.Find("Blocker Left")), Is.EqualTo(((RectTransform)root.transform).rect));
             now = 10;
             overlay.Tick();
             Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TwoTargetsHaveSeparateBordersAndShadeOnlyOutsideTheirUnion(bool nested)
+        {
+            var secondObject = new GameObject("Second target", typeof(RectTransform));
+            var second = (RectTransform)secondObject.transform;
+            second.SetParent(root.transform, false);
+            second.sizeDelta = nested ? new Vector2(40, 60) : new Vector2(220, 120);
+            second.anchoredPosition = target.anchoredPosition + (nested ? Vector2.zero : new Vector2(40, 300));
+            overlay.Render(View(next: true, blocked: true), target, second);
+            Rect firstRect = LocalRect(target);
+            Rect secondRect = LocalRect(second);
+            Rect[] shade = root.GetComponentsInChildren<Button>()
+                .Where(button => button.GetComponentInChildren<TMP_Text>() == null)
+                .Select(button => LocalRect((RectTransform)button.transform)).ToArray();
+            for (int i = 0; i < shade.Length; i++)
+            {
+                if (shade[i].width == 0 || shade[i].height == 0) continue;
+                Assert.That(shade[i].Overlaps(firstRect), Is.False);
+                Assert.That(shade[i].Overlaps(secondRect), Is.False);
+                for (int j = i + 1; j < shade.Length; j++)
+                    if (shade[j].width > 0 && shade[j].height > 0)
+                        Assert.That(shade[i].Overlaps(shade[j]), Is.False);
+            }
+            float holeArea = firstRect.width * firstRect.height + (nested ? 0 : secondRect.width * secondRect.height);
+            Assert.That(shade.Sum(rect => rect.width * rect.height), Is.EqualTo(1920 * 1080 - holeArea).Within(1));
+            Rect border = LocalRect((RectTransform)root.transform.Find("Secondary focus border"));
+            Assert.That(border.width, Is.EqualTo(secondRect.width + 16).Within(.1));
+            Assert.That(border.center.x, Is.EqualTo(secondRect.center.x).Within(.1));
+            overlay.HandleEscape();
+            Assert.That(root.transform.Find("Secondary focus border").gameObject.activeSelf, Is.False);
+            Assert.That(LocalRect((RectTransform)root.transform.Find("Blocker Left")), Is.EqualTo(((RectTransform)root.transform).rect));
+            Button("Resume").onClick.Invoke();
+            Assert.That(root.transform.Find("Secondary focus border").gameObject.activeSelf, Is.True);
+            overlay.Render(View(), target);
+            Assert.That(root.transform.Find("Secondary focus border").gameObject.activeSelf, Is.False);
+            Assert.That(root.GetComponentsInChildren<Button>().Count(button => button.GetComponentInChildren<TMP_Text>() == null), Is.EqualTo(4));
+        }
+
+        [TestCase(UATutorialTargetKind.FrontAndEnergyLines)]
+        [TestCase(UATutorialTargetKind.FrontLine)]
+        [TestCase(UATutorialTargetKind.EnergyLine)]
+        public void LineNamesAndAreaBordersUseMatchingRedAndGreen(UATutorialTargetKind kind)
+        {
+            root.AddComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            Transform border = root.transform.Find("Focus Border");
+            border.GetComponent<Image>().color = Color.clear;
+            foreach (string name in new[] { "Left", "Right", "Top", "Bottom" })
+            {
+                var edge = new GameObject(name, typeof(RectTransform), typeof(Image));
+                edge.transform.SetParent(border, false);
+                edge.GetComponent<Image>().color = new Color(.96f, .73f, .25f, 1);
+                edge.GetComponent<Image>().raycastTarget = false;
+            }
+            var second = new GameObject("Energy line", typeof(RectTransform)).GetComponent<RectTransform>();
+            second.SetParent(root.transform, false);
+            second.sizeDelta = new Vector2(160, 100);
+            second.anchoredPosition = new Vector2(300, 200);
+            const string copy = "Energy Line and Front Line.";
+            var view = new UATutorialViewState(1, 8, "Win the Battle", copy,
+                "energy line and front line.", kind, "", true, true, false, false, false);
+            overlay.Render(view, target, kind == UATutorialTargetKind.FrontAndEnergyLines ? second : null);
+            var red = new Color32(255, 115, 115, 255);
+            var green = new Color32(88, 214, 141, 255);
+            Color expected = kind == UATutorialTargetKind.EnergyLine ? green : red;
+            foreach (Image edge in border.GetComponentsInChildren<Image>().Where(image => image.transform != border))
+                Assert.That(edge.color, Is.EqualTo(expected));
+            Assert.That(border.GetComponent<Image>().color, Is.EqualTo(Color.clear));
+            if (kind == UATutorialTargetKind.FrontAndEnergyLines)
+                foreach (Image edge in root.transform.Find("Secondary focus border").GetComponentsInChildren<Image>()
+                    .Where(image => image.name != "Secondary focus border"))
+                    Assert.That(edge.color, Is.EqualTo((Color)green));
+            TMP_Text label = Label("Body");
+            label.ForceMeshUpdate();
+            Assert.That(label.GetParsedText(), Is.EqualTo(copy));
+            Assert.That(label.textInfo.characterInfo.First(character => character.character == 'E').color, Is.EqualTo(green));
+            Assert.That(label.textInfo.characterInfo.First(character => character.character == 'F').color, Is.EqualTo(red));
+            Assert.That(Label("Hint").text, Does.Contain("<color=#58D68D>energy line</color>"));
+            Assert.That(Label("Hint").text, Does.Contain("<color=#FF7373>front line</color>"));
+            Assert.That(view.Body, Is.EqualTo(copy));
+            overlay.Render(View(), target);
+            foreach (Image edge in border.GetComponentsInChildren<Image>().Where(image => image.transform != border))
+                Assert.That(edge.color, Is.EqualTo(new Color(.96f, .73f, .25f, 1)));
         }
 
         [Test]
@@ -238,7 +323,7 @@ namespace FYP.UA.Networking.Tests
             overlay.SetPresentationReady(false);
             overlay.Render(View(title: "Tutorial Complete", summary: true, blocked: true), null);
             Assert.That(Label("Title").text, Is.Not.EqualTo("Tutorial Complete"));
-            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
+            Assert.That(Label("Body").text, Does.StartWith("Resolving the final battle result…"));
             Assert.That(Buttons(), Is.Empty);
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
             Assert.That(LocalRect((RectTransform)root.transform.Find("Blocker Left")), Is.EqualTo(((RectTransform)root.transform).rect));
@@ -274,13 +359,13 @@ namespace FYP.UA.Networking.Tests
         {
             overlay.Render(View(), target);
             overlay.SetPresentationReady(false);
-            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
+            Assert.That(Label("Body").text, Is.EqualTo("Resolving the current action…"));
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
             now = 7;
             overlay.Tick();
             Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
             overlay.SetPresentationReady(true);
-            Assert.That(Label("Body").text, Is.EqualTo("Play this card to your Energy Line."));
+            Assert.That(Label("Body").text, Is.EqualTo("Play this card to your <color=#58D68D>Energy Line</color>."));
             Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.True);
         }
 
@@ -311,8 +396,8 @@ namespace FYP.UA.Networking.Tests
                 Call(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
                 var host = (UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner);
                 Assert.That(host, Is.Not.Null);
-                Assert.That(Label("Title").text, Is.EqualTo("Win the Battle"));
-                for (int i = 0; i < 6; i++) Button("Continue").onClick.Invoke();
+                Assert.That(Label("Title").text, Is.EqualTo("Read a Card"));
+                for (int i = 0; i < 11; i++) Button("Continue").onClick.Invoke();
                 long revision = host.LastSnapshot.Revision;
                 root.transform.Find("Blocker Left").GetComponent<Button>().onClick.Invoke();
                 Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));

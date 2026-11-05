@@ -1,0 +1,625 @@
+# Review package: b2b86d70..5cca0e35
+
+## Commits
+5cca0e35 feat: validate saved decks against official rules
+
+## Files changed
+ .../CardTemplate&Database/Base/BaseDeckManager.cs  |  84 ++------------
+ .../CardTemplate&Database/Base/UADeckFileStore.cs  | 129 +++++++++++++++++++++
+ .../Base/UADeckFileStore.cs.meta                   |   2 +
+ .../CardTemplate&Database/UA/UADeckBuilderUI.cs    |   6 +-
+ .../CardTemplate&Database/UA/UADeckManager.cs      |  59 +++++++++-
+ Assets/Tests/PlayMode/UANetworkBootstrapTests.cs   | 108 +++++++++++++++++
+ 6 files changed, 308 insertions(+), 80 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs b/Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs
+index 19f53287..604e86a4 100644
+--- a/Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs
++++ b/Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs
+@@ -1,14 +1,11 @@
+-using Newtonsoft.Json;
+-using System;
+ using System.Collections.Generic;
+-using System.IO;
+ using System.Linq;
+ using UnityEngine;
+ 
+ public abstract class BaseDeckManager : MonoBehaviour
+ {
+     [Header("Deck Data")]
+     public List<string> deckList = new List<string>();
+ 
+     protected abstract string GameType { get; }
+     public abstract int MaxDeckSize { get; }
+@@ -29,107 +26,46 @@ public abstract class BaseDeckManager : MonoBehaviour
+         return true;
+     }
+ 
+     public virtual void RemoveCard(string cardId)
+     {
+         deckList.Remove(cardId);
+     }
+ 
+     public abstract bool ValidateDeck(out string errorMessage);
+ 
+-    private string GetSavePath(string deckName)
+-    {
+-        // 在编辑器下存到 Assets/Decks，打包后自动切回系统的 persistentDataPath
+-#if UNITY_EDITOR
+-        string folder = Path.Combine(Application.dataPath, "Decks", GameType);
+-#else
+-    string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
+-#endif
+-
+-        if (!Directory.Exists(folder))
+-        {
+-            Directory.CreateDirectory(folder);
+-        }
+-        return Path.Combine(folder, deckName + ".json");
+-    }
+-
+-    // 获取所有已存卡组名称（必须和上面的路径完全同步！）
+     public List<string> GetAllDeckNames()
+     {
+-#if UNITY_EDITOR
+-        string folder = Path.Combine(Application.dataPath, "Decks", GameType);
+-#else
+-    string folder = Path.Combine(Application.persistentDataPath, "Decks", GameType);
+-#endif
+-
+-        if (!Directory.Exists(folder)) return new List<string>();
+-
+-        List<string> names = new List<string>();
+-        foreach (string file in Directory.GetFiles(folder, "*.json"))
+-        {
+-            names.Add(Path.GetFileNameWithoutExtension(file));
+-        }
+-        return names;
++        return UADeckFileStore.GetAllDeckNames();
+     }
+     public virtual bool SaveDeck(string deckName, out string errorMessage)
+     {
+-        errorMessage = "";
+-        if (string.IsNullOrEmpty(deckName))
++        DeckSaveData saveData = new DeckSaveData(deckName, GameType, deckList);
++        if (UADeckFileStore.TryWrite(deckName, saveData, out errorMessage))
+         {
+-            errorMessage = "卡组名称不能为空";
+-            return false;
+-        }
+-
+-        try
+-        {
+-            DeckSaveData saveData = new DeckSaveData(deckName, GameType, deckList);
+-            string json = JsonConvert.SerializeObject(saveData, Formatting.Indented);
+-            File.WriteAllText(GetSavePath(deckName), json);
+             Debug.Log($"[存档] 卡组 {deckName} 保存成功");
+-
+-            // 【加上这行】：让 Unity 编译器立刻感知到新文件的加入
+ #if UNITY_EDITOR
+             UnityEditor.AssetDatabase.Refresh();
+ #endif
+-
+             return true;
+         }
+-        catch (Exception e)
+-        {
+-            errorMessage = $"保存失败: {e.Message}";
+-            return false;
+-        }
++        return false;
+     }
+ 
+     public virtual bool LoadDeck(string deckName, out string errorMessage)
+     {
+-        errorMessage = "";
+-        string path = GetSavePath(deckName);
+-
+-        if (!File.Exists(path))
+-        {
+-            errorMessage = $"找不到卡组: {deckName}";
+-            return false;
+-        }
+-
+-        try
++        if (UADeckFileStore.TryRead(deckName, out DeckSaveData saveData,
++            out errorMessage))
+         {
+-            string json = File.ReadAllText(path);
+-            DeckSaveData saveData = JsonConvert.DeserializeObject<DeckSaveData>(json);
+             deckList = saveData.CardIds;
+             Debug.Log($"[读档] 卡组 {deckName} 读取成功，共 {deckList.Count} 张");
+             return true;
+         }
+-        catch (Exception e)
+-        {
+-            errorMessage = $"读取失败: {e.Message}";
+-            return false;
+-        }
++        return false;
+     }
+ 
+     public virtual void DeleteDeck(string deckName)
+     {
+-        string path = GetSavePath(deckName);
+-        if (File.Exists(path)) File.Delete(path);
+-        Debug.Log($"[删除] 卡组 {deckName} 已删除");
++        if (UADeckFileStore.TryDelete(deckName, out _))
++            Debug.Log($"[删除] 卡组 {deckName} 已删除");
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs b/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs
+new file mode 100644
+index 00000000..e6c8eab7
+--- /dev/null
++++ b/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs
+@@ -0,0 +1,129 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using Newtonsoft.Json;
++using UnityEngine;
++
++public static class UADeckFileStore
++{
++    public static string FolderOverrideForTests;
++
++    public static string ResolveFolder()
++    {
++        if (!string.IsNullOrWhiteSpace(FolderOverrideForTests))
++            return FolderOverrideForTests;
++
++#if UNITY_EDITOR
++        return Path.Combine(Application.dataPath, "Decks", "UA");
++#else
++        return Path.Combine(Application.persistentDataPath, "Decks", "UA");
++#endif
++    }
++
++    public static List<string> GetAllDeckNames()
++    {
++        string folder = ResolveFolder();
++        if (!Directory.Exists(folder))
++            return new List<string>();
++
++        return Directory.EnumerateFiles(folder)
++            .Where(path => string.Equals(Path.GetExtension(path), ".json",
++                StringComparison.OrdinalIgnoreCase))
++            .Select(Path.GetFileNameWithoutExtension)
++            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
++            .ThenBy(name => name, StringComparer.Ordinal)
++            .ToList();
++    }
++
++    public static bool TryWrite(string deckName, DeckSaveData data,
++        out string error)
++    {
++        error = string.Empty;
++        if (!TryGetPath(deckName, out string path, out error))
++            return false;
++
++        try
++        {
++            Directory.CreateDirectory(ResolveFolder());
++            File.WriteAllText(path, JsonConvert.SerializeObject(data,
++                Formatting.Indented));
++            return true;
++        }
++        catch (Exception exception)
++        {
++            error = "Deck could not be saved: " + exception.Message;
++            return false;
++        }
++    }
++
++    public static bool TryRead(string deckName, out DeckSaveData data,
++        out string error)
++    {
++        data = null;
++        error = string.Empty;
++        if (!TryGetPath(deckName, out string path, out error))
++            return false;
++
++        if (!File.Exists(path))
++        {
++            error = "Deck was not found: " + deckName;
++            return false;
++        }
++
++        try
++        {
++            data = JsonConvert.DeserializeObject<DeckSaveData>(
++                File.ReadAllText(path));
++            if (data == null)
++            {
++                error = "Deck data is invalid.";
++                return false;
++            }
++            return true;
++        }
++        catch (Exception exception)
++        {
++            error = "Deck could not be loaded: " + exception.Message;
++            return false;
++        }
++    }
++
++    public static bool TryDelete(string deckName, out string error)
++    {
++        error = string.Empty;
++        if (!TryGetPath(deckName, out string path, out error))
++            return false;
++
++        try
++        {
++            if (File.Exists(path))
++                File.Delete(path);
++            return true;
++        }
++        catch (Exception exception)
++        {
++            error = "Deck could not be deleted: " + exception.Message;
++            return false;
++        }
++    }
++
++    private static bool TryGetPath(string deckName, out string path,
++        out string error)
++    {
++        path = null;
++        error = string.Empty;
++        if (string.IsNullOrWhiteSpace(deckName) ||
++            Path.IsPathRooted(deckName) ||
++            deckName.IndexOf(Path.DirectorySeparatorChar) >= 0 ||
++            deckName.IndexOf(Path.AltDirectorySeparatorChar) >= 0 ||
++            deckName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
++        {
++            error = "Deck name is invalid.";
++            return false;
++        }
++
++        path = Path.Combine(ResolveFolder(), deckName + ".json");
++        return true;
++    }
++}
+diff --git a/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs.meta b/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs.meta
+new file mode 100644
+index 00000000..fe2b078b
+--- /dev/null
++++ b/Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 0e6018f8c759734469dbf255d8f0195d
+\ No newline at end of file
+diff --git a/Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs b/Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs
+index 8ee82a16..480acca9 100644
+--- a/Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs
++++ b/Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs
+@@ -359,25 +359,21 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
+             if (deckNameInput != null)
+                 deckNameInput.text = "";
+ 
+             isDeckModified = false;
+         }
+ 
+         isInitializingDropdown = false;
+     }
+     private List<string> SortDeckNamesByDate(List<string> names)
+     {
+-#if UNITY_EDITOR
+-        string folder = System.IO.Path.Combine(Application.dataPath, "Decks", "UA");
+-#else
+-    string folder = System.IO.Path.Combine(Application.persistentDataPath, "Decks", "UA");
+-#endif
++        string folder = UADeckFileStore.ResolveFolder();
+         return names.OrderByDescending(name =>
+         {
+             string path = System.IO.Path.Combine(folder, name + ".json");
+             return System.IO.File.Exists(path)
+                 ? System.IO.File.GetLastWriteTime(path)
+                 : System.DateTime.MinValue;
+         }).ToList();
+     }
+ 
+     private void OnLoadDeck()
+diff --git a/Assets/Script/CardTemplate&Database/UA/UADeckManager.cs b/Assets/Script/CardTemplate&Database/UA/UADeckManager.cs
+index cc53bd29..528c7250 100644
+--- a/Assets/Script/CardTemplate&Database/UA/UADeckManager.cs
++++ b/Assets/Script/CardTemplate&Database/UA/UADeckManager.cs
+@@ -1,12 +1,15 @@
+ using System.Collections.Generic;
+ using System.Linq;
++using FYP.UA.MatchCore;
++using FYP.UA.Network.Adapters;
++using UnityEngine;
+ 
+ public class UADeckManager : BaseDeckManager
+ {
+     protected override string GameType => "UA";
+     public override int MaxDeckSize => 50;
+     public override int MaxCopiesPerCard => 4;
+ 
+     public string GetLockedSeries()
+     {
+         if (deckList.Count == 0) return null;
+@@ -39,20 +42,74 @@ public class UADeckManager : BaseDeckManager
+         return true;
+     }
+ 
+     protected override string GetCardIdentity(string cardId)
+     {
+         UACardTemplate cardData = UACardDatabase.Instance.GetCardData(cardId);
+         string identity = cardData != null ? cardData.GetBaseCardId() : cardId;
+         return identity;
+     }
+ 
++    public bool TryCreateDefinition(CardUsageRestrictionPolicy policy,
++        out EvaRedDeckDefinition deck, out string error)
++    {
++        deck = null;
++        error = string.Empty;
++        if (policy == null)
++        {
++            error = "Official card restrictions are unavailable.";
++            return false;
++        }
++
++        if (UACardDatabase.Instance == null)
++        {
++            error = "Deck cannot be validated because the card database is unavailable.";
++            return false;
++        }
++
++        if (EvaRedDeckLoader.TryLoad(deckList, UACardDatabase.Instance, policy,
++            out deck, out DeckValidationResult validation))
++            return true;
++
++        DeckRestrictionViolation violation = validation.RestrictionViolations
++            .FirstOrDefault();
++        if (violation != null)
++        {
++            error = "Deck violates the official card restriction list: card number " +
++                violation.CardNumber + " has " + violation.ActualCopies +
++                " copies; cap is " + violation.MaxCopies + ".";
++            return false;
++        }
++
++        error = "Deck is invalid: " + string.Join(", ", validation.Errors) + ".";
++        return false;
++    }
++
++    public override bool SaveDeck(string deckName, out string errorMessage)
++    {
++        try
++        {
++            CardUsageRestrictionPolicy policy = EvaRedDeckLoader.LoadRestrictions(
++                Resources.Load<TextAsset>("UA-Rules/card_usage_restrictions_jp"));
++            if (!TryCreateDefinition(policy, out _, out errorMessage))
++                return false;
++
++            return base.SaveDeck(deckName, out errorMessage);
++        }
++        catch (System.Exception exception)
++        {
++            errorMessage = "Deck cannot be saved because official restrictions are unavailable: " +
++                exception.Message;
++            return false;
++        }
++    }
++
+ 
+     public override bool ValidateDeck(out string errorMessage)
+     {
+         errorMessage = "";
+         if (deckList.Count != MaxDeckSize)
+         {
+             errorMessage = $"UA卡组必须刚好是 50 张！当前：{deckList.Count} 张。";
+             return false;
+         }
+ 
+@@ -66,11 +123,11 @@ public class UADeckManager : BaseDeckManager
+             if (data.TriggerEffect.Contains("スペシャル")) specialCount++;
+             if (data.TriggerEffect.Contains("ファイナル")) finalCount++;
+         }
+ 
+         if (colorCount > 4) { errorMessage = "カラー Trigger 超过 4 张！"; return false; }
+         if (specialCount > 4) { errorMessage = "スペシャル Trigger 超过 4 张！"; return false; }
+         if (finalCount > 4) { errorMessage = "ファイナル Trigger 超过 4 张！"; return false; }
+ 
+         return true;
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+index c3e2ff9e..f983c747 100644
+--- a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+@@ -1,12 +1,14 @@
+ using System;
++using System.Collections;
+ using System.Collections.Generic;
++using System.IO;
+ using System.Linq;
+ using System.Reflection;
+ using FYP.UA.MatchCore;
+ using FYP.UA.Presentation;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.TestTools;
+@@ -20,28 +22,89 @@ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UANetworkBootstrapTests
+     {
+         private const string DeckHash =
+             "f513f00ea3d31eabcabfdc97ff857b70dc80ab85832a5032c263b1980f206cb1";
+         private readonly List<GameObject> cleanup = new List<GameObject>();
+ 
+         [TearDown]
+         public void TearDown()
+         {
++            ResetDeckStoreFolderOverride();
+             foreach (GameObject item in cleanup)
+             {
+                 if (item != null)
+                     UnityEngine.Object.DestroyImmediate(item);
+             }
+             cleanup.Clear();
+         }
+ 
++        [Test]
++        public void DeckNamesAreJsonOnlyAndOrdinallySorted()
++        {
++            using var folder = TemporaryDeckFolder.Create(
++                "zeta.json", "Alpha.json", "note.txt");
++            Type store = DeckStoreType();
++            store.GetField("FolderOverrideForTests",
++                BindingFlags.Static | BindingFlags.Public).SetValue(null,
++                folder.Path);
++
++            string[] names = ((IEnumerable)store.GetMethod(
++                "GetAllDeckNames", BindingFlags.Static |
++                BindingFlags.Public).Invoke(null, null)).Cast<string>().ToArray();
++
++            Assert.That(names, Is.EqualTo(new[] { "Alpha", "zeta" }));
++        }
++
++        [UnityTest]
++        public IEnumerator RestrictedDeckIsNotWrittenOrOverwritten()
++        {
++            using var folder = TemporaryDeckFolder.Create();
++            Type store = DeckStoreType();
++            store.GetField("FolderOverrideForTests",
++                BindingFlags.Static | BindingFlags.Public).SetValue(null,
++                folder.Path);
++            Type managerType = Type.GetType("UADeckManager, Assembly-CSharp");
++            Assert.That(managerType, Is.Not.Null);
++            GameObject managerObject = Track(new GameObject("Task 3 manager"));
++            Component manager = managerObject.AddComponent(managerType);
++            Type databaseType = Type.GetType("UACardDatabase, Assembly-CSharp");
++            Assert.That(databaseType, Is.Not.Null);
++            Track(new GameObject("Task 3 database")).AddComponent(databaseType);
++            FieldInfo deckList = managerType.GetField("deckList",
++                BindingFlags.Instance | BindingFlags.Public);
++            deckList.SetValue(manager, new List<string>
++            {
++                "UA44BT/EVA-1-051U", "UA44BT/EVA-1-051U"
++            });
++            MethodInfo definition = managerType.GetMethod(
++                "TryCreateDefinition", BindingFlags.Instance |
++                BindingFlags.Public);
++            Assert.That(definition, Is.Not.Null);
++
++            object[] arguments = { "Illegal", null };
++            bool saved = (bool)managerType.GetMethod("SaveDeck",
++                BindingFlags.Instance | BindingFlags.Public).Invoke(manager,
++                arguments);
++
++            Assert.That(saved, Is.False);
++            Assert.That((string)arguments[1], Does.StartWith(
++                "Deck violates the official card restriction list"));
++            Assert.That((string)arguments[1], Does.Contain(
++                "UA44BT/EVA-1-051"));
++            Assert.That((string)arguments[1], Does.Contain("2"));
++            Assert.That((string)arguments[1], Does.Contain("1"));
++            Assert.That(File.Exists(Path.Combine(folder.Path, "Illegal.json")),
++                Is.False);
++            yield break;
++        }
++
+         [Test]
+         public void BootstrapUiDefaultsTo7777AndRejectsInvalidJoinValuesInChinese()
+         {
+             UiFixture fixture = CreateUi();
+ 
+             Assert.That(fixture.Port.text, Is.EqualTo("7777"));
+             Assert.That(fixture.Ready.interactable, Is.False);
+ 
+             fixture.Address.text = " ";
+             fixture.Join.onClick.Invoke();
+@@ -598,20 +661,37 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         private static void SetField(object target, string name, object value)
+         {
+             FieldInfo field = target.GetType().GetField(name,
+                 BindingFlags.Instance | BindingFlags.NonPublic);
+             Assert.That(field, Is.Not.Null, name);
+             field.SetValue(target, value);
+         }
+ 
++        private static Type DeckStoreType()
++        {
++            Type store = Type.GetType("UADeckFileStore, Assembly-CSharp");
++            Assert.That(store, Is.Not.Null,
++                "Task 3 requires the shared UA deck file store.");
++            return store;
++        }
++
++        private static void ResetDeckStoreFolderOverride()
++        {
++            Type store = Type.GetType("UADeckFileStore, Assembly-CSharp");
++            FieldInfo overrideFolder = store?.GetField(
++                "FolderOverrideForTests", BindingFlags.Static |
++                BindingFlags.Public);
++            overrideFolder?.SetValue(null, null);
++        }
++
+         private static void AssertRejected(string json)
+         {
+             Assert.That(UARoomMessageCodec.TryDeserialize(
+                 System.Text.Encoding.UTF8.GetBytes(json), out _), Is.False,
+                 json);
+         }
+ 
+         private static IEnumerable<TestCaseData> ExactRoomWireShapes()
+         {
+             foreach (RoomWireShape shape in RoomWireShapes())
+@@ -886,12 +966,40 @@ namespace FYP.UA.Networking.Tests
+         {
+             public UANetworkBootstrapUI Ui;
+             public Button Host;
+             public Button Join;
+             public Button Ready;
+             public InputField Address;
+             public InputField Port;
+             public Text Status;
+             public FakeBootstrapSession Session;
+         }
++
++        private sealed class TemporaryDeckFolder : IDisposable
++        {
++            private TemporaryDeckFolder(string path)
++            {
++                Path = path;
++            }
++
++            public string Path { get; }
++
++            public static TemporaryDeckFolder Create(params string[] fileNames)
++            {
++                string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
++                    "fyp-ua-deck-tests-" + Guid.NewGuid().ToString("N"));
++                Directory.CreateDirectory(path);
++                foreach (string fileName in fileNames)
++                {
++                    File.WriteAllText(System.IO.Path.Combine(path, fileName), "{}");
++                }
++                return new TemporaryDeckFolder(path);
++            }
++
++            public void Dispose()
++            {
++                if (Directory.Exists(Path))
++                    Directory.Delete(Path, true);
++            }
++        }
+     }
+ }

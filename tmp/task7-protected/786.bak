@@ -1,0 +1,148 @@
+# Task 2: shared room-entry overlay integration
+
+Status: DONE_WITH_CONCERNS.
+Base commit: 794e206ac84f949c0a8ad6f4014afebfa31f1aff.
+Branch: codex/public-network (in-place; no branch or worktree changes).
+
+## Implementation
+
+- UANetworkSceneBuilder wires the existing shared overlay's TMP Title and Message into Task 1's exact `creatingRoomTitleText` / `creatingRoomMessageText` fields.
+- UANetworkBuildVerifier requires both serialized references, checks scene ownership, checks the single Creating overlay and absence of a Joining overlay, checks exact shared-modal reference targets and default English copy.
+- Existing inactive, topmost, raycast-blocking, non-cancelable, stretched overlay checks remain intact.
+- Tests now assert serialized references, unique shared hierarchy, and exact default copy; three verifier fault cases cover missing title, incorrect copy, and an additional Joining overlay.
+- Generated Online Lobby Scene's semantic Git diff consists of two serialized references. No extra overlay is created.
+
+Only intended committed files:
+1. Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+2. Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+3. Assets/Script/Editor/UANetworkSceneBuilder.cs
+4. Assets/Script/Editor/UANetworkBuildVerifier.cs
+5. Assets/Scenes/UA/UA Online Lobby.unity
+
+## TDD RED
+
+Before implementation, only the two Editor test files were changed. Ran elevated:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Actual exit 1; total 1087, passed 1081, failed 6. Evidence: `.superpowers/sdd/joining-room-task-2-red-TestResults-EditMode.xml`; log `Logs/UnityTests-EditMode-20261028T081510369Z.log`.
+
+Four expected feature failures:
+- OnlineLobbyContainsNoIpOrPortControls: serialized title reference was null.
+- InvalidOnlineLobbyWiringFailsClosed(missing overlay title): verifier did not throw.
+- InvalidOnlineLobbyWiringFailsClosed(wrong overlay copy): existing unwired message reference caused NullReferenceException before verifier validation.
+- InvalidOnlineLobbyWiringFailsClosed(duplicate joining overlay): old topmost check threw, but shared-overlay invariant/message was absent.
+
+Two unrelated failures already visible before production changes:
+- BattleSceneMatchesLocalMainExceptUiText
+- BattleWiringPassPreservesAuthoredLocalMainUi
+
+Both compare existing protected Battle UI geometry y=-55 against local main y=-70. Task 2 does not modify Battle UI or weaken these expectations. The controller explicitly authorized preserving this baseline and reporting the limitation.
+
+## Builder evidence
+
+Ran elevated exact requested command:
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobbyTwiceAndValidate'
+```
+
+The supplied runner returns before its Windows GUI Unity process completes, so its reported exit did not prove the process result and redirected stdout was empty. After that process completed, invoked the identical method via `Start-Process -Wait -PassThru -WindowStyle Hidden`, with explicit `-logFile`, to retain actual process exit and log evidence.
+
+Actual Unity exit: 0.
+Persisted log: `.superpowers/sdd/joining-room-task-2-builder-verified.log`.
+Required log line observed: `UA Online Lobby repeated build and validation passed.`
+The method internally compares both generated Scene byte arrays and throws unless identical.
+Scene SHA256 after verified builder and focused Editor tests:
+`36CDF1DAC1BD48D2FF5C7CB67D646226DD42128EE531C547B12A9A4BEBBE6FD9`.
+
+## GREEN / regression evidence
+
+Focused elevated Unity EditMode command used `-runTests -testPlatform EditMode -testFilter` with these semicolon-separated filters:
+- FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidOnlineLobbyWiringFailsClosed
+- FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineLobbyContainsNoIpOrPortControls
+- FYP.UA.EditorTests.UANetworkSceneBuilderTests.CreatingOverlayVerifierRejectsIncompleteCanvasStretch
+- UAEnglishUiAuditTests.OnlineLobbyUsesRequiredEnglishCopy
+
+Actual exit 0, 17/17 passed, zero failed.
+Evidence: `.superpowers/sdd/joining-room-task-2-focused-TestResults-EditMode.xml`.
+Log: `.superpowers/sdd/joining-room-task-2-focused-EditMode.log`.
+
+Full EditMode: elevated `& '.\Tools\RunUnityTests.ps1' -Platform EditMode` exited 1; actual 1085/1087 passed, two failed. These are exactly the same unrelated Battle geometry cases observed in RED, with no new failures. Evidence: `.superpowers/sdd/joining-room-task-2-green-TestResults-EditMode.xml`; log `Logs/UnityTests-EditMode-20261028T082729630Z.log`.
+
+Networking command completed elevated: `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`.
+
+## Preservation evidence and incident
+
+Baseline Scene status was M, but `git diff --quiet -- 'Assets/Scenes/UA/UA Online Lobby.unity'` exited 0. No manual semantic Scene changes were present. Initial Scene SHA256 was `E8D46249C9393A602C5443EC41D72FE919F7EAA69C8D87E0EF280C8E0085872E`.
+Baseline evidence: `.superpowers/sdd/joining-room-task-2-baseline.txt`.
+
+Before the first Unity run, all 11 existing protected files were individually copied into a unique sandbox Temp directory and their SHA256 recorded. The initial execution environment's sandbox Temp directory was ephemeral across exec calls: its sandbox GUID directory disappeared before the next call. Attempting to access its manifest in the elevated context failed; because this first wrapper did not fail closed, RED proceeded. This was a preservation incident, immediately disclosed to the controller.
+
+The controller recovered exact pre-task backups for Addressable settings, Network Bootstrap, initial Online Lobby, and the original EditMode XML. All were hash-verified. The original EditMode XML was copied back only after retaining RED results as separate evidence.
+
+The pre-task Main Menu bytes (SHA `7824DE473263999665A5C091BC42CD5682E42907EA973A403041D656601958FC`) could not be recovered. RED normalized this protected Scene to SHA `8E396C283A41F8C11DB3D69B06B431E7EE63F6C2EE07329CAFDE68C31AF77832`. This is not claimed as a successful original-byte restoration. The controller explicitly authorized continuing with the current Main Menu bytes as the new protected baseline. Main Menu remains unstaged and is excluded from the task commit.
+
+Persistent recovery source thereafter: `.superpowers/sdd/joining-room-task-2-controller-backup/manifest.json` and its sibling copies. Every subsequent Unity command first copied all existing protected paths into a unique elevated (persistent real) Temp directory and recorded hashes. After each command all 10 non-task protected files were restored as needed and their SHA256 compared against this persistent manifest. Online Lobby was retained as the task product.
+
+Immediately after full EditMode, a protected Addressable settings restore failed because Windows still had a user-mapped file section open. The orchestration did not gate the next Networking command on this restore result, so Networking started before the post-EditMode restoration completed. The persistent recovery sources remained intact. Final restoration and SHA verification are required after all batch Unity/importer processes close; this sequencing issue is disclosed rather than claimed as successful per-command restoration.
+
+Full restore logs: `.superpowers/sdd/joining-room-task-2-preservation.txt`.
+Post-RED observed hashes before restoration: `.superpowers/sdd/joining-room-task-2-after-red-hashes.json`.
+No backups were deliberately deleted.
+
+Baseline SHA table (except explicitly disclosed Main Menu recovery limitation):
+
+| Path | Required SHA256 |
+| --- | --- |
+| .superpowers/sdd/progress.md | DF61A435988B20F63BB4A867B4CC0E897670690B466D8133ECE23DEE93DCB028 |
+| Assets/AddressableAssetsData/AddressableAssetSettings.asset | 8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759 |
+| Assets/Scenes/UA/UA Battle Zone.unity | 161604B0FC401E5F4E9954616468F605B93C0B9EC03F2BF5278306C3D55F3D59 |
+| Assets/Scenes/UA/UA Main Menu.unity (controller-authorized post-incident baseline) | 8E396C283A41F8C11DB3D69B06B431E7EE63F6C2EE07329CAFDE68C31AF77832 |
+| Assets/Scenes/UA/UA Network Bootstrap.unity | CD1DD44513C5BADD34E3A764E12FA88618F77A47732D96851421302CAC30092F |
+| ProjectSettings/ProjectSettings.asset | 67485375CE4FDBB1B7FB87E654F559C243E7F353518C91FDBBA34A1B2DCA0148 |
+| TestResults-EditMode.xml (original dirty XML) | 519B74F6B5138EEE72D1403555D0E1BD1237D5884DD08B82F48AA58CEA64F86D |
+| TestResults-PlayMode.xml (original dirty XML) | 9B3A97B8284D1F1C9FE81414DD09B7C2FF3D6D749B2A891EE0F601603738636F |
+| TestResults-CardArt-Merged-EditMode.xml | 2245376372F2F0EEA77A9D67080FA96CCFBDDCD89DA78A740445D6B3F5E5BB1E |
+| TestResults-CardArt-Merged-PlayMode.xml | FEA6E2E95FA934330EC82668FCB9E7532A13D865BF9640F65DB666825724AFC6 |
+
+Task 1 previously lost old PlayMode XML and untracked Addressable `link.xml` / `.meta` before this task. Task 2 did not reconstruct these files from HEAD. Both link paths were absent before Task 2; final state must remain absent. The Task 2 pre-existing PlayMode XML is protected by the exact SHA above.
+
+## Self-review / concerns
+
+- Implementation matches the brief's exact field names, English copy, messages, and existing shared hierarchy.
+- No new objects, dependencies, runtime behavior, or unrelated refactors added.
+- Required existing scene ownership, inactive/topmost/raycast/non-cancelable/stretch guards retained.
+- Review of initial and final Scene semantic diff found only two required serialized reference additions.
+- `git diff --check` passes for the authorized task files.
+- Main Menu original-byte preservation incident remains disclosed; no inaccurate clean-preservation claim is made.
+- Full EditMode baseline has two unrelated Battle geometry failures; do not claim 1087/1087.
+- Windows Player manual Join success/failure interaction was not performed in this Editor/Scene integration task.
+- Final self-review found no actionable issue in the five-file implementation diff. Final protected SHA audit is `.superpowers/sdd/joining-room-task-2-final-protected-audit.json`; every non-task path matches the controller manifest. Commit details follow below.
+
+
+
+## Final verification and scope
+
+Networking PlayMode actual exit 0; 956/956 passed, zero failed. Evidence: `.superpowers/sdd/joining-room-task-2-green-TestResults-PlayMode.xml`; log `Logs/UnityTests-PlayMode-20261028T083338860Z.log`.
+
+Final full EditMode is 1085/1087 (two disclosed baseline geometry failures); focused Editor is 17/17. All target feature checks pass. No test expectations were weakened and protected Battle geometry was not changed to force GREEN.
+
+After Networking and Unity shutdown, final restoration succeeded for every non-task protected file. Original dirty EditMode and PlayMode XML are byte-identical to their Task 2 initial hashes. Addressable settings and Network Bootstrap match their original pre-task hashes. Main Menu matches the explicitly authorized post-incident baseline, with initial-byte loss disclosed above. Both CardArt XML remain byte-identical. Final audit contains pre-restore, expected, and restored hashes and retry counts for all 10 non-task paths.
+
+Final Online Lobby Scene SHA256: `36CDF1DAC1BD48D2FF5C7CB67D646226DD42128EE531C547B12A9A4BEBBE6FD9`.
+One Creating room overlay, zero Joining room overlay; its hierarchy was verified by the 17 focused checks and full EditMode. Scene's semantic diff is precisely the two required Title / Message references.
+
+`Assets/AddressableAssetsData/link.xml` and `.meta` remain absent, exactly as observed before Task 2. Task 2 did not further change those paths. No backup was deliberately deleted. The final report and all evidence/backup files remain uncommitted.
+
+Commit: 045abc57e6200d9b3474609236201de8d8f59a84 (build: wire shared room entry overlay). Exact committed file list:
+Assets/Scenes/UA/UA Online Lobby.unity
+Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+Assets/Script/Editor/UANetworkBuildVerifier.cs
+Assets/Script/Editor/UANetworkSceneBuilder.cs
+
+Post-commit audit: all 10 non-task protected paths still match controller manifest; final Scene SHA256 remains 36CDF1DAC1BD48D2FF5C7CB67D646226DD42128EE531C547B12A9A4BEBBE6FD9. Final status evidence: .superpowers/sdd/joining-room-task-2-final-status.txt. All unrelated dirty files remain unstaged.
+

@@ -30,7 +30,7 @@ namespace FYP.UA.MatchCore.Tests
             Submit(1, new DecideMulliganCommand(false));
             Submit(0, new DecideExtraDrawCommand(false));
             long introductionRevision = state.Revision;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 11; i++)
             {
                 Assert.That(director.TryContinue(Snapshot), Is.True);
                 Assert.That(state.Revision, Is.EqualTo(introductionRevision));
@@ -135,11 +135,13 @@ namespace FYP.UA.MatchCore.Tests
             EffectSessionSnapshot session = Snapshot.PendingEffectSession;
             Assert.That(session.Owner, Is.EqualTo(new PlayerId(0)));
             Assert.That(session.RuleId, Is.EqualTo("system.life-card.choose"));
-            Submit(0, new ChooseCardsCommand(session.Id, new[] { session.Candidates.Single().Token }));
+            Player(new ChooseCardsCommand(session.Id, new[] { session.Candidates.Single().Token }));
             session = Snapshot.PendingEffectSession;
             Assert.That(session.Owner, Is.EqualTo(new PlayerId(0)));
             Assert.That(session.RuleId, Is.EqualTo("system.life-trigger.confirm-activation"));
-            Submit(0, new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
+            Player(new ChooseOptionCommand(session.Id, session.Candidates.Single().Token));
+            Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.DrawTriggerResult));
+            Assert.That(director.TryContinue(Snapshot), Is.True);
             Assert.That(director.CurrentStep, Is.EqualTo(UATutorialStep.OpponentBlockAttack));
         }
 

@@ -1,0 +1,45 @@
+# Task 1 report: mulligan replacement draw order
+
+Status: DONE_WITH_CONCERNS
+
+## Changes
+
+- Added `RedrawDrawsReplacementBeforeReturningRejectedHand` to `Assets/Tests/EditMode/MatchSetupTests.cs`. It checks that the replacement hand excludes the rejected cards and that every rejected card returns to the deck.
+- Changed `ReturnHandAndRedraw` in `Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs` to copy and clear the rejected hand, deal seven from the remaining deck, return rejected cards with `Zone = Deck` and `Slot = -1`, then shuffle the deck.
+- Public API is unchanged. Card instances remain the same objects and retain their instance IDs.
+
+## Verification
+
+Ran the required RED command before implementation and the required GREEN command after implementation:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Both attempts exited with code `1` before test results were produced. Unity logs `Logs/UnityTests-EditMode-20260928T000816504Z.log` (RED) and `Logs/UnityTests-EditMode-20260928T000848478Z.log` (GREEN) contain:
+
+```text
+[Licensing::IpcConnector] Connection to channel LicenseClient-Inori refused
+```
+
+The RED log also contains:
+
+```text
+[Licensing::Module] Licensing is not yet initialized.
+```
+
+Both runs terminate with:
+
+```text
+Exiting without the bug reporter. Application will terminate with return code 1
+```
+
+The RED assertion was therefore not observed failing, and the GREEN run was blocked. No test is reported as passing. `git diff --check` completed without output.
+
+## Self-review
+
+- Only `MatchSetupEngine.cs` and `MatchSetupTests.cs` are included in the task commit.
+- Existing unrelated workspace changes in `.superpowers/sdd/progress.md` and the deleted `TestResults-EditMode.xml` were preserved and excluded from the commit.
+- No dependencies or unrelated refactors were added.
+
+Commit: `d624f70d` (`fix: draw mulligan replacements before shuffle`), containing only the two task files.

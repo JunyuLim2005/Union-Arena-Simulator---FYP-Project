@@ -79,7 +79,8 @@ public sealed class UATutorialMatchHost : IDisposable
 
     public void ContinueLesson()
     {
-        if (disposed || paused || submitting || Terminal)
+        if (disposed || paused || submitting || Terminal ||
+            director.CurrentStep == UATutorialStep.DrawTriggerResult && !view.AllowsInteraction)
             return;
         director.TryContinue(LastSnapshot);
         PublishView();
@@ -159,14 +160,6 @@ public sealed class UATutorialMatchHost : IDisposable
             LastSnapshot.Players.Single(player => player.Id == LocalPlayer).TurnsStarted == 2)
             return new DecideExtraDrawCommand(false);
 
-        EffectSessionSnapshot session = LastSnapshot.PendingEffectSession;
-        if (director.CurrentStep != UATutorialStep.ObserveDrawTrigger ||
-            session == null || session.Owner != LocalPlayer || session.Candidates.Count != 1)
-            return null;
-        if (session.RuleId == "system.life-card.choose")
-            return new ChooseCardsCommand(session.Id, new[] { session.Candidates[0].Token });
-        if (session.RuleId == "system.life-trigger.confirm-activation")
-            return new ChooseOptionCommand(session.Id, session.Candidates[0].Token);
         return null;
     }
 

@@ -1,0 +1,145 @@
+# animation-branch 最终整分支审查修复
+
+日期：2026-10-06（Asia/Kuala_Lumpur）。工作目录：`C:\Users\Inori\Unity\FYP`。
+分支：`animation-branch`；起始 HEAD：`01b187a61cf0495f2c2a4768cca38387e7a1f66d`。
+状态：COMPLETE。三项 findings 全部闭合，各自完成真实 RED → GREEN；最终聚焦/full/build 均通过并已提交。
+
+## 范围与过程
+
+先读取 Presenter、Controller/planner、Effect Session Presenter、领域 Trigger/Attack 收尾，以及既有 PlayMode helper/生命周期测试。
+使用 systematic-debugging、test-driven-development、ponytail 与 verification-before-completion。
+每项回归测试在其对应生产改动前实测失败；没有用静态检查冒充 Unity RED。
+生产只修改 `Assets/Script/Network/Presentation/UABattlePresenter.cs`；新增回归在
+`Assets/Tests/PlayMode/UABattlePresenterTests.cs`；既有 LAN 验收同步门控行为只修改
+`Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs`（3 行）。没有更改动画时长、领域结算、DTO、网络命令、场景/Prefab、部署目录或依赖。
+既有 `.superpowers/sdd/**` dirty 文件保留；本报告不提交。
+
+## 根因验证与修复
+
+### P1：生命卡确认/后续 target 在 disable → enable 后丢失
+
+`OnDisable` 用 `ApplySnapshot(null)` 清空 Effect Session Presenter。
+`OnEnable` 却复用了 `IsLifeTriggerSession`；该判断只认初次 `system.life-card.choose` 和 legacy `LifeTriggerOrder`，本来是动画延迟条件。
+`UATriggerEngine` 显示确认、Active/Color/Special target、Color play/replacement 都在 `PendingTriggerCheck` 存续时打开。
+`UAAttackEngine.FinishAttack` 先清掉 `PendingTriggerCheck`，之后才开始普通 AttackEnd。
+因此生命周期恢复改用 `PendingTriggerCheck != null && PendingEffectSession != null`；初次生命选择的动画门控保持原样。
+
+新增真实 Battle Presenter 用例：2 个确认参数、5 个后续 target/Color 参数，以及组件 `.enabled` 的普通 AttackEnd 对照。
+只有切换 `presenter.enabled = false/true`，没有新 revision；确认检查实际 `currentSession`，target 检查 session ID，均检查面板与交互恢复及打开次数。
+普通 AttackEnd 对照仍保持关闭，下一 revision 才显示；旧 `AttackEndActivationUsesEnglishYesNoAndRecovers` 的整 GameObject enable 语义也保持。
+
+RED：8 total / 1 passed / 7 failed；两种确认和五种后续流程均 `Expected: True; But was: False`，普通 AttackEnd 对照通过。
+第一次 GREEN 扩大至全部既有 CombatAnimation 测试：58 total / 57 passed / 1 failed；P1 用例全部通过。
+唯一失败是未改动的 `LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds`，实测 1.30049896s，小于原 1.35s 下限。
+不改其代码/阈值，聚焦重跑 P1 + 旧 AttackEnd + 该旧 Draw：10 total / 10 passed / 0 failed。
+
+### P2：Block-only 演出时 AttackEnd 提前显示
+
+Planner 能正确从 SelectingBlocker → AttackEnd 且 blocker 由 Active → Rested 生成单独 Block cue。
+Controller 的 Block 演出有 charge/intercept/impact/result/return，总时长约 3 秒。
+领域在攻击者 BP 低于阻挡者时直接 `FinishAttackUsingRules`，同次处理可产生 `system.attack-end.activation`。
+Presenter 只记录初次生命选择/Draw 的延迟 sequence，Block cue 虽已 Prepare/Enqueue，却不触发 `deferAnyPanel`。
+真实 Presenter 测试确认 Controller 已在播放，但首帧 AttackEnd dialog 已 active。
+
+加入 `deferredBlockSequence` 到现有共同面板门控；较新无 cue 快照不能提前释放它。
+完成与取消回调通过 sequence 身份匹配清 token，再调用既有 `PresentLatestPanelsAfterAnimations`，从 latest snapshot 恢复。
+OnDisable/OnDestroy/BeginRecovery/ApplyRecoverySnapshot/ResetForNewMatch 在 CancelAll 前失效该 token。
+复用原 interrupted Draw 恢复 flag（改名 `restoreAnimationPanelsOnEnable`）涵盖 interrupted Block；普通无演出 AttackEnd enable 仍等下一快照。
+
+新增 6 个真实 Presenter 集成用例：自然完成、CancelAll、Controller disable、Presenter disable/enable、Recovery、新对局。
+用 3000 BP 攻击者和 5000 BP 存活阻挡者构造单 Block cue；首帧及演出各帧断言隐藏，接受更新 session 后检查 latest 对象。
+Recovery/新对局还检查旧 dialog 没有被创建，避免短暂重开。
+RED：6 total / 0 passed / 6 failed，全部 `Expected: False; But was: True`（首帧面板）。
+GREEN：6 项新测 + P1/普通 AttackEnd：15 total / 15 passed / 0 failed。
+
+最终 full 首次：505 total / 504 passed / 1 failed；唯一失败为旧
+`UALanFullMatchAcceptanceTests.DamageTwoThenImpactOneChoosesOneOriginalLifeAfterWonBlock:190`。
+该测试在成功 Block 后立即从 bound Effect Presenter 读取 Impact reduction session，旧逻辑允许演出中显示。
+领域 state/权威 snapshot 已正确为 AdjustingImpactLife、两个原生命候选；新的共同 Block gate 使 UI session 在演出中为空。
+读取原测试、已有 `WaitForBoundAnimations`（20 秒截止，不缩短演出）后，经控制器确认，以 3 行更新：先明确断言演出中的 session 为 null，再等待真实 Controller，之后保留全部 fingerprint、重连、reservation、exact-once 和最终生命选择断言。
+不追加任何生产改动；这是对获授权的 Panel 延迟行为同步旧验收，不是放宽领域断言。
+
+### P3：deck 1 → 0 的首帧抽卡丢卡背
+
+Reconcile 不再把空牌库的旧 `deck-back` 放进 desired；原顺序先 ResetVisual/SetActive(false)，后 Draw Prepare。
+Controller `CreateProxy` 会排除 inactive Graphics；在仍存在的根 RectTransform 上创建默认青色 Image，sprite 为 null。
+因为代理有 Rect，`PlayDraw` 不进入缺视觉的 `DRAW!` fallback。
+新真实 Presenter 测试使用不同 back/face Sprite，deck 1 → 0 后首帧证实 local 与 opponent 代理的 sprite 都为 null。
+
+最小修复将 Draw Prepare 移到目的手牌 Reconcile 之后、旧视觉失活之前。
+这样复制当前可见卡背后，权威空牌库仍立即失活；无需 Controller 特例，也不启用隐藏 Front 或读取对手牌面。
+新增 local/opponent 两用例从 Enqueue 的第一帧开始逐帧检查：本地先卡背后翻面，对手全程卡背，隐藏 Front 不被激活；并检查 SourceRect 来自 Back Graphic、手牌最后恢复、代理清理。
+RED：2 total / 0 passed / 2 failed，全部首帧 `Expected: same Sprite; But was: null`。
+GREEN：2 项新测 + 既有 Draw/cold-art/layout/recovery/双队列：12 total / 12 passed / 0 failed（26.7273237s）。
+
+## 可复现命令与记录
+
+Unity 验证 harness：`Logs/RunAnimationFinalFixTests.ps1`（ignored，仅验证，不暂存）。
+它启动 Unity 6000.3.9f1 的隐藏 batch editor，仅等待 editor `.WaitForExit()`，不等待常驻 licensing 子进程。
+实际 Unity 参数：`-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults Logs/AnimationFinalFix-<Name>.xml -logFile Logs/AnimationFinalFix-<Name>.log -testFilter <Filter>`。
+下列完整 PowerShell 命令使用授权的 `require_escalated`，结果来自新生成 XML 与 editor exit code：
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P1-Red -Filter 'ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P1-Green -Filter 'ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision|AttackEndActivationUsesEnglishYesNoAndRecovers|FYP.UA.Networking.Tests.UACombatAnimationTests'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P1-Green-Retry -Filter 'ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision|AttackEndActivationUsesEnglishYesNoAndRecovers|LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P2-Red -Filter 'BlockDelaysAttackEndUntilCompletion|CancelledBlockRestoresLatestAttackEnd|DisabledBlockControllerRestoresLatestAttackEnd|DisabledBlockPresenterRestoresLatestAttackEndOnReenable|RecoveryCancelsBlockWithoutReopeningOldAttackEnd|NewMatchCancelsBlockWithoutReopeningOldAttackEnd'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P2-Green -Filter 'BlockDelaysAttackEndUntilCompletion|CancelledBlockRestoresLatestAttackEnd|DisabledBlockControllerRestoresLatestAttackEnd|DisabledBlockPresenterRestoresLatestAttackEndOnReenable|RecoveryCancelsBlockWithoutReopeningOldAttackEnd|NewMatchCancelsBlockWithoutReopeningOldAttackEnd|ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision|AttackEndActivationUsesEnglishYesNoAndRecovers'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P3-Red -Filter 'LastLocalDrawStartsWithDeckBackThenRevealsFace|LastOpponentDrawKeepsDeckBackFromFirstFrame'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name P3-Green -Filter 'LastLocalDrawStartsWithDeckBackThenRevealsFace|LastOpponentDrawKeepsDeckBackFromFirstFrame|DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip|DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations|DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion|NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes|RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce|CancelledDrawRestoresLatestEffectPanelExactlyOnce|DisabledDrawRestoresCardAndLatestEffectOnReenable|NewMatchCancelsDrawWithoutOpeningOldEffect|OlderDrawCompletionDoesNotOpenPanelBeforeNewerDraw|CombatCompletesBeforeDrawAndCannotOpenDeferredPanel'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name Focused -Filter 'ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision|BlockDelaysAttackEndUntilCompletion|CancelledBlockRestoresLatestAttackEnd|DisabledBlockControllerRestoresLatestAttackEnd|DisabledBlockPresenterRestoresLatestAttackEndOnReenable|RecoveryCancelsBlockWithoutReopeningOldAttackEnd|NewMatchCancelsBlockWithoutReopeningOldAttackEnd|LastLocalDrawStartsWithDeckBackThenRevealsFace|LastOpponentDrawKeepsDeckBackFromFirstFrame'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name Full
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name Focused-Final -Filter 'ReenableRestoresLifeConfirmationWithoutNewRevision|ReenableRestoresLifeTriggerTargetWithoutNewRevision|ReenableOrdinaryAttackEndStillWaitsForNewRevision|BlockDelaysAttackEndUntilCompletion|CancelledBlockRestoresLatestAttackEnd|DisabledBlockControllerRestoresLatestAttackEnd|DisabledBlockPresenterRestoresLatestAttackEndOnReenable|RecoveryCancelsBlockWithoutReopeningOldAttackEnd|NewMatchCancelsBlockWithoutReopeningOldAttackEnd|LastLocalDrawStartsWithDeckBackThenRevealsFace|LastOpponentDrawKeepsDeckBackFromFirstFrame|FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests'
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Inori\Unity\FYP\Logs\RunAnimationFinalFixTests.ps1' -Name Full-Final
+```
+
+初次 sandbox Unity licensing IPC refused，74.84s 初始化失败，没有测试 XML，不计为 RED。
+原 harness 在 ignored Temp，被 Unity 启动清理；搬到 ignored Logs 后重跑。
+第一次提权编译发现新增测试误用 `UAEffectOptionSelectionRequest.SessionId`（该 Request 无此属性）；在测试里改查真实 Effect Session 对象后重跑，编译错误不计 RED。
+没有自动审批拒绝。
+
+## 最终验证、提交、自审与担忧
+
+最终新增聚焦：16 total / 16 passed / 0 failed / 0 skipped，6.6160008s，editor exit 0。
+完整 Networking 首次：505 total / 504 passed / 1 failed / 0 skipped，113.0819629s，editor exit 2；失败与最小旧验收调整如 P2 章节。
+最终聚焦（全部新增 + 整个 LAN 验收类）：21 total / 21 passed / 0 failed / 0 skipped，35.9679254s，editor exit 0。
+最终完整 `FYP.UA.Networking.Tests` PlayMode：505 total / 505 passed / 0 failed / 0 skipped，111.7972714s，editor exit 0。
+原 489 + 新增 16 = 505；旧验收方法数量未改变。
+
+全部 Unity batch editor 退出后，在工作目录顺序执行（require_escalated，原因是 sandbox Windows SDK lookup 限制）：
+
+```powershell
+dotnet restore .\FYP.UA.MatchCore.csproj --ignore-failed-sources
+dotnet build .\FYP.UA.MatchCore.csproj --no-restore
+```
+
+restore：exit 0，130ms。build：exit 0，生成 `Temp/bin/Debug/FYP.UA.MatchCore.dll`，0 warnings / 0 errors，7.43s。
+
+提交：`a3c5a8ba4a4085f4b19c5549da28e912c21be6ac`，subject：`fix: restore combat panels and retain last draw card back`。
+提交前 `git diff --cached --check` exit 0，精确暂存列表：
+
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs`
+
+`git show --stat HEAD`：3 files changed，349 insertions，14 deletions。
+提交后 `git diff --cached --name-only` 为空，三份源文件无未提交修改。
+原有 12 份 `.superpowers/sdd/**` dirty 文件仍未暂存、未覆盖；本报告、ignored Logs harness/XML/log、TestResults-PlayMode.xml、Addressables link.xml/meta 均不在提交中。
+没有部署，也没有改动部署目录。
+
+自审：生命流程恢复条件与首个选择动画门控分开；两个 ordinary AttackEnd enable 测试保留。
+Block 采用最新 sequence 身份匹配，旧 callback 不会释放较新延迟；共同 gate 同时检查 Block/Draw/初次生命动画。
+Recovery/new-match/destroy/disable 在同步取消之前先失效 token，取消时仅 interrupted animation flag 可支持 reenable。
+末张 Draw 仅调整代理捕捉时机：目的手牌已存在、旧可见卡背未失活；空牌库仍立即失活，没有更改 hidden Graphic 过滤，也没有读对手定义。
+三项都没有领域/协议/命令顺序更改，新增测试实际驱动 MonoBehaviour 生命周期和真实 Controller。
+旧 LAN 验收复用现有等待 helper，仍校验 opaque reservation、session fingerprint、断线重连、重复 action 拒绝与最终选择结果；没有删除、弱化任何原语义断言。
+
+`git diff --check -- <上述三份源文件>`：exit 0。
+`git diff --check`：exit 1，仅预先 dirty 的 `.superpowers/sdd/task-2-brief.md:334` 为 `new blank line at EOF`。
+该用户文件保持未改、未暂存；整工作树还输出 LF → CRLF informational warnings。
+
+担忧：既有 Draw wall-clock 下限在 P1 扩大验证曾出现一次 1.3005s 波动，未改时长或测试阈值；单独重跑和最终 full 都通过。
+Unity 仍有既有 obsolete TMP/unused-event 编译警告；要求的 MatchCore 独立验证已确认为 0 warning/0 error。
+早期并行 MatchCore restore 成功（exit 0），sandbox build 被 SDK 路径拒绝（MSB4184），提权 build 时 Unity 清理 Temp 导致 assets 缺失（NETSDK1004）；最后在全部 Unity 退出后顺序重跑。
+Unity 本机批处理需 licensing IPC 提权；验证 harness 所在的 ignored Logs 不会受 Unity Temp 清理影响。
+没有尚未执行的要求、未闭合 finding 或架构冲突；控制器可按约定执行后续复审，再决定部署。

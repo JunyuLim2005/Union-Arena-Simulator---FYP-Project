@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.3221069">
+  <test-suite type="TestSuite" id="1502" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="445" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.322107" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1494" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.304815" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39932" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1495" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.297830" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1496" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.291112" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1497" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.285609" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1498" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.279719" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1110" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="142" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.270843" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1226" name="Eva093DisplayOnlyCandidatesOpenCardViewAndSubmitEligibleToken" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva093DisplayOnlyCandidatesOpenCardViewAndSubmitEligibleToken" methodname="Eva093DisplayOnlyCandidatesOpenCardViewAndSubmitEligibleToken" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1638972464" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.062926" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1227" name="Eva093DisplayOnlyCandidatesRemainDisabledInRealModal" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva093DisplayOnlyCandidatesRemainDisabledInRealModal" methodname="Eva093DisplayOnlyCandidatesRemainDisabledInRealModal" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="379229339" result="Passed" start-time="2026-09-24 14:46:25Z" end-time="2026-09-24 14:46:25Z" duration="0.167881" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

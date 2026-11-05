@@ -1,0 +1,118 @@
+### Task 6：场景幂等接线、验证器与完整构建验证
+
+**Files:**
+- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- Modify: `Assets/Scenes/UA/UA Battle Zone.unity`
+
+**Interfaces:**
+- Consumes: Tasks 1–5 的组件和序列化字段。
+- Produces:
+  - `EnsureBattlePassBlockButton()` 重复运行后仍只有一个独立 Inspector、每个目标 Panel 一个 `UACollapsiblePanel`、一个 Minimize 按钮和一个状态条。
+  - `public static void EnsureBattlePanelsTwiceAndValidate()`：只对 Battle Scene 连续执行两次接线并验证幂等，不调用或重建 Network Bootstrap Scene。
+
+- [ ] **Step 1：先扩展场景构建失败测试。**
+
+在 `UANetworkSceneBuilderTests` 的两次构建测试中增加：
+
+```csharp
+Assert.That(roots.SelectMany(root =>
+    root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)),
+    Has.Exactly(1).Items);
+Assert.That(allTransforms.Count(item =>
+    item.name == "Read Only Card Inspector"), Is.EqualTo(1));
+Assert.That(allTransforms.Count(item =>
+    item.name == "Collapsed Status Bar"),
+    Is.EqualTo(3));
+```
+
+逐项断言卡牌选择 Modal、选项 Modal、Effect Session Root 均有组件；独立 Inspector 自己没有 `UACollapsiblePanel`；两套 Zone Panel 和 `UABattlePresenter.readOnlyInspectorProvider` 指向同一个 Inspector。
+
+在 `UANetworkBuildVerifierTests` 新增缺组件、重复 Inspector、丢失 provider、把常驻 HUD 错接为收缩组件时的失败闭锁断言。
+
+- [ ] **Step 2：运行 EditMode，确认 Builder/Verifier 测试失败。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: 新增场景接线断言 FAIL；现有 MatchCore 规则测试不得因计划外代码改变而失败。
+
+- [ ] **Step 3：实现幂等 Builder 接线。**
+
+在 `EnsureBattlePassBlockButton()` 中调用新的私有 helper：
+
+```csharp
+EnsureCollapsibleBattlePanels(roots, presenter, selectionModal, optionModal);
+```
+
+Helper 必须：
+
+1. 对 selection、option 和 Effect Session Root 使用 `GetOrAdd<UACollapsiblePanel>`，并通过 `SerializedObject` 绑定各自完整内容与 Backdrop。
+2. 从现有 selection Modal 复制一套独立 GameObject，命名 `Read Only Card Inspector`；第二次运行按名字和组件复用，不再次复制。
+3. 清空复制 Modal 的运行态对象；移除复制出的 `UACollapsiblePanel` 与 `UAAuthoritativeSelectionViewAdapter`；添加／复用 `UAReadOnlyCardInspector`，绑定专用 Modal 与 detail provider。
+4. 把 Inspector 绑定给 Presenter 和两个 `UAAuthoritativeZonePanelUI`。
+5. 只修改 `UA Battle Zone.unity`，保存后再次运行不得产生第三次 diff。
+
+运行时创建的 Yes/No 与 Mulligan 由各自 `Create` 方法接入，不在场景中预建。
+
+新增 `EnsureBattlePanelsTwiceAndValidate()`，其完整职责是依次调用两次 `EnsureBattlePassBlockButton()`，重新打开 Battle Scene，然后断言：一个 selection Modal、一个 option Modal、一个 Effect Session Root、三个 authored `UACollapsiblePanel`、一个 Inspector，最后运行 Battle Scene 的相同引用检查。不要复用现有 `BuildTwiceAndValidate()`，因为后者只负责 Network Bootstrap Scene。
+
+- [ ] **Step 4：扩展 Build Verifier。**
+
+在 Battle Scene 检查中要求：
+
+- 目标 authored Panel 的 `UACollapsiblePanel` 数量和引用正确。
+- 恰好一个 `UAReadOnlyCardInspector`，其专用 Modal 与主选择 Modal 不是同一实例。
+- Presenter 与两个 Zone Panel 的 inspector provider 非空且相同。
+- Inspector subtree 不含 `UAInputCommandAdapter`、`UAAuthoritativeSelectionViewAdapter` 或 `UACollapsiblePanel`。
+- AP、能源、回合、牌库／墓地／移除区数量等常驻 HUD 不含收缩组件。
+
+验证器不要求运行时确认 Dialog 预先存在。
+
+- [ ] **Step 5：运行 Builder 两次、EditMode 和 Verifier。**
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePanelsTwiceAndValidate'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunNetworkVerifier.ps1'
+git diff --check -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Scenes/UA/UA Battle Zone.unity'
+```
+
+Expected: Builder 两次成功、EditMode 0 failed、日志含 `UA_NETWORK_BUILD_VERIFY_OK`、diff check 无输出。
+
+- [ ] **Step 6：运行完整 PlayMode 与 Windows Player 构建。**
+
+先确保 Unity Editor 已关闭，再运行：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -quit -projectPath 'C:\Users\Inori\Unity\FYP' -buildWindows64Player 'C:\Users\Inori\Unity\FYP\Builds\Windows\FYP.exe' -logFile 'C:\Users\Inori\Unity\FYP\Logs\WindowsPlayer-CollapsiblePanels.log'
+```
+
+Expected: PlayMode 0 failed；Unity 退出码 0；`Builds/Windows/FYP.exe` 存在；构建日志无 compiler error。若许可证拒绝 batchmode，只报告许可证阻塞并保留所有已通过测试结果，不通过编辑许可证文件绕过。
+
+- [ ] **Step 7：人工验收。**
+
+在 1920×1080、1600×900 和窗口缩放状态分别验证：
+
+- 阻挡、额外抽卡、攻击结束、阶段确认、Mulligan、Trigger/效果选项、卡牌选择／排序、内嵌效果均有右上角 `Minimize`。
+- 收缩约 0.2 秒，状态条顶部居中且不超过画面约 70%。
+- 收缩后可查看详情、叠放、墓地、移除区；不可攻击、阻挡、登场、移动、发动效果或结束阶段。
+- 展开前先关闭只读查看层；原选择、顺序、页签和 disabled 状态保留。
+- 新操作、Recovery、重连、新比赛、禁用 Presenter 后无残留状态条。
+- 攻击／阻挡／伤害、Trigger、抽卡、登场、退场和返回卡组动画时序与实现前一致。
+
+截屏验收不要使用 `Win + Shift + S`；先保留并持续提醒 D3D12 Player 可能因此退出的问题，可用手机拍摄或外部录屏完成本次观察。
+
+- [ ] **Step 8：只提交场景、Builder、Verifier 和对应测试。**
+
+```powershell
+git add -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Scenes/UA/UA Battle Zone.unity'
+git commit -m 'build: wire collapsible battle panels'
+git status --short
+```
+
+Expected: 本功能文件已提交；`git status --short` 中仍可见的 Addressables、卡牌资料、缓存和其他既有改动保持原样、未被暂存或恢复。

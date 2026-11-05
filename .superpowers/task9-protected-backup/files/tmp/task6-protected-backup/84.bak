@@ -1,0 +1,124 @@
+### Task 2：建立独立只读卡牌查看层
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UABattleUiContracts.cs`
+- Create: `Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs`
+- Create: `Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs.meta`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+**Interfaces:**
+- Consumes: 一套专用于查看的 `UACardSelectionModalUI` 实例；只消费快照已经公开的 definition ID 和 `UAUnderCardViewerItem.ShowCardBack`。
+- Produces:
+
+```csharp
+public interface IUAReadOnlyCardInspector
+{
+    bool IsOpen { get; }
+    string ViewerKey { get; }
+    void OpenDefinitions(string viewerKey, string title,
+        IReadOnlyList<string> definitionIds);
+    void OpenUnderCards(string viewerKey, string title,
+        IReadOnlyList<UAUnderCardViewerItem> items);
+    void ShowDetail(string definitionId);
+    void Close();
+}
+```
+
+- [ ] **Step 1：写失败的只读安全测试。**
+
+在 `UABattlePresenterTests.cs` 新增 `RecordingReadOnlyInspector : MonoBehaviour, IUAReadOnlyCardInspector`，记录最后一次请求但不持有 `UAInputCommandAdapter`。增加测试：
+
+```csharp
+[Test]
+public void ReadOnlyInspectorOpensDefinitionsWithoutCommandCapability()
+{
+    UAReadOnlyCardInspector inspector = CreateInspectorWithDedicatedModal();
+    inspector.OpenDefinitions("Player:graveyard", "Player Graveyard",
+        new[] { "UA01BT-001", "UA01BT-002" });
+
+    Assert.That(inspector.IsOpen, Is.True);
+    Assert.That(inspector.ViewerKey, Is.EqualTo("Player:graveyard"));
+    Assert.That(inspector.GetComponentsInChildren<Button>(true)
+        .Where(button => button.gameObject.activeSelf)
+        .Select(button => button.name), Is.EquivalentTo(new[] { "Cancel" }));
+}
+
+[Test]
+public void OpeningReadOnlyInspectorDoesNotMutatePendingSelectionModal()
+{
+    UACardSelectionModalUI pending = CreateSelectionModal();
+    OpenTwoCardAuthoritativeSelection(pending);
+    pending.ToggleSelection(FindCandidate(pending, "candidate-a"));
+
+    UAReadOnlyCardInspector inspector = CreateInspectorWithDedicatedModal();
+    inspector.OpenDefinitions("Player:graveyard", "Player Graveyard",
+        new[] { "UA01BT-001" });
+
+    Assert.That(SelectedTokens(pending), Is.EqualTo(new[] { "candidate-a" }));
+    Assert.That(pending.CurrentViewerKey, Is.Null);
+}
+```
+
+再覆盖：叠放卡的未知 definition 仍显示卡背；`ShowDetail` 只调用 `IUACardDetailPresenter.ShowDetail`；`Close` 幂等；查看层中不存在确认、发动或选择回调。
+
+- [ ] **Step 2：运行测试并确认接口／类型缺失失败。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL，缺少 `IUAReadOnlyCardInspector` 和 `UAReadOnlyCardInspector`。
+
+- [ ] **Step 3：实现 contract 与只读包装层。**
+
+`UAReadOnlyCardInspector` 必须是独立组件，不得把正在选择中的 Modal 临时切成 Viewer：
+
+```csharp
+public sealed class UAReadOnlyCardInspector : MonoBehaviour,
+    IUAReadOnlyCardInspector
+{
+    [SerializeField] private UACardSelectionModalUI viewerModal;
+    [SerializeField] private MonoBehaviour detailPresenterProvider;
+    private IUACardDetailPresenter detailPresenter;
+
+    public bool IsOpen => viewerModal != null && viewerModal.gameObject.activeSelf &&
+        viewerModal.CurrentViewerKey != null;
+    public string ViewerKey => viewerModal?.CurrentViewerKey;
+
+    private void Awake() => detailPresenter =
+        detailPresenterProvider as IUACardDetailPresenter;
+
+    public void OpenDefinitions(string viewerKey, string title,
+        IReadOnlyList<string> definitionIds) =>
+        viewerModal?.OpenDefinitionViewer(viewerKey, title,
+            definitionIds ?? Array.Empty<string>());
+
+    public void OpenUnderCards(string viewerKey, string title,
+        IReadOnlyList<UAUnderCardViewerItem> items) =>
+        viewerModal?.OpenUnderCardViewer(viewerKey, title,
+            items ?? Array.Empty<UAUnderCardViewerItem>());
+
+    public void ShowDetail(string definitionId)
+    {
+        if (!string.IsNullOrWhiteSpace(definitionId))
+            detailPresenter?.ShowDetail(definitionId);
+    }
+
+    public void Close() => viewerModal?.CloseAuthoritative();
+    private void OnDisable() => Close();
+}
+```
+
+为专用 Modal 增加防误用约束：Builder 不向它绑定 `UAAuthoritativeSelectionViewAdapter`，不向它添加 `UACollapsiblePanel`，而 `UAReadOnlyCardInspector` 不暴露任何确认／选择方法。
+
+- [ ] **Step 4：运行测试并提交。**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check -- 'Assets/Script/Network/Presentation/UABattleUiContracts.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git add -- 'Assets/Script/Network/Presentation/UABattleUiContracts.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs.meta' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m 'feat: add read-only card inspector'
+```
+
+Expected: 测试 PASS；只读层打开和关闭不会改变主选择 Modal 的 token、顺序或回调。
+

@@ -1,0 +1,299 @@
+# Review package: aa601b6a..02bce9c1
+
+## Commits
+02bce9c1 chore: track EVA tutorial folder metadata
+8d1029b4 feat: add deterministic EVA tutorial setup
+
+## Files changed
+ .../Network/Domain/Engine/MatchSetupEngine.cs      | 28 ++++++-
+ Assets/Script/Network/Domain/Tutorial.meta         |  8 ++
+ .../Network/Domain/Tutorial/UATutorialDeckOrder.cs | 80 ++++++++++++++++++++
+ .../Domain/Tutorial/UATutorialDeckOrder.cs.meta    |  2 +
+ Assets/Tests/EditMode/UATutorialDeckOrderTests.cs  | 85 ++++++++++++++++++++++
+ .../EditMode/UATutorialDeckOrderTests.cs.meta      |  2 +
+ 6 files changed, 203 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs b/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
+index 06dc8031..86a8561e 100644
+--- a/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
+@@ -6,20 +6,41 @@ namespace FYP.UA.MatchCore
+     public static class MatchSetupEngine
+     {
+         private const int OpeningHandSize = 7;
+         private const int StartingLifeSize = 7;
+ 
+         public static MatchState Create(
+             string matchId,
+             EvaRedDeckDefinition playerZeroDeck,
+             EvaRedDeckDefinition playerOneDeck,
+             int seed)
++        {
++            return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
++                shuffle: true);
++        }
++
++        public static MatchState CreateOrdered(
++            string matchId,
++            EvaRedDeckDefinition playerZeroDeck,
++            EvaRedDeckDefinition playerOneDeck,
++            int seed)
++        {
++            return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
++                shuffle: false);
++        }
++
++        private static MatchState CreateCore(
++            string matchId,
++            EvaRedDeckDefinition playerZeroDeck,
++            EvaRedDeckDefinition playerOneDeck,
++            int seed,
++            bool shuffle)
+         {
+             if (string.IsNullOrWhiteSpace(matchId))
+             {
+                 throw new ArgumentException(
+                     "A match id is required.",
+                     nameof(matchId));
+             }
+ 
+             if (playerZeroDeck == null)
+             {
+@@ -34,22 +55,25 @@ namespace FYP.UA.MatchCore
+             var playerZero = new PlayerMatchState(new PlayerId(0));
+             var playerOne = new PlayerMatchState(new PlayerId(1));
+             AddDeckInstances(playerZero, playerZeroDeck);
+             AddDeckInstances(playerOne, playerOneDeck);
+ 
+             var state = new MatchState(
+                 matchId,
+                 seed,
+                 playerZero,
+                 playerOne);
+-            Shuffle(state, playerZero.Deck);
+-            Shuffle(state, playerOne.Deck);
++            if (shuffle)
++            {
++                Shuffle(state, playerZero.Deck);
++                Shuffle(state, playerOne.Deck);
++            }
+             DealTop(playerZero, playerZero.Hand, OpeningHandSize, CardZone.Hand);
+             DealTop(playerOne, playerOne.Hand, OpeningHandSize, CardZone.Hand);
+             playerZero.TurnsStarted = 1;
+             state.PendingDecision = new PendingDecisionState(
+                 DecisionKind.Mulligan,
+                 playerZero.Id);
+             return state;
+         }
+ 
+         public static SetupResult DecideMulligan(
+diff --git a/Assets/Script/Network/Domain/Tutorial.meta b/Assets/Script/Network/Domain/Tutorial.meta
+new file mode 100644
+index 00000000..b7677afb
+--- /dev/null
++++ b/Assets/Script/Network/Domain/Tutorial.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 66b67951f6ecbf04d827468d84ffe5c6
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs b/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs
+new file mode 100644
+index 00000000..7b70fab5
+--- /dev/null
++++ b/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs
+@@ -0,0 +1,80 @@
++using System;
++using System.Collections.Generic;
++
++namespace FYP.UA.MatchCore
++{
++    public static class UATutorialDeckOrder
++    {
++        public const string Eva069 = "UA44BT/EVA-1-069C";
++        public const string Eva071 = "UA44BT/EVA-1-071R";
++        public const string Eva074 = "UA44BT/EVA-1-074U";
++        public const string Eva075 = "UA44BT/EVA-1-075R";
++        public const string Eva080 = "UA44BT/EVA-1-080SR★";
++        public const string Eva084 = "UA44BT/EVA-1-084C";
++        public const string Eva085 = "UA44BT/EVA-1-085R";
++        public const string Eva094 = "UA44BT/EVA-1-094C";
++        public const string Eva100 = "UA44BT/EVA-1-100U";
++        public const string Eva105 = "UA44ST/EVA-1-105SR";
++        public const string Eva070Promo = "UAPR/EVA-1-070U";
++
++        private static readonly string[] PlayerZeroPrefix =
++        {
++            Eva069, Eva069, Eva071, Eva074, Eva080, Eva094, Eva100,
++            Eva084, Eva075, Eva071, Eva080, Eva094, Eva105, Eva070Promo,
++            Eva085, Eva074
++        };
++
++        private static readonly string[] PlayerOnePrefix =
++        {
++            Eva074, Eva069, Eva071, Eva080, Eva094, Eva100, Eva105,
++            Eva069, Eva075, Eva071, Eva080, Eva094, Eva105, Eva070Promo,
++            Eva084, Eva085
++        };
++
++        public static EvaRedDeckDefinition CreatePlayerZero(EvaRedDeckDefinition source)
++        {
++            return Arrange(source, PlayerZeroPrefix);
++        }
++
++        public static EvaRedDeckDefinition CreatePlayerOne(EvaRedDeckDefinition source)
++        {
++            return Arrange(source, PlayerOnePrefix);
++        }
++
++        private static EvaRedDeckDefinition Arrange(
++            EvaRedDeckDefinition source,
++            IEnumerable<string> fixedPrefix)
++        {
++            if (source == null)
++            {
++                throw new ArgumentNullException(nameof(source));
++            }
++
++            var remaining = new List<string>(source.CardIds);
++            var ordered = new List<string>(source.CardIds.Count);
++            foreach (string cardId in fixedPrefix)
++            {
++                int index = remaining.FindIndex(candidate =>
++                    string.Equals(candidate, cardId, StringComparison.Ordinal));
++                if (index < 0)
++                {
++                    throw new ArgumentException(
++                        $"Tutorial card '{cardId}' is missing from the deck.",
++                        nameof(source));
++                }
++
++                ordered.Add(remaining[index]);
++                remaining.RemoveAt(index);
++            }
++
++            ordered.AddRange(remaining);
++            if (ordered.Count != 50)
++            {
++                throw new ArgumentException(
++                    "Tutorial requires a 50-card deck.", nameof(source));
++            }
++
++            return EvaRedDeckCanonicalizer.Create(ordered, source.Catalog);
++        }
++    }
++}
+diff --git a/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs.meta b/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs.meta
+new file mode 100644
+index 00000000..bd81636e
+--- /dev/null
++++ b/Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 7f9f0f64669b67043b69c329c0ca3eff
+\ No newline at end of file
+diff --git a/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs b/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs
+new file mode 100644
+index 00000000..9658a201
+--- /dev/null
++++ b/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs
+@@ -0,0 +1,85 @@
++using System.Linq;
++using FYP.UA.MatchCore.Tests.Fixtures;
++using NUnit.Framework;
++
++namespace FYP.UA.MatchCore.Tests
++{
++    public sealed class UATutorialDeckOrderTests
++    {
++        [Test]
++        public void OrderedSetupDealsExactTutorialZones()
++        {
++            EvaRedDeckDefinition source = EvaRedFixture.CreateDeck();
++            MatchState state = MatchSetupEngine.CreateOrdered(
++                "tutorial-order",
++                UATutorialDeckOrder.CreatePlayerZero(source),
++                UATutorialDeckOrder.CreatePlayerOne(source),
++                12012);
++
++            Assert.That(state.Player(0).Hand.Select(CardId), Is.EqualTo(new[]
++            {
++                "UA44BT/EVA-1-069C", "UA44BT/EVA-1-069C",
++                "UA44BT/EVA-1-071R", "UA44BT/EVA-1-074U",
++                "UA44BT/EVA-1-080SR★", "UA44BT/EVA-1-094C",
++                "UA44BT/EVA-1-100U"
++            }));
++            Assert.That(state.Player(1).Hand.Select(CardId), Is.EqualTo(new[]
++            {
++                "UA44BT/EVA-1-074U", "UA44BT/EVA-1-069C",
++                "UA44BT/EVA-1-071R", "UA44BT/EVA-1-080SR★",
++                "UA44BT/EVA-1-094C", "UA44BT/EVA-1-100U",
++                "UA44ST/EVA-1-105SR"
++            }));
++
++            Assert.That(MatchSetupEngine.DecideMulligan(
++                state, new PlayerId(0), false).Accepted, Is.True);
++            Assert.That(MatchSetupEngine.DecideMulligan(
++                state, new PlayerId(1), false).Accepted, Is.True);
++
++            Assert.That(state.Player(0).Life.Select(CardId), Is.EqualTo(new[]
++            {
++                "UA44BT/EVA-1-084C", "UA44BT/EVA-1-075R",
++                "UA44BT/EVA-1-071R", "UA44BT/EVA-1-080SR★",
++                "UA44BT/EVA-1-094C", "UA44ST/EVA-1-105SR",
++                "UAPR/EVA-1-070U"
++            }));
++            Assert.That(state.Player(1).Life.Select(CardId), Is.EqualTo(new[]
++            {
++                "UA44BT/EVA-1-069C", "UA44BT/EVA-1-075R",
++                "UA44BT/EVA-1-071R", "UA44BT/EVA-1-080SR★",
++                "UA44BT/EVA-1-094C", "UA44ST/EVA-1-105SR",
++                "UAPR/EVA-1-070U"
++            }));
++            Assert.That(state.Player(0).Deck.Take(2).Select(CardId),
++                Is.EqualTo(new[]
++                {
++                    "UA44BT/EVA-1-085R", "UA44BT/EVA-1-074U"
++                }));
++            Assert.That(state.Player(1).Deck.Take(2).Select(CardId),
++                Is.EqualTo(new[]
++                {
++                    "UA44BT/EVA-1-084C", "UA44BT/EVA-1-085R"
++                }));
++        }
++
++        [Test]
++        public void TutorialOrderPreservesExactSourceMultiset()
++        {
++            EvaRedDeckDefinition source = EvaRedFixture.CreateDeck();
++            foreach (EvaRedDeckDefinition arranged in new[]
++            {
++                UATutorialDeckOrder.CreatePlayerZero(source),
++                UATutorialDeckOrder.CreatePlayerOne(source)
++            })
++            {
++                Assert.That(arranged.CardIds.Count, Is.EqualTo(50));
++                Assert.That(arranged.CardIds.GroupBy(CardNumber.Normalize)
++                    .ToDictionary(group => group.Key, group => group.Count()),
++                    Is.EqualTo(source.CardIds.GroupBy(CardNumber.Normalize)
++                        .ToDictionary(group => group.Key, group => group.Count())));
++            }
++        }
++
++        private static string CardId(CardState card) => card.Definition.CardId;
++    }
++}
+diff --git a/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs.meta b/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs.meta
+new file mode 100644
+index 00000000..aae6cce8
+--- /dev/null
++++ b/Assets/Tests/EditMode/UATutorialDeckOrderTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 4423eb1a1b20ac1498b9a96e0d6468a2
+\ No newline at end of file

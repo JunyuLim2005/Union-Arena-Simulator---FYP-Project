@@ -1,0 +1,47 @@
+# Task 2 report — EVA-1-093C display-only candidates
+
+## Implementation
+
+- `UAEffectSessionPresenter.ReconcileCardSelectionView` checks duplicates among nonempty tokens only. Empty-token candidates remain in the card selection request. Duplicate nonempty tokens still close the view and log an error.
+- `UACardSelectionOptionUI.InitAuthoritative` disables tokenless options when created.
+- `UACardSelectionModalUI.SetAuthoritativeInteractionEnabled` keeps tokenless options disabled when interaction is restored, and `ToggleSelection` rejects a direct attempt to select one.
+- Two PlayMode tests cover the presenter request and command boundary and the real modal's controls and submitted token. The duplicate-token test's expected diagnostic was updated to match the narrower error.
+
+## Files
+
+- `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`
+- `Assets/Script/Battle/UA/UACardSelectionModalUI.cs`
+- `Assets/Script/Battle/UA/UACardSelectionOptionUI.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+## RED/GREEN evidence
+
+The two new tests were run before production edits using:
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.Eva093DisplayOnlyCandidates -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Task2-Red.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Task2-Red.log'
+```
+
+RED: 2 total, 0 passed, 2 failed. The presenter test failed because `view.Request` was null. The real modal test failed because the empty-token button was interactable.
+
+After the production edits, the same command with `Task2-Green` substituted for `Task2-Red` in the result and log paths produced 2 total, 2 passed, 0 failed.
+
+## Broader verification
+
+```powershell
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Task2-Networking.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Task2-Networking.log'
+& 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'C:\Users\Inori\Unity\FYP' -runTests -testPlatform EditMode -assemblyNames FYP.UA.MatchCore.Tests -testResults 'C:\Users\Inori\Unity\FYP\TestResults-Eva093-Task2-MatchCore.xml' -logFile 'C:\Users\Inori\Unity\FYP\Logs\Eva093-Task2-MatchCore.log'
+git diff --check
+rg -n '\[DEBUG-' Assets/Script Assets/Tests
+```
+
+- Networking PlayMode: 407 total, 407 passed, 0 failed. This includes the existing duplicate-token fail-closed test.
+- MatchCore EditMode: 457 total, 457 passed, 0 failed.
+- `git diff --check`: no whitespace errors. Git printed line-ending conversion warnings.
+- Debug marker search: no matches.
+
+## Self-review and concerns
+
+The request retains both candidates in order, while the presenter ignores an empty submitted token. The real modal tests confirm that disabling remains in force after interaction is reenabled and that direct handler invocation cannot add the decoy. Selection of the valid option submits only its opaque token. The change does not alter domain eligibility or snapshot transport rules.
+
+No functional concerns found. Unity generated untracked result XML files. The preexisting deletion of `TestResults-PlayMode.xml` and generated XML files are outside this commit. Two Addressables `link.xml` files disappeared during earlier Unity runs and were not recreated because their original contents are unknown.

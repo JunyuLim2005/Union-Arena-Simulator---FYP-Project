@@ -1,0 +1,49 @@
+### Task 2：最终构建、保护性部署与人工验收
+
+**Files:**
+- Verify: `FYP.UA.MatchCore.csproj`
+- Verify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Generate: `Build/CardContentVerification/Windows/`
+- Deploy: `D:\FYP`（保护 `D:\FYP\Cards` 与不存在的 `D:\FYP\FYP.zip`）
+
+**Interfaces:**
+- Consumes: Task 1 的已复核提交。
+- Produces: 当前 HEAD 的 Windows Player、可恢复备份、逐文件哈希证据和已启动的 `D:\FYP\FYP.exe`。
+
+- [ ] **Step 1：生成并审计当前 HEAD 的干净 Windows Player**
+
+先解析并确认清理目标严格位于仓库 `Build\CardContentVerification\Windows`，再等待式运行：
+
+```powershell
+$project = (Resolve-Path '.').Path
+$log = Join-Path $project ('Logs\WindowsBuild-RaidTop-' +
+    [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,
+    '-executeMethod',
+    'FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
+    '-quit','-logFile',$log)
+$process = Start-Process `
+    -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+    -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+```
+
+Expected: Unity exit 0；本轮 audit 为 `Succeeded`、0 errors、`ForbiddenEntries=[]`；EXE 和 audit 时间均晚于本轮开始。
+
+- [ ] **Step 2：保护 Cards/zip 并部署**
+
+记录 `D:\FYP\Cards` 文件数、总字节数、`active-version.json` SHA-256，以及 `D:\FYP\FYP.zip` 不存在。仅在核对进程路径等于 `D:\FYP\FYP.exe` 后关闭旧 Player，创建新时间戳备份，只替换八个 Player roots。对 original→backup 与 staging→deployed 逐文件计算 SHA-256。
+
+Expected: 两组文件数一致且 0 mismatches；Cards 三项指纹前后完全一致；`FYP.zip` 仍不存在。
+
+- [ ] **Step 3：启动 Player 并复核**
+
+```powershell
+$player = Start-Process -FilePath 'D:\FYP\FYP.exe' `
+  -WorkingDirectory 'D:\FYP' -PassThru
+```
+
+等待 3 秒后确认 PID、实际路径、`HasExited=false`，再比较 deployed 文件与 staging manifest，预期 0 mismatches。清理本轮生成但 HEAD 不存在的 `link.xml` 两项，保持 index clean 和所有既有 `.superpowers/sdd/**` dirty 文件不变。
+
+- [ ] **Step 4：人工验收**
+
+进入对局，让带 Body 的 Raid 角色分别完成一次未阻挡攻击和一次被阻挡攻击。两次移动代理均应显示最上方 Raid 卡；Body 只留在场上叠层，不参与移动。确认攻击、格挡、伤害与 Panel 顺序和此前一致。

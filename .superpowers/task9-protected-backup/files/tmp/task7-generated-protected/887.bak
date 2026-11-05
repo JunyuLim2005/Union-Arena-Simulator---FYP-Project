@@ -1,0 +1,189 @@
+# Review package: 2da54196..cbb52cfe
+
+## Commits
+cbb52cfe fix: locate selectable phase menu canvas
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      |  5 +-
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 56 +++++++++++++++++++---
+ 2 files changed, 54 insertions(+), 7 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 7be72578..c96e434e 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -372,21 +372,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     }
+ 
+     private void HideBlockDecisionDialog()
+     {
+         if (blockDecisionDialog != null)
+             blockDecisionDialog.Hide();
+     }
+ 
+     private void ResetConfirmationPanelsForLifecycle()
+     {
+-        Canvas canvas = GetComponentInParent<Canvas>();
++        Canvas canvas = CanvasOf(matchStatusText) ??
++            CanvasOf(eventLogText) ?? GetComponentInParent<Canvas>();
+         if (canvas != null)
+             foreach (IUAPhaseSelectionLifecycle section in canvas
+                          .GetComponentsInChildren<MonoBehaviour>(true)
+                          .OfType<IUAPhaseSelectionLifecycle>())
+                 section.ResetForLifecycle();
+         if (extraDrawDialog != null)
+         {
+             extraDrawDialog.CollapsiblePanel?.ResetForLifecycle();
+             extraDrawDialog.Hide();
+         }
+@@ -2508,20 +2509,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+             panel, shade.GetComponent<Image>());
+     }
+ 
+     private void HandleMulliganChoice(bool redraw)
+     {
+         inputAdapter?.RequestInitialization(redraw);
+     }
+ 
+     private static Canvas CanvasOf(UnityEngine.Object target)
+     {
++        if (target == null)
++            return null;
+         if (target is Component component)
+             return component.GetComponentInParent<Canvas>();
+         if (target is GameObject gameObject)
+             return gameObject.GetComponentInParent<Canvas>();
+         return null;
+     }
+ 
+     private static TextMeshProUGUI CreateDialogLabel(
+         Transform parent, string name)
+     {
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index a02e88bc..4a5805e8 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -10012,29 +10012,38 @@ namespace FYP.UA.Networking.Tests
+             {
+                 Assert.That(dialog.gameObject.activeSelf, Is.True);
+                 GetField<Button>(dialog, "yesButton").onClick.Invoke();
+             }
+             Assert.That(commands.Count, Is.EqualTo(pendingEnd ? 0 : 1));
+             if (!pendingEnd)
+                 Assert.That(((SelectPhaseCommand)commands.Single()).TargetPhase,
+                     Is.EqualTo(UAPhase.End));
+         }
+ 
+-        [TestCase("recovery")]
+-        [TestCase("new-match")]
+-        [TestCase("disable")]
+-        public void PresenterLifecycleClosesOpenPhaseMenuAndInvalidatesOldChoices(string lifecycle)
++        [TestCase("recovery", false)]
++        [TestCase("recovery", true)]
++        [TestCase("new-match", false)]
++        [TestCase("new-match", true)]
++        [TestCase("disable", false)]
++        [TestCase("disable", true)]
++        public void PresenterLifecycleClosesOpenPhaseMenuAndInvalidatesOldChoices(
++            string lifecycle, bool useEventLogCanvas)
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             GameObject canvas = Track(new GameObject("open-phase-lifecycle-canvas",
+                 typeof(RectTransform), typeof(Canvas)));
+-            fixture.Presenter.transform.SetParent(canvas.transform, false);
++            fixture.Status.transform.SetParent(canvas.transform, false);
++            fixture.EventLog.transform.SetParent(canvas.transform, false);
++            if (useEventLogCanvas)
++                SetField(fixture.Presenter, "matchStatusText", null);
++            Assert.That(fixture.Presenter.transform.parent, Is.Null,
++                "Production presenter is a root object, outside the HUD Canvas.");
+             var commands = new List<MatchCommand>();
+             UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
+             SetField(fixture.Presenter, "inputAdapter", adapter);
+             fixture.Presenter.ApplySnapshot(adapter.CurrentSnapshot);
+             Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
+             selectButton.onClick.Invoke();
+             GameObject menu = GetField<GameObject>(section, "phaseMenu");
+             Button main = PhaseChoice(section, "MAIN");
+             Button end = PhaseChoice(section, "END");
+             Assert.That(menu.activeSelf, Is.True);
+@@ -10057,20 +10066,52 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(menu.activeSelf, Is.False);
+             // Re-enable input so the old callback is tested independently of recovery's gate.
+             adapter.SetInputEnabled(true);
+             main.onClick.Invoke();
+             end.onClick.Invoke();
+             Assert.That(commands, Is.Empty);
+             Assert.That(GetField<UAYesNoConfirmationDialog>(section,
+                 "phaseConfirmationDialog"), Is.Null);
+         }
+ 
++        [TestCase("recovery")]
++        [TestCase("disable")]
++        public void PresenterLifecycleToleratesDestroyedBoundHud(string lifecycle)
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            GameObject canvas = Track(new GameObject("destroyed-hud-canvas",
++                typeof(RectTransform), typeof(Canvas)));
++            TextMeshProUGUI status = new GameObject("destroyed-status",
++                typeof(RectTransform), typeof(TextMeshProUGUI))
++                .GetComponent<TextMeshProUGUI>();
++            TextMeshProUGUI eventLog = new GameObject("destroyed-events",
++                typeof(RectTransform), typeof(TextMeshProUGUI))
++                .GetComponent<TextMeshProUGUI>();
++            status.transform.SetParent(canvas.transform, false);
++            eventLog.transform.SetParent(canvas.transform, false);
++            SetField(fixture.Presenter, "matchStatusText", status);
++            SetField(fixture.Presenter, "eventLogText", eventLog);
++
++            UnityEngine.Object.DestroyImmediate(canvas);
++            Assert.That(status == null && eventLog == null, Is.True);
++            Assert.That(ReferenceEquals(status, null) || ReferenceEquals(eventLog, null),
++                Is.False, "Destroyed Unity objects retain their managed references.");
++            Assert.DoesNotThrow(() =>
++            {
++                if (lifecycle == "recovery")
++                    fixture.Presenter.BeginRecovery();
++                else
++                    fixture.Presenter.enabled = false;
++            });
++            LogAssert.NoUnexpectedReceived();
++        }
++
+         [UnityTest]
+         public IEnumerator PersistentCanvasPhaseMenuAndDialogFollowSectionLifecycle()
+         {
+             var commands = new List<MatchCommand>();
+             CreatePhaseAdapter(commands);
+             GameObject canvas = Track(new GameObject("phase-canvas",
+                 typeof(RectTransform), typeof(Canvas)));
+             GameObject unrelated = new GameObject("unrelated");
+             unrelated.transform.SetParent(canvas.transform, false);
+             Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
+@@ -10147,21 +10188,24 @@ namespace FYP.UA.Networking.Tests
+         [TestCase("new-match", false)]
+         [TestCase("new-match", true)]
+         [TestCase("disable", false)]
+         [TestCase("disable", true)]
+         public void PresenterLifecycleClosesPhaseConfirmationAndOldYes(
+             string lifecycle, bool collapsed)
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             GameObject canvas = Track(new GameObject("phase-lifecycle-canvas",
+                 typeof(RectTransform), typeof(Canvas)));
+-            fixture.Presenter.transform.SetParent(canvas.transform, false);
++            fixture.Status.transform.SetParent(canvas.transform, false);
++            fixture.EventLog.transform.SetParent(canvas.transform, false);
++            Assert.That(fixture.Presenter.transform.parent, Is.Null,
++                "Production presenter is a root object, outside the HUD Canvas.");
+             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                 .AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+             adapter.Configure(commands.Add, 0);
+             SetField(fixture.Presenter, "inputAdapter", adapter);
+             Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+             Component manager = Track(new GameObject("phase-lifecycle-manager"))
+                 .AddComponent(managerType);
+             SetField(manager, "inputCommandAdapter", adapter);
+             adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Main));

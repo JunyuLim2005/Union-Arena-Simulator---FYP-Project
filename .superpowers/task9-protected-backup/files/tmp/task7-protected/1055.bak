@@ -1,0 +1,91 @@
+### Task 1: Crawl every official title transactionally
+
+**Files:**
+- Modify: `Assets/Resources/UA-Cards/ua-crawler.py:12-17,77-87,527-597`
+- Modify: `Tests/UAData/test_ua_crawler.py:49-213`
+
+**Interfaces:**
+- Consumes: existing `get_title_options(session)`, `get_card_links(session, title)`, `parse_card(detail_soup, series_name)`, and `crawl_ua_cards(output_path, session=None, sleep_func=time.sleep)`.
+- Produces: `crawl_ua_cards(...) -> list[dict]` that visits every title in the exact returned order and writes once only after complete success; `main(argv) -> int` remains unchanged.
+
+- [ ] **Step 1: Strengthen the successful-crawl test so a title before Code Geass must be included**
+
+Replace the two-title fixture with a three-title fixture and assert all three list calls:
+
+```python
+self.titles = [
+    {"value": "before", "name": "Early title"},
+    {"value": "first", "name": "コードギアス 反逆のルルーシュ"},
+    {"value": "second", "name": "ヱヴァンゲリヲン新劇場版"},
+]
+
+links = {
+    "before": ["before-detail"],
+    "first": ["first-detail"],
+    "second": ["second-detail"],
+}
+cards = {
+    "before-detail": {"CardId": "MM/TEST-0", "ImageUrl": "https://x/0"},
+    "first-detail": {"CardId": "ZZ/TEST-2", "ImageUrl": "https://x/2"},
+    "second-detail": {"CardId": "AA/TEST-1", "ImageUrl": "https://x/1"},
+}
+
+self.assertEqual(
+    [call.args[1]["value"] for call in get_links.call_args_list],
+    ["before", "first", "second"],
+)
+self.assertEqual(
+    [card["CardId"] for card in result],
+    ["AA/TEST-1", "MM/TEST-0", "ZZ/TEST-2"],
+)
+```
+
+- [ ] **Step 2: Run the crawler test and verify RED**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_success_writes_once_after_all_titles_and_returns_sorted_cards -v
+```
+
+Expected: FAIL because `find_start_index()` skips `Early title`.
+
+- [ ] **Step 3: Remove the fixed-title slice and iterate the complete title list**
+
+Delete `START_TITLE` and `find_start_index()`. Change the production loop to:
+
+```python
+cards = []
+for title in title_options:
+    print("\n========================================")
+    print(f"【开始抓取系列】{title['name']}")
+    print("========================================")
+    try:
+        card_links = get_card_links(active_session, title)
+    except Exception as error:
+        raise RuntimeError(
+            f"{title['value']} card list failed: {error}"
+        ) from error
+```
+
+Keep the existing temporary output, round-trip validation, `os.replace`, nonzero CLI status, and `finally` cleanup unchanged.
+
+- [ ] **Step 4: Run the complete crawler suite**
+
+Run:
+
+```powershell
+python -m unittest Tests.UAData.test_ua_crawler -v
+```
+
+Expected: all tests PASS; no network access occurs.
+
+- [ ] **Step 5: Commit the crawler change**
+
+```powershell
+git add -- 'Assets/Resources/UA-Cards/ua-crawler.py' 'Tests/UAData/test_ua_crawler.py'
+git commit -m "fix: crawl every union arena title"
+```
+
+---
+

@@ -1,0 +1,43 @@
+# Task 1 report: starred EVA printing lookup
+
+Status: implementation complete; assembly has two unrelated UI audit failures.
+
+## Files changed
+
+- `Assets/Tests/EditMode/EvaRules069To085Tests.cs`: added the starred EVA-085 constant and regression test.
+- `Assets/Script/Network/Domain/Effects/EvaRedRuleRegistry.cs`: added exact-first, trailing-star fallback and delegated `HasCoverage` to `TryGetRule`.
+
+## RED
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Result: Unity executed 518 tests: 515 passed, 3 failed. The new `StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId` failed as expected with `Expected: not null / But was: null` for `PendingEffectSession`; the play command itself was accepted. Two unrelated `UAEnglishUiAuditTests` also failed on scene-owned UI copy.
+
+## GREEN
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Result: Unity executed 518 tests: 516 passed, 2 failed. The new starred EVA-085 regression passed, as did the existing assertion that unstarred `UA44BT/EVA-1-080SR` does not resolve its explicitly starred rule. The same two unrelated `UAEnglishUiAuditTests` failed on scene-owned UI copy, so the runner exited nonzero.
+
+## Self-review
+
+- Exact registry keys are checked first, preserving explicitly starred rule behavior.
+- Only trailing `★` characters are removed for the one-way fallback; unstarred IDs are not expanded.
+- The test verifies both rule resolution and preservation of the starred printed `CardId`.
+- `TestResults-EditMode.xml` was restored from HEAD after the runner rewrote it. Only the two task files will be staged and committed.
+
+## Commit
+
+`4fae3741` (`fix: resolve starred printings through base rules`).
+
+## Concerns
+
+The EditMode runner exits with two unrelated failures in `UAEnglishUiAuditTests`: the scene contains an empty `Your Energy:` string and lacks the expected `Opponent AP 0/0` copy. Those failures remain in both RED and GREEN runs.

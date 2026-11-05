@@ -12,7 +12,8 @@ namespace FYP.UA.MatchCore
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
-            if (step == UATutorialStep.Complete || step == UATutorialStep.Failed)
+            if (step == UATutorialStep.Complete || step == UATutorialStep.Failed ||
+                step == UATutorialStep.DrawTriggerResult)
                 return null;
 
             EffectSessionState session = state.PendingEffectSession;

@@ -1,0 +1,3661 @@
+# Review package: 0413f359..01204d1f
+
+## Commits
+01204d1f test: enforce English runtime UI copy
+6aa99e52 fix: stretch creating overlay and restore lobby back
+ca90d540 feat: block online lobby while creating a room
+a046447d feat: make online lobby UI English
+5794ba2b test: cover remaining English download statuses
+373bb58c feat: make card download UI English
+
+## Files changed
+ Assets/CardContent/Runtime/UI/CardDownloadView.cs  |  22 +-
+ .../CardContentBootstrapSceneBuilderTests.cs       |  38 +-
+ .../Tests/PlayMode/CardDownloadViewTests.cs        |  43 +-
+ Assets/Scenes/UA/UA Online Lobby.unity             | 633 ++++++++++++++++++++-
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    |   4 +-
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     |  65 ++-
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     |  20 +-
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      |  70 ++-
+ Assets/Script/Network/Online/UAOnlineSession.cs    |  24 +-
+ .../Network/Online/UgsOnlinePlatformAdapter.cs     |  28 +-
+ .../Script/Network/Presentation/UAOnlineLobbyUI.cs | 106 ++--
+ Assets/Script/UAOnlineBootstrapRuntimeOwner.cs     |  24 +-
+ Assets/Tests/EditMode/UAEnglishUiAuditTests.cs     |  43 +-
+ Assets/Tests/PlayMode/UANetworkBootstrapTests.cs   |   2 +-
+ Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs      | 169 ++++--
+ Assets/Tests/PlayMode/UAOnlineSessionTests.cs      |  40 +-
+ 16 files changed, 1065 insertions(+), 266 deletions(-)
+
+## Diff
+diff --git a/Assets/CardContent/Runtime/UI/CardDownloadView.cs b/Assets/CardContent/Runtime/UI/CardDownloadView.cs
+index fc25d5d1..f8ccf9d8 100644
+--- a/Assets/CardContent/Runtime/UI/CardDownloadView.cs
++++ b/Assets/CardContent/Runtime/UI/CardDownloadView.cs
+@@ -217,21 +217,21 @@ namespace FYP.CardContent
+             bool downloading = progress.State == CardContentState.Downloading;
+             bool consent = progress.State ==
+                 CardContentState.AwaitingMobileConsent;
+             bool retry = progress.State == CardContentState.InsufficientSpace ||
+                 progress.State == CardContentState.RetryableFailure ||
+                 progress.State == CardContentState.FatalFirstInstallFailure;
+             bool ready = progress.State == CardContentState.Ready ||
+                 progress.State == CardContentState.ReadyWithOldVersion;
+             string bundle = downloading &&
+                 !string.IsNullOrWhiteSpace(progress.CurrentBundleName)
+-                    ? "当前资源包：" + progress.CurrentBundleName
++                    ? "Current bundle: " + progress.CurrentBundleName
+                     : string.Empty;
+             long downloaded = Math.Max(0, progress.DownloadedBytes);
+             long total = Math.Max(0, progress.TotalBytes);
+             float normalized = total == 0 ? 0 :
+                 Mathf.Clamp01((float)((double)downloaded / total));
+             return new CardDownloadPresentation(
+                 StatusFor(progress.State), bundle,
+                 FormatBytes(downloaded) + " / " + FormatBytes(total),
+                 (Math.Max(0, speedBytesPerSecond) / BytesPerMiB)
+                     .ToString("0.00") + " MiB/s",
+@@ -245,21 +245,21 @@ namespace FYP.CardContent
+                 throw new ArgumentNullException(nameof(result));
+             CardDownloadPresentation presentation = FromProgress(
+                 new CardContentProgress(result.State), 0);
+             if (!ShowsFailureDetail(result.State) ||
+                 string.IsNullOrWhiteSpace(result.ErrorMessage))
+             {
+                 return presentation;
+             }
+ 
+             return new CardDownloadPresentation(
+-                presentation.StatusText + "\n详细信息：" +
++                presentation.StatusText + "\nDetails: " +
+                 result.ErrorMessage.Trim(),
+                 presentation.BundleText,
+                 presentation.BytesText,
+                 presentation.SpeedText,
+                 presentation.Progress01,
+                 presentation.ShowMobileConsent,
+                 presentation.ShowRetry,
+                 presentation.ShowExit);
+         }
+ 
+@@ -268,37 +268,37 @@ namespace FYP.CardContent
+             return state == CardContentState.InsufficientSpace ||
+                    state == CardContentState.RetryableFailure ||
+                    state == CardContentState.FatalFirstInstallFailure;
+         }
+ 
+         private static string StatusFor(CardContentState state)
+         {
+             switch (state)
+             {
+                 case CardContentState.Checking:
+-                    return "正在检查卡图内容…";
++                    return "Checking card image resources...";
+                 case CardContentState.AwaitingMobileConsent:
+-                    return "检测到移动网络，确认后开始下载。";
++                    return "Mobile data detected. Confirm to start downloading.";
+                 case CardContentState.InsufficientSpace:
+-                    return "存储空间不足，无法下载卡图内容。";
++                    return "Not enough storage space to download card content.";
+                 case CardContentState.Downloading:
+-                    return "正在下载卡图资源…";
++                    return "Downloading card image resources...";
+                 case CardContentState.Validating:
+-                    return "正在验证卡图内容…";
++                    return "Validating card image resources...";
+                 case CardContentState.Ready:
+-                    return "卡图内容已准备完成。";
++                    return "Card content is ready.";
+                 case CardContentState.ReadyWithOldVersion:
+-                    return "更新失败，继续使用已安装的卡图版本。";
++                    return "Update failed. Using the installed card content.";
+                 case CardContentState.RetryableFailure:
+-                    return "卡图更新失败，请重试。";
++                    return "Card content update failed. Please retry.";
+                 case CardContentState.FatalFirstInstallFailure:
+-                    return "首次安装必须完成卡图下载，请重试。";
++                    return "The first installation requires card content. Please retry.";
+                 default:
+                     throw new ArgumentOutOfRangeException(nameof(state), state,
+                         "Unknown card-content state.");
+             }
+         }
+ 
+         private static string FormatBytes(long bytes)
+         {
+             if (bytes >= BytesPerGiB)
+                 return (bytes / BytesPerGiB).ToString("0.00") + " GiB";
+diff --git a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+index 0e1aba39..9fea6f8d 100644
+--- a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
++++ b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+@@ -1,15 +1,19 @@
+ using System.IO;
+ using System.Linq;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEditor;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.UI;
+ 
+ namespace FYP.CardContent.Tests.EditMode
+ {
+     public sealed class CardContentBootstrapSceneBuilderTests
+     {
+         private const string BattleScenePath =
+             "Assets/Scenes/UA/UA Battle Zone.unity";
+ 
+         [Test]
+         public void SharedBuildSceneOrderMatchesIndependentExpectedContract()
+@@ -37,34 +41,44 @@ namespace FYP.CardContent.Tests.EditMode
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, scenes.Select(scene => scene.path));
+         }
+ 
+         [Test]
+-        public void CardContentChineseUiTextIsCoveredByTheConfiguredFont()
++        public void BuiltBootstrapSceneUsesEnglishUiCopy()
+         {
+-            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
++            FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
++            Scene scene = EditorSceneManager.OpenScene(
++                FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.ScenePath,
++                OpenSceneMode.Single);
++            GameObject[] roots = scene.GetRootGameObjects();
++            string[] copy = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<TMP_Text>(true))
++                .Select(text => text.text)
++                .Concat(roots.SelectMany(root =>
++                    root.GetComponentsInChildren<Text>(true))
++                    .Select(text => text.text))
++                .ToArray();
+ 
+-            Assert.That(font, Is.Not.Null);
+-            Assert.That(font.atlasPopulationMode,
+-                Is.EqualTo(AtlasPopulationMode.Dynamic));
+-            Assert.That(font.sourceFontFile, Is.Not.Null);
+-            const string text =
+-                "卡图内容准备正在检查检测到移动网络确认后开始下载是否继续重试退出当前资源包验证已就绪更新失败使用安装的版本存储空间不足无法首次必须完成";
+-            foreach (char character in text.Distinct())
+-                Assert.That(font.sourceFontFile.HasCharacter(character),
+-                    Is.True, "Missing glyph: " + character);
++            Assert.That(copy, Does.Contain("Checking card image resources..."));
++            Assert.That(copy, Does.Contain("Confirm download"));
++            Assert.That(copy, Does.Contain("Retry"));
++            Assert.That(copy, Does.Contain("Exit"));
++            foreach (string value in copy.Where(value =>
++                         !string.IsNullOrWhiteSpace(value)))
++                Assert.That(value, Does.Not.Match(
++                    "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
++                    value);
+         }
+ 
+         [Test]
+         public void BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder()
+         {
+             byte[] battleBefore = File.ReadAllBytes(BattleScenePath);
+             byte[] comparisonBefore = File.ReadAllBytes(
+                 FYP.CardContent.Editor.CardContentBuildSceneOrder
+                     .CardContentComparisonScenePath);
+ 
+diff --git a/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs b/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
+index 47364bcb..02ffb3fa 100644
+--- a/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
++++ b/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
+@@ -30,38 +30,38 @@ namespace FYP.CardContent.Tests.PlayMode
+         [Test]
+         public void FatalResultShowsTheRealFailureDetail()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromResult(new CardContentResult(
+                     CardContentState.FatalFirstInstallFailure,
+                     errorMessage:
+                         "Invalid path in AssetBundleProvider: '<undefined>'."));
+ 
+             Assert.That(presentation.StatusText, Is.EqualTo(
+-                "首次安装必须完成卡图下载，请重试。\n" +
+-                "详细信息：Invalid path in AssetBundleProvider: '<undefined>'."));
++                "The first installation requires card content. Please retry.\n" +
++                "Details: Invalid path in AssetBundleProvider: '<undefined>'."));
+         }
+ 
+         [Test]
+-        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndChineseStatus()
++        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromProgress(
+                     new CardContentProgress(CardContentState.Downloading, 0,
+                         2 * MiB, message: "network detail",
+                         currentBundleName: "cards-ua44bt.bundle"),
+                     speedBytesPerSecond: 0);
+ 
+             Assert.That(presentation.StatusText,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+             Assert.That(presentation.BundleText,
+-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
++                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
+             Assert.That(presentation.BytesText,
+                 Is.EqualTo("0 B / 2.00 MiB"));
+             Assert.That(presentation.SpeedText, Is.EqualTo("0.00 MiB/s"));
+             Assert.That(presentation.Progress01, Is.Zero);
+             Assert.That(presentation.ShowMobileConsent, Is.False);
+             Assert.That(presentation.ShowRetry, Is.False);
+             Assert.That(presentation.ShowExit, Is.True);
+         }
+ 
+         [Test]
+@@ -76,52 +76,67 @@ namespace FYP.CardContent.Tests.PlayMode
+                     speedBytesPerSecond: 2.5 * MiB);
+ 
+             Assert.That(presentation.BytesText,
+                 Is.EqualTo("512.00 MiB / 3.00 GiB"));
+             Assert.That(presentation.SpeedText, Is.EqualTo("2.50 MiB/s"));
+             Assert.That(presentation.Progress01,
+                 Is.EqualTo(1f / 6f).Within(0.0001f));
+         }
+ 
+         [TestCase(CardContentState.AwaitingMobileConsent,
+-            "检测到移动网络，确认后开始下载。", true, false, true)]
++            "Mobile data detected. Confirm to start downloading.", true, false, true)]
+         [TestCase(CardContentState.InsufficientSpace,
+-            "存储空间不足，无法下载卡图内容。", false, true, true)]
++            "Not enough storage space to download card content.", false, true, true)]
+         [TestCase(CardContentState.RetryableFailure,
+-            "卡图更新失败，请重试。", false, true, true)]
++            "Card content update failed. Please retry.", false, true, true)]
+         [TestCase(CardContentState.FatalFirstInstallFailure,
+-            "首次安装必须完成卡图下载，请重试。", false, true, true)]
+-        public void BlockingProgressMapsChineseStatusAndButtonVisibility(
++            "The first installation requires card content. Please retry.", false, true, true)]
++        public void BlockingProgressMapsEnglishStatusAndButtonVisibility(
+             CardContentState state, string status, bool consent, bool retry,
+             bool exit)
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromProgress(
+                     new CardContentProgress(state, message: "network detail"),
+                     speedBytesPerSecond: 0);
+ 
+             Assert.That(presentation.StatusText, Is.EqualTo(status));
+             Assert.That(presentation.ShowMobileConsent, Is.EqualTo(consent));
+             Assert.That(presentation.ShowRetry, Is.EqualTo(retry));
+             Assert.That(presentation.ShowExit, Is.EqualTo(exit));
+         }
+ 
++        [TestCase(CardContentState.Checking,
++            "Checking card image resources...")]
++        [TestCase(CardContentState.Validating,
++            "Validating card image resources...")]
++        [TestCase(CardContentState.Ready, "Card content is ready.")]
++        public void ProgressMapsEnglishStatus(CardContentState state,
++            string status)
++        {
++            CardDownloadPresentation presentation =
++                CardDownloadPresentation.FromProgress(
++                    new CardContentProgress(state), speedBytesPerSecond: 0);
++
++            Assert.That(presentation.StatusText, Is.EqualTo(status));
++        }
++
+         [Test]
+         public void ReadyWithOldVersionExplainsFallbackAndHidesActions()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromResult(new CardContentResult(
+                     CardContentState.ReadyWithOldVersion,
+                     errorMessage: "offline"));
+ 
+             Assert.That(presentation.StatusText,
+-                Is.EqualTo("更新失败，继续使用已安装的卡图版本。"));
++                Is.EqualTo("Update failed. Using the installed card content."));
+             Assert.That(presentation.ShowMobileConsent, Is.False);
+             Assert.That(presentation.ShowRetry, Is.False);
+             Assert.That(presentation.ShowExit, Is.False);
+         }
+ 
+         [UnityTest]
+         public IEnumerator ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled()
+         {
+             double now = 10;
+             ViewFixture fixture = CreateView(() => now);
+@@ -130,33 +145,33 @@ namespace FYP.CardContent.Tests.PlayMode
+                 CardContentState.Downloading, 0, 4 * MiB,
+                 message: "network detail",
+                 currentBundleName: "cards-ua44bt.bundle"));
+             now = 11;
+             fixture.Bootstrapper.ProgressChanged.Invoke(new CardContentProgress(
+                 CardContentState.Downloading, 2 * MiB, 4 * MiB,
+                 message: "network detail",
+                 currentBundleName: "cards-ua44bt.bundle"));
+ 
+             Assert.That(fixture.Status.text,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+             Assert.That(fixture.Bundle.text,
+-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
++                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
+             Assert.That(fixture.Bytes.text,
+                 Is.EqualTo("2.00 MiB / 4.00 MiB"));
+             Assert.That(fixture.Speed.text, Is.EqualTo("2.00 MiB/s"));
+             Assert.That(fixture.Slider.value, Is.EqualTo(0.5f));
+ 
+             fixture.View.gameObject.SetActive(false);
+             fixture.Bootstrapper.ProgressChanged.Invoke(new CardContentProgress(
+                 CardContentState.RetryableFailure));
+             Assert.That(fixture.Status.text,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+ 
+             fixture.View.gameObject.SetActive(true);
+             now = 12;
+             fixture.Bootstrapper.ProgressChanged.Invoke(
+                 new CardContentProgress(CardContentState.Downloading, 0,
+                     4 * MiB, message: "network detail",
+                     currentBundleName: "cards-uapr.bundle"));
+             now = 13;
+             fixture.Bootstrapper.ProgressChanged.Invoke(
+                 new CardContentProgress(CardContentState.Downloading, 2 * MiB,
+diff --git a/Assets/Scenes/UA/UA Online Lobby.unity b/Assets/Scenes/UA/UA Online Lobby.unity
+index 1f788f6a..790d83fb 100644
+--- a/Assets/Scenes/UA/UA Online Lobby.unity	
++++ b/Assets/Scenes/UA/UA Online Lobby.unity	
+@@ -182,21 +182,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u533A\u57DF"
++  m_Text: Region
+ --- !u!222 &37928068
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 37928065}
+   m_CullTransparentMesh: 1
+ --- !u!1 &83867712
+ GameObject:
+@@ -261,21 +261,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 42
+     m_Alignment: 4
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u7EBF\u4E0A\u5927\u5385"
++  m_Text: Online lobby
+ --- !u!222 &83867715
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 83867712}
+   m_CullTransparentMesh: 1
+ --- !u!1 &105595541
+ GameObject:
+@@ -541,20 +541,22 @@ MonoBehaviour:
+   readyButton: {fileID: 572586075}
+   leaveButton: {fileID: 1766596146}
+   roomListRoot: {fileID: 585105459}
+   rowTemplate: {fileID: 758774105}
+   emptyListText: {fileID: 2075443473}
+   statusText: {fileID: 396967059}
+   roomNameText: {fileID: 679357404}
+   regionText: {fileID: 654641785}
+   playerNamesText: {fileID: 2052721044}
+   readyStatusText: {fileID: 1393817076}
++  creatingRoomOverlay: {fileID: 1101092014}
++  creatingProgressText: {fileID: 1905482835}
+ --- !u!114 &208495410
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 208495408}
+   m_Enabled: 1
+   m_EditorHideFlags: 0
+   m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
+@@ -617,20 +619,21 @@ RectTransform:
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 208495408}
+   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 0, y: 0, z: 0}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 321020200}
++  - {fileID: 1101092015}
+   m_Father: {fileID: 0}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 0, y: 0}
+   m_AnchoredPosition: {x: 0, y: 0}
+   m_SizeDelta: {x: 0, y: 0}
+   m_Pivot: {x: 0, y: 0}
+ --- !u!1 &220605646
+ GameObject:
+   m_ObjectHideFlags: 0
+@@ -851,21 +854,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 4
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u51C6\u5907"
++  m_Text: Ready
+ --- !u!222 &268998402
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 268998399}
+   m_CullTransparentMesh: 1
+ --- !u!1 &295760439
+ GameObject:
+@@ -1205,21 +1208,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u533A\u57DF"
++  m_text: Region
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -1350,21 +1353,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u6B63\u5728\u8FDE\u63A5\u7EBF\u4E0A\u670D\u52A1"
++  m_text: Connecting to online services
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -1492,29 +1495,306 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u623F\u95F4\u540D\u79F0"
++  m_Text: Room name
+ --- !u!222 &437776164
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 437776161}
+   m_CullTransparentMesh: 1
++--- !u!1 &439631160
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 439631161}
++  - component: {fileID: 439631163}
++  - component: {fileID: 439631162}
++  m_Layer: 5
++  m_Name: Message
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!224 &439631161
++RectTransform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 439631160}
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 716958824}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++  m_AnchorMin: {x: 0.5, y: 0.5}
++  m_AnchorMax: {x: 0.5, y: 0.5}
++  m_AnchoredPosition: {x: 0, y: -65}
++  m_SizeDelta: {x: 550, y: 95}
++  m_Pivot: {x: 0.5, y: 0.5}
++--- !u!114 &439631162
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 439631160}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
++  m_Material: {fileID: 0}
++  m_Color: {r: 1, g: 1, b: 1, a: 1}
++  m_RaycastTarget: 1
++  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
++  m_Maskable: 1
++  m_OnCullStateChanged:
++    m_PersistentCalls:
++      m_Calls: []
++  m_text: 'Setting up the online session and Relay connection.
++
++    Please wait.
++    Do not close the game.'
++  m_isRightToLeft: 0
++  m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_fontSharedMaterials: []
++  m_fontMaterial: {fileID: 0}
++  m_fontMaterials: []
++  m_fontColor32:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontColor: {r: 0.2784314, g: 0.33333334, b: 0.4117647, a: 1}
++  m_enableVertexGradient: 0
++  m_colorMode: 3
++  m_fontColorGradient:
++    topLeft: {r: 1, g: 1, b: 1, a: 1}
++    topRight: {r: 1, g: 1, b: 1, a: 1}
++    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
++    bottomRight: {r: 1, g: 1, b: 1, a: 1}
++  m_fontColorGradientPreset: {fileID: 0}
++  m_spriteAsset: {fileID: 0}
++  m_tintAllSprites: 0
++  m_StyleSheet: {fileID: 0}
++  m_TextStyleHashCode: 0
++  m_overrideHtmlColors: 0
++  m_faceColor:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontSize: 19
++  m_fontSizeBase: 19
++  m_fontWeight: 400
++  m_enableAutoSizing: 0
++  m_fontSizeMin: 18
++  m_fontSizeMax: 72
++  m_fontStyle: 0
++  m_HorizontalAlignment: 2
++  m_VerticalAlignment: 512
++  m_textAlignment: 65535
++  m_characterSpacing: 0
++  m_characterHorizontalScale: 1
++  m_wordSpacing: 0
++  m_lineSpacing: 0
++  m_lineSpacingMax: 0
++  m_paragraphSpacing: 0
++  m_charWidthMaxAdj: 0
++  m_TextWrappingMode: 1
++  m_wordWrappingRatios: 0.4
++  m_overflowMode: 0
++  m_linkedTextComponent: {fileID: 0}
++  parentLinkedComponent: {fileID: 0}
++  m_enableKerning: 0
++  m_ActiveFontFeatures: 6e72656b
++  m_enableExtraPadding: 0
++  checkPaddingRequired: 0
++  m_isRichText: 1
++  m_EmojiFallbackSupport: 1
++  m_parseCtrlCharacters: 1
++  m_isOrthographic: 1
++  m_isCullingEnabled: 0
++  m_horizontalMapping: 0
++  m_verticalMapping: 0
++  m_uvLineOffset: 0
++  m_geometrySortingOrder: 0
++  m_IsTextObjectScaleStatic: 0
++  m_VertexBufferAutoSizeReduction: 0
++  m_useMaxVisibleDescender: 1
++  m_pageToDisplay: 1
++  m_margin: {x: 0, y: 0, z: 0, w: 0}
++  m_isUsingLegacyAnimationComponent: 0
++  m_isVolumetricText: 0
++  m_hasFontAssetChanged: 0
++  m_baseMaterial: {fileID: 0}
++  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
++--- !u!222 &439631163
++CanvasRenderer:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 439631160}
++  m_CullTransparentMesh: 1
++--- !u!1 &447995170
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 447995171}
++  - component: {fileID: 447995173}
++  - component: {fileID: 447995172}
++  m_Layer: 5
++  m_Name: Title
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!224 &447995171
++RectTransform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 447995170}
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 716958824}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++  m_AnchorMin: {x: 0.5, y: 0.5}
++  m_AnchorMax: {x: 0.5, y: 0.5}
++  m_AnchoredPosition: {x: 0, y: 25}
++  m_SizeDelta: {x: 540, y: 54}
++  m_Pivot: {x: 0.5, y: 0.5}
++--- !u!114 &447995172
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 447995170}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
++  m_Material: {fileID: 0}
++  m_Color: {r: 1, g: 1, b: 1, a: 1}
++  m_RaycastTarget: 1
++  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
++  m_Maskable: 1
++  m_OnCullStateChanged:
++    m_PersistentCalls:
++      m_Calls: []
++  m_text: Creating room
++  m_isRightToLeft: 0
++  m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_fontSharedMaterials: []
++  m_fontMaterial: {fileID: 0}
++  m_fontMaterials: []
++  m_fontColor32:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontColor: {r: 0.05882353, g: 0.09019608, b: 0.16470589, a: 1}
++  m_enableVertexGradient: 0
++  m_colorMode: 3
++  m_fontColorGradient:
++    topLeft: {r: 1, g: 1, b: 1, a: 1}
++    topRight: {r: 1, g: 1, b: 1, a: 1}
++    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
++    bottomRight: {r: 1, g: 1, b: 1, a: 1}
++  m_fontColorGradientPreset: {fileID: 0}
++  m_spriteAsset: {fileID: 0}
++  m_tintAllSprites: 0
++  m_StyleSheet: {fileID: 0}
++  m_TextStyleHashCode: 0
++  m_overrideHtmlColors: 0
++  m_faceColor:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontSize: 30
++  m_fontSizeBase: 30
++  m_fontWeight: 400
++  m_enableAutoSizing: 0
++  m_fontSizeMin: 18
++  m_fontSizeMax: 72
++  m_fontStyle: 0
++  m_HorizontalAlignment: 2
++  m_VerticalAlignment: 512
++  m_textAlignment: 65535
++  m_characterSpacing: 0
++  m_characterHorizontalScale: 1
++  m_wordSpacing: 0
++  m_lineSpacing: 0
++  m_lineSpacingMax: 0
++  m_paragraphSpacing: 0
++  m_charWidthMaxAdj: 0
++  m_TextWrappingMode: 1
++  m_wordWrappingRatios: 0.4
++  m_overflowMode: 0
++  m_linkedTextComponent: {fileID: 0}
++  parentLinkedComponent: {fileID: 0}
++  m_enableKerning: 0
++  m_ActiveFontFeatures: 6e72656b
++  m_enableExtraPadding: 0
++  checkPaddingRequired: 0
++  m_isRichText: 1
++  m_EmojiFallbackSupport: 1
++  m_parseCtrlCharacters: 1
++  m_isOrthographic: 1
++  m_isCullingEnabled: 0
++  m_horizontalMapping: 0
++  m_verticalMapping: 0
++  m_uvLineOffset: 0
++  m_geometrySortingOrder: 0
++  m_IsTextObjectScaleStatic: 0
++  m_VertexBufferAutoSizeReduction: 0
++  m_useMaxVisibleDescender: 1
++  m_pageToDisplay: 1
++  m_margin: {x: 0, y: 0, z: 0, w: 0}
++  m_isUsingLegacyAnimationComponent: 0
++  m_isVolumetricText: 0
++  m_hasFontAssetChanged: 0
++  m_baseMaterial: {fileID: 0}
++  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
++--- !u!222 &447995173
++CanvasRenderer:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 447995170}
++  m_CullTransparentMesh: 1
+ --- !u!1 &450277950
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 450277953}
+   - component: {fileID: 450277952}
+@@ -1785,21 +2065,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 4
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u79BB\u5F00\u623F\u95F4"
++  m_Text: Leave room
+ --- !u!222 &525922120
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 525922117}
+   m_CullTransparentMesh: 1
+ --- !u!1 &550406688
+ GameObject:
+@@ -2178,21 +2458,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u81EA\u52A8\u5206\u914D"
++  m_text: Automatic
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -2315,21 +2595,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u7B49\u5F85\u623F\u95F4"
++  m_text: Waiting room
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -2502,20 +2782,98 @@ RectTransform:
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 1279312967}
+   m_Father: {fileID: 376720704}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 1}
+   m_AnchorMax: {x: 1, y: 1}
+   m_AnchoredPosition: {x: 0, y: 0}
+   m_SizeDelta: {x: 0, y: 28}
+   m_Pivot: {x: 0.5, y: 1}
++--- !u!1 &716958823
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 716958824}
++  - component: {fileID: 716958826}
++  - component: {fileID: 716958825}
++  m_Layer: 5
++  m_Name: Modal
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!224 &716958824
++RectTransform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 716958823}
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children:
++  - {fileID: 1905482837}
++  - {fileID: 447995171}
++  - {fileID: 439631161}
++  m_Father: {fileID: 1101092015}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++  m_AnchorMin: {x: 0.5, y: 0.5}
++  m_AnchorMax: {x: 0.5, y: 0.5}
++  m_AnchoredPosition: {x: 0, y: 0}
++  m_SizeDelta: {x: 640, y: 330}
++  m_Pivot: {x: 0.5, y: 0.5}
++--- !u!114 &716958825
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 716958823}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
++  m_Material: {fileID: 0}
++  m_Color: {r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1}
++  m_RaycastTarget: 1
++  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
++  m_Maskable: 1
++  m_OnCullStateChanged:
++    m_PersistentCalls:
++      m_Calls: []
++  m_Sprite: {fileID: 0}
++  m_Type: 0
++  m_PreserveAspect: 0
++  m_FillCenter: 1
++  m_FillMethod: 4
++  m_FillAmount: 1
++  m_FillClockwise: 1
++  m_FillOrigin: 0
++  m_UseSpriteMesh: 0
++  m_PixelsPerUnitMultiplier: 1
++--- !u!222 &716958826
++CanvasRenderer:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 716958823}
++  m_CullTransparentMesh: 1
+ --- !u!1 &718664342
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 718664343}
+   - component: {fileID: 718664345}
+@@ -2651,21 +3009,21 @@ MonoBehaviour:
+     m_FontStyle: 2
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u6211\u7684\u623F\u95F4"
++  m_Text: My room
+ --- !u!222 &736589794
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 736589791}
+   m_CullTransparentMesh: 1
+ --- !u!1 &754609235
+ GameObject:
+@@ -2984,21 +3342,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u623F\u4E3B"
++  m_text: Host
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -3279,21 +3637,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u623F\u95F4\u540D\u79F0"
++  m_text: Room name
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -3416,21 +3774,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u4EBA\u6570"
++  m_text: Players
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+@@ -3566,29 +3924,105 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 4
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u8FD4\u56DE"
++  m_Text: Back
+ --- !u!222 &1019901506
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1019901503}
+   m_CullTransparentMesh: 1
++--- !u!1 &1101092014
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 1101092015}
++  - component: {fileID: 1101092017}
++  - component: {fileID: 1101092016}
++  m_Layer: 5
++  m_Name: Creating room overlay
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 0
++--- !u!224 &1101092015
++RectTransform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1101092014}
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children:
++  - {fileID: 716958824}
++  m_Father: {fileID: 208495413}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++  m_AnchorMin: {x: 0, y: 0}
++  m_AnchorMax: {x: 1, y: 1}
++  m_AnchoredPosition: {x: 0, y: 0}
++  m_SizeDelta: {x: 0, y: 0}
++  m_Pivot: {x: 0.5, y: 0.5}
++--- !u!114 &1101092016
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1101092014}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
++  m_Material: {fileID: 0}
++  m_Color: {r: 0.02, g: 0.04, b: 0.08, a: 0.78}
++  m_RaycastTarget: 1
++  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
++  m_Maskable: 1
++  m_OnCullStateChanged:
++    m_PersistentCalls:
++      m_Calls: []
++  m_Sprite: {fileID: 0}
++  m_Type: 0
++  m_PreserveAspect: 0
++  m_FillCenter: 1
++  m_FillMethod: 4
++  m_FillAmount: 1
++  m_FillClockwise: 1
++  m_FillOrigin: 0
++  m_UseSpriteMesh: 0
++  m_PixelsPerUnitMultiplier: 1
++--- !u!222 &1101092017
++CanvasRenderer:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1101092014}
++  m_CullTransparentMesh: 1
+ --- !u!1 &1189478528
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1189478529}
+   - component: {fileID: 1189478531}
+@@ -3645,21 +4079,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u73A9\u5BB6\u540D\u79F0"
++  m_Text: Player name
+ --- !u!222 &1189478531
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1189478528}
+   m_CullTransparentMesh: 1
+ --- !u!1 &1279312966
+ GameObject:
+@@ -3798,21 +4232,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u5237\u65B0"
++  m_text: Refresh
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -3916,21 +4350,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u7B49\u5F85\u51C6\u5907"
++  m_text: Waiting for ready
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -4273,21 +4707,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u72B6\u6001"
++  m_text: Status
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+@@ -4681,21 +5115,21 @@ MonoBehaviour:
+     m_FontStyle: 2
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u73A9\u5BB6\u540D\u79F0"
++  m_Text: Player name
+ --- !u!222 &1682228202
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1682228199}
+   m_CullTransparentMesh: 1
+ --- !u!1 &1753566710
+ GameObject:
+@@ -4747,21 +5181,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u623F\u4E3B"
++  m_text: Host
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+@@ -5152,21 +5586,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 4
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u5EFA\u7ACB\u623F\u95F4"
++  m_Text: Create room
+ --- !u!222 &1795749729
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1795749726}
+   m_CullTransparentMesh: 1
+ --- !u!1 &1818755187
+ GameObject:
+@@ -5218,21 +5652,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u4EBA\u6570"
++  m_text: Players
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -5388,20 +5822,157 @@ MonoBehaviour:
+   m_UseSpriteMesh: 0
+   m_PixelsPerUnitMultiplier: 1
+ --- !u!222 &1823003598
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1823003595}
+   m_CullTransparentMesh: 1
++--- !u!1 &1905482834
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 1905482837}
++  - component: {fileID: 1905482836}
++  - component: {fileID: 1905482835}
++  m_Layer: 5
++  m_Name: Progress
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!114 &1905482835
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1905482834}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
++  m_Material: {fileID: 0}
++  m_Color: {r: 1, g: 1, b: 1, a: 1}
++  m_RaycastTarget: 1
++  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
++  m_Maskable: 1
++  m_OnCullStateChanged:
++    m_PersistentCalls:
++      m_Calls: []
++  m_text: ...
++  m_isRightToLeft: 0
++  m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
++  m_fontSharedMaterials: []
++  m_fontMaterial: {fileID: 0}
++  m_fontMaterials: []
++  m_fontColor32:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontColor: {r: 0.14509805, g: 0.3882353, b: 0.92156863, a: 1}
++  m_enableVertexGradient: 0
++  m_colorMode: 3
++  m_fontColorGradient:
++    topLeft: {r: 1, g: 1, b: 1, a: 1}
++    topRight: {r: 1, g: 1, b: 1, a: 1}
++    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
++    bottomRight: {r: 1, g: 1, b: 1, a: 1}
++  m_fontColorGradientPreset: {fileID: 0}
++  m_spriteAsset: {fileID: 0}
++  m_tintAllSprites: 0
++  m_StyleSheet: {fileID: 0}
++  m_TextStyleHashCode: 0
++  m_overrideHtmlColors: 0
++  m_faceColor:
++    serializedVersion: 2
++    rgba: 4294967295
++  m_fontSize: 32
++  m_fontSizeBase: 32
++  m_fontWeight: 400
++  m_enableAutoSizing: 0
++  m_fontSizeMin: 18
++  m_fontSizeMax: 72
++  m_fontStyle: 0
++  m_HorizontalAlignment: 2
++  m_VerticalAlignment: 512
++  m_textAlignment: 65535
++  m_characterSpacing: 0
++  m_characterHorizontalScale: 1
++  m_wordSpacing: 0
++  m_lineSpacing: 0
++  m_lineSpacingMax: 0
++  m_paragraphSpacing: 0
++  m_charWidthMaxAdj: 0
++  m_TextWrappingMode: 1
++  m_wordWrappingRatios: 0.4
++  m_overflowMode: 0
++  m_linkedTextComponent: {fileID: 0}
++  parentLinkedComponent: {fileID: 0}
++  m_enableKerning: 0
++  m_ActiveFontFeatures: 6e72656b
++  m_enableExtraPadding: 0
++  checkPaddingRequired: 0
++  m_isRichText: 1
++  m_EmojiFallbackSupport: 1
++  m_parseCtrlCharacters: 1
++  m_isOrthographic: 1
++  m_isCullingEnabled: 0
++  m_horizontalMapping: 0
++  m_verticalMapping: 0
++  m_uvLineOffset: 0
++  m_geometrySortingOrder: 0
++  m_IsTextObjectScaleStatic: 0
++  m_VertexBufferAutoSizeReduction: 0
++  m_useMaxVisibleDescender: 1
++  m_pageToDisplay: 1
++  m_margin: {x: 0, y: 0, z: 0, w: 0}
++  m_isUsingLegacyAnimationComponent: 0
++  m_isVolumetricText: 0
++  m_hasFontAssetChanged: 0
++  m_baseMaterial: {fileID: 0}
++  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
++--- !u!222 &1905482836
++CanvasRenderer:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1905482834}
++  m_CullTransparentMesh: 1
++--- !u!224 &1905482837
++RectTransform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1905482834}
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 716958824}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++  m_AnchorMin: {x: 0.5, y: 0.5}
++  m_AnchorMax: {x: 0.5, y: 0.5}
++  m_AnchoredPosition: {x: 0, y: 82}
++  m_SizeDelta: {x: 180, y: 48}
++  m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!1 &1927810655
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1927810656}
+   - component: {fileID: 1927810658}
+@@ -5539,21 +6110,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u623F\u95F4\u73A9\u5BB6"
++  m_Text: Room players
+ --- !u!222 &1945027997
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1945027994}
+   m_CullTransparentMesh: 1
+ --- !u!1 &1985089429
+ GameObject:
+@@ -5605,21 +6176,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u9009\u62E9\u724C\u7EC4"
++  m_text: Select a deck
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1}
+@@ -5742,21 +6313,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 0
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u72B6\u6001"
++  m_text: Status
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -5887,21 +6458,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u7B49\u5F85\u73A9\u5BB6"
++  m_text: Waiting for player
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -6016,21 +6587,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u533A\u57DF"
++  m_text: Region
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+@@ -6161,21 +6732,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u6682\u65E0\u623F\u95F4"
++  m_text: No rooms available
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -6290,21 +6861,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: "\u623F\u95F4\u540D\u79F0"
++  m_text: Room name
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+@@ -6548,21 +7119,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u516C\u5F00\u623F\u95F4"
++  m_Text: Public rooms
+ --- !u!222 &2100265865
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 2100265862}
+   m_CullTransparentMesh: 1
+ --- !u!1 &2112146158
+ GameObject:
+@@ -6627,21 +7198,21 @@ MonoBehaviour:
+     m_FontStyle: 0
+     m_BestFit: 0
+     m_MinSize: 10
+     m_MaxSize: 40
+     m_Alignment: 3
+     m_AlignByGeometry: 0
+     m_RichText: 1
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: "\u724C\u7EC4"
++  m_Text: Deck
+ --- !u!222 &2112146161
+ CanvasRenderer:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 2112146158}
+   m_CullTransparentMesh: 1
+ --- !u!1 &2133618064
+ GameObject:
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index 85fb885b..ab754fba 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -269,42 +269,42 @@ namespace FYP.UA.EditorTests
+                 var compatibility = new UAOnlineCompatibility("1", 1, "rules", "cards");
+                 using var online = new UAOnlineSession(new JoinRacePlatform(adapter, compatibility),
+                     compatibility, _ => throw new AssertionException("失败加入不应附着"));
+                 await online.InitializeAsync("Player");
+                 await online.RefreshRoomsAsync();
+                 UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(() =>
+                     online.JoinRoomAsync("room", new EvaRedDeckDefinition(new[] { "card" },
+                         new Dictionary<string, CardDefinition>(), "hash")));
+                 Assert.That(error.Code, Is.EqualTo(expected));
+                 Assert.That(error.Message, Is.EqualTo(expected == UAOnlineErrorCode.RoomFull ?
+-                    "房间已经满员" : "房间已经关闭"));
++                    "The room is full" : "The room is closed"));
+                 Assert.That(proxy.QueryCalls, Is.EqualTo(1));
+                 Assert.That(proxy.Options.FilterOptions.Any(filter =>
+                     filter.Field == FilterField.AvailableSlots ||
+                     filter.Field == FilterField.StringIndex2), Is.False,
+                     "重新核实必须能看见满员或已经改变状态的房间");
+                 Assert.That(adapter.HasActiveSession, Is.False);
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+                 Assert.That(online.RoomSession, Is.Null);
+             }
+             finally { MultiplayerService.Instance = previous; }
+         }
+ 
+         private sealed class JoinRacePlatform : IUAOnlinePlatform
+         {
+             private readonly UgsOnlinePlatformAdapter adapter;
+             private readonly UAOnlineRoomInfo listedRoom;
+             public JoinRacePlatform(UgsOnlinePlatformAdapter adapter, UAOnlineCompatibility compatibility)
+             {
+                 this.adapter = adapter;
+                 listedRoom = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
+-                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
++                    UAOnlineRoomStatus.WaitingForPlayer, "Automatic (QoS)", compatibility, DateTimeOffset.UtcNow);
+             }
+             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
+             public bool HasActiveSession => adapter.HasActiveSession;
+             public bool IsHost => adapter.IsHost;
+             public string ActiveSessionId => adapter.ActiveSessionId;
+             public Task InitializeAsync(string environment, string name, CancellationToken token) => Task.CompletedTask;
+             public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(UAOnlineCompatibility compatibility,
+                 CancellationToken token) => Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(new[] { listedRoom });
+             public Task<UAOnlineMembership> JoinRoomAsync(string id, string name,
+                 UAOnlineCompatibility compatibility, CancellationToken token) => adapter.JoinRoomAsync(id, name, compatibility, token);
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index b98d234a..edfb819d 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -57,29 +57,29 @@ namespace FYP.UA.EditorTests
+             Text title = scene.GetRootGameObjects().SelectMany(root =>
+                 root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+             try
+             {
+                 title.text = "Changed title";
+                 title.rectTransform.anchoredPosition = Vector2.zero;
+                 Assert.That(EditorSceneManager.SaveScene(scene, OnlineScenePath), Is.True);
+                 FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+                 Text rebuilt = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
+                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+-                Assert.That(rebuilt.text, Is.EqualTo("线上大厅"));
++                Assert.That(rebuilt.text, Is.EqualTo("Online lobby"));
+                 Assert.That(rebuilt.rectTransform.anchoredPosition, Is.EqualTo(new Vector2(0f, 420f)));
+             }
+             finally
+             {
+                 // Keep the authored scene intact even during the expected RED run.
+                 Text restored = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
+                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
+-                restored.text = "线上大厅";
++                restored.text = "Online lobby";
+                 restored.rectTransform.anchoredPosition = new Vector2(0f, 420f);
+                 EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), OnlineScenePath);
+                 FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+             }
+         }
+ 
+         [Test]
+         public void OnlineLobbyDeckCaptionShowsSelectedDeckAfterBind()
+         {
+             FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
+@@ -122,36 +122,97 @@ namespace FYP.UA.EditorTests
+             AssertSingle<EventSystem>(roots);
+             AssertSingle<UACardDatabase>(roots);
+             Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                 .Sum(item => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(item.gameObject)), Is.Zero);
+             InputField[] inputs = roots.SelectMany(root => root.GetComponentsInChildren<InputField>(true)).ToArray();
+             Assert.That(inputs.Select(input => input.name), Is.EquivalentTo(new[] { "Player name", "Room name" }));
+             foreach (string text in roots.SelectMany(root => root.GetComponentsInChildren<Text>(true))
+                 .Select(item => item.text).Concat(roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).Select(item => item.text)))
+                 Assert.That(text, Does.Not.Match("(?i)\\b(IP|port)\\b|127\\.0\\.0\\.1|7777"));
+             var ui = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single());
++            GameObject overlay = (GameObject)ui.FindProperty(
++                "creatingRoomOverlay")?.objectReferenceValue;
++            TMP_Text progress = (TMP_Text)ui.FindProperty(
++                "creatingProgressText")?.objectReferenceValue;
++            Assert.That(overlay, Is.Not.Null);
++            Assert.That(overlay.activeSelf, Is.False);
++            RectTransform overlayRect = overlay.GetComponent<RectTransform>();
++            Assert.That(overlayRect.anchorMin, Is.EqualTo(Vector2.zero));
++            Assert.That(overlayRect.anchorMax, Is.EqualTo(Vector2.one));
++            Assert.That(overlayRect.offsetMin, Is.EqualTo(Vector2.zero));
++            Assert.That(overlayRect.offsetMax, Is.EqualTo(Vector2.zero));
++            Assert.That(progress, Is.Not.Null);
++            Assert.That(progress.transform.IsChildOf(overlay.transform), Is.True);
++            Assert.That(overlay.transform.parent, Is.EqualTo(ui.targetObject is Component component
++                ? component.transform : null));
++            Assert.That(overlay.GetComponent<Image>().raycastTarget, Is.True);
++            Assert.That(overlay.transform.GetSiblingIndex(),
++                Is.EqualTo(overlay.transform.parent.childCount - 1));
++            Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
++            Assert.That(overlay.transform.Find("Modal/Title")
++                ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
++            Assert.That(overlay.transform.Find("Modal/Message")
++                ?.GetComponent<TMP_Text>()?.text,
++                Is.EqualTo("Setting up the online session and Relay connection.\n" +
++                    "Please wait. Do not close the game."));
+             foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                 .Where(field => field.IsDefined(typeof(SerializeField), false)))
+                 Assert.That(ui.FindProperty(field.Name).objectReferenceValue, Is.Not.Null, field.Name);
+             Transform list = ((Transform)ui.FindProperty("roomListRoot").objectReferenceValue);
+             GameObject template = (GameObject)ui.FindProperty("rowTemplate").objectReferenceValue;
+             Assert.That(template.activeSelf, Is.False);
+             Assert.That(template.transform.IsChildOf(list), Is.False);
+             Assert.That(list.childCount, Is.Zero);
+             Assert.That(template.GetComponent<Button>(), Is.Not.Null);
+             foreach (string column in new[] { "Room Name", "Host Name", "Players", "Status", "Region" })
+                 Assert.That(template.transform.Find(column)?.GetComponent<TMP_Text>(), Is.Not.Null, column);
+             var owner = new SerializedObject(roots.SelectMany(root => root.GetComponentsInChildren<UAOnlineBootstrapRuntimeOwner>(true)).Single());
+             foreach (string reference in new[] { "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI" })
+                 Assert.That(owner.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
+         }
+ 
++        [TestCase("anchorMin")]
++        [TestCase("anchorMax")]
++        [TestCase("offsetMin")]
++        [TestCase("offsetMax")]
++        public void CreatingOverlayVerifierRejectsIncompleteCanvasStretch(string fault)
++        {
++            FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
++            GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
++            UAOnlineLobbyUI ui = roots.SelectMany(root =>
++                root.GetComponentsInChildren<UAOnlineLobbyUI>(true)).Single();
++            var state = new SerializedObject(ui);
++            RectTransform overlay = ((GameObject)state.FindProperty(
++                "creatingRoomOverlay").objectReferenceValue).GetComponent<RectTransform>();
++            try
++            {
++                overlay.anchorMin = Vector2.zero;
++                overlay.anchorMax = Vector2.one;
++                overlay.offsetMin = Vector2.zero;
++                overlay.offsetMax = Vector2.zero;
++                switch (fault)
++                {
++                    case "anchorMin": overlay.anchorMin = new Vector2(0.1f, 0f); break;
++                    case "anchorMax": overlay.anchorMax = new Vector2(0.9f, 1f); break;
++                    case "offsetMin": overlay.offsetMin = Vector2.one; break;
++                    case "offsetMax": overlay.offsetMax = -Vector2.one; break;
++                }
++                InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
++                    FYP.UA.Editor.UANetworkBuildVerifier.ValidateOnlineLobbyRoots(roots));
++                Assert.That(error.Message, Does.Contain("stretch"));
++            }
++            finally
++            {
++                EditorSceneManager.OpenScene(OnlineScenePath, OpenSceneMode.Single);
++            }
++        }
++
+         [UnityTest]
+         public System.Collections.IEnumerator OnlineLobbyBuildSettingsRetainTheSceneAssetGuid()
+         {
+             MethodInfo build = typeof(FYP.UA.Editor.UANetworkSceneBuilder).GetMethod("BuildOnlineLobby");
+             Assert.That(build, Is.Not.Null);
+             build.Invoke(null, null);
+             yield return null; // Build Settings persist on the following Editor update.
+             var online = EditorBuildSettings.scenes.Single(item => item.path == OnlineScenePath);
+             string guid = AssetDatabase.AssetPathToGUID(OnlineScenePath);
+             Assert.That(online.guid.ToString(), Is.EqualTo(guid));
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 3a5528e2..498566c9 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -592,35 +592,53 @@ namespace FYP.UA.Editor
+             UAOnlineLobbyUI ui = FindSingle<UAOnlineLobbyUI>(roots);
+             NetworkManager manager = FindSingle<NetworkManager>(roots);
+             UnityTransport transport = FindSingle<UnityTransport>(roots);
+             var references = new Dictionary<string, bool>();
+             AddSerializedReferences(references, owner, "networkManager", "restrictionSnapshot", "cardDatabase", "lobbyUI");
+             string[] uiFields =
+             {
+                 "browsingPanel", "inRoomPanel", "playerNameInput", "roomNameInput",
+                 "deckDropdown", "createButton", "refreshButton", "backButton", "readyButton", "leaveButton",
+                 "roomListRoot", "rowTemplate", "emptyListText", "statusText", "roomNameText",
+-                "regionText", "playerNamesText", "readyStatusText"
++                "regionText", "playerNamesText", "readyStatusText",
++                "creatingRoomOverlay", "creatingProgressText"
+             };
+             AddSerializedReferences(references, ui, uiFields);
+             references["NetworkManager.NetworkTransport"] = manager.NetworkConfig?.NetworkTransport == transport;
+             references["owner.networkManager"] = ReadObjectReference(owner, "networkManager") == manager;
+             references["owner.cardDatabase"] = ReadObjectReference(owner, "cardDatabase") == FindSingle<UACardDatabase>(roots);
+             references["owner.lobbyUI"] = ReadObjectReference(owner, "lobbyUI") == ui;
+             ValidateSerializedReferences(references, "Online lobby");
+             foreach (string field in uiFields)
+             {
+                 UnityEngine.Object value = ReadObjectReference(ui, field);
+                 GameObject target = value is Component component ? component.gameObject : value as GameObject;
+                 if (target == null || target.scene != ui.gameObject.scene)
+                     throw new InvalidOperationException("Online lobby reference must belong to its scene: " + field);
+             }
++            GameObject creatingOverlay =
++                (GameObject)ReadObjectReference(ui, "creatingRoomOverlay");
++            if (creatingOverlay.activeSelf ||
++                creatingOverlay.transform.parent != ui.transform ||
++                creatingOverlay.transform.GetSiblingIndex() !=
++                    ui.transform.childCount - 1 ||
++                creatingOverlay.GetComponent<Image>()?.raycastTarget != true ||
++                creatingOverlay.GetComponentsInChildren<Button>(true).Length != 0)
++                throw new InvalidOperationException(
++                    "Creating-room overlay must be inactive, topmost, raycast-blocking and non-cancelable.");
++            RectTransform creatingOverlayRect = (RectTransform)creatingOverlay.transform;
++            if (creatingOverlayRect.anchorMin != Vector2.zero ||
++                creatingOverlayRect.anchorMax != Vector2.one ||
++                creatingOverlayRect.offsetMin != Vector2.zero ||
++                creatingOverlayRect.offsetMax != Vector2.zero)
++                throw new InvalidOperationException(
++                    "Creating-room overlay must stretch to fill its Canvas with zero offsets.");
+             GameObject template = (GameObject)ReadObjectReference(ui, "rowTemplate");
+             Transform list = (Transform)ReadObjectReference(ui, "roomListRoot");
+             if (template.activeSelf || template.transform.IsChildOf(list) || list.childCount != 0 ||
+                 template.GetComponent<Button>() == null)
+                 throw new InvalidOperationException("Online room template must be an independent inactive Button outside the empty room list.");
+             foreach (string column in new[] { "Room Name", "Host Name", "Players", "Status", "Region" })
+                 if (template.transform.Find(column)?.GetComponent<TMP_Text>() == null)
+                     throw new InvalidOperationException("Online room template column is missing: " + column);
+             InputField[] inputs = roots.SelectMany(root => root.GetComponentsInChildren<InputField>(true)).ToArray();
+             if (inputs.Length != 2 || Count<TMP_InputField>(roots) != 0 ||
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index 5eb2bbef..2ec459e6 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -47,58 +47,58 @@ namespace FYP.UA.Editor
+             NetworkManager manager = GetOrAdd<NetworkManager>(runtime);
+             manager.NetworkConfig ??= new NetworkConfig();
+             manager.NetworkConfig.NetworkTransport = transport;
+             UAOnlineBootstrapRuntimeOwner owner = GetOrAdd<UAOnlineBootstrapRuntimeOwner>(runtime);
+             UACardDatabase database = GetOrAdd<UACardDatabase>(FindOrCreateRoot("UA Card Database"));
+             Canvas canvas = CreateCanvas();
+             Image background = CreatePanel(canvas.transform, "Background", Background,
+                 Vector2.zero, new Vector2(1920f, 1080f));
+             Image lobby = CreatePanel(background.transform, "Lobby panel", Panel,
+                 Vector2.zero, new Vector2(1480f, 960f));
+-            Text title = CreateText(lobby.transform, "Title", "线上大厅", font, 42,
++            Text title = CreateText(lobby.transform, "Title", "Online lobby", font, 42,
+                 new Vector2(0f, 420f), new Vector2(1300f, 60f));
+             title.alignment = TextAnchor.MiddleCenter;
+             Image browse = CreatePanel(lobby.transform, "Browsing panel", Panel,
+                 new Vector2(0f, 40f), new Vector2(1400f, 680f));
+             browse.gameObject.SetActive(true);
+             Image waiting = CreatePanel(lobby.transform, "Waiting panel", Panel,
+                 new Vector2(0f, 40f), new Vector2(1400f, 680f));
+             var references = new Dictionary<string, UnityEngine.Object>
+             {
+                 ["browsingPanel"] = browse.gameObject,
+                 ["inRoomPanel"] = waiting.gameObject
+             };
+-            CreateFieldLabel(browse.transform, "Player name label", "玩家名称", font,
++            CreateFieldLabel(browse.transform, "Player name label", "Player name", font,
+                 new Vector2(-460f, 270f), new Vector2(380f, 32f));
+             references["playerNameInput"] = CreateInput(browse.transform, "Player name", "",
+-                "玩家名称", font, new Vector2(-460f, 220f), new Vector2(380f, 54f));
+-            CreateFieldLabel(browse.transform, "Deck label", "牌组", font,
++                "Player name", font, new Vector2(-460f, 220f), new Vector2(380f, 54f));
++            CreateFieldLabel(browse.transform, "Deck label", "Deck", font,
+                 new Vector2(-460f, 140f), new Vector2(380f, 32f));
+             TMP_Dropdown deck = CreateDropdown(browse.transform, tmpFont,
+                 new Vector2(-460f, 90f), new Vector2(380f, 54f));
+             foreach (TMP_Text text in deck.GetComponentsInChildren<TMP_Text>(true))
+-                text.text = "选择牌组";
++                text.text = "Select a deck";
+             deck.RefreshShownValue();
+             references["deckDropdown"] = deck;
+-            CreateFieldLabel(browse.transform, "Room name label", "房间名称", font,
++            CreateFieldLabel(browse.transform, "Room name label", "Room name", font,
+                 new Vector2(-460f, 10f), new Vector2(380f, 32f));
+             references["roomNameInput"] = CreateInput(browse.transform, "Room name", "",
+-                "我的房间", font, new Vector2(-460f, -40f), new Vector2(380f, 54f));
+-            references["createButton"] = CreateButton(browse.transform, "Create room", "建立房间",
++                "My room", font, new Vector2(-460f, -40f), new Vector2(380f, 54f));
++            references["createButton"] = CreateButton(browse.transform, "Create room", "Create room",
+                 font, new Vector2(-460f, -140f), Accent, new Vector2(380f, 58f));
+-            CreateFieldLabel(browse.transform, "Rooms title", "公开房间", font,
++            CreateFieldLabel(browse.transform, "Rooms title", "Public rooms", font,
+                 new Vector2(100f, 270f), new Vector2(500f, 40f));
+             Image refreshImage = CreatePanel(browse.transform, "Refresh", Control,
+                 new Vector2(540f, 270f), new Vector2(200f, 58f));
+             Button refresh = GetOrAdd<Button>(refreshImage.gameObject);
+             // The runtime UI updates this label through TMP_Text.
+-            TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "刷新", tmpFont,
++            TMP_Text refreshLabel = CreateTmpText(refresh.transform, "Label", "Refresh", tmpFont,
+                 20f, Vector2.zero, new Vector2(200f, 58f));
+             refreshLabel.alignment = TextAlignmentOptions.Center;
+             refreshLabel.raycastTarget = false;
+             references["refreshButton"] = refresh;
+ 
+             Image viewport = CreatePanel(browse.transform, "Room list viewport", Control,
+                 new Vector2(240f, -60f), new Vector2(850f, 410f));
+             GetOrAdd<Mask>(viewport.gameObject).showMaskGraphic = true;
+             ScrollRect scroll = GetOrAdd<ScrollRect>(viewport.gameObject);
+             scroll.viewport = viewport.rectTransform;
+@@ -110,69 +110,95 @@ namespace FYP.UA.Editor
+             list.pivot = new Vector2(0.5f, 1f);
+             list.sizeDelta = Vector2.zero;
+             list.anchoredPosition = Vector2.zero;
+             VerticalLayoutGroup layout = GetOrAdd<VerticalLayoutGroup>(list.gameObject);
+             layout.spacing = 8f;
+             layout.childControlWidth = layout.childControlHeight = true;
+             layout.childForceExpandHeight = false;
+             GetOrAdd<ContentSizeFitter>(list.gameObject).verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+             scroll.content = list;
+             references["roomListRoot"] = list;
+-            references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "暂无房间",
++            references["emptyListText"] = CreateTmpText(viewport.transform, "Empty list", "No rooms available",
+                 tmpFont, 24f, Vector2.zero, new Vector2(600f, 50f));
+ 
+             Image row = CreatePanel(lobby.transform, "Room row template", Control,
+                 Vector2.zero, new Vector2(850f, 64f));
+             GetOrAdd<Button>(row.gameObject);
+             GetOrAdd<LayoutElement>(row.gameObject).preferredHeight = 64f;
+             string[] columns = { "Room Name", "Host Name", "Players", "Status", "Region" };
+-            string[] captions = { "房间名称", "房主", "人数", "状态", "区域" };
++            string[] captions = { "Room name", "Host", "Players", "Status", "Region" };
+             float[] positions = { -300f, -110f, 35f, 185f, 340f };
+             float[] widths = { 220f, 150f, 80f, 190f, 110f };
+             for (int index = 0; index < columns.Length; index++)
+             {
+                 TMP_Text cell = CreateTmpText(row.transform, columns[index], captions[index],
+                     tmpFont, 18f, new Vector2(positions[index], 0f), new Vector2(widths[index], 60f));
+                 cell.alignment = TextAlignmentOptions.Center;
+                 cell.richText = false;
+                 cell.raycastTarget = false;
+                 TMP_Text heading = CreateTmpText(browse.transform, columns[index] + " heading",
+                     captions[index], tmpFont, 18f, new Vector2(240f + positions[index], 185f),
+                     new Vector2(widths[index], 40f));
+                 heading.alignment = TextAlignmentOptions.Center;
+                 heading.color = SecondaryText;
+             }
+             row.gameObject.SetActive(false);
+             references["rowTemplate"] = row.gameObject;
+ 
+-            references["roomNameText"] = CreateTmpText(waiting.transform, "Room name", "等待房间",
++            references["roomNameText"] = CreateTmpText(waiting.transform, "Room name", "Waiting room",
+                 tmpFont, 36f, new Vector2(0f, 260f), new Vector2(1100f, 70f));
+-            CreateFieldLabel(waiting.transform, "Region label", "区域", font,
++            CreateFieldLabel(waiting.transform, "Region label", "Region", font,
+                 new Vector2(0f, 180f), new Vector2(1000f, 32f));
+-            references["regionText"] = CreateTmpText(waiting.transform, "Region", "自动分配",
++            references["regionText"] = CreateTmpText(waiting.transform, "Region", "Automatic",
+                 tmpFont, 22f, new Vector2(0f, 130f), new Vector2(1000f, 50f));
+-            CreateFieldLabel(waiting.transform, "Players label", "房间玩家", font,
++            CreateFieldLabel(waiting.transform, "Players label", "Room players", font,
+                 new Vector2(0f, 60f), new Vector2(1000f, 32f));
+-            references["playerNamesText"] = CreateTmpText(waiting.transform, "Player names", "等待玩家",
++            references["playerNamesText"] = CreateTmpText(waiting.transform, "Player names", "Waiting for player",
+                 tmpFont, 24f, new Vector2(0f, -20f), new Vector2(1000f, 110f));
+-            references["readyStatusText"] = CreateTmpText(waiting.transform, "Ready status", "等待准备",
++            references["readyStatusText"] = CreateTmpText(waiting.transform, "Ready status", "Waiting for ready",
+                 tmpFont, 22f, new Vector2(0f, -140f), new Vector2(1000f, 70f));
+-            Button ready = CreateButton(waiting.transform, "Ready", "准备", font,
++            Button ready = CreateButton(waiting.transform, "Ready", "Ready", font,
+                 new Vector2(-220f, -250f), Accent, new Vector2(400f, 58f));
+             ready.interactable = false;
+             references["readyButton"] = ready;
+-            references["leaveButton"] = CreateButton(waiting.transform, "Leave room", "离开房间",
++            references["leaveButton"] = CreateButton(waiting.transform, "Leave room", "Leave room",
+                 font, new Vector2(220f, -250f), Control, new Vector2(400f, 58f));
+-            references["statusText"] = CreateTmpText(lobby.transform, "Status", "正在连接线上服务",
++            references["statusText"] = CreateTmpText(lobby.transform, "Status", "Connecting to online services",
+                 tmpFont, 20f, new Vector2(0f, -355f), new Vector2(1300f, 60f));
+-            references["backButton"] = CreateButton(lobby.transform, "Back", "返回", font,
++            references["backButton"] = CreateButton(lobby.transform, "Back", "Back", font,
+                 new Vector2(0f, -420f), Control, new Vector2(400f, 58f));
++            Image creatingOverlay = CreatePanel(canvas.transform,
++                "Creating room overlay", new Color(0.02f, 0.04f, 0.08f, 0.78f),
++                Vector2.zero, Vector2.zero);
++            StretchToParent(creatingOverlay.rectTransform);
++            creatingOverlay.raycastTarget = true;
++            Image modal = CreatePanel(creatingOverlay.transform, "Modal",
++                Hex("#F8FAFC"), Vector2.zero, new Vector2(640f, 330f));
++            TMP_Text progress = CreateTmpText(modal.transform, "Progress", "...",
++                tmpFont, 32f, new Vector2(0f, 82f), new Vector2(180f, 48f));
++            progress.alignment = TextAlignmentOptions.Center;
++            progress.color = Hex("#2563EB");
++            TMP_Text creatingTitle = CreateTmpText(modal.transform, "Title",
++                "Creating room", tmpFont, 30f, new Vector2(0f, 25f),
++                new Vector2(540f, 54f));
++            creatingTitle.alignment = TextAlignmentOptions.Center;
++            creatingTitle.color = Hex("#0F172A");
++            TMP_Text creatingMessage = CreateTmpText(modal.transform, "Message",
++                "Setting up the online session and Relay connection.\n" +
++                "Please wait. Do not close the game.", tmpFont, 19f,
++                new Vector2(0f, -65f), new Vector2(550f, 95f));
++            creatingMessage.alignment = TextAlignmentOptions.Center;
++            creatingMessage.color = Hex("#475569");
++            references["creatingRoomOverlay"] = creatingOverlay.gameObject;
++            references["creatingProgressText"] = progress;
++            creatingOverlay.gameObject.SetActive(false);
++            creatingOverlay.transform.SetAsLastSibling();
+             waiting.gameObject.SetActive(false);
+             UAOnlineLobbyUI ui = GetOrAdd<UAOnlineLobbyUI>(canvas.gameObject);
+             foreach (var reference in references)
+                 SetSerializedReference(ui, reference.Key, reference.Value);
+             SetSerializedReference(owner, "networkManager", manager);
+             SetSerializedReference(owner, "restrictionSnapshot", restrictions);
+             SetSerializedReference(owner, "cardDatabase", database);
+             SetSerializedReference(owner, "lobbyUI", ui);
+             GameObject eventSystem = FindOrCreateRoot("EventSystem");
+             GetOrAdd<EventSystem>(eventSystem);
+diff --git a/Assets/Script/Network/Online/UAOnlineSession.cs b/Assets/Script/Network/Online/UAOnlineSession.cs
+index 0e0b121c..b12b2513 100644
+--- a/Assets/Script/Network/Online/UAOnlineSession.cs
++++ b/Assets/Script/Network/Online/UAOnlineSession.cs
+@@ -688,34 +688,34 @@ namespace FYP.UA.Networking
+                 return error;
+             UAOnlineErrorCode code = error is UAOnlineException online ?
+                 online.Code : fallback;
+             return Fail(code, error);
+         }
+ 
+         private static string Message(UAOnlineErrorCode code)
+         {
+             switch (code)
+             {
+-                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
+-                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
+-                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
+-                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
+-                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
++                case UAOnlineErrorCode.InitializationFailed: return "Unable to initialize online services";
++                case UAOnlineErrorCode.SignInFailed: return "Anonymous sign-in failed";
++                case UAOnlineErrorCode.QueryFailed: return "Unable to retrieve the room list";
++                case UAOnlineErrorCode.RoomClosed: return "The room is closed";
++                case UAOnlineErrorCode.RoomFull: return "The room is full";
+                 case UAOnlineErrorCode.IncompatibleVersion:
+-                    return "游戏或卡牌资料版本不相容";
+-                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
+-                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
+-                case UAOnlineErrorCode.Timeout: return "连接超时";
+-                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
++                    return "Game or card data versions are incompatible";
++                case UAOnlineErrorCode.RelayFailed: return "Unable to create the Relay connection";
++                case UAOnlineErrorCode.ConnectionFailed: return "Unable to connect to the host";
++                case UAOnlineErrorCode.Timeout: return "Connection timed out";
++                case UAOnlineErrorCode.HostLeft: return "The host disconnected. The match has ended.";
+                 case UAOnlineErrorCode.ServiceUnavailable:
+-                    return "线上服务暂时不可用";
+-                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
++                    return "Online services are temporarily unavailable";
++                case UAOnlineErrorCode.InvalidInput: return "The name or deck is invalid";
+                 default: throw new ArgumentOutOfRangeException(nameof(code));
+             }
+         }
+ 
+         private void ThrowIfDisposed()
+         {
+             if (disposed)
+                 throw new ObjectDisposedException(nameof(UAOnlineSession));
+         }
+ 
+diff --git a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+index 69daed9d..f02b7388 100644
+--- a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
++++ b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+@@ -7,21 +7,21 @@ using Unity.Services.Authentication;
+ using Unity.Services.Core;
+ using Unity.Services.Core.Environments;
+ using Unity.Services.Multiplayer;
+ using UnityEngine;
+ 
+ namespace FYP.UA.Networking
+ {
+     public sealed class UgsOnlinePlatformAdapter : IUAOnlinePlatform
+     {
+         private const string SessionType = "ua-online-v1";
+-        private const string Region = "自动（QoS）";
++        private const string Region = "Automatic (QoS)";
+         private const string WaitingStatus = "WaitingForPlayer";
+ 
+         private ISession activeSession;
+         private bool activeSessionSubscribed;
+         private UAOnlineCompatibility activeCompatibility;
+         private DateTimeOffset activeCreated;
+ 
+         public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+ 
+         public bool HasActiveSession => activeSession != null;
+@@ -218,21 +218,21 @@ namespace FYP.UA.Networking
+                     RoomInfo(session, compatibility, activeCreated),
+                     session.IsHost);
+             }
+             catch (Exception error) when (!(error is OperationCanceledException &&
+                 token.IsCancellationRequested))
+             {
+                 UAOnlineException translated = Translate("reconnect", error,
+                     UAOnlineErrorCode.ConnectionFailed);
+                 throw translated.Code == UAOnlineErrorCode.RoomClosed
+                     ? new UAOnlineException(UAOnlineErrorCode.HostLeft,
+-                        "房主已断线，对局已结束", translated)
++                        "The host disconnected. The match has ended.", translated)
+                     : translated;
+             }
+         }
+ 
+         public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+             bool isLocked, CancellationToken token)
+         {
+             token.ThrowIfCancellationRequested();
+             ISession session = activeSession;
+             if (session == null || !session.IsHost)
+@@ -461,29 +461,29 @@ namespace FYP.UA.Networking
+                         break;
+                 }
+             }
+             return new UAOnlineException(code, Message(code));
+         }
+ 
+         private static string Message(UAOnlineErrorCode code)
+         {
+             switch (code)
+             {
+-                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
+-                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
+-                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
+-                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
+-                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
++                case UAOnlineErrorCode.InitializationFailed: return "Unable to initialize online services";
++                case UAOnlineErrorCode.SignInFailed: return "Anonymous sign-in failed";
++                case UAOnlineErrorCode.QueryFailed: return "Unable to retrieve the room list";
++                case UAOnlineErrorCode.RoomClosed: return "The room is closed";
++                case UAOnlineErrorCode.RoomFull: return "The room is full";
+                 case UAOnlineErrorCode.IncompatibleVersion:
+-                    return "游戏或卡牌资料版本不相容";
+-                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
+-                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
+-                case UAOnlineErrorCode.Timeout: return "连接超时";
+-                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
++                    return "Game or card data versions are incompatible";
++                case UAOnlineErrorCode.RelayFailed: return "Unable to create the Relay connection";
++                case UAOnlineErrorCode.ConnectionFailed: return "Unable to connect to the host";
++                case UAOnlineErrorCode.Timeout: return "Connection timed out";
++                case UAOnlineErrorCode.HostLeft: return "The host disconnected. The match has ended.";
+                 case UAOnlineErrorCode.ServiceUnavailable:
+-                    return "线上服务暂时不可用";
+-                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
++                    return "Online services are temporarily unavailable";
++                case UAOnlineErrorCode.InvalidInput: return "The name or deck is invalid";
+                 default: throw new ArgumentOutOfRangeException(nameof(code));
+             }
+         }
+     }
+ }
+diff --git a/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs b/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
+index 1ac2da20..5ec11ebf 100644
+--- a/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
++++ b/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
+@@ -22,20 +22,22 @@ namespace FYP.UA.Presentation
+         [SerializeField] private Button readyButton;
+         [SerializeField] private Button leaveButton;
+         [SerializeField] private Transform roomListRoot;
+         [SerializeField] private GameObject rowTemplate;
+         [SerializeField] private TMP_Text emptyListText;
+         [SerializeField] private TMP_Text statusText;
+         [SerializeField] private TMP_Text roomNameText;
+         [SerializeField] private TMP_Text regionText;
+         [SerializeField] private TMP_Text playerNamesText;
+         [SerializeField] private TMP_Text readyStatusText;
++        [SerializeField] private GameObject creatingRoomOverlay;
++        [SerializeField] private TMP_Text creatingProgressText;
+ 
+         private UAOnlineSession session;
+         private IUANetworkBootstrapSession roomSession;
+         private Func<string, DeckSelectionResult> selectDeck;
+         private Func<EvaRedDeckDefinition> getSelectedDeck;
+         private Func<Task> returnToMenu;
+         private Func<Task> retryInitialization;
+         private UAOnlineSessionState state = UAOnlineSessionState.Browsing;
+         private readonly List<(Button button, bool joinable)> rows =
+             new List<(Button, bool)>();
+@@ -49,21 +51,21 @@ namespace FYP.UA.Presentation
+         public Transform RoomListRoot => roomListRoot;
+         public Button CreateButton => createButton;
+         public Button RefreshButton => refreshButton;
+         public TMP_Dropdown DeckDropdown => deckDropdown;
+         public TMP_Text StatusText => statusText;
+ 
+         private void Awake()
+         {
+             WireControls();
+             if (rowTemplate != null) rowTemplate.SetActive(false);
+-            SetRefreshLabel("刷新");
++            SetRefreshLabel("Refresh");
+             RenderState(state);
+         }
+ 
+         public void ConfigureActions(Func<EvaRedDeckDefinition> getSelectedDeck,
+             Func<Task> returnToMenu, Func<Task> retryInitialization = null)
+         {
+             this.getSelectedDeck = getSelectedDeck ??
+                 throw new ArgumentNullException(nameof(getSelectedDeck));
+             this.returnToMenu = returnToMenu ??
+                 throw new ArgumentNullException(nameof(returnToMenu));
+@@ -86,21 +88,21 @@ namespace FYP.UA.Presentation
+             session.PlayerNamesChanged += RenderPlayers;
+             WireControls();
+             lastRefreshTime = Time.unscaledTime;
+             if (playerNameInput != null)
+                 playerNameInput.SetTextWithoutNotify(session.DisplayName);
+             deckDropdown.ClearOptions();
+             deckDropdown.AddOptions(new List<string>(deckNames));
+             deckDropdown.SetValueWithoutNotify(0);
+             deckIsValid = false;
+             if (deckNames.Count > 0) OnDeckChanged(0);
+-            else SetText(statusText, "没有已储存的牌组");
++            else SetText(statusText, "No saved decks");
+             RenderRooms(session.Rooms);
+             RenderPlayers(session.PlayerNames);
+             RenderState(session.State);
+         }
+ 
+         public void RenderRooms(IReadOnlyList<UAOnlineRoomInfo> rooms)
+         {
+             rows.Clear();
+             for (int i = roomListRoot.childCount - 1; i >= 0; i--)
+             {
+@@ -125,76 +127,83 @@ namespace FYP.UA.Presentation
+                     Button join = row.GetComponent<Button>();
+                     bool joinable = room.Status == UAOnlineRoomStatus.WaitingForPlayer &&
+                         room.PlayerCount < room.MaxPlayers;
+                     join.onClick.RemoveAllListeners();
+                     join.onClick.AddListener(() => OnJoinClicked(room));
+                     rows.Add((join, joinable));
+                     row.SetActive(true);
+                 }
+             if (emptyListText != null)
+             {
+-                emptyListText.text = "没有可加入的房间";
++                emptyListText.text = "No joinable rooms";
+                 emptyListText.gameObject.SetActive(rows.Count == 0);
+             }
+             RefreshControls();
+         }
+ 
+         public void RenderState(UAOnlineSessionState state)
+         {
+             bool initialized = this.state == UAOnlineSessionState.Initializing &&
+                 state == UAOnlineSessionState.Browsing;
+             this.state = state;
++            if (creatingRoomOverlay != null)
++                creatingRoomOverlay.SetActive(state == UAOnlineSessionState.Creating);
+             if (state == UAOnlineSessionState.Initializing)
+-                SetText(statusText, "正在连接线上服务");
++                SetText(statusText, "Connecting to online services");
+             if (initialized && session != null)
+             {
+                 if (playerNameInput != null)
+                     playerNameInput.SetTextWithoutNotify(session.DisplayName);
+                 if (deckDropdown != null && deckDropdown.options.Count > 0)
+                     OnDeckChanged(deckDropdown.value);
+                 else
+-                    SetText(statusText, "没有已储存的牌组");
+-                SetRefreshLabel("刷新");
++                    SetText(statusText, "No saved decks");
++                SetRefreshLabel("Refresh");
+             }
+             bool inRoom = state == UAOnlineSessionState.InRoom ||
+                 state == UAOnlineSessionState.Reconnecting ||
+                 (state == UAOnlineSessionState.Leaving && roomSession != null);
+             if (browsingPanel != null) browsingPanel.SetActive(!inRoom);
+             if (inRoomPanel != null) inRoomPanel.SetActive(inRoom);
+             BindRoom(session?.RoomSession);
+             RefreshControls();
+         }
+ 
+         public void RenderError(UAOnlineErrorCode code, string message)
+         {
+             SetText(statusText, message);
+             if (code == UAOnlineErrorCode.QueryFailed ||
+                 state == UAOnlineSessionState.Uninitialized)
+-                SetRefreshLabel("重试");
++                SetRefreshLabel("Retry");
+         }
+ 
+         private void WireControls()
+         {
+             if (controlsWired || createButton == null || refreshButton == null ||
+                 backButton == null || readyButton == null || leaveButton == null ||
+                 deckDropdown == null) return;
+             createButton.onClick.AddListener(OnCreateClicked);
+             refreshButton.onClick.AddListener(OnRefreshClicked);
+             backButton.onClick.AddListener(OnBackClicked);
+             readyButton.onClick.AddListener(OnReadyClicked);
+             leaveButton.onClick.AddListener(OnLeaveClicked);
+             deckDropdown.onValueChanged.AddListener(OnDeckChanged);
+             controlsWired = true;
+         }
+ 
+         private void Update()
+         {
++            if (state == UAOnlineSessionState.Creating && creatingProgressText != null)
++            {
++                int dots = 1 + Mathf.FloorToInt(Time.unscaledTime * 2f) % 3;
++                creatingProgressText.text = new string('.', dots);
++            }
+             if (session == null || state != UAOnlineSessionState.Browsing ||
+                 pendingOperations > 0 || refreshInProgress ||
+                 (playerNameInput != null && playerNameInput.isFocused) ||
+                 (roomNameInput != null && roomNameInput.isFocused) ||
+                 Time.unscaledTime - lastRefreshTime < 5f) return;
+             OnRefreshClicked();
+         }
+ 
+         private void OnDeckChanged(int index)
+         {
+@@ -206,21 +215,21 @@ namespace FYP.UA.Presentation
+             RefreshControls();
+         }
+ 
+         private void OnCreateClicked()
+         {
+             if (!CanEnter()) return;
+             _ = RunAsync(() =>
+             {
+                 if (!TrySetPlayerName()) return Task.CompletedTask;
+                 SetText(roomNameText, roomNameInput.text.Trim());
+-                SetText(regionText, "自动（QoS）");
++                SetText(regionText, "Automatic (QoS)");
+                 return session.CreateRoomAsync(roomNameInput.text, getSelectedDeck?.Invoke());
+             });
+         }
+ 
+         private void OnJoinClicked(UAOnlineRoomInfo room)
+         {
+             if (!CanEnter() || room.Status != UAOnlineRoomStatus.WaitingForPlayer ||
+                 room.PlayerCount >= room.MaxPlayers) return;
+             _ = RunAsync(() =>
+             {
+@@ -230,21 +239,21 @@ namespace FYP.UA.Presentation
+                 return session.JoinRoomAsync(room.Id, getSelectedDeck?.Invoke());
+             });
+         }
+ 
+         private bool CanEnter() => session != null &&
+             state == UAOnlineSessionState.Browsing && pendingOperations == 0 && deckIsValid;
+ 
+         private bool TrySetPlayerName()
+         {
+             if (session.TrySetDisplayName(playerNameInput.text)) return true;
+-            RenderError(UAOnlineErrorCode.InvalidInput, "名称或牌组无效");
++            RenderError(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid");
+             return false;
+         }
+ 
+         private void OnRefreshClicked()
+         {
+             if (state == UAOnlineSessionState.Uninitialized &&
+                 retryInitialization != null && pendingOperations == 0)
+             {
+                 _ = RunAsync(retryInitialization);
+                 return;
+@@ -258,25 +267,25 @@ namespace FYP.UA.Presentation
+         {
+             refreshInProgress = true;
+             lastRefreshTime = Time.unscaledTime;
+             try
+             {
+                 await RunAsync(async () =>
+                 {
+                     try
+                     {
+                         await session.RefreshRoomsAsync();
+-                        if (this != null) SetRefreshLabel("刷新");
++                        if (this != null) SetRefreshLabel("Refresh");
+                     }
+                     catch
+                     {
+-                        if (this != null) SetRefreshLabel("重试");
++                        if (this != null) SetRefreshLabel("Retry");
+                         throw;
+                     }
+                 });
+             }
+             finally
+             {
+                 refreshInProgress = false;
+             }
+         }
+ 
+@@ -289,65 +298,72 @@ namespace FYP.UA.Presentation
+         }
+ 
+         private void OnLeaveClicked()
+         {
+             if (session == null || pendingOperations > 0) return;
+             _ = RunAsync(() => session.LeaveAsync());
+         }
+ 
+         private void OnBackClicked()
+         {
+-            if (returningToMenu || returnToMenu == null) return;
++            if (state == UAOnlineSessionState.Creating || returningToMenu ||
++                returnToMenu == null) return;
+             _ = ReturnAsync();
+         }
+ 
+         private async Task ReturnAsync()
+         {
+             returningToMenu = true;
+             try { await RunAsync(returnToMenu); }
+-            finally { returningToMenu = false; }
++            finally
++            {
++                returningToMenu = false;
++                if (this != null) RefreshControls();
++            }
+         }
+ 
+         private async Task RunAsync(Func<Task> action)
+         {
+             pendingOperations++;
+             SetText(statusText, string.Empty);
+             RefreshControls();
+             try { await action(); }
+             catch (UAOnlineException error)
+             {
+                 if (this != null) RenderError(error.Code, error.Message);
+             }
+             catch (Exception)
+             {
+                 if (this != null)
+-                    RenderError(UAOnlineErrorCode.ServiceUnavailable, "线上服务暂时不可用");
++                    RenderError(UAOnlineErrorCode.ServiceUnavailable, "Online services are temporarily unavailable");
+             }
+             finally
+             {
+                 pendingOperations--;
+                 if (this != null) RenderState(session?.State ?? state);
+             }
+         }
+ 
+         private void RefreshControls()
+         {
+             bool browsing = state == UAOnlineSessionState.Browsing && pendingOperations == 0;
+             if (createButton != null) createButton.interactable = browsing && deckIsValid;
+             if (refreshButton != null) refreshButton.interactable = browsing ||
+                 (state == UAOnlineSessionState.Uninitialized &&
+                     retryInitialization != null && pendingOperations == 0);
+             if (deckDropdown != null)
+                 deckDropdown.interactable = browsing && deckDropdown.options.Count > 0;
+             if (playerNameInput != null) playerNameInput.interactable = browsing;
+             if (roomNameInput != null) roomNameInput.interactable = browsing;
+-            if (backButton != null) backButton.interactable = true;
++            if (backButton != null)
++                backButton.interactable = state != UAOnlineSessionState.Creating &&
++                    !returningToMenu;
+             if (readyButton != null) readyButton.interactable =
+                 state == UAOnlineSessionState.InRoom && pendingOperations == 0 &&
+                 roomSession?.CanReady == true;
+             if (leaveButton != null) leaveButton.interactable = pendingOperations == 0 &&
+                 (state == UAOnlineSessionState.InRoom || state == UAOnlineSessionState.Leaving);
+             foreach (var row in rows)
+                 row.button.interactable = browsing && deckIsValid && row.joinable;
+         }
+ 
+         private void BindRoom(IUANetworkBootstrapSession room)
+@@ -385,54 +401,54 @@ namespace FYP.UA.Presentation
+         private static void SetText(TMP_Text target, string value)
+         {
+             if (target == null) return;
+             target.richText = false;
+             target.text = value ?? string.Empty;
+         }
+         private static void SetColumn(GameObject row, string column, string value) =>
+             SetText(row.transform.Find(column).GetComponent<TMP_Text>(), value);
+         private static string RoomStatus(UAOnlineRoomStatus value) => value switch
+         {
+-            UAOnlineRoomStatus.Creating => "建立中",
+-            UAOnlineRoomStatus.WaitingForPlayer => "等待玩家",
+-            UAOnlineRoomStatus.ValidatingDecks => "验证牌组",
+-            UAOnlineRoomStatus.WaitingForReady => "等待 Ready",
+-            UAOnlineRoomStatus.InMatch => "对局中",
+-            _ => "关闭中"
++            UAOnlineRoomStatus.Creating => "Creating",
++            UAOnlineRoomStatus.WaitingForPlayer => "Waiting for player",
++            UAOnlineRoomStatus.ValidatingDecks => "Validating decks",
++            UAOnlineRoomStatus.WaitingForReady => "Waiting for ready",
++            UAOnlineRoomStatus.InMatch => "In match",
++            _ => "Closing"
+         };
+ 
+         private static string SharedRoomStatus(string value) => value switch
+         {
+-            "Not connected" => "尚未连接",
+-            "Host connected" or "Host connected — waiting for opponent" => "等待对手加入",
+-            "Connecting to host" => "正在连接房主",
+-            "Opponent connected — validating deck" => "正在验证对手牌组",
+-            "Connected — waiting for host to validate deck" => "等待房主验证牌组",
+-            "Host ready — waiting for opponent" => "已准备，等待对手",
+-            "Ready — waiting for host" => "已准备，等待房主",
+-            "Opponent deck accepted" => "对手牌组验证通过",
+-            "Deck accepted — ready available" => "牌组验证通过，可以准备",
+-            "Client ready" => "对手已准备",
+-            "Both players ready — starting match" => "双方已准备，正在开始对局",
+-            "Host authorized match — waiting for scene synchronization" => "等待战斗场景同步",
+-            "Host scene failed to start — both players remain in room" => "战斗场景加载失败，请重新准备",
+-            "Client disconnected" => "对手已断线",
+-            "Host disconnected" => "房主已断线",
+-            "Client disconnected — waiting for reconnect" => "对手已断线，等待重连",
+-            "Connection interrupted — reconnecting" => "连接中断，正在重连",
+-            "Restoring match" => "正在恢复对局",
+-            "Reconnected" => "已重新连接",
+-            "Host disconnected — match ended" => "房主已断线，对局已结束",
+-            "Reconnect timed out — match ended safely" => "重连超时，对局已结束",
+-            "Host ended the match" => "房主已结束对局",
+-            "验证牌组" or "等待 Ready" or "等待玩家" => value,
+-            _ => "房间状态更新中"
++            "Not connected" => "Not connected",
++            "Host connected" or "Host connected — waiting for opponent" => "Waiting for opponent",
++            "Connecting to host" => "Connecting to host",
++            "Opponent connected — validating deck" => "Validating opponent deck",
++            "Connected — waiting for host to validate deck" => "Waiting for host deck validation",
++            "Host ready — waiting for opponent" => "Ready — waiting for opponent",
++            "Ready — waiting for host" => "Ready — waiting for host",
++            "Opponent deck accepted" => "Opponent deck accepted",
++            "Deck accepted — ready available" => "Deck accepted — ready is available",
++            "Client ready" => "Opponent is ready",
++            "Both players ready — starting match" => "Both players are ready — starting match",
++            "Host authorized match — waiting for scene synchronization" => "Waiting for battle scene synchronization",
++            "Host scene failed to start — both players remain in room" => "Battle scene failed to load. Please ready up again.",
++            "Client disconnected" => "Opponent disconnected",
++            "Host disconnected" => "Host disconnected",
++            "Client disconnected — waiting for reconnect" => "Opponent disconnected — waiting for reconnection",
++            "Connection interrupted — reconnecting" => "Connection interrupted — reconnecting",
++            "Restoring match" => "Restoring match",
++            "Reconnected" => "Reconnected",
++            "Host disconnected — match ended" => "Host disconnected — match ended",
++            "Reconnect timed out — match ended safely" => "Reconnection timed out — match ended safely",
++            "Host ended the match" => "Host ended the match",
++            "Validating decks" or "Waiting for ready" or "Waiting for player" => value,
++            _ => "Updating room status"
+         };
+ 
+         private void Unsubscribe()
+         {
+             BindRoom(null);
+             if (session == null) return;
+             session.StateChanged -= RenderState;
+             session.RoomsChanged -= RenderRooms;
+             session.ErrorRaised -= RenderError;
+             session.PlayerNamesChanged -= RenderPlayers;
+diff --git a/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs
+index 9db0d410..dcf381ad 100644
+--- a/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs
++++ b/Assets/Script/UAOnlineBootstrapRuntimeOwner.cs
+@@ -89,36 +89,36 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
+                     ?.ContentVersion ?? BuiltinContentVersion;
+                 var compatibility = new UAOnlineCompatibility(
+                     Application.version, UANetworkRoomSession.RoomProtocolVersion,
+                     RestrictionVersion, contentVersion);
+                 onlineSession = new UAOnlineSession(
+                     new UgsOnlinePlatformAdapter(), compatibility, CreateRoomSession,
+                     () => connectionService != null && connectionService.AttachClient());
+                 onlineSession.ErrorRaised += HandleOnlineError;
+                 SceneManager.sceneLoaded += HandleSceneLoaded;
+             }
+-            generatedDisplayName ??= "玩家-" +
++            generatedDisplayName ??= "Player-" +
+                 UnityEngine.Random.Range(1000, 10000);
+             if (lobbyUI != null)
+                 lobbyUI.Bind(Session, AvailableDeckNames, SelectDeck);
+             await onlineSession.InitializeAsync(generatedDisplayName);
+         }
+         catch (Exception error)
+         {
+             LogSafeFailure("UA online bootstrap failed", error, LogType.Error);
+             if (this != null && lobbyUI != null)
+             {
+                 lobbyUI.RenderState(UAOnlineSessionState.Uninitialized);
+                 lobbyUI.RenderError(UAOnlineErrorCode.InitializationFailed,
+-                    "无法初始化线上服务");
++                    "Unable to initialize online services");
+             }
+-            StatusChanged?.Invoke("无法初始化线上服务");
++            StatusChanged?.Invoke("Unable to initialize online services");
+         }
+     }
+ 
+     public static Task RetryPendingCleanupAsync()
+     {
+         if (pendingCleanupSession == null)
+             return Task.CompletedTask;
+         if (pendingCleanupTask != null && !pendingCleanupTask.IsCompleted)
+             return pendingCleanupTask;
+         pendingCleanupTask = CompletePendingCleanupAsync(
+@@ -134,52 +134,52 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
+         if (ReferenceEquals(pendingCleanupSession, session))
+             pendingCleanupSession = null;
+     }
+ 
+     public bool TrySetDisplayName(string name) =>
+         onlineSession != null && onlineSession.TrySetDisplayName(name);
+ 
+     public DeckSelectionResult SelectDeck(string deckName)
+     {
+         if (onlineSession?.State != UAOnlineSessionState.Browsing)
+-            return DeckSelectionResult.Invalid("请先返回房间列表");
++            return DeckSelectionResult.Invalid("Return to the room list first");
+         if (!UADeckFileStore.TryRead(deckName, out DeckSaveData data,
+             out _))
+-            return DeckSelectionResult.Invalid("无法读取牌组");
++            return DeckSelectionResult.Invalid("Unable to read the deck");
+         try
+         {
+             if (!EvaRedDeckLoader.TryLoad(data.CardIds, cardDatabase,
+                     restrictions, out EvaRedDeckDefinition deck,
+                     out DeckValidationResult validation))
+                 return DeckSelectionResult.Invalid(
+                     ValidationStatus(validation));
+             selectedDeck = deck;
+             return DeckSelectionResult.Valid(
+-                $"牌组有效 — {deck.CardIds.Count} 张卡", deckName);
++                $"Deck valid — {deck.CardIds.Count} cards", deckName);
+         }
+         catch (Exception error)
+         {
+             LogSafeFailure("Saved deck validation failed", error,
+                 LogType.Warning);
+-            return DeckSelectionResult.Invalid("无法验证牌组");
++            return DeckSelectionResult.Invalid("Unable to validate the deck");
+         }
+     }
+ 
+     public Task ReturnToMainMenuAsync() => ReturnToSceneAsync("UA Main Menu");
+ 
+     private async Task ReturnToOnlineLobbyAsync()
+     {
+         try { await ReturnToSceneAsync("UA Online Lobby"); }
+         catch (Exception error)
+         {
+             LogSafeFailure("UA online battle cleanup failed", error, LogType.Warning);
+-            StatusChanged?.Invoke("离开房间超时或失败，正在重试");
++            StatusChanged?.Invoke("Leaving the room timed out or failed. Retrying.");
+         }
+     }
+ 
+     private async Task ReturnToSceneAsync(string sceneName)
+     {
+         if (returningToMenu)
+             return;
+         returningToMenu = true;
+         try
+         {
+@@ -225,24 +225,24 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
+     private EvaRedDeckDefinition ValidateRemoteDeck(
+         IReadOnlyList<string> cardIds) =>
+         EvaRedDeckLoader.TryLoad(cardIds, cardDatabase, restrictions,
+             out EvaRedDeckDefinition deck, out _) ? deck : null;
+ 
+     private static string ValidationStatus(DeckValidationResult validation)
+     {
+         if (validation?.RestrictionViolations.Count > 0)
+         {
+             var violation = validation.RestrictionViolations[0];
+-            return $"牌组无效 — {violation.CardNumber} 最多可放 " +
+-                $"{violation.MaxCopies} 张";
++            return $"Deck invalid — {violation.CardNumber} allows at most " +
++                $"{violation.MaxCopies} copies";
+         }
+-        return "牌组不符合规则";
++        return "The deck does not meet the rules";
+     }
+ 
+     private void HandleOnlineError(UAOnlineErrorCode _, string message) =>
+         StatusChanged?.Invoke(message);
+ 
+     private void Update()
+     {
+         var room = onlineSession?.RoomSession as UANetworkRoomSession;
+         room?.Tick();
+         if (battleSceneActive && !returningToMenu && onlineSession != null &&
+@@ -264,21 +264,21 @@ public sealed class UAOnlineBootstrapRuntimeOwner : MonoBehaviour
+         UABattlePresenter presenter = UnityEngine.Object
+             .FindFirstObjectByType<UABattlePresenter>();
+         UAInputCommandAdapter adapter = UnityEngine.Object
+             .FindFirstObjectByType<UAInputCommandAdapter>();
+         UAEffectSessionPresenter effect = UnityEngine.Object
+             .FindFirstObjectByType<UAEffectSessionPresenter>();
+         UAInMemoryMatchHost inMemory = UnityEngine.Object
+             .FindFirstObjectByType<UAInMemoryMatchHost>();
+         if (presenter == null || adapter == null || effect == null)
+         {
+-            StatusChanged?.Invoke("战斗场景网络组件不完整，对局已结束");
++            StatusChanged?.Invoke("Battle scene networking is incomplete. The match has ended.");
+             return;
+         }
+         battleBinding = new UANetworkBattleBinding(room.Coordinator,
+             room.LocalPlayer.Value, presenter, adapter, effect, inMemory,
+             message => StatusChanged?.Invoke(message));
+         room.Coordinator.PublishCurrentSnapshots();
+     }
+ 
+     private async void OnDestroy()
+     {
+diff --git a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+index b13c20a5..5bf8e8d2 100644
+--- a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
++++ b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+@@ -14,78 +14,67 @@ using UnityEngine.UI;
+ namespace FYP.UA.Tests.EditMode
+ {
+     public sealed class UAEnglishUiAuditTests
+     {
+         private const string BattleEffectBodyPath =
+             "Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText";
+         private const string DeckEffectBodyPath =
+             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
+ 
+         [Test]
+-        public void AllRuntimeSceneUiCopyIsEnglishExceptBigImageEffectBodyAndOnlineLobby()
++        public void AllRuntimeSceneUiCopyIsEnglishExceptCardEffectBodies()
+         {
+             foreach (string path in CardContentBuildSceneOrder.Paths)
+             {
+                 Scene scene = EditorSceneManager.OpenScene(path,
+                     OpenSceneMode.Single);
+-                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+-                    continue;
+                 foreach (UiString uiString in UiStrings(scene))
+                     Assert.That(uiString.Value, Does.Not.Match(
+                         "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
+                         path + ": " + uiString.Path + ": " + uiString.Value);
+             }
+         }
+ 
+         [Test]
+         public void EveryActualSceneOwnedUiStringUsesSentenceCase()
+         {
+             var violations = new List<string>();
+             foreach (string path in CardContentBuildSceneOrder.Paths)
+             {
+-                if (path == "Assets/Scenes/UA/UA Online Lobby.unity")
+-                    continue;
+                 Scene scene = EditorSceneManager.OpenScene(path,
+                     OpenSceneMode.Single);
+                 foreach (UiString uiString in UiStrings(scene))
+                     if (!SceneCopyIsSentenceCase(uiString.Value))
+                         violations.Add(path + ": " + uiString.Path + ": " +
+                             uiString.Value);
+             }
+             Assert.That(violations, Is.Empty, string.Join("\n", violations));
+         }
+ 
+         [Test]
+-        public void OnlineLobbyPrimaryFontHasChineseFallback()
+-        {
+-            TMP_FontAsset primary = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
+-            TMP_FontAsset fallback = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
+-            Assert.That(primary.fallbackFontAssetTable, Does.Contain(fallback));
+-            Assert.That(fallback.atlasPopulationMode, Is.EqualTo(AtlasPopulationMode.Dynamic));
+-            Assert.That(fallback.sourceFontFile, Is.Not.Null);
+-            foreach (char character in "刷新房间人数状态区域准备离开".Distinct())
+-                Assert.That(fallback.sourceFontFile.HasCharacter(character), Is.True, "Missing glyph: " + character);
+-        }
+-
+-        [Test]
+-        public void OnlineLobbyHasChineseCopyAndOnlyThatSceneIsExempt()
++        public void OnlineLobbyUsesRequiredEnglishCopy()
+         {
+             const string onlinePath = "Assets/Scenes/UA/UA Online Lobby.unity";
+-            Assert.That(CardContentBuildSceneOrder.Paths, Does.Contain(onlinePath));
+             Scene scene = EditorSceneManager.OpenScene(onlinePath, OpenSceneMode.Single);
+             string[] copy = UiStrings(scene).Select(item => item.Value).ToArray();
+-            foreach (string label in new[] { "线上大厅", "玩家名称", "房间名称", "建立房间", "刷新", "返回", "准备", "离开房间", "暂无房间" })
+-                Assert.That(copy, Does.Contain(label));
+-            foreach (string value in copy.Where(value => !string.IsNullOrWhiteSpace(value)))
+-                Assert.That(value, Does.Match("[\\p{IsCJKUnifiedIdeographs}]|^0/2$"));
++            foreach (string label in new[]
++            {
++                "Online lobby", "Player name", "Room name", "Create room",
++                "Public rooms", "Refresh", "Back", "Ready", "Leave room",
++                "No rooms available", "Creating room"
++            })
++                Assert.That(copy, Does.Contain(label), label);
++            foreach (string value in copy.Where(value =>
++                         !string.IsNullOrWhiteSpace(value)))
++                Assert.That(value, Does.Not.Match(
++                    "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
++                    value);
+         }
+ 
+         [Test]
+         public void ProductionSelectionCopyNeverUsesConfirmSelection()
+         {
+             string projectRoot = Directory.GetParent(Application.dataPath)
+                 .FullName;
+             foreach (string path in new[]
+             {
+                 "Assets/Script/Battle/UA/UAActionExecutor.cs",
+@@ -200,20 +189,21 @@ namespace FYP.UA.Tests.EditMode
+             Assert.That(HasOrdinarySecondCapital(label),
+                 Is.EqualTo(hasOrdinarySecondCapital), label);
+         }
+ 
+         [TestCase("Union Arena")]
+         [TestCase("IP draw")]
+         [TestCase("LAN TCG simulator")]
+         [TestCase("Opponent AP")]
+         [TestCase("Opponent BP")]
+         [TestCase("UA room code")]
++        [TestCase("Setting up the online session and Relay connection.")]
+         public void SentenceCaseAuditPreservesProperNounsAndAcronyms(string label)
+         {
+             Assert.That(SceneCopyIsSentenceCase(label), Is.True, label);
+         }
+ 
+         private static IEnumerable<UiString> UiStrings(Scene scene)
+         {
+             foreach (Transform transform in scene.GetRootGameObjects()
+                          .SelectMany(root => root.GetComponentsInChildren<
+                              Transform>(true)))
+@@ -270,21 +260,22 @@ namespace FYP.UA.Tests.EditMode
+                     continue;
+ 
+                 if (!char.IsUpper(words[0].Value[0]) ||
+                     IsOrdinaryAllCaps(words[0].Value))
+                     return false;
+ 
+                 for (int i = 1; i < words.Count; i++)
+                 {
+                     string word = words[i].Value;
+                     string previous = words[i - 1].Value;
+-                    bool properNoun = previous == "Union" && word == "Arena";
++                    bool properNoun = previous == "Union" && word == "Arena" ||
++                        word == "Relay";
+                     if (properNoun || IsAllowedAcronym(word))
+                         continue;
+ 
+                     if (IsOrdinaryAllCaps(word) ||
+                         char.IsUpper(word[0]) && word.Skip(1).Any(char.IsLower))
+                         return false;
+                 }
+             }
+ 
+             return true;
+diff --git a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+index 62cfb7ae..fd300752 100644
+--- a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+@@ -1141,21 +1141,21 @@ namespace FYP.UA.Networking.Tests
+             }
+         }
+ 
+         private sealed class BattleReturnPlatform : IUAOnlinePlatform
+         {
+             private readonly UAOnlineRoomInfo room;
+             public BattleReturnPlatform(UAOnlineCompatibility compatibility, bool host)
+             {
+                 IsHost = host;
+                 room = new UAOnlineRoomInfo("room", "Room", "Host", 1, 2,
+-                    UAOnlineRoomStatus.WaitingForPlayer, "自动（QoS）", compatibility, DateTimeOffset.UtcNow);
++                    UAOnlineRoomStatus.WaitingForPlayer, "Automatic (QoS)", compatibility, DateTimeOffset.UtcNow);
+             }
+             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged { add { } remove { } }
+             public bool HasActiveSession { get; private set; }
+             public bool IsHost { get; }
+             public string ActiveSessionId => HasActiveSession ? "room" : null;
+             public int LeaveCalls;
+             public readonly TaskCompletionSource<bool> LeaveGate = new TaskCompletionSource<bool>();
+             public Task InitializeAsync(string environment, string name, CancellationToken token) => Task.CompletedTask;
+             public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(UAOnlineCompatibility compatibility,
+                 CancellationToken token) => Task.FromResult<IReadOnlyList<UAOnlineRoomInfo>>(new[] { room });
+diff --git a/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs b/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
+index 1c7106f6..1514a3b4 100644
+--- a/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
++++ b/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
+@@ -34,138 +34,138 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         [UnityTest]
+         public IEnumerator EmptyDeckInitializationSuccessRestoresSavedDeckHint()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseInitialization = true };
+             UAOnlineSession session = CreateSession(platform);
+             ui.Bind(session, Array.Empty<string>(), _ =>
+                 throw new AssertionException("空牌组不能尝试选择"));
+-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
+             Task initializing = session.InitializeAsync("Player");
+-            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("Connecting to online services"));
+             platform.InitializationGate.SetResult(true);
+             yield return Wait(initializing);
+             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
+             Assert.That(ui.CreateButton.interactable, Is.False);
+             Assert.That(ui.DeckDropdown.interactable, Is.False);
+             Assert.That(ui.RefreshButton.interactable, Is.True);
+         }
+ 
+         [UnityTest]
+         public IEnumerator EmptyDeckInitializationRetrySuccessRestoresSavedDeckHint()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseInitialization = true };
+             UAOnlineSession session = CreateSession(platform);
+             ui.ConfigureActions(() => null, () => Task.CompletedTask,
+                 () => session.InitializeAsync("Player"));
+             ui.Bind(session, Array.Empty<string>(), _ =>
+                 throw new AssertionException("空牌组不能尝试选择"));
+             Task initializing = session.InitializeAsync("Player");
+             platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
+             yield return Until(() => initializing.IsCompleted);
+             Assert.That(initializing.Exception.GetBaseException(), Is.TypeOf<UAOnlineException>());
+-            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to initialize online services"));
+             Assert.That(ui.RefreshButton.interactable, Is.True);
+             platform.PauseInitialization = false;
+             ui.RefreshButton.onClick.Invoke();
+             yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
+                 ui.RefreshButton.interactable);
+-            Assert.That(ui.StatusText.text, Is.EqualTo("没有已储存的牌组"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("No saved decks"));
+             Assert.That(ui.CreateButton.interactable, Is.False);
+             Assert.That(ui.DeckDropdown.interactable, Is.False);
+-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
++            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Refresh"));
+         }
+ 
+         [UnityTest]
+         public IEnumerator OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseInitialization = true };
+             UAOnlineSession session = CreateSession(platform);
+             Component owner = CreateOwner(ui, session, _ => { });
+             owner.GetType().GetMethod("Start", BindingFlags.Instance |
+                 BindingFlags.NonPublic).Invoke(owner, null);
+             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Initializing));
+-            Assert.That(ui.StatusText.text, Is.EqualTo("正在连接线上服务"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("Connecting to online services"));
+             Assert.That(ui.RefreshButton.interactable, Is.False);
+             LogAssert.Expect(LogType.Error, "UA online bootstrap failed: UAOnlineException");
+             platform.InitializationGate.SetException(new InvalidOperationException("SDK details"));
+             yield return Until(() => session.State == UAOnlineSessionState.Uninitialized);
+-            Assert.That(ui.StatusText.text, Is.EqualTo("无法初始化线上服务"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to initialize online services"));
+             Assert.That(ui.RefreshButton.interactable, Is.True);
+-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("重试"));
++            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Retry"));
+             platform.PauseInitialization = false;
+             ui.RefreshButton.onClick.Invoke();
+             yield return Until(() => session.State == UAOnlineSessionState.Browsing);
+-            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("刷新"));
++            Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Refresh"));
+             Assert.That(Field<InputField>(ui, "playerNameInput").text, Is.Not.Empty);
+             Assert.That(Field<GameObject>(ui, "browsingPanel").activeSelf, Is.True);
+         }
+ 
+-        [TestCase("Host connected — waiting for opponent", "等待对手加入")]
+-        [TestCase("Connecting to host", "正在连接房主")]
+-        [TestCase("Opponent connected — validating deck", "正在验证对手牌组")]
+-        [TestCase("Connected — waiting for host to validate deck", "等待房主验证牌组")]
+-        [TestCase("Host ready — waiting for opponent", "已准备，等待对手")]
+-        [TestCase("Ready — waiting for host", "已准备，等待房主")]
+-        [TestCase("Opponent deck accepted", "对手牌组验证通过")]
+-        [TestCase("Deck accepted — ready available", "牌组验证通过，可以准备")]
+-        [TestCase("Client ready", "对手已准备")]
+-        [TestCase("Both players ready — starting match", "双方已准备，正在开始对局")]
+-        [TestCase("Host authorized match — waiting for scene synchronization", "等待战斗场景同步")]
+-        [TestCase("Host scene failed to start — both players remain in room", "战斗场景加载失败，请重新准备")]
+-        [TestCase("Client disconnected", "对手已断线")]
+-        [TestCase("Host disconnected", "房主已断线")]
+-        [TestCase("untrusted SDK details", "房间状态更新中")]
+-        public async Task SharedRoomStatusIsDisplayedAsStableChinese(string source, string expected)
++        [TestCase("Host connected — waiting for opponent", "Waiting for opponent")]
++        [TestCase("Connecting to host", "Connecting to host")]
++        [TestCase("Opponent connected — validating deck", "Validating opponent deck")]
++        [TestCase("Connected — waiting for host to validate deck", "Waiting for host deck validation")]
++        [TestCase("Host ready — waiting for opponent", "Ready — waiting for opponent")]
++        [TestCase("Ready — waiting for host", "Ready — waiting for host")]
++        [TestCase("Opponent deck accepted", "Opponent deck accepted")]
++        [TestCase("Deck accepted — ready available", "Deck accepted — ready is available")]
++        [TestCase("Client ready", "Opponent is ready")]
++        [TestCase("Both players ready — starting match", "Both players are ready — starting match")]
++        [TestCase("Host authorized match — waiting for scene synchronization", "Waiting for battle scene synchronization")]
++        [TestCase("Host scene failed to start — both players remain in room", "Battle scene failed to load. Please ready up again.")]
++        [TestCase("Client disconnected", "Opponent disconnected")]
++        [TestCase("Host disconnected", "Host disconnected")]
++        [TestCase("untrusted SDK details", "Updating room status")]
++        public async Task SharedRoomStatusIsDisplayedAsStableEnglish(string source, string expected)
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var room = new FakeRoom();
+             UAOnlineSession session = CreateSession(new FakePlatform(), _ => room);
+             await session.InitializeAsync("Player");
+             Bind(ui, session);
+             await session.CreateRoomAsync("Room", Deck("chosen"));
+             room.Raise(UARoomPhase.WaitingForReady, true, source);
+             Assert.That(Field<TMP_Text>(ui, "readyStatusText").text, Is.EqualTo(expected));
+         }
+ 
+         [UnityTest]
+         public IEnumerator RoomRowShowsAllRequiredColumns()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             ui.RenderRooms(new[] { Room("room") });
+             Transform row = ui.RoomListRoot.GetChild(0);
+             Assert.That(Text(row, "Room Name"), Is.EqualTo("Room"));
+             Assert.That(Text(row, "Host Name"), Is.EqualTo("Host"));
+             Assert.That(Text(row, "Players"), Is.EqualTo("1/2"));
+-            Assert.That(Text(row, "Status"), Is.EqualTo("等待玩家"));
++            Assert.That(Text(row, "Status"), Is.EqualTo("Waiting for player"));
+             Assert.That(Text(row, "Region"), Is.EqualTo("asia"));
+             yield return null;
+         }
+ 
+         [UnityTest]
+         public IEnumerator BusyLocksControlsAndErrorUnlocksThem()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             ui.RenderState(UAOnlineSessionState.Joining);
+             Assert.That(ui.CreateButton.interactable, Is.False);
+             Assert.That(ui.RefreshButton.interactable, Is.False);
+             Assert.That(ui.DeckDropdown.interactable, Is.False);
+             Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
+-            ui.RenderError(UAOnlineErrorCode.RoomFull, "房间已经满员");
++            ui.RenderError(UAOnlineErrorCode.RoomFull, "The room is full");
+             ui.RenderState(UAOnlineSessionState.Browsing);
+             Assert.That(ui.CreateButton.interactable, Is.True);
+-            Assert.That(ui.StatusText.text, Is.EqualTo("房间已经满员"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("The room is full"));
+             yield return null;
+         }
+ 
+         [Test]
+         public void OnlineLobbyContainsNoIpOrPortControls()
+         {
+             string[] names = CreateUi().GetComponentsInChildren<Transform>(true)
+                 .Select(item => item.name).ToArray();
+             Assert.That(names, Has.None.Contains("IP").IgnoreCase);
+             Assert.That(names, Has.None.Contains("Port").IgnoreCase);
+@@ -224,30 +224,30 @@ namespace FYP.UA.Networking.Tests
+             Bind(ui, session);
+             ui.RefreshButton.onClick.Invoke();
+             ui.RefreshButton.onClick.Invoke();
+             Assert.That(platform.QueryCalls, Is.EqualTo(1));
+             Assert.That(ui.CreateButton.interactable, Is.False);
+             Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
+             platform.QueryGate.SetException(new UAOnlineException(
+                 UAOnlineErrorCode.QueryFailed, "SDK details"));
+             yield return Until(() => ui.RefreshButton.interactable);
+             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+-                Is.EqualTo("重试"));
+-            Assert.That(ui.StatusText.text, Is.EqualTo("无法取得房间列表"));
++                Is.EqualTo("Retry"));
++            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to retrieve the room list"));
+             platform.PauseQuery = false;
+             ui.RefreshButton.onClick.Invoke();
+             yield return Until(() => ui.RefreshButton.interactable);
+             Assert.That(platform.QueryCalls, Is.EqualTo(2));
+             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+-                Is.EqualTo("刷新"));
++                Is.EqualTo("Refresh"));
+             Assert.That(ui.CreateButton.interactable, Is.True);
+-            Assert.That(ui.StatusText.text, Is.Not.EqualTo("无法取得房间列表"));
++            Assert.That(ui.StatusText.text, Is.Not.EqualTo("Unable to retrieve the room list"));
+         }
+ 
+         [UnityTest]
+         public IEnumerator AutoRefreshRequiresBrowsingIntervalAndNoNameEditing()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseQuery = true };
+             UAOnlineSession session = CreateSession(platform);
+             yield return Wait(session.InitializeAsync("Player"));
+             Bind(ui, session);
+@@ -289,21 +289,21 @@ namespace FYP.UA.Networking.Tests
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseQuery = true };
+             UAOnlineSession session = CreateSession(platform);
+             yield return Wait(session.InitializeAsync("Player"));
+             Bind(ui, session);
+             ui.RefreshButton.onClick.Invoke();
+             platform.QueryGate.SetException(new UAOnlineException(
+                 UAOnlineErrorCode.ServiceUnavailable, "SDK details"));
+             yield return Until(() => ui.RefreshButton.interactable);
+             Assert.That(ui.RefreshButton.GetComponentInChildren<TMP_Text>().text,
+-                Is.EqualTo("重试"));
++                Is.EqualTo("Retry"));
+         }
+ 
+         [UnityTest]
+         public IEnumerator CreateUsesSelectedDeckAndLeaveReturnsToBrowsing()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform();
+             EvaRedDeckDefinition used = null;
+             UAOnlineSession session = CreateSession(platform, deck =>
+             {
+@@ -318,21 +318,21 @@ namespace FYP.UA.Networking.Tests
+             Field<InputField>(ui, "roomNameInput").text = " New Room ";
+             ui.CreateButton.onClick.Invoke();
+             yield return Until(() => session.State == UAOnlineSessionState.InRoom);
+             Assert.That(used, Is.SameAs(chosen));
+             Assert.That(platform.CreatedName, Is.EqualTo("New Room"));
+             Assert.That(session.DisplayName, Is.EqualTo("New Player"));
+             Assert.That(Field<GameObject>(ui, "inRoomPanel").activeSelf, Is.True);
+             Assert.That(Field<TMP_Text>(ui, "roomNameText").text,
+                 Is.EqualTo("New Room"));
+             Assert.That(Field<TMP_Text>(ui, "regionText").text,
+-                Is.EqualTo("自动（QoS）"));
++                Is.EqualTo("Automatic (QoS)"));
+             Field<Button>(ui, "leaveButton").onClick.Invoke();
+             yield return Until(() => session.State == UAOnlineSessionState.Browsing);
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(Field<GameObject>(ui, "browsingPanel").activeSelf, Is.True);
+         }
+ 
+         [UnityTest]
+         public IEnumerator JoinShowsRegionPlayersAndReadyTracksRoomStatus()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+@@ -353,56 +353,143 @@ namespace FYP.UA.Networking.Tests
+             yield return Until(() => ui.RoomListRoot.childCount == 1);
+             ui.RoomListRoot.GetChild(0).GetComponent<Button>().onClick.Invoke();
+             yield return Until(() => session.State == UAOnlineSessionState.InRoom);
+             Assert.That(used, Is.SameAs(chosen));
+             Assert.That(platform.JoinedId, Is.EqualTo("join"));
+             Assert.That(Field<TMP_Text>(ui, "regionText").text, Is.EqualTo("asia"));
+             platform.RaiseNames("Host", "Player");
+             Assert.That(Field<TMP_Text>(ui, "playerNamesText").text,
+                 Does.Contain("Host").And.Contain("Player"));
+             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+-            room.Raise(UARoomPhase.ValidatingDecks, false, "验证牌组");
++            room.Raise(UARoomPhase.ValidatingDecks, false, "Validating decks");
+             Assert.That(Field<TMP_Text>(ui, "readyStatusText").text,
+-                Is.EqualTo("验证牌组"));
+-            room.Raise(UARoomPhase.WaitingForReady, true, "等待 Ready");
++                Is.EqualTo("Validating decks"));
++            room.Raise(UARoomPhase.WaitingForReady, true, "Waiting for ready");
+             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.True);
+             Field<Button>(ui, "readyButton").onClick.Invoke();
+             Assert.That(room.ReadyCalls, Is.EqualTo(1));
+             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+         }
+ 
+         [UnityTest]
+-        public IEnumerator BackRemainsAvailableDuringCreateAndLeavesBeforeMenu()
++        public IEnumerator CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
++            FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
++                "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
++            Assert.That(overlayField, Is.Not.Null);
++            var overlay = new GameObject("Creating room overlay");
++            overlay.SetActive(false);
++            cleanup.Add(overlay);
++            overlayField.SetValue(ui, overlay);
+             var platform = new FakePlatform { PauseCreate = true };
+             UAOnlineSession session = CreateSession(platform);
+             yield return Wait(session.InitializeAsync("Player"));
+             bool menu = false;
+             ui.ConfigureActions(() => Deck("chosen"), async () =>
+             {
+                 await session.LeaveAsync();
+                 menu = true;
+             });
+             Bind(ui, session);
++            ui.RenderRooms(new[] { Room("joinable") });
+             ui.CreateButton.onClick.Invoke();
+             Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
++            Assert.That(overlay.activeSelf, Is.True);
++            Assert.That(ui.CreateButton.interactable, Is.False);
++            Assert.That(ui.RefreshButton.interactable, Is.False);
++            Assert.That(ui.DeckDropdown.interactable, Is.False);
++            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.False);
++            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.False);
++            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>().interactable, Is.False);
++            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
++            Assert.That(Field<Button>(ui, "leaveButton").interactable, Is.False);
+             Button back = Field<Button>(ui, "backButton");
+-            Assert.That(back.interactable, Is.True);
++            Assert.That(back.interactable, Is.False);
+             back.onClick.Invoke();
+             Assert.That(menu, Is.False);
+             platform.CreateGate.SetResult(true);
++            yield return Until(() => session.State == UAOnlineSessionState.InRoom &&
++                back.interactable);
++            Assert.That(overlay.activeSelf, Is.False);
++            Assert.That(menu, Is.False);
++            Assert.That(platform.LeaveCalls, Is.Zero);
++            back.onClick.Invoke();
+             yield return Until(() => menu);
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(platform.HasActiveSession, Is.False);
+         }
+ 
++        [UnityTest]
++        public IEnumerator FailedRoomCreationHidesOverlayAndRestoresBrowsingControls()
++        {
++            UAOnlineLobbyUI ui = CreateUi();
++            FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
++                "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
++            Assert.That(overlayField, Is.Not.Null);
++            var overlay = new GameObject("Creating room overlay");
++            overlay.SetActive(false);
++            cleanup.Add(overlay);
++            overlayField.SetValue(ui, overlay);
++            var platform = new FakePlatform { PauseCreate = true };
++            UAOnlineSession session = CreateSession(platform);
++            yield return Wait(session.InitializeAsync("Player"));
++            ui.ConfigureActions(() => Deck("chosen"), () => Task.CompletedTask);
++            Bind(ui, session);
++            ui.RenderRooms(new[] { Room("joinable") });
++            ui.CreateButton.onClick.Invoke();
++            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Creating));
++            Assert.That(overlay.activeSelf, Is.True);
++            platform.CreateGate.SetException(new InvalidOperationException("service detail"));
++            yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
++                ui.CreateButton.interactable);
++            Assert.That(overlay.activeSelf, Is.False);
++            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
++            Assert.That(ui.RefreshButton.interactable, Is.True);
++            Assert.That(ui.DeckDropdown.interactable, Is.True);
++            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.True);
++            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.True);
++            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>().interactable, Is.True);
++            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to create the Relay connection"));
++        }
++
++        [UnityTest]
++        public IEnumerator FailedMenuReturnRestoresBackAndAllowsRetry()
++        {
++            UAOnlineLobbyUI ui = CreateUi();
++            ui.enabled = false; // Automatic room refresh must not mask Back recovery.
++            UAOnlineSession session = CreateSession(new FakePlatform());
++            yield return Wait(session.InitializeAsync("Player"));
++            var returnGate = new TaskCompletionSource<bool>();
++            int returnCalls = 0;
++            ui.ConfigureActions(() => Deck("chosen"), () =>
++            {
++                returnCalls++;
++                return returnCalls == 1 ? returnGate.Task : Task.CompletedTask;
++            });
++            Bind(ui, session);
++            Button back = Field<Button>(ui, "backButton");
++            back.onClick.Invoke();
++            Assert.That(back.interactable, Is.False);
++            back.onClick.Invoke();
++            Assert.That(returnCalls, Is.EqualTo(1));
++            returnGate.SetException(new InvalidOperationException("menu load failed"));
++            yield return null;
++            Assert.That(ui.gameObject.activeInHierarchy, Is.True);
++            Assert.That(back.interactable, Is.True);
++            Assert.That(ui.StatusText.text,
++                Is.EqualTo("Online services are temporarily unavailable"));
++            back.onClick.Invoke();
++            Assert.That(returnCalls, Is.EqualTo(2));
++            Assert.That(back.interactable, Is.True);
++        }
++
+         [UnityTest]
+         public IEnumerator OwnerBackWhileInitializationPendingCleansBeforeMenu()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             var platform = new FakePlatform { PauseInitialization = true };
+             UAOnlineSession session = CreateSession(platform);
+             Task initializing = session.InitializeAsync("Player");
+             int sceneLoads = 0;
+             bool disposedBeforeMenu = false;
+             CreateOwner(ui, session, _ =>
+@@ -633,21 +720,21 @@ namespace FYP.UA.Networking.Tests
+                 return Task.CompletedTask;
+             }
+             public void RaiseNames(params string[] names) =>
+                 ActivePlayerNamesChanged?.Invoke(names);
+         }
+ 
+         private sealed class FakeRoom : IUANetworkBootstrapSession
+         {
+             public bool IsConnected => true;
+             public bool CanReady { get; private set; }
+-            public string Status { get; private set; } = "等待玩家";
++            public string Status { get; private set; } = "Waiting for player";
+             public UARoomPhase Phase { get; private set; } = UARoomPhase.WaitingForPlayer;
+             public event Action<UARoomPhase> PhaseChanged;
+             public event Action<string> StatusChanged;
+             public event Action MatchStarting { add { } remove { } }
+             public int ReadyCalls;
+             public bool StartHost(ushort value) => throw new NotSupportedException();
+             public bool StartClient(string value, ushort number) =>
+                 throw new NotSupportedException();
+             public bool AttachHost() => true;
+             public bool AttachClient() => true;
+diff --git a/Assets/Tests/PlayMode/UAOnlineSessionTests.cs b/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
+index 0846d37d..2aa327a1 100644
+--- a/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
++++ b/Assets/Tests/PlayMode/UAOnlineSessionTests.cs
+@@ -78,21 +78,21 @@ namespace FYP.UA.Networking.Tests
+         {
+             var platform = new FakeOnlinePlatform();
+             platform.Rooms.Add(Room("room"));
+             var room = new FakeBootstrapSession { AttachClientResult = false };
+             using var online = Create(platform, _ => room);
+             await online.InitializeAsync("Client");
+             await online.RefreshRoomsAsync();
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.JoinRoomAsync("room", ValidDeck()));
+             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+-            Assert.That(error.Message, Is.EqualTo("无法连接房主"));
++            Assert.That(error.Message, Is.EqualTo("Unable to connect to the host"));
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(room.Disposed, Is.True);
+             Assert.That(online.RoomSession, Is.Null);
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+         }
+ 
+         [TestCase(UAOnlineRoomStatus.Closing, 1, "1", UAOnlineErrorCode.RoomClosed)]
+         [TestCase(UAOnlineRoomStatus.WaitingForPlayer, 1, "2", UAOnlineErrorCode.IncompatibleVersion)]
+         public async Task JoinRevalidatesMembershipBeforeAttach(
+             UAOnlineRoomStatus status, int players, string build,
+@@ -180,21 +180,21 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public async Task FailedLeaveKeepsMembershipBlockedUntilRetrySucceeds()
+         {
+             var platform = new FakeOnlinePlatform { FailLeaveAttempts = 1 };
+             using var online = Create(platform);
+             await online.InitializeAsync("Host");
+             await online.CreateRoomAsync("Room", ValidDeck());
+             UAOnlineException error = Assert.ThrowsAsync<UAOnlineException>(
+                 () => online.LeaveAsync());
+             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
+-            Assert.That(error.Message, Is.EqualTo("线上服务暂时不可用"));
++            Assert.That(error.Message, Is.EqualTo("Online services are temporarily unavailable"));
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+             Assert.That(platform.HasActiveSession, Is.True);
+             Assert.ThrowsAsync<InvalidOperationException>(() =>
+                 online.CreateRoomAsync("Other", ValidDeck()));
+             await online.LeaveAsync();
+             Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+         }
+ 
+         [UnityTest]
+@@ -217,25 +217,25 @@ namespace FYP.UA.Networking.Tests
+ 
+                 Task leave = online.LeaveAsync();
+                 Assert.That(leave.IsCompleted, Is.False);
+                 platform.ReleaseLeave();
+                 UAOnlineException error = null;
+                 try { await leave; }
+                 catch (UAOnlineException caught) { error = caught; }
+                 Assert.That(error?.Code,
+                     Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
+                 Assert.That(error?.Message,
+-                    Is.EqualTo("线上服务暂时不可用"));
++                    Is.EqualTo("Online services are temporarily unavailable"));
+                 Assert.That(observed, Is.EqualTo(new[]
+                 {
+                     (UAOnlineErrorCode.ServiceUnavailable,
+-                        "线上服务暂时不可用")
++                        "Online services are temporarily unavailable")
+                 }));
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                 Assert.That(platform.HasActiveSession, Is.True);
+                 await online.LeaveAsync();
+                 Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+             });
+         }
+ 
+         [UnityTest]
+@@ -311,21 +311,21 @@ namespace FYP.UA.Networking.Tests
+                 await online.RefreshRoomsAsync();
+ 
+                 Task join = online.JoinRoomAsync("room", ValidDeck());
+                 Assert.That(join.IsCompleted, Is.False);
+                 platform.ReleaseLeave();
+                 UAOnlineException error = null;
+                 try { await join; }
+                 catch (UAOnlineException caught) { error = caught; }
+                 Assert.That(error?.Code,
+                     Is.EqualTo(UAOnlineErrorCode.ConnectionFailed));
+-                Assert.That(error?.Message, Is.EqualTo("无法连接房主"));
++                Assert.That(error?.Message, Is.EqualTo("Unable to connect to the host"));
+                 Assert.That(observed, Is.EqualTo(new[]
+                 {
+                     UAOnlineErrorCode.ServiceUnavailable,
+                     UAOnlineErrorCode.ConnectionFailed
+                 }));
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Leaving));
+                 Assert.That(platform.HasActiveSession, Is.True);
+                 await online.LeaveAsync();
+                 Assert.That(platform.LeaveCalls, Is.EqualTo(2));
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+@@ -579,21 +579,21 @@ namespace FYP.UA.Networking.Tests
+             {
+             var platform = new FakeOnlinePlatform { NeverCompleteCreate = true };
+             using var online = Create(platform,
+                 operationTimeout: TimeSpan.FromMilliseconds(20));
+             await online.InitializeAsync("Host");
+             UAOnlineException error = null;
+             try { await online.CreateRoomAsync("Room", ValidDeck()); }
+             catch (UAOnlineException caught) { error = caught; }
+             Assert.That(error, Is.Not.Null);
+             Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.Timeout));
+-            Assert.That(error.Message, Is.EqualTo("连接超时"));
++            Assert.That(error.Message, Is.EqualTo("Connection timed out"));
+             Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+             Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+             });
+         }
+ 
+         [Test]
+         public async Task HostPhaseUpdatesStatusAndLockButClientDoesNot()
+         {
+             var hostPlatform = new FakeOnlinePlatform();
+             var hostRoom = new FakeBootstrapSession();
+@@ -814,21 +814,21 @@ namespace FYP.UA.Networking.Tests
+                 await online.JoinRoomAsync("room", ValidDeck());
+                 var errors = new List<(UAOnlineErrorCode, string)>();
+                 online.ErrorRaised += (code, message) =>
+                     errors.Add((code, message));
+                 Assert.That(online.TryBeginReconnect(), Is.True);
+                 await online.ReconnectAsync();
+                 Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+                 Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                 Assert.That(bridge.Disposed, Is.True);
+                 Assert.That(errors, Does.Contain((UAOnlineErrorCode.HostLeft,
+-                    "房主已断线，对局已结束")));
++                    "The host disconnected. The match has ended.")));
+             });
+         }
+ 
+         [UnityTest]
+         public IEnumerator OnlineOwnerWaitsForLeaveBeforeDisposalAndSceneLoad()
+         {
+             return Run(async () =>
+             {
+                 Type ownerType = AppDomain.CurrentDomain.GetAssemblies()
+                     .Select(assembly => assembly.GetType(
+@@ -989,33 +989,33 @@ namespace FYP.UA.Networking.Tests
+                 online.Dispose();
+                 online.Dispose();
+                 platform.ReleaseCreate();
+                 try { await create; }
+                 catch (UAOnlineException) { }
+                 Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+                 Assert.That(room.AttachHostCalls, Is.Zero);
+             });
+         }
+ 
+-        [TestCase(UAOnlineErrorCode.InitializationFailed, "无法初始化线上服务")]
+-        [TestCase(UAOnlineErrorCode.SignInFailed, "匿名登入失败")]
+-        [TestCase(UAOnlineErrorCode.QueryFailed, "无法取得房间列表")]
+-        [TestCase(UAOnlineErrorCode.RoomClosed, "房间已经关闭")]
+-        [TestCase(UAOnlineErrorCode.RoomFull, "房间已经满员")]
+-        [TestCase(UAOnlineErrorCode.IncompatibleVersion, "游戏或卡牌资料版本不相容")]
+-        [TestCase(UAOnlineErrorCode.RelayFailed, "无法建立 Relay")]
+-        [TestCase(UAOnlineErrorCode.ConnectionFailed, "无法连接房主")]
+-        [TestCase(UAOnlineErrorCode.Timeout, "连接超时")]
+-        [TestCase(UAOnlineErrorCode.HostLeft, "房主已断线，对局已结束")]
+-        [TestCase(UAOnlineErrorCode.ServiceUnavailable, "线上服务暂时不可用")]
+-        [TestCase(UAOnlineErrorCode.InvalidInput, "名称或牌组无效")]
+-        public async Task PlatformErrorsRaiseStableChineseMessages(
++        [TestCase(UAOnlineErrorCode.InitializationFailed, "Unable to initialize online services")]
++        [TestCase(UAOnlineErrorCode.SignInFailed, "Anonymous sign-in failed")]
++        [TestCase(UAOnlineErrorCode.QueryFailed, "Unable to retrieve the room list")]
++        [TestCase(UAOnlineErrorCode.RoomClosed, "The room is closed")]
++        [TestCase(UAOnlineErrorCode.RoomFull, "The room is full")]
++        [TestCase(UAOnlineErrorCode.IncompatibleVersion, "Game or card data versions are incompatible")]
++        [TestCase(UAOnlineErrorCode.RelayFailed, "Unable to create the Relay connection")]
++        [TestCase(UAOnlineErrorCode.ConnectionFailed, "Unable to connect to the host")]
++        [TestCase(UAOnlineErrorCode.Timeout, "Connection timed out")]
++        [TestCase(UAOnlineErrorCode.HostLeft, "The host disconnected. The match has ended.")]
++        [TestCase(UAOnlineErrorCode.ServiceUnavailable, "Online services are temporarily unavailable")]
++        [TestCase(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid")]
++        public async Task PlatformErrorsRaiseStableEnglishMessages(
+             UAOnlineErrorCode code, string expected)
+         {
+             var platform = new FakeOnlinePlatform();
+             using var online = Create(platform);
+             await online.InitializeAsync("Host");
+             platform.QueryError = new UAOnlineException(
+                 code, "SDK message");
+             UAOnlineErrorCode raised = default;
+             string message = null;
+             online.ErrorRaised += (code, value) =>

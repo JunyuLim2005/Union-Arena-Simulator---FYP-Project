@@ -1,0 +1,81 @@
+## Task 2: Show the Choice Without Enabling Invalid Cards
+
+**Files:**
+- Test: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Modify: `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs:687-711`
+- Modify: `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:145-165,452-470`
+- Modify: `Assets/Script/Battle/UA/UACardSelectionOptionUI.cs:142-169`
+
+**Interfaces:**
+- Consumes: `EffectSessionSnapshot.Candidates`, `UAEffectCardSelectionRequest`, `UACardSelectionModalUI.OpenAuthoritative`.
+- Produces: the card view opens with all candidates; tokenless options stay disabled on open and after `SetAuthoritativeInteractionEnabled(true)`.
+
+- [ ] **Step 1: Add two failing PlayMode tests.** In `UABattlePresenterTests`, use `CreateCardSession("093", EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true, ...)` with one empty and one nonempty token. Inject `RecordingEffectCardView` into `UAEffectSessionPresenter`; `ApplySnapshot` must open it with both candidates and permit only the nonempty token to be submitted. In a separate test use `CreateDefinitionViewer` to open a real `UACardSelectionModalUI` with the same two candidates. Assert both are visible, the empty-token option's `Button.interactable` is false before and after `SetAuthoritativeInteractionEnabled(true)`, invoking its selection handler does not add it, and selecting the valid option confirms only its token. Keep the existing duplicate-token test red/green behavior.
+
+```csharp
+EffectSessionSnapshot session = CreateCardSession("093",
+    EffectSessionKind.Generic, "add", EffectChoiceKind.Cards, true,
+    new EffectSessionCandidateSnapshot("", "DEF/OTHER", "Other"),
+    new EffectSessionCandidateSnapshot("eligible-token", "DEF/UNIT", "Unit"));
+presenter.ApplySnapshot(session, new PlayerId(0));
+Assert.That(view.Request.Candidates.Select(candidate => candidate.Token),
+    Is.EqualTo(new[] { "", "eligible-token" }));
+
+Component modal = CreateDefinitionViewer(Track(new GameObject("canvas",
+    typeof(RectTransform))).transform);
+var request = new UAEffectCardSelectionRequest("093", "Choose cards",
+    0, 1, true, false, new[]
+    {
+        new UAEffectCardCandidate("", "DEF/OTHER", "Other"),
+        new UAEffectCardCandidate("eligible-token", "DEF/UNIT", "Unit")
+    });
+IReadOnlyList<string> submitted = null;
+modal.GetType().GetMethod("OpenAuthoritative").Invoke(modal,
+    new object[] { request,
+        new Action<IReadOnlyList<string>>(tokens => submitted = tokens),
+        new Action(() => { }) });
+Type optionType = Type.GetType(
+    "UACardSelectionOptionUI, Assembly-CSharp", true);
+Component[] options = modal.GetComponentsInChildren(optionType, true);
+Assert.That(options, Has.Length.EqualTo(2));
+Assert.That(options[0].GetComponent<Button>().interactable, Is.False);
+modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled")
+    .Invoke(modal, new object[] { true });
+Assert.That(options[0].GetComponent<Button>().interactable, Is.False);
+modal.GetType().GetMethod("ToggleSelection")
+    .Invoke(modal, new object[] { options[0] });
+Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text,
+    Is.EqualTo("0 / 1"));
+modal.GetType().GetMethod("ToggleSelection")
+    .Invoke(modal, new object[] { options[1] });
+modal.GetType().GetMethod("Confirm", BindingFlags.Instance |
+    BindingFlags.NonPublic).Invoke(modal, null);
+Assert.That(submitted, Is.EqualTo(new[] { "eligible-token" }));
+```
+
+- [ ] **Step 2: Run filtered presenter tests and capture red.** Use the same Unity batchmode flags as Task 1 with `-testFilter FYP.UA.Networking.Tests.UABattlePresenterTests.Eva093DisplayOnlyCandidates`, a new result path and log path. Expected: presenter closes the card view on the empty token and the real modal leaves that option interactable.
+
+- [ ] **Step 3: Fix both presentation boundaries.** In `UAEffectSessionPresenter.ReconcileCardSelectionView`, compute duplicate tokens only from candidates with a nonempty token; do not close the view for tokenless display entries. In `UACardSelectionOptionUI.InitAuthoritative`, set the button interactable only for nonempty tokens. In `UACardSelectionModalUI.SetAuthoritativeInteractionEnabled`, preserve the same condition instead of enabling every option. In `ToggleSelection`, return immediately for a tokenless authoritative option. Keep the duplicate-token error path and adjust its message/test only if needed.
+
+```csharp
+bool invalidTokens = candidates
+    .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
+    .GroupBy(candidate => candidate.Token, StringComparer.Ordinal)
+    .Any(group => group.Count() != 1);
+
+// UACardSelectionOptionUI.InitAuthoritative:
+button.interactable = !string.IsNullOrWhiteSpace(token);
+
+// UACardSelectionModalUI.SetAuthoritativeInteractionEnabled:
+optionButton.interactable = enabled &&
+    !string.IsNullOrWhiteSpace(option.AuthoritativeToken);
+
+// UACardSelectionModalUI.ToggleSelection:
+if (authoritativeRequest != null &&
+    string.IsNullOrWhiteSpace(option.AuthoritativeToken))
+    return;
+```
+
+- [ ] **Step 4: Run green and broader checks.** Run the filtered tests, the Networking PlayMode assembly, the MatchCore EditMode assembly, and `git diff --check`. Expected: all new tests pass, previous duplicate-token fail-closed coverage still passes, and no unrelated failures are introduced. Check `rg -n '\[DEBUG-' Assets/Script Assets/Tests` returns no new instrumentation.
+
+- [ ] **Step 5: Commit Task 2.** Stage only the three presentation files and `UABattlePresenterTests.cs`, then commit `fix: show EVA-093 search without selectable decoys`.

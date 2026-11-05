@@ -1,0 +1,41 @@
+# Task 3: Final verification
+
+Verification ran on `animation-branch` at HEAD `9cf62d4d` (implementation commits `4fae3741` and `9cf62d4d`). Both Unity suites ran fresh and sequentially using the requested runner. The EditMode run rewrote `TestResults-EditMode.xml`; the PlayMode run rewrote `TestResults-PlayMode.xml`. Both tracked result files were restored from HEAD after capturing results. No source or test source was changed.
+
+## Test runs
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Result: 519 tests total, 517 passed, 2 failed, 0 skipped. Unity's log records `Exiting with code 2 (Failed)`, which the PowerShell runner propagates; the outer exec command reported exit code `1`. The two failures were the pre-existing scene-copy audit failures observed during this EditMode run, which was invoked with the `FYP.UA.MatchCore.Tests` assembly filter. Their test full names are in `FYP.UA.Tests.EditMode.UAEnglishUiAuditTests`:
+
+- `EveryActualSceneOwnedUiStringUsesSentenceCase`: `Assets/Scenes/UA/UA Battle Zone.unity` contains the scene-owned string `Energy Remaining: Your Energy: `, which fails the sentence-case audit.
+- `FixedSceneOwnedCopyExistsInSentenceCase("Assets/Scenes/UA/UA Battle Zone.unity","Opponent AP 0/0")`: the audit did not find `Opponent AP 0/0` in that scene.
+
+The targeted MatchCore regression `EvaRules069To085Tests.StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId` passed. Related card-number normalization and starred-printing classification checks also passed.
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: exit code `0`; runner reported 683 passed, 0 failed. Relevant regression checks passed, including `UACombatAnimationTests.ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation`, `UACombatAnimationTests.LifeTriggerActivationConfirmationOpensWithoutNewCombatCue`, `UACombatAnimationTests.PresenterRevealsLifeAndTriggerOnlyAfterAnimation`, `UACombatAnimationTests.ReenableRestoresDeferredLifeTriggerWithoutNewRevision`, and `UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision("ActiveTriggerTarget")`.
+
+## Scope and instrumentation
+
+- `git diff --check HEAD~2..HEAD`: exit code `0`, no output.
+- `rg -n '\[DEBUG-[^]]+\]' 'Assets/Script/Network' 'Assets/Tests'`: exit code `1`, no matches.
+- `git status --short` after restoring generated XML: only the pre-existing workspace changes remain. Modified paths: `.plastic/plastic.changes`, `.plastic/plastic.wktree`, `.superpowers/sdd/final-fix-report.md`, `.superpowers/sdd/progress.md`, `.superpowers/sdd/task-1-brief.md`, `.superpowers/sdd/task-1-report.md`, `.superpowers/sdd/task-2-brief.md`, `.superpowers/sdd/task-2-report.md`, `.superpowers/sdd/task-3-brief.md`, `.superpowers/sdd/task-3-report.md`, `.superpowers/sdd/task-4-brief.md`, `.superpowers/sdd/task-4-report.md`, `.superpowers/sdd/task-5-brief.md`, `.superpowers/sdd/task-5-report.md`. Pre-existing untracked paths: `.superpowers/brainstorm/2021-1791292685/`, `.superpowers/brainstorm/return-deck-animation-sample/`, `.superpowers/character-entry-sdd/`, `.superpowers/character-retirement-sdd/`, `.superpowers/return-to-deck-sdd/`, and `BuildStaging/`.
+
+## Root causes
+
+Starred printings retained their distinct CardId but the shared rule registry only performed exact lookup, so EVA-085★ skipped its When Played rule.
+The life-trigger confirmation snapshot cleared the running damage sequence's deferred-trigger marker; the following Active Trigger target panel therefore opened under the animation overlay and was not re-presented by the completion callback.
+
+## Concerns
+
+The plan's zero-failure EditMode acceptance condition remains unmet because of these two failures. This is an accepted, unresolved verification exception; resolving it would require expanding the work into unrelated scene-copy changes. The PlayMode suite and named task regression checks passed. No debug-prefix instrumentation or targeted diff whitespace errors were found.

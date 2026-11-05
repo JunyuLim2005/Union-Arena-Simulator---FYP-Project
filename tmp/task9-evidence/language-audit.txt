@@ -1,0 +1,75 @@
+[
+    {
+        "Scene":  "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+        "OwnedRoot":  "",
+        "OwnedGameObjects":  10,
+        "VisibleTextCount":  3,
+        "Texts":  [
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Back"
+                      },
+                      {
+                          "GameObject":  "Title",
+                          "Text":  "Preparing Tutorial"
+                      },
+                      {
+                          "GameObject":  "Message",
+                          "Text":  "\"Loading the fixed EVA lesson…\""
+                      }
+                  ]
+    },
+    {
+        "Scene":  "Assets/Scenes/UA/UA Battle Zone.unity",
+        "OwnedRoot":  "Tutorial Overlay",
+        "OwnedGameObjects":  32,
+        "VisibleTextCount":  11,
+        "Texts":  [
+                      {
+                          "GameObject":  "Progress",
+                          "Text":  "Tutorial 1 / 8"
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Exit to Main Menu"
+                      },
+                      {
+                          "GameObject":  "Body",
+                          "Text":  "Reduce your opponent\u0027s Life to zero. Your Front Line attacks and blocks;\n    your Energy Line provides energy."
+                      },
+                      {
+                          "GameObject":  "Title",
+                          "Text":  "Win the Battle"
+                      },
+                      {
+                          "GameObject":  "Feedback",
+                          "Text":  ""
+                      },
+                      {
+                          "GameObject":  "Hint",
+                          "Text":  "Need a hint? Look for the highlighted card."
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Retry Step"
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Resume"
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Continue"
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Restart Tutorial"
+                      },
+                      {
+                          "GameObject":  "Label",
+                          "Text":  "Play Again"
+                      }
+                  ]
+    }
+]
+TUTORIAL_OWNED_SCENE_VISIBLE_HAN=0

@@ -1,0 +1,176 @@
+# Review package: 5594e3e7d9f102eb31944cccd43b646d2c233bb6..80295e33e287463a6b306aa64b79f739a0613ac6
+
+## Commits
+80295e33 Correct idle fallback combat overlay ownership
+
+## Files changed
+ .../Presentation/UACombatAnimationController.cs    | 15 +++++++-
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 44 +++++++++++++++++++++-
+ 2 files changed, 56 insertions(+), 3 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index 2a647688..f76adb7d 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -281,20 +281,21 @@ public sealed class UACombatAnimationController : MonoBehaviour
+     private const float AttackDuration = 1.2f;
+     private const float BlockMoveDuration = 0.18f;
+     private const float BlockExitDuration = 0.24f;
+     private const float LifeFlipDuration = 0.6f;
+     private const float LifeMoveDuration = 1.2f;
+ 
+     private readonly Queue<UACombatPreparedSequence> queue = new();
+     private readonly HashSet<GameObject> liveProxies = new();
+     private readonly HashSet<GameObject> transients = new();
+     private RectTransform overlay;
++    private bool overlayUsesFallback;
+     private Coroutine runner;
+     private UACombatPreparedSequence current;
+     private int localPlayerSeat;
+     private Transform playerRevealedLife;
+     private Transform opponentRevealedLife;
+ 
+     internal bool IsPlaying => runner != null;
+ 
+     internal int LiveProxyCount => liveProxies.Count;
+ 
+@@ -677,29 +678,41 @@ public sealed class UACombatAnimationController : MonoBehaviour
+         CanvasGroup group = proxyObject.GetComponent<CanvasGroup>();
+         group.blocksRaycasts = false;
+         group.interactable = false;
+         proxyObject.SetActive(false);
+         liveProxies.Add(proxyObject);
+         return new UACombatVisualProxy(key, rect, imageProxy, group);
+     }
+ 
+     private void EnsureOverlay(GameObject sourceVisual = null)
+     {
+-        if (overlay != null)
++        if (overlay != null && !overlayUsesFallback)
+             return;
+         Canvas canvas = GetComponentInParent<Canvas>();
+         if (canvas == null && sourceVisual != null)
+             canvas = sourceVisual.GetComponentInParent<Canvas>();
+         if (canvas == null && playerRevealedLife != null)
+             canvas = playerRevealedLife.GetComponentInParent<Canvas>();
+         if (canvas == null && opponentRevealedLife != null)
+             canvas = opponentRevealedLife.GetComponentInParent<Canvas>();
++        if (overlay != null)
++        {
++            if (canvas != null && !IsPlaying && liveProxies.Count == 0 &&
++                transients.Count == 0)
++            {
++                overlay.SetParent(canvas.transform, false);
++                overlay.SetAsLastSibling();
++                overlayUsesFallback = false;
++            }
++            return;
++        }
++        overlayUsesFallback = canvas == null;
+         if (canvas == null)
+         {
+             canvas = FindObjectsByType<Canvas>(
+                     FindObjectsInactive.Exclude,
+                     FindObjectsSortMode.None)
+                 .Where(candidate => candidate.isRootCanvas)
+                 .OrderByDescending(candidate =>
+                     candidate.renderMode == RenderMode.ScreenSpaceOverlay)
+                 .ThenByDescending(candidate => candidate.sortingOrder)
+                 .FirstOrDefault();
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 08337406..13e10363 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -656,49 +656,89 @@ namespace FYP.UA.Networking.Tests
+             }
+             finally
+             {
+                 UnityEngine.Object.DestroyImmediate(owner);
+                 UnityEngine.Object.DestroyImmediate(canvas);
+             }
+         }
+ 
+         [UnityTest]
+         public IEnumerator ControllerOutsideCanvasUsesSceneCanvasForOverlay()
++        {
++            return CheckControllerOutsideCanvasOverlay(prepareEmptyFirst: true);
++        }
++
++        [UnityTest]
++        public IEnumerator MissingSourceBeforeValidSourceUsesBattleCanvasForOverlay()
++        {
++            return CheckControllerOutsideCanvasOverlay(prepareEmptyFirst: false);
++        }
++
++        private IEnumerator CheckControllerOutsideCanvasOverlay(bool prepareEmptyFirst)
+         {
+             GameObject canvas = new GameObject("canvas", typeof(RectTransform),
+                 typeof(Canvas));
+             GameObject unrelatedCanvas = new GameObject("unrelated-canvas",
+                 typeof(RectTransform), typeof(Canvas));
++            canvas.GetComponent<Canvas>().sortingOrder = short.MinValue;
+             unrelatedCanvas.GetComponent<Canvas>().sortingOrder = short.MaxValue;
+             GameObject owner = new GameObject("controller",
+                 typeof(RectTransform));
+             GameObject card = new GameObject("attacker",
+                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+             try
+             {
+                 card.transform.SetParent(canvas.transform, false);
+                 UACombatAnimationController controller =
+                     owner.AddComponent<UACombatAnimationController>();
++                Transform fallbackOverlay = null;
++                if (prepareEmptyFirst)
++                {
++                    Assert.That(controller.Prepare(
++                        Array.Empty<UACombatAnimationCue>(), _ => card), Is.Null);
++                    Assert.That(controller.IsPlaying, Is.False);
++                    Assert.That(controller.LiveProxyCount, Is.Zero);
++                    fallbackOverlay = (RectTransform)typeof(
++                        UACombatAnimationController).GetField("overlay",
++                            BindingFlags.Instance | BindingFlags.NonPublic)
++                        .GetValue(controller);
++                    Assert.That(fallbackOverlay, Is.Not.Null,
++                        "An empty batch still creates the fallback overlay.");
++                    Assert.That(fallbackOverlay.parent,
++                        Is.Not.SameAs(canvas.transform));
++                }
++                else
++                {
++                    LogAssert.Expect(LogType.Warning,
++                        "[UACombatAnimation] Missing visual for Attack key 'missing'.");
++                }
+                 var cue = new UACombatAnimationCue(
+                     UACombatAnimationCueType.Attack,
+                     new PlayerId(0), new PlayerId(1),
+-                    new[] { "instance:attacker" });
++                    prepareEmptyFirst ? new[] { "instance:attacker" } :
++                        new[] { "missing", "instance:attacker" });
+ 
+                 UACombatPreparedSequence prepared = controller.Prepare(
+-                    new[] { cue }, _ => card);
++                    new[] { cue }, key => key == "instance:attacker" ? card : null);
+ 
+                 Assert.That(prepared, Is.Not.Null);
+                 Transform overlay = canvas.transform.Find(
+                     "Combat Animation Overlay");
+                 Assert.That(overlay, Is.Not.Null,
+                     "A root-level presenter must place its overlay under " +
+                     "the scene Canvas so UGUI can render it.");
++                Assert.That(unrelatedCanvas.transform.Find(
++                    "Combat Animation Overlay"), Is.Null,
++                    "Correcting fallback ownership must leave no overlay on the unrelated Canvas.");
++                if (prepareEmptyFirst)
++                    Assert.That(overlay, Is.SameAs(fallbackOverlay),
++                        "The existing fallback overlay must move to the battle Canvas.");
+                 Canvas overlayCanvas = overlay.GetComponent<Canvas>();
+                 Assert.That(overlayCanvas, Is.Not.Null);
+                 Assert.That(overlayCanvas.overrideSorting, Is.True);
+                 Assert.That(overlayCanvas.sortingOrder,
+                     Is.EqualTo(short.MaxValue));
+                 controller.CancelAll();
+                 yield return null;
+             }
+             finally
+             {

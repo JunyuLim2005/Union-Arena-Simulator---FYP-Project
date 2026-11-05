@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.1141217">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1020" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.114122" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1131" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/public-network-task7-manual/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="116" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.086284" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="10936" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1132" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="116" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.082824" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1133" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="116" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.078864" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1136" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="114" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.072948" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1108" name="UANetworkSceneBuilderTests" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.069426" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1112" name="OnlineOwnerErrorLogOmitsExceptionDetails" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.058706" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1109" name="OnlineOwnerErrorLogOmitsExceptionDetails(&quot;UA online bootstrap failed&quot;,Error)" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails(&quot;UA online bootstrap failed&quot;,Error)" methodname="OnlineOwnerErrorLogOmitsExceptionDetails" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" seed="1129633758" result="Failed" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.023385" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails (System.String operation, UnityEngine.LogType level) [0x00016] in C:\Users\Inori\Unity\FYP\.worktrees\public-network-task7-manual\Assets\Script\Editor\Tests\UANetworkSceneBuilderTests.cs:39
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1110" name="OnlineOwnerErrorLogOmitsExceptionDetails(&quot;Saved deck validation failed&quot;,Warning)" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails(&quot;Saved deck validation failed&quot;,Warning)" methodname="OnlineOwnerErrorLogOmitsExceptionDetails" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" seed="1165376008" result="Failed" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.000603" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails (System.String operation, UnityEngine.LogType level) [0x00016] in C:\Users\Inori\Unity\FYP\.worktrees\public-network-task7-manual\Assets\Script\Editor\Tests\UANetworkSceneBuilderTests.cs:39
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1111" name="OnlineOwnerErrorLogOmitsExceptionDetails(&quot;UA online leave failed on destroy&quot;,Error)" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails(&quot;UA online leave failed on destroy&quot;,Error)" methodname="OnlineOwnerErrorLogOmitsExceptionDetails" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" seed="387010902" result="Failed" start-time="2026-10-22 07:45:53Z" end-time="2026-10-22 07:45:53Z" duration="0.000592" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkSceneBuilderTests.OnlineOwnerErrorLogOmitsExceptionDetails (System.String operation, UnityEngine.LogType level) [0x00016] in C:\Users\Inori\Unity\FYP\.worktrees\public-network-task7-manual\Assets\Script\Editor\Tests\UANetworkSceneBuilderTests.cs:39
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

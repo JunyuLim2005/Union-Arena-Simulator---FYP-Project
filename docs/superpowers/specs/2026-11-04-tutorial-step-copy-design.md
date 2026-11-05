@@ -22,8 +22,11 @@
 
 ### 分步文案
 
+正式第 1 课前增加五步 `Read a Card` 介绍，进度显示 `Card basics 1 / 5` 至 `Card basics 5 / 5`。使用真实 EVA-1-084C 卡图，依次框出所需 Energy、AP、卡名、常规效果和 Trigger。每步由玩家点击 Continue 推进，对局状态保持开局快照。
+
 1. Win the Battle
-   - 保留现有场地区域介绍；每次 Continue 显示当前高亮区域的说明。
+   - 首次介绍同时框出己方 Front Line 与 Energy Line，两个区域各自使用独立金框。
+   - 后续每次 Continue 显示当前高亮区域的说明。
 2. Turn Phases
    - 保留阶段顺序说明。
 3. AP and Energy
@@ -40,12 +43,15 @@
    - Main Phase：提示打出高亮 Energy Line 角色。
    - 打出后：提示进入 Attack Phase。
    - Attack Phase：提示选择高亮 Active Front Line 角色并执行 Attack。
-   - Life 选择：提示选择一个对手 Life 并确认。
+   - Life 选择明确指定面板中最左边第一张，用独立小金框标记该候选，随后点击 Confirm。说明固定候选用于教学演示，正常对战允许攻击方选择任意对手 Life。
    - 攻击结算后：提示进入 End Phase。
 7. Trigger
    - 对手准备攻击时说明正在准备直接攻击。
    - Block 确认时提示选择 No Block。
-   - Trigger 结算时说明 Draw Trigger 正在自动发动。
+   - 玩家在 Choose a life card 面板看清公开的葛城美里（Misato Katsuragi，UA44BT/EVA-1-084C），选择该牌并点击 Confirm。
+   - 效果面板保留同一张来源卡图、卡名、卡号与 `[Draw] Draw 1 card.`，玩家选择 Activate trigger 并点击 Confirm 发动。
+   - 抽牌演出区分来源卡 084 与抽到的结果卡 074。
+   - 结算完成后保留来源与结果展示，玩家点击 Continue 后进入第 8 课。
 8. Block and BP
    - 对手准备第二次攻击时说明正在准备攻击。
    - Block 确认时提示选择 Yes。
@@ -62,12 +68,26 @@
 - 自动系统步骤仍显示 Director 提供的具体说明；最终 Summary 尚未就绪时显示 `Resolving the final battle result…`。
 - Summary 仍须等待最终演出完成后才显示，避免提前覆盖 Block／retirement 说明。
 - `TargetKind` 与当前正文指令必须指向同一操作对象；没有可高亮按钮时，正文必须明确写出按钮选择。
+- 同时介绍 Front Line 与 Energy Line 时，遮罩为两条线分别留孔。卡牌结构与 Life 选牌使用大区域展示及内部目标小金框，保留 Continue、Confirm、Minimize 和 Expand 的正常交互。
+- Energy Line 区域线框和教程文本中的对应术语统一使用绿色 `#58D68D`，Front Line 统一使用红色 `#FF7373`。配色应用于正文、Hint、Feedback 和复习文案中的术语，并保留原词的大小写。其他目标沿用原有金色高亮。
+- 主菜单按钮采用用户指定的 `LAN Battle` 和 `Online Battle` 原名。英文大小写审计对这两个标签使用限定场景、层级与原文的例外，并验证原名及例外范围。
+
+### 2026-11-05 调整 7.6 的玩家参与流程
+
+- 7.6.1 展示公开生命卡 084 的正面卡图、英文名、完整卡号和 Draw Trigger 文本。玩家选择该候选并点击 Confirm，提交当前会话的 `ChooseCardsCommand`。
+- 7.6.2 在效果面板持续展示来源卡，玩家阅读 Activate trigger 选项并点击 Confirm，提交 `ChooseOptionCommand`。场景按钮文案为 Confirm，其代码字段为 `okButton`。
+- 上述两步开放对应玩家面板操作。教学 Host 的 `LocalAutomation` 应将这两个会话交还给玩家，Director 按当前会话 ID、拥有者和候选 token 校验命令。
+- 本课引导发动 Draw Trigger，教学面板限制 Cancel 并显示当前学习目标。普通对战的可选发动流程继续由规则与现有面板处理。
+- 7.6.3 在玩家确认后播放抽牌与 Trigger 收尾演出，来源 084 进入 Sideline，抽到的 074 进入手牌。展示缓存仅保存已经公开的来源信息，跨越会话切换持续显示至本段结束。
+- 7.6.4 在规则结算和演出都完成后展示来源卡与结果卡。玩家点击 Continue 后进入 `OpponentBlockAttack`，对手第二次攻击在这一确认后开始。
+- 选择候选、确认候选、确认发动、效果结算与 Continue 分别验证。点击尚未被规则接受或演出未结束时保持当前步骤。
 
 ## 测试
 
-- EditMode：为 Director 增加分步正文测试，覆盖阶段切换、打出能源、攻击目标、No Block、Yes Block、Blocker 与 Trigger 自动结算。
+- EditMode：为 Director 增加分步正文测试，覆盖阶段切换、打出能源、攻击目标、No Block、Yes Block、Blocker 与玩家 Trigger 选择及发动。
 - PlayMode：扩充真实 Tutorial 全流程测试，在每次实际点击或拖放前断言面板正文与下一动作一致。
 - Overlay 测试：确认输入锁定不会再把所有正文替换为 `Opponent is taking a turn…`。
+- Trigger 测试验证等待玩家时 Host 保持当前会话，面板显示来源 084 与效果文本，候选 Confirm 和发动 Confirm 各提交一次有效命令，抽牌结果展示 074，玩家 Continue 前保持本课。
 - 回归：运行 Networking PlayMode 全程序集，并保留现有 Builder 稳定性验证。
 
 ## 非目标

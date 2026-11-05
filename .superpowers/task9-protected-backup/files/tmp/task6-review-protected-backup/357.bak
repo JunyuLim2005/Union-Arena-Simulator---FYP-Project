@@ -1,0 +1,165 @@
+# Review package: fe4da219..15ee11ba
+
+## Commits
+15ee11ba feat: choose revealed life cards one at a time
+
+## Files changed
+ .../Network/Domain/Engine/UATriggerEngine.cs       | 31 +++++++-----
+ Assets/Tests/EditMode/AttackResolutionTests.cs     | 55 ++++++++++++++++++++++
+ 2 files changed, 75 insertions(+), 11 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs b/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
+index ff9a0f6c..ff1a8b57 100644
+--- a/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
+@@ -1,49 +1,58 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ 
+ namespace FYP.UA.MatchCore
+ {
+     public static class UATriggerEngine
+     {
++        internal const string LifeCardChoiceRuleId = "system.life-card.choose";
++        internal const string LifeCardSidelineRuleId =
++            "system.life-card.confirm-sideline";
++        internal const string LifeTriggerActivationRuleId =
++            "system.life-trigger.confirm-activation";
++
+         private const string PurplePlayRule =
+             "system.trigger.color.purple";
+         private const string GreenPlayRule =
+             "system.trigger.color.green";
+         private const string ReplaceFrontRule =
+             "system.trigger.color.replace.front";
+         private const string ReplaceEnergyRule =
+             "system.trigger.color.replace.energy";
+ 
+         public static void BeginTriggerCheck(MatchState state)
+         {
+             TriggerCheckState check = state?.PendingTriggerCheck ??
+                 throw new InvalidOperationException(
+                     "A Trigger Check must exist before it begins.");
+             PlayerMatchState defender = state.Player(check.DamagedPlayer);
+-            string[] triggerIds = defender.RevealedLife
+-                .Where(card => card.TopDefinition.Trigger != TriggerKind.None)
+-                .Select(card => card.TopInstanceId)
+-                .ToArray();
+-            if (triggerIds.Length == 0)
++            if (defender.RevealedLife.Count == 0)
+             {
+                 CompleteTriggerCheck(state);
+                 return;
+             }
+ 
+-            state.PendingEffectSession = new EffectSessionState(
+-                state.NextSessionId("trigger-order"),
+-                check.DamagedPlayer,
+-                0,
+-                triggerIds,
+-                EffectSessionKind.LifeTriggerOrder);
++            RuleResult opened = EvaRuleCards.OpenChoice(state,
++                new EffectChoiceRequest(
++                    LifeCardChoiceRuleId,
++                    defender.RevealedLife[0].TopInstanceId,
++                    check.DamagedPlayer,
++                    EffectChoiceStepDefinition.ChooseCards(
++                        "card", 1, 1, false,
++                        EffectCandidateQuery.OwnerZone(CardZone.RevealedLife))));
++            if (!opened.Accepted)
++            {
++                throw new InvalidOperationException(
++                    "The next life card choice could not be opened.");
++            }
+         }
+ 
+         internal static RuleResult OrderLifeTriggers(
+             MatchState state,
+             PlayerId actor,
+             string sessionId,
+             IReadOnlyList<string> orderedTriggerIds)
+         {
+             if (state == null)
+             {
+diff --git a/Assets/Tests/EditMode/AttackResolutionTests.cs b/Assets/Tests/EditMode/AttackResolutionTests.cs
+index c22c227e..74dc0454 100644
+--- a/Assets/Tests/EditMode/AttackResolutionTests.cs
++++ b/Assets/Tests/EditMode/AttackResolutionTests.cs
+@@ -1198,20 +1198,75 @@ namespace FYP.UA.MatchCore.Tests
+                 new PlayerId(0),
+                 attacker.TopInstanceId);
+ 
+             Assert.That(result.Accepted, Is.True);
+             Assert.That(state.Player(0).FrontLine, Is.Empty);
+             Assert.That(state.AttackStep, Is.EqualTo(AttackStep.None));
+             Assert.That(state.PendingAttack, Is.Null);
+             Assert.That(state.PendingEffectSession, Is.Null);
+         }
+ 
++        [Test]
++        public void NoTriggerLifeWaitsForDefenderCardChoice()
++        {
++            MatchState state = CreateAttackMatch();
++            CardState attacker = AddFrontCharacter(
++                state, 0, "per-card-attacker", 3000, directDamage: 2);
++            ReplaceLifeWithNoTriggers(state, 1, 2);
++            Process(state, new PlayerId(0), "declare",
++                new DeclareAttackCommand(attacker.TopInstanceId));
++            EffectSessionState damage = state.PendingEffectSession;
++
++            CommandResult result = Process(state, new PlayerId(0), "reveal",
++                new SelectLifeCardsCommand(damage.Id,
++                    damage.CandidateTokens.Take(2).ToArray()));
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.AttackStep, Is.EqualTo(AttackStep.TriggerCheck));
++            Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
++            Assert.That(state.PendingEffectSession.RuleId,
++                Is.EqualTo(UATriggerEngine.LifeCardChoiceRuleId));
++            Assert.That(state.PendingEffectSession.MinimumSelections, Is.EqualTo(1));
++            Assert.That(state.PendingEffectSession.MaximumSelections, Is.EqualTo(1));
++            Assert.That(state.PendingEffectSession.IsOptional, Is.False);
++            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
++                Is.EquivalentTo(state.Player(1).RevealedLife.Select(card =>
++                    card.TopInstanceId)));
++        }
++
++        [Test]
++        public void MixedLifeChoiceIncludesTriggerAndNoTriggerCards()
++        {
++            MatchState state = CreateAttackMatch();
++            CardState attacker = AddFrontCharacter(
++                state, 0, "mixed-attacker", 3000, directDamage: 2);
++            ReplaceLifeWithTriggers(state, 1, 2, TriggerKind.Draw);
++            state.Player(1).Life[1] = new CardState("plain-life",
++                new CardDefinition("PLAIN", CardType.Event, 0, 0,
++                    EnergyRequirement.None, EnergyRequirement.None, "-", "-",
++                    TriggerKind.None, string.Empty),
++                new PlayerId(1), CardZone.Life) { Slot = 1 };
++            Process(state, new PlayerId(0), "declare-mixed",
++                new DeclareAttackCommand(attacker.TopInstanceId));
++            EffectSessionState damage = state.PendingEffectSession;
++            Process(state, new PlayerId(0), "reveal-mixed",
++                new SelectLifeCardsCommand(damage.Id,
++                    damage.CandidateTokens.Take(2).ToArray()));
++
++            Assert.That(state.PendingEffectSession.CandidateInstanceIds,
++                Is.EquivalentTo(state.Player(1).RevealedLife.Select(card =>
++                    card.TopInstanceId)));
++            Assert.That(state.Player(1).RevealedLife.Select(card =>
++                    card.TopDefinition.Trigger),
++                Is.EquivalentTo(new[] { TriggerKind.Draw, TriggerKind.None }));
++        }
++
+         [Test]
+         public void InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision()
+         {
+             MatchState state = CreateAttackMatch();
+             ReplaceLifeWithNoTriggers(state, 1, 4);
+             CardState attacker = AddFrontCharacter(
+                 state, 0, "reservation-source", 3000);
+             AddFrontCharacter(state, 1, "active-blocker", 3000);
+             Assert.That(Process(
+                 state,

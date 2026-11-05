@@ -1,0 +1,36 @@
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-4'
+$allowed = @('Assets/Script/UI/UAMainMenuUI.cs','Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs','Assets/Tests/EditMode/UAEnglishUiAuditTests.cs')
+$protected = @(Get-Content -Raw -LiteralPath (Join-Path $taskRoot 'protected-manifest.json') | ConvertFrom-Json)
+$clean = @(Get-Content -Raw -LiteralPath (Join-Path $taskRoot 'pre-clean-hashes.json') | ConvertFrom-Json)
+$changed = @()
+foreach ($entry in $clean) {
+ if ($allowed -contains $entry.Path) { continue }
+ $original = Join-Path $projectPath $entry.Path
+ if (-not (Test-Path -LiteralPath $original -PathType Leaf)) { throw ('Missing clean tracked file: ' + $entry.Path) }
+ if ((Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash -ne $entry.Hash) { $changed += $entry.Path }
+}
+$restored = @()
+foreach ($relative in $changed) {
+ if ($allowed -contains $relative -or $protected.Path -contains $relative) { continue }
+ $entry = @($clean | Where-Object Path -eq $relative)
+ if ($entry.Count -ne 1 -or -not $entry[0].Backup) { throw ('Unproven incidental file: ' + $relative) }
+ $entry = $entry[0]
+ if ((Get-FileHash -LiteralPath $entry.Backup -Algorithm SHA256).Hash -ne $entry.Hash) { throw ('Clean backup mismatch: ' + $relative) }
+ $original = Join-Path $projectPath $relative
+ $resolved = [IO.Path]::GetFullPath($original)
+ if (-not $resolved.StartsWith($projectPath + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Outside project' }
+ $observedHash = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ $generatedCopy = Join-Path $taskRoot ('incidental-generated/' + $relative)
+ New-Item -ItemType Directory -Path (Split-Path -Parent $generatedCopy) -Force | Out-Null
+ Copy-Item -LiteralPath $original -Destination $generatedCopy -Force
+ Copy-Item -LiteralPath $entry.Backup -Destination $original -Force
+ $finalHash = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ if ($finalHash -ne $entry.Hash) { throw ('Clean restoration mismatch: ' + $relative) }
+ $restored += [pscustomobject]@{Path=$relative; Entry=$entry.Hash; Observed=$observedHash; Final=$finalHash; GeneratedCopy=$generatedCopy}
+}
+$restored | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot 'incidental-restorations.json')
+'Restored proven pre-task clean incidental files: ' + $restored.Count
+$restored.Path
+

@@ -1,165 +1,199 @@
-### Task 1: Download Bootstrap 运行时 UI 全英文
+### Task 1: Ordered Match Setup and Fixed EVA Deck Order
 
 **Files:**
-- Modify: `Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs`
-- Modify: `Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs`
-- Modify: `Assets/CardContent/Runtime/UI/CardDownloadView.cs`
-- Modify: `Assets/CardContent/Editor/CardContentBootstrapSceneBuilder.cs`
-- Modify: `Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity`
+- Modify: `Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs`
+- Create: `Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs`
+- Create: `Assets/Tests/EditMode/UATutorialDeckOrderTests.cs`
 
 **Interfaces:**
-- Consumes: `CardDownloadPresentation.FromProgress(CardContentProgress, double)` 与 `FromResult(CardContentResult)`。
-- Produces: Download Bootstrap 的稳定英文状态文字；不改变 Progress、按钮显示或场景跳转行为。
+- Produces: `MatchSetupEngine.CreateOrdered(string, EvaRedDeckDefinition, EvaRedDeckDefinition, int)`
+- Produces: `UATutorialDeckOrder.CreatePlayerZero(EvaRedDeckDefinition)` and `CreatePlayerOne(EvaRedDeckDefinition)`
+- Preserves: existing `MatchSetupEngine.Create(string, EvaRedDeckDefinition, EvaRedDeckDefinition, int)` shuffle behavior and public signature.
 
-- [ ] **Step 1: 把 PlayMode 预期改为英文，形成 RED**
+- [ ] **Step 1: Write failing ordered-setup tests**
 
-将现有中文断言与 TestCase 改为以下精确文案，并同步把测试名中的 `ChineseStatus`／`MapsChineseStatus` 改为 `EnglishStatus`／`MapsEnglishStatus`：
-
-```csharp
-Assert.That(presentation.StatusText, Is.EqualTo(
-    "The first installation requires card content. Please retry.\n" +
-    "Details: Invalid path in AssetBundleProvider: '<undefined>'."));
-
-Assert.That(presentation.StatusText,
-    Is.EqualTo("Downloading card image resources..."));
-Assert.That(presentation.BundleText,
-    Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
-
-[TestCase(CardContentState.AwaitingMobileConsent,
-    "Mobile data detected. Confirm to start downloading.", true, false, true)]
-[TestCase(CardContentState.InsufficientSpace,
-    "Not enough storage space to download card content.", false, true, true)]
-[TestCase(CardContentState.RetryableFailure,
-    "Card content update failed. Please retry.", false, true, true)]
-[TestCase(CardContentState.FatalFirstInstallFailure,
-    "The first installation requires card content. Please retry.", false, true, true)]
-```
-
-把 Ready fallback 断言改为：
-
-```csharp
-Assert.That(presentation.StatusText,
-    Is.EqualTo("Update failed. Using the installed card content."));
-```
-
-- [ ] **Step 2: 运行 Download PlayMode 测试并确认正确失败**
-
-Run:
-
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
-```
-
-Expected: exit 非 0；失败集中在 `CardDownloadViewTests` 的中文实际值与英文预期不一致，下载数值与按钮可见性测试仍通过。
-
-- [ ] **Step 3: 用最小替换实现英文 Download Presentation**
-
-在 `CardDownloadView.cs` 使用以下精确实现：
-
-```csharp
-string bundle = downloading &&
-    !string.IsNullOrWhiteSpace(progress.CurrentBundleName)
-        ? "Current bundle: " + progress.CurrentBundleName
-        : string.Empty;
-```
-
-```csharp
-return new CardDownloadPresentation(
-    presentation.StatusText + "\nDetails: " +
-    result.ErrorMessage.Trim(),
-    presentation.BundleText,
-    presentation.BytesText,
-    presentation.SpeedText,
-    presentation.Progress01,
-    presentation.ShowMobileConsent,
-    presentation.ShowRetry,
-    presentation.ShowExit);
-```
-
-```csharp
-private static string StatusFor(CardContentState state)
-{
-    switch (state)
-    {
-        case CardContentState.Checking:
-            return "Checking card image resources...";
-        case CardContentState.AwaitingMobileConsent:
-            return "Mobile data detected. Confirm to start downloading.";
-        case CardContentState.InsufficientSpace:
-            return "Not enough storage space to download card content.";
-        case CardContentState.Downloading:
-            return "Downloading card image resources...";
-        case CardContentState.Validating:
-            return "Validating card image resources...";
-        case CardContentState.Ready:
-            return "Card content is ready.";
-        case CardContentState.ReadyWithOldVersion:
-            return "Update failed. Using the installed card content.";
-        case CardContentState.RetryableFailure:
-            return "Card content update failed. Please retry.";
-        case CardContentState.FatalFirstInstallFailure:
-            return "The first installation requires card content. Please retry.";
-        default:
-            throw new ArgumentOutOfRangeException(nameof(state), state,
-                "Unknown card-content state.");
-    }
-}
-```
-
-- [ ] **Step 4: 以场景内容审计替换过时的中文字形测试**
-
-在 `CardContentBootstrapSceneBuilderTests.cs` 删除
-`CardContentChineseUiTextIsCoveredByTheConfiguredFont`，加入必要的
-`UnityEditor.SceneManagement`、`UnityEngine.SceneManagement`、`UnityEngine.UI`
-using，并新增：
+Add tests that build `EvaRedFixture.CreateDeck()`, call both order factories, then assert:
 
 ```csharp
 [Test]
-public void BuiltBootstrapSceneUsesEnglishUiCopy()
+public void OrderedSetupDealsExactTutorialZones()
 {
-    FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
-    Scene scene = EditorSceneManager.OpenScene(
-        FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.ScenePath,
-        OpenSceneMode.Single);
-    GameObject[] roots = scene.GetRootGameObjects();
-    string[] copy = roots.SelectMany(root =>
-            root.GetComponentsInChildren<TMP_Text>(true))
-        .Select(text => text.text)
-        .Concat(roots.SelectMany(root =>
-            root.GetComponentsInChildren<Text>(true))
-            .Select(text => text.text))
-        .ToArray();
+    EvaRedDeckDefinition source = EvaRedFixture.CreateDeck();
+    MatchState state = MatchSetupEngine.CreateOrdered(
+        "tutorial-order",
+        UATutorialDeckOrder.CreatePlayerZero(source),
+        UATutorialDeckOrder.CreatePlayerOne(source),
+        12012);
 
-    Assert.That(copy, Does.Contain("Checking card image resources..."));
-    Assert.That(copy, Does.Contain("Confirm download"));
-    Assert.That(copy, Does.Contain("Retry"));
-    Assert.That(copy, Does.Contain("Exit"));
-    foreach (string value in copy.Where(value =>
-                 !string.IsNullOrWhiteSpace(value)))
-        Assert.That(value, Does.Not.Match(
-            "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
-            value);
+    Assert.That(state.Player(0).Hand.Select(CardId), Is.EqualTo(new[]
+    {
+        "UA44BT/EVA-1-069C", "UA44BT/EVA-1-069C",
+        "UA44BT/EVA-1-071R", "UA44BT/EVA-1-074U",
+        "UA44BT/EVA-1-080SR★", "UA44BT/EVA-1-094C",
+        "UA44BT/EVA-1-100U"
+    }));
+
+    Assert.That(MatchSetupEngine.DecideMulligan(
+        state, new PlayerId(0), false).Accepted, Is.True);
+    Assert.That(MatchSetupEngine.DecideMulligan(
+        state, new PlayerId(1), false).Accepted, Is.True);
+
+    Assert.That(state.Player(0).Life.Select(CardId), Is.EqualTo(new[]
+    {
+        "UA44BT/EVA-1-084C", "UA44BT/EVA-1-075R",
+        "UA44BT/EVA-1-071R", "UA44BT/EVA-1-080SR★",
+        "UA44BT/EVA-1-094C", "UA44ST/EVA-1-105SR",
+        "UAPR/EVA-1-070U"
+    }));
+    Assert.That(state.Player(0).Deck.Take(2).Select(CardId),
+        Is.EqualTo(new[]
+        {
+            "UA44BT/EVA-1-085R", "UA44BT/EVA-1-074U"
+        }));
 }
+
+[Test]
+public void TutorialOrderPreservesExactSourceMultiset()
+{
+    EvaRedDeckDefinition source = EvaRedFixture.CreateDeck();
+    foreach (EvaRedDeckDefinition arranged in new[]
+    {
+        UATutorialDeckOrder.CreatePlayerZero(source),
+        UATutorialDeckOrder.CreatePlayerOne(source)
+    })
+    {
+        Assert.That(arranged.CardIds.Count, Is.EqualTo(50));
+        Assert.That(arranged.CardIds.GroupBy(CardNumber.Normalize)
+            .ToDictionary(group => group.Key, group => group.Count()),
+            Is.EqualTo(source.CardIds.GroupBy(CardNumber.Normalize)
+                .ToDictionary(group => group.Key, group => group.Count())));
+    }
+}
+
+private static string CardId(CardState card) => card.Definition.CardId;
 ```
 
-保留 `CardContentBootstrapSceneBuilder.TranslateBootstrapCopy` 对旧场景中文字的迁移映射；这些字符串只用于 Editor 建场迁移，不会出现在 Player UI。
-
-- [ ] **Step 5: 运行 Download EditMode 与 PlayMode 测试确认 GREEN**
+- [ ] **Step 2: Run the focused tests and verify RED**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform EditMode -AssemblyNames FYP.UA.MatchCore.Tests
 ```
 
-Expected: 两个命令均 exit 0，并输出 `Unity EditMode tests passed:`／`Unity PlayMode tests passed:`；没有中文预期失败。
+Expected: exit non-zero; compiler reports `CreateOrdered` and `UATutorialDeckOrder` do not exist.
 
-- [ ] **Step 6: 提交 Download Bootstrap 英文化**
+- [ ] **Step 3: Add the minimal ordered setup seam**
+
+Refactor `MatchSetupEngine.Create` so the existing method calls this private method with `shuffle: true`:
+
+```csharp
+private static MatchState CreateCore(
+    string matchId,
+    EvaRedDeckDefinition playerZeroDeck,
+    EvaRedDeckDefinition playerOneDeck,
+    int seed,
+    bool shuffle)
+```
+
+Then add:
+
+```csharp
+public static MatchState CreateOrdered(
+    string matchId,
+    EvaRedDeckDefinition playerZeroDeck,
+    EvaRedDeckDefinition playerOneDeck,
+    int seed)
+{
+    return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
+        shuffle: false);
+}
+```
+
+Inside `CreateCore`, keep every existing validation and deal call unchanged; wrap only the two existing `Shuffle` calls:
+
+```csharp
+if (shuffle)
+{
+    Shuffle(state, playerZero.Deck);
+    Shuffle(state, playerOne.Deck);
+}
+```
+
+- [ ] **Step 4: Implement exact fixed order extraction**
+
+Create `UATutorialDeckOrder` with the exact arrays from the design. `Arrange` must remove one matching occurrence from a mutable copy for every fixed id and throw if the source lacks it; append untouched source occurrences in original order and canonicalize the result:
+
+```csharp
+private static EvaRedDeckDefinition Arrange(
+    EvaRedDeckDefinition source,
+    IEnumerable<string> fixedPrefix)
+{
+    if (source == null)
+        throw new ArgumentNullException(nameof(source));
+
+    var remaining = new List<string>(source.CardIds);
+    var ordered = new List<string>(source.CardIds.Count);
+    foreach (string cardId in fixedPrefix)
+    {
+        int index = remaining.FindIndex(candidate =>
+            string.Equals(candidate, cardId, StringComparison.Ordinal));
+        if (index < 0)
+            throw new ArgumentException(
+                $"Tutorial card '{cardId}' is missing from the deck.",
+                nameof(source));
+        ordered.Add(remaining[index]);
+        remaining.RemoveAt(index);
+    }
+    ordered.AddRange(remaining);
+    if (ordered.Count != 50)
+        throw new ArgumentException(
+            "Tutorial requires a 50-card deck.", nameof(source));
+    return EvaRedDeckCanonicalizer.Create(ordered, source.Catalog);
+}
+```
+
+Expose these ids for the Director and opponent, then use the exact prefixes below. The first 7 are opening hand, next 7 are Life, and final 2 are the relevant top-deck draws:
+
+```csharp
+public const string Eva069 = "UA44BT/EVA-1-069C";
+public const string Eva071 = "UA44BT/EVA-1-071R";
+public const string Eva074 = "UA44BT/EVA-1-074U";
+public const string Eva075 = "UA44BT/EVA-1-075R";
+public const string Eva080 = "UA44BT/EVA-1-080SR★";
+public const string Eva084 = "UA44BT/EVA-1-084C";
+public const string Eva085 = "UA44BT/EVA-1-085R";
+public const string Eva094 = "UA44BT/EVA-1-094C";
+public const string Eva100 = "UA44BT/EVA-1-100U";
+public const string Eva105 = "UA44ST/EVA-1-105SR";
+public const string Eva070Promo = "UAPR/EVA-1-070U";
+
+private static readonly string[] PlayerZeroPrefix =
+{
+    Eva069, Eva069, Eva071, Eva074, Eva080, Eva094, Eva100,
+    Eva084, Eva075, Eva071, Eva080, Eva094, Eva105, Eva070Promo,
+    Eva085, Eva074
+};
+
+private static readonly string[] PlayerOnePrefix =
+{
+    Eva074, Eva069, Eva071, Eva080, Eva094, Eva100, Eva105,
+    Eva069, Eva075, Eva071, Eva080, Eva094, Eva105, Eva070Promo,
+    Eva084, Eva085
+};
+```
+
+- [ ] **Step 5: Run MatchCore tests and verify GREEN**
+
+Run the Task 1 command again.
+
+Expected: `FYP.UA.MatchCore.Tests` passes with the two new tests; existing shuffle tests remain green.
+
+- [ ] **Step 6: Commit Task 1**
 
 ```powershell
-git add -- 'Assets/CardContent/Runtime/UI/CardDownloadView.cs' 'Assets/CardContent/Editor/CardContentBootstrapSceneBuilder.cs' 'Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs' 'Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs' 'Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity'
-git commit -m "feat: make card download UI English"
+git add -- 'Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs' 'Assets/Script/Network/Domain/Tutorial/UATutorialDeckOrder.cs' 'Assets/Tests/EditMode/UATutorialDeckOrderTests.cs'
+git commit -m "feat: add deterministic EVA tutorial setup"
 ```
 
 ---

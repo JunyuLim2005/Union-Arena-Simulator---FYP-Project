@@ -1,0 +1,63 @@
+### Task 5: Final Build Verification and Windows Player Acceptance Boundary
+
+**Files:**
+- Modify only if a verification defect is found: files owned by Tasks 1–4.
+- Record no generated logs or test-result XML files in commits.
+
+**Interfaces:**
+- Consumes: complete Settings implementation and the repository’s established validation commands.
+- Produces: reproducible automated evidence plus an explicit manual Windows Player checklist.
+
+- [ ] **Step 1: Re-run both authoritative builders**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate'
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate'
+```
+
+Expected: both exit 0, both repeated-build checks pass, and no unrelated Scene changes appear.
+
+- [ ] **Step 2: Run the complete relevant automated suites**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: zero failures. Compare any Card Content failures only against the documented baseline; do not claim unrelated baseline AssetBundle fixture failures were fixed.
+
+- [ ] **Step 3: Inspect the final diff and generated assets**
+
+Run:
+
+```powershell
+git diff --check
+git status --short
+git diff --stat
+git diff -- 'Assets/Scenes/UA/UA Settings.unity' 'ProjectSettings/EditorBuildSettings.asset'
+```
+
+Expected: no whitespace errors; no user-owned dirty files are staged; Settings is build index 2; the confirmation overlay is inactive in Scene YAML; audio clips and all serialized references are present.
+
+- [ ] **Step 4: Perform or explicitly defer Windows Player manual acceptance**
+
+Build a Windows Player and verify all of the following before claiming real display switching is fully passed:
+
+1. Main Menu → Settings opens the new Scene.
+2. BGM starts automatically; both sliders update audio and integer percentages immediately; `Test SFX` plays `draw.wav` at the selected SFX volume.
+3. Windowed works at 1280×720, 1600×900, and 1920×1080.
+4. Borderless works at all three render resolutions without clipping controls.
+5. Apply blocks all background interaction and Back while the modal is visible.
+6. `Keep changes` persists after restart.
+7. `Revert`, waiting ten seconds, and leaving the Scene during confirmation each restore the previous confirmed display.
+8. Battle BGM/SFX use the saved Settings values.
+
+If this manual run is not performed, report automated results separately and state “Windows Player display switching requires manual acceptance.”
+
+- [ ] **Step 5: Handle verification defects without broad staging**
+
+If verification finds a defect, return to the owning task, add a regression assertion beside that task's existing tests, apply the minimal fix, rerun that task's targeted command and both authoritative suites, then stage only the named source/test files shown by `git status --short`. Do not use `git add -A`, do not stage test-result XML files, and do not create an empty commit when no defect was found.

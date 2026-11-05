@@ -1,0 +1,160 @@
+# Review package: 8e987a94..796da0f1
+
+## Commits
+796da0f1 fix: persist collapsible panel scene bindings
+
+## Files changed
+ .../Network/Presentation/UACollapsiblePanel.cs     | 23 +++++++++----
+ Assets/Tests/PlayMode/UACollapsiblePanelTests.cs   | 39 ++++++++++++++++++++++
+ 2 files changed, 56 insertions(+), 6 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+index 7bdb1d20..f8379ae8 100644
+--- a/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
++++ b/Assets/Script/Network/Presentation/UACollapsiblePanel.cs
+@@ -7,22 +7,22 @@ using UnityEngine.UI;
+ public sealed class UACollapsiblePanel : MonoBehaviour
+ {
+     public static event Action<UACollapsiblePanel, bool> GlobalCollapseStateChanged;
+     public static event Action<UACollapsiblePanel> GlobalExpandRequested;
+     public static event Action<UACollapsiblePanel> GlobalOperationBegan;
+ 
+     public bool IsOpen { get; private set; }
+     public bool IsCollapsed { get; private set; }
+     public string OperationId { get; private set; }
+ 
+-    private GameObject fullContent;
+-    private Graphic backdrop;
++    [SerializeField] private GameObject fullContent;
++    [SerializeField] private Graphic backdrop;
+     private CanvasGroup contentGroup;
+     private CanvasGroup backdropGroup;
+     private RectTransform statusBar;
+     private TMP_Text statusText;
+     private Button collapseButton;
+     private Button expandButton;
+     private LayoutElement barLayout;
+     private Coroutine transition;
+     private string status = "Action pending";
+     private bool interactionSuppressed;
+@@ -36,27 +36,38 @@ public sealed class UACollapsiblePanel : MonoBehaviour
+     {
+         if (operationRoot == null)
+             throw new ArgumentNullException(nameof(operationRoot));
+         if (fullContent == null)
+             throw new ArgumentNullException(nameof(fullContent));
+         UACollapsiblePanel panel = operationRoot.GetComponent<UACollapsiblePanel>();
+         if (panel == null)
+             panel = operationRoot.AddComponent<UACollapsiblePanel>();
+         panel.fullContent = fullContent;
+         panel.backdrop = backdrop;
+-        panel.contentGroup = fullContent.GetComponent<CanvasGroup>();
+-        panel.backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
+-        panel.EnsureVisuals();
+-        panel.ApplyCurrentState(false);
++        panel.InitializeBindings();
+         return panel;
+     }
+ 
++    private void Awake()
++    {
++        if (fullContent != null)
++            InitializeBindings();
++    }
++
++    private void InitializeBindings()
++    {
++        contentGroup = fullContent.GetComponent<CanvasGroup>();
++        backdropGroup = backdrop != null ? backdrop.GetComponent<CanvasGroup>() : null;
++        EnsureVisuals();
++        ApplyCurrentState(false);
++    }
++
+     public void BeginOperation(string operationId, string title, string progressText = null)
+     {
+         string next = string.IsNullOrWhiteSpace(operationId)
+             ? BuildFallbackOperationId(title) : operationId;
+         bool sameOperation = IsOpen && string.Equals(OperationId, next, StringComparison.Ordinal);
+         IsOpen = true;
+         OperationId = next;
+         UpdateStatus(title, progressText);
+         EnsureVisuals();
+         if (!sameOperation)
+diff --git a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+index 819627b6..9ded440e 100644
+--- a/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
++++ b/Assets/Tests/PlayMode/UACollapsiblePanelTests.cs
+@@ -1,12 +1,13 @@
+ using System;
+ using System.Collections;
++using System.Linq;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.TestTools;
+ using UnityEngine.UI;
+ using Object = UnityEngine.Object;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UACollapsiblePanelTests
+@@ -14,20 +15,58 @@ namespace FYP.UA.Networking.Tests
+         private GameObject canvas;
+ 
+         [TearDown]
+         public void TearDown()
+         {
+             Time.timeScale = 1f;
+             if (canvas != null)
+                 Object.DestroyImmediate(canvas);
+         }
+ 
++        [UnityTest]
++        public IEnumerator ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals()
++        {
++            UACollapsiblePanel original = CreatePanel(out GameObject originalContent,
++                out Image originalBackdrop);
++            original.BeginOperation("original", "Original");
++            GameObject clone = Object.Instantiate(original.gameObject, canvas.transform);
++            UACollapsiblePanel panel = clone.GetComponent<UACollapsiblePanel>();
++            GameObject content = clone.transform.Find("Content").gameObject;
++            Image backdrop = clone.transform.Find("Backdrop").GetComponent<Image>();
++
++            panel.BeginOperation("clone", "Cloned operation");
++            Assert.That(content.activeSelf, Is.True);
++            panel.Collapse();
++            yield return WaitForTransition();
++            Assert.That(content.activeSelf, Is.False,
++                "A reloaded panel must retain its cloned full-content binding.");
++            Assert.That(backdrop.raycastTarget, Is.False);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.Zero);
++            Assert.That(originalContent.activeSelf, Is.True);
++            Assert.That(originalBackdrop.raycastTarget, Is.True);
++
++            clone.transform.Find("Collapsed Status Bar/Expand Button")
++                .GetComponent<Button>().onClick.Invoke();
++            yield return WaitForTransition();
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(content.activeSelf, Is.True);
++            Assert.That(backdrop.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
++            content.transform.Find("Collapse Button").GetComponent<Button>().onClick.Invoke();
++            yield return WaitForTransition();
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(content.activeSelf, Is.False);
++            Assert.That(clone.GetComponentsInChildren<Transform>(true)
++                .Count(item => item.name == "Collapsed Status Bar"), Is.EqualTo(1));
++            Assert.That(clone.GetComponentsInChildren<Transform>(true)
++                .Count(item => item.name == "Collapse Button"), Is.EqualTo(1));
++        }
++
+         [UnityTest]
+         public IEnumerator SameOperationKeepsCollapseAndNewOperationExpands()
+         {
+             UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop);
+             panel.BeginOperation("effect:s1:0:top", "Arrange cards", "1/2");
+             panel.Collapse();
+             yield return WaitForTransition();
+             Assert.That(panel.IsCollapsed, Is.True);
+             Assert.That(content.activeSelf, Is.False);
+             Assert.That(backdrop.raycastTarget, Is.False);

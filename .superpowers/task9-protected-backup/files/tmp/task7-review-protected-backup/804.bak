@@ -1,0 +1,39 @@
+# Task 2 Report: Shared Modal Viewer Dismissal
+
+## Status
+
+DONE_WITH_CONCERNS
+
+## Changes
+
+- Added `SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked` as a parameterized PlayMode regression for `Player:graveyard`, `Player:removed`, and `field:under-cards`.
+- Updated `SetAuthoritativeInteractionEnabled` so Cancel stays interactive while `CurrentViewerKey` is non-null. Mandatory effect selections retain the existing `enabled && AllowCancel` behavior because they have no viewer key.
+
+## Test runs
+
+Both required invocations of:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+exited with code 1 before tests ran. The Unity logs contain this exact licensing refusal:
+
+```text
+[Licensing::IpcConnector] Connection to channel LicenseClient-Inori refused
+```
+
+The RED run log is `Logs/UnityTests-PlayMode-20260928T001319059Z.log`; the GREEN run log is `Logs/UnityTests-PlayMode-20260928T001356526Z.log`. Neither run produced test results, so the regression was not observed failing or passing. The blocked runs are not counted as RED/GREEN evidence.
+
+## Self-review
+
+- The behavior is shared across viewer keys; there is no Graveyard-specific branch.
+- The public API is unchanged.
+- Confirm and card-option controls remain gated by `enabled`.
+- Mandatory effect Cancel behavior remains gated by both `enabled` and `AllowCancel`.
+- `git diff --check` completed cleanly.
+- Only the two requested implementation/test files were staged for the Task 2 commit. A pre-existing `.superpowers/sdd/progress.md` modification was left untouched.
+
+## Commit
+
+See the Task 2 commit reported in the handoff.

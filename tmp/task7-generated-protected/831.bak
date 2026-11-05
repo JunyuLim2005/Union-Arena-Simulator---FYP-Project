@@ -1,0 +1,88 @@
+# Task 2 恢复实施报告
+
+## 状态与提交
+
+- 状态：DONE。
+- 分支：`codex/public-network`。
+- Task base：`c7108c20b101a14b75f8b7bdda75c91376545a91`。
+- 提交：`d0331ca29eaaed6514e8ca1d0e9cfbca0ba9e61b`，`refactor: attach room protocol to existing ngo sessions`。
+- 提交仅包含获准的九个文件。
+
+## RED 交接
+
+前一实施代理先加入 Task 2 测试，再以提升权限运行完整 `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`。交接记录表明 Unity 正常编译流程返回码 1，日志明确指出 `AttachHost`、`AttachClient`、`UARoomPhase`、`RoomProtocolVersion` 缺失，构成有效 RED。更早一次沙箱 License IPC 卡住不计 RED。我没有重跑或声称亲自观察该 RED；本次从遗留产品实现及测试 diff 接手。
+
+## 审计与逐文件变化
+
+- `Assets/Script/Network/Transport/UALanConnectionService.cs`：`IUALanTransport` 改为 `IUANetworkTransport`；增加 NGO 现有 host/client 附着、已连接端点事件回放、外部重连 handler，以及仅自建 LAN 会话才执行 shutdown 的生命周期标记。
+- `Assets/Script/Network/Transport/UANetworkCoordinator.cs`：接入新传输接口和 host/client 附着；host seat 分配兼容附着时的已连接回放；合法 seat 1 的已接受牌组可刷新重连 grant。
+- `Assets/Script/Network/Transport/UANetworkRoomSession.cs`：公开房间协议版本、`UARoomPhase`、`PhaseChanged` 和会话附着；按连接、牌组验证、准备、开局与释放阶段转换；合法 Deck 后补发 grant。
+- `Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs`：增加外部重连、离线拒绝附着、附着 host 不关闭 NGO 的测试；迁移接口名；本次恢复额外修正生产服务整合测试的手工通道，让牌组验证后的刷新 grant 真正交付客户端。
+- `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`：增加 host/client 附着、既有远端回放、阶段序列及 grant 刷新的测试；更新两个测试替身的新接口成员。
+- `Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs`：机械更新传输接口引用。
+- `Assets/Tests/PlayMode/UAReconnectTests.cs`：机械更新替身接口名及新接口方法。
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`：机械更新替身接口名及新接口方法。
+- `Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs`：机械更新替身接口名及新接口方法。
+
+审计现有九文件 diff 后，第一次完整测试为 805 总计、804 通过、1 失败。唯一失败是 `UANetworkCoordinatorTests.ProductionServicesRoomClientCoordinatorAndRuntimeOwnerRecover`：新增 grant 刷新使旧 token 失效，而测试手工交付首枚 grant 后遗漏刷新 grant；测试中的假 NGO manager 在拒绝旧 token 时抛出 `NullReferenceException`。在上述获准测试文件补一条消息交付后重跑完整 suite。
+
+## GREEN 验证
+
+- 命令：`& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`，提升权限运行，同一时间仅一个 Unity。
+- 输出：`Unity PlayMode tests passed: 805`；返回码 0。
+- XML：`Total=805 Passed=805 Failed=0 Skipped=0 Result=Passed`。
+- 指定 fixture：`UANetworkCoordinatorTests` 32/32；`UANetworkBootstrapTests` 146/146；`UALanFullMatchAcceptanceTests` 5/5；`UAReconnectTests` 42/42，均为 Passed。
+- `git diff --cached --check` 返回码 0，未报告空白错误。
+
+## 自审与保护
+
+提交前核对完整暂存 diff、九文件清单及测试结果。传输附着复用既有 NGO，没有再次启动 LAN；房间状态在附着回放之前设置，客户端可在回放时提交 Deck；host 验证 Deck 后刷新 token；LAN/重连回归通过。`git show --stat HEAD` 显示仅九个获准文件。
+
+`.superpowers/sdd/progress.md`、`FYP.slnx`、`TestResults-PlayMode.xml` 均未暂存或提交。标准 Unity runner 在授权下更新了测试 XML；日志与 Unity 生成的未跟踪 `Assets/InitTestScene6a2b4e31-a15d-443e-a8e4-7947d67a4560.unity` 及 `.meta` 亦未提交。
+
+## 疑虑
+
+无已知功能阻断。Unity 测试留下上述未跟踪临时场景文件；按保护范围未清理。
+
+## Review 后续修复（2026-10-21）
+
+- 状态：DONE_WITH_CONCERNS；追加提交 `a4f9a11c`，`fix: restore room phase after failed start`，仅修改 `UANetworkRoomSession.cs` 与 `UANetworkBootstrapTests.cs`。
+- 先在既有 start message/scene load 失败测试加入阶段断言，并加 state 创建失败与重试测试。focused RED 命令为 Unity 6000.3.9f1 `-runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UANetworkBootstrapTests`，结果 `UnityExitCode=2; Total=148 Passed=144 Failed=4`。三项失败分别显示 state 创建、start message 发送、scene load 失败后仍为 `InMatch`；第四项确认失败 AttachHost 发出 `WaitingForPlayer, NotConnected`。RED XML：`C:\Users\Inori\AppData\Local\Temp\Task2-Phase-RED-931da875f25c40039d9b59866f85a895.xml`。
+- 最小产品修复在每次开局尝试前设 `InMatch`（包括重试），并在上述三个失败出口恢复 `WaitingForReady`。测试还断言重试成功后为 `InMatch`。
+- 相同 focused filter 的 GREEN 结果：`UnityExitCode=0; Total=147 Passed=147 Failed=0`。GREEN XML：`C:\Users\Inori\AppData\Local\Temp\Task2-Phase-GREEN-ac3744de42f645efad8ce28b6ff894c2.xml`。最终 `git diff --cached --check` 返回码 0；暂存仅上述两个文件。保护文件及生成文件未提交。
+- Minor 延后：失败 AttachHost 可能先发布 `WaitingForPlayer` 再回 `NotConnected`。当前附着会同步回放已连接端点，成功路径又需先发布 `WaitingForPlayer` 再发布 `ValidatingDecks`；只把初始 `SetPhase` 移到成功返回后会颠倒阶段顺序。该失败测试仅用于确认 RED，未纳入最终提交；需另行设计事件发布时序。
+
+### Token finding：只读调查，未修改
+
+`UANetworkCoordinator.RefreshReconnectGrant` 按 brief 精确要求先调用 `UAReconnectService.Issue(...)`，再调用 `SendReconnect(...)`。`Issue` 立即用新哈希覆盖 seat 1 的原验证记录；客户端收到的旧 grant 因而失效。若刷新消息未交付（即使 `SendReconnect` 返回 true，也只是提交发送，不能证明客户端收到），客户端可能只持有旧 token，断线后被拒绝。`UANetworkCoordinatorTests` 的手工消息交付曾重现旧 token 拒绝；它现模拟成功交付两枚 grant。此风险和 brief 的精确伪代码存在取舍，故本次未改 token 行为。
+
+可供裁定的选项：
+
+1. 保持现有契约与提交：不扩范围，接受刷新 grant 丢失时旧 token 失效的风险。
+2. 授权最小可靠性扩展：`UAReconnectService` 为该 seat 暂时保留初始与刷新两枚 token 的验证哈希，在成功 rebind、过期或结束时同时撤销；`UANetworkRoomSession` 限制每次房间连接只刷新一次，避免重复 Deck 让两枚上限失效。`UANetworkCoordinator` 可继续沿用 brief 的 `Issue`/`SendReconnect` 顺序。需要扩大产品范围到 `UAReconnectService.cs`，测试范围包括 `UAReconnectTests.cs`、`UANetworkBootstrapTests.cs` 和 `UANetworkCoordinatorTests.cs`，覆盖刷新消息丢失、旧/新 token 的单次使用及过期。
+3. 若要求任何次数的刷新都不得淘汰客户端最后实际收到的 token，则需要客户端确认 grant 后再撤销旧 token；这会扩大 `UARoomMessage`/重连协议、coordinator、room 与 LAN/重连整合测试范围，超过最小方案。
+
+## 用户裁定后的 token 修复（2026-10-21）
+
+用户批准 bounded dual-hash 方案；此节取代上节“Token finding：未修改”的待裁定状态。提交 `d485d2f6`，`fix: preserve reconnect token during grant refresh`。仅提交 `UAReconnectService.cs`、`UAReconnectTests.cs`、`UANetworkRoomSession.cs`、`UANetworkBootstrapTests.cs` 四个授权文件。
+
+测试先行：`UAReconnectTests` 加入旧 grant 在刷新消息未交付时仍可在原 30 秒边界使用、消费后旧/新两枚不能重放、seat 0 不得重连，以及最多两枚哈希且刷新不延长既有宽限期的断言。Unity PlayMode focused `-assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UAReconnectTests` 的 RED 返回码 2，`Total=44 Passed=42 Failed=2`；失败分别为旧 grant 被覆盖与原宽限期被刷新重置。RED XML：`C:\Users\Inori\AppData\Local\Temp\Task2-Token-RED-45ee377af4314008b4ec54788b7c177a.xml`。
+
+调用点审计发现 `UANetworkRoomSession.HandleHostMessage` 可反复接受相同 Deck，并无限调用 `RefreshReconnectGrant`，挤掉客户端持有的旧 grant。先在 `UANetworkBootstrapTests` 加重复 Deck 断言，focused RED 返回码 2，`Total=147 Passed=146 Failed=1`，实得 3 枚而期望 2 枚 grant。RED XML：`C:\Users\Inori\AppData\Local\Temp\Task2-Refresh-RED-8a820dd2d7e64cc3bf4627cf457db0d1.xml`。
+
+产品实现让 `UAReconnectService` 每席位只保存当前与上一枚验证哈希，不保存明文。`Issue` 更新哈希窗口，已激活记录沿用原截止时间；`TryRebind` 可匹配任一哈希，但成功时移除整个记录，再签发下一枚 dormant grant，因此同席位另一枚和已消费 token 都不可重放。seat 1 限制及原超时检查保持不变。房间会话每个连接仅在首次合法 Deck 后请求一次刷新，重复连接事件不会重置 guard；远端断开后为下一连接重置。
+
+GREEN 验证（均为 Unity 6000.3.9f1 PlayMode，使用 `-assemblyNames FYP.UA.Networking.Tests`）：
+
+- `-testFilter FYP.UA.Networking.Tests.UAReconnectTests`：返回码 0，44/44。
+- `-testFilter FYP.UA.Networking.Tests.UANetworkBootstrapTests`：返回码 0，147/147。
+- `-testFilter FYP.UA.Networking.Tests.UANetworkCoordinatorTests`：返回码 0，32/32。
+- 完整命令 `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`：输出 `Unity PlayMode tests passed: 808`，返回码 0；XML `Total=808 Passed=808 Failed=0 Skipped=0`，LAN full match 5/5。
+
+提交前审阅四文件完整 diff；`git diff --cached --check` 返回码 0，暂存清单严格为上述四个文件。`.superpowers/sdd/progress.md`、`FYP.slnx`、`TestResults-PlayMode.xml`、Logs 与未跟踪 Unity 临时场景均未提交。既有失败 AttachHost 短暂阶段事件仍为 deferred Minor，不属于此次用户批准的 token 范围。
+
+## Start 后场景载入失败的客户端阶段恢复（2026-10-21）
+
+提交 `1b801b37`，`fix: recover client room phase after failed start`，仅修改 `UANetworkRoomSession.cs` 与 `UANetworkBootstrapTests.cs`。当 host 已发送 `Start`，随后场景载入失败并发送指定错误时，client 从 `InMatch` 恢复 `WaitingForReady`，可再次 Ready；已进入比赛的其他错误不解除 `started`。守卫要求 host sender、指定 seat、精确状态与错误文本。按现有 named message 的 `ReliableFragmentedSequenced` 传输语义，不增加 attempt 字段。回归测试覆盖先收到 `Start`、再收到失败错误、再次开局成功，以及非 host 或无关错误不能解除比赛状态。
+
+完整 Networking PlayMode 使用标准 `Tools/RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests`。单实例 Unity PID 36184 自 06:20:37 运行至 06:26:05；日志 `Logs/UnityTests-PlayMode-20261020T222036933Z.log` 明确记录 `Exiting with code 0 (Ok)`；`TestResults-PlayMode.xml` 为 `Total=809 Passed=809 Failed=0 Skipped=0 Inconclusive=0 Result=Passed`。期间另两次 runner 尝试因该实例仍占用项目而启动即退出，不计测试失败。补充 `dotnet build FYP.UA.Networking.Tests.csproj` 返回码 0、0 编译错误；提交前 `git diff --cached --check` 返回码 0。只暂存并提交上述两个文件，保留其他工作区和 Unity 生成文件原状。

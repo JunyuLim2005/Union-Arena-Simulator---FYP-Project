@@ -1,0 +1,1330 @@
+# Review package: e2041b54..824c2b19
+
+## Commits
+824c2b19 feat: collapse effect selection panels
+
+## Files changed
+ Assets/Script/Battle/UA/UACardSelectionModalUI.cs  |  60 ++++-
+ .../Script/Battle/UA/UAOptionSelectionModalUI.cs   |  35 ++-
+ .../Network/Presentation/UABattleUiContracts.cs    |  13 +-
+ .../Presentation/UAEffectSessionPresenter.cs       |  82 +++++--
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 251 +++++++++++++++++++++
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    |  17 +-
+ 6 files changed, 418 insertions(+), 40 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+index 2517a55c..e5f4bc2b 100644
+--- a/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
++++ b/Assets/Script/Battle/UA/UACardSelectionModalUI.cs
+@@ -6,20 +6,21 @@ using UnityEngine;
+ using UnityEngine.UI;
+ 
+ public class UACardSelectionModalUI : MonoBehaviour,
+     IUAEffectCardSelectionAnimationSource
+ {
+     private const float MinimumButtonWidth = 160f;
+     private const float ButtonHorizontalPadding = 32f;
+ 
+     [Header("Root")]
+     [SerializeField] private CanvasGroup canvasGroup;
++    [SerializeField] private UACollapsiblePanel collapsiblePanel;
+ 
+     [Header("Texts")]
+     [SerializeField] private TMP_Text titleText;
+     [SerializeField] private TMP_Text descriptionText;
+     [SerializeField] private TMP_Text selectedCountText;
+ 
+     [Header("Cards")]
+     [SerializeField] private Transform cardGridContent;
+     [SerializeField] private UACardSelectionOptionUI optionPrefab;
+ 
+@@ -27,20 +28,22 @@ public class UACardSelectionModalUI : MonoBehaviour,
+     [SerializeField] private Button cancelButton;
+     [SerializeField] private Button confirmButton;
+     [SerializeField] private TMP_Text confirmButtonText;
+     [SerializeField] private TMP_Text cancelButtonText;
+ 
+     private UACardSelectionRequest currentRequest;
+     private UATopDeckSelectionRequest currentTopDeckRequest;
+     private UAEffectCardSelectionRequest authoritativeRequest;
+     private Action<IReadOnlyList<string>> authoritativeConfirm;
+     private Action authoritativeCancel;
++    private string operationId;
++    private bool authoritativeInteractionEnabled = true;
+     private readonly List<UACardSelectionOptionUI> optionUIs = new();
+     private readonly UASelectionOrderState<UACardSelectionOptionUI>
+         selectedOptions = new();
+ 
+     public string CurrentViewerKey { get; private set; }
+     public Transform AnimationRoot => cardGridContent;
+ 
+     public bool TryGetCandidateVisual(string token, out GameObject visual)
+     {
+         UACardSelectionOptionUI option = authoritativeRequest == null ||
+@@ -171,39 +174,44 @@ public class UACardSelectionModalUI : MonoBehaviour,
+         }
+ 
+         RefreshState();
+     }
+ 
+     public void ToggleSelection(UACardSelectionOptionUI option)
+     {
+         if (option == null)
+             return;
+ 
++        if (authoritativeRequest != null && !authoritativeInteractionEnabled)
++            return;
++
+         if (authoritativeRequest != null &&
+             string.IsNullOrWhiteSpace(option.AuthoritativeToken))
+             return;
+ 
+         if (option.TopDeckItem != null &&
+             !option.TopDeckItem.IsSelectable)
+         {
+             return;
+         }
+ 
+         selectedOptions.Toggle(option, CurrentMaxSelectCount);
+ 
+         RefreshState();
+     }
+ 
+     private void Confirm()
+     {
+         if (authoritativeRequest != null)
+         {
++            if (!authoritativeInteractionEnabled)
++                return;
+             if (selectedOptions.Count < authoritativeRequest.MinimumSelections ||
+                 selectedOptions.Count > authoritativeRequest.MaximumSelections)
+                 return;
+             string[] tokens = selectedOptions.Items
+                 .Select(item => item.AuthoritativeToken).ToArray();
+             SetAuthoritativeInteractionEnabled(false);
+             authoritativeConfirm?.Invoke(tokens);
+             return;
+         }
+ 
+@@ -247,21 +255,22 @@ public class UACardSelectionModalUI : MonoBehaviour,
+         Action<List<UATopDeckSelectionItem>> topDeckCallback =
+             currentTopDeckRequest.OnConfirm;
+         Close();
+         topDeckCallback?.Invoke(selectedItems);
+     }
+ 
+     private void Cancel()
+     {
+         if (authoritativeRequest != null)
+         {
+-            if (!authoritativeRequest.AllowCancel)
++            if ((CurrentViewerKey == null && !authoritativeInteractionEnabled) ||
++                !authoritativeRequest.AllowCancel)
+                 return;
+             SetAuthoritativeInteractionEnabled(false);
+             authoritativeCancel?.Invoke();
+             return;
+         }
+ 
+         Action callback =
+             currentRequest != null
+                 ? currentRequest.OnCancel
+                 : currentTopDeckRequest?.OnCancel;
+@@ -277,20 +286,26 @@ public class UACardSelectionModalUI : MonoBehaviour,
+             return;
+ 
+         RefreshOptionVisuals();
+ 
+         if (selectedCountText != null)
+             selectedCountText.text = $"{selectedOptions.Count} / {CurrentMaxSelectCount}";
+ 
+         if (confirmButton != null)
+             confirmButton.interactable =
+                 selectedOptions.Count >= CurrentMinSelectCount;
++        if (authoritativeRequest != null)
++        {
++            SetAuthoritativeInteractionEnabled(authoritativeInteractionEnabled);
++            collapsiblePanel?.UpdateStatus(authoritativeRequest.Title,
++                $"{selectedOptions.Count}/{CurrentMaxSelectCount}");
++        }
+     }
+ 
+     private void RefreshOptionVisuals()
+     {
+         bool showOrder =
+             currentTopDeckRequest != null &&
+                 currentTopDeckRequest.ShowSelectionOrder ||
+             authoritativeRequest != null &&
+                 authoritativeRequest.ShowSelectionOrder;
+ 
+@@ -323,20 +338,22 @@ public class UACardSelectionModalUI : MonoBehaviour,
+ 
+     private void Close()
+     {
+         ClearOptions();
+         selectedOptions.Clear();
+         currentRequest = null;
+         currentTopDeckRequest = null;
+         authoritativeRequest = null;
+         authoritativeConfirm = null;
+         authoritativeCancel = null;
++        operationId = null;
++        collapsiblePanel?.EndOperation();
+         CurrentViewerKey = null;
+ 
+         if (canvasGroup != null)
+         {
+             canvasGroup.alpha = 0;
+             canvasGroup.interactable = false;
+             canvasGroup.blocksRaycasts = false;
+         }
+ 
+         gameObject.SetActive(false);
+@@ -387,59 +404,87 @@ public class UACardSelectionModalUI : MonoBehaviour,
+             canvasGroup.interactable = true;
+             canvasGroup.blocksRaycasts = true;
+         }
+     }
+ 
+     public void OpenAuthoritative(UAEffectCardSelectionRequest request,
+         Action<IReadOnlyList<string>> onConfirm, Action onCancel)
+     {
+         if (request == null)
+             throw new ArgumentNullException(nameof(request));
+-        ResetModesAndOptions();
++        string nextOperationId = string.IsNullOrWhiteSpace(request.OperationId)
++            ? BuildRequestFingerprint(request)
++            : request.OperationId;
++        bool sameOperation = authoritativeRequest != null && operationId == nextOperationId;
++        if (!sameOperation)
++        {
++            ResetModesAndOptions();
++            operationId = nextOperationId;
++            authoritativeInteractionEnabled = true;
++            authoritativeConfirm = onConfirm;
++            authoritativeCancel = onCancel;
++        }
+         authoritativeRequest = request;
+-        authoritativeConfirm = onConfirm;
+-        authoritativeCancel = onCancel;
+         gameObject.SetActive(true);
+         transform.SetAsLastSibling();
+         if (titleText != null)
+             titleText.text = request.Title;
+         if (descriptionText != null)
+             descriptionText.text = request.Description;
+         if (confirmButton != null)
+             confirmButton.gameObject.SetActive(true);
+         if (cancelButton != null)
+             cancelButton.gameObject.SetActive(request.AllowCancel);
+         SetButtonText(confirmButton, confirmButtonText,
+             request.ConfirmText, "Confirm");
+         SetButtonText(cancelButton, cancelButtonText,
+             request.CancelText, "Cancel");
++        var visibleOptions = new HashSet<UACardSelectionOptionUI>();
+         foreach (UAEffectCardCandidate candidate in request.Candidates)
+         {
+             UACardTemplate card = string.IsNullOrWhiteSpace(
+                 candidate.DefinitionId) ||
+                 UACardDatabase.Instance == null
+                 ? null
+                 : UACardDatabase.Instance.GetCardData(candidate.DefinitionId);
+-            UACardSelectionOptionUI option =
+-                Instantiate(optionPrefab, cardGridContent);
++            UACardSelectionOptionUI option = optionUIs.FirstOrDefault(item =>
++                item != null && !visibleOptions.Contains(item) &&
++                item.AuthoritativeToken == candidate.Token);
++            if (option == null)
++            {
++                option = Instantiate(optionPrefab, cardGridContent);
++                optionUIs.Add(option);
++            }
++            visibleOptions.Add(option);
++            option.gameObject.SetActive(true);
++            option.transform.SetAsLastSibling();
+             option.InitAuthoritative(card, candidate.DefinitionId,
+                 candidate.Token, candidate.DisplayText, this, card == null);
+-            optionUIs.Add(option);
+         }
++        foreach (UACardSelectionOptionUI option in optionUIs)
++            option.gameObject.SetActive(visibleOptions.Contains(option));
+         SetCanvasVisible(true);
+         RefreshState();
++        collapsiblePanel?.BeginOperation(operationId, request.Title,
++            $"{selectedOptions.Count}/{request.MaximumSelections}");
+     }
+ 
++    private static string BuildRequestFingerprint(UAEffectCardSelectionRequest request) =>
++        string.Join(":", request.Title, request.MinimumSelections,
++            request.MaximumSelections, string.Join("|",
++                request.Candidates.Select(candidate => candidate.Token)));
++
+     public void SetAuthoritativeInteractionEnabled(bool enabled)
+     {
+         if (authoritativeRequest == null)
+             return;
++        authoritativeInteractionEnabled = enabled;
+         if (confirmButton != null)
+         {
+             confirmButton.interactable = enabled &&
+                 selectedOptions.Count >=
+                     authoritativeRequest.MinimumSelections;
+         }
+         if (cancelButton != null)
+         {
+             cancelButton.interactable = CurrentViewerKey != null ||
+                 enabled && authoritativeRequest.AllowCancel;
+@@ -568,20 +613,21 @@ public class UACardSelectionModalUI : MonoBehaviour,
+         SetCanvasVisible(true);
+     }
+ 
+     private void ResetModesAndOptions()
+     {
+         currentRequest = null;
+         currentTopDeckRequest = null;
+         authoritativeRequest = null;
+         authoritativeConfirm = null;
+         authoritativeCancel = null;
++        operationId = null;
+         CurrentViewerKey = null;
+         selectedOptions.Clear();
+         ClearOptions();
+     }
+ 
+     private void SetCanvasVisible(bool visible)
+     {
+         if (canvasGroup == null)
+             return;
+         canvasGroup.alpha = visible ? 1f : 0f;
+diff --git a/Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs b/Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs
+index dd62513f..d213a288 100644
+--- a/Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs
++++ b/Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs
+@@ -4,20 +4,21 @@ using TMPro;
+ using UnityEngine;
+ using UnityEngine.UI;
+ 
+ public class UAOptionSelectionModalUI : MonoBehaviour,
+     IUAEffectOptionSelectionView
+ {
+     public static UAOptionSelectionModalUI Instance { get; private set; }
+ 
+     [Header("Root")]
+     [SerializeField] private CanvasGroup canvasGroup;
++    [SerializeField] private UACollapsiblePanel collapsiblePanel;
+ 
+     [Header("Texts")]
+     [SerializeField] private TMP_Text titleText;
+     [SerializeField] private TMP_Text effectText;
+ 
+     [Header("Tabs")]
+     [SerializeField] private Transform tabContent;
+     [SerializeField] private UAEffectOptionTabUI tabPrefab;
+ 
+     [Header("Buttons")]
+@@ -25,20 +26,21 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
+     [SerializeField] private Button cancelButton;
+ 
+     private readonly List<UAEffectOptionTabUI> spawnedTabs = new();
+     private IReadOnlyList<UAEffectRule> currentOptions;
+     private UAEffectOptionSelectionRequest authoritativeRequest;
+     private Action<UAEffectRule> onSelected;
+     private Action<string> onAuthoritativeSelected;
+     private Action onAuthoritativeCancel;
+     private int selectedIndex = 0;
+     private bool allowCancel;
++    private bool interactionEnabled = true;
+ 
+     private void Awake()
+     {
+         if (Instance != null && Instance != this)
+         {
+             Destroy(gameObject);
+             return;
+         }
+ 
+         Instance = this;
+@@ -84,46 +86,56 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
+         Show();
+         SetInteractionEnabled(true);
+     }
+ 
+     public void Open(UAEffectOptionSelectionRequest request,
+         Action<string> onSelected, Action onCancel)
+     {
+         if (request == null)
+             throw new ArgumentNullException(nameof(request));
+ 
++        bool sameOperation = authoritativeRequest != null &&
++            authoritativeRequest.OperationId == request.OperationId;
++        if (!sameOperation)
++        {
++            ClearTabs();
++            selectedIndex = 0;
++            onAuthoritativeSelected = onSelected;
++            onAuthoritativeCancel = onCancel;
++            interactionEnabled = true;
++        }
+         currentOptions = null;
+         this.onSelected = null;
+         authoritativeRequest = request;
+-        onAuthoritativeSelected = onSelected;
+-        onAuthoritativeCancel = onCancel;
+-        selectedIndex = 0;
+         allowCancel = request.AllowCancel;
+-        ClearTabs();
+ 
+         if (titleText != null)
+             titleText.text = string.IsNullOrEmpty(request.Title)
+                 ? "Select effect"
+                 : request.Title;
+         if (cancelButton != null)
+             cancelButton.gameObject.SetActive(request.AllowCancel);
+ 
+-        for (int index = 0; index < request.Options.Count; index++)
++        for (int index = spawnedTabs.Count; index < request.Options.Count; index++)
+         {
+             UAEffectOptionTabUI tab = Instantiate(tabPrefab, tabContent);
+             tab.Init(index, SelectTab);
+             spawnedTabs.Add(tab);
+         }
++        for (int index = 0; index < spawnedTabs.Count; index++)
++            spawnedTabs[index].gameObject.SetActive(index < request.Options.Count);
+ 
+-        SelectTab(0);
++        SelectTab(selectedIndex);
+         Show();
+-        SetInteractionEnabled(true);
++        SetInteractionEnabled(interactionEnabled);
++        collapsiblePanel?.BeginOperation(request.OperationId, request.Title,
++            $"{(request.Options.Count == 0 ? 0 : selectedIndex + 1)}/{request.Options.Count}");
+     }
+ 
+     private void SelectTab(int index)
+     {
+         int optionCount = authoritativeRequest?.Options.Count ??
+             currentOptions?.Count ?? 0;
+         if (optionCount == 0)
+             return;
+ 
+         selectedIndex = Mathf.Clamp(index, 0, optionCount - 1);
+@@ -146,27 +158,30 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
+                     "eva_085r_option_bp_1000" =>
+                         "Give another character BP +1000 this turn",
+                     "eva_085r_option_move_line" =>
+                         "Move one of your characters to another line",
+                     _ => string.IsNullOrEmpty(selectedRule.DisplayText)
+                         ? selectedRule.RuleId
+                         : selectedRule.DisplayText
+                 };
+             }
+         }
++        if (authoritativeRequest != null)
++            collapsiblePanel?.UpdateStatus(authoritativeRequest.Title,
++                $"{selectedIndex + 1}/{optionCount}");
+     }
+ 
+     private void Confirm()
+     {
+         if (authoritativeRequest != null)
+         {
+-            if (authoritativeRequest.Options.Count == 0)
++            if (!interactionEnabled || authoritativeRequest.Options.Count == 0)
+                 return;
+             string token = authoritativeRequest.Options[selectedIndex].Token;
+             Action<string> authoritativeCallback = onAuthoritativeSelected;
+             authoritativeCallback?.Invoke(token);
+             return;
+         }
+ 
+         if (currentOptions == null || currentOptions.Count == 0)
+             return;
+ 
+@@ -175,41 +190,45 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
+ 
+         Close();
+ 
+         callback?.Invoke(selectedRule);
+     }
+ 
+     private void Cancel()
+     {
+         if (authoritativeRequest != null)
+         {
++            if (!interactionEnabled || !allowCancel)
++                return;
+             onAuthoritativeCancel?.Invoke();
+             return;
+         }
+ 
+         Close();
+     }
+ 
+     public void Close()
+     {
+         ClearTabs();
+         currentOptions = null;
+         authoritativeRequest = null;
+         onSelected = null;
+         onAuthoritativeSelected = null;
+         onAuthoritativeCancel = null;
++        collapsiblePanel?.EndOperation();
+         allowCancel = false;
+         Hide();
+     }
+ 
+     public void SetInteractionEnabled(bool enabled)
+     {
++        interactionEnabled = enabled;
+         if (okButton != null)
+             okButton.interactable = enabled;
+         if (cancelButton != null)
+             cancelButton.interactable = enabled &&
+                 allowCancel;
+         foreach (UAEffectOptionTabUI tab in spawnedTabs)
+             tab.SetInteractionEnabled(enabled);
+         if (canvasGroup != null)
+             canvasGroup.interactable = enabled;
+     }
+diff --git a/Assets/Script/Network/Presentation/UABattleUiContracts.cs b/Assets/Script/Network/Presentation/UABattleUiContracts.cs
+index 4de67de5..3a106310 100644
+--- a/Assets/Script/Network/Presentation/UABattleUiContracts.cs
++++ b/Assets/Script/Network/Presentation/UABattleUiContracts.cs
+@@ -48,36 +48,39 @@ public readonly struct UAEffectCardCandidate
+     public string DisplayText { get; }
+ }
+ 
+ public sealed class UAEffectCardSelectionRequest
+ {
+     public UAEffectCardSelectionRequest(string sessionId, string title,
+         int minimumSelections, int maximumSelections, bool allowCancel,
+         bool showSelectionOrder,
+         IEnumerable<UAEffectCardCandidate> candidates,
+         string description = null, string confirmText = null,
+-        string cancelText = null)
++        string cancelText = null, string operationId = null)
+     {
+         SessionId = sessionId;
++        OperationId = string.IsNullOrWhiteSpace(operationId)
++            ? sessionId : operationId;
+         Title = title;
+         Description = description ?? string.Empty;
+         ConfirmText = confirmText ?? string.Empty;
+         CancelText = cancelText ?? string.Empty;
+         MinimumSelections = minimumSelections;
+         MaximumSelections = maximumSelections;
+         AllowCancel = allowCancel;
+         ShowSelectionOrder = showSelectionOrder;
+         Candidates = new ReadOnlyCollection<UAEffectCardCandidate>(
+             (candidates ?? Array.Empty<UAEffectCardCandidate>()).ToArray());
+     }
+ 
+     public string SessionId { get; }
++    public string OperationId { get; }
+     public string Title { get; }
+     public string Description { get; }
+     public string ConfirmText { get; }
+     public string CancelText { get; }
+     public int MinimumSelections { get; }
+     public int MaximumSelections { get; }
+     public bool AllowCancel { get; }
+     public bool ShowSelectionOrder { get; }
+     public IReadOnlyList<UAEffectCardCandidate> Candidates { get; }
+ }
+@@ -119,29 +122,35 @@ public readonly struct UAEffectOptionSelectionItem
+         Text = text ?? string.Empty;
+     }
+ 
+     public string Token { get; }
+     public string Text { get; }
+ }
+ 
+ public sealed class UAEffectOptionSelectionRequest
+ {
+     public UAEffectOptionSelectionRequest(string title,
+-        IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel)
++        IEnumerable<UAEffectOptionSelectionItem> options, bool allowCancel,
++        string operationId = null)
+     {
+         Title = title ?? string.Empty;
+         Options = new ReadOnlyCollection<UAEffectOptionSelectionItem>(
+             (options ?? Array.Empty<UAEffectOptionSelectionItem>()).ToArray());
+         AllowCancel = allowCancel;
++        OperationId = string.IsNullOrWhiteSpace(operationId)
++            ? "option:" + string.Join("\u001e", Options.Select(option =>
++                $"{option.Token?.Length ?? 0}:{option.Token}{option.Text?.Length ?? 0}:{option.Text}"))
++            : operationId;
+     }
+ 
+     public string Title { get; }
++    public string OperationId { get; }
+     public IReadOnlyList<UAEffectOptionSelectionItem> Options { get; }
+     public bool AllowCancel { get; }
+ }
+ 
+ public interface IUAEffectOptionSelectionView
+ {
+     void Open(UAEffectOptionSelectionRequest request,
+         Action<string> onSelected, Action onCancel);
+     void SetInteractionEnabled(bool enabled);
+     void Close();
+diff --git a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+index 20c1344e..27bddfb5 100644
+--- a/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
++++ b/Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs
+@@ -7,38 +7,41 @@ using UnityEngine;
+ using UnityEngine.UI;
+ 
+ public sealed class UAEffectSessionPresenter : MonoBehaviour
+ {
+     private const string Eva085OptionRule = "eva.085.on-play.option";
+     private const string AttackEndActivationRule =
+         "system.attack-end.activation";
+     private const string AttackEndSourceRule = "system.attack-end.source";
+ 
+     [SerializeField] private GameObject sessionRoot;
++    [SerializeField] private UACollapsiblePanel inlineCollapsiblePanel;
+     [SerializeField] private UnityEngine.Object sessionSummaryText;
+     [SerializeField] private UAInputCommandAdapter inputAdapter;
+     [SerializeField] private Transform candidateRoot;
+     [SerializeField] private Button submitButton;
+     [SerializeField] private Button cancelButton;
+     [SerializeField] private MonoBehaviour cardSelectionViewProvider;
+     [SerializeField] private MonoBehaviour optionSelectionViewProvider;
+ 
+     private EffectSessionSnapshot currentSession;
+     private readonly List<string> selectedTokens = new();
+     private readonly Dictionary<string, GameObject> candidateViews = new();
+     private Button wiredSubmitButton;
+     private Button wiredCancelButton;
+     private bool interactionEnabled = true;
+     [NonSerialized] internal IUAEffectCardSelectionView cardSelectionView;
+     [NonSerialized] internal IUAEffectOptionSelectionView optionSelectionView;
+     private string presentedCardFingerprint;
+     private string presentedOptionFingerprint;
++    private string presentedCardOperationId;
++    private string presentedOptionOperationId;
+     private long cardPresentationVersion;
+     private long optionPresentationVersion;
+     private bool awaitingCardSelectionSnapshot;
+     private string confirmedReturnToDeckSessionId;
+     private bool awaitingOptionSelectionSnapshot;
+     private UAYesNoConfirmationDialog attackEndDialog;
+     private string presentedAttackEndFingerprint;
+     private long attackEndPresentationVersion;
+     private bool awaitingAttackEndSnapshot;
+     private PlayerSnapshot currentSnapshot;
+@@ -94,30 +97,42 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         attackEndDialog = null;
+         if (Application.isPlaying)
+             Destroy(ownedDialog);
+         else
+             DestroyImmediate(ownedDialog);
+     }
+ 
+     internal void ApplySnapshot(EffectSessionSnapshot session,
+         PlayerId localPlayer, PlayerSnapshot snapshot = null)
+     {
+-        confirmedReturnToDeckSessionId = null;
++        string previousOperationId = BuildOperationId(currentSession);
+         currentSnapshot = snapshot;
+         currentSession = session != null && session.Owner == localPlayer
+             ? session
+             : null;
++        bool sameOperation = previousOperationId != null &&
++            previousOperationId == BuildOperationId(currentSession);
++        if (!sameOperation)
++        {
++            confirmedReturnToDeckSessionId = null;
++            selectedTokens.Clear();
++        }
+         if (!UsesRaidTriggerWizard())
+             ClearRaidWizard();
+-        selectedTokens.Clear();
+         if (sessionRoot != null)
+             sessionRoot.SetActive(UsesInlineSelectionView());
++        if (UsesInlineSelectionView())
++            inlineCollapsiblePanel?.BeginOperation(BuildOperationId(currentSession),
++                BuildPendingEffectStatus(currentSession),
++                $"{selectedTokens.Count}/{currentSession.MaximumSelections}");
++        else
++            inlineCollapsiblePanel?.EndOperation();
+         ReconcileCandidates();
+         WireButtons();
+         UpdateButtonState();
+         string summary = BuildPendingEffectStatus(currentSession);
+         SetText(string.IsNullOrWhiteSpace(summary)
+             ? string.Empty
+             : $"{summary} ({currentSession.MinimumSelections}-" +
+               $"{currentSession.MaximumSelections})");
+         ReconcileCardSelectionView();
+         ReconcileOptionSelectionView();
+@@ -137,25 +152,28 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             ClearRaidWizard();
+         ApplySnapshot(session, localPlayer, snapshot);
+     }
+ 
+     internal void ResetForNewMatch()
+     {
+         currentSession = null;
+         currentSnapshot = null;
+         ClearRaidWizard();
+         selectedTokens.Clear();
++        inlineCollapsiblePanel?.ResetForLifecycle();
+         if (sessionRoot != null)
+             sessionRoot.SetActive(false);
+         ReconcileCandidates();
+         presentedCardFingerprint = null;
+         presentedOptionFingerprint = null;
++        presentedCardOperationId = null;
++        presentedOptionOperationId = null;
+         cardPresentationVersion++;
+         optionPresentationVersion++;
+         awaitingCardSelectionSnapshot = false;
+         confirmedReturnToDeckSessionId = null;
+         awaitingOptionSelectionSnapshot = false;
+         presentedAttackEndFingerprint = null;
+         attackEndPresentationVersion++;
+         awaitingAttackEndSnapshot = false;
+         cardSelectionView?.Close();
+         optionSelectionView?.Close();
+@@ -639,21 +657,21 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             if (choice == "raid")
+                 PresentRaidBodies();
+             else
+                 SubmitUniqueRaidCandidate(choice == "hand" ? RaidTriggerChoice.AddToHand
+                     : RaidTriggerChoice.SendToSideline, null, null);
+         });
+     }
+ 
+     private void PresentRaidBodies()
+     {
+-        OpenRaidCards("Choose Raid base character", raidCandidates
++        OpenRaidCards("Choose Raid base character", ":raid-body", raidCandidates
+             .Where(candidate => candidate.TargetId != null)
+             .Select(candidate => candidate.TargetId), body =>
+         {
+             selectedRaidBody = body;
+             bool canMove = raidCandidates.Any(candidate => candidate.TargetId == body &&
+                 candidate.Choice == RaidTriggerChoice.PerformRaidMoveToFront);
+             if (!canMove)
+             {
+                 selectedRaidMove = false;
+                 SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidStay, body, null);
+@@ -667,78 +685,80 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             options.Add(new UAEffectOptionSelectionItem("move",
+                 "Move to the front line"));
+             OpenRaidOptions("Choose a position after Raid", options, choice =>
+             {
+                 selectedRaidMove = choice == "move";
+                 if (selectedRaidMove == false)
+                     SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidStay,
+                         selectedRaidBody, null);
+                 else
+                     PresentRaidMove();
+-            });
++            }, ":raid-position");
+         });
+     }
+ 
+     private void PresentRaidMove()
+     {
+         if (selectedRaidMove != true || selectedRaidBody == null)
+             return;
+         RaidCandidate[] moves = raidCandidates.Where(candidate =>
+             candidate.TargetId == selectedRaidBody &&
+             candidate.Choice == RaidTriggerChoice.PerformRaidMoveToFront).ToArray();
+         if (moves.Length == 1 && moves[0].ReplacementId == null)
+         {
+             SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
+                 selectedRaidBody, null);
+             return;
+         }
+-        OpenRaidCards("Choose a front line character for the sideline", moves
++        OpenRaidCards("Choose a front line character for the sideline", ":raid-retire", moves
+             .Where(candidate => candidate.ReplacementId != null)
+             .Select(candidate => candidate.ReplacementId), replacement =>
+                 SubmitUniqueRaidCandidate(RaidTriggerChoice.PerformRaidMoveToFront,
+                     selectedRaidBody, replacement));
+     }
+ 
+     private void OpenRaidOptions(string title,
+-        IEnumerable<UAEffectOptionSelectionItem> options, Action<string> selected)
++        IEnumerable<UAEffectOptionSelectionItem> options, Action<string> selected,
++        string operationSuffix = "")
+     {
+         cardSelectionView.Close();
+-        var request = new UAEffectOptionSelectionRequest(title, options, false);
++        var request = new UAEffectOptionSelectionRequest(title, options, false,
++            BuildOperationId(currentSession) + operationSuffix);
+         string sessionId = currentSession.Id;
+         long version = ++raidPresentationVersion;
+         optionSelectionView.Open(request, token =>
+         {
+             if (CanResolveRaidStep(sessionId, version) &&
+                 request.Options.Any(option => option.Token == token))
+                 selected(token);
+         }, () => { });
+         optionSelectionView.SetInteractionEnabled(interactionEnabled);
+     }
+ 
+-    private void OpenRaidCards(string title, IEnumerable<string> instanceIds,
++    private void OpenRaidCards(string title, string operationSuffix, IEnumerable<string> instanceIds,
+         Action<string> selected)
+     {
+         optionSelectionView.Close();
+         PlayerStateSnapshot owner = currentSnapshot?.Players.FirstOrDefault(
+             player => player.Id == currentSession.Owner);
+         CardSnapshot[] board = owner == null ? Array.Empty<CardSnapshot>()
+             : owner.FrontLine.Cards.Concat(owner.EnergyLine.Cards).ToArray();
+         var request = new UAEffectCardSelectionRequest(currentSession.Id,
+             title, 1, 1, false, false, instanceIds.Distinct(StringComparer.Ordinal)
+                 .Select(id =>
+                 {
+                     CardSnapshot card = board.FirstOrDefault(candidate =>
+                         candidate.InstanceId == id);
+                     string zoneLabel = card?.Zone == CardZone.FrontLine ? "Front line" :
+                         card?.Zone == CardZone.EnergyLine ? "Energy line" : string.Empty;
+                     return new UAEffectCardCandidate(id, card?.DefinitionId, zoneLabel);
+-                }));
++                }), operationId: BuildOperationId(currentSession) + operationSuffix);
+         long version = ++raidPresentationVersion;
+         cardSelectionView.Open(request, tokens =>
+         {
+             if (CanResolveRaidStep(request.SessionId, version) &&
+                 tokens != null && tokens.Count == 1 &&
+                 request.Candidates.Any(candidate => candidate.Token == tokens[0]))
+                 selected(tokens[0]);
+         }, () => { });
+         cardSelectionView.SetInteractionEnabled(interactionEnabled);
+     }
+@@ -761,31 +781,38 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         ResolveRaidTrigger(matching[0].Token);
+     }
+ 
+     private void ReconcileCardSelectionView()
+     {
+         if (!UsesCardSelectionView())
+         {
+             if (presentedCardFingerprint != null)
+                 cardSelectionView?.Close();
+             presentedCardFingerprint = null;
++            presentedCardOperationId = null;
+             cardPresentationVersion++;
+             awaitingCardSelectionSnapshot = false;
+             return;
+         }
+         string fingerprint = BuildCardPresentationFingerprint(currentSession);
+         if (presentedCardFingerprint == fingerprint)
+             return;
+ 
+         presentedCardFingerprint = fingerprint;
+-        long presentationVersion = ++cardPresentationVersion;
+-        awaitingCardSelectionSnapshot = false;
++        string operationId = BuildOperationId(currentSession);
++        if (presentedCardOperationId != operationId)
++        {
++            presentedCardOperationId = operationId;
++            cardPresentationVersion++;
++            awaitingCardSelectionSnapshot = false;
++        }
++        long presentationVersion = cardPresentationVersion;
+         EffectSessionCandidateSnapshot[] candidates =
+             currentSession.Candidates.ToArray();
+         bool invalidTokens = candidates
+             .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Token))
+             .GroupBy(candidate => candidate.Token,
+                 StringComparer.Ordinal).Any(group => group.Count() != 1);
+         if (invalidTokens)
+         {
+             Debug.LogError(
+                 "Effect session contains a duplicate token.");
+@@ -798,64 +825,77 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             currentSession.Id, BuildCardTitle(currentSession),
+             currentSession.MinimumSelections, currentSession.MaximumSelections,
+             currentSession.IsOptional,
+             currentSession.ChoiceKind == EffectChoiceKind.OrderCards ||
+                 currentSession.RuleId ==
+                     EffectSessionKind.LifeTriggerOrder.ToString(),
+             candidates.Select(candidate =>
+                 new UAEffectCardCandidate(candidate.Token,
+                     candidate.DefinitionId, candidate.DisplayText)),
+             BuildCardDescription(currentSession),
+-            BuildCardConfirmText(currentSession), "Cancel");
++            BuildCardConfirmText(currentSession), "Cancel", operationId);
+         cardSelectionView?.Open(request,
+             tokens => SubmitCardViewSelection(request.SessionId,
+                 presentationVersion, tokens),
+             () => CancelCardViewSelection(request.SessionId,
+                 presentationVersion));
+-        cardSelectionView?.SetInteractionEnabled(interactionEnabled);
++        cardSelectionView?.SetInteractionEnabled(
++            interactionEnabled && !awaitingCardSelectionSnapshot);
+     }
+ 
+     private void ReconcileOptionSelectionView()
+     {
+         if (!UsesOptionSelectionView())
+         {
+             if (presentedOptionFingerprint != null)
+                 optionSelectionView?.Close();
+             presentedOptionFingerprint = null;
++            presentedOptionOperationId = null;
+             optionPresentationVersion++;
+             awaitingOptionSelectionSnapshot = false;
+             return;
+         }
+ 
+         string fingerprint = BuildOptionPresentationFingerprint(currentSession);
+         if (presentedOptionFingerprint == fingerprint)
+             return;
+ 
+         presentedOptionFingerprint = fingerprint;
+-        long presentationVersion = ++optionPresentationVersion;
+-        awaitingOptionSelectionSnapshot = false;
++        string operationId = BuildOperationId(currentSession);
++        if (presentedOptionOperationId != operationId)
++        {
++            presentedOptionOperationId = operationId;
++            optionPresentationVersion++;
++            awaitingOptionSelectionSnapshot = false;
++        }
++        long presentationVersion = optionPresentationVersion;
+         UAEffectOptionSelectionItem[] options = currentSession.Candidates
+             .Select((candidate, index) => new UAEffectOptionSelectionItem(
+                 candidate.Token,
+                 BuildOptionDisplayText(currentSession, candidate, index)))
+             .ToArray();
+         var request = new UAEffectOptionSelectionRequest(
+             BuildOptionTitle(currentSession), options,
+-            currentSession.IsOptional);
++            currentSession.IsOptional, operationId);
+         cardSelectionView?.Close();
+         optionSelectionView.Open(request,
+             token => SubmitOptionViewSelection(request, presentationVersion,
+                 token),
+             () => CancelOptionViewSelection(request, presentationVersion));
+-        optionSelectionView.SetInteractionEnabled(interactionEnabled);
++        optionSelectionView.SetInteractionEnabled(
++            interactionEnabled && !awaitingOptionSelectionSnapshot);
+     }
+ 
++    internal static string BuildOperationId(EffectSessionSnapshot session) =>
++        session == null ? null : string.Join(":", "effect", session.Id,
++            session.Step.ToString(), session.StepId ?? string.Empty);
++
+     private static string BuildOptionPresentationFingerprint(
+         EffectSessionSnapshot session)
+     {
+         string candidates = string.Join("\u001e", session.Candidates.Select(
+             candidate => string.Join("\u001f", candidate.Token ?? string.Empty,
+                 candidate.DefinitionId ?? string.Empty,
+                 candidate.DisplayText ?? string.Empty)));
+         return string.Join("\u001d", session.Id ?? string.Empty,
+             session.RuleId ?? string.Empty, session.Step.ToString(),
+             session.StepId ?? string.Empty, session.IsOptional.ToString(),
+@@ -1107,33 +1147,35 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+         return wordCount > 1;
+     }
+ 
+     private void SubmitOptionViewSelection(
+         UAEffectOptionSelectionRequest request, long presentationVersion,
+         string token)
+     {
+         if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
+             presentationVersion != optionPresentationVersion ||
+             currentSession == null ||
+-            request.Options.All(option => option.Token != token))
++            request.OperationId != BuildOperationId(currentSession) ||
++            currentSession.Candidates.All(candidate => candidate.Token != token))
+             return;
+         awaitingOptionSelectionSnapshot = true;
+         optionSelectionView?.SetInteractionEnabled(false);
+         ChooseOption(token);
+     }
+ 
+     private void CancelOptionViewSelection(
+         UAEffectOptionSelectionRequest request, long presentationVersion)
+     {
+         if (!interactionEnabled || awaitingOptionSelectionSnapshot ||
+             presentationVersion != optionPresentationVersion ||
+-            currentSession == null || !request.AllowCancel)
++            currentSession == null || !currentSession.IsOptional ||
++            request.OperationId != BuildOperationId(currentSession))
+             return;
+         awaitingOptionSelectionSnapshot = true;
+         optionSelectionView?.SetInteractionEnabled(false);
+         CancelOptional();
+     }
+ 
+     private static string BuildCardPresentationFingerprint(
+         EffectSessionSnapshot session)
+     {
+         string candidates = string.Join("\u001e", session.Candidates.Select(
+@@ -1208,20 +1250,22 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
+             wiredCancelButton = cancelButton;
+             if (wiredCancelButton != null)
+                 wiredCancelButton.onClick.AddListener(CancelOptional);
+         }
+     }
+ 
+     private void UpdateButtonState()
+     {
+         if (!UsesInlineSelectionView())
+             return;
++        inlineCollapsiblePanel?.UpdateStatus(BuildPendingEffectStatus(currentSession),
++            $"{selectedTokens.Count}/{currentSession.MaximumSelections}");
+         if (submitButton != null)
+             submitButton.interactable = interactionEnabled &&
+                 CanSubmitSelection();
+         if (cancelButton != null)
+             cancelButton.interactable = interactionEnabled &&
+                 currentSession != null &&
+                 currentSession.IsOptional;
+     }
+ 
+     private void SetText(string value)
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index ed58bb6c..88dfcf8d 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -66,20 +66,271 @@ namespace FYP.UA.Networking.Tests
+         IUACardDetailPresenter
+     {
+         public readonly List<string> Requests = new();
+         public void ShowDetail(string definitionId) => Requests.Add(definitionId);
+     }
+ 
+     public sealed class UABattlePresenterTests
+     {
+         private readonly List<UnityEngine.Object> cleanup = new();
+ 
++        [Test]
++        public void SelectionOperationContractsHaveStableFallbacksAndExplicitIds()
++        {
++            var cards = new UAEffectCardSelectionRequest("legacy-session", "Cards",
++                0, 1, false, false, Array.Empty<UAEffectCardCandidate>());
++            Assert.That(OperationId(cards), Is.EqualTo("legacy-session"));
++            var options = new[] { new UAEffectOptionSelectionItem("a", "First") };
++            var first = new UAEffectOptionSelectionRequest("Choose", options, false);
++            Assert.That(OperationId(first), Is.Not.Null.And.Not.Empty);
++            Assert.That(OperationId(new UAEffectOptionSelectionRequest("Choose", options, false)),
++                Is.EqualTo(OperationId(first)));
++            Assert.That(OperationId(new UAEffectOptionSelectionRequest("Choose",
++                new[] { new UAEffectOptionSelectionItem("b", "Second") }, false)),
++                Is.Not.EqualTo(OperationId(first)));
++            Assert.That(OperationId(CollapseCardRequest("explicit")), Is.EqualTo("explicit"));
++            Assert.That(OperationId(CollapseOptionRequest("explicit")), Is.EqualTo("explicit"));
++        }
++
++        [Test]
++        public void CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction()
++        {
++            Component modal = CreateDefinitionViewer(Track(new GameObject("collapse-canvas",
++                typeof(RectTransform))).transform);
++            UACollapsiblePanel panel = AttachSelectionCollapse(modal, "collapsiblePanel");
++            modal.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
++                .Invoke(modal, null);
++            string[] submitted = null;
++            int cancelled = 0;
++            Action<IReadOnlyList<string>> confirm = tokens => submitted = tokens.ToArray();
++            Action cancel = () => cancelled++;
++            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top"), confirm, cancel);
++            Transform cards = GetField<Transform>(modal, "cardGridContent");
++            Component[] visuals = cards.Cast<Transform>().Select(child => child.GetComponent(
++                Type.GetType("UACardSelectionOptionUI, Assembly-CSharp", true))).ToArray();
++            modal.GetType().GetMethod("ToggleSelection").Invoke(modal, new object[] { visuals[1] });
++            modal.GetType().GetMethod("ToggleSelection").Invoke(modal, new object[] { visuals[0] });
++            panel.Collapse();
++            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top", "Updated"),
++                _ => Assert.Fail("Refresh replaced confirmation"), () => Assert.Fail("Refresh replaced cancel"));
++            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text, Is.EqualTo("2 / 3"));
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true).Any(label =>
++                label.text == "Updated · 2/3"), Is.True);
++            var source = (IUAEffectCardSelectionAnimationSource)modal;
++            Assert.That(source.AnimationRoot, Is.SameAs(cards));
++            Assert.That(source.TryGetCandidateVisual("a", out GameObject visual), Is.True);
++            Assert.That(visual, Is.SameAs(visuals[0].gameObject));
++            Assert.That(visual.transform.Find("ZoneLabel").GetComponent<TMP_Text>().text,
++                Is.EqualTo("Updated A"));
++            panel.Expand();
++            GetField<Button>(modal, "confirmButton").onClick.Invoke();
++            Assert.That(submitted, Is.EqualTo(new[] { "b", "a" }));
++            panel.Collapse();
++            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:0:top"), confirm, cancel);
++            panel.Expand();
++            Assert.That(GetField<Button>(modal, "confirmButton").interactable, Is.False);
++            Assert.That(GetField<Button>(modal, "cancelButton").interactable, Is.False);
++            modal.GetType().GetMethod("SetAuthoritativeInteractionEnabled").Invoke(modal, new object[] { true });
++            GetField<Button>(modal, "cancelButton").onClick.Invoke();
++            Assert.That(cancelled, Is.EqualTo(1));
++            panel.Collapse();
++            OpenCollapseCards(modal, CollapseCardRequest("effect:cards:1:bottom"), confirm, cancel);
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(GetField<TMP_Text>(modal, "selectedCountText").text, Is.EqualTo("0 / 3"));
++            modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
++            Assert.That(panel.IsOpen, Is.False);
++            Assert.That(GetField<object>(modal, "authoritativeConfirm"), Is.Null);
++            modal.GetType().GetMethod("OpenDefinitionViewer").Invoke(modal,
++                new object[] { "viewer", "Viewer", Array.Empty<string>() });
++            Assert.That(panel.IsOpen, Is.False);
++        }
++
++        [Test]
++        public void CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction()
++        {
++            Component modal = Track(new GameObject("collapse-options", typeof(RectTransform)))
++                .AddComponent(Type.GetType("UAOptionSelectionModalUI, Assembly-CSharp", true));
++            SetField(modal, "effectText", TmpChild(modal.gameObject, "Effect"));
++            SetField(modal, "tabContent", Child(modal.gameObject, "Tabs"));
++            SetField(modal, "tabPrefab", Track(new GameObject("tab-prefab"))
++                .AddComponent(Type.GetType("UAEffectOptionTabUI, Assembly-CSharp", true)));
++            Button ok = ButtonChild(modal.gameObject, "OK");
++            SetField(modal, "okButton", ok);
++            SetField(modal, "cancelButton", ButtonChild(modal.gameObject, "Cancel"));
++            modal.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(modal, null);
++            UACollapsiblePanel panel = AttachSelectionCollapse(modal, "collapsiblePanel");
++            var view = (IUAEffectOptionSelectionView)modal;
++            string submitted = null;
++            int cancelled = 0;
++            view.Open(CollapseOptionRequest("effect:options:0:choice"), token => submitted = token, () => cancelled++);
++            modal.GetType().GetMethod("SelectTab", BindingFlags.Instance | BindingFlags.NonPublic)
++                .Invoke(modal, new object[] { 1 });
++            panel.Collapse();
++            view.Open(CollapseOptionRequest("effect:options:0:choice", "Updated second"),
++                _ => Assert.Fail("Refresh replaced confirmation"), () => Assert.Fail("Refresh replaced cancel"));
++            Assert.That(GetField<TMP_Text>(modal, "effectText").text, Is.EqualTo("Updated second"));
++            Assert.That(panel.IsCollapsed, Is.True);
++            panel.Expand();
++            ok.onClick.Invoke();
++            Assert.That(submitted, Is.EqualTo("b"));
++            view.SetInteractionEnabled(false);
++            panel.Collapse();
++            view.Open(CollapseOptionRequest("effect:options:0:choice"), _ => { }, () => { });
++            panel.Expand();
++            Assert.That(ok.interactable, Is.False);
++            view.SetInteractionEnabled(true);
++            GetField<Button>(modal, "cancelButton").onClick.Invoke();
++            Assert.That(cancelled, Is.EqualTo(1));
++            panel.Collapse();
++            view.Open(CollapseOptionRequest("effect:options:1:choice"), _ => { }, () => { });
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(GetField<int>(modal, "selectedIndex"), Is.Zero);
++            view.Close();
++            Assert.That(panel.IsOpen, Is.False);
++        }
++
++        [Test]
++        public void CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle()
++        {
++            GameObject owner = Track(new GameObject("inline-owner"));
++            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
++            GameObject root = Track(new GameObject("inline-root", typeof(RectTransform)));
++            GameObject content = new GameObject("Content", typeof(RectTransform));
++            content.transform.SetParent(root.transform, false);
++            UACollapsiblePanel panel = UACollapsiblePanel.Attach(root, content, null);
++            SetField(presenter, "sessionRoot", root);
++            SetField(presenter, "candidateRoot", Child(content, "Candidates"));
++            presenter.GetType().GetField("inlineCollapsiblePanel", BindingFlags.Instance | BindingFlags.NonPublic)
++                ?.SetValue(presenter, panel);
++            var candidates = new[] { new EffectSessionCandidateSnapshot("a", null, "A"),
++                new EffectSessionCandidateSnapshot("b", null, "B"), new EffectSessionCandidateSnapshot("c", null, "C") };
++            EffectSessionSnapshot session = CreateCardSession("inline", EffectSessionKind.Generic,
++                "top", EffectChoiceKind.OrderCards, false, candidates);
++            presenter.ApplySnapshot(session, new PlayerId(0));
++            Transform items = GetField<Transform>(presenter, "candidateRoot");
++            items.GetChild(1).GetComponent<Button>().onClick.Invoke();
++            items.GetChild(0).GetComponent<Button>().onClick.Invoke();
++            panel.Collapse();
++            presenter.ApplySnapshot(CreateCardSession("inline", EffectSessionKind.Generic,
++                "top", EffectChoiceKind.OrderCards, false, candidates), new PlayerId(0));
++            Assert.That(GetField<List<string>>(presenter, "selectedTokens"), Is.EqualTo(new[] { "b", "a" }));
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true).Any(label => label.text.EndsWith("2/3")), Is.True);
++            presenter.ApplySnapshot(CreateCardSession("inline", EffectSessionKind.Generic,
++                "bottom", EffectChoiceKind.OrderCards, false, candidates), new PlayerId(0));
++            Assert.That(panel.IsCollapsed, Is.False);
++            Assert.That(GetField<List<string>>(presenter, "selectedTokens"), Is.Empty);
++            presenter.ApplySnapshot(null, new PlayerId(0));
++            Assert.That(panel.IsOpen, Is.False);
++            presenter.ApplySnapshot(session, new PlayerId(0));
++            panel.Collapse();
++            presenter.ResetForNewMatch();
++            Assert.That(panel.IsOpen, Is.False);
++        }
++
++        [Test]
++        public void EffectRequestsShareStableOperationIdsIncludingRaidSubsteps()
++        {
++            GameObject owner = Track(new GameObject("operation-presenter"));
++            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
++            var cards = new RecordingEffectCardView();
++            var options = new RecordingEffectOptionView();
++            SetField(presenter, "cardSelectionView", cards);
++            SetField(presenter, "optionSelectionView", options);
++            var candidate = new EffectSessionCandidateSnapshot("a", null, "A");
++            presenter.ApplySnapshot(CreateCardSession("stable", EffectSessionKind.Generic,
++                "top", EffectChoiceKind.Cards, false, candidate), new PlayerId(0));
++            Assert.That(OperationId(cards.Request), Is.EqualTo("effect:stable:0:top"));
++            presenter.ApplySnapshot(CreateCardSession("stable", EffectSessionKind.Generic,
++                "choice", EffectChoiceKind.Option, false, candidate), new PlayerId(0));
++            Assert.That(OperationId(options.Request), Is.EqualTo("effect:stable:0:choice"));
++            RaidPresenterFixture raid = CreateRaidWizardFixture(true, 4);
++            Assert.That(OperationId(raid.OptionView.Request), Is.EqualTo("effect:raid-session:0:raid"));
++            raid.OptionView.Choose("raid");
++            Assert.That(OperationId(raid.CardView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-body"));
++            raid.CardView.Confirm(new[] { "body" });
++            Assert.That(OperationId(raid.OptionView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-position"));
++            raid.OptionView.Choose("move");
++            Assert.That(OperationId(raid.CardView.Request), Is.EqualTo("effect:raid-session:0:raid:raid-retire"));
++        }
++
++        [TestCase(false, false)]
++        [TestCase(true, false)]
++        [TestCase(false, true)]
++        [TestCase(true, true)]
++        public void SameOperationPresentationRefreshPreservesCallbackAndPendingState(bool option, bool pending)
++        {
++            GameObject owner = Track(new GameObject("refresh-operation-owner"));
++            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
++            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++            SetField(presenter, "inputAdapter", adapter);
++            var cards = new RecordingEffectCardView();
++            var options = new RecordingEffectOptionView();
++            SetField(presenter, "cardSelectionView", cards);
++            SetField(presenter, "optionSelectionView", options);
++            EffectChoiceKind kind = option ? EffectChoiceKind.Option : EffectChoiceKind.Cards;
++            presenter.ApplySnapshot(CreateCardSession("refresh", EffectSessionKind.Generic,
++                "choose", kind, false, new EffectSessionCandidateSnapshot("a", null, "Before")), new PlayerId(0));
++            Action<IReadOnlyList<string>> cardConfirm = cards.Confirm;
++            Action<string> optionConfirm = options.ChooseCallback;
++            Action confirm = option ? () => optionConfirm("a") : () => cardConfirm(new[] { "a" });
++            if (pending)
++                confirm();
++            presenter.ApplySnapshot(CreateCardSession("refresh", EffectSessionKind.Generic,
++                "choose", kind, false, new EffectSessionCandidateSnapshot("a", null, "After")), new PlayerId(0));
++            if (!pending)
++                confirm();
++            Assert.That(commands, Has.Count.EqualTo(1), "The original operation callback must remain valid after a display refresh.");
++            Assert.That(option ? options.InteractionEnabled : cards.InteractionEnabled, Is.False,
++                "A pending operation must stay disabled across a display refresh.");
++            confirm();
++            Assert.That(commands, Has.Count.EqualTo(1));
++        }
++
++        private static string OperationId(object request)
++        {
++            PropertyInfo property = request.GetType().GetProperty("OperationId");
++            Assert.That(property, Is.Not.Null, "Requests must expose stable operation identity");
++            return (string)property.GetValue(request);
++        }
++
++        private static UAEffectCardSelectionRequest CollapseCardRequest(string operationId, string title = "Cards")
++        {
++            var candidates = new[] { new UAEffectCardCandidate("a", null, title + " A"),
++                new UAEffectCardCandidate("b", null, "B"), new UAEffectCardCandidate("c", null, "C") };
++            return new UAEffectCardSelectionRequest("cards", title, 1, 3, true, true,
++                candidates, operationId: operationId);
++        }
++
++        private static UAEffectOptionSelectionRequest CollapseOptionRequest(string operationId, string second = "Second")
++        {
++            return new UAEffectOptionSelectionRequest("Options", new[] {
++                new UAEffectOptionSelectionItem("a", "First"),
++                new UAEffectOptionSelectionItem("b", second) }, true, operationId);
++        }
++
++        private UACollapsiblePanel AttachSelectionCollapse(Component modal, string field)
++        {
++            GameObject operation = Track(new GameObject("Operation", typeof(RectTransform)));
++            modal.transform.SetParent(operation.transform, false);
++            UACollapsiblePanel panel = UACollapsiblePanel.Attach(operation, modal.gameObject, null);
++            modal.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(modal, panel);
++            return panel;
++        }
++
++        private static void OpenCollapseCards(Component modal, UAEffectCardSelectionRequest request,
++            Action<IReadOnlyList<string>> confirm, Action cancel) => modal.GetType()
++            .GetMethod("OpenAuthoritative").Invoke(modal, new object[] { request, confirm, cancel });
++
+         [Test]
+         public void InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently()
+         {
+             PresenterFixture fixture = CreatePresenterFixture();
+             UABattleAudioController audio = ConfigureAudio(
+                 fixture.Presenter.GetComponent<UABattleAudioController>());
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(1, 0, MatchEventType.CardPlayed, "field"),
+                 new MatchEvent(1, 1, MatchEventType.CardPlayed, "event")
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index b1c58eee..edf84f4c 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -1690,24 +1690,31 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceKey),
+                 Is.EqualTo(new[] { "instance:front-b", "back:back-a" }));
+             Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+             {
+                 "instance:front-b", "back:back-a", "deck-back:1"
+             }));
+             Assert.That(string.Join("|", cue.SourceKeys),
+                 Does.Not.Contain("DEF/").And.Not.Contain("token"));
+         }
+ 
+-        [Test]
+-        public void ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot()
++        [TestCase(false)]
++        [TestCase(true)]
++        public void ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot(bool collapsed)
+         {
+-            GameObject selection = new GameObject("return-selection");
++            GameObject operation = new GameObject("return-operation", typeof(RectTransform));
++            GameObject selection = new GameObject("return-selection", typeof(RectTransform));
++            selection.transform.SetParent(operation.transform, false);
++            UACollapsiblePanel panel = UACollapsiblePanel.Attach(operation, selection, null);
++            panel.BeginOperation("effect:order-session:0:top", "Order cards");
++            if (collapsed)
++                panel.Collapse();
+             try
+             {
+                 EffectSessionSnapshot session = ReturnOrderSession(
+                     "order-session", 0, 2);
+                 CardSnapshot raid = EntryCard("raid", 0,
+                     CardZone.FrontLine, 3, new[]
+                     {
+                         EntryLayer("body", 0), EntryLayer("raid", 0)
+                     });
+                 PlayerSnapshot before = ReturnSnapshot(20,
+@@ -1763,24 +1770,26 @@ namespace FYP.UA.Networking.Tests
+                     Is.EqualTo(new[]
+                     {
+                         "instance:hand", "instance:raid", "instance:energy",
+                         "instance:outside", "instance:removed",
+                         "return-selection:order-session:1"
+                     }));
+                 Assert.That(cue.ReturnToDeckItems.Select(item => item.SourceSlot),
+                     Is.EqualTo(new[] { 5, 3, 2, 4, 7, 1 }));
+                 Assert.That(cue.ReturnToDeckItems.Select(item => item.IsRaidStack),
+                     Is.EqualTo(new[] { false, true, false, false, false, false }));
++                Assert.That(visuals[0].Visual, Is.SameAs(selection));
++                Assert.That(selection.transform.parent, Is.SameAs(operation.transform));
+             }
+             finally
+             {
+-                UnityEngine.Object.DestroyImmediate(selection);
++                UnityEngine.Object.DestroyImmediate(operation);
+             }
+         }
+ 
+         [Test]
+         public void ReturnPlannerRejectsInvalidOrUntrustedGroupsAsAWhole()
+         {
+             EffectSessionSnapshot session = ReturnOrderSession(
+                 "invalid-order", 0, 1);
+             PlayerSnapshot before = ReturnSnapshot(30,
+                 ReturnPlayer(0,

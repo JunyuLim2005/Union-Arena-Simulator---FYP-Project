@@ -1,0 +1,29 @@
+param([Parameter(Mandatory=$true)][string]$Phase)
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-5'
+$results = @()
+foreach ($category in @('protected','clean')) {
+ $manifest = @(Get-Content -Raw -LiteralPath (Join-Path $taskRoot ($category + '-manifest.json')) | ConvertFrom-Json)
+ foreach ($entry in $manifest) {
+  $original = Join-Path $projectPath $entry.Path
+  $observed = if (Test-Path -LiteralPath $original -PathType Leaf) { (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash } else { 'MISSING' }
+  $restored = $observed -ne $entry.Hash
+  if ($restored) {
+   if (-not $entry.Backup) { throw ('Unexpected drift without backup: ' + $entry.Path) }
+   if ((Get-FileHash -LiteralPath $entry.Backup -Algorithm SHA256).Hash -ne $entry.Hash) { throw ('Backup mismatch: ' + $entry.Path) }
+   if ($observed -ne 'MISSING') {
+    $generated = Join-Path $taskRoot ($Phase + '-generated/' + $entry.Path)
+    New-Item -ItemType Directory -Path (Split-Path -Parent $generated) -Force | Out-Null
+    Copy-Item -LiteralPath $original -Destination $generated -Force
+   }
+   Copy-Item -LiteralPath $entry.Backup -Destination $original -Force
+  }
+  $final = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+  if ($final -ne $entry.Hash) { throw ('Restoration mismatch: ' + $entry.Path) }
+  $results += [pscustomobject]@{Category=$category; Path=$entry.Path; Entry=$entry.Hash; Observed=$observed; Restored=$restored; Final=$final}
+ }
+}
+$results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot ($Phase + '-preservation.json'))
+$results | Where-Object Restored | Format-Table Category,Path
+'Verified entry SHA256: ' + $results.Count + '; restored: ' + @($results | Where-Object Restored).Count

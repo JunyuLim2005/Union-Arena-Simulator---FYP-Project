@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.0519384">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="524" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.051938" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1328" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="237" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.028547" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33344" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1329" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="237" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.024131" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1330" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="237" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.018668" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1331" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="237" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.012454" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1332" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="237" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="1.007583" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1245" name="CardContentGroupConfiguratorTests" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="0.995945" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1249" name="ConfigureJsonCatalog_PersistsSettingBeforeWritingPlayerSymbols" fullname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.ConfigureJsonCatalog_PersistsSettingBeforeWritingPlayerSymbols" methodname="ConfigureJsonCatalog_PersistsSettingBeforeWritingPlayerSymbols" classname="FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests" runstate="Runnable" seed="2035263217" result="Failed" start-time="2026-08-24 10:44:40Z" end-time="2026-08-24 10:44:41Z" duration="0.970760" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.EditMode.CardContentGroupConfiguratorTests.ConfigureJsonCatalog_PersistsSettingBeforeWritingPlayerSymbols () [0x000d7] in C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\Assets\CardContent\Tests\EditMode\CardContentNamingTests.cs:204
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

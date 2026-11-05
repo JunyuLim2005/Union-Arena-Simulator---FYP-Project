@@ -1,0 +1,90 @@
+### Task 1: Draw the mulligan replacement hand before shuffling rejected cards
+
+**Files:**
+- Modify: `Assets/Tests/EditMode/MatchSetupTests.cs:104-129`
+- Modify: `Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs:153-166`
+
+**Interfaces:**
+- Consumes: `MatchSetupEngine.DecideMulligan(MatchState state, PlayerId player, bool redraw) -> SetupResult`
+- Produces: unchanged public API; `ReturnHandAndRedraw` changes only its internal zone-operation order.
+
+**Requirements:**
+- A mulligan draws seven replacements from the remaining deck before returning and shuffling the rejected hand.
+- Preserve stable card instance IDs, ordered mulligans, and the other player's zones.
+- Add no dependency or unrelated refactor.
+- Follow RED-GREEN TDD and commit only the two files listed above.
+
+- [ ] **Step 1: Write the failing mulligan-order regression test**
+
+Add this test after `RedrawReturnsTheWholeHandAndKeepsStableInstanceIds`:
+
+```csharp
+[Test]
+public void RedrawDrawsReplacementBeforeReturningRejectedHand()
+{
+    MatchState state = EvaRedFixture.CreateUnstartedMatch(seed: 4401);
+    string[] rejected = state.Player(0).Hand
+        .Select(card => card.InstanceId)
+        .ToArray();
+
+    Assert.That(MatchSetupEngine.DecideMulligan(
+        state, new PlayerId(0), true).Accepted, Is.True);
+
+    string[] replacement = state.Player(0).Hand
+        .Select(card => card.InstanceId)
+        .ToArray();
+    Assert.That(replacement.Intersect(rejected), Is.Empty,
+        "Rejected cards cannot be drawn back into the replacement hand.");
+    Assert.That(state.Player(0).Deck.Select(card => card.InstanceId),
+        Is.SupersetOf(rejected),
+        "Every rejected card returns to the deck after replacements are drawn.");
+}
+```
+
+- [ ] **Step 2: Run the assembly and verify RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Expected: the new assertion fails under the current return-shuffle-draw implementation. Unity Licensing Client failures are an environment blocker, not RED evidence; report them exactly and continue only because the controller has recorded the user's instruction to proceed.
+
+- [ ] **Step 3: Implement draw-return-shuffle ordering**
+
+Replace `ReturnHandAndRedraw` with:
+
+```csharp
+private static void ReturnHandAndRedraw(
+    MatchState state,
+    PlayerMatchState player)
+{
+    var rejected = new List<CardState>(player.Hand);
+    player.Hand.Clear();
+
+    DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
+
+    foreach (CardState card in rejected)
+    {
+        card.Zone = CardZone.Deck;
+        card.Slot = -1;
+        player.Deck.Add(card);
+    }
+
+    Shuffle(state, player.Deck);
+}
+```
+
+- [ ] **Step 4: Run the complete affected assembly and verify GREEN**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Expected: exit `0`. If Unity licensing blocks execution, report the test as blocked and do not call it passing.
+
+- [ ] **Step 5: Commit the mulligan fix**
+
+```powershell
+git add -- 'Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs' 'Assets/Tests/EditMode/MatchSetupTests.cs'
+git commit -m "fix: draw mulligan replacements before shuffle"
+```

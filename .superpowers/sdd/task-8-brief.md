@@ -1,61 +1,57 @@
-### Task 8: End-to-end verification and final branch audit
+### Task 8: Full Tutorial PlayMode Acceptance and Recovery Paths
 
 **Files:**
-- Modify only if verification exposes a defect in files already listed above.
-- Review: `docs/superpowers/specs/2026-09-16-ui-link-and-deck-selection-design.md`
-- Review: `docs/research/2026-09-16-union-arena-card-usage-restrictions.md`
+- Create: `Assets/Tests/PlayMode/UATutorialFullFlowTests.cs`
+- Modify only when an acceptance assertion identifies a defect: the single Task 1–7 runtime file that owns the failed behavior.
 
 **Interfaces:**
-- Consumes every task output; produces no new feature interface.
+- Consumes all prior task interfaces.
+- Produces one automated acceptance path from Bootstrap to Summary plus restart/exit coverage.
 
-- [ ] **Step 1: Run all relevant automated tests fresh**
+- [ ] **Step 1: Write the full failing PlayMode flow**
 
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
-& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildTwiceAndValidate'
-```
+Load `UA Tutorial Bootstrap`, wait for Battle, then drive the same UI actions a player uses. Assert after every action:
 
-Expected: every command exits 0; Unity XML reports zero failures; builder reports exact scene order and no duplicate components.
+1. correct English coach text and `Tutorial n / 8`;
+2. only the intended target remains interactable;
+3. Snapshot revision increases only after a legal command;
+4. system turn locks input and eventually returns control;
+5. player normal draw is 085, Trigger draw is 074;
+6. Draw Trigger Life is 084;
+7. the BP 1000 blocker enters Outside after blocking BP 2000;
+8. Summary appears without a Match Result popup;
+9. Restart returns to the same starting hand/Life/draw order;
+10. Exit loads `UA Main Menu` and destroys the persistent Tutorial owner.
 
-- [ ] **Step 2: Run source and serialized-copy audits**
+- [ ] **Step 2: Add explicit wrong-input and fatal-system cases**
 
-```powershell
-rg -n 'm_Text:|m_text:' Assets/Scenes/UA -g '*.unity' | rg '\\u[0-9A-Fa-f]{4}|[^\x00-\x7F]'
-rg -n '"[^"\r\n]*[\p{Han}\p{Hiragana}\p{Katakana}][^"\r\n]*"' Assets/CardContent/Runtime Assets/Script -g '*.cs'
-```
+Before every legal player action, send one different command through the configured adapter. Assert revision unchanged and feedback equals `Follow the highlighted step.`. Inject three processor rejections to verify Recovery, then inject an opponent rejection to verify `Tutorial cannot continue.` exposes only Restart and Exit.
 
-Expected: scene search returns only the exact Big image Effect-body exception if serialized with content; source search returns only official card data/parser constants, comments, logs that are not shown in UI, and the audited Big image effect path. Any UI producer hit must be fixed before completion.
+- [ ] **Step 3: Run Networking PlayMode tests and verify the new tests fail for a real missing behavior**
 
-- [ ] **Step 3: Perform the two-instance manual acceptance pass**
+Use the Task 4 command.
 
-1. Start from Card Content Bootstrap and confirm it enters Main menu.
-2. Check `Play`, `Deck builder`, `Settings`, `Exit`, and both Back buttons.
-3. Save two different legal decks; confirm an officially restricted over-cap deck cannot be saved.
-4. Start Host and Client with different legal decks; confirm the dropdown locks after connection starts.
-5. Confirm both decks are accepted and each player's authoritative deck matches their selection.
-6. Exercise Mulligan, Raid, Trigger, target, discard, deck-order, Yes/No, reconnect, and field-card Selection panels; verify English sentence case.
-7. Confirm only Big image Effect body remains Japanese.
-8. Repeat layout inspection at 1920 × 1080 and 1280 × 720.
+Expected: the test should pass using the contracts delivered by Tasks 1–7. Any failure blocks this task and must identify a specific wiring, state or timing defect; do not weaken assertions to make it green.
 
-Expected: all eight checks pass without stale network objects, clipped controls, non-English UI prompts, or restriction bypasses.
+- [ ] **Step 4: Fix only the responsible boundary and rerun**
 
-- [ ] **Step 4: Audit the diff and unrelated dirty files**
+Allowed minimal corrections are limited to the owning boundary: wait for `presenter.AllowsInteraction` before opponent command, refresh target rect after card visual rebuild, or publish Director view after recovery Snapshot. Do not add sleeps, direct MatchState writes or test-only production branches.
 
-```powershell
-git diff --check main...HEAD
-git status --short
-git diff --stat main...HEAD
-```
+- [ ] **Step 5: Run PlayMode acceptance to GREEN**
 
-Expected: no whitespace errors; branch changes are limited to the spec/research/plan and files explicitly listed in this plan. Pre-existing `.plastic`, card-catalog JSON, font, Recovery, `.superpowers`, `tmp`, and unrelated `docs/audits` changes remain uncommitted and untouched.
+Use the Task 4 command.
 
-- [ ] **Step 5: Commit only verification-driven fixes**
+Expected: complete Tutorial acceptance, restart, exit and recovery tests pass.
 
-If Step 1–4 required an in-scope correction, stage only the named files and commit:
+- [ ] **Step 6: Commit Task 8**
 
 ```powershell
-git commit -m "fix: complete UI and deck validation acceptance"
+git add -- 'Assets/Tests/PlayMode/UATutorialFullFlowTests.cs'
+git add -- 'Assets/Script/Network/Domain/Tutorial' 'Assets/Script/Network/Presentation/Tutorial' 'Assets/Script/UATutorialBootstrapRuntimeOwner.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs'
+git commit -m "test: cover complete EVA tutorial flow"
 ```
 
-If no files changed, do not create an empty commit.
+Before committing, run `git diff --cached --name-only` and unstage any unchanged or unrelated path; the second `git add` is only for a production correction actually made in Step 4.
+
+---
+

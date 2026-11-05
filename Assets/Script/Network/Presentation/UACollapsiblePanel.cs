@@ -13,6 +13,8 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     public bool IsOpen { get; private set; }
     public bool IsCollapsed { get; private set; }
     public string OperationId { get; private set; }
+    public RectTransform ContentRect => fullContent != null ? fullContent.transform as RectTransform : null;
+    public RectTransform InteractionRect => IsCollapsed ? statusBar : ContentRect;
 
     [SerializeField] private GameObject fullContent;
     [SerializeField] private Graphic backdrop;

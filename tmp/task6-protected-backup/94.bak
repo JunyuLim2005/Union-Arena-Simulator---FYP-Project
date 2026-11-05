@@ -1,0 +1,35 @@
+# Task 6 前置修复：折叠面板场景绑定持久化
+
+状态：完成；提交 `796da0f1`（`fix: persist collapsible panel scene bindings`）。
+
+## 根因与修复
+
+`UACollapsiblePanel.Attach` 原先仅把 `fullContent`、`backdrop` 保存为非序列化字段。克隆或场景重载后，组件无法找回子对象，因此折叠操作不再控制克隆内容和背景。现将两个引用设为 `[SerializeField]`，并在 `Awake` 和 `Attach` 共用 `InitializeBindings`，恢复 CanvasGroup 缓存、视觉引用与当前状态。未改变动画时长、交互状态规则或公共 API。
+
+## TDD 与验证
+
+- RED：精确过滤 `ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals`，0 passed / 1 failed。`UACollapsiblePanelTests.cs:40` 报“克隆内容应隐藏”，实际仍显示。结果：`C:\Users\Inori\AppData\Local\Temp\collapsible-red-4.xml`。
+- GREEN：同一精确过滤，1 passed / 0 failed。结果：`C:\Users\Inori\AppData\Local\Temp\collapsible-green-1.xml`。
+- 完整 `UACollapsiblePanelTests`：11 passed / 0 failed。结果：`C:\Users\Inori\AppData\Local\Temp\collapsible-class-1.xml`。
+- 完整 `FYP.UA.Networking.Tests` PlayMode：748 passed / 0 failed。结果：`C:\Users\Inori\AppData\Local\Temp\collapsible-assembly-1.xml`。
+- 对两目标路径执行 `git diff --check`，通过。
+
+测试覆盖克隆内容及背景响应、原对象仍打开、按钮交互、视觉节点各一份。新增序列化对象引用由 Unity 克隆机制映射到克隆子对象；非序列化 CanvasGroup 与按钮缓存由 `Awake` 重建。
+
+## 编译阻塞与范围
+
+首次 Unity 尝试因未提交的 Task 6 Editor 测试中两处 `Has.Exactly(...).Items` 编译错误而未产生有效 RED。主代理授权后，仅在 `UANetworkSceneBuilderTests.cs` 将两处集合断言改为等价的 `.Count()` 与 `Is.EqualTo(...)`，恢复编译；该文件不得进入前置修复提交。首次日志：`C:\Users\Inori\AppData\Local\Temp\collapsible-red-3.log`。
+
+## 第二项前置修复：空闲面板不接管普通 Viewer 内容
+
+状态：完成；提交 `3c234cd8`（`fix: preserve idle collapsible panel content`）。
+
+Task 6 接线前发现，`Attach` 和反序列化后的 `Awake` 在尚无 operation 时会把 `fullContent` 与 backdrop 隐藏；普通 Card Viewer 路径不调用 `BeginOperation`，因此会显示空白。新用例覆盖 authored `Attach`、克隆后 `Awake`、operation 结束后的恢复，以及空闲时 Minimize/状态条隐藏。组件现仅在 `BeginOperation` 后接管内容；`EndOperation` 恢复调用方原先的内容活跃状态、alpha 和 backdrop 可见性与射线设置。
+
+- RED：精确过滤 `IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller`，0 passed / 1 failed，`Attach must not hide idle viewer content`；`C:\Users\Inori\AppData\Local\Temp\task6-idle-red.xml`。
+- GREEN：同一过滤，1 passed / 0 failed；`C:\Users\Inori\AppData\Local\Temp\task6-idle-green.xml`。
+- 完整 `UACollapsiblePanelTests`：12 passed / 0 failed；`C:\Users\Inori\AppData\Local\Temp\task6-idle-class.xml`。
+- 完整 `FYP.UA.Networking.Tests` PlayMode：749 passed / 0 failed；`C:\Users\Inori\AppData\Local\Temp\task6-idle-networking.xml`。
+- 两文件 `git diff --check` 与 `git diff --cached --check` 均无错误；cached 清单仅含组件和其 PlayMode 测试。Task 6 的两份 Editor RED 测试仍在工作树、未暂存。Task 6 生产/场景实现暂停，待主代理审查此提交。
+
+cached 清单与 `git diff --cached --check` 已确认，提交仅包含 `Assets/Script/Network/Presentation/UACollapsiblePanel.cs`、`Assets/Tests/PlayMode/UACollapsiblePanelTests.cs`。报告本身未提交；工作树其余既有修改保持原样。提交前曾出现零字节 stale `.git/index.lock`，由主代理核实无 Git/Unity 进程后清除。

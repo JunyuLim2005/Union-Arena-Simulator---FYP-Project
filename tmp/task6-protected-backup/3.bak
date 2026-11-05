@@ -1,0 +1,180 @@
+# Review package: 24bbc0a3dd34fd00a9f7222051e81a7c3922c4e0..f4459f410f1c89d5b0824b084497b8e789d471e1
+
+## Commits
+f4459f41 fix: transmit display-only EVA-093 candidates
+
+## Files changed
+ .../Script/Network/Transport/NetworkDtoMapper.cs   |  9 ++-
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  | 89 ++++++++++++++++++++++
+ 2 files changed, 97 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Transport/NetworkDtoMapper.cs b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+index 37907478..15af7693 100644
+--- a/Assets/Script/Network/Transport/NetworkDtoMapper.cs
++++ b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+@@ -1048,23 +1048,30 @@ namespace FYP.UA.Networking
+         {
+             if (dto == null)
+                 return;
+             if (!Required(dto.Id) || !Required(dto.RuleId) ||
+                 !Optional(dto.SourceInstanceId) || dto.OwnerSeat < 0 ||
+                 dto.OwnerSeat > 1 || dto.Step < 0 || !Required(dto.StepId) ||
+                 !Enum.IsDefined(typeof(EffectChoiceKind), dto.ChoiceKind) ||
+                 dto.MinimumSelections < 0 || dto.MaximumSelections <
+                     dto.MinimumSelections || !ValidCollection(dto.Candidates))
+                 throw new FormatException("Invalid effect session.");
++            var selectableTokens = new HashSet<string>(StringComparer.Ordinal);
+             foreach (EffectSessionCandidateDto candidate in dto.Candidates)
+             {
+-                if (candidate == null || !Required(candidate.Token) ||
++                if (candidate == null || candidate.Token == null ||
++                    candidate.Token.Length > MaximumStringLength ||
++                    candidate.Token.Length > 0 && !Required(candidate.Token) ||
++                    dto.ChoiceKind == (int)EffectChoiceKind.Option &&
++                        candidate.Token.Length == 0 ||
++                    !string.IsNullOrEmpty(candidate.Token) &&
++                        !selectableTokens.Add(candidate.Token) ||
+                     !Optional(candidate.DefinitionId) ||
+                     !Optional(candidate.DisplayText))
+                     throw new FormatException("Invalid effect candidate.");
+             }
+         }
+ 
+         private static void ValidateOrderedEvents<T>(IReadOnlyList<T> events,
+             Func<T, long> revision, Func<T, int> index)
+         {
+             long previousRevision = -1;
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index 272c7bae..839d7b08 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -1,18 +1,19 @@
+ using System;
+ using System.Collections;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
+ using System.Text;
+ using FYP.UA.MatchCore;
+ using FYP.UA.Networking;
++using Newtonsoft.Json.Linq;
+ using NUnit.Framework;
+ using UnityEngine;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class NetworkDtoRoundTripTests
+     {
+         private GameObject databaseObject;
+         private GameObject presenterObject;
+ 
+@@ -474,20 +475,108 @@ namespace FYP.UA.Networking.Tests
+             };
+ 
+             foreach (byte[] payload in invalid)
+             {
+                 Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                     payload, out _), Is.False,
+                     Encoding.UTF8.GetString(payload.Take(160).ToArray()));
+             }
+         }
+ 
++        [Test]
++        public void Eva093FieldPlaySnapshotRoundTripsAndResumes()
++        {
++            static CardDefinition Definition(string id, CardType type,
++                string name) => new CardDefinition(id, type, 0, 1,
++                    EnergyRequirement.None, EnergyRequirement.None, "-", "-",
++                    TriggerKind.None, string.Empty, Array.Empty<Keyword>(),
++                    name);
++
++            var state = new MatchState("wire-093", 93,
++                new PlayerMatchState(new PlayerId(0)),
++                new PlayerMatchState(new PlayerId(1))) { Phase = UAPhase.Main };
++            state.Player(0).MaximumActionPoints = 3;
++            state.Player(0).AvailableActionPoints = 3;
++            state.Player(0).Hand.Add(new CardState("wire-093",
++                Definition("UA44BT/EVA-1-093C", CardType.Field, "作戦室"),
++                new PlayerId(0), CardZone.Hand));
++            state.Player(0).Deck.Add(new CardState("eligible",
++                Definition("TEST/ELIGIBLE", CardType.Character, "零号機"),
++                new PlayerId(0), CardZone.Deck));
++            for (int index = 0; index < 4; index++)
++                state.Player(0).Deck.Add(new CardState("other-" + index,
++                    Definition("TEST/OTHER-" + index, CardType.Event, "Other"),
++                    new PlayerId(0), CardZone.Deck));
++
++            var processor = new MatchCommandProcessor();
++            CommandResult Send(string id, MatchCommand command) => processor.Process(
++                state, new PlayerId(0), new MatchCommandEnvelope(state.MatchId,
++                    id, state.Revision, command));
++            Assert.That(Send("play", new PlayFieldCommand("wire-093",
++                CardZone.EnergyLine)).Accepted, Is.True);
++            PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
++                new PlayerId(0));
++            Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
++            Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
++                Is.EqualTo("wire-093"));
++            Assert.That(owner.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(5));
++            Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
++                !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
++            Assert.That(PlayerSnapshotBuilder.Build(state,
++                new PlayerId(1)).PendingEffectSession, Is.Null);
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
++                    Array.Empty<MatchEvent>()), out PlayerSnapshot delivered,
++                out _), Is.True);
++            Assert.That(delivered.PendingEffectSession.Candidates,
++                Has.Count.EqualTo(5));
++            Assert.That(delivered.PendingEffectSession.Candidates.Select(
++                candidate => candidate.Token), Is.EqualTo(
++                owner.PendingEffectSession.Candidates.Select(
++                    candidate => candidate.Token)));
++
++            EffectSessionState add = state.PendingEffectSession;
++            Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
++                new[] { add.CandidateTokens.Single() })).Accepted, Is.True);
++            EffectSessionState order = state.PendingEffectSession;
++            Assert.That(Send("order", new OrderCardsCommand(order.Id,
++                order.CandidateTokens)).Accepted, Is.True);
++            Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted,
++                Is.True);
++        }
++
++        [Test]
++        public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
++        {
++            byte[] valid = NetworkDtoMapper.SerializeSnapshot(RichSnapshot(),
++                new PlayerId(0), Array.Empty<MatchEvent>());
++            JObject duplicate = JObject.Parse(Encoding.UTF8.GetString(valid));
++            JArray duplicateCandidates = (JArray)duplicate["snapshot"]
++                ["pendingEffectSession"]["candidates"];
++            duplicateCandidates[1]["token"] =
++                duplicateCandidates[0]["token"].Value<string>();
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                Encoding.UTF8.GetBytes(duplicate.ToString(
++                    Newtonsoft.Json.Formatting.None)), out _, out _),
++                Is.False);
++
++            JObject emptyOption = JObject.Parse(Encoding.UTF8.GetString(valid));
++            JToken effect = emptyOption["snapshot"]["pendingEffectSession"];
++            effect["choiceKind"] = (int)EffectChoiceKind.Option;
++            effect["candidates"][1]["token"] = "";
++            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
++                Encoding.UTF8.GetBytes(emptyOption.ToString(
++                    Newtonsoft.Json.Formatting.None)), out _, out _),
++                Is.False);
++        }
++
+         [Test]
+         public void SnapshotRoundTripPreservesSafePublicAndOpaqueData()
+         {
+             PlayerSnapshot original = RichSnapshot();
+             var events = new[]
+             {
+                 new MatchEvent(12, 0, MatchEventType.CommandApplied,
+                     "ChooseCards"),
+                 new MatchEvent(12, 1, MatchEventType.EffectChoiceResolved,
+                     string.Empty)

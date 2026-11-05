@@ -1,0 +1,28 @@
+--- adb starting (pid 42628) ---
+10-14 16:50:53.497 42628 15556 I adb     : main.cpp:66 Android Debug Bridge version 1.0.41
+10-14 16:50:53.497 42628 15556 I adb     : main.cpp:66 Version 36.0.0-13206524
+10-14 16:50:53.497 42628 15556 I adb     : main.cpp:66 Installed as D:\Unity\6000.3.9f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe
+10-14 16:50:53.497 42628 15556 I adb     : main.cpp:66 Running on Windows 10.0.26300
+10-14 16:50:53.497 42628 15556 I adb     : main.cpp:66 
+10-14 16:50:53.520 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2052
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2053
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=7
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:533 bind endpoint=0.0.0.0:5353
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=7
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:558 bind endpoint=[0000:0000:0000:0000:0000:0000:0000:0000]:5353 scope_id=0
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2054
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2055
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=21
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:533 bind endpoint=0.0.0.0:5353
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=21
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:558 bind endpoint=[0000:0000:0000:0000:0000:0000:0000:0000]:5353 scope_id=0
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2056
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2057
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=8
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:533 bind endpoint=0.0.0.0:5353
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=8
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:558 bind endpoint=[0000:0000:0000:0000:0000:0000:0000:0000]:5353 scope_id=0
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:170 AdbUdpSocket fd=2058
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:274 SetMulticastOutboundInterface for index=14
+10-14 16:50:53.521 42628 15556 I adb     : udp_socket.cpp:558 bind endpoint=[0000:0000:0000:0000:0000:0000:0000:0000]:5353 scope_id=0
+adb server killed by remote request

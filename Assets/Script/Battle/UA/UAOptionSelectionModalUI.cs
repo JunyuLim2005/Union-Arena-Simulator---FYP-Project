@@ -193,6 +193,11 @@ public class UAOptionSelectionModalUI : MonoBehaviour,
         callback?.Invoke(selectedRule);
     }
 
+    public void SetTutorialActivationRequired(bool required)
+    {
+        if (cancelButton != null) cancelButton.gameObject.SetActive(!required && allowCancel);
+    }
+
     private void Cancel()
     {
         if (authoritativeRequest != null)

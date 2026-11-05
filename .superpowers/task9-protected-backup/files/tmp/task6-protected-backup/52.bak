@@ -1,0 +1,2906 @@
+# Review package: 4253c5a78d2d47581d566185fd1bb23416b22ef5..5d27c3f20a73bc42a7f902ca1d06f07736f0f0f3
+
+## Commits
+5d27c3f2 fix: harden deferred trigger lifecycle
+7cc299d0 fix: cancel combat callbacks on recovery snapshot
+9ca9fbfb fix: reveal trigger panel after combat animation
+6c0e3db3 fix: animate only resolved unblocked attacks
+858a0215 docs: make animation tasks dispatchable
+61c15e7f docs: plan unblocked attack trigger sequence
+13373e14 docs: sequence unblocked attack before triggers
+9eb94ea4 feat: animate authoritative combat flow
+f6aa7fea docs: define combat animation presentation
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      |   87 +-
+ .../Presentation/UACombatAnimationController.cs    |  777 +++++++++++++++
+ .../UACombatAnimationController.cs.meta            |   11 +
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 1049 ++++++++++++++++++++
+ .../Tests/PlayMode/UACombatAnimationTests.cs.meta  |   11 +
+ .../plans/2026-09-30-combat-animation.md           |  126 +++
+ ...2026-09-30-unblocked-attack-trigger-sequence.md |  516 ++++++++++
+ .../specs/2026-09-30-combat-animation-design.md    |   70 ++
+ 8 files changed, 2646 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 6ff46fe4..809322d4 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -73,75 +73,89 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private bool legacyVisualsRetired;
+     private bool canPassBlock;
+     private Button wiredPassBlockButton;
+     private UAInputCommandAdapter wiredInputAdapter;
+     private UAFieldCardActionMenu fieldActionMenu;
+     private UAYesNoConfirmationDialog blockDecisionDialog;
+     private UAYesNoConfirmationDialog extraDrawDialog;
+     private GameObject mulliganDialog;
+     private Button mulliganRedrawButton;
+     private Button mulliganKeepButton;
++    private UACombatAnimationController combatAnimation;
++    private UACombatPreparedSequence deferredTriggerSequence;
+ 
+     [NonSerialized] internal IUACardDefinitionArtResolver
+         definitionArtResolver;
+     [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+ 
+     private void Awake()
+     {
++        combatAnimation = GetComponent<UACombatAnimationController>() ??
++            gameObject.AddComponent<UACombatAnimationController>();
++        ConfigureCombatAnimation();
+         if (definitionArtResolverProvider != null)
+             definitionArtResolver =
+                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+         if (cardDetailPresenterProvider != null)
+             cardDetailPresenter =
+                 cardDetailPresenterProvider as IUACardDetailPresenter;
+         if (localZonePanelProvider != null)
+             localZonePanel =
+                 localZonePanelProvider as IUAAuthoritativeZonePanelView;
+         if (opponentZonePanelProvider != null)
+             opponentZonePanel =
+                 opponentZonePanelProvider as IUAAuthoritativeZonePanelView;
+         HideEventLog();
+         UpdateAttackPresentation(snapshot: null);
+         if (apDrawCardButton != null)
+             apDrawCardButton.gameObject.SetActive(false);
+     }
+ 
+     private void OnDestroy()
+     {
++        combatAnimation?.CancelAll();
+         fieldActionMenu?.Hide();
+         if (wiredPassBlockButton != null)
+             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
+         if (wiredInputAdapter != null)
+         {
+             wiredInputAdapter.CardClicked -= HandleCardClicked;
+             wiredInputAdapter.AttackIntentStateChanged -=
+                 HandleAttackIntentStateChanged;
+         }
+         DestroyBlockDecisionDialog();
+         DestroyExtraDrawDialog();
+     }
+ 
+     private void OnDisable()
+     {
++        combatAnimation?.CancelAll();
++        deferredTriggerSequence = null;
+         fieldActionMenu?.Hide();
+         if (extraDrawDialog != null)
+             extraDrawDialog.Hide();
+         HideBlockDecisionDialog();
+     }
+ 
+     private void OnEnable()
+     {
+         HideEventLog();
+         if (!recoveryInProgress && latestAcceptedSnapshot != null)
+         {
++            if (IsLifeTriggerSession(latestAcceptedSnapshot))
++            {
++                effectSessionPresenter?.ApplySnapshot(
++                    latestAcceptedSnapshot.PendingEffectSession,
++                    new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
++            }
+             UpdateExtraDrawDialog(latestAcceptedSnapshot);
+             RefreshPresentation();
+         }
+     }
+ 
+     private void DestroyExtraDrawDialog()
+     {
+         if (extraDrawDialog == null)
+             return;
+ 
+@@ -175,25 +189,28 @@ public sealed class UABattlePresenter : MonoBehaviour
+     }
+ 
+     public void ApplySnapshot(PlayerSnapshot snapshot)
+     {
+         ApplySnapshot(snapshot, false);
+     }
+ 
+     public void ConfigureLocalPlayer(PlayerId player)
+     {
+         localPlayerSeat = player.Value;
++        ConfigureCombatAnimation();
+     }
+ 
+     public void BeginRecovery()
+     {
+         recoveryInProgress = true;
++        combatAnimation?.CancelAll();
++        deferredTriggerSequence = null;
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+         inputAdapter?.SetInputEnabled(false);
+         effectSessionPresenter?.SetInteractionEnabled(false);
+         UpdateZonePanels(latestAcceptedSnapshot);
+     }
+ 
+     public void ShowConnectionStatus(string status)
+@@ -203,29 +220,53 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+     public void ApplyRecoverySnapshot(PlayerSnapshot snapshot)
+     {
+         ApplySnapshot(snapshot, true);
+     }
+ 
+     private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+     {
+         if (snapshot == null)
+             throw new ArgumentNullException(nameof(snapshot));
++        if (recovery)
++        {
++            combatAnimation?.CancelAll();
++            deferredTriggerSequence = null;
++        }
+         if (currentMatchId != null &&
+             !string.Equals(currentMatchId, snapshot.MatchId,
+                 StringComparison.Ordinal))
+             ResetForNewMatch();
+         currentMatchId = snapshot.MatchId;
+         if (!recovery && snapshot.Revision <= snapshotRevision ||
+             recovery && snapshot.Revision < snapshotRevision)
+             return;
+ 
++        UACombatPreparedSequence preparedAnimation = null;
++        if (!recovery && latestAcceptedSnapshot != null)
++        {
++            ConfigureCombatAnimation();
++            preparedAnimation = combatAnimation?.Prepare(
++                UACombatAnimationPlanner.Build(
++                    latestAcceptedSnapshot, snapshot),
++                ResolveCombatVisual);
++        }
++        bool startsLifeDamageAnimation =
++            preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
++            preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
++        if (!IsLifeTriggerSession(snapshot))
++            deferredTriggerSequence = null;
++        bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
++            (startsLifeDamageAnimation || deferredTriggerSequence != null);
++        if (startsLifeDamageAnimation && deferTriggerPanel)
++            deferredTriggerSequence = preparedAnimation;
++
+         ClearActionableOutlines();
+         RetireLegacyVisuals();
+         inputAdapter?.ApplySnapshot(snapshot, recovery);
+         ProcessSnapshotEvents(snapshot.Events);
+         foreach (RevealedIdentitySnapshot revealed in
+             snapshot.RevealedIdentities)
+         {
+             if (!string.IsNullOrWhiteSpace(revealed.IdentityToken) &&
+                 !string.IsNullOrWhiteSpace(revealed.DefinitionId))
+             {
+@@ -251,35 +292,66 @@ public sealed class UABattlePresenter : MonoBehaviour
+         {
+             eventRevision = snapshot.Revision;
+             eventIndex = -1;
+         }
+         UpdateStatus(snapshot);
+         UpdateMulliganDialog(snapshot);
+         if (recovery)
+             recoveryInProgress = false;
+         UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+-            snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
++            deferTriggerPanel ? null : snapshot.PendingEffectSession,
++            new PlayerId(localPlayerSeat), snapshot);
+         latestAcceptedSnapshot = snapshot;
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(true);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+                 snapshot.PendingEffectSession, new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(true);
+         }
+         UpdateZonePanels(snapshot);
+         RefreshPresentation();
++        if (!recovery)
++        {
++            combatAnimation?.Enqueue(preparedAnimation,
++                startsLifeDamageAnimation && deferTriggerPanel
++                    ? () => PresentDeferredTriggerPanel(preparedAnimation)
++                    : null);
++        }
++    }
++
++    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot) =>
++        snapshot?.PendingTriggerCheck != null &&
++        snapshot.PendingEffectSession?.RuleId ==
++            nameof(EffectSessionKind.LifeTriggerOrder);
++
++    private void PresentDeferredTriggerPanel(UACombatPreparedSequence sequence)
++    {
++        if (deferredTriggerSequence != sequence)
++            return;
++        deferredTriggerSequence = null;
++        if (recoveryInProgress || !isActiveAndEnabled ||
++            !IsLifeTriggerSession(latestAcceptedSnapshot))
++        {
++            return;
++        }
++
++        effectSessionPresenter?.ApplySnapshot(
++            latestAcceptedSnapshot.PendingEffectSession,
++            new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
+     }
+ 
+     private void ResetForNewMatch()
+     {
++        combatAnimation?.CancelAll();
++        deferredTriggerSequence = null;
+         ClearActionableOutlines();
+         fieldActionMenu?.Hide();
+         effectSessionPresenter?.ResetForNewMatch();
+         extraDrawDialog?.Hide();
+         HideBlockDecisionDialog();
+         foreach (GameObject visual in visuals.Values
+             .Where(item => item != null).Distinct())
+         {
+             visual.transform.SetParent(null, false);
+             if (Application.isPlaying)
+@@ -296,20 +368,33 @@ public sealed class UABattlePresenter : MonoBehaviour
+         acceptedEventLines.Clear();
+         snapshotRevision = -1;
+         eventRevision = -1;
+         eventIndex = -1;
+         latestAcceptedSnapshot = null;
+         recoveryInProgress = false;
+         HideEventLog();
+         SetText(matchStatusText, string.Empty);
+     }
+ 
++    private void ConfigureCombatAnimation()
++    {
++        combatAnimation?.Configure(localPlayerSeat, playerRevealedLife,
++            opponentRevealedLife);
++    }
++
++    private GameObject ResolveCombatVisual(string key)
++    {
++        return key != null && visuals.TryGetValue(key, out GameObject visual)
++            ? visual
++            : null;
++    }
++
+     public void ApplyEvents(IReadOnlyList<MatchEvent> events)
+     {
+         if (events == null)
+             throw new ArgumentNullException(nameof(events));
+         foreach (MatchEvent item in events
+             .Where(item => item != null)
+             .OrderBy(item => item.Revision)
+             .ThenBy(item => item.EventIndex))
+         {
+             if (item.Revision < eventRevision ||
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+new file mode 100644
+index 00000000..f65d4551
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -0,0 +1,777 @@
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.Collections.ObjectModel;
++using System.Linq;
++using FYP.UA.MatchCore;
++using TMPro;
++using UnityEngine;
++using UnityEngine.UI;
++
++internal enum UACombatAnimationCueType
++{
++    Attack,
++    Block,
++    LifeDamage
++}
++internal sealed class UACombatAnimationCue
++{
++    internal UACombatAnimationCue(
++        UACombatAnimationCueType type,
++        PlayerId attackingPlayer,
++        PlayerId defendingPlayer,
++        IEnumerable<string> sourceKeys,
++        string defeatedKey = null)
++    {
++        Type = type;
++        AttackingPlayer = attackingPlayer;
++        DefendingPlayer = defendingPlayer;
++        SourceKeys = new ReadOnlyCollection<string>((sourceKeys ??
++            Enumerable.Empty<string>()).Where(key =>
++                !string.IsNullOrWhiteSpace(key)).Distinct(
++                StringComparer.Ordinal).ToArray());
++        DefeatedKey = defeatedKey;
++    }
++
++    internal UACombatAnimationCueType Type { get; }
++
++    internal PlayerId AttackingPlayer { get; }
++
++    internal PlayerId DefendingPlayer { get; }
++
++    internal IReadOnlyList<string> SourceKeys { get; }
++
++    internal string DefeatedKey { get; }
++}
++
++internal static class UACombatAnimationPlanner
++{
++    internal static IReadOnlyList<UACombatAnimationCue> Build(
++        PlayerSnapshot previous,
++        PlayerSnapshot current)
++    {
++        var cues = new List<UACombatAnimationCue>();
++        if (previous == null || current == null ||
++            !string.Equals(previous.MatchId, current.MatchId,
++                StringComparison.Ordinal) ||
++            current.Revision <= previous.Revision)
++        {
++            return cues;
++        }
++
++        PendingAttackSnapshot previousAttack = previous.PendingAttack;
++        PendingAttackSnapshot currentAttack = current.PendingAttack;
++        PendingAttackSnapshot attack = previousAttack ?? currentAttack;
++        if (attack == null)
++            return cues;
++
++        string blockerId = ResolveNewBlocker(previous, current, attack);
++        if (blockerId != null)
++        {
++            string blockerKey = InstanceKey(blockerId);
++            PlayerStateSnapshot currentDefender = FindPlayer(
++                current, attack.DefendingPlayer);
++            bool defeated = currentDefender?.Outside.Cards.Any(card =>
++                string.Equals(card.InstanceId, blockerId,
++                    StringComparison.Ordinal)) == true;
++            cues.Add(new UACombatAnimationCue(
++                UACombatAnimationCueType.Block,
++                attack.AttackingPlayer,
++                attack.DefendingPlayer,
++                new[]
++                {
++                    InstanceKey(attack.AttackerInstanceId), blockerKey
++                },
++                defeated ? blockerKey : null));
++        }
++
++        PlayerStateSnapshot previousDefender = FindPlayer(
++            previous, attack.DefendingPlayer);
++        PlayerStateSnapshot nextDefender = FindPlayer(
++            current, attack.DefendingPlayer);
++        if (previousDefender == null || nextDefender == null)
++            return cues;
++
++        var remainingLife = new HashSet<string>(nextDefender.Life.Cards
++            .Select(CardKey).Where(key => key != null),
++            StringComparer.Ordinal);
++        string[] removedLife = previousDefender.Life.Cards
++            .Select(CardKey)
++            .Where(key => key != null && !remainingLife.Contains(key))
++            .ToArray();
++        bool blocked = blockerId != null ||
++            !string.IsNullOrWhiteSpace(attack.BlockerInstanceId) ||
++            !string.IsNullOrWhiteSpace(currentAttack?.BlockerInstanceId);
++        if (removedLife.Length > 0 && !blocked)
++        {
++            cues.Add(new UACombatAnimationCue(
++                UACombatAnimationCueType.Attack,
++                attack.AttackingPlayer,
++                attack.DefendingPlayer,
++                new[] { InstanceKey(attack.AttackerInstanceId) }));
++        }
++        if (removedLife.Length > 0)
++        {
++            cues.Add(new UACombatAnimationCue(
++                UACombatAnimationCueType.LifeDamage,
++                attack.AttackingPlayer,
++                attack.DefendingPlayer,
++                removedLife));
++        }
++
++        return cues;
++    }
++
++    private static string ResolveNewBlocker(
++        PlayerSnapshot previous,
++        PlayerSnapshot current,
++        PendingAttackSnapshot attack)
++    {
++        if (previous.AttackStep != AttackStep.AwaitingBlockDecision &&
++            previous.AttackStep != AttackStep.SelectingBlocker)
++        {
++            return null;
++        }
++
++        string explicitBlocker = current.PendingAttack?.BlockerInstanceId;
++        if (!string.IsNullOrWhiteSpace(explicitBlocker) &&
++            !string.Equals(previous.PendingAttack?.BlockerInstanceId,
++                explicitBlocker, StringComparison.Ordinal))
++        {
++            return explicitBlocker;
++        }
++
++        PlayerStateSnapshot oldDefender = FindPlayer(
++            previous, attack.DefendingPlayer);
++        PlayerStateSnapshot newDefender = FindPlayer(
++            current, attack.DefendingPlayer);
++        if (oldDefender == null || newDefender == null)
++            return null;
++
++        foreach (CardSnapshot candidate in oldDefender.FrontLine.Cards.Where(
++            card => card.Orientation == CardOrientation.Active &&
++                !string.IsNullOrWhiteSpace(card.InstanceId)))
++        {
++            CardSnapshot fieldCard = newDefender.FrontLine.Cards
++                .FirstOrDefault(card => string.Equals(card.InstanceId,
++                    candidate.InstanceId, StringComparison.Ordinal));
++            bool movedOutside = newDefender.Outside.Cards.Any(card =>
++                string.Equals(card.InstanceId, candidate.InstanceId,
++                    StringComparison.Ordinal));
++            if (fieldCard?.Orientation == CardOrientation.Rested ||
++                movedOutside)
++            {
++                return candidate.InstanceId;
++            }
++        }
++
++        return null;
++    }
++
++    private static PlayerStateSnapshot FindPlayer(
++        PlayerSnapshot snapshot,
++        PlayerId id)
++    {
++        return snapshot?.Players.FirstOrDefault(player =>
++            player.Id.Value == id.Value);
++    }
++
++    private static string CardKey(CardSnapshot card)
++    {
++        if (card == null)
++            return null;
++        return !string.IsNullOrWhiteSpace(card.InstanceId)
++            ? InstanceKey(card.InstanceId)
++            : string.IsNullOrWhiteSpace(card.BackToken)
++                ? null
++                : "back:" + card.BackToken;
++    }
++
++    private static string InstanceKey(string instanceId)
++    {
++        return string.IsNullOrWhiteSpace(instanceId)
++            ? null
++            : "instance:" + instanceId;
++    }
++}
++
++internal sealed class UACombatPreparedSequence
++{
++    internal UACombatPreparedSequence(
++        IEnumerable<UACombatPreparedCue> cues)
++    {
++        Cues = cues.ToArray();
++    }
++
++    internal IReadOnlyList<UACombatPreparedCue> Cues { get; }
++
++    internal Action Completion { get; set; }
++
++    internal bool Contains(UACombatAnimationCueType type) =>
++        Cues.Any(item => item.Cue.Type == type);
++
++    internal Action TakeCompletion()
++    {
++        Action completion = Completion;
++        Completion = null;
++        return completion;
++    }
++}
++
++internal sealed class UACombatPreparedCue
++{
++    internal UACombatPreparedCue(
++        UACombatAnimationCue cue,
++        IEnumerable<UACombatVisualProxy> proxies)
++    {
++        Cue = cue;
++        Proxies = proxies.ToArray();
++    }
++
++    internal UACombatAnimationCue Cue { get; }
++
++    internal IReadOnlyList<UACombatVisualProxy> Proxies { get; }
++}
++
++internal sealed class UACombatVisualProxy
++{
++    internal UACombatVisualProxy(string key, RectTransform rect,
++        Image image, CanvasGroup group)
++    {
++        Key = key;
++        Rect = rect;
++        Image = image;
++        Group = group;
++    }
++
++    internal string Key { get; }
++
++    internal RectTransform Rect { get; }
++
++    internal Image Image { get; }
++
++    internal CanvasGroup Group { get; }
++}
++
++public sealed class UACombatAnimationController : MonoBehaviour
++{
++    private const float AttackDuration = 0.34f;
++    private const float BlockMoveDuration = 0.18f;
++    private const float BlockExitDuration = 0.24f;
++    private const float LifeFlipDuration = 0.16f;
++    private const float LifeMoveDuration = 0.24f;
++
++    private readonly Queue<UACombatPreparedSequence> queue = new();
++    private readonly HashSet<GameObject> liveProxies = new();
++    private readonly HashSet<GameObject> transients = new();
++    private RectTransform overlay;
++    private Coroutine runner;
++    private UACombatPreparedSequence current;
++    private int localPlayerSeat;
++    private Transform playerRevealedLife;
++    private Transform opponentRevealedLife;
++
++    internal bool IsPlaying => runner != null;
++
++    internal int LiveProxyCount => liveProxies.Count;
++
++    internal void Configure(int seat, Transform playerRevealed,
++        Transform opponentRevealed)
++    {
++        localPlayerSeat = seat;
++        playerRevealedLife = playerRevealed;
++        opponentRevealedLife = opponentRevealed;
++    }
++
++    internal UACombatPreparedSequence Prepare(
++        IEnumerable<UACombatAnimationCue> cues,
++        Func<string, GameObject> resolveVisual)
++    {
++        if (cues == null || resolveVisual == null)
++            return null;
++
++        EnsureOverlay();
++        var prepared = new List<UACombatPreparedCue>();
++        foreach (UACombatAnimationCue cue in cues)
++        {
++            if (cue == null)
++                continue;
++            var proxies = new List<UACombatVisualProxy>();
++            foreach (string key in cue.SourceKeys)
++            {
++                GameObject visual = resolveVisual(key);
++                UACombatVisualProxy proxy = CreateProxy(key, visual);
++                if (proxy != null)
++                    proxies.Add(proxy);
++            }
++
++            if (proxies.Count > 0)
++                prepared.Add(new UACombatPreparedCue(cue, proxies));
++        }
++
++        return prepared.Count == 0
++            ? null
++            : new UACombatPreparedSequence(prepared);
++    }
++
++    internal void Enqueue(UACombatPreparedSequence sequence,
++        Action onCompleted = null)
++    {
++        if (runner != null)
++            overlay?.SetAsLastSibling();
++        if (sequence == null || sequence.Cues.Count == 0)
++        {
++            onCompleted?.Invoke();
++            return;
++        }
++        if (!isActiveAndEnabled)
++        {
++            DestroySequence(sequence);
++            return;
++        }
++        sequence.Completion = onCompleted;
++        overlay?.SetAsLastSibling();
++        queue.Enqueue(sequence);
++        if (runner == null)
++            runner = StartCoroutine(PlayQueue());
++    }
++
++    internal void CancelAll()
++    {
++        StopAllCoroutines();
++        runner = null;
++        if (current != null)
++            DestroySequence(current);
++        current = null;
++        while (queue.Count > 0)
++            DestroySequence(queue.Dequeue());
++        foreach (GameObject transient in transients.ToArray())
++            DestroyOwned(transient);
++        transients.Clear();
++    }
++
++    private void OnDisable()
++    {
++        CancelAll();
++    }
++
++    private void OnDestroy()
++    {
++        CancelAll();
++        if (overlay == null)
++            return;
++        GameObject ownedOverlay = overlay.gameObject;
++        overlay = null;
++        DestroyOwned(ownedOverlay);
++    }
++
++    private IEnumerator PlayQueue()
++    {
++        while (queue.Count > 0)
++        {
++            current = queue.Dequeue();
++            foreach (UACombatPreparedCue cue in current.Cues)
++            {
++                switch (cue.Cue.Type)
++                {
++                    case UACombatAnimationCueType.Attack:
++                        yield return PlayAttack(cue);
++                        break;
++                    case UACombatAnimationCueType.Block:
++                        yield return PlayBlock(cue);
++                        break;
++                    case UACombatAnimationCueType.LifeDamage:
++                        yield return PlayLifeDamage(cue);
++                        break;
++                }
++            }
++
++            Action completion = current.TakeCompletion();
++            DestroySequence(current);
++            current = null;
++            completion?.Invoke();
++        }
++
++        runner = null;
++    }
++
++    private IEnumerator PlayAttack(UACombatPreparedCue prepared)
++    {
++        UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault();
++        if (proxy?.Rect == null)
++            yield break;
++
++        proxy.Rect.gameObject.SetActive(true);
++        Vector2 start = proxy.Rect.anchoredPosition;
++        Vector3 scale = proxy.Rect.localScale;
++        Color color = proxy.Image.color;
++        float direction = prepared.Cue.AttackingPlayer.Value ==
++            localPlayerSeat ? 1f : -1f;
++        float distance = Mathf.Clamp(overlay.rect.height * 0.15f, 90f, 190f);
++        Vector2 strike = start + Vector2.up * (distance * direction);
++
++        yield return Animate(AttackDuration * 0.58f, t =>
++        {
++            float eased = EaseOut(t);
++            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                start, strike, eased);
++            proxy.Rect.localScale = Vector3.LerpUnclamped(
++                scale, scale * 1.08f, Mathf.Sin(t * Mathf.PI));
++            proxy.Image.color = Color.Lerp(color, Color.white,
++                Mathf.Sin(t * Mathf.PI) * 0.45f);
++        });
++        StartCoroutine(Flash(strike, new Color(1f, 0.82f, 0.32f, 1f)));
++        yield return Animate(AttackDuration * 0.42f, t =>
++        {
++            proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                strike, start, EaseOut(t));
++            proxy.Rect.localScale = Vector3.LerpUnclamped(
++                scale * 1.04f, scale, t);
++            proxy.Image.color = Color.Lerp(Color.white, color, t);
++        });
++        proxy.Rect.gameObject.SetActive(false);
++    }
++
++    private IEnumerator PlayBlock(UACombatPreparedCue prepared)
++    {
++        if (prepared.Proxies.Count < 2)
++            yield break;
++        UACombatVisualProxy attacker = prepared.Proxies[0];
++        UACombatVisualProxy blocker = prepared.Proxies[1];
++        attacker.Rect.gameObject.SetActive(true);
++        blocker.Rect.gameObject.SetActive(true);
++        Vector2 attackerStart = attacker.Rect.anchoredPosition;
++        Vector2 blockerStart = blocker.Rect.anchoredPosition;
++        Vector3 attackerScale = attacker.Rect.localScale;
++        Vector3 blockerScale = blocker.Rect.localScale;
++        Vector2 midpoint = (attackerStart + blockerStart) * 0.5f;
++        Vector2 attackerHit = Vector2.Lerp(midpoint, attackerStart, 0.08f);
++        Vector2 blockerHit = Vector2.Lerp(midpoint, blockerStart, 0.08f);
++
++        yield return Animate(BlockMoveDuration, t =>
++        {
++            float eased = EaseOut(t);
++            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                attackerStart, attackerHit, eased);
++            blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                blockerStart, blockerHit, eased);
++            float punch = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
++            attacker.Rect.localScale = attackerScale * punch;
++            blocker.Rect.localScale = blockerScale * punch;
++        });
++
++        StartCoroutine(Flash(midpoint, Color.white));
++        StartCoroutine(Popup("BLOCK!", midpoint,
++            new Color(1f, 0.82f, 0.32f, 1f)));
++        yield return Animate(0.11f, t =>
++        {
++            float shake = Mathf.Sin(t * Mathf.PI * 8f) * (1f - t) * 7f;
++            attacker.Rect.anchoredPosition = attackerHit + Vector2.right * shake;
++            blocker.Rect.anchoredPosition = blockerHit - Vector2.right * shake;
++        });
++
++        UACombatVisualProxy defeated = prepared.Proxies.FirstOrDefault(
++            proxy => string.Equals(proxy.Key, prepared.Cue.DefeatedKey,
++                StringComparison.Ordinal));
++        if (defeated != null)
++        {
++            Vector2 defeatedStart = defeated.Rect.anchoredPosition;
++            float horizontal = defeatedStart.x >= midpoint.x ? 1f : -1f;
++            Vector2 exit = defeatedStart + new Vector2(
++                horizontal * 170f, 45f);
++            yield return Animate(BlockExitDuration, t =>
++            {
++                float eased = EaseOut(t);
++                defeated.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                    defeatedStart, exit, eased);
++                defeated.Rect.localRotation = Quaternion.Euler(
++                    0f, 0f, horizontal * -22f * eased);
++                defeated.Group.alpha = 1f - t;
++            });
++        }
++
++        yield return Animate(0.18f, t =>
++        {
++            attacker.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                attacker.Rect.anchoredPosition, attackerStart, EaseOut(t));
++            if (defeated != blocker)
++            {
++                blocker.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                    blocker.Rect.anchoredPosition, blockerStart, EaseOut(t));
++            }
++            attacker.Rect.localScale = Vector3.LerpUnclamped(
++                attacker.Rect.localScale, attackerScale, t);
++            blocker.Rect.localScale = Vector3.LerpUnclamped(
++                blocker.Rect.localScale, blockerScale, t);
++        });
++        attacker.Rect.gameObject.SetActive(false);
++        blocker.Rect.gameObject.SetActive(false);
++    }
++
++    private IEnumerator PlayLifeDamage(UACombatPreparedCue prepared)
++    {
++        if (prepared.Proxies.Count == 0)
++            yield break;
++        Vector2 destination = RevealedLifePosition(
++            prepared.Cue.DefendingPlayer);
++        StartCoroutine(Vignette());
++        StartCoroutine(Popup($"-{prepared.Cue.SourceKeys.Count} LIFE",
++            destination + Vector2.up * 80f,
++            new Color(1f, 0.26f, 0.32f, 1f)));
++        for (int index = 0; index < prepared.Proxies.Count; index++)
++        {
++            UACombatVisualProxy proxy = prepared.Proxies[index];
++            proxy.Rect.gameObject.SetActive(true);
++            Vector2 start = proxy.Rect.anchoredPosition;
++            Vector3 scale = proxy.Rect.localScale;
++            Color color = proxy.Image.color;
++            yield return Animate(LifeFlipDuration * 0.5f, t =>
++            {
++                proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(start,
++                    start + Vector2.up * 24f, EaseOut(t));
++                proxy.Rect.localScale = new Vector3(
++                    Mathf.Lerp(scale.x, scale.x * 0.05f, t),
++                    scale.y * (1f + 0.08f * t), scale.z);
++                proxy.Image.color = Color.Lerp(color, Color.white, t * 0.7f);
++            });
++            yield return Animate(LifeFlipDuration * 0.5f, t =>
++            {
++                proxy.Rect.localScale = new Vector3(
++                    Mathf.Lerp(scale.x * 0.05f, scale.x, t),
++                    scale.y * 1.08f, scale.z);
++                proxy.Image.color = Color.Lerp(Color.white, color, t);
++            });
++            Vector2 target = destination + Vector2.right * (index * 14f);
++            Vector2 lifted = proxy.Rect.anchoredPosition;
++            yield return Animate(LifeMoveDuration, t =>
++            {
++                proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                    lifted, target, EaseOut(t));
++                proxy.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
++            });
++            proxy.Rect.gameObject.SetActive(false);
++            if (index + 1 < prepared.Proxies.Count)
++                yield return new WaitForSecondsRealtime(0.08f);
++        }
++    }
++
++    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
++    {
++        if (visual == null)
++            return null;
++        Graphic sourceGraphic = visual.GetComponentsInChildren<Graphic>(true)
++            .Where(graphic => graphic != null &&
++                graphic.gameObject.activeInHierarchy)
++            .OrderByDescending(graphic =>
++                graphic is Image image && image.sprite != null)
++            .FirstOrDefault();
++        RectTransform sourceRect = sourceGraphic?.rectTransform ??
++            visual.transform as RectTransform;
++        if (sourceRect == null)
++            return null;
++
++        var proxyObject = new GameObject("Combat Proxy " + key,
++            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
++            typeof(CanvasGroup));
++        proxyObject.transform.SetParent(overlay, false);
++        RectTransform rect = proxyObject.GetComponent<RectTransform>();
++        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
++        rect.pivot = sourceRect.pivot;
++        rect.sizeDelta = sourceRect.rect.size;
++        rect.position = sourceRect.TransformPoint(sourceRect.rect.center);
++        rect.rotation = sourceRect.rotation;
++        rect.localScale = DivideScale(sourceRect.lossyScale,
++            overlay.lossyScale);
++        Image imageProxy = proxyObject.GetComponent<Image>();
++        if (sourceGraphic is Image sourceImage)
++        {
++            imageProxy.sprite = sourceImage.sprite;
++            imageProxy.material = sourceImage.material;
++            imageProxy.type = sourceImage.type;
++            imageProxy.preserveAspect = sourceImage.preserveAspect;
++            imageProxy.fillCenter = sourceImage.fillCenter;
++            imageProxy.fillMethod = sourceImage.fillMethod;
++            imageProxy.fillAmount = sourceImage.fillAmount;
++            imageProxy.color = sourceImage.color;
++        }
++        else
++        {
++            imageProxy.color = sourceGraphic != null
++                ? sourceGraphic.color
++                : new Color(0.2f, 0.72f, 1f, 1f);
++        }
++        imageProxy.raycastTarget = false;
++        CanvasGroup group = proxyObject.GetComponent<CanvasGroup>();
++        group.blocksRaycasts = false;
++        group.interactable = false;
++        proxyObject.SetActive(false);
++        liveProxies.Add(proxyObject);
++        return new UACombatVisualProxy(key, rect, imageProxy, group);
++    }
++
++    private void EnsureOverlay()
++    {
++        if (overlay != null)
++            return;
++        Canvas canvas = GetComponentInParent<Canvas>();
++        Transform parent = canvas != null ? canvas.transform : transform;
++        var layer = new GameObject("Combat Animation Overlay",
++            typeof(RectTransform), typeof(CanvasGroup));
++        layer.transform.SetParent(parent, false);
++        overlay = layer.GetComponent<RectTransform>();
++        overlay.anchorMin = Vector2.zero;
++        overlay.anchorMax = Vector2.one;
++        overlay.offsetMin = Vector2.zero;
++        overlay.offsetMax = Vector2.zero;
++        overlay.SetAsLastSibling();
++        CanvasGroup group = layer.GetComponent<CanvasGroup>();
++        group.blocksRaycasts = false;
++        group.interactable = false;
++    }
++
++    private Vector2 RevealedLifePosition(PlayerId defender)
++    {
++        bool local = defender.Value == localPlayerSeat;
++        Transform target = local ? playerRevealedLife : opponentRevealedLife;
++        if (target != null)
++            return overlay.InverseTransformPoint(target.position);
++        float direction = local ? -1f : 1f;
++        return new Vector2(-overlay.rect.width * 0.34f,
++            overlay.rect.height * 0.32f * direction);
++    }
++
++    private IEnumerator Flash(Vector2 position, Color color)
++    {
++        GameObject item = CreateTransient("Combat Impact Flash");
++        var rect = (RectTransform)item.transform;
++        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
++        rect.sizeDelta = new Vector2(38f, 38f);
++        rect.anchoredPosition = position;
++        rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
++        Image image = item.AddComponent<Image>();
++        image.raycastTarget = false;
++        image.color = color;
++        yield return Animate(0.2f, t =>
++        {
++            rect.localScale = Vector3.one * Mathf.Lerp(0.2f, 2.5f,
++                EaseOut(t));
++            Color faded = color;
++            faded.a = 1f - t;
++            image.color = faded;
++        });
++        DestroyTransient(item);
++    }
++
++    private IEnumerator Vignette()
++    {
++        GameObject item = CreateTransient("Combat Damage Vignette");
++        var rect = (RectTransform)item.transform;
++        rect.anchorMin = Vector2.zero;
++        rect.anchorMax = Vector2.one;
++        rect.offsetMin = Vector2.zero;
++        rect.offsetMax = Vector2.zero;
++        Image image = item.AddComponent<Image>();
++        image.raycastTarget = false;
++        var red = new Color(1f, 0.05f, 0.12f, 0f);
++        yield return Animate(0.24f, t =>
++        {
++            red.a = Mathf.Sin(t * Mathf.PI) * 0.18f;
++            image.color = red;
++        });
++        DestroyTransient(item);
++    }
++
++    private IEnumerator Popup(string value, Vector2 position, Color color)
++    {
++        GameObject item = CreateTransient("Combat Animation Label");
++        var rect = (RectTransform)item.transform;
++        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
++        rect.sizeDelta = new Vector2(280f, 64f);
++        rect.anchoredPosition = position;
++        TextMeshProUGUI label = item.AddComponent<TextMeshProUGUI>();
++        label.text = value;
++        label.alignment = TextAlignmentOptions.Center;
++        label.fontSize = 32f;
++        label.fontStyle = FontStyles.Bold;
++        label.color = color;
++        label.raycastTarget = false;
++        CanvasGroup group = item.AddComponent<CanvasGroup>();
++        group.blocksRaycasts = false;
++        yield return Animate(0.42f, t =>
++        {
++            rect.anchoredPosition = position + Vector2.up * (28f * t);
++            float alpha = t < 0.2f ? t / 0.2f : 1f - (t - 0.2f) / 0.8f;
++            group.alpha = Mathf.Clamp01(alpha);
++        });
++        DestroyTransient(item);
++    }
++
++    private GameObject CreateTransient(string name)
++    {
++        EnsureOverlay();
++        var item = new GameObject(name, typeof(RectTransform));
++        item.transform.SetParent(overlay, false);
++        item.transform.SetAsLastSibling();
++        transients.Add(item);
++        return item;
++    }
++
++    private void DestroyTransient(GameObject item)
++    {
++        if (item == null)
++            return;
++        transients.Remove(item);
++        DestroyOwned(item);
++    }
++
++    private void DestroySequence(UACombatPreparedSequence sequence)
++    {
++        if (sequence == null)
++            return;
++        foreach (UACombatVisualProxy proxy in sequence.Cues.SelectMany(
++                     cue => cue.Proxies))
++        {
++            if (proxy?.Rect == null)
++                continue;
++            GameObject item = proxy.Rect.gameObject;
++            liveProxies.Remove(item);
++            DestroyOwned(item);
++        }
++    }
++
++    private static void DestroyOwned(GameObject item)
++    {
++        if (item == null)
++            return;
++        if (Application.isPlaying)
++            Destroy(item);
++        else
++            DestroyImmediate(item);
++    }
++
++    private static IEnumerator Animate(float duration, Action<float> update)
++    {
++        float start = Time.unscaledTime;
++        float elapsed = 0f;
++        while (elapsed < duration)
++        {
++            elapsed = Time.unscaledTime - start;
++            update(Mathf.Clamp01(elapsed / duration));
++            yield return null;
++        }
++        update(1f);
++    }
++
++    private static float EaseOut(float value)
++    {
++        return 1f - Mathf.Pow(1f - Mathf.Clamp01(value), 3f);
++    }
++
++    private static Vector3 DivideScale(Vector3 value, Vector3 divisor)
++    {
++        return new Vector3(
++            Mathf.Approximately(divisor.x, 0f) ? value.x : value.x / divisor.x,
++            Mathf.Approximately(divisor.y, 0f) ? value.y : value.y / divisor.y,
++            Mathf.Approximately(divisor.z, 0f) ? value.z : value.z / divisor.z);
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs.meta b/Assets/Script/Network/Presentation/UACombatAnimationController.cs.meta
+new file mode 100644
+index 00000000..122a420d
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: f2dd87b39bf64bf8b1d3d829d202b1c4
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+new file mode 100644
+index 00000000..d6170a62
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -0,0 +1,1049 @@
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.Linq;
++using System.Reflection;
++using FYP.UA.MatchCore;
++using NUnit.Framework;
++using TMPro;
++using UnityEngine;
++using UnityEngine.TestTools;
++using UnityEngine.UI;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UACombatAnimationTests
++    {
++        [Test]
++        public void AttackDeclarationWaitsForBlockDecision()
++        {
++            CardSnapshot active = Card("attacker", 0, CardZone.FrontLine, 0);
++            CardSnapshot rested = Card("attacker", 0, CardZone.FrontLine, 0,
++                CardOrientation.Rested);
++            PlayerSnapshot previous = Snapshot(1,
++                Player(0, front: Zone(active)), Player(1));
++            PlayerSnapshot current = Snapshot(2,
++                Player(0, front: Zone(rested)), Player(1),
++                new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++                    "attacker", null, 1), AttackStep.SelectingInitialLife);
++
++            Assert.That(UACombatAnimationPlanner.Build(previous, current),
++                Is.Empty);
++        }
++
++        [Test]
++        public void RestedDefenderProducesBlockCue()
++        {
++            CardSnapshot attacker = Card("attacker", 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot activeBlocker = Card("blocker", 1,
++                CardZone.FrontLine, 0);
++            CardSnapshot restedBlocker = Card("blocker", 1,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            var pendingBefore = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", null, 1);
++            var pendingAfter = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", "blocker", 1);
++            PlayerSnapshot previous = Snapshot(1,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(activeBlocker)), pendingBefore,
++                AttackStep.SelectingBlocker);
++            PlayerSnapshot current = Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(restedBlocker)), pendingAfter,
++                AttackStep.AttackEnd);
++
++            UACombatAnimationCue cue = UACombatAnimationPlanner
++                .Build(previous, current).Single();
++
++            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
++            Assert.That(cue.SourceKeys, Is.EqualTo(new[]
++            {
++                "instance:attacker", "instance:blocker"
++            }));
++            Assert.That(cue.DefeatedKey, Is.Null);
++        }
++
++        [Test]
++        public void SidelinedDefenderMarksBlockerAsDefeated()
++        {
++            CardSnapshot attacker = Card("attacker", 0,
++                CardZone.FrontLine, 0, CardOrientation.Rested);
++            CardSnapshot blocker = Card("blocker", 1,
++                CardZone.FrontLine, 0);
++            CardSnapshot sidelined = Card("blocker", 1,
++                CardZone.Outside, 0, CardOrientation.Rested);
++            var pending = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", null, 1);
++            PlayerSnapshot previous = Snapshot(1,
++                Player(0, front: Zone(attacker)),
++                Player(1, front: Zone(blocker)), pending,
++                AttackStep.SelectingBlocker);
++            PlayerSnapshot current = Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, outside: Zone(sidelined)), null,
++                AttackStep.None);
++
++            UACombatAnimationCue cue = UACombatAnimationPlanner
++                .Build(previous, current).Single();
++
++            Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
++            Assert.That(cue.DefeatedKey, Is.EqualTo("instance:blocker"));
++        }
++
++        [TestCase(0)]
++        [TestCase(1)]
++        public void SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots(
++            int viewerSeat)
++        {
++            var attackerOwner = new PlayerId(0);
++            var defenderOwner = new PlayerId(1);
++            var state = new MatchState("double-block-evidence", 1,
++                new PlayerMatchState(attackerOwner),
++                new PlayerMatchState(defenderOwner))
++            {
++                Phase = UAPhase.Attack,
++                AttackStep = AttackStep.SelectingBlocker,
++                Revision = 1,
++                PendingAttack = new PendingAttackState(attackerOwner,
++                    defenderOwner, "attacker")
++            };
++            CardDefinition Definition(string id, int bp,
++                params Keyword[] keywords) => new CardDefinition(id,
++                    CardType.Character, bp, 0, EnergyRequirement.None,
++                    EnergyRequirement.None, string.Empty, string.Empty,
++                    TriggerKind.None, string.Empty, keywords);
++            state.Player(0).FrontLine.Add(new CardState("attacker",
++                Definition("TEST/ATTACKER", 1000), attackerOwner,
++                CardZone.FrontLine)
++                { Slot = 0, Orientation = CardOrientation.Rested });
++            for (int index = 0; index < 2; index++)
++            {
++                state.Player(1).FrontLine.Add(new CardState("blocker-" + index,
++                    Definition("TEST/DOUBLE", 4000, Keyword.DoubleBlock),
++                    defenderOwner, CardZone.FrontLine) { Slot = index });
++            }
++            state.Player(1).Life.Add(new CardState("reserved-life",
++                Definition("TEST/LIFE", 1000), defenderOwner, CardZone.Life)
++                { Slot = 0 });
++            state.PendingAttack.SetReservedLife(new[] { "reserved-life" });
++
++            MatchState otherBlockerState = state.DeepClone();
++            var viewer = new PlayerId(viewerSeat);
++            PlayerSnapshot before = PlayerSnapshotBuilder.Build(state, viewer);
++            string Json(object value) =>
++                Newtonsoft.Json.JsonConvert.SerializeObject(value);
++            Assert.That(Json(PlayerSnapshotBuilder.Build(otherBlockerState,
++                viewer)), Is.EqualTo(Json(before)));
++
++            var engine = new UAAttackEngine();
++            Assert.That(engine.DeclareBlock(state, defenderOwner, "blocker-0")
++                .Accepted, Is.True);
++            Assert.That(engine.DeclareBlock(otherBlockerState, defenderOwner,
++                "blocker-1").Accepted, Is.True);
++            state.Revision++;
++            otherBlockerState.Revision++;
++            PlayerSnapshot after = PlayerSnapshotBuilder.Build(state, viewer);
++            PlayerSnapshot otherAfter = PlayerSnapshotBuilder.Build(
++                otherBlockerState, viewer);
++
++            Assert.That(state.DoubleBlockUsedInstanceIds,
++                Is.EqualTo(new[] { "blocker-0" }));
++            Assert.That(otherBlockerState.DoubleBlockUsedInstanceIds,
++                Is.EqualTo(new[] { "blocker-1" }));
++            Assert.That(Json(after), Is.EqualTo(Json(otherAfter)),
++                "Different authoritative blockers produce identical public snapshots.");
++            Assert.That(Json(after.Players), Is.EqualTo(Json(before.Players)));
++            Assert.That(after.PendingAttack, Is.Null);
++            Assert.That(after.PendingAttackEnd, Is.Null);
++            Assert.That(after.PendingEffectSession, Is.Null);
++            Assert.That(after.PendingTriggerCheck, Is.Null);
++            Assert.That(after.AttackStep, Is.EqualTo(AttackStep.None));
++            Assert.That(after.Events, Is.Empty);
++            // The public snapshots cannot distinguish the chosen blocker.
++            // Keep this limitation explicit instead of guessing an animation.
++            Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
++        }
++
++        [Test]
++        public void RemovedDefendingLifeProducesLifeDamageCue()
++        {
++            CardSnapshot damaged = HiddenLife("life-back-a", 1, 0);
++            CardSnapshot remaining = HiddenLife("life-back-b", 1, 1);
++            CardSnapshot revealed = Card("life-a", 1,
++                CardZone.RevealedLife, 0);
++            var pending = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", null, 1,
++                new[] { "life-back-a" }, 1);
++            PlayerSnapshot previous = Snapshot(1, Player(0),
++                Player(1, life: Zone(damaged, remaining)), pending,
++                AttackStep.AwaitingBlockDecision);
++            PlayerSnapshot current = Snapshot(2, Player(0),
++                Player(1, life: Zone(remaining), revealed: Zone(revealed)),
++                pending, AttackStep.AttackEnd);
++
++            IReadOnlyList<UACombatAnimationCue> cues =
++                UACombatAnimationPlanner.Build(previous, current);
++
++            Assert.That(cues.Select(cue => cue.Type).ToArray(), Is.EqualTo(new[]
++            {
++                UACombatAnimationCueType.Attack,
++                UACombatAnimationCueType.LifeDamage
++            }));
++            UACombatAnimationCue cue = cues[1];
++            Assert.That(cue.SourceKeys,
++                Is.EqualTo(new[] { "back:life-back-a" }));
++            Assert.That(cue.DefendingPlayer, Is.EqualTo(new PlayerId(1)));
++        }
++
++        [Test]
++        public void UnblockedLifeDamageQueuesAttackBeforeLifeDamage()
++        {
++            CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++                CardOrientation.Rested);
++            CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++            CardSnapshot revealed = Card("life-card", 1,
++                CardZone.RevealedLife, 0);
++            var attack = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", null, 1,
++                new[] { "life-back" }, 1);
++            PlayerSnapshot previous = Snapshot(1,
++                Player(0, front: Zone(attacker)), Player(1, life: Zone(damaged)),
++                attack, AttackStep.AwaitingBlockDecision);
++            PlayerSnapshot current = Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, revealed: Zone(revealed)), attack,
++                AttackStep.TriggerCheck);
++
++            Assert.That(UACombatAnimationPlanner.Build(previous, current)
++                .Select(cue => cue.Type).ToArray(), Is.EqualTo(new[]
++                {
++                    UACombatAnimationCueType.Attack,
++                    UACombatAnimationCueType.LifeDamage
++                }));
++        }
++
++        [Test]
++        public void BlockedLifeDamageDoesNotAddUnblockedAttackCue()
++        {
++            CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++                CardOrientation.Rested);
++            CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++            CardSnapshot revealed = Card("life-card", 1,
++                CardZone.RevealedLife, 0);
++            var attack = new PendingAttackSnapshot(new PlayerId(0),
++                new PlayerId(1), "attacker", "blocker", 1,
++                new[] { "life-back" }, 1);
++            PlayerSnapshot previous = Snapshot(1,
++                Player(0, front: Zone(attacker)), Player(1, life: Zone(damaged)),
++                attack, AttackStep.AttackEnd);
++            PlayerSnapshot current = Snapshot(2,
++                Player(0, front: Zone(attacker)),
++                Player(1, revealed: Zone(revealed)), attack,
++                AttackStep.TriggerCheck);
++
++            IReadOnlyList<UACombatAnimationCue> cues =
++                UACombatAnimationPlanner.Build(previous, current);
++
++            Assert.That(cues.Any(cue =>
++                cue.Type == UACombatAnimationCueType.Attack), Is.False);
++            Assert.That(cues.Any(cue =>
++                cue.Type == UACombatAnimationCueType.LifeDamage), Is.True);
++        }
++
++        [Test]
++        public void LifeChangeWithoutPendingAttackDoesNotAnimate()
++        {
++            PlayerSnapshot previous = Snapshot(1, Player(0),
++                Player(1, life: Zone(HiddenLife("life-back", 1, 0))));
++            PlayerSnapshot current = Snapshot(2, Player(0), Player(1));
++
++            Assert.That(UACombatAnimationPlanner.Build(previous, current),
++                Is.Empty);
++        }
++
++        [UnityTest]
++        public IEnumerator EnqueueRaisesOverlayAboveLaterDialog()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("attacker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            GameObject dialog = new GameObject("later-dialog",
++                typeof(RectTransform));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, _ => card);
++                Transform overlay = canvasObject.transform.Find(
++                    "Combat Animation Overlay");
++                dialog.transform.SetParent(canvasObject.transform, false);
++                dialog.transform.SetAsLastSibling();
++                Assert.That(dialog.transform.GetSiblingIndex(),
++                    Is.EqualTo(canvasObject.transform.childCount - 1),
++                    "The reproduction requires a dialog created after the overlay.");
++
++                controller.Enqueue(prepared);
++
++                Assert.That(overlay.GetSiblingIndex(),
++                    Is.EqualTo(canvasObject.transform.childCount - 1),
++                    "Combat animation must remain visible above later dialogs.");
++                controller.CancelAll();
++                yield return null;
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(dialog);
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator CueLessUpdateRestoresActiveOverlayOrdering()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("attacker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            GameObject dialog = new GameObject("later-dialog",
++                typeof(RectTransform));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++                controller.Enqueue(controller.Prepare(
++                    new[] { cue }, _ => card));
++                Transform overlay = canvasObject.transform.Find(
++                    "Combat Animation Overlay");
++                dialog.transform.SetParent(canvasObject.transform, false);
++                dialog.transform.SetAsLastSibling();
++
++                controller.Enqueue(null);
++
++                Assert.That(overlay.GetSiblingIndex(),
++                    Is.EqualTo(canvasObject.transform.childCount - 1),
++                    "A cue-less UI refresh must not cover an active animation.");
++                controller.CancelAll();
++                yield return null;
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(dialog);
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator DisabledControllerDiscardsPreparedSequence()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("attacker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, _ => card);
++                controller.enabled = false;
++
++                controller.Enqueue(prepared);
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(controller.LiveProxyCount, Is.Zero,
++                    "Disabled presentation must not retain stale proxies.");
++                yield return null;
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator DestroyingControllerRemovesCanvasOverlay()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("attacker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                controller.Prepare(new[]
++                {
++                    new UACombatAnimationCue(
++                        UACombatAnimationCueType.Attack,
++                        new PlayerId(0), new PlayerId(1),
++                        new[] { "instance:attacker" })
++                }, _ => card);
++                Assert.That(canvasObject.transform.Find(
++                    "Combat Animation Overlay"), Is.Not.Null);
++
++                UnityEngine.Object.Destroy(owner);
++                yield return null;
++
++                Assert.That(canvasObject.transform.Find(
++                    "Combat Animation Overlay"), Is.Null);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator LifePopupUsesAuthoritativeDamageCount()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("life-card",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.LifeDamage,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "back:one", "back:two" });
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, key => key == "back:one" ? card : null);
++
++                controller.Enqueue(prepared);
++                yield return null;
++
++                TextMeshProUGUI popup = canvasObject
++                    .GetComponentsInChildren<TextMeshProUGUI>(true)
++                    .FirstOrDefault(item =>
++                        item.gameObject.name == "Combat Animation Label");
++                Assert.That(popup, Is.Not.Null);
++                Assert.That(popup.text, Is.EqualTo("-2 LIFE"));
++                controller.CancelAll();
++                yield return null;
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator PreparedAttackCreatesThenRemovesVisualProxy()
++        {
++            GameObject canvasObject = new GameObject("combat-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("combat-animation",
++                typeof(RectTransform));
++            GameObject card = new GameObject("attacker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                card.transform.SetParent(canvasObject.transform, false);
++                ((RectTransform)card.transform).sizeDelta =
++                    new Vector2(80f, 112f);
++                card.GetComponent<Image>().color = Color.cyan;
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                controller.Configure(0, null, null);
++                var visualMap = new Dictionary<string, GameObject>
++                {
++                    ["instance:attacker"] = card
++                };
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, key => visualMap.TryGetValue(key,
++                        out GameObject visual) ? visual : null);
++
++                Assert.That(prepared, Is.Not.Null);
++                Assert.That(controller.LiveProxyCount, Is.EqualTo(1));
++                Assert.That(card.activeSelf, Is.True,
++                    "Preparing animation must not hide authoritative visuals.");
++
++                controller.Enqueue(prepared);
++                Assert.That(controller.IsPlaying, Is.True);
++                float timeout = Time.realtimeSinceStartup + 2f;
++                while (controller.IsPlaying &&
++                    Time.realtimeSinceStartup < timeout)
++                {
++                    yield return null;
++                }
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator PresenterWaitsForDamageBeforeAttackAndRecoveryCancelsIt()
++        {
++            GameObject canvasObject = new GameObject("presenter-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("presenter",
++                typeof(RectTransform));
++            GameObject front = new GameObject("player-front",
++                typeof(RectTransform));
++            GameObject revealed = new GameObject("player-revealed",
++                typeof(RectTransform));
++            GameObject opponentRevealed = new GameObject("opponent-revealed",
++                typeof(RectTransform));
++            GameObject prefab = new GameObject("card-prefab",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvasObject.transform, false);
++                front.transform.SetParent(canvasObject.transform, false);
++                revealed.transform.SetParent(canvasObject.transform, false);
++                opponentRevealed.transform.SetParent(
++                    canvasObject.transform, false);
++                for (int index = 0; index < 4; index++)
++                {
++                    new GameObject("slot-" + index, typeof(RectTransform))
++                        .transform.SetParent(front.transform, false);
++                }
++                ((RectTransform)prefab.transform).sizeDelta =
++                    new Vector2(80f, 112f);
++                prefab.GetComponent<Image>().color = Color.cyan;
++                UABattlePresenter presenter =
++                    owner.AddComponent<UABattlePresenter>();
++                SetField(presenter, "cardPrefab", prefab);
++                SetField(presenter, "playerFrontLine", front.transform);
++                SetField(presenter, "opponentFrontLine", front.transform);
++                SetField(presenter, "playerRevealedLife", revealed.transform);
++                SetField(presenter, "opponentRevealedLife",
++                    opponentRevealed.transform);
++                presenter.ConfigureLocalPlayer(new PlayerId(1));
++
++                CardSnapshot active = Card("attacker", 0,
++                    CardZone.FrontLine, 0);
++                CardSnapshot rested = Card("attacker", 0,
++                    CardZone.FrontLine, 0, CardOrientation.Rested);
++                CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++                CardSnapshot revealedCard = Card("life-card", 1,
++                    CardZone.RevealedLife, 0);
++                var pendingAttack = new PendingAttackSnapshot(
++                    new PlayerId(0), new PlayerId(1), "attacker", null, 1);
++                presenter.ApplySnapshot(Snapshot(1,
++                    Player(0, front: Zone(active)),
++                    Player(1, life: Zone(damaged))));
++                UACombatAnimationController controller =
++                    owner.GetComponent<UACombatAnimationController>();
++                Assert.That(controller, Is.Not.Null);
++                Assert.That(controller.IsPlaying, Is.False,
++                    "The first authoritative snapshot must not animate.");
++
++                presenter.ApplySnapshot(Snapshot(2,
++                    Player(0, front: Zone(rested)),
++                    Player(1, life: Zone(damaged)), pendingAttack,
++                    AttackStep.AwaitingBlockDecision));
++
++                Assert.That(controller.IsPlaying, Is.False,
++                    "Attack declaration must wait for the block decision.");
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++                Transform overlay = canvasObject.transform.Find(
++                    "Combat Animation Overlay");
++                Assert.That(overlay, Is.Not.Null);
++                Assert.That(canvasObject.transform.Find("Block Confirmation"),
++                    Is.Not.Null);
++                presenter.ApplySnapshot(Snapshot(3,
++                    Player(0, front: Zone(rested)),
++                    Player(1, revealed: Zone(revealedCard)), pendingAttack,
++                    AttackStep.TriggerCheck));
++                Assert.That(controller.IsPlaying, Is.True,
++                    "Unblocked damage must start the attack cue.");
++                Assert.That(controller.LiveProxyCount, Is.EqualTo(1));
++                Assert.That(overlay.GetSiblingIndex(),
++                    Is.EqualTo(canvasObject.transform.childCount - 1),
++                    "The active animation must remain above the block prompt.");
++                presenter.BeginRecovery();
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++                yield return null;
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(prefab);
++                UnityEngine.Object.DestroyImmediate(front);
++                UnityEngine.Object.DestroyImmediate(revealed);
++                UnityEngine.Object.DestroyImmediate(opponentRevealed);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvasObject);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator CompletionRunsOnlyAfterSequenceFinishes()
++        {
++            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++                typeof(Canvas));
++            GameObject owner = new GameObject("controller", typeof(RectTransform));
++            GameObject card = new GameObject("attacker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                card.transform.SetParent(canvas.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++                bool completed = false;
++
++                controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
++                    () => completed = true);
++
++                Assert.That(completed, Is.False);
++                while (controller.IsPlaying)
++                    yield return null;
++                Assert.That(completed, Is.True);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator CancellationDropsCompletionCallback()
++        {
++            GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++                typeof(Canvas));
++            GameObject owner = new GameObject("controller", typeof(RectTransform));
++            GameObject card = new GameObject("attacker", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                card.transform.SetParent(canvas.transform, false);
++                UACombatAnimationController controller =
++                    owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
++                    new PlayerId(0), new PlayerId(1),
++                    new[] { "instance:attacker" });
++                bool completed = false;
++
++                controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
++                    () => completed = true);
++                controller.CancelAll();
++                yield return null;
++
++                Assert.That(completed, Is.False);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(card);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator PresenterShowsLatestLifeTriggerOnlyAfterAnimation()
++        {
++            return CheckDeferredLifeTrigger();
++        }
++
++        [UnityTest]
++        public IEnumerator ReenableRestoresDeferredLifeTriggerWithoutNewRevision()
++        {
++            return CheckDeferredLifeTrigger(reenable: true);
++        }
++
++        [UnityTest]
++        public IEnumerator EarlierNonTriggerDamageCannotRevealQueuedTrigger()
++        {
++            return CheckDeferredLifeTrigger(queueEarlierDamage: true);
++        }
++
++        private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
++            bool queueEarlierDamage = false)
++        {
++            GameObject canvas = new GameObject("presenter-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("presenter", typeof(RectTransform));
++            GameObject front = new GameObject("front", typeof(RectTransform));
++            GameObject life = new GameObject("life", typeof(RectTransform));
++            GameObject revealed = new GameObject("revealed", typeof(RectTransform));
++            GameObject prefab = new GameObject("card-prefab",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                front.transform.SetParent(canvas.transform, false);
++                life.transform.SetParent(canvas.transform, false);
++                revealed.transform.SetParent(canvas.transform, false);
++                for (int index = 0; index < 4; index++)
++                {
++                    new GameObject("slot-" + index, typeof(RectTransform))
++                        .transform.SetParent(front.transform, false);
++                }
++
++                UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
++                UAEffectSessionPresenter effectPresenter =
++                    owner.AddComponent<UAEffectSessionPresenter>();
++                var cardView = new RecordingEffectCardView();
++                SetField(presenter, "cardPrefab", prefab);
++                SetField(presenter, "playerFrontLine", front.transform);
++                SetField(presenter, "opponentFrontLine", front.transform);
++                SetField(presenter, "playerLife", life.transform);
++                SetField(presenter, "playerRevealedLife", revealed.transform);
++                SetField(presenter, "opponentRevealedLife", revealed.transform);
++                SetField(presenter, "effectSessionPresenter", effectPresenter);
++                SetField(effectPresenter, "cardSelectionView", cardView);
++                presenter.ConfigureLocalPlayer(new PlayerId(1));
++
++                CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++                    CardOrientation.Rested);
++                CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++                CardSnapshot revealedCard = Card("life-card", 1,
++                    CardZone.RevealedLife, 0);
++                var attack = new PendingAttackSnapshot(new PlayerId(0),
++                    new PlayerId(1), "attacker", null, 1,
++                    new[] { "life-back" }, 1);
++                var trigger = new TriggerCheckSnapshot(new PlayerId(0),
++                    new PlayerId(1), new[] { "life-card" }, Array.Empty<string>(),
++                    0, null);
++                var candidate = new EffectSessionCandidateSnapshot("life-card",
++                    "DEF/life-card", "Trigger");
++                var session = new EffectSessionSnapshot("trigger-order",
++                    nameof(EffectSessionKind.LifeTriggerOrder), null,
++                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
++                    1, 1, true, null, new[] { candidate });
++
++                long revision = 1;
++                if (queueEarlierDamage)
++                {
++                    CardSnapshot firstAttacker = Card("first-attacker", 0,
++                        CardZone.FrontLine, 1, CardOrientation.Rested);
++                    var firstAttack = new PendingAttackSnapshot(new PlayerId(0),
++                        new PlayerId(1), "first-attacker", null, 1);
++                    presenter.ApplySnapshot(Snapshot(revision++,
++                        Player(0, front: Zone(firstAttacker, attacker)),
++                        Player(1, life: Zone(damaged,
++                            HiddenLife("first-life", 1, 1))), firstAttack,
++                        AttackStep.AwaitingBlockDecision));
++                    presenter.ApplySnapshot(Snapshot(revision++,
++                        Player(0, front: Zone(firstAttacker, attacker)),
++                        Player(1, life: Zone(damaged))));
++                    Assert.That(owner.GetComponent<UACombatAnimationController>()
++                        .IsPlaying, Is.True);
++                    Assert.That(cardView.IsOpen, Is.False);
++                }
++
++                presenter.ApplySnapshot(Snapshot(revision++,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, life: Zone(damaged)), attack,
++                    AttackStep.AwaitingBlockDecision));
++                PlayerSnapshot damage = Snapshot(revision++,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, revealed: Zone(revealedCard)), attack,
++                    AttackStep.TriggerCheck, trigger, session);
++                presenter.ApplySnapshot(damage);
++
++                UACombatAnimationController controller =
++                    owner.GetComponent<UACombatAnimationController>();
++                Assert.That(controller.IsPlaying, Is.True);
++                Assert.That(cardView.IsOpen, Is.False);
++                Assert.That(damage.PendingEffectSession, Is.SameAs(session));
++
++                var latestSession = new EffectSessionSnapshot("latest-trigger-order",
++                    nameof(EffectSessionKind.LifeTriggerOrder), null,
++                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
++                    1, 1, true, null, new[] { candidate });
++                presenter.ApplySnapshot(Snapshot(revision++,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, revealed: Zone(revealedCard)), attack,
++                    AttackStep.TriggerCheck, trigger, latestSession));
++                Assert.That(cardView.IsOpen, Is.False,
++                    "A newer revision must not reveal the panel during animation.");
++
++                if (reenable)
++                {
++                    owner.SetActive(false);
++                    Assert.That(controller.IsPlaying, Is.False);
++                    owner.SetActive(true);
++                    Assert.That(cardView.IsOpen, Is.True,
++                        "Re-enable must restore the latest trigger without another revision.");
++                    Assert.That(cardView.InteractionEnabled, Is.True);
++                }
++
++                float deadline = Time.realtimeSinceStartup + 5f;
++                while (controller.IsPlaying &&
++                    Time.realtimeSinceStartup < deadline)
++                {
++                    Assert.That(cardView.IsOpen, Is.False,
++                        "An earlier sequence must not reveal the queued trigger.");
++                    yield return null;
++                }
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(cardView.IsOpen, Is.True);
++                Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
++                Assert.That(cardView.Request.SessionId,
++                    Is.EqualTo("latest-trigger-order"));
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(prefab);
++                UnityEngine.Object.DestroyImmediate(front);
++                UnityEngine.Object.DestroyImmediate(life);
++                UnityEngine.Object.DestroyImmediate(revealed);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator DirectRecoverySnapshotCancelsDeferredTriggerCallback()
++        {
++            GameObject canvas = new GameObject("recovery-presenter-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("recovery-presenter",
++                typeof(RectTransform));
++            GameObject front = new GameObject("recovery-front",
++                typeof(RectTransform));
++            GameObject life = new GameObject("recovery-life",
++                typeof(RectTransform));
++            GameObject revealed = new GameObject("recovery-revealed",
++                typeof(RectTransform));
++            GameObject prefab = new GameObject("recovery-card-prefab",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                front.transform.SetParent(canvas.transform, false);
++                life.transform.SetParent(canvas.transform, false);
++                revealed.transform.SetParent(canvas.transform, false);
++                for (int index = 0; index < 4; index++)
++                {
++                    new GameObject("recovery-slot-" + index,
++                        typeof(RectTransform)).transform.SetParent(front.transform,
++                        false);
++                }
++
++                UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
++                UAEffectSessionPresenter effectPresenter =
++                    owner.AddComponent<UAEffectSessionPresenter>();
++                var cardView = new RecordingEffectCardView();
++                SetField(presenter, "cardPrefab", prefab);
++                SetField(presenter, "playerFrontLine", front.transform);
++                SetField(presenter, "opponentFrontLine", front.transform);
++                SetField(presenter, "playerLife", life.transform);
++                SetField(presenter, "playerRevealedLife", revealed.transform);
++                SetField(presenter, "opponentRevealedLife", revealed.transform);
++                SetField(presenter, "effectSessionPresenter", effectPresenter);
++                SetField(effectPresenter, "cardSelectionView", cardView);
++                presenter.ConfigureLocalPlayer(new PlayerId(1));
++
++                CardSnapshot attacker = Card("recovery-attacker", 0,
++                    CardZone.FrontLine, 0, CardOrientation.Rested);
++                CardSnapshot damaged = HiddenLife("recovery-life-back", 1, 0);
++                CardSnapshot revealedCard = Card("recovery-life-card", 1,
++                    CardZone.RevealedLife, 0);
++                var attack = new PendingAttackSnapshot(new PlayerId(0),
++                    new PlayerId(1), "recovery-attacker", null, 1,
++                    new[] { "recovery-life-back" }, 1);
++                var trigger = new TriggerCheckSnapshot(new PlayerId(0),
++                    new PlayerId(1), new[] { "recovery-life-card" },
++                    Array.Empty<string>(), 0, null);
++                var candidate = new EffectSessionCandidateSnapshot(
++                    "recovery-life-card", "DEF/recovery-life-card", "Trigger");
++                var session = new EffectSessionSnapshot("recovery-trigger-order",
++                    nameof(EffectSessionKind.LifeTriggerOrder), null,
++                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
++                    1, 1, true, null, new[] { candidate });
++
++                presenter.ApplySnapshot(Snapshot(1,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, life: Zone(damaged)), attack,
++                    AttackStep.AwaitingBlockDecision));
++                presenter.ApplySnapshot(Snapshot(2,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, revealed: Zone(revealedCard)), attack,
++                    AttackStep.TriggerCheck, trigger, session));
++
++                UACombatAnimationController controller =
++                    owner.GetComponent<UACombatAnimationController>();
++                Assert.That(controller.IsPlaying, Is.True);
++                Assert.That(cardView.IsOpen, Is.False);
++
++                var recoverySession = new EffectSessionSnapshot(
++                    "recovered-trigger-order",
++                    nameof(EffectSessionKind.LifeTriggerOrder), null,
++                    new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
++                    1, 1, true, null, new[] { candidate });
++                presenter.ApplyRecoverySnapshot(Snapshot(3,
++                    Player(0, front: Zone(attacker)),
++                    Player(1, revealed: Zone(revealedCard)), attack,
++                    AttackStep.TriggerCheck, trigger, recoverySession));
++
++                Assert.That(controller.IsPlaying, Is.False,
++                    "Direct recovery must cancel the running combat sequence.");
++                Assert.That(cardView.IsOpen, Is.True,
++                    "The recovered life trigger must appear immediately.");
++                Assert.That(cardView.Request.SessionId,
++                    Is.EqualTo("recovered-trigger-order"));
++                Assert.That(cardView.OpenCount, Is.EqualTo(1));
++
++                yield return new WaitForSecondsRealtime(1f);
++
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(cardView.IsOpen, Is.True);
++                Assert.That(cardView.OpenCount, Is.EqualTo(1),
++                    "The cancelled callback must not reopen the recovered panel.");
++                Assert.That(cardView.Request.SessionId,
++                    Is.EqualTo("recovered-trigger-order"));
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(prefab);
++                UnityEngine.Object.DestroyImmediate(front);
++                UnityEngine.Object.DestroyImmediate(life);
++                UnityEngine.Object.DestroyImmediate(revealed);
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++            }
++        }
++
++        private sealed class RecordingEffectCardView : IUAEffectCardSelectionView
++        {
++            public UAEffectCardSelectionRequest Request { get; private set; }
++            public bool IsOpen { get; private set; }
++            public int OpenCount { get; private set; }
++            public bool InteractionEnabled { get; private set; }
++
++            public void Open(UAEffectCardSelectionRequest request,
++                Action<IReadOnlyList<string>> confirm, Action cancel)
++            {
++                Request = request;
++                IsOpen = true;
++                OpenCount++;
++            }
++
++            public void SetInteractionEnabled(bool enabled) =>
++                InteractionEnabled = enabled;
++
++            public void Close() => IsOpen = false;
++        }
++
++        private static PlayerSnapshot Snapshot(long revision,
++            PlayerStateSnapshot zero, PlayerStateSnapshot one,
++            PendingAttackSnapshot pending = null,
++            AttackStep step = AttackStep.None,
++            TriggerCheckSnapshot trigger = null,
++            EffectSessionSnapshot effect = null)
++        {
++            return new PlayerSnapshot("combat-animation-test", revision, 1,
++                new PlayerId(0), UAPhase.Attack, step,
++                MatchOutcome.InProgress, null, new[] { zero, one }, null,
++                pending, trigger, effect, Array.Empty<TimedEffectSnapshot>(), null,
++                null);
++        }
++
++        private static PlayerStateSnapshot Player(int id,
++            ZoneSnapshot life = null, ZoneSnapshot revealed = null,
++            ZoneSnapshot front = null, ZoneSnapshot outside = null)
++        {
++            return new PlayerStateSnapshot(new PlayerId(id), 3, 3, 0, 1,
++                EmptyZone(), EmptyZone(), life ?? EmptyZone(),
++                revealed ?? EmptyZone(), front ?? EmptyZone(), EmptyZone(),
++                outside ?? EmptyZone(), EmptyZone());
++        }
++
++        private static CardSnapshot Card(string id, int owner, CardZone zone,
++            int slot, CardOrientation orientation = CardOrientation.Active)
++        {
++            return new CardSnapshot(id, "DEF/" + id, null,
++                new PlayerId(owner), new PlayerId(owner), zone, slot,
++                orientation, false, null, null,
++                Array.Empty<CardModifierSnapshot>(), 4000, 4000);
++        }
++
++        private static CardSnapshot HiddenLife(string backToken, int owner,
++            int slot)
++        {
++            return new CardSnapshot(null, null, backToken,
++                new PlayerId(owner), new PlayerId(owner), CardZone.Life, slot,
++                CardOrientation.Active, false, null, null,
++                Array.Empty<CardModifierSnapshot>());
++        }
++
++        private static ZoneSnapshot Zone(params CardSnapshot[] cards)
++        {
++            return new ZoneSnapshot(cards.Length, cards);
++        }
++
++        private static ZoneSnapshot EmptyZone()
++        {
++            return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
++        }
++
++        private static void SetField(object target, string name, object value)
++        {
++            FieldInfo field = target.GetType().GetField(name,
++                BindingFlags.Instance | BindingFlags.NonPublic);
++            Assert.That(field, Is.Not.Null, $"Missing field {name}.");
++            field.SetValue(target, value);
++        }
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs.meta b/Assets/Tests/PlayMode/UACombatAnimationTests.cs.meta
+new file mode 100644
+index 00000000..084fbe82
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: a6ef6ed2392847ada32593521a53dde1
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/docs/superpowers/plans/2026-09-30-combat-animation.md b/docs/superpowers/plans/2026-09-30-combat-animation.md
+new file mode 100644
+index 00000000..877afab5
+--- /dev/null
++++ b/docs/superpowers/plans/2026-09-30-combat-animation.md
+@@ -0,0 +1,126 @@
++# Combat Animation Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Present attack, block, clash, and Life-damage animation from authoritative battle snapshots.
++
++**Architecture:** A pure planner derives ordered presentation cues by comparing consecutive `PlayerSnapshot` values. A presentation-only Unity controller captures lightweight card proxies before reconciliation and animates them after the authoritative UI has been updated.
++
++**Tech Stack:** Unity 6, C#, UGUI, TextMesh Pro, Unity Test Framework.
++
++## Global Constraints
++
++- Do not change MatchCore rules or network DTOs.
++- Do not add a tweening package or Animator Controller.
++- Recovery and first-load snapshots must not animate.
++- The authoritative snapshot remains visible and correct throughout playback.
++
++---
++
++### Task 1: Derive combat animation cues
++
++**Files:**
++- Create: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
++- Create: `Assets/Script/Network/Presentation/UACombatAnimationController.cs.meta`
++- Create: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++- Create: `Assets/Tests/PlayMode/UACombatAnimationTests.cs.meta`
++
++**Interfaces:**
++- Consumes: `PlayerSnapshot` and its public player, zone, pending-attack, and orientation data.
++- Produces: `UACombatAnimationPlanner.Build(PlayerSnapshot previous, PlayerSnapshot current)` returning ordered `UACombatAnimationCue` values.
++
++- [ ] **Step 1: Write failing planner tests**
++
++Add tests proving that a new pending attack produces `Attack`, a defender card
++that becomes rested or moves to Outside produces `Block`, removed defending
++Life cards produce `LifeDamage`, and unrelated Life changes do not animate.
++
++- [ ] **Step 2: Run the focused tests and verify RED**
++
++Run:
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++Expected: compilation fails because `UACombatAnimationPlanner` does not exist.
++
++- [ ] **Step 3: Implement the minimal cue planner**
++
++Define internal cue types and a pure static planner in
++`UACombatAnimationController.cs`. Use public snapshot data only. Return an empty
++list for null/equivalent inputs and for Life changes without a pending attack.
++
++- [ ] **Step 4: Run the focused tests and verify GREEN**
++
++Run the same PlayMode assembly and expect all planner tests to pass.
++
++### Task 2: Animate visual proxies
++
++**Files:**
++- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
++- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++
++**Interfaces:**
++- Consumes: a cue list and `Func<string, GameObject>` visual resolver.
++- Produces: `Prepare(...)`, `Enqueue(...)`, `CancelAll()`, and `IsPlaying` on `UACombatAnimationController`.
++
++- [ ] **Step 1: Write a failing proxy lifecycle test**
++
++Create a Canvas, a card `RectTransform` with an `Image`, and a controller. Prove
++that preparing and enqueuing an attack creates a non-interactive proxy and that
++the proxy is removed after playback.
++
++- [ ] **Step 2: Run the focused tests and verify RED**
++
++Run the networking PlayMode assembly. Expected: the lifecycle test fails
++because the controller does not yet create or play proxies.
++
++- [ ] **Step 3: Implement the minimal player**
++
++Create one stretch overlay, copy the active source `Image` into lightweight
++proxy objects, and animate with coroutines. Implement attack lunge, block clash
++plus flash, and staggered Life flip/move plus a temporary `-N LIFE` label.
++
++- [ ] **Step 4: Run the focused tests and verify GREEN**
++
++Run the networking PlayMode assembly and expect all animation tests to pass.
++
++### Task 3: Integrate with the authoritative presenter
++
++**Files:**
++- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
++- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++
++**Interfaces:**
++- Consumes: `UACombatAnimationPlanner.Build`, controller preparation, and the presenter's existing visual dictionary.
++- Produces: animation playback after accepted non-recovery snapshot transitions.
++
++- [ ] **Step 1: Write failing presenter integration tests**
++
++Prove that a first snapshot does not animate, a later accepted attack snapshot
++does animate, duplicate/older snapshots do not animate, and recovery cancels
++active presentation.
++
++- [ ] **Step 2: Run the focused tests and verify RED**
++
++Run the networking PlayMode assembly. Expected: integration assertions fail
++because the presenter does not invoke the controller.
++
++- [ ] **Step 3: Add the minimal presenter hook**
++
++Before reconciliation, build and prepare cues from `latestAcceptedSnapshot`.
++After reconciliation, enqueue the prepared animation. Cancel animations from
++`BeginRecovery`, `ResetForNewMatch`, disable, and destroy paths.
++
++- [ ] **Step 4: Run the focused and full verification suites**
++
++Run:
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
++```
++
++Expected: both assemblies pass with zero failures.
++
+diff --git a/docs/superpowers/plans/2026-09-30-unblocked-attack-trigger-sequence.md b/docs/superpowers/plans/2026-09-30-unblocked-attack-trigger-sequence.md
+new file mode 100644
+index 00000000..5fe1a01b
+--- /dev/null
++++ b/docs/superpowers/plans/2026-09-30-unblocked-attack-trigger-sequence.md
+@@ -0,0 +1,516 @@
++# 不阻挡攻击与 Trigger Panel 时序实现计划
++
++> **供代理执行：** 必须使用 `superpowers:subagent-driven-development`（推荐）或 `superpowers:executing-plans`，逐项执行本计划。步骤使用复选框（`- [ ]`）跟踪。
++
++**目标：** 在不改变 MatchCore、命令、快照或网络时序的前提下，仅在表现层实现“防守方不阻挡 → 攻击与生命伤害动画 → 动画结束 → 显示 Trigger Panel”。
++
++**架构：** `UACombatAnimationPlanner` 不再在攻击声明时产生 `Attack`，而是在权威快照确认未阻挡且 Life 减少时产生有序的 `Attack`、`LifeDamage` cue。`UABattlePresenter` 仍立即接受并协调权威快照；若快照带有 Life Trigger 会话且对应动画正在开始或播放，则先向 `UAEffectSessionPresenter` 呈现空 session，Controller 完成回调再呈现当时最新快照中仍有效的 Trigger Panel。
++
++**技术栈：** Unity 6、C#、UGUI、TextMesh Pro、Unity Test Framework。
++
++## 全局约束
++
++- 不修改 MatchCore 战斗规则、命令处理、快照生成或网络 DTO。
++- 不延迟、不重排任何权威状态；只延迟 Trigger Panel 的可见呈现。
++- 阻挡流程保持原样，不附加“不阻挡攻击”cue。
++- 动画期间收到后续 revision 时，同一个 Life Trigger Panel 仍保持隐藏；完成时只读取最新已接受快照。
++- Recovery、Disable、新对局必须取消旧完成回调，不能弹出过期 Panel。
++- 不引入第三方 Tween 套件或 Animator Controller。
++- 保留用户现有的 `.plastic/plastic.changes` 与 `.plastic/plastic.wktree` 改动，不暂存或提交它们。
++
++---
++
++### Task 1（任务 1）：将 Attack cue 移到未阻挡伤害时点
++
++**文件：**
++- 修改：`Assets/Script/Network/Presentation/UACombatAnimationController.cs:47-125`
++- 测试：`Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++
++**接口：**
++- 输入：`UACombatAnimationPlanner.Build(PlayerSnapshot previous, PlayerSnapshot current)`。
++- 输出：攻击声明返回空 cue；未阻挡 Life 伤害返回 `[Attack, LifeDamage]`；阻挡后的 Impact 伤害不添加 `Attack`。
++
++- [ ] **步骤 1：先写失败的 planner 测试**
++
++将 `NewPendingAttackProducesAttackCue` 替换为以下测试：
++
++```csharp
++[Test]
++public void AttackDeclarationWaitsForBlockDecision()
++{
++    CardSnapshot active = Card("attacker", 0, CardZone.FrontLine, 0);
++    CardSnapshot rested = Card("attacker", 0, CardZone.FrontLine, 0,
++        CardOrientation.Rested);
++    PlayerSnapshot previous = Snapshot(1,
++        Player(0, front: Zone(active)), Player(1));
++    PlayerSnapshot current = Snapshot(2,
++        Player(0, front: Zone(rested)), Player(1),
++        new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++            "attacker", null, 1), AttackStep.SelectingInitialLife);
++
++    Assert.That(UACombatAnimationPlanner.Build(previous, current), Is.Empty);
++}
++```
++
++新增以下两个测试：
++
++```csharp
++[Test]
++public void UnblockedLifeDamageQueuesAttackBeforeLifeDamage()
++{
++    CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++        CardOrientation.Rested);
++    CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++    CardSnapshot revealed = Card("life-card", 1, CardZone.RevealedLife, 0);
++    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++        "attacker", null, 1, new[] { "life-back" }, 1);
++    PlayerSnapshot previous = Snapshot(1,
++        Player(0, front: Zone(attacker)), Player(1, life: Zone(damaged)),
++        attack, AttackStep.AwaitingBlockDecision);
++    PlayerSnapshot current = Snapshot(2,
++        Player(0, front: Zone(attacker)),
++        Player(1, revealed: Zone(revealed)), attack,
++        AttackStep.TriggerCheck);
++
++    Assert.That(UACombatAnimationPlanner.Build(previous, current)
++        .Select(cue => cue.Type), Is.EqualTo(new[]
++        {
++            UACombatAnimationCueType.Attack,
++            UACombatAnimationCueType.LifeDamage
++        }));
++}
++
++[Test]
++public void BlockedLifeDamageDoesNotAddUnblockedAttackCue()
++{
++    CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++        CardOrientation.Rested);
++    CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++    CardSnapshot revealed = Card("life-card", 1, CardZone.RevealedLife, 0);
++    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
++        "attacker", "blocker", 1, new[] { "life-back" }, 1);
++    PlayerSnapshot previous = Snapshot(1,
++        Player(0, front: Zone(attacker)), Player(1, life: Zone(damaged)),
++        attack, AttackStep.AttackEnd);
++    PlayerSnapshot current = Snapshot(2,
++        Player(0, front: Zone(attacker)),
++        Player(1, revealed: Zone(revealed)), attack,
++        AttackStep.TriggerCheck);
++
++    IReadOnlyList<UACombatAnimationCue> cues =
++        UACombatAnimationPlanner.Build(previous, current);
++
++    Assert.That(cues.Select(cue => cue.Type),
++        Does.Not.Contain(UACombatAnimationCueType.Attack));
++    Assert.That(cues.Select(cue => cue.Type),
++        Does.Contain(UACombatAnimationCueType.LifeDamage));
++}
++```
++
++- [ ] **步骤 2：运行测试并确认 RED**
++
++运行：
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++预期：攻击声明测试仍得到 `Attack`；未阻挡伤害测试只得到 `LifeDamage`，因此失败。
++
++- [ ] **步骤 3：实现最小 planner 改动**
++
++删除“新建 `PendingAttack` 立即产生 `Attack`”的分支。在计算 `removedLife` 后，用以下代码替换原来的 Life cue 分支：
++
++```csharp
++bool blocked = blockerId != null ||
++    !string.IsNullOrWhiteSpace(attack.BlockerInstanceId) ||
++    !string.IsNullOrWhiteSpace(currentAttack?.BlockerInstanceId);
++if (removedLife.Length > 0 && !blocked)
++{
++    cues.Add(new UACombatAnimationCue(
++        UACombatAnimationCueType.Attack,
++        attack.AttackingPlayer,
++        attack.DefendingPlayer,
++        new[] { InstanceKey(attack.AttackerInstanceId) }));
++}
++if (removedLife.Length > 0)
++{
++    cues.Add(new UACombatAnimationCue(
++        UACombatAnimationCueType.LifeDamage,
++        attack.AttackingPlayer,
++        attack.DefendingPlayer,
++        removedLife));
++}
++```
++
++- [ ] **步骤 4：重新运行测试并确认 GREEN**
++
++运行同一 PlayMode assembly。预期 planner 新旧测试全部通过。
++
++- [ ] **步骤 5：提交 planner 时序改动**
++
++```powershell
++git add -- 'Assets/Script/Network/Presentation/UACombatAnimationController.cs' 'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
++git commit -m "fix: animate only resolved unblocked attacks"
++```
++
++### Task 2（任务 2）：动画完成后才显示 Life Trigger Panel
++
++**文件：**
++- 修改：`Assets/Script/Network/Presentation/UACombatAnimationController.cs:200-380`
++- 修改：`Assets/Script/Network/Presentation/UABattlePresenter.cs:217-292`
++- 测试：`Assets/Tests/PlayMode/UACombatAnimationTests.cs`
++
++**接口：**
++- 修改：`UACombatAnimationController.Enqueue(UACombatPreparedSequence sequence, Action onCompleted = null)`。
++- 新增：`UACombatPreparedSequence.Contains(UACombatAnimationCueType type)`。
++- 新增：`UABattlePresenter.IsLifeTriggerSession(PlayerSnapshot snapshot)` 与 `PresentDeferredTriggerPanel(string matchId)`；两者只控制 UI 呈现。
++
++- [ ] **步骤 1：先写 controller 完成与取消回调测试**
++
++在 `UACombatAnimationTests` 新增：
++
++```csharp
++[UnityTest]
++public IEnumerator CompletionRunsOnlyAfterSequenceFinishes()
++{
++    GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++        typeof(Canvas));
++    GameObject owner = new GameObject("controller", typeof(RectTransform));
++    GameObject card = new GameObject("attacker", typeof(RectTransform),
++        typeof(CanvasRenderer), typeof(Image));
++    try
++    {
++        owner.transform.SetParent(canvas.transform, false);
++        card.transform.SetParent(canvas.transform, false);
++        UACombatAnimationController controller =
++            owner.AddComponent<UACombatAnimationController>();
++        var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
++            new PlayerId(0), new PlayerId(1),
++            new[] { "instance:attacker" });
++        bool completed = false;
++
++        controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
++            () => completed = true);
++
++        Assert.That(completed, Is.False);
++        while (controller.IsPlaying)
++            yield return null;
++        Assert.That(completed, Is.True);
++    }
++    finally
++    {
++        UnityEngine.Object.DestroyImmediate(card);
++        UnityEngine.Object.DestroyImmediate(owner);
++        UnityEngine.Object.DestroyImmediate(canvas);
++    }
++}
++
++[UnityTest]
++public IEnumerator CancellationDropsCompletionCallback()
++{
++    GameObject canvas = new GameObject("canvas", typeof(RectTransform),
++        typeof(Canvas));
++    GameObject owner = new GameObject("controller", typeof(RectTransform));
++    GameObject card = new GameObject("attacker", typeof(RectTransform),
++        typeof(CanvasRenderer), typeof(Image));
++    try
++    {
++        owner.transform.SetParent(canvas.transform, false);
++        card.transform.SetParent(canvas.transform, false);
++        UACombatAnimationController controller =
++            owner.AddComponent<UACombatAnimationController>();
++        var cue = new UACombatAnimationCue(UACombatAnimationCueType.Attack,
++            new PlayerId(0), new PlayerId(1),
++            new[] { "instance:attacker" });
++        bool completed = false;
++
++        controller.Enqueue(controller.Prepare(new[] { cue }, _ => card),
++            () => completed = true);
++        controller.CancelAll();
++        yield return null;
++
++        Assert.That(completed, Is.False);
++    }
++    finally
++    {
++        UnityEngine.Object.DestroyImmediate(card);
++        UnityEngine.Object.DestroyImmediate(owner);
++        UnityEngine.Object.DestroyImmediate(canvas);
++    }
++}
++```
++
++- [ ] **步骤 2：先写 Presenter Trigger Panel 时序测试**
++
++将 `Snapshot` helper 增加两个可选参数，并原样传给 `PlayerSnapshot`：
++
++```csharp
++private static PlayerSnapshot Snapshot(long revision,
++    PlayerStateSnapshot zero, PlayerStateSnapshot one,
++    PendingAttackSnapshot pending = null,
++    AttackStep step = AttackStep.None,
++    TriggerCheckSnapshot trigger = null,
++    EffectSessionSnapshot effect = null)
++{
++    return new PlayerSnapshot("combat-animation-test", revision, 1,
++        new PlayerId(0), UAPhase.Attack, step,
++        MatchOutcome.InProgress, null, new[] { zero, one }, null,
++        pending, trigger, effect, Array.Empty<TimedEffectSnapshot>(), null,
++        null);
++}
++```
++
++加入测试用 view：
++
++```csharp
++private sealed class RecordingEffectCardView : IUAEffectCardSelectionView
++{
++    public UAEffectCardSelectionRequest Request { get; private set; }
++    public bool IsOpen { get; private set; }
++
++    public void Open(UAEffectCardSelectionRequest request,
++        Action<IReadOnlyList<string>> confirm, Action cancel)
++    {
++        Request = request;
++        IsOpen = true;
++    }
++
++    public void SetInteractionEnabled(bool enabled) { }
++
++    public void Close() => IsOpen = false;
++}
++```
++
++新增以下测试。revision 3 模拟动画期间到达的新权威快照，确保它不会让 Panel 提前出现：
++
++```csharp
++[UnityTest]
++public IEnumerator PresenterShowsLatestLifeTriggerOnlyAfterAnimation()
++{
++    GameObject canvas = new GameObject("presenter-canvas",
++        typeof(RectTransform), typeof(Canvas));
++    GameObject owner = new GameObject("presenter", typeof(RectTransform));
++    GameObject front = new GameObject("front", typeof(RectTransform));
++    GameObject life = new GameObject("life", typeof(RectTransform));
++    GameObject revealed = new GameObject("revealed", typeof(RectTransform));
++    GameObject prefab = new GameObject("card-prefab",
++        typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++    try
++    {
++        owner.transform.SetParent(canvas.transform, false);
++        front.transform.SetParent(canvas.transform, false);
++        life.transform.SetParent(canvas.transform, false);
++        revealed.transform.SetParent(canvas.transform, false);
++        for (int index = 0; index < 4; index++)
++        {
++            new GameObject("slot-" + index, typeof(RectTransform))
++                .transform.SetParent(front.transform, false);
++        }
++
++        UABattlePresenter presenter = owner.AddComponent<UABattlePresenter>();
++        UAEffectSessionPresenter effectPresenter =
++            owner.AddComponent<UAEffectSessionPresenter>();
++        var cardView = new RecordingEffectCardView();
++        SetField(presenter, "cardPrefab", prefab);
++        SetField(presenter, "playerFrontLine", front.transform);
++        SetField(presenter, "opponentFrontLine", front.transform);
++        SetField(presenter, "playerLife", life.transform);
++        SetField(presenter, "playerRevealedLife", revealed.transform);
++        SetField(presenter, "opponentRevealedLife", revealed.transform);
++        SetField(presenter, "effectSessionPresenter", effectPresenter);
++        SetField(effectPresenter, "cardSelectionView", cardView);
++        presenter.ConfigureLocalPlayer(new PlayerId(1));
++
++        CardSnapshot attacker = Card("attacker", 0, CardZone.FrontLine, 0,
++            CardOrientation.Rested);
++        CardSnapshot damaged = HiddenLife("life-back", 1, 0);
++        CardSnapshot revealedCard = Card("life-card", 1,
++            CardZone.RevealedLife, 0);
++        var attack = new PendingAttackSnapshot(new PlayerId(0),
++            new PlayerId(1), "attacker", null, 1,
++            new[] { "life-back" }, 1);
++        var trigger = new TriggerCheckSnapshot(new PlayerId(0),
++            new PlayerId(1), new[] { "life-card" }, Array.Empty<string>(),
++            0, null);
++        var candidate = new EffectSessionCandidateSnapshot("life-card",
++            "DEF/life-card", "Trigger");
++        var session = new EffectSessionSnapshot("trigger-order",
++            nameof(EffectSessionKind.LifeTriggerOrder), null,
++            new PlayerId(1), 0, "legacy", EffectChoiceKind.Cards,
++            1, 1, true, null, new[] { candidate });
++
++        presenter.ApplySnapshot(Snapshot(1,
++            Player(0, front: Zone(attacker)),
++            Player(1, life: Zone(damaged)), attack,
++            AttackStep.AwaitingBlockDecision));
++        PlayerSnapshot damage = Snapshot(2,
++            Player(0, front: Zone(attacker)),
++            Player(1, revealed: Zone(revealedCard)), attack,
++            AttackStep.TriggerCheck, trigger, session);
++        presenter.ApplySnapshot(damage);
++
++        UACombatAnimationController controller =
++            owner.GetComponent<UACombatAnimationController>();
++        Assert.That(controller.IsPlaying, Is.True);
++        Assert.That(cardView.IsOpen, Is.False);
++        Assert.That(damage.PendingEffectSession, Is.SameAs(session));
++
++        presenter.ApplySnapshot(Snapshot(3,
++            Player(0, front: Zone(attacker)),
++            Player(1, revealed: Zone(revealedCard)), attack,
++            AttackStep.TriggerCheck, trigger, session));
++        Assert.That(cardView.IsOpen, Is.False,
++            "A newer revision must not reveal the panel during animation.");
++
++        while (controller.IsPlaying)
++            yield return null;
++
++        Assert.That(cardView.IsOpen, Is.True);
++        Assert.That(cardView.Request.Title, Is.EqualTo("Trigger Effect"));
++    }
++    finally
++    {
++        UnityEngine.Object.DestroyImmediate(prefab);
++        UnityEngine.Object.DestroyImmediate(front);
++        UnityEngine.Object.DestroyImmediate(life);
++        UnityEngine.Object.DestroyImmediate(revealed);
++        UnityEngine.Object.DestroyImmediate(owner);
++        UnityEngine.Object.DestroyImmediate(canvas);
++    }
++}
++```
++
++- [ ] **步骤 3：运行测试并确认 RED**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++```
++
++预期：`Enqueue` 尚无完成回调参数，测试先编译失败；加入签名后，Presenter 测试会因 Panel 立即打开而失败。
++
++- [ ] **步骤 4：实现 controller 完成回调**
++
++在 `UACombatPreparedSequence` 加入：
++
++```csharp
++internal Action Completion { get; set; }
++
++internal bool Contains(UACombatAnimationCueType type) =>
++    Cues.Any(item => item.Cue.Type == type);
++
++internal Action TakeCompletion()
++{
++    Action completion = Completion;
++    Completion = null;
++    return completion;
++}
++```
++
++将 `Enqueue` 改为：
++
++```csharp
++internal void Enqueue(UACombatPreparedSequence sequence,
++    Action onCompleted = null)
++{
++    if (runner != null)
++        overlay?.SetAsLastSibling();
++    if (sequence == null || sequence.Cues.Count == 0)
++    {
++        onCompleted?.Invoke();
++        return;
++    }
++    if (!isActiveAndEnabled)
++    {
++        DestroySequence(sequence);
++        return;
++    }
++    sequence.Completion = onCompleted;
++    overlay?.SetAsLastSibling();
++    queue.Enqueue(sequence);
++    if (runner == null)
++        runner = StartCoroutine(PlayQueue());
++}
++```
++
++在 `PlayQueue` 完成每个 sequence 后依次取出回调、销毁代理并调用：
++
++```csharp
++Action completion = current.TakeCompletion();
++DestroySequence(current);
++current = null;
++completion?.Invoke();
++```
++
++`CancelAll` 保持只销毁 current 与 queue，不调用 `TakeCompletion()`，因此取消时回调自然丢弃。
++
++- [ ] **步骤 5：实现 Presenter 的表现层延迟**
++
++在准备动画后计算：
++
++```csharp
++bool startsLifeDamageAnimation =
++    preparedAnimation?.Contains(UACombatAnimationCueType.Attack) == true ||
++    preparedAnimation?.Contains(UACombatAnimationCueType.LifeDamage) == true;
++bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
++    (startsLifeDamageAnimation || combatAnimation?.IsPlaying == true);
++```
++
++将 effect session 呈现改为：
++
++```csharp
++effectSessionPresenter?.ApplySnapshot(
++    deferTriggerPanel ? null : snapshot.PendingEffectSession,
++    new PlayerId(localPlayerSeat), snapshot);
++```
++
++在所有权威 reconciliation、`latestAcceptedSnapshot = snapshot` 与 `RefreshPresentation()` 完成后排队：
++
++```csharp
++if (!recovery)
++{
++    combatAnimation?.Enqueue(preparedAnimation,
++        startsLifeDamageAnimation
++            ? () => PresentDeferredTriggerPanel(snapshot.MatchId)
++            : null);
++}
++```
++
++新增以下两个 helper；完成回调不锁死旧 revision，而是读取最新快照，既不会恢复旧 session，也能覆盖动画期间到达的新 revision：
++
++```csharp
++private static bool IsLifeTriggerSession(PlayerSnapshot snapshot) =>
++    snapshot?.PendingTriggerCheck != null &&
++    snapshot.PendingEffectSession?.RuleId ==
++        nameof(EffectSessionKind.LifeTriggerOrder);
++
++private void PresentDeferredTriggerPanel(string matchId)
++{
++    if (recoveryInProgress || latestAcceptedSnapshot == null ||
++        !string.Equals(currentMatchId, matchId, StringComparison.Ordinal) ||
++        !IsLifeTriggerSession(latestAcceptedSnapshot))
++    {
++        return;
++    }
++
++    effectSessionPresenter?.ApplySnapshot(
++        latestAcceptedSnapshot.PendingEffectSession,
++        new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
++}
++```
++
++- [ ] **步骤 6：运行完整验证并确认 GREEN**
++
++```powershell
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
++& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
++```
++
++预期：两个 assembly 均为零失败；MatchCore 源码、命令、快照和网络 DTO 均无改动。
++
++- [ ] **步骤 7：提交表现层时序改动**
++
++```powershell
++git add -- 'Assets/Script/Network/Presentation/UACombatAnimationController.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Tests/PlayMode/UACombatAnimationTests.cs'
++git commit -m "fix: reveal trigger panel after combat animation"
++```
+diff --git a/docs/superpowers/specs/2026-09-30-combat-animation-design.md b/docs/superpowers/specs/2026-09-30-combat-animation-design.md
+new file mode 100644
+index 00000000..79303061
+--- /dev/null
++++ b/docs/superpowers/specs/2026-09-30-combat-animation-design.md
+@@ -0,0 +1,70 @@
++# 战斗动画设计
++
++## 目标
++
++在权威 UA 对战场景中，为未阻挡攻击、阻挡、战斗冲击与生命伤害加入简短且响应迅速的表现序列。
++
++## 范围
++
++- 攻击声明和防守方的阻挡决定必须保持可操作，不被动画遮挡或延迟。
++- 防守方选择不阻挡后，攻击卡依次执行抬起、前冲、闪光和归位，再显示 Life Trigger UI。
++- 阻挡时，阻挡卡移动到碰撞点并显示冲击闪光；若阻挡卡被击败，再播放离场表现。
++- 生命受损时，Life 卡翻面并移动到 Revealed Life，同时短暂显示生命减少文字。
++- 支持任意一方作为攻击方或防守方。
++- 权威快照仍是唯一游戏状态来源。
++
++范围外：出牌动画、Raid 动画、阶段切换、音效、镜头后处理，以及任何 MatchCore、命令处理、快照生成或网络 DTO 改动。
++
++## 架构
++
++`UACombatAnimationPlanner` 比较前一个已接受的 `PlayerSnapshot` 与下一个已接受的快照，并返回一组小型、有序的表现 cue。`Attack` cue 来自权威快照已经确认的“未阻挡 Life 伤害”，不来自攻击声明；`Block` cue 来自权威阻挡卡 id，或防守方 Front Line 卡变为 Rested／移入 Outside；`LifeDamage` cue 来自攻击尚在处理时从防守方 Life 区移除的卡。未阻挡命中时，cue 顺序固定为 `Attack`、`LifeDamage`。
++
++`UACombatAnimationController` 是仅负责表现的 `MonoBehaviour`。Presenter 协调新快照前，Controller 为 cue 指向的卡捕获轻量视觉代理；快照协调完成后，再将 Unity coroutine 排入队列，在对战 UI 上层播放代理动画。代理不会发送命令，播放完成后即销毁。
++
++`UABattlePresenter` 继续负责接受 revision 并协调权威棋盘。它先让 planner 生成 cue、捕获代理，再立即协调快照，最后排入动画。Recovery、Disable 与新对局会取消全部表现任务，并直接显示最新权威状态，不重播旧 cue。
++
++当已接受的未阻挡伤害快照同时包含 Life Trigger effect session 时，`UABattlePresenter` 仍立即协调该快照，但暂时向 `UAEffectSessionPresenter` 呈现空 session。Controller 完成整段攻击与生命伤害动画后，Presenter 才显示最新权威快照内仍然有效的 Trigger Panel。后续 revision 若在动画期间到达，同一个 Life Trigger Panel 仍保持隐藏；完成回调只读取当前已接受快照，绝不恢复过期 session。这里仅延迟 Panel 的可见呈现，不暂停或重排 MatchCore、命令、快照或网络流量。
++
++可见顺序固定为：
++
++1. 攻击方选择战斗。
++2. 防守方决定是否阻挡。
++3. 防守方选择不阻挡后，依次播放 `Attack` 与 `LifeDamage`。
++4. 整段动画完成后显示 Life Trigger Panel。
++
++阻挡路径维持现有权威流程，不播放未阻挡攻击 cue。
++
++## 动画时长
++
++- 未阻挡攻击前冲：约 0.35 秒。
++- 阻挡碰撞：约 0.55 秒。
++- Life 伤害：单卡约 0.55 秒；额外卡之间间隔约 0.08 秒。
++
++动画只使用 Unity coroutine、`RectTransform`、`CanvasGroup`、UGUI 与 TMP，不引入第三方 Tween 依赖或 Animator Controller。
++
++## 失败与恢复
++
++- 找不到视觉对象时，只跳过对应视觉 cue；权威快照协调必须继续。
++- 新 cue 可以排在当前 cue 后方；Recovery 与新对局会取消整个表现队列。
++- 第一份快照没有可信前序状态，因此绝不播放动画。
++- Recovery 快照绝不播放动画，并立即呈现其当前权威 effect session。
++- Recovery、Disable 或新对局会取消延迟 Panel 回调。
++- 动画期间到达的新 revision 不得提前显示同一个 Life Trigger Panel；动画结束时只呈现当时最新权威快照内仍有效的 session。
++
++## 已知限制：首次 DoubleBlock 存活阻挡
++
++首次 DoubleBlock 阻挡后若阻挡卡存活，规则会立即把它恢复为 Active，并在攻击结束时清除 PendingAttack。当前公开快照没有 `MatchState.DoubleBlockUsedInstanceIds`，也没有已完成战斗的阻挡卡 id；因此这一情况的 Block 动画暂时被权威信息不足阻断。
++
++定向 PlayMode 测试 `SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots` 构造两张 4000 BP 的 DoubleBlock 卡阻挡 1000 BP 攻击者，通过真实 `UAAttackEngine.DeclareBlock` 和 `PlayerSnapshotBuilder` 验证双方视角：选择任意一张后，整份公开快照完全相同，而内部已使用 DoubleBlock 的实例 id 不同。所有 Players 字段（包括 FrontLine 卡的朝向、槽位、BP、层、附件、修正和 Life／Outside）前后不变；PendingAttack、PendingAttackEnd、PendingEffectSession、PendingTriggerCheck 均为空，AttackStep 变为 None，Events 为空。revision 只能表示发生了更新，无法识别阻挡卡。额外的 MatchEvent.BlockDeclared 也只有固定 `block` 文本，没有实例 id。
++
++表现层对此保持无 Block cue，不依据本地点击、卡槽或候选顺序猜测阻挡者。恢复这类动画需要未来另行授权提供能够识别已完成阻挡者的权威数据；本次不修改 MatchCore、快照结构／Builder、DTO、命令或网络流程。
++
++## 验证
++
++- PlayMode 测试覆盖 Attack、Block 与 LifeDamage 的快照到 cue 规划。
++- Planner 测试证明：仅攻击声明不会播放动画；不阻挡后的伤害产生有序的 `Attack`、`LifeDamage`；阻挡后的 Impact 不附加未阻挡攻击 cue。
++- PlayMode coroutine 测试覆盖视觉代理的创建与清理，以及完成／取消回调。
++- Presenter 测试证明：动画期间 Life Trigger Panel 保持隐藏，动画完成后才显示，且权威快照状态没有改变。
++- Presenter 测试证明：动画期间若收到更新 revision，不会提前显示或恢复过期 Panel。
++- 现有 Networking PlayMode assembly 必须保持全绿。
++- 在实际权威攻击流程中打开并操作正式网络对战场景，完成视觉验证。

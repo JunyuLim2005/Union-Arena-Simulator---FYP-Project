@@ -1,4 +1,6 @@
 using System;
+using System.Text.RegularExpressions;
+using FYP.CardContent;
 using FYP.UA.MatchCore;
 using TMPro;
 using UnityEngine;
@@ -7,12 +9,21 @@ using UnityEngine.UI;
 [RequireComponent(typeof(RectTransform))]
 public sealed class UATutorialOverlayUI : MonoBehaviour
 {
+    private static readonly Color FrontLineTint = new Color32(255, 115, 115, 255);
+    private static readonly Color EnergyLineTint = new Color32(88, 214, 141, 255);
     [SerializeField] private UATutorialSpotlight spotlight;
     [SerializeField] private RectTransform coach;
     [SerializeField] private TMP_Text progress, title, body, hint, feedback;
     [SerializeField] private Button continueButton, resume, retry, restart, exit, playAgain;
+    [SerializeField] private RectTransform triggerCards;
+    [SerializeField] private Image triggerSourceImage, drawnCardImage;
+    [SerializeField] private MonoBehaviour definitionArtResolverProvider;
+    [SerializeField] private Image anatomyCardImage;
+    private string boundTriggerSource, boundDrawnCard;
+    private string boundAnatomyCard;
     private UATutorialViewState current;
     private RectTransform target;
+    private RectTransform secondaryTarget;
     private Func<float> clock = () => Time.unscaledTime;
     private float lastValidAction;
     private bool paused;
@@ -50,6 +61,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
         SetCaption(restart, "Restart Tutorial");
         SetCaption(exit, "Exit to Main Menu");
         SetCaption(playAgain, "Play Again");
+        foreach (TMP_Text text in new[] { title, body, hint, feedback }) text.richText = true;
         hint.gameObject.SetActive(false);
     }
 
@@ -59,7 +71,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
         NotifyValidAction();
     }
 
-    public void Render(UATutorialViewState view, RectTransform focus)
+    public void Render(UATutorialViewState view, RectTransform focus, RectTransform secondaryFocus = null)
     {
         if (view == null) throw new ArgumentNullException(nameof(view));
         bool enteringRecovery = view.ShowRecovery && (current == null || !current.ShowRecovery);
@@ -69,6 +81,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
             current.ShowContinue != view.ShowContinue || current.InputBlocked != view.InputBlocked;
         current = view;
         target = focus;
+        secondaryTarget = secondaryFocus;
         if (advanced) NotifyValidAction();
         if (Fatal || view.ShowSummary || enteringRecovery) paused = false;
         else if (view.ShowPause) paused = true;
@@ -83,7 +96,9 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
         if (feedback != null) feedback.text = string.Empty;
     }
 
-    public void ShowFeedback(string message) => feedback.text = message ?? string.Empty;
+    public void ShowFeedback(string message) => feedback.text = ColorLineNames(message ?? string.Empty);
+
+    public void SetTargetDragActive(bool active) => spotlight.SetRaycastBlocking(!active);
 
     public void SetPresentationReady(bool ready)
     {
@@ -96,7 +111,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     public void Tick()
     {
         if (current == null) return;
-        hint.text = current.Hint;
+        hint.text = ColorLineNames(current.Hint);
         hint.gameObject.SetActive(!current.InputBlocked && !IsBlockingModalVisible &&
             presentationReady && clock() - lastValidAction >= 6f);
     }
@@ -125,25 +140,80 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
 
     private void Draw()
     {
-        progress.text = $"Tutorial {current.LessonNumber} / 8";
-        title.text = SummaryVisible ? "Tutorial Complete" : current.ShowSummary ?
-            UATutorialDirector.CompletionPendingTitle : current.Title;
-        bool system = (current.InputBlocked || !presentationReady) &&
-            !current.ShowContinue && !IsBlockingModalVisible;
-        body.text = paused ? "Tutorial paused." : system ? "Opponent is taking a turn…" : current.Body;
-        continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue);
+        if (IsBlockingModalVisible || current.TargetKind == UATutorialTargetKind.EffectCardPanel ||
+            current.TargetKind == UATutorialTargetKind.EffectOptionPanel ||
+            current.TargetKind == UATutorialTargetKind.BlockConfirmationPanel)
+            transform.SetAsLastSibling();
+        progress.text = current.CardAnatomyPart >= 0 ? $"Card basics {current.CardAnatomyPart + 1} / 5" :
+            $"Tutorial {current.LessonNumber} / {current.LessonCount}";
+        title.text = ColorLineNames(SummaryVisible ? "Tutorial Complete" : current.ShowSummary ?
+            UATutorialDirector.CompletionPendingTitle : current.Title);
+        body.text = ColorLineNames(paused ? "Tutorial paused." : !presentationReady && current.ShowSummary
+            ? "Resolving the final battle result… The 2000 BP attacker wins, and your 1000 BP blocker is sidelined."
+            : !presentationReady && (!current.InputBlocked || current.ShowContinue)
+                ? "Resolving the current action…" : current.Body);
+        continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue && presentationReady);
         resume.gameObject.SetActive(paused);
         retry.gameObject.SetActive(!paused && current.ShowRecovery && !Fatal && !current.ShowSummary);
         restart.gameObject.SetActive(!current.ShowSummary && IsBlockingModalVisible);
         exit.gameObject.SetActive(IsBlockingModalVisible);
         SetCaption(exit, SummaryVisible ? "Return to Main Menu" : "Exit to Main Menu");
         playAgain.gameObject.SetActive(SummaryVisible);
+        if (anatomyCardImage != null)
+        {
+            bool visible = current.CardAnatomyPart >= 0 && !IsBlockingModalVisible;
+            anatomyCardImage.gameObject.SetActive(visible);
+            if (visible) BindTriggerArt(anatomyCardImage, UATutorialDeckOrder.Eva084, ref boundAnatomyCard);
+        }
+        DrawTriggerCards();
         Tick();
         Layout();
     }
 
-    private void Layout() => spotlight.Render(IsBlockingModalVisible || !presentationReady ||
-        (current.InputBlocked && !current.ShowContinue) ? null : target, coach);
+    private void DrawTriggerCards()
+    {
+        if (triggerCards == null) return;
+        bool visible = !paused && !string.IsNullOrEmpty(current.TriggerSourceDefinitionId);
+        triggerCards.gameObject.SetActive(visible);
+        body.rectTransform.anchoredPosition = visible ? new Vector2(0, 105) : Vector2.zero;
+        body.rectTransform.sizeDelta = visible ? new Vector2(440, 150) : new Vector2(440, 370);
+        hint.rectTransform.anchoredPosition = new Vector2(0, visible ? -205 : -185);
+        feedback.rectTransform.anchoredPosition = new Vector2(0, visible ? -240 : -220);
+        if (!visible) return;
+        BindTriggerArt(triggerSourceImage, current.TriggerSourceDefinitionId, ref boundTriggerSource);
+        bool result = !string.IsNullOrEmpty(current.DrawnDefinitionId);
+        drawnCardImage.transform.parent.gameObject.SetActive(result && presentationReady);
+        if (result) BindTriggerArt(drawnCardImage, current.DrawnDefinitionId, ref boundDrawnCard);
+    }
+
+    private void BindTriggerArt(Image image, string definitionId, ref string boundDefinition)
+    {
+        if (image == null || definitionId == boundDefinition) return;
+        boundDefinition = definitionId;
+        var resolver = definitionArtResolverProvider as IUACardDefinitionArtResolver;
+        image.GetComponent<CardArtBinder>().Bind(image, resolver?.Resolve(definitionId));
+    }
+
+    private void Layout()
+    {
+        bool covered = IsBlockingModalVisible || !presentationReady ||
+            current.InputBlocked && !current.ShowContinue;
+        Color? focusColor = current.TargetKind switch
+        {
+            UATutorialTargetKind.FrontAndEnergyLines or UATutorialTargetKind.FrontLine => FrontLineTint,
+            UATutorialTargetKind.EnergyLine => EnergyLineTint,
+            _ => null
+        };
+        spotlight.Render(covered ? null : target, coach, covered ? null : secondaryTarget,
+            focusColor, current.TargetKind == UATutorialTargetKind.FrontAndEnergyLines ? EnergyLineTint : (Color?)null);
+    }
+
+    private static string ColorLineNames(string text) => Regex.Replace(text ?? string.Empty,
+        @"\b(?:Energy Line|Front Line)\b", match =>
+        {
+            Color tint = match.Value.Equals("Energy Line", StringComparison.OrdinalIgnoreCase) ? EnergyLineTint : FrontLineTint;
+            return $"<color=#{ColorUtility.ToHtmlStringRGB(tint)}>{match.Value}</color>";
+        }, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static void SetCaption(Button button, string caption)
     {

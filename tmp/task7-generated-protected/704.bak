@@ -1,0 +1,178 @@
+### Task 1：让 Double Block 首次阻挡产生权威 Block cue
+
+**Files:**
+- Modify: `Assets/Tests/EditMode/AttackResolutionTests.cs`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Modify: `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs`
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+
+**Interfaces:**
+- Consumes: `DeclareBlockCommand.BlockerInstanceId`、`MatchEventType.BlockDeclared`、`UABattlePresenter.ApplyEvents` 在 `ApplySnapshot` 前调用的现有顺序。
+- Produces: `UACombatAnimationPlanner.Build(PlayerSnapshot previous, PlayerSnapshot current, string declaredBlockerId = null)`；Presenter 内部保存同 revision 的待消费阻挡事件。
+
+- [ ] **Step 1：写入事件 payload 的失败测试**
+
+在 `AttackResolutionTests` 添加测试，建立已进入 `SelectingBlocker` 的攻击，选择已知阻挡卡并断言：
+
+```csharp
+[Test]
+public void BlockDeclaredEventCarriesBlockerInstanceId()
+{
+    MatchState state = CreateAwaitingBlockDecision("block-event-id");
+    CardState blocker = state.Player(1).FrontLine.Single();
+    Assert.That(Process(state, new PlayerId(1), "block-event-yes",
+        new BeginBlockSelectionCommand()).Accepted, Is.True);
+
+    CommandResult result = Process(state, new PlayerId(1),
+        "block-event-card", new DeclareBlockCommand(blocker.TopInstanceId));
+
+    MatchEvent declared = result.Events.Single(item =>
+        item.EventType == MatchEventType.BlockDeclared);
+    Assert.That(declared.Payload, Is.EqualTo(blocker.TopInstanceId));
+}
+```
+
+- [ ] **Step 2：写入 Double Block cue 的失败测试**
+
+把 `UACombatAnimationTests.SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots` 保留为“快照自身仍不可区分”的证据，并在末尾增加显式事件身份断言：
+
+```csharp
+Assert.That(UACombatAnimationPlanner.Build(before, after), Is.Empty);
+UACombatAnimationCue cue = UACombatAnimationPlanner
+    .Build(before, after, "blocker-0").Single();
+Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Block));
+Assert.That(cue.SourceKeys, Is.EqualTo(new[]
+{
+    "instance:attacker", "instance:blocker-0"
+}));
+Assert.That(cue.DefeatedKey, Is.Null);
+```
+
+- [ ] **Step 3：写入 Presenter revision 消费的失败测试**
+
+在 `UABattlePresenterTests` 使用现有 fixture，先应用 revision 2 的 `BlockDeclared` 事件，再应用 revision 2 的 Double Block 等价快照；从 Presenter 的 `combatAnimation` 读取 prepared/queued sequence，断言 Block cue 的第二个 source key 是事件中的阻挡卡。再添加一条旧 revision 事件测试，断言 revision 1 的事件不会驱动 revision 2 的快照。
+
+```csharp
+[Test]
+public void MatchingBlockEventDrivesOtherwiseInvisibleBlockCue()
+{
+    PresenterFixture fixture = CreatePresenterFixture();
+    UseGraphicCardPrefab(fixture.Presenter);
+    CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
+        CardZone.FrontLine, 0, CardOrientation.Rested);
+    CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
+        CardZone.FrontLine, 0, CardOrientation.Active);
+    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+        "attacker", null, 1);
+    PlayerSnapshot before = Snapshot(1, Player(0, front: Zone(attacker)),
+        Player(1, front: Zone(blocker)), UAPhase.Attack,
+        pendingAttack: attack, attackStep: AttackStep.SelectingBlocker);
+    PlayerSnapshot after = Snapshot(2, Player(0, front: Zone(attacker)),
+        Player(1, front: Zone(blocker)), UAPhase.Attack);
+    fixture.Presenter.ApplySnapshot(before);
+    fixture.Presenter.ApplyEvents(new[]
+    {
+        new MatchEvent(2, 1, MatchEventType.BlockDeclared, "blocker")
+    });
+    fixture.Presenter.ApplySnapshot(after);
+
+    UACombatAnimationController controller = fixture.Presenter
+        .GetComponent<UACombatAnimationController>();
+    UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(
+        controller, "current");
+    Assert.That(sequence.Cues.Single().Cue.SourceKeys,
+        Is.EqualTo(new[] { "instance:attacker", "instance:blocker" }));
+    controller.CancelAll();
+}
+
+[Test]
+public void StaleBlockEventDoesNotDriveNewerSnapshot()
+{
+    PresenterFixture fixture = CreatePresenterFixture();
+    CardSnapshot attacker = Card("attacker", "DEF/A", null, 0,
+        CardZone.FrontLine, 0, CardOrientation.Rested);
+    CardSnapshot blocker = Card("blocker", "DEF/B", null, 1,
+        CardZone.FrontLine, 0);
+    var attack = new PendingAttackSnapshot(new PlayerId(0), new PlayerId(1),
+        "attacker", null, 1);
+    fixture.Presenter.ApplySnapshot(Snapshot(1,
+        Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
+        UAPhase.Attack, pendingAttack: attack,
+        attackStep: AttackStep.SelectingBlocker));
+    fixture.Presenter.ApplyEvents(new[]
+    {
+        new MatchEvent(1, 1, MatchEventType.BlockDeclared, "blocker")
+    });
+    fixture.Presenter.ApplySnapshot(Snapshot(2,
+        Player(0, front: Zone(attacker)), Player(1, front: Zone(blocker)),
+        UAPhase.Attack));
+
+    Assert.That(fixture.Presenter
+        .GetComponent<UACombatAnimationController>().IsPlaying, Is.False);
+}
+```
+
+匹配测试中的序列由 `StartCoroutine` 在 `Enqueue` 内同步推进到第一次 `yield`，因此 `current` 在断言时已经赋值；测试结束必须调用 `CancelAll()` 清理代理。
+
+- [ ] **Step 4：运行聚焦测试并确认 RED**
+
+运行：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected：事件测试因 payload 仍为 `block` 失败；Planner 测试因三参数 overload 不存在而先编译失败。补齐测试调用所需签名但仍返回旧行为后，必须看到 Double Block cue 断言因结果为空而失败，才进入 GREEN。
+
+- [ ] **Step 5：最小实现权威阻挡身份**
+
+在 `MatchCommandProcessor.CreateEvents` 使用命令中已有的公开阻挡卡 ID：
+
+```csharp
+else if (command is DeclareBlockCommand block)
+{
+    eventType = MatchEventType.BlockDeclared;
+    payload = block.BlockerInstanceId;
+}
+```
+
+扩展 Planner，不改变原有两参数调用语义：
+
+```csharp
+internal static IReadOnlyList<UACombatAnimationCue> Build(
+    PlayerSnapshot previous,
+    PlayerSnapshot current,
+    string declaredBlockerId = null)
+```
+
+将 `declaredBlockerId` 传给 `ResolveNewBlocker`，并在通过原有 AttackStep 门槛后优先返回非空显式 ID；显式 ID 必须存在于前一快照防守方前线，避免构造不存在的视觉 key。若验证失败则继续原有 `PendingAttack.BlockerInstanceId` 与方向/离场差异推断。
+
+Presenter 增加：
+
+```csharp
+private long declaredBlockEventRevision = -1;
+private string declaredBlockerInstanceId;
+```
+
+`ApplyEvents` 接受新事件时记录 revision 与 payload；`ApplySnapshot` 仅在 revision 相等时传入 Planner。快照 revision 已达到或超过缓存 revision 后清空缓存；`ApplyRecoverySnapshot`、`ResetForNewMatch` 也清空缓存。不得从 `acceptedEventLines` 反向解析。
+
+- [ ] **Step 6：运行聚焦测试并确认 GREEN**
+
+运行同 Step 4 的两个命令。
+
+Expected：新增事件、Planner 与 Presenter 测试通过；现有测试不回归。
+
+- [ ] **Step 7：检查并提交 Task 1**
+
+```powershell
+git diff --check
+git diff -- Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/EditMode/AttackResolutionTests.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
+git add -- Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/EditMode/AttackResolutionTests.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
+git commit -m "fix: identify double block animations"
+```
+
+Expected：提交仅包含以上实现与测试文件。
+

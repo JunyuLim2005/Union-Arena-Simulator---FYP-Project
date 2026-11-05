@@ -1,0 +1,61 @@
+### Task 2：完整验证、构建、部署与人工验收
+
+**Files:**
+- Verify: `FYP.UA.MatchCore.csproj`
+- Verify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Generate: `Build/CardContentVerification/Windows/`
+- Deploy: `D:\FYP`（保护 `D:\FYP\Cards` 与 `D:\FYP\FYP.zip`）
+
+**Interfaces:**
+- Consumes: Task 2 的提交与现有 Windows Player verifier。
+- Produces: 通过测试与审计的 Windows Player，以及可由用户直接测试的 `D:\FYP\FYP.exe`。
+
+- [ ] **Step 1：验证 MatchCore 编译**
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+```
+
+Expected: 0 warnings、0 errors。
+
+- [ ] **Step 2：重新运行完整 Networking PlayMode 测试**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 0 failed；记录 passed 数量，并恢复测试生成的 `TestResults-PlayMode.xml`。
+
+- [ ] **Step 3：生成并审计干净 Windows Player**
+
+精确清除 `Build\CardContentVerification\Windows` 生成目录，再以 Unity 6000.3.9f1 等待式运行：
+
+```powershell
+$project = (Resolve-Path '.').Path
+$log = Join-Path $project ('Logs\WindowsBuild-' +
+    [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,
+    '-executeMethod',
+    'FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
+    '-quit','-logFile',$log)
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+```
+
+Expected: Unity exit code 0；新 EXE 与审计报告时间戳属于本轮；审计 `BuildResult` 为 `Succeeded` 且 `ForbiddenEntries` 为空。
+
+- [ ] **Step 4：保护卡图资料并部署**
+
+确认 `D:\FYP\FYP.exe` 未运行，记录 `D:\FYP\Cards` 文件数、总字节数与 `active-version.json` SHA-256；创建时间戳备份目录，只替换 Player 程序项，并在部署后重新核对三项 Cards 指标完全一致。
+
+Expected: 新 Player 与 staging 逐文件 SHA-256 一致；`D:\FYP\Cards` 与 `D:\FYP\FYP.zip` 未改变；旧 Player 可从时间戳备份恢复。
+
+- [ ] **Step 5：启动 Player 进行人工验收**
+
+```powershell
+Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP'
+```
+
+人工验收顺序：攻击方选择战斗 → 防守方选择阻挡 → 攻击卡冲锋 → 防守卡拦截 → 盾光与 `BLOCK!` → 败者飞出或双方返回 → 动画结束后继续现有 Trigger/伤害/攻击结束流程。
+
+Expected: 演出约 3 秒且肉眼清晰；后续 Panel 或结算不提前；不阻挡路径保持原样。

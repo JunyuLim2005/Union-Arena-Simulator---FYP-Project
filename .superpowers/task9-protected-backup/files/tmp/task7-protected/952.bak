@@ -1,0 +1,369 @@
+# Review package: 6d12edd0..0568319f
+
+## Commits
+0568319f fix: complete UI and deck validation acceptance
+
+## Files changed
+ .gitattributes                                     |  7 +++
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    | 52 +++++++++++++++++++---
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     | 23 +++++-----
+ 3 files changed, 63 insertions(+), 19 deletions(-)
+
+## Diff
+diff --git a/.gitattributes b/.gitattributes
+index dfe07704..52fe93da 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -1,2 +1,9 @@
+ # Auto detect text files and perform LF normalization
+ * text=auto
++
++# Unity serializes empty YAML fields with a trailing space.
++*.unity whitespace=-trailing-space
++*.meta whitespace=-trailing-space
++
++# The design document uses a Markdown hard line break.
++docs/superpowers/specs/2026-09-16-ui-link-and-deck-selection-design.md whitespace=-trailing-space
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index 9782a9e0..0ed831a1 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -251,20 +251,34 @@ namespace FYP.UA.EditorTests
+             AssertFailure("ValidateWireSurface",
+                 new object[] { new[] { typeof(ForbiddenObjectWire) } },
+                 "System.Object");
+             AssertFailure("ValidatePublicNetworkSurface",
+                 new object[] { new[] { typeof(ForbiddenPublicBytes) } },
+                 "Byte[]");
+             AssertPass("ValidateWireSurface",
+                 new object[] { new[] { typeof(SafeWire) } });
+         }
+ 
++        [Test]
++        public void OnlyRoomDeckSubmissionMayExposeCardIds()
++        {
++            AssertPass("ValidateWireSurface", new object[]
++            {
++                new[] { typeof(FYP.UA.Networking.UANetworkCoordinator)
++                    .Assembly.GetType("FYP.UA.Networking.UARoomMessage", true) }
++            });
++            AssertFailure("ValidateWireSurface", new object[]
++            {
++                new[] { typeof(ForbiddenCardIdsWire) }
++            }, "full deck identity");
++        }
++
+         [Test]
+         public void PublicNgoClientIdSeamFailsClosed()
+         {
+             AssertFailure("ValidatePublicNetworkSurface",
+                 new object[] { new[] { typeof(ForbiddenPublicClientId) } },
+                 "ClientId");
+         }
+ 
+         [Test]
+         public void HostPersistedRawReconnectTokenFailsClosed()
+@@ -272,28 +286,28 @@ namespace FYP.UA.EditorTests
+             AssertFailure("ValidateReconnectPersistence",
+                 new object[] { typeof(ForbiddenPersistedReconnectToken) },
+                 "reconnectToken");
+             AssertPass("ValidateReconnectPersistence",
+                 new object[] { typeof(SafeReconnectPersistence) });
+         }
+ 
+         [Test]
+         public void MissingCommandOrDiscriminatorFailsClosed()
+         {
+-            string[] commands = Enumerable.Range(1, 21)
++            string[] commands = Enumerable.Range(1, 22)
+                 .Select(index => "Command" + index).ToArray();
+-            string[] missing = commands.Take(20).ToArray();
++            string[] missing = commands.Take(21).ToArray();
+ 
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { commands, missing }, "Command21");
++                new object[] { commands, missing }, "Command22");
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { missing, commands }, "Command21");
++                new object[] { missing, commands }, "Command22");
+             AssertPass("ValidateCommandCoverage",
+                 new object[] { commands, commands });
+         }
+ 
+         [Test]
+         public void WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed()
+         {
+             string[] requiredTests =
+             {
+                 "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+@@ -346,20 +360,34 @@ namespace FYP.UA.EditorTests
+                 }
+             });
+ 
+             Assert.That(discovered,
+                 Is.EqualTo(new[]
+                 {
+                     nameof(CommentedFakeDoesNotSatisfyAssemblyTestDiscovery)
+                 }));
+         }
+ 
++        [Test]
++        public void ParameterizedTestCaseIsDiscoverable()
++        {
++            string[] discovered = (string[])VerifierMethod(
++                "DiscoverAttributedTestNames").Invoke(null, new object[]
++            {
++                new[] { typeof(UANetworkBuildVerifierTests).Assembly },
++                new[] { nameof(InvalidSnapshotMetadataIsRejected) }
++            });
++
++            Assert.That(discovered,
++                Does.Contain(nameof(InvalidSnapshotMetadataIsRejected)));
++        }
++
+         // [Test] public void CommentedOutFakeVerifierProof() { }
+ 
+         [Test]
+         public void ActualCollectorIncludesMatchCorePublicSnapshotGraph()
+         {
+             Type[] collected = (Type[])VerifierMethod(
+                 "CollectPublicSurfaceTypes").Invoke(null, null);
+ 
+             Assert.That(collected, Does.Contain(typeof(
+                 FYP.UA.MatchCore.PlayerSnapshot)));
+@@ -367,23 +395,30 @@ namespace FYP.UA.EditorTests
+                 FYP.UA.MatchCore.CardSnapshot)));
+         }
+ 
+         [Test]
+         public void ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand()
+         {
+             MethodInfo method = VerifierMethod(
+                 "ValidateExecutedCommandRoundTripEvidence");
+ 
+             AssertFailure("ValidateExecutedCommandRoundTripEvidence",
+-                new object[] { 21, 20, 20 }, "executed");
++                new object[] { 22, 21, 21 }, "executed");
+             Assert.DoesNotThrow(() => method.Invoke(null,
+-                new object[] { 21, 21, 21 }));
++                new object[] { 22, 22, 22 }));
++        }
++
++        [Test]
++        public void BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout()
++        {
++            Assert.DoesNotThrow(() =>
++                VerifierMethod("ValidateBattleScene").Invoke(null, null));
+         }
+ 
+         [Test]
+         public void CurrentProjectPassesEveryCollectedInvariant()
+         {
+             MethodInfo verifyProject = VerifierMethod("VerifyProject");
+ 
+             Assert.DoesNotThrow(() => verifyProject.Invoke(null, null));
+         }
+ 
+@@ -490,20 +525,25 @@ namespace FYP.UA.EditorTests
+         {
+             public object Payload;
+         }
+ 
+         public sealed class SafeWire
+         {
+             public int Version;
+             public string Status;
+         }
+ 
++        public sealed class ForbiddenCardIdsWire
++        {
++            public string[] CardIds;
++        }
++
+         public sealed class ForbiddenPublicBytes
+         {
+             public byte[] Payload { get; set; }
+         }
+ 
+         public sealed class ForbiddenPublicClientId
+         {
+             public ulong ClientId { get; set; }
+         }
+ 
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 8d267611..185b88c3 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -256,21 +256,23 @@ namespace FYP.UA.Editor
+                         throw new InvalidOperationException(
+                             $"Forbidden System.Object wire member: " +
+                             $"{type.FullName}.{member.Name}.");
+                     if (IsMutableDomainState(memberType))
+                         throw new InvalidOperationException(
+                             $"Mutable domain state is forbidden on the wire: " +
+                             $"{type.FullName}.{member.Name}.");
+                     if (member.Name.IndexOf("DeckOrder",
+                             StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         member.Name.Equals("CardIds",
+-                            StringComparison.OrdinalIgnoreCase))
++                            StringComparison.OrdinalIgnoreCase) &&
++                        type != typeof(UANetworkCoordinator).Assembly.GetType(
++                            "FYP.UA.Networking.UARoomMessage"))
+                         throw new InvalidOperationException(
+                             $"Deck order or full deck identity is forbidden: " +
+                             $"{type.FullName}.{member.Name}.");
+                 }
+             }
+         }
+ 
+         internal static void ValidatePublicNetworkSurface(
+             IEnumerable<Type> exportedTypes)
+         {
+@@ -325,26 +327,26 @@ namespace FYP.UA.Editor
+         internal static void ValidateCommandCoverage(
+             IEnumerable<string> commandTypes,
+             IEnumerable<string> discriminators)
+         {
+             string[] commands = NormalizeNames(commandTypes);
+             string[] wire = NormalizeNames(discriminators);
+             string[] missingDiscriminators = commands.Except(wire,
+                 StringComparer.Ordinal).ToArray();
+             string[] missingCommands = wire.Except(commands,
+                 StringComparer.Ordinal).ToArray();
+-            if (commands.Length != 21 || wire.Length != 21 ||
++            if (commands.Length != 22 || wire.Length != 22 ||
+                 missingDiscriminators.Length != 0 ||
+                 missingCommands.Length != 0)
+                 throw new InvalidOperationException(
+                     "MatchCommand/DTO discriminator coverage must be exact " +
+-                    "and contain 21 entries. Missing discriminator: " +
++                    "and contain 22 entries. Missing discriminator: " +
+                     string.Join(", ", missingDiscriminators) +
+                     "; missing command: " +
+                     string.Join(", ", missingCommands) + ".");
+         }
+ 
+         internal static void ValidateProtocolContract(int roomVersion,
+             int reconnectVersion, int maximumPayloadBytes,
+             IEnumerable<string> discoveredTestNames)
+         {
+             if (roomVersion != 1)
+@@ -390,24 +392,24 @@ namespace FYP.UA.Editor
+                         StringComparison.Ordinal) ||
+                         type == typeof(PlayerSnapshotEvent) ||
+                         type == typeof(MatchEvent)))
+                 .Distinct().ToArray();
+         }
+ 
+         internal static void ValidateExecutedCommandRoundTripEvidence(
+             int concreteCommandCount, int discoveredCases,
+             int executedPassedCases)
+         {
+-            if (concreteCommandCount != 21 || discoveredCases != 21 ||
+-                executedPassedCases != 21)
++            if (concreteCommandCount != 22 || discoveredCases != 22 ||
++                executedPassedCases != 22)
+                 throw new InvalidOperationException(
+-                    "Every one of the 21 concrete commands must have an " +
++                    "Every one of the 22 concrete commands must have an " +
+                     "executed, passed full-field mapper round-trip case.");
+         }
+ 
+         private static void ValidateProjectPackages(string projectRoot)
+         {
+             JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "manifest.json")));
+             JObject packageLock = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "packages-lock.json")));
+             ValidatePackageVersions(
+@@ -569,43 +571,39 @@ namespace FYP.UA.Editor
+             GameObject[] roots = scene.GetRootGameObjects();
+             ValidateMissingScripts(scene,
+                 CardContentBuildSceneOrder.BattleScenePath);
+             ValidateRequiredComponentCounts(new Dictionary<string, int>
+             {
+                 [nameof(UABattlePresenter)] = Count<UABattlePresenter>(roots),
+                 [nameof(UAInputCommandAdapter)] =
+                     Count<UAInputCommandAdapter>(roots),
+                 [nameof(UAEffectSessionPresenter)] =
+                     Count<UAEffectSessionPresenter>(roots),
+-                [nameof(UABattleRelativeLayout)] =
+-                    Count<UABattleRelativeLayout>(roots),
+                 [nameof(UAAuthoritativeSelectionViewAdapter)] =
+                     Count<UAAuthoritativeSelectionViewAdapter>(roots),
+                 [nameof(UAInMemoryMatchHost)] =
+                     Count<UAInMemoryMatchHost>(roots)
+             }, "Battle Zone scene");
+             int zonePanelCount = Count<UAAuthoritativeZonePanelUI>(roots);
+             if (zonePanelCount != 2)
+             {
+                 throw new InvalidOperationException(
+                     "Battle Zone scene requires exactly two " +
+                     $"{nameof(UAAuthoritativeZonePanelUI)} components; " +
+                     $"found {zonePanelCount}.");
+             }
+ 
+             UABattlePresenter presenter = FindSingle<UABattlePresenter>(roots);
+             UAInputCommandAdapter input =
+                 FindSingle<UAInputCommandAdapter>(roots);
+             UAEffectSessionPresenter effect =
+                 FindSingle<UAEffectSessionPresenter>(roots);
+-            UABattleRelativeLayout layout =
+-                FindSingle<UABattleRelativeLayout>(roots);
+             UAAuthoritativeSelectionViewAdapter selection =
+                 FindSingle<UAAuthoritativeSelectionViewAdapter>(roots);
+             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<
+                         UAAuthoritativeZonePanelUI>(true))
+                 .ToArray();
+             UAInMemoryMatchHost inMemory =
+                 FindSingle<UAInMemoryMatchHost>(roots);
+             var references = new Dictionary<string, bool>();
+             AddSerializedReferences(references, presenter,
+@@ -619,23 +617,20 @@ namespace FYP.UA.Editor
+                 "opponentEnergyLine", "opponentDeck", "opponentOutside",
+                 "opponentRemoved",
+                 "localActionPointsText", "opponentActionPointsText",
+                 "matchStatusText", "eventLogText", "passBlockButton");
+             AddSerializedReferences(references, input,
+                 "localCardTypeResolverProvider");
+             AddSerializedReferences(references, effect,
+                 "sessionRoot", "sessionSummaryText", "inputAdapter",
+                 "candidateRoot", "submitButton", "cancelButton",
+                 "cardSelectionViewProvider", "optionSelectionViewProvider");
+-            AddSerializedReferences(references, layout,
+-                "battleField", "opponentEnergy", "opponentAp",
+-                "playerFront", "playerEnergy", "playerHand");
+             AddSerializedReferences(references, selection, "modalUI");
+             foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
+             {
+                 SerializedObject panelState = new SerializedObject(panel);
+                 string panelKey = panelState.FindProperty("panelKey")
+                     ?.stringValue;
+                 foreach (string fieldName in new[]
+                 {
+                     "modalUI", "deckCountText", "graveyardCountText",
+                     "removeAreaCountText", "graveyardButton",
+@@ -840,20 +835,22 @@ namespace FYP.UA.Editor
+             foreach (Assembly assembly in assemblies ?? Array.Empty<Assembly>())
+             {
+                 foreach (Type type in SafeGetTypes(assembly))
+                 foreach (MethodInfo method in type.GetMethods(
+                     BindingFlags.Instance | BindingFlags.Static |
+                     BindingFlags.Public | BindingFlags.NonPublic))
+                 {
+                     if (method.CustomAttributes.Any(attribute =>
+                         attribute.AttributeType.FullName ==
+                             "NUnit.Framework.TestAttribute" ||
++                        attribute.AttributeType.FullName ==
++                            "NUnit.Framework.TestCaseAttribute" ||
+                         attribute.AttributeType.FullName ==
+                             "NUnit.Framework.TestCaseSourceAttribute" ||
+                         attribute.AttributeType.FullName ==
+                             "UnityEngine.TestTools.UnityTestAttribute"))
+                         discovered.Add(method.Name);
+                 }
+             }
+             return (names ?? Array.Empty<string>())
+                 .Distinct(StringComparer.Ordinal)
+                 .Where(name => discovered.Contains(name))

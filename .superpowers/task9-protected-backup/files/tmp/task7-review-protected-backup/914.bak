@@ -1,0 +1,264 @@
+# Review package: 88cdde14..a2333381
+
+## Commits
+a2333381 assets: add UA battle audio
+
+## Files changed
+ Assets/Audio.meta                                  |   8 +++++++
+ Assets/Audio/UA.meta                               |   8 +++++++
+ Assets/Audio/UA/Battle.meta                        |   8 +++++++
+ Assets/Audio/UA/Battle/Slow Stride Loop.ogg        | Bin 0 -> 1980087 bytes
+ Assets/Audio/UA/Battle/Slow Stride Loop.ogg.meta   |  23 +++++++++++++++++++++
+ Assets/Audio/UA/SFX.meta                           |   8 +++++++
+ Assets/Audio/UA/SFX/draw.wav                       | Bin 0 -> 65536 bytes
+ Assets/Audio/UA/SFX/draw.wav.meta                  |  23 +++++++++++++++++++++
+ Assets/Audio/UA/SFX/playcard.wav                   | Bin 0 -> 65536 bytes
+ Assets/Audio/UA/SFX/playcard.wav.meta              |  23 +++++++++++++++++++++
+ Assets/Audio/UA/THIRD_PARTY_AUDIO.md               |  20 ++++++++++++++++++
+ Assets/Audio/UA/THIRD_PARTY_AUDIO.md.meta          |   7 +++++++
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     |  23 +++++++++++++++++++++
+ 13 files changed, 151 insertions(+)
+
+## Diff
+diff --git a/Assets/Audio.meta b/Assets/Audio.meta
+new file mode 100644
+index 00000000..e4c7ae32
+--- /dev/null
++++ b/Assets/Audio.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: faf8657b7125e6f4080e508f5a383932
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA.meta b/Assets/Audio/UA.meta
+new file mode 100644
+index 00000000..f0daeb7f
+--- /dev/null
++++ b/Assets/Audio/UA.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 73ce51e11774ccc42b7d7a34c3521de3
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/Battle.meta b/Assets/Audio/UA/Battle.meta
+new file mode 100644
+index 00000000..92ecb005
+--- /dev/null
++++ b/Assets/Audio/UA/Battle.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 3b882e4a401329d4282a5da335f23d1c
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/Battle/Slow Stride Loop.ogg b/Assets/Audio/UA/Battle/Slow Stride Loop.ogg
+new file mode 100644
+index 00000000..665a1d35
+Binary files /dev/null and b/Assets/Audio/UA/Battle/Slow Stride Loop.ogg differ
+diff --git a/Assets/Audio/UA/Battle/Slow Stride Loop.ogg.meta b/Assets/Audio/UA/Battle/Slow Stride Loop.ogg.meta
+new file mode 100644
+index 00000000..291de19c
+--- /dev/null
++++ b/Assets/Audio/UA/Battle/Slow Stride Loop.ogg.meta	
+@@ -0,0 +1,23 @@
++fileFormatVersion: 2
++guid: 0bf84b32e1e76aa459c624701436eb39
++AudioImporter:
++  externalObjects: {}
++  serializedVersion: 8
++  defaultSettings:
++    serializedVersion: 2
++    loadType: 2
++    sampleRateSetting: 0
++    sampleRateOverride: 44100
++    compressionFormat: 1
++    quality: 1
++    conversionMode: 0
++    preloadAudioData: 0
++  platformSettingOverrides: {}
++  forceToMono: 0
++  normalize: 1
++  loadInBackground: 0
++  ambisonic: 0
++  3D: 1
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/SFX.meta b/Assets/Audio/UA/SFX.meta
+new file mode 100644
+index 00000000..8f100e23
+--- /dev/null
++++ b/Assets/Audio/UA/SFX.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: a3c4272b82b2c0b42a06877e85e24976
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/SFX/draw.wav b/Assets/Audio/UA/SFX/draw.wav
+new file mode 100644
+index 00000000..2749d960
+Binary files /dev/null and b/Assets/Audio/UA/SFX/draw.wav differ
+diff --git a/Assets/Audio/UA/SFX/draw.wav.meta b/Assets/Audio/UA/SFX/draw.wav.meta
+new file mode 100644
+index 00000000..53909f96
+--- /dev/null
++++ b/Assets/Audio/UA/SFX/draw.wav.meta
+@@ -0,0 +1,23 @@
++fileFormatVersion: 2
++guid: ccccd8d818cbddc438bce53bbb3c7dfb
++AudioImporter:
++  externalObjects: {}
++  serializedVersion: 8
++  defaultSettings:
++    serializedVersion: 2
++    loadType: 0
++    sampleRateSetting: 0
++    sampleRateOverride: 44100
++    compressionFormat: 1
++    quality: 1
++    conversionMode: 0
++    preloadAudioData: 0
++  platformSettingOverrides: {}
++  forceToMono: 0
++  normalize: 1
++  loadInBackground: 0
++  ambisonic: 0
++  3D: 1
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/SFX/playcard.wav b/Assets/Audio/UA/SFX/playcard.wav
+new file mode 100644
+index 00000000..25cc5dd4
+Binary files /dev/null and b/Assets/Audio/UA/SFX/playcard.wav differ
+diff --git a/Assets/Audio/UA/SFX/playcard.wav.meta b/Assets/Audio/UA/SFX/playcard.wav.meta
+new file mode 100644
+index 00000000..faf67638
+--- /dev/null
++++ b/Assets/Audio/UA/SFX/playcard.wav.meta
+@@ -0,0 +1,23 @@
++fileFormatVersion: 2
++guid: 9871ab7f0ec55a34d9be4909436998cd
++AudioImporter:
++  externalObjects: {}
++  serializedVersion: 8
++  defaultSettings:
++    serializedVersion: 2
++    loadType: 0
++    sampleRateSetting: 0
++    sampleRateOverride: 44100
++    compressionFormat: 1
++    quality: 1
++    conversionMode: 0
++    preloadAudioData: 0
++  platformSettingOverrides: {}
++  forceToMono: 0
++  normalize: 1
++  loadInBackground: 0
++  ambisonic: 0
++  3D: 1
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Audio/UA/THIRD_PARTY_AUDIO.md b/Assets/Audio/UA/THIRD_PARTY_AUDIO.md
+new file mode 100644
+index 00000000..ea10ac56
+--- /dev/null
++++ b/Assets/Audio/UA/THIRD_PARTY_AUDIO.md
+@@ -0,0 +1,20 @@
++# Third-party UA audio
++
++Retrieved 2026-10-15.
++
++## Slow Stride Loop
++
++- File: `Battle/Slow Stride Loop.ogg`
++- Author: isaiah658
++- Source: https://opengameart.org/content/slow-stride
++- Direct file: https://opengameart.org/sites/default/files/Slow%20Stride%20Loop_0.ogg
++- License: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
++
++## Card Game sounds
++
++- Files: `SFX/draw.wav`, `SFX/playcard.wav`
++- Author: HaelDB
++- Source: https://opengameart.org/content/card-game-sounds
++- Archive: https://opengameart.org/sites/default/files/Cardsounds.zip
++- Original archive paths: `cockatrice/draw.wav`, `cockatrice/playcard.wav`
++- License: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+diff --git a/Assets/Audio/UA/THIRD_PARTY_AUDIO.md.meta b/Assets/Audio/UA/THIRD_PARTY_AUDIO.md.meta
+new file mode 100644
+index 00000000..71e7ffcb
+--- /dev/null
++++ b/Assets/Audio/UA/THIRD_PARTY_AUDIO.md.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 3b83ca07dea9e42458ef84a506f37556
++TextScriptImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index 3d83b9b6..d4c48aa9 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -14,20 +14,43 @@ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.EditorTests
+ {
+     public sealed class UANetworkSceneBuilderTests
+     {
++        [Test]
++        public void BattleAudioAssetsUseRuntimeAppropriateImportModes()
++        {
++            const string bgmPath =
++                "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
++            const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
++            const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
++
++            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath), Is.Not.Null);
++            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath), Is.Not.Null);
++            Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(playPath), Is.Not.Null);
++
++            var bgmImporter = (AudioImporter)AssetImporter.GetAtPath(bgmPath);
++            Assert.That(bgmImporter.defaultSampleSettings.loadType,
++                Is.EqualTo(AudioClipLoadType.Streaming));
++            foreach (string path in new[] { drawPath, playPath })
++            {
++                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
++                Assert.That(importer.defaultSampleSettings.loadType,
++                    Is.EqualTo(AudioClipLoadType.DecompressOnLoad));
++            }
++        }
++
+         [Test]
+         public void AuthoritativeSelectionBridgeContractExists()
+         {
+             Type adapterType = Type.GetType(
+                 "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp");
+             Type modalType = Type.GetType(
+                 "UACardSelectionModalUI, Assembly-CSharp");
+             Assert.That(adapterType, Is.Not.Null);
+             Assert.That(modalType, Is.Not.Null);
+             Assert.That(typeof(IUAEffectCardSelectionView)

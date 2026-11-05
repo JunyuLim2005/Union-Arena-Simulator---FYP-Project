@@ -1,0 +1,187 @@
+### Task 5: Load and validate the selected catalog's card data before Ready
+
+**Files:**
+- Create: `Assets/CardContent/Runtime/Data/CardContentData.cs`
+- Create: `Assets/CardContent/Runtime/Data/CardContentData.cs.meta`
+- Create: `Assets/CardContent/Runtime/Data/AddressableCardDataLoader.cs`
+- Create: `Assets/CardContent/Runtime/Data/AddressableCardDataLoader.cs.meta`
+- Create: `Assets/CardContent/Tests/EditMode/AddressableCardDataLoaderTests.cs`
+- Create: `Assets/CardContent/Tests/EditMode/AddressableCardDataLoaderTests.cs.meta`
+- Modify: `Assets/CardContent/Runtime/Backend/ICardContentBackend.cs`
+- Modify: `Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs`
+- Modify: `Assets/CardContent/Runtime/Bootstrap/CardContentCoordinator.cs`
+- Modify: `Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/FakeCardContentBackend.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs`
+
+**Interfaces:**
+- Consumes: active Addressables locator and fixed address `data/ua_cards_unity`.
+- Produces: `ICardContentBackend.LoadCardDataAsync(CancellationToken) -> Task<CardContentBackendResult<string>>`; public `CardContentData.TryGetJson(out string json) -> bool`; internal `CardContentData.SetValidated(string json)` and `Clear()`.
+
+- [ ] **Step 1: Add failing validator/store tests**
+
+Test valid JSON, malformed JSON, non-array root, empty array, missing/blank/duplicate CardId, invalid `ImageUrl`, and successful retrieval:
+
+```csharp
+const string valid =
+    "[{\"CardId\":\"UA01BT/TST-1-001C\",\"ImageUrl\":\"images/UA01BT_TST-1-001C\",\"EffectText1\":\"Draw 1\"}]";
+
+CardContentData.SetValidated(valid);
+
+Assert.That(CardContentData.TryGetJson(out string active), Is.True);
+Assert.That(active, Is.EqualTo(valid));
+```
+
+Every invalid input must throw `CardContentDataException` without replacing the previously active value.
+
+- [ ] **Step 2: Add failing Addressables-loader lifecycle tests**
+
+Inject fake resource-location and TextAsset operations. Assert:
+
+- zero locations returns `CardContentBackendStatus.ContentNotFound`;
+- failed location lookup returns `CatalogFailure`;
+- successful TextAsset returns exact `.text`;
+- null/failed TextAsset returns `CatalogFailure`;
+- every completed or rejected handle is released exactly once;
+- cancellation never publishes a late result and still releases handles when they complete.
+
+- [ ] **Step 3: Add failing coordinator state tests**
+
+Extend `FakeCardContentBackend` with:
+
+```csharp
+private readonly Queue<CardContentBackendResult<string>> dataResults =
+    new Queue<CardContentBackendResult<string>>();
+
+public void EnqueueCardData(CardContentBackendResult<string> result)
+{
+    dataResults.Enqueue(result);
+}
+
+public Task<CardContentBackendResult<string>> LoadCardDataAsync(
+    CancellationToken cancellationToken)
+{
+    return Task.FromResult(dataResults.Dequeue());
+}
+```
+
+Test these transitions:
+
+- active catalog + valid remote JSON + same latest version -> `Ready` and active JSON set;
+- active legacy catalog + `ContentNotFound` -> `Ready` and `CardContentData` cleared for Resources fallback;
+- first install + new catalog + malformed JSON -> `FatalFirstInstallFailure`, no active version saved;
+- old valid catalog/data + new catalog malformed -> old catalog is reloaded, old data restored, `ReadyWithOldVersion`;
+- old catalog reload/data restore failure -> retryable/fatal result, never Ready;
+- cancellation during data load -> retryable cancellation, no new active JSON.
+
+- [ ] **Step 4: Run focused EditMode tests and verify RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+```
+
+Expected: compilation or tests FAIL because the data contract/store/loader do not exist.
+
+- [ ] **Step 5: Implement the validated process-wide card-data store**
+
+Create a public read interface and internal mutation:
+
+```csharp
+namespace FYP.CardContent
+{
+    public static class CardContentData
+    {
+        private static string activeJson;
+
+        public static bool TryGetJson(out string json)
+        {
+            json = activeJson;
+            return !string.IsNullOrEmpty(json);
+        }
+
+        internal static void SetValidated(string json)
+        {
+            CardContentDataValidator.Validate(json);
+            activeJson = json;
+        }
+
+        internal static void Clear()
+        {
+            activeJson = null;
+        }
+    }
+}
+```
+
+`CardContentDataValidator` must use `Rfc8259JsonGate`, require a nonempty array of objects, require unique nonblank string `CardId`, and require each non-`-` ImageUrl to start with `images/`. It deliberately does not interpret effect text as executable logic.
+
+- [ ] **Step 6: Add backend status/method and Addressables loader**
+
+Add `ContentNotFound` to `CardContentBackendStatus` and:
+
+```csharp
+Task<CardContentBackendResult<string>> LoadCardDataAsync(
+    CancellationToken cancellationToken);
+```
+
+`AddressableCardDataLoader` must first call `Addressables.LoadResourceLocationsAsync(CardContentNaming-equivalent constant, typeof(TextAsset))`, return `ContentNotFound` for zero locations, then load the TextAsset by fixed address. Keep the runtime address constant in the runtime data class (`"data/ua_cards_unity"`) because the Runtime assembly cannot reference the Editor assembly. Release both handles in `finally`/late-completion cleanup.
+
+Inject the loader into `AddressablesCardContentBackend` through an internal constructor parameter used by tests; production constructs the Addressables implementation.
+
+- [ ] **Step 7: Gate Ready on data validation and restore the old pair on update failure**
+
+After each successful `LoadActiveCatalogAsync` or `ActivateCatalogAsync`, call `LoadCardDataAsync`. Handle results through one private coordinator method:
+
+```csharp
+private static bool TryActivateCardData(
+    CardContentBackendResult<string> result,
+    bool allowLegacyFallback,
+    out string error)
+{
+    if (result != null && result.IsSuccess)
+    {
+        CardContentData.SetValidated(result.Value);
+        error = null;
+        return true;
+    }
+    if (allowLegacyFallback && result != null &&
+        result.Status == CardContentBackendStatus.ContentNotFound)
+    {
+        CardContentData.Clear();
+        error = null;
+        return true;
+    }
+    error = result == null ? "Card data load returned no result." :
+        result.ErrorMessage;
+    return false;
+}
+```
+
+Do not save the new manifest/version until the new JSON validates. When a usable old version existed and new data fails, reload `active` through `LoadActiveCatalogAsync`, reload/validate its data, restore `CardContentData`, then return `ReadyWithOldVersion`. Clear active data on any terminal failure that leaves no usable catalog/data pair.
+
+- [ ] **Step 8: Clear the store with runtime-owner lifetime**
+
+Call `CardContentData.Clear()` before disposing the backend in `CardContentRuntimeOwner.OnDestroy()`. Tests must also clear it in setup/teardown so static state cannot leak between cases.
+
+- [ ] **Step 9: Run Card Content EditMode and focused PlayMode backend tests**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
+```
+
+Expected: both assemblies PASS with zero failures.
+
+- [ ] **Step 10: Commit runtime data activation**
+
+```powershell
+git add -- 'Assets/CardContent/Runtime/Data' 'Assets/CardContent/Runtime/Backend/ICardContentBackend.cs' 'Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs' 'Assets/CardContent/Runtime/Bootstrap/CardContentCoordinator.cs' 'Assets/CardContent/Runtime/Bootstrap/CardContentRuntimeOwner.cs' 'Assets/CardContent/Tests/EditMode/FakeCardContentBackend.cs' 'Assets/CardContent/Tests/EditMode/CardContentCoordinatorTests.cs' 'Assets/CardContent/Tests/EditMode/AddressableCardDataLoaderTests.cs' 'Assets/CardContent/Tests/EditMode/AddressableCardDataLoaderTests.cs.meta'
+git commit -m "feat: activate versioned remote card data"
+```
+
+---
+

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.1155239">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="631" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.115524" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1740" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.100400" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25244" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1741" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.095059" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1742" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.090035" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1743" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.085136" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1744" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.080312" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1619" name="PlayerSnapshotPrivacyTests" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.074092" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1628" name="RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" methodname="RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1566092791" result="Passed" start-time="2026-09-06 01:39:01Z" end-time="2026-09-06 01:39:01Z" duration="0.052976" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

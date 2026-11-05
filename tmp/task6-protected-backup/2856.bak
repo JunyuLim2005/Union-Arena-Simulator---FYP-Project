@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.0849943">
+  <test-suite type="TestSuite" id="1317" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="278" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.084994" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1046" name="FYP.CardContent.PlayModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.PlayModeTests.dll" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.073494" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35460" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1047" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.071708" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1048" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.070661" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1049" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.069518" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1050" name="PlayMode" fullname="FYP.CardContent.Tests.PlayMode" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.068097" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1041" name="PortableCardContentCacheTests" fullname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" classname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.066150" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1042" name="SelectForWritingRegistersExactPathAndIsIdempotent" fullname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests.SelectForWritingRegistersExactPathAndIsIdempotent" methodname="SelectForWritingRegistersExactPathAndIsIdempotent" classname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" runstate="Runnable" seed="1085781509" result="Passed" start-time="2026-08-25 17:53:46Z" end-time="2026-08-25 17:53:46Z" duration="0.053053" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,530 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="50" result="Failed(Child)" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.7409727">
+  <test-suite type="TestSuite" id="2066" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="967" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.740973" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1062" name="FYP.CardContent.PlayModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.CardContent.PlayModeTests.dll" runstate="Runnable" testcasecount="50" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.729442" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+      <properties>
+        <property name="_PID" value="35640" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1063" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="50" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.728037" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1064" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="50" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.727086" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1065" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="50" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.726252" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1066" name="PlayMode" fullname="FYP.CardContent.Tests.PlayMode" runstate="Runnable" testcasecount="50" result="Failed" site="Child" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.725347" total="50" passed="37" failed="10" inconclusive="0" skipped="3" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1001" name="AddressablesCardContentBackendTests" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:31Z" duration="6.263506" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1016" name="ActivateCatalogAsync_SwitchesOnlyAfterSuccessfulLoadAndReleasesOwnedHandles" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.ActivateCatalogAsync_SwitchesOnlyAfterSuccessfulLoadAndReleasesOwnedHandles" methodname="ActivateCatalogAsync_SwitchesOnlyAfterSuccessfulLoadAndReleasesOwnedHandles" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="379742784" result="Passed" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:24Z" duration="0.075881" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1014" name="FetchManifestAsync_DistinguishesHttpAndStrictParseFailures" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.FetchManifestAsync_DistinguishesHttpAndStrictParseFailures" methodname="FetchManifestAsync_DistinguishesHttpAndStrictParseFailures" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1581727681" result="Passed" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:24Z" duration="0.072953" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1002" name="LoopbackLargeBundleCompletesWithExistingRequestHelper" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.LoopbackLargeBundleCompletesWithExistingRequestHelper" methodname="LoopbackLargeBundleCompletesWithExistingRequestHelper" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="754625324" result="Passed" start-time="2026-10-25 07:22:24Z" end-time="2026-10-25 07:22:29Z" duration="4.507692" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1008" name="StageBundleAsync_AbortsSlowRequestOnCancellationAndCleansTemp" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_AbortsSlowRequestOnCancellationAndCleansTemp" methodname="StageBundleAsync_AbortsSlowRequestOnCancellationAndCleansTemp" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1614007041" result="Passed" start-time="2026-10-25 07:22:29Z" end-time="2026-10-25 07:22:29Z" duration="0.084880" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1013" name="StageBundleAsync_Cancelled206RetainsNewBytes" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_Cancelled206RetainsNewBytes" methodname="StageBundleAsync_Cancelled206RetainsNewBytes" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="179338106" result="Passed" start-time="2026-10-25 07:22:29Z" end-time="2026-10-25 07:22:29Z" duration="0.097075" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1012" name="StageBundleAsync_CancelledInitial200RetainsPrefixAndNextCallResumes" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_CancelledInitial200RetainsPrefixAndNextCallResumes" methodname="StageBundleAsync_CancelledInitial200RetainsPrefixAndNextCallResumes" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1663808636" result="Passed" start-time="2026-10-25 07:22:29Z" end-time="2026-10-25 07:22:29Z" duration="0.247798" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1011" name="StageBundleAsync_CompletePartImportsWithoutHttpRequest" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_CompletePartImportsWithoutHttpRequest" methodname="StageBundleAsync_CompletePartImportsWithoutHttpRequest" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1242577804" result="Passed" start-time="2026-10-25 07:22:29Z" end-time="2026-10-25 07:22:30Z" duration="0.112163" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1003" name="StageBundleAsync_DownloadsValidBundleIntoUnityCacheAndCleansTemp" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_DownloadsValidBundleIntoUnityCacheAndCleansTemp" methodname="StageBundleAsync_DownloadsValidBundleIntoUnityCacheAndCleansTemp" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1979712800" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.147569" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1005" name="StageBundleAsync_ReportsIntegrityFailureForWrongSizeShaOrHash" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_ReportsIntegrityFailureForWrongSizeShaOrHash" methodname="StageBundleAsync_ReportsIntegrityFailureForWrongSizeShaOrHash" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1109774239" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.204873" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1007" name="StageBundleAsync_ReportsNetworkFailureFor404AndCleansTemp" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_ReportsNetworkFailureFor404AndCleansTemp" methodname="StageBundleAsync_ReportsNetworkFailureFor404AndCleansTemp" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1048309671" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.072468" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1009" name="StageBundleAsync_ResumesPrefixWithRangeAndImportsIntoCache" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_ResumesPrefixWithRangeAndImportsIntoCache" methodname="StageBundleAsync_ResumesPrefixWithRangeAndImportsIntoCache" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1399130008" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.172806" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1004" name="StageBundleAsync_WhenAlreadyCached_DoesNotDownloadAgain" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_WhenAlreadyCached_DoesNotDownloadAgain" methodname="StageBundleAsync_WhenAlreadyCached_DoesNotDownloadAgain" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1580619955" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.150384" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1006" name="StageBundleAsync_WhenBytesMatchManifestButAreNotAnAssetBundle_ReturnsCacheFailure" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_WhenBytesMatchManifestButAreNotAnAssetBundle_ReturnsCacheFailure" methodname="StageBundleAsync_WhenBytesMatchManifestButAreNotAnAssetBundle_ReturnsCacheFailure" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1155523521" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:30Z" duration="0.044794" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1010" name="StageBundleAsync_WhenServerIgnoresRange_RestartsOnce" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.StageBundleAsync_WhenServerIgnoresRange_RestartsOnce" methodname="StageBundleAsync_WhenServerIgnoresRange_RestartsOnce" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="1265880270" result="Passed" start-time="2026-10-25 07:22:30Z" end-time="2026-10-25 07:22:31Z" duration="0.204334" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1015" name="UnityCatalogBytesDownloader_persists_a_loopback_download_in_the_real_active_artifact_store" fullname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests.UnityCatalogBytesDownloader_persists_a_loopback_download_in_the_real_active_artifact_store" methodname="UnityCatalogBytesDownloader_persists_a_loopback_download_in_the_real_active_artifact_store" classname="FYP.CardContent.Tests.PlayMode.AddressablesCardContentBackendTests" runstate="Runnable" seed="655249510" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.050616" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1017" name="CardArtBinderTests" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.094983" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1018" name="Bind_cancels_the_old_request_and_late_result_cannot_replace_the_new_sprite" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Bind_cancels_the_old_request_and_late_result_cannot_replace_the_new_sprite" methodname="Bind_cancels_the_old_request_and_late_result_cannot_replace_the_new_sprite" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="1251568801" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.072552" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1019" name="Bind_with_empty_or_dash_address_only_shows_placeholder" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Bind_with_empty_or_dash_address_only_shows_placeholder" methodname="Bind_with_empty_or_dash_address_only_shows_placeholder" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="98583768" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002131" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1020" name="Bind_without_configured_placeholder_keeps_the_serialized_image_sprite" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Bind_without_configured_placeholder_keeps_the_serialized_image_sprite" methodname="Bind_without_configured_placeholder_keeps_the_serialized_image_sprite" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="1319954547" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002180" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1023" name="Disable_then_enable_does_not_rebind_empty_or_dash_address" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Disable_then_enable_does_not_rebind_empty_or_dash_address" methodname="Disable_then_enable_does_not_rebind_empty_or_dash_address" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="530428372" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.003486" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1022" name="Disable_then_enable_ignores_the_late_disabled_request" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Disable_then_enable_ignores_the_late_disabled_request" methodname="Disable_then_enable_ignores_the_late_disabled_request" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="1742772737" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.006109" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1021" name="Disable_then_enable_releases_and_reacquires_the_same_address" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.Disable_then_enable_releases_and_reacquires_the_same_address" methodname="Disable_then_enable_releases_and_reacquires_the_same_address" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="840614972" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.003106" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1024" name="OnDestroy_cancels_and_releases_the_current_lease" fullname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests.OnDestroy_cancels_and_releases_the_current_lease" methodname="OnDestroy_cancels_and_releases_the_current_lease" classname="FYP.CardContent.Tests.PlayMode.CardArtBinderTests" runstate="Runnable" seed="1435973028" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002956" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1025" name="CardContentRuntimeOwnerTests" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.024422" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1028" name="Destroying_bootstrapper_keeps_runtime_owner_backend_alive" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Destroying_bootstrapper_keeps_runtime_owner_backend_alive" methodname="Destroying_bootstrapper_keeps_runtime_owner_backend_alive" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="162748542" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.005349" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1030" name="Destroying_owner_clears_active_card_data" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Destroying_owner_clears_active_card_data" methodname="Destroying_owner_clears_active_card_data" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="1015295213" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.006125" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1029" name="Failed_initialization_does_not_publish_a_half_initialized_singleton" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Failed_initialization_does_not_publish_a_half_initialized_singleton" methodname="Failed_initialization_does_not_publish_a_half_initialized_singleton" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="1944123722" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.005098" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1026" name="Owner_exposes_the_resolver_backed_sprite_provider" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Owner_exposes_the_resolver_backed_sprite_provider" methodname="Owner_exposes_the_resolver_backed_sprite_provider" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="420244322" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.001862" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1027" name="Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" methodname="Owner_is_singleton_across_scene_changes_and_disposes_only_at_shutdown" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="383246052" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.004343" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1031" name="CardDownloadViewTests" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" testcasecount="12" result="Failed" site="Child" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.135049" total="12" passed="2" failed="10" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="1039" name="BlockingProgressMapsEnglishStatusAndButtonVisibility" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.006240" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1035" name="BlockingProgressMapsEnglishStatusAndButtonVisibility(AwaitingMobileConsent,&quot;Mobile data detected. Confirm to start downloading.&quot;,True,False,True)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility(AwaitingMobileConsent,&quot;Mobile data detected. Confirm to start downloading.&quot;,True,False,True)" methodname="BlockingProgressMapsEnglishStatusAndButtonVisibility" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="744816564" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.004640" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected string length 51 but was 16. Strings differ at index 0.
+  Expected: "Mobile data detected. Confirm to start downloading."
+  But was:  "检测到移动网络，确认后开始下载。"
+  -----------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility (FYP.CardContent.CardContentState state, System.String status, System.Boolean consent, System.Boolean retry, System.Boolean exit) [0x0001e] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:102
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1036" name="BlockingProgressMapsEnglishStatusAndButtonVisibility(InsufficientSpace,&quot;Not enough storage space to download card content.&quot;,False,True,True)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility(InsufficientSpace,&quot;Not enough storage space to download card content.&quot;,False,True,True)" methodname="BlockingProgressMapsEnglishStatusAndButtonVisibility" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="119538610" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000247" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected string length 50 but was 16. Strings differ at index 0.
+  Expected: "Not enough storage space to download card content."
+  But was:  "存储空间不足，无法下载卡图内容。"
+  -----------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility (FYP.CardContent.CardContentState state, System.String status, System.Boolean consent, System.Boolean retry, System.Boolean exit) [0x0001e] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:102
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1037" name="BlockingProgressMapsEnglishStatusAndButtonVisibility(RetryableFailure,&quot;Card content update failed. Please retry.&quot;,False,True,True)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility(RetryableFailure,&quot;Card content update failed. Please retry.&quot;,False,True,True)" methodname="BlockingProgressMapsEnglishStatusAndButtonVisibility" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1542105819" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000169" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected string length 41 but was 11. Strings differ at index 0.
+  Expected: "Card content update failed. Please retry."
+  But was:  "卡图更新失败，请重试。"
+  -----------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility (FYP.CardContent.CardContentState state, System.String status, System.Boolean consent, System.Boolean retry, System.Boolean exit) [0x0001e] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:102
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1038" name="BlockingProgressMapsEnglishStatusAndButtonVisibility(FatalFirstInstallFailure,&quot;The first installation requires card content. Please retry.&quot;,False,True,True)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility(FatalFirstInstallFailure,&quot;The first installation requires card content. Please retry.&quot;,False,True,True)" methodname="BlockingProgressMapsEnglishStatusAndButtonVisibility" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="82971748" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000158" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected string length 59 but was 17. Strings differ at index 0.
+  Expected: "The first installation requires card content. Please retry."
+  But was:  "首次安装必须完成卡图下载，请重试。"
+  -----------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.BlockingProgressMapsEnglishStatusAndButtonVisibility (FYP.CardContent.CardContentState state, System.String status, System.Boolean consent, System.Boolean retry, System.Boolean exit) [0x0001e] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:102
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="1033" name="DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus" methodname="DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="474738789" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000374" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 35 but was 9. Strings differ at index 0.
+  Expected: "Downloading card image resources..."
+  But was:  "正在下载卡图资源…"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus () [0x00026] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:54
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1034" name="DownloadingPresentationUsesMiBPerSecondAndGiBForLargeTotals" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.DownloadingPresentationUsesMiBPerSecondAndGiBForLargeTotals" methodname="DownloadingPresentationUsesMiBPerSecondAndGiBForLargeTotals" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1280933832" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000804" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1045" name="ExitButtonInvokesInjectedHandlerOnceAndRespectsLifecycle" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ExitButtonInvokesInjectedHandlerOnceAndRespectsLifecycle" methodname="ExitButtonInvokesInjectedHandlerOnceAndRespectsLifecycle" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1179265591" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.115547" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1032" name="FatalResultShowsTheRealFailureDetail" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.FatalResultShowsTheRealFailureDetail" methodname="FatalResultShowsTheRealFailureDetail" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1562849516" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000640" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 120 but was 74. Strings differ at index 0.
+  Expected: "The first installation requires card content. Please retry.\nD..."
+  But was:  "首次安装必须完成卡图下载，请重试。\n详细信息：Invalid path in AssetBundleProvider: '..."
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.FatalResultShowsTheRealFailureDetail () [0x00011] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:39
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1044" name="ReadyResultLoadsNetworkBootstrapOnlyOnce" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.004539" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1042" name="ReadyResultLoadsNetworkBootstrapOnlyOnce(Ready)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce(Ready)" methodname="ReadyResultLoadsNetworkBootstrapOnlyOnce" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1889044571" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002536" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected is <System.String[1]>, actual is <System.Collections.Generic.List`1[System.String]> with 1 elements
+  Values differ at index [0]
+  Expected string length 20 but was 12. Strings differ at index 3.
+  Expected: "UA Network Bootstrap"
+  But was:  "UA Main Menu"
+  --------------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce (FYP.CardContent.CardContentState readyState) [0x00072] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:185
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1043" name="ReadyResultLoadsNetworkBootstrapOnlyOnce(ReadyWithOldVersion)" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce(ReadyWithOldVersion)" methodname="ReadyResultLoadsNetworkBootstrapOnlyOnce" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="2032709490" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.001025" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected is <System.String[1]>, actual is <System.Collections.Generic.List`1[System.String]> with 1 elements
+  Values differ at index [0]
+  Expected string length 20 but was 12. Strings differ at index 3.
+  Expected: "UA Network Bootstrap"
+  But was:  "UA Main Menu"
+  --------------^
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce (FYP.CardContent.CardContentState readyState) [0x00072] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:185
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="1040" name="ReadyWithOldVersionExplainsFallbackAndHidesActions" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyWithOldVersionExplainsFallbackAndHidesActions" methodname="ReadyWithOldVersionExplainsFallbackAndHidesActions" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="1259451470" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000621" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 48 but was 18. Strings differ at index 0.
+  Expected: "Update failed. Using the installed card content."
+  But was:  "更新失败，继续使用已安装的卡图版本。"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ReadyWithOldVersionExplainsFallbackAndHidesActions () [0x00011] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:116
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1041" name="ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled" fullname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests.ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled" methodname="ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled" classname="FYP.CardContent.Tests.PlayMode.CardDownloadViewTests" runstate="Runnable" seed="507126596" result="Failed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.004212" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected string length 35 but was 9. Strings differ at index 0.
+  Expected: "Downloading card image resources..."
+  But was:  "正在下载卡图资源…"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardDownloadViewTests+<ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled>d__8.MoveNext () [0x000ad] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardDownloadViewTests.cs:139
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1046" name="LegacyCardUiMigrationTests" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.187329" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1052" name="Base_card_ui_entry_points_bind_the_exact_image_url" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Base_card_ui_entry_points_bind_the_exact_image_url" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.004972" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1049" name="Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UACardUI&quot;,&quot;SetupCard&quot;,&quot;CardArtImage&quot;,2)" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UACardUI&quot;,&quot;SetupCard&quot;,&quot;CardArtImage&quot;,2)" methodname="Base_card_ui_entry_points_bind_the_exact_image_url" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="1032784940" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002366" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1050" name="Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UADeckEntryUI&quot;,&quot;Setup&quot;,&quot;cardImage&quot;,3)" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UADeckEntryUI&quot;,&quot;Setup&quot;,&quot;cardImage&quot;,3)" methodname="Base_card_ui_entry_points_bind_the_exact_image_url" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="811660112" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000766" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1051" name="Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UABattleCardUI&quot;,&quot;Init&quot;,&quot;cardImage&quot;,1)" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Base_card_ui_entry_points_bind_the_exact_image_url(&quot;UABattleCardUI&quot;,&quot;Init&quot;,&quot;cardImage&quot;,1)" methodname="Base_card_ui_entry_points_bind_the_exact_image_url" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="194096415" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000994" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1055" name="Card_script_sources_do_not_use_legacy_sprite_loading" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Card_script_sources_do_not_use_legacy_sprite_loading" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.083922" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1053" name="Card_script_sources_do_not_use_legacy_sprite_loading(&quot;GetCardSprite(&quot;)" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Card_script_sources_do_not_use_legacy_sprite_loading(&quot;GetCardSprite(&quot;)" methodname="Card_script_sources_do_not_use_legacy_sprite_loading" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="2145039111" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.047694" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1054" name="Card_script_sources_do_not_use_legacy_sprite_loading(&quot;Resources.Load&lt;Sprite&gt;(\&quot;UA-Cards/&quot;)" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Card_script_sources_do_not_use_legacy_sprite_loading(&quot;Resources.Load&lt;Sprite&gt;(\&quot;UA-Cards/&quot;)" methodname="Card_script_sources_do_not_use_legacy_sprite_loading" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="788911714" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.035241" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1048" name="Ua_card_database_falls_back_to_resources_without_active_data" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Ua_card_database_falls_back_to_resources_without_active_data" methodname="Ua_card_database_falls_back_to_resources_without_active_data" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="2017964056" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.096482" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1047" name="Ua_card_database_prefers_active_remote_metadata_and_effect_text" fullname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests.Ua_card_database_prefers_active_remote_metadata_and_effect_text" methodname="Ua_card_database_prefers_active_remote_metadata_and_effect_text" classname="FYP.CardContent.Tests.PlayMode.LegacyCardUiMigrationTests" runstate="Runnable" seed="1989732368" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.000529" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1056" name="PortableCardContentCacheTests" fullname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" classname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.010097" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1057" name="SelectForWritingRegistersExactPathAndIsIdempotent" fullname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests.SelectForWritingRegistersExactPathAndIsIdempotent" methodname="SelectForWritingRegistersExactPathAndIsIdempotent" classname="FYP.CardContent.Tests.PlayMode.PortableCardContentCacheTests" runstate="Runnable" seed="1680228940" result="Passed" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.008586" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1058" name="PublicCardContentCatalogIntegrationTests" fullname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests" classname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests" runstate="Runnable" testcasecount="3" result="Skipped" label="Ignored" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.007347" total="3" passed="0" failed="0" inconclusive="0" skipped="3" asserts="0">
+                <properties />
+                <reason>
+                  <message><![CDATA[One or more child tests were ignored]]></message>
+                </reason>
+                <test-case id="1059" name="Active_catalog_data_location_loads_without_undefined_dependency" fullname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests.Active_catalog_data_location_loads_without_undefined_dependency" methodname="Active_catalog_data_location_loads_without_undefined_dependency" classname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests" runstate="Runnable" seed="27751117" result="Skipped" label="Ignored" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.002491" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <reason>
+                    <message><![CDATA[FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG is not set; the public catalog integration fixture is opt-in.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1060" name="Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location" fullname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests.Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location" methodname="Anonymous_downloaded_file_catalog_loads_with_a_real_sprite_location" classname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests" runstate="Runnable" seed="285607161" result="Skipped" label="Ignored" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.001585" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <reason>
+                    <message><![CDATA[FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG is not set; the public catalog integration fixture is opt-in.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1061" name="Real_backend_downloads_activates_and_reloads_the_content_addressed_catalog_without_network" fullname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests.Real_backend_downloads_activates_and_reloads_the_content_addressed_catalog_without_network" methodname="Real_backend_downloads_activates_and_reloads_the_content_addressed_catalog_without_network" classname="FYP.CardContent.Tests.PlayMode.PublicCardContentCatalogIntegrationTests" runstate="Runnable" seed="225578749" result="Skipped" label="Ignored" start-time="2026-10-25 07:22:31Z" end-time="2026-10-25 07:22:31Z" duration="0.001818" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <reason>
+                    <message><![CDATA[FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG is not set; the public catalog integration fixture is opt-in.]]></message>
+                  </reason>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

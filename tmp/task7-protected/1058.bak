@@ -1,0 +1,123 @@
+test_invalid_shared_vectors_raise_value_error (Tests.UAData.test_card_identity.CanonicalCardKeyTests.test_invalid_shared_vectors_raise_value_error) ... ok
+test_valid_shared_vectors_return_expected_key (Tests.UAData.test_card_identity.CanonicalCardKeyTests.test_valid_shared_vectors_return_expected_key) ... ok
+test_duplicate_full_card_id_is_rejected (Tests.UAData.test_card_identity.ConflictScannerTests.test_duplicate_full_card_id_is_rejected) ... ok
+test_missing_field_and_empty_field_are_distinct (Tests.UAData.test_card_identity.ConflictScannerTests.test_missing_field_and_empty_field_are_distinct) ... ok
+test_new_fields_participate_without_a_field_allowlist (Tests.UAData.test_card_identity.ConflictScannerTests.test_new_fields_participate_without_a_field_allowlist) ... ok
+test_printing_fields_do_not_create_gameplay_conflicts (Tests.UAData.test_card_identity.ConflictScannerTests.test_printing_fields_do_not_create_gameplay_conflicts) ... ok
+test_confirmed_structural_overrides_are_locked (Tests.UAData.test_card_identity.ProductionCatalogMigrationTests.test_confirmed_structural_overrides_are_locked) ... ok
+test_production_catalog_pair_is_resolved_and_aligned (Tests.UAData.test_card_identity.ProductionCatalogMigrationTests.test_production_catalog_pair_is_resolved_and_aligned) ... ok
+test_atomic_pair_replacement_restores_first_file_when_second_fails (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_atomic_pair_replacement_restores_first_file_when_second_fails) ... ok
+test_report_contains_audit_details_and_unanswered_skeleton (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_report_contains_audit_details_and_unanswered_skeleton) ... ok
+test_safe_filename_uses_existing_windows_replacement_contract (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_safe_filename_uses_existing_windows_replacement_contract) ... ok
+test_scan_cli_does_not_require_console_to_encode_report (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_scan_cli_does_not_require_console_to_encode_report) ... ok
+test_scan_cli_is_read_only_and_writes_a_report (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_scan_cli_is_read_only_and_writes_a_report) ... ok
+test_synchronize_cli_writes_a_valid_pair_and_reports_hashes (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_synchronize_cli_writes_a_valid_pair_and_reports_hashes) ... ok
+test_validate_catalog_pair_accepts_synchronized_printings (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_validate_catalog_pair_accepts_synchronized_printings) ... ok
+test_validate_catalog_pair_rejects_order_data_and_address_mismatch (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_validate_catalog_pair_rejects_order_data_and_address_mismatch) ... ok
+test_validate_catalog_pair_rejects_unity_image_address_collision (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_validate_catalog_pair_rejects_unity_image_address_collision) ... ok
+test_validate_pair_cli_is_read_only_and_returns_zero (Tests.UAData.test_card_identity.ReportAndCatalogTests.test_validate_pair_cli_is_read_only_and_returns_zero) ... ok
+test_authoritative_fields_copy_without_changing_printing_identity (Tests.UAData.test_card_identity.ResolutionApplicationTests.test_authoritative_fields_copy_without_changing_printing_identity) ... ok
+test_new_member_and_stale_non_text_value_invalidate_resolution (Tests.UAData.test_card_identity.ResolutionApplicationTests.test_new_member_and_stale_non_text_value_invalidate_resolution) ... ok
+test_resolution_must_cover_exact_current_conflict_fields (Tests.UAData.test_card_identity.ResolutionApplicationTests.test_resolution_must_cover_exact_current_conflict_fields) ... ok
+test_rez_override_wins_over_incorrect_bt_value (Tests.UAData.test_card_identity.ResolutionApplicationTests.test_rez_override_wins_over_incorrect_bt_value) ... ok
+test_text_snapshot_allows_format_only_change_but_not_semantic_change (Tests.UAData.test_card_identity.ResolutionApplicationTests.test_text_snapshot_allows_format_only_change_but_not_semantic_change) ... ok
+test_duplicate_json_key_is_rejected (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_duplicate_json_key_is_rejected) ... ok
+test_resolution_authority_and_key_must_match_members (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_authority_and_key_must_match_members) ... ok
+test_resolution_keys_must_be_unique (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_keys_must_be_unique) ... ok
+test_resolution_members_must_be_sorted_unique_and_complete (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_members_must_be_sorted_unique_and_complete) ... ok
+test_resolution_rejects_empty_reason_and_printing_overrides (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_rejects_empty_reason_and_printing_overrides) ... ok
+test_resolution_rejects_unknown_or_missing_fields (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_rejects_unknown_or_missing_fields) ... ok
+test_resolution_root_must_be_an_array (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_resolution_root_must_be_an_array) ... ok
+test_valid_resolution_loads (Tests.UAData.test_card_identity.ResolutionSchemaTests.test_valid_resolution_loads) ... ok
+test_explicit_format_differences_compare_equal_without_mutation (Tests.UAData.test_card_identity.TextNormalizationTests.test_explicit_format_differences_compare_equal_without_mutation) ... ok
+test_non_effect_text_is_compared_exactly (Tests.UAData.test_card_identity.TextNormalizationTests.test_non_effect_text_is_compared_exactly) ... ok
+test_semantic_text_change_remains_a_conflict (Tests.UAData.test_card_identity.TextNormalizationTests.test_semantic_text_change_remains_a_conflict) ... ok
+test_cli_requires_an_explicit_output_path (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_cli_requires_an_explicit_output_path) ... usage: python.exe -m unittest [-h] --output OUTPUT
+python.exe -m unittest: error: the following arguments are required: --output
+ok
+test_each_failure_stage_preserves_target_and_never_saves (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_each_failure_stage_preserves_target_and_never_saves) ... ok
+test_formal_catalog_output_is_rejected_before_crawling (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_formal_catalog_output_is_rejected_before_crawling) ... ok
+test_success_writes_once_after_all_titles_and_returns_sorted_cards (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_success_writes_once_after_all_titles_and_returns_sorted_cards) ... ok
+test_build_catalog_pair_synchronizes_the_retained_merged_catalog (Tests.UAData.test_download_images.DownloaderFlowTests.test_build_catalog_pair_synchronizes_the_retained_merged_catalog) ... ok
+test_catalog_build_failures_preserve_both_target_files (Tests.UAData.test_download_images.DownloaderFlowTests.test_catalog_build_failures_preserve_both_target_files) ... ok
+test_catalog_generation_uses_shared_atomic_pair_replacement (Tests.UAData.test_download_images.DownloaderFlowTests.test_catalog_generation_uses_shared_atomic_pair_replacement) ... ok
+test_current_full_catalog_is_unique_aligned_and_not_eva_only (Tests.UAData.test_download_images.DownloaderFlowTests.test_current_full_catalog_is_unique_aligned_and_not_eva_only) ... ok
+test_download_processes_only_preferred_records (Tests.UAData.test_download_images.DownloaderFlowTests.test_download_processes_only_preferred_records) ... ok
+test_incremental_and_full_image_plans_have_exact_reasons (Tests.UAData.test_download_images.DownloaderFlowTests.test_incremental_and_full_image_plans_have_exact_reasons) ... ok
+test_merge_rejects_ambiguous_duplicate_full_card_ids (Tests.UAData.test_download_images.DownloaderFlowTests.test_merge_rejects_ambiguous_duplicate_full_card_ids) ... ok
+test_merge_updates_crawled_records_and_retains_omitted_old_cards (Tests.UAData.test_download_images.DownloaderFlowTests.test_merge_updates_crawled_records_and_retains_omitted_old_cards) ... ok
+test_source_transaction_rolls_back_catalogs_mirror_and_images (Tests.UAData.test_download_images.DownloaderFlowTests.test_source_transaction_rolls_back_catalogs_mirror_and_images) ... ok
+test_stage_image_updates_downloads_only_to_staging (Tests.UAData.test_download_images.DownloaderFlowTests.test_stage_image_updates_downloads_only_to_staging) ... ok
+test_duplicate_replacement_keeps_first_card_position (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_duplicate_replacement_keeps_first_card_position) ... ok
+test_invalid_ids_are_kept_as_separate_records (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_invalid_ids_are_kept_as_separate_records) ... ok
+test_normal_art_wins_regardless_of_input_order (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_normal_art_wins_regardless_of_input_order) ... ok
+test_parallel_art_is_kept_when_it_is_the_only_version (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_parallel_art_is_kept_when_it_is_the_only_version) ... ok
+test_selection_does_not_mutate_source_data (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_selection_does_not_mutate_source_data) ... ok
+test_unique_and_missing_ids_keep_order (Tests.UAData.test_download_images.PreferredCardSelectionTests.test_unique_and_missing_ids_keep_order) ... ok
+
+----------------------------------------------------------------------
+Ran 54 tests in 1.137s
+
+OK
+
+========================================
+【开始抓取系列】Early title
+========================================
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】コードギアス 反逆のルルーシュ
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】ヱヴァンゲリヲン新劇場版
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+全部完成，共抓取 3 张卡牌。
+输出文件：C:\Users\Inori\Unity\FYP\.superpowers\sdd\2026-10-14-card-content-one-click-publishing\tmp\tmp4vc3z32j\crawl.json
+========================================
+
+Cloud and Unity JSON generated.
+Cards:  2
+Cloud:  C:\Users\Inori\Unity\FYP\.superpowers\sdd\2026-10-14-card-content-one-click-publishing\tmp\tmpogvqah5_\cloud.json
+Unity:  C:\Users\Inori\Unity\FYP\.superpowers\sdd\2026-10-14-card-content-one-click-publishing\tmp\tmpogvqah5_\unity.json
+Example ImageUrl: images/UA01BT_TST-1-001C
+
+Preparing to download 2 images.
+Image directory: C:\Users\Inori\Unity\FYP\.superpowers\sdd\2026-10-14-card-content-one-click-publishing\tmp\tmpd2bhof3c
+
+[1/2] Downloading: CARD-1
+[2/2] Downloading: CARD-2
+
+Image download finished.
+Downloaded: 2
+Skipped:    0
+Failed:     0

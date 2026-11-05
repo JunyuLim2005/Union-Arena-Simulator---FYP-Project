@@ -15,6 +15,7 @@ namespace FYP.CardContent.Editor
     public static class CardContentGroupConfigurator
     {
         public const string CardJsonPath = "Assets/Resources/UA-Cards/ua_cards_unity.json";
+        public const string EnglishCardTextPath = "Assets/Resources/UA-Cards/ua_card_text_en.json";
         private const string JsonCatalogDefine = "ENABLE_JSON_CATALOG";
 
         [MenuItem("Tools/Card Content/Configure Groups")]
@@ -26,7 +27,8 @@ namespace FYP.CardContent.Editor
                 settings,
                 GetScriptingDefineSymbols,
                 PlayerSettings.SetScriptingDefineSymbols);
-            Configure(settings, CardContentNaming.SourceRoot, CardJsonPath);
+            Configure(settings, CardContentNaming.SourceRoot, CardJsonPath, CardContentNaming.DataSourcePath,
+                EnglishCardTextPath, CardContentNaming.EnglishDataSourcePath);
         }
 
         internal static void ConfigureCatalogLineage(
@@ -95,12 +97,35 @@ namespace FYP.CardContent.Editor
             string jsonPath,
             string dataPath)
         {
+            Configure(settings, sourceRoot, jsonPath, dataPath, null, null);
+        }
+
+        public static void Configure(AddressableAssetSettings settings, string sourceRoot,
+            string jsonPath, string dataPath, string englishJsonPath, string englishDataPath)
+        {
             if (settings == null)
             {
                 throw new ArgumentNullException(nameof(settings));
             }
 
             ValidateDataMirror(jsonPath, dataPath);
+            bool hasEnglish = File.Exists(englishJsonPath) || File.Exists(englishDataPath);
+            string englishGuid = null;
+            if (hasEnglish)
+            {
+                ValidateDataMirror(englishJsonPath, englishDataPath);
+                using (var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(File.ReadAllText(englishJsonPath))))
+                {
+                    JObject english = JObject.Load(reader, new JsonLoadSettings
+                    { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+                    if (english.Properties().Count() != 3 || english["SchemaVersion"]?.Type != JTokenType.Integer ||
+                        (int)english["SchemaVersion"] != 1 ||
+                        (string)english["Source"] != "https://exburst.dev/ua/series/EVA" ||
+                        !(english["Translations"] is JArray))
+                        throw new InvalidOperationException("Invalid English card text catalog schema.");
+                }
+                englishGuid = ValidateDataEntry(settings, englishDataPath, CardContentNaming.EnglishDataAddress);
+            }
             if (!Directory.Exists(sourceRoot))
             {
                 Debug.LogWarning($"Card image source root does not exist yet: {sourceRoot}");
@@ -136,6 +161,8 @@ namespace FYP.CardContent.Editor
             }
 
             ConfigureDataEntry(settings, dataGuid);
+            if (hasEnglish)
+                ConfigureDataEntry(settings, englishGuid, CardContentNaming.EnglishDataAddress, CardContentNaming.EnglishDataLabel);
             AssetDatabase.SaveAssets();
         }
 
@@ -273,7 +300,7 @@ namespace FYP.CardContent.Editor
 
         private static string ValidateDataEntry(
             AddressableAssetSettings settings,
-            string dataPath)
+            string dataPath, string address = CardContentNaming.DataAddress)
         {
             string guid = AssetDatabase.AssetPathToGUID(dataPath);
             if (string.IsNullOrEmpty(guid))
@@ -288,13 +315,13 @@ namespace FYP.CardContent.Editor
                 .FirstOrDefault(entry =>
                     string.Equals(
                         entry.address,
-                        CardContentNaming.DataAddress,
+                        address,
                         StringComparison.OrdinalIgnoreCase) &&
                     !string.Equals(entry.guid, guid, StringComparison.OrdinalIgnoreCase));
             if (conflict != null)
             {
                 throw new InvalidOperationException(
-                    "Card data address " + CardContentNaming.DataAddress +
+                    "Card data address " + address +
                     " is already assigned to GUID " + conflict.guid + ".");
             }
 
@@ -303,9 +330,10 @@ namespace FYP.CardContent.Editor
 
         private static void ConfigureDataEntry(
             AddressableAssetSettings settings,
-            string dataGuid)
+            string dataGuid, string address = CardContentNaming.DataAddress,
+            string label = CardContentNaming.DataLabel)
         {
-            settings.AddLabel(CardContentNaming.DataLabel, false);
+            settings.AddLabel(label, false);
             AddressableAssetGroup group = settings.FindGroup(CardContentNaming.DataGroup) ??
                                           settings.CreateGroup(
                                               CardContentNaming.DataGroup,
@@ -322,13 +350,13 @@ namespace FYP.CardContent.Editor
                 false);
             if (!string.Equals(
                     entry.address,
-                    CardContentNaming.DataAddress,
+                    address,
                     StringComparison.Ordinal))
             {
-                entry.address = CardContentNaming.DataAddress;
+                entry.address = address;
             }
 
-            entry.SetLabel(CardContentNaming.DataLabel, true, true, false);
+            entry.SetLabel(label, true, true, false);
         }
 
         private static void ConfigureRemoteSchema(AddressableAssetSettings settings, AddressableAssetGroup group)

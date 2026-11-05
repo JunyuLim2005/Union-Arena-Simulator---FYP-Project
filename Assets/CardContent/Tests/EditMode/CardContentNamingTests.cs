@@ -427,6 +427,26 @@ namespace FYP.CardContent.Tests.EditMode
             AssertSerializedAssetsEqual(first, SnapshotSerializedAssets());
         }
 
+        [Test]
+        public void Configure_PackagesOptionalEnglishWithMainDataAndRejectsMismatchedMirror()
+        {
+            string source = JsonPath + ".english.json";
+            string mirror = DataPath + ".english.json";
+            const string english = "{\"SchemaVersion\":1,\"Source\":\"https://exburst.dev/ua/series/EVA\",\"Translations\":[]}";
+            File.WriteAllText(source, english);
+            File.WriteAllText(mirror, english);
+            AssetDatabase.Refresh();
+            Configure();
+            CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath, DataPath, source, mirror);
+            AddressableAssetEntry entry = settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(mirror));
+            Assert.That(entry.address, Is.EqualTo("data/ua_card_text_en"));
+            Assert.That(entry.parentGroup.Name, Is.EqualTo("cards-data"));
+            Assert.That(entry.labels, Does.Contain("ua-card-text-en"));
+            File.WriteAllText(mirror, "{}");
+            Assert.Throws<InvalidOperationException>(() =>
+                CardContentGroupConfigurator.Configure(settings, SourceRoot, JsonPath, DataPath, source, mirror));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Configure_RejectsMissingOrDifferentMirrorBeforeMutation(bool writeDifferent)

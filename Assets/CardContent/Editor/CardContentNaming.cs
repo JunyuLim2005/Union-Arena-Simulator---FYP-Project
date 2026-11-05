@@ -14,6 +14,9 @@ namespace FYP.CardContent.Editor
         public const string DataAddress = "data/ua_cards_unity";
         public const string DataGroup = "cards-data";
         public const string DataLabel = "ua-card-data";
+        public const string EnglishDataSourcePath = "Assets/RemoteContent/UA-Cards/data/ua_card_text_en.json";
+        public const string EnglishDataAddress = "data/ua_card_text_en";
+        public const string EnglishDataLabel = "ua-card-text-en";
         public const string CatalogLineageLoadPathVariable =
             "CardContent.CatalogLineageLoadPath";
         public const string CatalogLineageLoadPath =

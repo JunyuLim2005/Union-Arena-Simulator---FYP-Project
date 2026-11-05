@@ -17,6 +17,42 @@ namespace FYP.CardContent.Tests.EditMode
     {
         private const string TempRoot = "Assets/__CardContentPublisherTests";
 
+        [TestCase("WindowsPlayer")]
+        [TestCase("Android")]
+        public void ValidateBuiltDataCatalogRejectsMissingEnglishForBothPlatforms(string platform)
+        {
+            Directory.CreateDirectory(TempRoot);
+            string path = Path.Combine(TempRoot, "catalog.json");
+            var entries = new List<UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogDataEntry>
+            {
+                new UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogDataEntry(
+                    typeof(TextAsset), "main.json", "provider", new object[] { "data/ua_cards_unity" })
+            };
+            void Write() => File.WriteAllText(path, JsonUtility.ToJson(
+                new UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogData(entries, "test")));
+            void Validate(bool expected)
+            {
+                try
+                {
+                    typeof(CardContentPublisher).GetMethod("ValidateBuiltDataCatalog", BindingFlags.Static | BindingFlags.NonPublic)
+                        .Invoke(null, new object[] { path, expected, platform });
+                }
+                catch (TargetInvocationException exception) { throw exception.InnerException; }
+            }
+            Write();
+            Assert.DoesNotThrow(() => Validate(false));
+            Assert.That(() => Validate(true),
+                Throws.InvalidOperationException.With.Message.Contains("data/ua_card_text_en"));
+            entries.Add(new UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogDataEntry(
+                typeof(TextAsset), "english.json", "provider", new object[] { "data/ua_card_text_en" }));
+            Write();
+            Assert.DoesNotThrow(() => Validate(true));
+            entries.RemoveAt(0);
+            Write();
+            Assert.That(() => Validate(true),
+                Throws.InvalidOperationException.With.Message.Contains("data/ua_cards_unity"));
+        }
+
         [TearDown]
         public void TearDown()
         {

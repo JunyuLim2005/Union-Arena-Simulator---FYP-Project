@@ -77,7 +77,9 @@ namespace FYP.CardContent.Editor
                     () => CardIdentityPublishGate.ValidateProductionCatalogs(projectRoot),
                     () =>
                     {
-                        CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot, CardContentGroupConfigurator.CardJsonPath);
+                        CardContentGroupConfigurator.Configure(settings, CardContentNaming.SourceRoot,
+                            CardContentGroupConfigurator.CardJsonPath, CardContentNaming.DataSourcePath,
+                            CardContentGroupConfigurator.EnglishCardTextPath, CardContentNaming.EnglishDataSourcePath);
                         RunPlatformBuilds(
                             () => BuildPlatform(
                                 settings,
@@ -240,6 +242,9 @@ namespace FYP.CardContent.Editor
                 bundles,
                 previousManifest);
 
+            ValidateBuiltDataCatalog(remoteCatalogJsonPath,
+                File.Exists(CardContentGroupConfigurator.EnglishCardTextPath), platform);
+
             string platformStage = Path.Combine(stagingRoot, platform);
             CardContentManifestBuilder.BuildAndCopy(new CardContentManifestBuildRequest(
                 tag,
@@ -258,6 +263,21 @@ namespace FYP.CardContent.Editor
                 stateSource,
                 Path.Combine(platformStage, StateAssetName(platform)),
                 false);
+        }
+
+        private static void ValidateBuiltDataCatalog(string catalogPath, bool englishExpected, string platform)
+        {
+            var catalog = JsonUtility.FromJson<UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogData>(
+                File.ReadAllText(catalogPath));
+            if (catalog == null)
+                throw new InvalidOperationException(platform + " built catalog is invalid.");
+            var locator = catalog.CreateLocator();
+            string[] required = englishExpected
+                ? new[] { CardContentNaming.DataAddress, CardContentNaming.EnglishDataAddress }
+                : new[] { CardContentNaming.DataAddress };
+            foreach (string address in required)
+                if (!locator.Locate(address, typeof(TextAsset), out var locations) || locations == null || locations.Count != 1)
+                    throw new InvalidOperationException(platform + " built catalog requires exactly one TextAsset at " + address);
         }
 
         private static AddressablesPlayerBuildResult BuildAddressablesContent(

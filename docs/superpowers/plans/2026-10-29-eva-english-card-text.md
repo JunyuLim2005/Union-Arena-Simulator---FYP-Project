@@ -10,6 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-29-eva-english-card-text-design.md`
 
+**执行修订（2026-11-06，用户确认）：** 保持 `new-ui` 风格，不创建 worktree。
+主效果采用普通版：原始 BT／ST 普通版优先于 UAPR／UAPB 普通版与异画；报告差异来源，
+名称、Trigger 与最高优先级普通版冲突仍失败。本文原有“任一版本差异即拒绝”测试改为
+验证未能由该已确认优先级解决的冲突。其余数据、回退和玩法隔离约束不变。
+
 ## Global Constraints
 
 - 第一版只爬取 `https://exburst.dev/ua/series/EVA`。

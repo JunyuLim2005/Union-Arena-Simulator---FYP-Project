@@ -873,6 +873,9 @@ def _load_receipt(tag):
 
 
 def _verify_receipt(receipt):
+    required_english = {_project_relative(ENGLISH_TEXT_FILE), _project_relative(REMOTE_ENGLISH_TEXT_FILE)}
+    if not required_english.issubset(receipt['ControlledHashes']):
+        raise RuntimeError('Run receipt predates English hash tracking; start a new unpublished tag.')
     for key, expected in receipt["ControlledHashes"].items():
         if _hash_or_missing(_path_from_receipt_key(key)) != expected:
             raise RuntimeError(f"Run receipt hash mismatch: {key}")
@@ -1484,6 +1487,9 @@ def run_publish_pipeline(
             f"changed={source_report.changed_images}, "
             f"unchanged={source_report.unchanged_images}"
         )
+    else:
+        status = 'retained' if Path(ENGLISH_TEXT_FILE).is_file() else 'unavailable'
+        print(f'English translations: {status} (resumed source with verified English hashes)')
     print("Windows and Android payload validation: passed")
 
     _print_phase(7, "Awaiting publication confirmation")

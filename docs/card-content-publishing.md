@@ -14,6 +14,56 @@ Later releases use `ContentUpdateScript.BuildContentUpdate` with the predecessor
 
 ## One-click operator workflow
 
+### EVA English display text
+
+The updated client defaults to Japanese. Settings → **Card language** saves
+Japanese/English immediately; it does not require Display Apply. English mode
+uses ExBurst names, ordered effects and Trigger text for EVA. Missing or invalid
+records fall back to the entire card's Japanese text. Rules, saved decks and
+network messages always use the authoritative Japanese card data.
+
+Options 4/5 now try `eva_en_crawler.py` after the official crawl. The separate
+`CardContentPublish/.runs/<tag>.english-crawl.json` candidate is validated against
+official EVA canonical keys and included in the same source transaction:
+
+- `Assets/Resources/UA-Cards/ua_card_text_en.json`
+- `Assets/RemoteContent/UA-Cards/data/ua_card_text_en.json` (identical bytes)
+
+The remote TextAsset uses `data/ua_card_text_en` with label `ua-card-text-en`
+inside the existing `cards-data` Addressables group on Windows and Android.
+Once the client supports this address, later English corrections arrive through
+Card Content updates without another player build.
+
+The operator summary reports `English translations: updated|retained|unavailable
+(<detail>)`. `updated` means the whole candidate passed; `retained` keeps the last
+validated English file after an ExBurst request/parse/identity/conflict failure;
+`unavailable` permits the first publication with Japanese fallback. A damaged
+existing English file or mismatched mirror stops before the Addressables build.
+Both English paths are pinned in receipt hashes, including explicit missing-file
+markers, so resume cannot silently add or replace translations. Both crawl caches
+are removed only after the source-synced receipt is saved.
+
+The crawler accepts only EVA pages, uses verified HTTPS, a 20-second request
+timeout, at most three attempts and at least 0.5 seconds between requests. It
+does not call ExBurst's restricted API. Nuxt status references are ignored;
+names and Trigger text must agree after whitespace normalization. For effect
+text, original BT/ST ordinary printings take priority over ordinary UAPR/UAPB
+reprints and alternate art; differences are reported with their sources.
+Conflicting top-priority ordinary effects, names or Trigger text still reject
+the whole candidate. `Source` retains
+`https://exburst.dev/ua/series/EVA`; confirm translation redistribution permission
+before a public Release. Local validation does not publish a Release.
+
+For an independent cache-only check:
+
+```powershell
+python Assets/Resources/UA-Cards/eva_en_crawler.py --official-catalog Assets/Resources/UA-Cards/ua_cards_cloud.json --output CardContentPublish/.runs/eva-english-smoke.json
+```
+
+The crawler refuses either formal English path as direct output. Configure a
+trusted `REQUESTS_CA_BUNDLE` when the local Python environment uses a private
+issuer that is absent from certifi; retain certificate verification.
+
 Set `FYP_UNITY_EDITOR` to the Unity 6000.3.9f1 executable, authenticate the GitHub CLI independently with `gh auth login`, then run from the repository root:
 
 ```powershell
@@ -33,6 +83,7 @@ Both commands perform the same guarded sequence:
 gh authentication + immutable-tag preflight
   -> acquire and validate latest predecessor baseline
   -> crawl every official title
+  -> try ExBurst EVA English crawl (retain last validated English on failure)
   -> ua_cards_cloud.json
   -> identity synchronization and aligned ua_cards_unity.json
   -> RemoteContent image/data source transaction

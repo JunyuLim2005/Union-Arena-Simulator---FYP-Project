@@ -975,6 +975,56 @@ class EnglishPublishingTests(unittest.TestCase):
                     english_bytes=self.data, english_path=self.formal, english_mirror_path=self.mirror)
         self.assertEqual([x.read_bytes() for x in targets], [b'previous'] * 5)
 
+    def run_source_sync(self, previous_english):
+        cloud = self.root / 'cloud.json'
+        unity = self.root / 'unity.json'
+        main_mirror = self.root / 'main-mirror.json'
+        crawl_cache = self.root / 'crawl.json'
+        resolutions = self.root / 'resolutions.json'
+        cloud.write_text(json.dumps(self.cards), encoding='utf-8')
+        crawl_cache.write_text(json.dumps(self.cards), encoding='utf-8')
+        resolutions.write_text('[]', encoding='utf-8')
+        self.formal.write_bytes(previous_english)
+        self.mirror.write_bytes(previous_english)
+        images = self.root / 'images'
+        images.mkdir(exist_ok=True)
+        (images / 'UA44BT_EVA-1-003U.png').write_bytes(b'\x89PNG\r\n\x1a\n' + bytes(16))
+        original_build = self.downloader.build_catalog_pair
+        original_commit = self.downloader.commit_source_transaction
+        session = types.SimpleNamespace(headers={}, close=lambda: None)
+        with (
+            mock.patch.object(self.downloader, 'INPUT_FILE', str(cloud)),
+            mock.patch.object(self.downloader, 'ENGLISH_TEXT_FILE', self.formal),
+            mock.patch.object(self.downloader, 'REMOTE_ENGLISH_TEXT_FILE', self.mirror),
+            mock.patch.object(self.downloader, 'REMOTE_IMAGE_DIRECTORY', images),
+            mock.patch.object(self.downloader, 'RUN_RECEIPT_ROOT', self.root),
+            mock.patch.object(self.downloader.requests, 'Session', return_value=session),
+            mock.patch.object(self.downloader, 'build_catalog_pair',
+                side_effect=lambda cards, **kwargs: original_build(cards, resolutions_path=resolutions, **kwargs)),
+            mock.patch.object(self.downloader, 'commit_source_transaction',
+                side_effect=lambda *args, **kwargs: original_commit(*args, cloud_path=cloud,
+                    unity_path=unity, mirror_path=main_mirror, **kwargs)),
+        ):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                report = self.downloader._perform_source_sync(crawl_cache, False, None, 'ExBurst offline')
+            self.assertEqual(unity.read_bytes(), main_mirror.read_bytes())
+            return report, output.getvalue()
+
+    def test_real_source_sync_retains_english_and_completes_japanese_transaction(self):
+        report, summary = self.run_source_sync(self.data)
+        self.assertEqual(report.english_status, 'retained')
+        self.assertEqual(report.total_cards, 1)
+        self.assertEqual(self.formal.read_bytes(), self.data)
+        self.assertEqual(self.mirror.read_bytes(), self.data)
+        self.assertIn('English translations: retained (ExBurst offline)', summary)
+
+    def test_real_source_sync_rejects_identically_corrupt_old_english_before_transaction(self):
+        for corrupt in [b'{}', self.data.replace(b'"Name": "Rei"', b'"Name": ""')]:
+            with self.subTest(corrupt=corrupt), self.assertRaises(ValueError):
+                self.run_source_sync(corrupt)
+            self.assertFalse((self.root / 'unity.json').exists())
+
 
 class PublishPipelineTests(unittest.TestCase):
     def setUp(self):
@@ -1560,6 +1610,40 @@ class PublishPipelineTests(unittest.TestCase):
             )
 
         self.assertNotIn("crawler", self._command_kinds(runner))
+
+    def test_resume_reports_retained_or_unavailable_english_status(self):
+        for has_english in (False, True):
+            tag = 'cards-resume-english-' + str(has_english).lower()
+            if has_english:
+                self.cloud.with_name('ua_card_text_en.json').write_text('{}', encoding='utf-8')
+            controlled = self.downloader._collect_controlled_hashes(())
+            self.downloader._write_receipt(tag, 'STEIN_GATE', 'source-synced', controlled,
+                self._fake_prepare_baseline(tag, None).hashes, {})
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.downloader.run_publish_pipeline(tag, command_runner=self._preflight(), input_func=lambda _: '')
+            self.assertIn('English translations: ' + ('retained' if has_english else 'unavailable') + ' (', output.getvalue())
+
+    def test_resume_rejects_old_receipt_without_english_hashes(self):
+        tag = 'cards-old-receipt'
+        controlled = self.downloader._collect_controlled_hashes(())
+        for key in list(controlled):
+            if key.endswith('/ua_card_text_en.json'):
+                del controlled[key]
+        self.downloader._write_receipt(tag, 'STEIN_GATE', 'source-synced', controlled,
+            self._fake_prepare_baseline(tag, None).hashes, {})
+        with self.assertRaisesRegex(RuntimeError, 'English'):
+            self.downloader.run_publish_pipeline(tag, command_runner=self._preflight(),
+                input_func=lambda _: self.fail('Publication confirmation must not be reached'))
+
+    def test_resume_rejects_english_file_added_after_missing_marker(self):
+        tag = 'cards-english-tampered'
+        controlled = self.downloader._collect_controlled_hashes(())
+        self.downloader._write_receipt(tag, 'STEIN_GATE', 'source-synced', controlled,
+            self._fake_prepare_baseline(tag, None).hashes, {})
+        self.cloud.with_name('ua_card_text_en.json').write_bytes(b'{}')
+        with self.assertRaisesRegex(RuntimeError, 'hash mismatch'):
+            self.downloader.run_publish_pipeline(tag, command_runner=self._preflight(), input_func=lambda _: '')
 
     def test_receipt_schema_two_pins_and_verifies_baseline_hashes(self):
         tag = "cards-baseline-receipt"

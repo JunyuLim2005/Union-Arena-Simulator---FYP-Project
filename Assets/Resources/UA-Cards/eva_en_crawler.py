@@ -87,6 +87,8 @@ def discover_card_links(html):
 def _slot(payload, reference):
     seen = set()
     while True:
+        if reference == -1:
+            return None  # Nuxt/devalue undefined sentinel.
         if type(reference) is not int or reference < 0 or reference >= len(payload):
             raise ValueError('Invalid Nuxt reference.')
         if reference in seen:
@@ -113,23 +115,27 @@ def parse_card_page(html):
         payload = json.loads(script)
         if not isinstance(payload, list):
             raise ValueError('Expected flattened Nuxt payload.')
-        references = [reference for node in payload if isinstance(node, dict)
-                      for key, reference in node.items() if key.startswith('card-detail:ua:en:')]
+        references = list(dict.fromkeys(reference for node in payload if isinstance(node, dict)
+                      for key, reference in node.items() if key.startswith('card-detail:ua:en:')
+                      and type(reference) is int and reference >= 0))
         if len(references) != 1:
             raise ValueError('Expected exactly one English card detail.')
         detail = _slot(payload, references[0])
         card = _slot(payload, detail['card'])
         def field(name):
             return _slot(payload, card[name])
-        effects = _text(field('effect'))
+        effect_value = field('effect')
+        effects = '' if effect_value is None else _text(effect_value)
         trigger = field('trigger')
         trigger_text = '-'
         if trigger is not None:
-            kind = _text(_slot(payload, trigger['kind']))
-            text = _text(_slot(payload, trigger['text']))
-            if not kind or not text:
-                raise ValueError('Incomplete ExBurst trigger.')
-            trigger_text = f'[{kind.strip("[]")}] {text}'
+            kind_value = _slot(payload, trigger['kind'])
+            text_value = _slot(payload, trigger['text'])
+            if kind_value is not None or text_value is not None:
+                kind, text = _text(kind_value), _text(text_value)
+                if not kind or not text:
+                    raise ValueError('Incomplete ExBurst trigger.')
+                trigger_text = f'[{kind.strip("[]")}] {text}'
         record = {'CanonicalKey': external_card_key(field('cardno')),
                   'Name': _text(field('name')),
                   'EffectText': [_text(part) for part in effects.split('@') if part.strip()],
@@ -148,7 +154,7 @@ def _validate_record(record):
     if not isinstance(record, dict) or set(record) != FIELDS:
         raise ValueError('Unknown or missing English translation fields.')
     key = record['CanonicalKey']
-    if not isinstance(key, str) or not re.fullmatch(r'EVA-(?:\d+-\d+|AP\d+)', key):
+    if not isinstance(key, str) or not re.fullmatch(r'EVA-(?:[A-Z0-9]+-)*[A-Z0-9]+', key):
         raise ValueError(f'Invalid EVA canonical key: {key}')
     for name in ('Name', 'TriggerEffect'):
         if not isinstance(record[name], str) or not record[name].strip():
@@ -176,17 +182,49 @@ def validate_catalog(catalog, official_cards):
     return catalog
 
 
-def build_catalog(records, official_cards):
-    merged = {}
-    for record in records:
+def _ordinary_rank(source, key):
+    if not isinstance(source, str):
+        return None
+    number = source.rsplit('/', 1)[-1]
+    if re.search(r'-ALT\d+$', number, re.IGNORECASE):
+        return None
+    if not re.fullmatch(r'(?:UA\d+(?:BT|ST)|UAPR|UAPB)-EVA-[A-Z0-9-]+', number):
+        return None
+    if external_card_key(number) != key:
+        raise ValueError(f'English source does not match canonical key: {source}')
+    return 0 if re.match(r'UA\d+(?:BT|ST)-', number) else 1
+
+
+def build_catalog(records, official_cards, sources=None):
+    records = list(records)
+    origins = list(sources) if sources is not None else [None] * len(records)
+    if len(origins) != len(records):
+        raise ValueError('English records and printing sources must align.')
+    grouped = {}
+    for record, source in zip(records, origins):
         _validate_record(record)
         normalized = {**record, 'Name': _text(record['Name']),
                       'EffectText': [_text(x) for x in record['EffectText']],
                       'TriggerEffect': _text(record['TriggerEffect'])}
-        key = record['CanonicalKey']
-        if key in merged and merged[key] != normalized:
-            raise ValueError(f'Conflicting English translations: {key}')
-        merged[key] = normalized
+        grouped.setdefault(record['CanonicalKey'], []).append((normalized, source))
+    merged, conflicts = {}, []
+    for key, variants in grouped.items():
+        selected = variants[0][0]
+        if any(record != selected for record, _ in variants[1:]):
+            # Only effect text has an approved ordinary-printing priority.
+            other_fields_agree = all(record['Name'] == selected['Name'] and
+                record['TriggerEffect'] == selected['TriggerEffect'] for record, _ in variants)
+            ordinary = [(rank, record, source) for record, source in variants
+                        if (rank := _ordinary_rank(source, key)) is not None]
+            best = [v for v in ordinary if v[0] == min(x[0] for x in ordinary)] if ordinary else []
+            if not other_fields_agree or not best or any(v[1] != best[0][1] for v in best[1:]):
+                conflicts.append(f"{key} ({', '.join(str(source or 'unidentified printing') for _, source in variants)})")
+                continue
+            selected = best[0][1]
+            print(f'English effect variants differ: {key}; using ordinary printing {best[0][2]}')
+        merged[key] = selected
+    if conflicts:
+        raise ValueError('Conflicting English translations: ' + '; '.join(sorted(conflicts)))
     catalog = {'SchemaVersion': 1, 'Source': EVA_SERIES_URL,
                'Translations': [merged[key] for key in sorted(merged)]}
     return validate_catalog(catalog, official_cards)
@@ -224,7 +262,7 @@ def crawl(official_cards, output_path, fetch=None):
             records.append(record)
         except Exception as error:
             raise ValueError(f'English detail failed at {url}: {error}') from error
-    catalog = build_catalog(records, official_cards)
+    catalog = build_catalog(records, official_cards, sources=links)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

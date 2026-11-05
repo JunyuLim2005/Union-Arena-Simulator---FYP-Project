@@ -82,10 +82,12 @@ namespace FYP.UA.EditorTests
         [TestCase("duplicate-key")]
         [TestCase("duplicate-property")]
         [TestCase("trailing-json")]
+        [TestCase("large-schema")]
         public void CorruptCatalogIsIgnored(string corruption)
         {
             JObject root = Catalog(Record());
             if (corruption == "schema") root["SchemaVersion"] = 2;
+            if (corruption == "large-schema") root["SchemaVersion"] = long.MaxValue;
             if (corruption == "source") root["Source"] = "other";
             if (corruption == "duplicate-key") ((JArray)root["Translations"]).Add(Record());
             string json = root.ToString();

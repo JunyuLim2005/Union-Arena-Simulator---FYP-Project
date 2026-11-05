@@ -119,7 +119,7 @@ namespace FYP.CardContent.Editor
                     JObject english = JObject.Load(reader, new JsonLoadSettings
                     { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
                     if (english.Properties().Count() != 3 || english["SchemaVersion"]?.Type != JTokenType.Integer ||
-                        (int)english["SchemaVersion"] != 1 ||
+                        english["SchemaVersion"].ToString() != "1" ||
                         (string)english["Source"] != "https://exburst.dev/ua/series/EVA" ||
                         !(english["Translations"] is JArray))
                         throw new InvalidOperationException("Invalid English card text catalog schema.");

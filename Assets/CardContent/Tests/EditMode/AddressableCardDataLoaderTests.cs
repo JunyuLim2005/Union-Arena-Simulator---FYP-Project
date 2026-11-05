@@ -48,6 +48,27 @@ namespace FYP.CardContent.Tests.EditMode
 
     public sealed class AddressableCardDataLoaderTests
     {
+        [Test]
+        public async Task LoadAsync_CancellationDuringEnglishLoadCancelsAndReleasesBothAssets()
+        {
+            IResourceLocation main = Location();
+            var english = new ResourceLocationBase("english", "en.bundle", "provider", typeof(TextAsset));
+            var pendingEnglish = new TaskCompletionSource<TextAsset>();
+            var cancellation = new CancellationTokenSource();
+            int releases = 0;
+            var loader = new AddressableCardDataLoader(new FixedLocationResolver(main, english),
+                location => new CardDataAssetOperation(location == main
+                    ? Task.FromResult(new TextAsset("[{\"CardId\":\"A\"}]")) : pendingEnglish.Task,
+                    () => true, () => null, () => releases++));
+            var pending = loader.LoadAsync(cancellation.Token);
+            cancellation.Cancel();
+            pendingEnglish.SetResult(new TextAsset("English"));
+            var result = await pending;
+            Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
+            Assert.That(result.Value, Is.Null);
+            Assert.That(releases, Is.EqualTo(2));
+        }
+
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(true, true)]

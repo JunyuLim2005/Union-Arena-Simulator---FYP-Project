@@ -53,7 +53,7 @@ public sealed class UACardTranslationCatalog
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
                 root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
             RequireFields(root, "SchemaVersion", "Source", "Translations");
-            if (root["SchemaVersion"]?.Type != JTokenType.Integer || (int)root["SchemaVersion"] != 1 ||
+            if (root["SchemaVersion"]?.Type != JTokenType.Integer || root["SchemaVersion"].ToString() != "1" ||
                 root["Source"]?.Type != JTokenType.String || (string)root["Source"] != Source ||
                 !(root["Translations"] is JArray records))
                 throw new FormatException("Unsupported schema, source, or translations array.");

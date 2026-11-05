@@ -143,5 +143,45 @@ namespace FYP.UA.EditorTests
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
+
+        [Test]
+        public void LocalWindowsBundleCarriesCurrentEnglishCatalogAndJapaneseRules()
+        {
+            string root = Environment.GetEnvironmentVariable("FYP_EVA_LOCAL_PAYLOAD");
+            if (string.IsNullOrWhiteSpace(root))
+                Assert.Ignore("Set FYP_EVA_LOCAL_PAYLOAD after a two-platform Card Content build.");
+            string[] paths = System.IO.Directory.GetFiles(root, "windows-cards-data_*.bundle");
+            Assert.That(paths, Has.Length.EqualTo(1));
+            AssetBundle bundle = AssetBundle.LoadFromFile(paths[0]);
+            Assert.That(bundle, Is.Not.Null);
+            try
+            {
+                JObject manifest = JObject.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(root, "content-manifest-windows.json")));
+                string catalogName = System.IO.Path.GetFileName(new Uri((string)manifest["CatalogUrl"]).AbsolutePath);
+                var published = JsonUtility.FromJson<UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogData>(
+                    System.IO.File.ReadAllText(System.IO.Path.Combine(root, catalogName))).CreateLocator();
+                Assert.That(published.Locate("data/ua_card_text_en", typeof(TextAsset), out var englishLocations), Is.True);
+                Assert.That(published.Locate("data/ua_cards_unity", typeof(TextAsset), out var mainLocations), Is.True);
+                TestContext.WriteLine("Bundle asset names: " + string.Join(", ", bundle.GetAllAssetNames()));
+                TextAsset english = bundle.LoadAsset<TextAsset>(englishLocations[0].InternalId);
+                TextAsset main = bundle.LoadAsset<TextAsset>(mainLocations[0].InternalId);
+                Assert.That(english, Is.Not.Null);
+                Assert.That(main, Is.Not.Null);
+                Assert.That(english.text, Is.EqualTo(System.IO.File.ReadAllText("Assets/Resources/UA-Cards/ua_card_text_en.json")));
+                var official = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<UACardTemplate>>(main.text);
+                var catalog = UACardTranslationCatalog.Parse(english.text, official);
+                JArray records = (JArray)JObject.Parse(english.text)["Translations"];
+                foreach (JObject record in records)
+                    Assert.That(catalog.TryGet((string)record["CanonicalKey"], out _), Is.True, (string)record["CanonicalKey"]);
+                UACardTemplate sample = official.Find(value => value.CardId == "UA44BT/EVA-1-003U");
+                string japaneseName = sample.Name;
+                Assert.That(UACardDisplayText.Resolve(sample, UACardLanguage.English, catalog).Name, Is.EqualTo("Rei Ayanami"));
+                Assert.That(UACardCatalogAdapter.Adapt(sample).Name, Is.EqualTo(japaneseName));
+                Assert.That(UACardCatalogAdapter.Adapt(sample).Name, Is.Not.EqualTo("Rei Ayanami"));
+                Assert.That(UACardCatalogAdapter.Adapt(sample).Trigger, Is.EqualTo(TriggerKind.Draw));
+                TestContext.WriteLine("Loaded English translations from Windows bundle: " + records.Count);
+            }
+            finally { bundle.Unload(true); }
+        }
     }
 }

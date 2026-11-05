@@ -872,10 +872,17 @@ def _load_receipt(tag):
     )
 
 
-def _verify_receipt(receipt):
-    required_english = {_project_relative(ENGLISH_TEXT_FILE), _project_relative(REMOTE_ENGLISH_TEXT_FILE)}
-    if not required_english.issubset(receipt['ControlledHashes']):
+def _verify_english_hashes(receipt):
+    required_english = (_project_relative(ENGLISH_TEXT_FILE), _project_relative(REMOTE_ENGLISH_TEXT_FILE))
+    if not set(required_english).issubset(receipt['ControlledHashes']):
         raise RuntimeError('Run receipt predates English hash tracking; start a new unpublished tag.')
+    for key in required_english:
+        if _hash_or_missing(_path_from_receipt_key(key)) != receipt['ControlledHashes'][key]:
+            raise RuntimeError(f'English source hash mismatch: {key}')
+
+
+def _verify_receipt(receipt):
+    _verify_english_hashes(receipt)
     for key, expected in receipt["ControlledHashes"].items():
         if _hash_or_missing(_path_from_receipt_key(key)) != expected:
             raise RuntimeError(f"Run receipt hash mismatch: {key}")
@@ -1435,6 +1442,7 @@ def run_publish_pipeline(
             display_line=lambda line: "[CardContentProgress]" in line,
         )
         publish_root = PROJECT_ROOT / "CardContentPublish" / tag
+        _verify_english_hashes(receipt)
         receipt = _write_receipt(
             tag,
             baseline.tag,
@@ -1453,6 +1461,7 @@ def run_publish_pipeline(
             env=_python_child_environment(),
             heartbeat_label="Payload validation",
         )
+        _verify_english_hashes(receipt)
         receipt = _write_receipt(
             tag,
             baseline.tag,
@@ -1500,6 +1509,7 @@ def run_publish_pipeline(
         print("Publication cancelled; validated local payload retained.")
         return report.with_publication(False)
 
+    _verify_english_hashes(receipt)
     _run_visible_command(
         visible_command_runner,
         _publisher_command(tag, baseline.root, False),

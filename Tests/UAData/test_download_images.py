@@ -1611,6 +1611,21 @@ class PublishPipelineTests(unittest.TestCase):
 
         self.assertNotIn("crawler", self._command_kinds(runner))
 
+    def test_english_change_during_build_is_rejected_before_built_receipt(self):
+        tag = 'cards-english-build-race'
+        english = self.cloud.with_name('ua_card_text_en.json')
+        english.write_text('{"SchemaVersion":1,"Source":"https://exburst.dev/ua/series/EVA","Translations":[]}', encoding='utf-8')
+        runner = self._preflight()
+        def changing_runner(arguments, **kwargs):
+            result = runner(arguments, **kwargs)
+            if Path(arguments[0]) == self.unity:
+                english.write_text('{"changed":true}', encoding='utf-8')
+            return result
+        with self.assertRaisesRegex(RuntimeError, 'English.*hash'):
+            self.downloader.run_publish_pipeline(tag, command_runner=changing_runner,
+                input_func=lambda _: self.fail('Changed sources must never reach publication'))
+        self.assertEqual(self.downloader._load_receipt(tag)['Phase'], 'source-synced')
+
     def test_resume_reports_retained_or_unavailable_english_status(self):
         for has_english in (False, True):
             tag = 'cards-resume-english-' + str(has_english).lower()

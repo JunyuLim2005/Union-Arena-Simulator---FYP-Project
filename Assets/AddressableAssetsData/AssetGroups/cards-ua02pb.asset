@@ -14,7 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: cards-ua02pb
   m_GUID: d60fe0078e979ac4e8e597176bb74ab1
-  m_SerializeEntries: []
+  m_SerializeEntries:
+  - m_GUID: 25bcb93c934a60f45addefb7bbc8f9eb
+    m_Address: images/UA02PB_JJK-1-039R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
   m_SchemaSet:

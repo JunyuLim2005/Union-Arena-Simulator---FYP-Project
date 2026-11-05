@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-uapr-rnk
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-uapr-rnk
+  m_GUID: 7062e2e0f02290e4cbe0572a9f0bab64
+  m_SerializeEntries:
+  - m_GUID: 2ec78b795cf26494db2b1617e710cad9
+    m_Address: images/UAPR_RNK-P-001PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3ea72c1fc97c9264e91f96fbecf63173
+    m_Address: images/UAPR_RNK-1-014C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5d1cddea8ad73d44d97f0eb6564ac76b
+    m_Address: images/UAPR_RNK-1-086U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6dcb21bcdc2d9f443a6158bfb6bf1abf
+    m_Address: images/UAPR_RNK-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 80650ddd78524214a8c65ae36c6388ae
+    m_Address: images/UAPR_RNK-1-057U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 806fddda0090de34fbe3ce199056215c
+    m_Address: images/UAPR_RNK-1-090UR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 7c5859a3b827edf4e8f7e6e9026549a6, type: 2}

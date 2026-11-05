@@ -14,7 +14,79 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: cards-ua03nc
   m_GUID: bb692e9357128cf46a224f760820c35f
-  m_SerializeEntries: []
+  m_SerializeEntries:
+  - m_GUID: 10ceabe0168a7754b8771a0cd480020d
+    m_Address: images/UA03NC_BLK-2-003SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 22b02f8552079104caea6d17f1d12a40
+    m_Address: images/UA03NC_BLK-2-001SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3363f295c6a42034ab4a9c19c0e7a2cb
+    m_Address: images/UA03NC_BLK-2-004SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 748f4f98f9c18b0429da54e5018bb42f
+    m_Address: images/UA03NC_BLK-2-008SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b2979b15deb4b9429945214cf05d967
+    m_Address: images/UA03NC_BLK-2-005SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 83118828273dbf941959bdff4cd49f86
+    m_Address: images/UA03NC_BLK-2-011SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a48a73a253abc58468da901ed75cfcbb
+    m_Address: images/UA03NC_BLK-2-006SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a8f6825c477199c45bc1bc0eb89a7f22
+    m_Address: images/UA03NC_BLK-2-010SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cac406607c2506f4ba6a07eb47e47914
+    m_Address: images/UA03NC_BLK-2-007SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d60794decdf4f5440b21f0c690c4d86c
+    m_Address: images/UA03NC_BLK-2-002SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ebe2d40166c6b1046a680537bc385c76
+    m_Address: images/UA03NC_BLK-2-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f0e13c6e5ca9f114d81aa9e77b7841c3
+    m_Address: images/UA03NC_BLK-2-009SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
   m_SchemaSet:

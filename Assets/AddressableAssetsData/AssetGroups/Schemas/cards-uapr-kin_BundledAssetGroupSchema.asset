@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e5d17a21594effb4e9591490b009e7aa, type: 3}
-  m_Name: cards-uapr_BundledAssetGroupSchema
+  m_Name: cards-uapr-kin_BundledAssetGroupSchema
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.GroupSchemas.BundledAssetGroupSchema
-  m_Group: {fileID: 11400000, guid: 3d6bd6e52a65d144285dd7833b4327c9, type: 2}
+  m_Group: {fileID: 11400000, guid: 81e31b00f6ff7e049814358f183c06ae, type: 2}
   m_InternalBundleIdMode: 1
   m_Compression: 1
   m_IncludeAddressInCatalog: 1
@@ -35,9 +35,9 @@ MonoBehaviour:
   m_RedirectLimit: -1
   m_RetryCount: 0
   m_BuildPath:
-    m_Id: f2cef30508dd7584e8e8264bffbd7283
+    m_Id: 66cf205af3cfad3418da0e32080369c7
   m_LoadPath:
-    m_Id: a17076edd5b02984a8699b1b21037fd2
+    m_Id: 9e7ff69b1edbca84d992f9cd0ce5eb57
   m_BundleMode: 0
   m_AssetBundleProviderType:
     m_AssemblyName: Unity.ResourceManager, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null

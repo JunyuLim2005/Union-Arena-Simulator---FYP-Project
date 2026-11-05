@@ -1,0 +1,1019 @@
+{
+  "SchemaVersion": 1,
+  "Source": "https://exburst.dev/ua/series/EVA",
+  "Translations": [
+    {
+      "CanonicalKey": "EVA-1-001",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Main] [Rest this card] [1 Per Turn] This character gets +1 generated energy and \"At the end of your Main Phase, retire this character.\" during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-002",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Impact Negate]",
+        "[Opponent's Turn] This character cannot be moved, returned to hand and is not affected by BP reducing effects."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-003",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Your Turn] If a character with [Get] trigger played on your area during this turn, this character gets +1000 BP."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-004",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Impact Negate]",
+        "[On Play] Choose up to 1 character on your area, it gets +1000 BP during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-005",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "When this character leaves the area by your or your opponent's effect or battle, you may place 1 card from your hand to the Outside Area. If you did, play up to 1 yellow <Rei Ayanami> with required energy of 2 or less from your Outside Area to your area in active."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-006",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[Main] [Rest this card] [Retire this card] Choose 1 yellow character on your area and set it to active."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-007",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "If this character is active, increase this character's generated energy by 1"
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-008",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[Opponent's Turn] If you activate a [Get] trigger effect of a character card that fulfills the required energy, you may play the card to your area in rest instead. If you did, place 1 card from your hand to the Outside Area. This effect of <Misato Katsuragi> can only be activated once per turn."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-009",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[On Play] Draw 1 card, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-010",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[On Play] Choose up to 1 character on your area, it gains [Impact 1] during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-011",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[On Play] Return 1 other character on your area with required energy of 1 or less to your hand. If you cannot, return this character to your hand."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-012",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[On Play] You may retire 1 other character on your area. If you did, choose 1 of the following effects.",
+        "• Draw 2 cards.",
+        "• Draw 1 card. Choose 1 character on your area and set it to active."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-013",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "7 [On Play] Set this character to active and choose 1 of the following effects.",
+        "• Choose up to 1 character on your opponent's Front Line and rest it.",
+        "• If it's your turn, you may retire 1 character on your area. Choose up to 1 character on your opponent's Front Line with BP 5000 or less, retire it and reduce the AP cost of the next Yellow Character card with required energy of 2 or less you use from your hand by 1 during this turn.",
+        "[Main] [Discard 2] [1 Per Turn] This character gains +1000 BP and [Impact (1) ] during this turn."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-014",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-015",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "If there is a Purple or Red card on your opponent's area, reduce this card's required energy in your hand by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-016",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "[Step]"
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-017",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "[On Play] Look at top 4 cards of your deck. Reveal up to 1 character card with [Get] trigger among them and add it into your hand. Place the remaining at the bottom of the deck in any order. If you added a card to your hand, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Color] Choose 1 of your Opponent's Frontline Character and rest it. Next time it would set to active it doesn't."
+    },
+    {
+      "CanonicalKey": "EVA-1-018",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "2 [Opponent's Turn] [When in Frontline] When you activate a [Draw] or [Active] trigger, you may change it into [Get] instead.",
+        "[When Attacking] You may pay 1 AP. If you did, draw 1 card, choose up to 1 character other than <Mari Illustrious Makinami> on your area, set it to active."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-019",
+      "Name": "Tokyo-3 First Municipal Junior High School",
+      "EffectText": [
+        "[On Play] You may place 1 card from your hand to the Outside Area. If you did, add up to 1 yellow Character card with required energy of 3 or less from your Outside Area to your hand."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-020",
+      "Name": "Are You Stupid?",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line with [BP 3000 or less] and retire it. If there is a <Asuka Langley Shikinami> on your area, it's [BP 5000 or less] instead."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-021",
+      "Name": "I Feel Warm and Cozy When I Am with Ikari-kun",
+      "EffectText": [
+        "Choose 1 character on your area and set it to active. If the chosen character is a <Rei Ayanami>, choose up to 1 of your AP cards and set it to active. If there a non-yellow <Shinji Ikari> on your area, draw 1 card."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-022",
+      "Name": "You're Funny",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line and rest it. If the chosen character does not have [Raid], draw 1 card."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-023",
+      "Name": "Bathing is a way to wash your life",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-024",
+      "Name": "Rei Ayanami (Tentative Name)",
+      "EffectText": [],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-025",
+      "Name": "Rei Ayanami (Tentative Name)",
+      "EffectText": [
+        "[On Play] Look at the top card of your deck. Place it on top of your deck or to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-026",
+      "Name": "Rei Ayanami (Tentative Name)",
+      "EffectText": [
+        "2At the start of your turn, if there are 3 or more face-down cards under this character, retire this character.",
+        "[Your Turn] For each face-down card under this character, it gains +500 BP.",
+        "[When Attacking] Place 1 card from the top of your deck face down under this character."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-027",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "[On Play] Draw 1 card, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-028",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "[Main] [Rest this card] Place the top card of your deck to the Outside Area"
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-029",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "If this character is active, increase this character's generated energy by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-030",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "[Impact Negate]",
+        "[On Play] Place up to 1 face-down card under your cards to the Outside Area.",
+        "[Main] [When in Energy Line] Move this character to the Front Line."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-031",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "Reduce the required energy of this card in your hand and Outside Area by 2.",
+        "[Impact Negate]",
+        "[Your Turn] If there is another card with required energy of 5 or more on your area, this character gets +1000 BP."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-032",
+      "Name": "Gendo Ikari",
+      "EffectText": [
+        "[On Play] Play up to 1 Purple \"<Rei Ayanami (Tentative Name)> or <Kaworu Nagisa> or Field card\" with required energy of 2 or less from your hand or your Outside Area to your area as rested. If you played the card from your Outside Area, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-033",
+      "Name": "Evangelion Unit-01 (Spear of Gaius)",
+      "EffectText": [
+        "3 [Raid] <Shinji Ikari>",
+        "[Impact (1) ]",
+        "[On Play] Draw 1 card, play up to 1 purple Character card without [Raid] and with AP cost of 1 from your hand to your area in active.",
+        "[Main] [When in Frontline] [1 Per Turn] Retire 1 other character on your Front Line. If you did, activate this character's [On Play] effect."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-034",
+      "Name": "Evangelion Unit-13",
+      "EffectText": [
+        "3 [Raid] <Shinji Ikari>/<Kaworu Nagisa>",
+        "[Your Turn] This character gains all the following effects based on the number of cards in your Outside Area.",
+        "• 13 or more: +1000 BP and [Damage (2) ]",
+        "• 26 or more: +1000 BP and [Impact 4]",
+        "[Main] [When in Frontline] [1 Per Turn] Place 1 face-down card under your cards to the Outside Area. If you did, draw 1 card."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-035",
+      "Name": "EVANGELION Mark.06",
+      "EffectText": [
+        "[Raid] <Kaworu Nagisa>",
+        "[On Play] Draw 1 card. Choose up to 1 card on your or your opponent's area and place all cards under it to the Outside Area."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-036",
+      "Name": "EVANGELION Mark.09",
+      "EffectText": [
+        "2 [Raid] <Rei Ayanami (Tentative Name)>",
+        "[Your Turn] This character gets +500 BP.",
+        "[On Play] Draw 2 cards, place 2 cards from your hand to the Outside Area.",
+        "[On Retire] You may place 1 card from your hand to the Outside Area. If you did, place this card to your area rested."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-037",
+      "Name": "Kaworu Nagisa",
+      "EffectText": [
+        "[Main] [Rest this card] [1 Per Turn] This character gets +1 generated energy and \"At the end of your Main Phase, retire this character.\" during this"
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-038",
+      "Name": "Kaworu Nagisa",
+      "EffectText": [
+        "[On Play] Look at top 4 cards of your deck. Reveal up to 1 <Shinji Ikari> or <Evangelion Unit-13> or <Lilith> among them and add it into your hand. Place the remaining at the bottom of the deck in any order. If you added a card to your hand, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-039",
+      "Name": "Kaworu Nagisa",
+      "EffectText": [
+        "[Main] [Rest this card] Choose up to 1 other character on your area, it gets +500 BP during this turn.",
+        "[Main] [When in Energy Line] Choose 1 rested <Shinji Ikari> on your Energy Line and set it to active. If you did, set this character to active. This effect of <Kaworu Nagisa> can only be activated once per turn."
+      ],
+      "TriggerEffect": "[Color] Play a [purple] character with cost 2 or less and 1AP from Outside Area to your Frontline in Active."
+    },
+    {
+      "CanonicalKey": "EVA-1-040",
+      "Name": "Ritsuko Akagi",
+      "EffectText": [
+        "[On Play] Return 1 other character on your area with required energy of 1 or less to your hand. If you cannot, return this character to your hand."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-041",
+      "Name": "Evangelion Unit-02",
+      "EffectText": [
+        "[Raid] <Asuka Langley Shikinami>",
+        "When this character is retired, you may place the top card of this character in Raid State to the Outside Area instead.",
+        "[On Play] Choose up to 1 character on your opponent's Front Line, it gets -1000 BP during this turn."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-042",
+      "Name": "Evangelion Unit-08",
+      "EffectText": [
+        "5 [Raid] <Mari Makinami Illustrious>",
+        "For each face-down card under this character, this character gets +500 BP.",
+        "[On Play] Draw 2 cards, place 1 card from your hand to the Outside Area.",
+        "[Main] [When in Frontline] [1 Per Turn] Choose 1 character on your opponent's Front Line, it gets -1000 BP during this turn. If your opponent's character's BP becomes 0 or less by this effect, place up to 1 card from the top of your deck face-down under this character."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-043",
+      "Name": "Evangelion New Unit-02",
+      "EffectText": [
+        "6 [Raid] <Asuka Langley Shikinami>",
+        "At the end of this character's attack, you may place 4 <Trait: WILLE> cards from your Outside Area to the Remove Area. If you did, set this character to active, and this character gains +3000 BP and \"This character cannot be blocked by characters with 3000 BP or less.\" during this turn, then place this character's raid source card to the Outside Area.",
+        "[On Play] If there are 2 or more characters on your opponent's Front Line with BP lower than their original BP, this character gains [Double Attack] during this turn."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-044",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[On Play] Choose up to 1 other character on your area, it gets +1000 BP during this turn."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-045",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[Main] [Rest this card] [Retire this card] Choose up to 1 purple character with required energy of 5 or more on your area, it gains [Impact (1) ] or [Damage (2) ] during this turn."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-046",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[Main] [Rest this card] Place 1 <Trait: WILLE> card from your hand to the Outside Area. If you did, draw 1 card."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-047",
+      "Name": "Midori Kitakami",
+      "EffectText": [
+        "If there is a Yellow or Red card on your opponent's area, reduce this card's required energy in your hand by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-048",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-049",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Impact Negate]"
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-050",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Main] [When in Frontline] [1 Per Turn]Place 1 <Trait: WILLE> card from your hand to the Outside Area. If you did, choose up to 1 character on your opponent's Front Line, it gets -1000 BP during this turn."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-051",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Your Turn] This character gets +1000 BP.",
+        "[On Play] Draw 1 card."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-052",
+      "Name": "Sakura Suzuhara",
+      "EffectText": [
+        "[Main] [Rest this card] [Retire this card] Add 1 <Shinji Ikari> or <Trait: WILLE> card from your Outside Area to your hand."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-053",
+      "Name": "AAA Wunder",
+      "EffectText": [
+        "2 [Raid] <Misato Katsuragi>",
+        "[On Play] This character gains \"Your opponent must block this character's attack if possible.\" during this turn.",
+        "[On Retire] Look at the top 5 cards of your deck. Reveal up to 2 cards with required energy of 5 or more among them and add them to your hand. Place the remaining cards at the bottom of your deck in any order."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-054",
+      "Name": "Mari Makinami Illustrious",
+      "EffectText": [],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-055",
+      "Name": "Mari Makinami Illustrious",
+      "EffectText": [
+        "[On Play] Look at top 3 cards of your deck. Reveal up to 1 <Trait: WILLE> card among them and add it into your hand. Place the remaining at the bottom of the deck in any order. If you added a card to your hand, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-056",
+      "Name": "Mari Makinami Illustrious",
+      "EffectText": [
+        "[Main] [1 Per Turn] Can only be activated the turn this character was played. Choose 1 <Trait: WILLE> character on your area, it gains \"When this character attacks and is not blocked, draw up to 1 card.\" during this turn."
+      ],
+      "TriggerEffect": "[Color] Play a [purple] character with cost 2 or less and 1AP from Outside Area to your Frontline in Active."
+    },
+    {
+      "CanonicalKey": "EVA-1-057",
+      "Name": "Mari Makinami Illustrious",
+      "EffectText": [
+        "[When Attacking] You may place 1 card from your hand to the Outside Area. If you did, play up to 1 purple <Shinji Ikari> with required energy of 3 or less and AP cost of 1 from your Outside Area to your area rested."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-058",
+      "Name": "Lilith",
+      "EffectText": [
+        "3 [On Play] Place the top 2 cards of your deck face-down under this Field.",
+        "[Main] [Rest this card] Can only be activated if there are no face-down cards under this Field. Retire this Field.",
+        "[On Retire] Add up to 1 Character card from your Outside Area to your hand. If it's your turn, you may place 1 card from your hand to the Outside Area. If you did, choose up to 1 of your AP cards and set it to active."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-059",
+      "Name": "It's good, the sound with you...",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-060",
+      "Name": "Please Don't Pilot an Eva",
+      "EffectText": [
+        "You may rest 1 active character on your Front Line. If you did, draw 3 cards."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-061",
+      "Name": "As you command - Princess!",
+      "EffectText": [
+        "Choose up to 1 character on your opponent's Front Line, it gets -3000 BP during this turn. Choose up to 1 character on your opponent's Front Line, it gets -1000 BP during this turn."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-062",
+      "Name": "Welcome back, Shinji Ikari. I've been waiting for you",
+      "EffectText": [
+        "Play up to 1 purple <Shinji Ikari> from your Outside Area to your area rested."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-063",
+      "Name": "Spear of Gaius",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line with [BP 3000 or less] and retire it. Draw 1 card, place 1 card from your hand to the Outside Area. If there is a <Shinji Ikari> or <Evangelion Unit-01 (Spear of Gaius)> on your area, it's [BP 5000 or less] instead."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-064",
+      "Name": "I Understand",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-065",
+      "Name": "Spear of Longinus",
+      "EffectText": [
+        "If there is a <Shinji Ikari> or <Evangelion Unit-13> on your area, reduce the AP cost of this card in your hand by 1. Choose 1 character on your opponent's Front Line with BP 5000 or less and retire it."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-066",
+      "Name": "Hmm. That's not an idiot... he's a brat",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line, it gets -1000 BP during this turn. Choose up to 1 of your AP cards and set it to active."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-067",
+      "Name": "I know it's absurd",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-068",
+      "Name": "Ritsuko Akagi",
+      "EffectText": [
+        "If this character is active, increase this character's generated energy by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-069",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Main] [Rest this card] [1 Per Turn] This character gets +1 generated energy and \"At the end of your Main Phase, retire this character.\" during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-070",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[On Play] Look at top 3 cards of your deck. Place up to 1 card among them to your Outside Area and place the remaining on the top of the deck in any order."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-071",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[Impact Negate]",
+        "[Main] [1 Per Turn] Can only be activated if there are 2 or more red <Rei Ayanami> with different required energy in your Outside Area. Until the start of your next turn, increase this character's generated energy by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-072",
+      "Name": "Gendo Ikari & Kozo Fuyutsuki",
+      "EffectText": [
+        "[Main] [Rest this card] Draw 1 card, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-073",
+      "Name": "Shinji Ikari",
+      "EffectText": [],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-074",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "If there are no cards on your area, reduce the energy requirement of this card in your hand by 2.",
+        "[On Play] Look at the top card of your deck and place it on top of your deck or to the Outside Area."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-075",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "2 [Main] [When in Outside Area] [Discard 2] [Pay 1 AP] Can only be activated if you have the fulfilled required energy to play this card. Play this card from your Outside Area to your area rested.",
+        "[On Play] You may choose 1 character on your area on a different line from this character and switch positions with this character."
+      ],
+      "TriggerEffect": "[Color] Choose one of your opponent's Frontline characters with BP2500 or less and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-076",
+      "Name": "Maya Ibuki",
+      "EffectText": [
+        "If there is a Yellow or Purple card on your opponent's area, reduce this card's required energy in your hand by 1."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-077",
+      "Name": "Evangelion Provisional Unit-05",
+      "EffectText": [
+        "[Raid] <Mari Makinami Illustrious>",
+        "[On Play] If there are 4 or more cards without [Trigger] on your area, draw 1 card.",
+        "[On Retire] Choose up to 1 character on your opponent's Front Line and rest it."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-078",
+      "Name": "Evangelion Unit-03",
+      "EffectText": [
+        "[On Play] You may retire 1 <Asuka Langley Shikinami> on your area. If you did, set this character to active and draw 1 card."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-079",
+      "Name": "Evangelion Unit-01 Pseudo-Evolution",
+      "EffectText": [
+        "9 [Raid] <Shinji Ikari>",
+        "This character gains all the following effects based on the number of face-down cards under this character.",
+        "0 card : [Your Turn] This character gains +5000 BP and [Impact (3)].",
+        "4 or more cards: This character cannot be chosen by your opponent's trigger effects.",
+        "At end of this character's attack, look at the face-down cards under this character, reveal up to 2 cards and add them to your hand. If you added 2 cards, set this character to active.",
+        "[On Play] Place up to 1 of each red <Rei Ayanami> with different required energy from your Outside Area face-down under this character."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-080",
+      "Name": "Evangelion Unit-00",
+      "EffectText": [
+        "2 [Raid] <Rei Ayanami>",
+        "[Main] [When in Frontline] [Retire this card] Choose up to 1 character on your opponent's Front Line and retire it. During this turn, reduce the required energy and AP cost of the next <Shinji Ikari> or a card with \"Unit-01\" in its name you use from your hand by 1.",
+        "[On Retire] Draw 2 cards."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-081",
+      "Name": "Evangelion Unit-02",
+      "EffectText": [
+        "4 [Raid] <Asuka Langley Shikinami>",
+        "[On Play] Play up to 1 red character card without [Trigger] and with required energy of [0] or less from your hand to your area as rested. For each card without [Trigger] on your area, increase the required energy of the character card that can be played with this effect by 1. If there are 4 or more cards without [Trigger] on your area, draw 2 card and place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-082",
+      "Name": "Evangelion Unit-02 Berserk Mode",
+      "EffectText": [
+        "2 [Raid] <Mari Makinami Illustrious>",
+        "[Damage (2) ]",
+        "[1 Per Turn] At the end of this character's attack, if there is a character on your opponent's Front Line, you may place 2 cards without [Trigger] from your hand to the Outside Area. If you did, set this character to active and this character gets +3000 BP during this turn."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-083",
+      "Name": "Ryoji Kaji",
+      "EffectText": [
+        "[On Play] Return 1 other character on your area with required energy of 1 or less to your hand. If you cannot, return this character to your hand."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-084",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[On Play] Draw 1 card, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-085",
+      "Name": "Misato Katsuragi",
+      "EffectText": [
+        "[On Play] Choose 1 of the following effects.",
+        "• Choose up to 1 other character on your area, it gets +1000 BP during this turn.",
+        "• Choose up to 1 character on your area, move it to another line."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-086",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Impact Negate]"
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-087",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Opponent's Turn] When a card without [Trigger] is placed from your Life Area to the Outside Area and if there are 4 or more cards without [Trigger] on your area, this character gets +2000 BP during this turn. This effect of <Asuka Langley Shikinami> can only be activated once per turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-088",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "If there are no cards on your area, reduce the energy requirement of this card in your hand by 2.",
+        "[On Play] Look at the top card of your deck and if it has no [Trigger], you may reveal it and add it to your hand. If you did not add it to your hand, place it on top of your deck."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-089",
+      "Name": "Pen Pen",
+      "EffectText": [
+        "[On Play] Choose up to 1 other character on your area, it gets +1000 BP during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-090",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "[On Play] Look at the top 2 cards of your deck. Place up to 1 card without [Trigger] among them to the Outside Area. Place the remaining on top of your deck in any order."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-091",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "[On Play] Look at top 3 cards of your deck. Reveal up to 1 character card \"Unit-02\" in its name or a character card without [Trigger] and add it into your hand. Place the remaining at the bottom of the deck in any order. If you added a card to your hand, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-092",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "4 [Opponent's Turn] When a card without [Trigger] is placed from your Life Area to the Outside Area and if there are 4 or more cards without [Trigger] on your area, you may rest this active character. If you did, add up to 1 of the cards placed to the Outside Area to your hand. This effect of <Mari Illustrious Makinami> can only be activated once per turn.",
+        "[On Play] Draw 1 card, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-093",
+      "Name": "Operation Room (Operation Yashima)",
+      "EffectText": [
+        "[On Play] Look at top 5 cards of your deck. Reveal up to 1 card with \"Unit-00\" or \"Unit-01\" in its name among them and add it into your hand. Place the remaining at the bottom of the deck in any order.",
+        "[Main] [1 Per Turn] Choose 1 card on your Energy Line and set it to active."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-094",
+      "Name": "Ayanami! Give me your hand... Come on!!",
+      "EffectText": [
+        "2 This card can only be used if there is a <Shinji Ikari> or a character with \"Unit-01\" in its name on your area.",
+        "Choose 1 character on your opponent's Front Line with BP 5000 or less and retire it. Place up to 1 <Rei Ayanami> from your Outside Area face-down under a <Shinji Ikari> on your area that does not have a face-down card under it."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-095",
+      "Name": "High-Output Second Prototype Self-Propelled 460mm Positron Cannon",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line with [BP 3000 or less] and retire it. If there is a <Shinji Ikari> or a character with \"Unit-01\" in its name on your area, it's [BP 5000 or less] instead."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-096",
+      "Name": "Dummy Plug System",
+      "EffectText": [
+        "Choose 1 character with [Raid] that is not in Raid State on your area, set it to active and it gains +1000 BP and [Sniper] during this turn."
+      ],
+      "TriggerEffect": "[Draw] Draw a card."
+    },
+    {
+      "CanonicalKey": "EVA-1-097",
+      "Name": "It feels good to talk to someone",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-098",
+      "Name": "Super-Electromagnetic Crossbow",
+      "EffectText": [
+        "Choose 1 character on your opponent's Front Line with [BP 2000 or less] and retire it. For each card without [Trigger] on your area, increase the BP range of character's you can choose with this effect by +1000."
+      ],
+      "TriggerEffect": "[Special] Choose one of your opponent's Frontline characters and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-099",
+      "Name": "Only by throwing away your body you can float",
+      "EffectText": [
+        "Draw 2 cards. If there are 4 or more cards without [Trigger] on your area, draw 1 more card."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-100",
+      "Name": "I think you should smile",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    },
+    {
+      "CanonicalKey": "EVA-1-101",
+      "Name": "Kensuke Aida",
+      "EffectText": [
+        "[Step]"
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-102",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[On Play] Look at the top 2 cards of your deck. Place any number of cards among them on top of your deck in any order and the remaining to the Outside Area."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-103",
+      "Name": "Shinji Ikari",
+      "EffectText": [
+        "[Step]"
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-104",
+      "Name": "Evangelion Unit-01",
+      "EffectText": [
+        "3 [Raid] <Shinji Ikari>",
+        "[Impact (1) ]",
+        "[When Attacking] Rest any number of active cards on your Energy Line. This character gains all the following effects based on the total required energy of the cards rested by this effects during this turn.",
+        "4 or more: This character gets +3000 BP.",
+        "8 or more: [Damage (2) ]"
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-105",
+      "Name": "Evangelion Unit-00",
+      "EffectText": [
+        "[Raid] <Rei Ayanami>",
+        "[Double Block]",
+        "[On Retire] Draw 2 cards. You may place 1 card from your hand to the Outside Area. If you did, play up to 1 Red <Rei Ayanami> with required energy of 1 or less from your Outside Area to your area rested."
+      ],
+      "TriggerEffect": "[Raid] Add this card to your hand or Raid it if you have the required energy."
+    },
+    {
+      "CanonicalKey": "EVA-1-106",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "[Impact Negate]",
+        "If there are 4 or more cards without [Trigger] on your area, this character gains [Impact (1) ]."
+      ],
+      "TriggerEffect": "[Color] Choose one of your opponent's Frontline characters with BP2500 or less and retire it."
+    },
+    {
+      "CanonicalKey": "EVA-1-107",
+      "Name": "Toji Suzuhara",
+      "EffectText": [],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-108",
+      "Name": "Special Agency NERV",
+      "EffectText": [
+        "[On Play] You may place 1 card from your hand to your Outside Area. If you did, draw 2 cards.",
+        "[Main] [Rest this card] [Retires this card] Draw 1 card."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-109",
+      "Name": "You Won't Die. I'll Protect You",
+      "EffectText": [
+        "Choose up to 1 <Shinji Ikari> or card with \"Unit-01\" in its name on your area, it gets +3000 BP until the start of your next turn. You may rest 1 active <Ayanami Rei> on your area. If you did, draw 1 card."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-110",
+      "Name": "Rei Ayanami",
+      "EffectText": [
+        "[On Retire] Draw 1 card."
+      ],
+      "TriggerEffect": "[Get] Add this card to your hand."
+    },
+    {
+      "CanonicalKey": "EVA-1-111",
+      "Name": "Mari Illustrious Makinami",
+      "EffectText": [
+        "[On Play] Draw 1 card, place 1 card from your hand to the Outside Area",
+        "[Main] [Rest this card] Choose 1 other character on your area, it gets +1000 BP during this turn."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-112",
+      "Name": "Kaworu Nagisa",
+      "EffectText": [
+        "If there are no cards on your area, reduce the energy requirement of this card in your hand by 2.",
+        "[Main] [Rest this card] You may place this card face down under a <Evangelion Unit-13> on your area. If you did, draw 2 cards, place 1 card from your hand to the Outside Area."
+      ],
+      "TriggerEffect": "[Active] Active 1 of your character and give it +3000BP during this turn."
+    },
+    {
+      "CanonicalKey": "EVA-1-113",
+      "Name": "Asuka Langley Shikinami",
+      "EffectText": [
+        "When this character is raided on, choose 1 of the following effects. (The [On Play] of the raided character and this effect can be resolved in any order)",
+        "• Draw 1 card.",
+        "• Choose up to 1 character on your opponent's Front Line, it gets -1000 BP during this turn."
+      ],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP01",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP02",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP03",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP04",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP05",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-1-AP06",
+      "Name": "Action Point",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-AP01",
+      "Name": "アクションポイントカード(ヱヴァンゲリヲン新劇場版)",
+      "EffectText": [],
+      "TriggerEffect": "-"
+    },
+    {
+      "CanonicalKey": "EVA-P-001",
+      "Name": "Neon Genesis Evangelion",
+      "EffectText": [
+        "Choose up to 2 of your AP cards and set them to active."
+      ],
+      "TriggerEffect": "[Final] If you have no life: place the top card of your deck into your life area."
+    }
+  ]
+}
